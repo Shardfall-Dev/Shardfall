@@ -5029,7 +5029,7 @@ const MYNOC_PLAN = {
     { id: 'kettle', n: 'Kettle Lane', t: 'DI', w: .9, pts: [[535, 288], [535, 279], [534, 276]] },
     { id: 'steep', n: 'Steep Row', t: 'DI', w: .9, pts: [[504, 273.5], [520, 273.5], [524, 277], [530, 277], [534, 275], [541, 273.5], [557, 273.5]] },
     { id: 'ridge', n: 'Ridge Row', t: 'DI', w: .9, pts: [[510, 264.5], [541, 264.5], [541, 273]] },
-    { id: 'gap', n: 'Bunk Steps', t: 'DI', w: .9, pts: [[552, 274], [552, 287]] },
+    { id: 'gap', n: 'Bunk Steps', t: 'DI', w: .9, pts: [[552, 274], [552, 288], [555, 292], [555, 301]] },
     { id: 'west', n: 'West Steps', t: 'DI', w: .9, pts: [[503, 273.5], [503, 287.5], [503, 307]] } ],
   /* the Vespar cart road's first points (the rest of AL.cart is unchanged) */
   cart: [[556, 312], [590, 312], [600, 321], [631, 336]],
@@ -5037,7 +5037,7 @@ const MYNOC_PLAN = {
     { id: 'square', n: 'Charter Square', t: 'RD', rect: [534, 302, 558, 314] },
     { id: 'forgeyard', n: 'Forge yard', t: 'DI', rect: [558, 298, 575, 304] },
     { id: 'camp', n: 'Mining camp', t: 'DI', rect: [585, 286, 597, 298] },
-    { id: 'paddock', n: 'Bridle Yard paddock', t: 'HB', rect: [596, 311, 607, 316], fence: [595, 310, 608, 317], gaps: [[602, 317], [603, 317]] },
+    { id: 'paddock', n: 'Bridle Yard paddock', t: 'HB', rect: [596, 311, 607, 317], fence: [595, 311, 608, 318], gaps: [[596, 311], [597, 311], [598, 311], [599, 311], [600, 311], [601, 311], [602, 311], [603, 311], [604, 311], [605, 311], [606, 311], [607, 311], [602, 318], [603, 318]] },
     { id: 'practice', n: 'Iron Oath practice yard', t: 'DI', rect: [497, 310, 509, 316], fence: [496, 309, 510, 317], gaps: [[503, 309], [502, 317], [503, 317]] },
     { id: 'caravan', n: 'Caravan camp', t: 'DI', rect: [510, 328, 529, 341] },
     { id: 'herbs', n: 'Quiet Ward herb beds', t: 'CP', rect: [587, 307, 592, 309] },
@@ -5050,16 +5050,16 @@ const MYNOC_PLAN = {
     gate_south: [534.5, 340.5], arrival_sign: [537.5, 331.5], monument: [546.5, 309.5], well: [539.5, 311.5], noticeboard: [533.6, 301.7],
     benches: [552.5, 311.2], benches2: [540.5, 304.6], bank_door: [545.5, 300.6], caravan_camp: [520.5, 334.5], mining_camp: [591.5, 292.5],
     mine_mouth: [589.5, 286.6], cart_pulloff_mine: [593.5, 297.6], cart_pulloff_forge: [573.5, 303.6], outdoor_anvil: [565.5, 300.6], slack_tub: [567.6, 300.4],
-    weigh_scale: [582.5, 298.4], ore_bins: [586.4, 296.2], practice_yard: [503.5, 313.5], stable_loading: [603.5, 318.6], inn_kitchen_door: [536.4, 281.5],
-    inn_porch: [543.5, 285.4], butcher_yard: [530.5, 277.6], survey_1: [506.5, 309.6], survey_2: [520.5, 309.6], survey_3: [538.5, 316.5],
+    weigh_scale: [582.5, 298.4], ore_bins: [586.4, 296.2], practice_yard: [503.5, 313.5], stable_loading: [603.5, 319.5], inn_kitchen_door: [536.4, 281.5],
+    inn_porch: [543.5, 285.4], butcher_yard: [530.5, 277.6], survey_1: [508.5, 307.5], survey_2: [520.5, 309.6], survey_3: [538.5, 316.5],
     post_mine_road: [586.5, 300.6], post_square: [552.5, 313.4], tannery_frames: [624.5, 325.5], tinker_wheel: [574.2, 310.9], petition_sign: [535.6, 324.5] },
   labels: [['Hammerback Ridge', 618, 246, false], ['Charter Square', 546, 316, true], ['Lamp Lane', 520, 289, true], ['Ore Road', 574, 304, true],
     ['Fiddle Street', 514, 309, true], ['Rivet Row', 580, 313, true], ['Caravan camp', 520, 342, true], ['Mining camp', 591, 299, true], ['Barkvat Yard', 618, 330, true] ],
   /* the three walks the layout was designed around (tests/mynoc-smoke times them) */
   walks: [
-    { id: 'arrival', n: 'First visit: South Gate → Counting House', pts: [[534.5, 340.5], [539, 324], [543, 314], [545.5, 304], [545.5, 298.4]], target: [12, 22] },
-    { id: 'miner', n: 'Working miner: Counting House → Wick & Wedge → Lamp Lane → mine mouth', pts: [[545.5, 298.4], [545.5, 303], [552, 303], [552, 287.5], [575, 287.5], [575, 286], [575, 287.5], [589.5, 287.5]], target: [10, 22] },
-    { id: 'cart', n: 'Loaded cart: mine mouth → mining camp → Weigh House → Redbell Forge', pts: [[589.5, 287.5], [592, 295], [586, 299.5], [582.5, 299.4], [576, 300.5], [567, 302.5], [565.5, 300.6]], target: [5, 14] } ]
+    { id: 'arrival', n: 'First visit: South Gate → Counting House', pts: [[534.5, 340.5], [539, 324], [543, 314], [545.5, 305], [545.5, 298.4]], target: [5, 12] },
+    { id: 'miner', n: 'Working miner: Counting House → Wick & Wedge → Lamp Lane → mine mouth', pts: [[545.5, 298.4], [545.5, 305], [555, 305], [555, 292], [552, 288.5], [552, 287.5], [575, 287.5], [575, 286], [575, 287.5], [589.5, 287.5]], target: [10, 22] },
+    { id: 'cart', n: 'Loaded cart: mine mouth → mining camp → Weigh House → Redbell Forge', pts: [[589.5, 287.5], [592, 295], [586, 299.5], [582.5, 299.4], [576, 300.5], [567, 302.5], [565.5, 301.9]], target: [4, 12] } ]
 };
 
 /* ---------------- the builder: called by genAnniabreen in the local frame (before annStretch) ----------------
@@ -5088,7 +5088,7 @@ function annMynoc(H) {
   const fg = [562, 295], an = M.anchors.outdoor_anvil; S(fg[0], fg[1], T.FG); S(Math.floor(an[0]), Math.floor(an[1]), T.AN);
   STATIONS.push({ k: 'forge', x: fg[0] + AO, y: fg[1], town: 'mynoc' }, { k: 'anvil', x: Math.floor(an[0]) + AO, y: Math.floor(an[1]), town: 'mynoc' });
   H.shrine('mynoc', 'Mynoc shrine', M.shrine[0], M.shrine[1]);
-  for (const [x, y] of [[533, 314], [558, 314], [534, 301], [556, 301], [541, 330], [574, 298], [588, 301], [551, 288], [533, 289], [503, 306], [576, 313]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI) { S(x, y, T.LP); LIGHTS.push({ x: x + AO + .5, y: y + .5, r: 3.5 }); }
+  for (const [x, y] of [[533, 314], [558, 314], [534, 301], [556, 301], [541, 330], [574, 298], [588, 301], [549, 289], [533, 289], [509, 306], [585, 313]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI) { S(x, y, T.LP); LIGHTS.push({ x: x + AO + .5, y: y + .5, r: 3.5 }); }
   // 5. anchors (moved with the town by annStretch; ANN.anchors[k] = {x, y} in world coordinates afterwards)
   for (const [k, [x, y]] of Object.entries(M.anchors)) { const o = { k, x: x + AO, y }; ANN.anchors[k] = o; ANN.anchorList.push(o); }
   // 6. dressing: landmarks, yards, the mine and the camps (placeholder art, replaced by id when the kit lands)
@@ -5128,7 +5128,7 @@ function annMynoc(H) {
   // 9. zones, protection, people and names
   const [z0, z1, z2, z3] = M.mineZone, [w0, w1, w2, w3] = M.zone, [p0, p1, p2, p3] = M.prot;
   H.town('mine', null, z0, z1, z2, z3); H.town('mynoc', 'Mynoc', w0, w1, w2, w3, 546, 308); H.prot(p0, p1, p2, p3);
-  npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 564.5, 296.9, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
+  npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 563.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
   npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
@@ -5273,6 +5273,21 @@ const MYNOC_ICON = {
   architect(g, x, y) { g.strokeStyle = '#2b2622'; g.beginPath(); g.moveTo(x - 5, y + 5); g.lineTo(x, y - 5); g.lineTo(x + 5, y + 5); g.moveTo(x - 3, y + 1); g.lineTo(x + 3, y + 1); g.stroke(); },
   tannery(g, x, y) { annPoly(g, '#9a6a40', [[x - 5, y - 5], [x + 5, y - 5], [x + 3, y], [x + 5, y + 5], [x - 5, y + 5], [x - 3, y]]); },
   inn(g, x, y) { g.fillStyle = '#a86a38'; g.fillRect(x - 5, y - 2, 9, 7); g.fillRect(x - 6, y - 4, 11, 2); g.fillRect(x + 4, y - 1, 3, 4); g.fillStyle = '#c98a4a'; g.fillRect(x - 4, y - 1, 2, 5); } };
+
+/* ---------------- towed carts (the ore carter, src/mynoc-people.js: e.towing === 'orecart', e.life.cart = ore aboard) ----------------
+   The cart trails 1.15 tiles behind on a rope: it keeps its distance and turns to follow. Drawn behind or in front of the
+   puller by depth. Cosmetic only: it has no collider and never blocks a path. */
+function mynocTow(e, front) {
+  let c = e.tow; if (!c || Math.hypot(c.x - e.x, c.y - e.y) > 4) c = e.tow = { x: e.x - .8, y: e.y - .8 };
+  if (!front) { const dx = c.x - e.x, dy = c.y - e.y, d = Math.hypot(dx, dy) || 1; if (d > 1.15) { c.x = e.x + dx / d * 1.15; c.y = e.y + dy / d * 1.15; } }
+  if ((c.x + c.y > e.x + e.y) !== front) return;
+  const load = e.life && e.life.cart > 0 ? e.life.cart : 0, dx = e.x - c.x, dy = e.y - c.y, along = Math.abs(dx) > Math.abs(dy);
+  const g = ctx, X = Math.round(SX(c.x, c.y)), Y = Math.round(SY(c.x, c.y));
+  annShadow(g, X, Y + 1, 18, 7); const sx = along ? .9 : .6, sy = along ? .6 : .9; mynBox(g, c.x - sx / 2, c.y - sy / 2, sx, sy, 14, '#3d3a36', MYC.timber, MYC.timberD, 4 / HPX);
+  g.strokeStyle = MYC.timberL; g.lineWidth = 2; g.beginPath(); g.moveTo(X, Y - 12); g.lineTo(Math.round(SX(e.x, e.y)), Math.round(SY(e.x, e.y)) - 14); g.stroke();
+  if (load) { g.fillStyle = MYC.ore; const n = Math.min(9, 3 + load); for (let k = 0; k < n; k++) g.fillRect(X - 10 + (k % 5) * 4, Y - 22 - Math.floor(k / 5) * 3 - (k % 2), 4, 4); g.fillStyle = '#8b7e66'; g.fillRect(X - 3, Y - 26, 3, 2); }
+  g.fillStyle = MYC.iron; for (const [ox, oy] of along ? [[-.3, .3], [.3, .3]] : [[.3, -.3], [.3, .3]]) { const q = [SX(c.x + ox, c.y + oy), SY(c.x + ox, c.y + oy)]; g.beginPath(); g.arc(q[0], q[1] - 3, 4, 0, 7); g.fill(); }
+}
 /* ================= ANNIABREEN v1.0: the mainland, Vespar's river islands, Skara Bryn and Moonglen =================
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
@@ -5615,7 +5630,7 @@ function annStretch(carve) {
   for (const [k, a] of [...DOORK]) if (k % W >= AO) DOORK.delete(k);
   for (const d of DOORS) if (inAnn(d.x)) { const [dx, dy] = mv(d.x + .5, d.y); d.x += dx; d.y += dy; d.key = d.x + ',' + d.y; for (let i = 0; i < 4; i++) d.col[i] += i % 2 ? dy : dx;
     for (let ty = Math.floor(d.col[1] - .5); ty <= Math.floor(d.col[3] + .5); ty++) for (let tx = Math.floor(d.col[0] - .5); tx <= Math.floor(d.col[2] + .5); tx++) { const k = ty * W + tx; let a = DOORK.get(k); if (!a) DOORK.set(k, a = []); a.push(d); } }
-  for (const B of new Set([...KBUILD, ...BUILD])) if (inAnn(B.x)) { const [dx, dy] = mv(B.cx, B.cy); B.x += dx; B.y += dy; B.cx += dx; B.cy += dy; if (B.roof) for (const r of B.roof) { r[1] += dx; r[2] += dy; } }
+  for (const B of new Set([...KBUILD, ...BUILD])) if (inAnn(B.x)) { const [dx, dy] = mv(B.cx, B.cy); B.x += dx; B.y += dy; B.cx += dx; B.cy += dy; if (B.door) { B.door.x += dx; B.door.y += dy; } if (B.roof) for (const r of B.roof) { r[1] += dx; r[2] += dy; } }
   for (const L of [LIGHTS, STATIONS, SHRINES, ANN.towns, ANN.labels, ANN.gates, ANN.signs, ANN.npcs, ANN.anchorList]) for (const o of L) if (inAnn(o.x)) { const [dx, dy] = mv(o.x, o.y); o.x += dx; o.y += dy; }
   for (const rt of ANN.routes) for (const e of [rt.a, rt.b]) if (inAnn(e.x)) { const [dx, dy] = mv(e.x, e.y); e.x += dx; e.y += dy; }
   for (const z of ANN.zones) { const [dx, dy] = mv((z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2); z.x0 += dx; z.x1 += dx; z.y0 += dy; z.y1 += dy; }
@@ -10145,6 +10160,7 @@ function drawBestiary(g, e, x, y) {
   return true;
 }
 function drawEnt(e) {
+  if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller
   const x = SX(e.x, e.y), y = SY(e.x, e.y), g = ctx; g.save();
   if (e.hidden && e === P) g.globalAlpha = .45;
   const big = (e.kind === 'mon' || e.kind === 'pet') && e.type ? MON[e.type].size : 1;
@@ -10171,7 +10187,7 @@ function drawEnt(e) {
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
-  g.restore();
+  g.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
 function drawCorpse(e) {
   if (e.gear && drawGearCorpse(e)) return;                                           // the owner's last appearance (src/gear-render.js)
@@ -11206,7 +11222,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
+window.__SF = { MYNOC_PLAN, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
