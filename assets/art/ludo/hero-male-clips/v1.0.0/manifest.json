@@ -1,0 +1,222 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "generations": {
+  "42ed2495-76cb-487c-b76c-301f4d5bbbcb": {
+   "id": "42ed2495-76cb-487c-b76c-301f4d5bbbcb",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "idle_loop_quaternius",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "idle",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/idle_idle_loop_quaternius_video.mp4",
+     "sha256": "2d3233a73a180d635ff00bcfeedef533075f9e1e9d8a827726afbdc88ba065ea",
+     "bytes": 82516,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-67bfdf52789736fee2bbdf81ff799ced.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/idle_idle_loop_quaternius.glb",
+     "sha256": "8b1c23bd23bd9a39328e295c7c48eee299d8fed76913ecca39c479acbd7a254e",
+     "bytes": 143108,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/4b1b4321f55a1fbc4dbdc6dfe4ba1f83.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "f6117591-f83a-46ae-8289-7b45c37595fa": {
+   "id": "f6117591-f83a-46ae-8289-7b45c37595fa",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "walk_forward",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "walk",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/walk_walk_forward_video.mp4",
+     "sha256": "7082fe7f77f8414cd495f3dbce58e40e3fe9070a87defa65807e60a95892c54e",
+     "bytes": 272439,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-43d40165a7726015b81b93705cfc62cf.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/walk_walk_forward.glb",
+     "sha256": "f08f23d5f9f4d1ec63e786aec6f9c1c1262d4bf45be74f9e61ce9c234852790a",
+     "bytes": 208996,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ab65a34ce5ec919530e794304f033e46.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "7714a083-053e-4ddc-a2c4-2a0c5f78b375": {
+   "id": "7714a083-053e-4ddc-a2c4-2a0c5f78b375",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "run_forward",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "run",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/run_run_forward_video.mp4",
+     "sha256": "8756b274ab57fafc63ca90a0d2aec95213658b4f892a6ce36389050af885154a",
+     "bytes": 297961,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-1346764b8497e61a678ac27367dd46be.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/run_run_forward.glb",
+     "sha256": "e45507d759bb486170cf0714191fc191a89c3772bbaa2358a84b406433fbd71f",
+     "bytes": 208992,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/39ce7d16efa536b1a3a3cd796797575b.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "d7e9a4ad-e630-41c6-a1a8-b1a549cb2ce8": {
+   "id": "d7e9a4ad-e630-41c6-a1a8-b1a549cb2ce8",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "idle_combat",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "ready",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/ready_idle_combat_video.mp4",
+     "sha256": "0c7ff1f2caffd762a52b033608fa19aeade34da003dc04463f995dd5d58e633f",
+     "bytes": 237936,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-fd606dadf745db873c030da9549bcbc5.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/ready_idle_combat.glb",
+     "sha256": "0618e24d2915dc5c00622e6554b99e848dc915834cf4b6291967b35c6cc19c24",
+     "bytes": 252808,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/b4465e9451e3f256ccafd2a17e31713f.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "fa1ae500-7dee-487d-b517-bef0ae67d586": {
+   "id": "fa1ae500-7dee-487d-b517-bef0ae67d586",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "1h_slash_diagonal",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "slash1h",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/slash1h_1h_slash_diagonal_video.mp4",
+     "sha256": "f3cacac53c31b8efc8a9eff48666573c8afd63d060dfb818d5f7e324a54c84b7",
+     "bytes": 184333,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-573d9ab6c90e0dedc99a48c4f77467f6.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/slash1h_1h_slash_diagonal.glb",
+     "sha256": "420080bc4c922bbaa6f2cfb5630b708087b70c1d4a023113266a174aca7ff2bb",
+     "bytes": 185644,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5be5a95a6669083e97983b1f35e0a087.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "68c89885-452a-45ec-822c-b1ec32026291": {
+   "id": "68c89885-452a-45ec-822c-b1ec32026291",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "cast_projectile",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "cast1h",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/cast1h_cast_projectile_video.mp4",
+     "sha256": "4ac0f53b6a28f4ccfa7df058463e927177383d2af3f670f4985b0ba6f7620e93",
+     "bytes": 220440,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-c8e16b0e0105ab36c6d73bcae34d91c2.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/cast1h_cast_projectile.glb",
+     "sha256": "fc76416e50d76981441c3028f84c743c31706adb8b10c66a15b865b8966a718a",
+     "bytes": 207552,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/292ba2dc1c29fc98208ebf25cd1d9279.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "4c8a0538-6d57-4896-b9ea-b172d40a15ef": {
+   "id": "4c8a0538-6d57-4896-b9ea-b172d40a15ef",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "hit_front_heavy",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "hit",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/hit_hit_front_heavy_video.mp4",
+     "sha256": "8c5f01232c61d6401949c52cb5518083ca47e8b3d2d98e6429c27d6f3a7fbcfe",
+     "bytes": 247534,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-e99f8ca60fb6274435186eeed7aa1531.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/hit_hit_front_heavy.glb",
+     "sha256": "91dc2aabb7117810935dbd89a94b291642cab7ecb974101912268eacab3d6496",
+     "bytes": 207552,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/c823a5824dfb2c7948daf4f2bdbd9ccb.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "d3dc1bd0-ff6f-4051-9848-b2a027f6eb9d": {
+   "id": "d3dc1bd0-ff6f-4051-9848-b2a027f6eb9d",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "death_backward",
+   "model": "hero-male v1.0.0 (b030ae44)",
+   "credits_charged": 0.5,
+   "rig_anim": "death",
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/death_death_backward_video.mp4",
+     "sha256": "bee6e2ab494d2f334be492d23e47aaeca41307ab691881f4ce502b7ec9860319",
+     "bytes": 228336,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-e8f03d2078040b6707069cc254f65dcd.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/death_death_backward.glb",
+     "sha256": "f83550bcc8aa87701e7c81d2a8f0a7ed8391123ba8698fbd28f45cc6c9a045f7",
+     "bytes": 229460,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/11dce2a9acc3985afbe549d19fee748a.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  }
+ },
+ "recovered_at": "2026-11-28T18:21:52Z"
+}

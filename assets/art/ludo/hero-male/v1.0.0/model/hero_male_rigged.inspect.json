@@ -1,0 +1,144 @@
+{
+ "file": "hero_male_rigged.glb",
+ "bytes": 5436412,
+ "generator": "https://github.com/mikedh/trimesh",
+ "extras": {
+  "ludo_rig": {
+   "joint_naming": "smpl"
+  }
+ },
+ "meshes": [
+  {
+   "name": "geometry_0",
+   "vertices": 33842,
+   "triangles": 50232,
+   "attributes": [
+    "JOINTS_0",
+    "NORMAL",
+    "POSITION",
+    "TEXCOORD_0",
+    "WEIGHTS_0"
+   ],
+   "min": [
+    -0.36636096239089966,
+    -0.4998779296875,
+    -0.09332765638828278
+   ],
+   "max": [
+    0.3665023744106293,
+    0.499908447265625,
+    0.09328728169202805
+   ]
+  }
+ ],
+ "skins": [
+  {
+   "name": "skintokens_rig",
+   "joints": [
+    "Pelvis",
+    "Spine1",
+    "Spine2",
+    "Spine3",
+    "Neck",
+    "Head",
+    "L_Collar",
+    "L_Shoulder",
+    "L_Elbow",
+    "L_Wrist",
+    "bone_10",
+    "bone_11",
+    "bone_12",
+    "bone_13",
+    "bone_14",
+    "bone_15",
+    "bone_16",
+    "bone_17",
+    "bone_18",
+    "bone_19",
+    "bone_20",
+    "bone_21",
+    "bone_22",
+    "bone_23",
+    "bone_24",
+    "R_Collar",
+    "R_Shoulder",
+    "R_Elbow",
+    "R_Wrist",
+    "bone_29",
+    "bone_30",
+    "bone_31",
+    "bone_32",
+    "bone_33",
+    "bone_34",
+    "bone_35",
+    "bone_36",
+    "bone_37",
+    "bone_38",
+    "bone_39",
+    "bone_40",
+    "bone_41",
+    "bone_42",
+    "bone_43",
+    "L_Hip",
+    "L_Knee",
+    "L_Ankle",
+    "L_Foot",
+    "R_Hip",
+    "R_Knee",
+    "R_Ankle",
+    "R_Foot"
+   ]
+  }
+ ],
+ "animations": [
+  {
+   "name": "walk_loop_quaternius",
+   "channels": 53,
+   "duration_s": 1.3333333730697632,
+   "keys": 41
+  }
+ ],
+ "textures": [
+  {
+   "index": 0,
+   "roles": [
+    "baseColor"
+   ],
+   "mime": "image/jpeg",
+   "bytes": 784358,
+   "uri": null
+  },
+  {
+   "index": 1,
+   "roles": [
+    "normal"
+   ],
+   "mime": "image/jpeg",
+   "bytes": 1350766,
+   "uri": null
+  },
+  {
+   "index": 2,
+   "roles": [
+    "metallicRoughness"
+   ],
+   "mime": "image/jpeg",
+   "bytes": 737855,
+   "uri": null
+  }
+ ],
+ "materials": 1,
+ "bounds": {
+  "min": [
+   -0.36636096239089966,
+   -0.4998779296875,
+   -0.09332765638828278
+  ],
+  "max": [
+   0.3665023744106293,
+   0.499908447265625,
+   0.09328728169202805
+  ],
+  "height_y": 0.999786376953125
+ }
+}
