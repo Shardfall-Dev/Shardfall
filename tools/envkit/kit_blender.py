@@ -92,6 +92,18 @@ def mat_tex(name, rough=0.85, bump=0.45, period=PERIOD, tint=1.0):
         bw = N.new('ShaderNodeRGBToBW'); bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.02
         L.new(im.outputs['Color'], bw.inputs['Color']); L.new(bw.outputs['Val'], bp.inputs['Height']); L.new(bp.outputs['Normal'], bs.inputs['Normal'])
     MATS[key] = m; return m
+def mat_uv(name, rough=0.55, bump=0.7):
+    """image texture read through the mesh's own UVs (for slopes, where box projection smears the courses)"""
+    key = ('uv', name, bump)
+    if key in MATS: return MATS[key]
+    m = bpy.data.materials.new('uv_' + name); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
+    bs = N['Principled BSDF']; bs.inputs['Roughness'].default_value = rough
+    tc = N.new('ShaderNodeTexCoord'); im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(TEXTURES[name], check_existing=True); im.interpolation = 'Cubic'
+    L.new(tc.outputs['UV'], im.inputs['Vector']); L.new(im.outputs['Color'], bs.inputs['Base Color'])
+    if bump:
+        bw = N.new('ShaderNodeRGBToBW'); bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.02
+        L.new(im.outputs['Color'], bw.inputs['Color']); L.new(bw.outputs['Val'], bp.inputs['Height']); L.new(bp.outputs['Normal'], bs.inputs['Normal'])
+    MATS[key] = m; return m
 WHITE = (1, 1, 1, 1)
 
 def tex_slab(a0, a1, z0, z1, t, along, name, tint=WHITE):
@@ -245,15 +257,16 @@ def frame_run(rnd, L, H, t, along='x', opening=None, z_plinth=0.42):
         else: box(-d, L / 2 - 0.5, zc - 0.035, d, L / 2 + 0.5, zc + 0.035, ok, rx=s * 38)
 
 def frame_tex(rnd, L, H, t, along, opening, z_plinth=0.42):
+    if along == 'x': H = min(H, EAVE_H - 0.08)   # eave walls stop under the fascia: near walls draw over the roof, so a taller top pokes above the eave line
     tex_slab(0, L, 0, z_plinth, t + 0.03, along, 'granite') if has_tex('granite') else rubble_run(rnd, L, z_plinth, t + 0.02, along)
-    tex_holed(L, z_plinth, H, t * 0.9, along, 'limewash', opening)
+    tex_holed(L, z_plinth, H - 0.01, t * 0.9, along, 'limewash', opening)   # stops under the top plate: coincident faces shade each other black
     d = t * .5 + 0.012
     def B(a0, a1, z0, z1, **kw):
         if along == 'x': return oak_box(a0, -d, z0, a1, d, z1, **kw)
         return oak_box(-d, a0, z0, d, a1, z1, **kw)
-    B(0, L, z_plinth, z_plinth + 0.1); B(0, L, H - 0.12, H); B(0, 0.1, z_plinth, H); B(L - 0.1, L, z_plinth, H)
+    B(0, L, z_plinth, z_plinth + 0.1); B(0, L, H - 0.12, H); B(0, 0.1, z_plinth + 0.1, H - 0.12); B(L - 0.1, L, z_plinth + 0.1, H - 0.12)
     if not opening:
-        B(0, L, 1.42, 1.5); s_ = 1 if rnd.random() < 0.5 else -1; zc = (z_plinth + 1.42) / 2
+        B(0.1, L - 0.1, 1.42, 1.5); s_ = 1 if rnd.random() < 0.5 else -1; zc = (z_plinth + 1.42) / 2
         if along == 'x': B(L / 2 - 0.5, L / 2 + 0.5, zc - 0.035, zc + 0.035, ry=s_ * 38)
         else: B(L / 2 - 0.5, L / 2 + 0.5, zc - 0.035, zc + 0.035, rx=s_ * 38)
 
@@ -301,7 +314,7 @@ def corner_piece(mat, seed):
     if mat == 'granite' and has_tex('granite'):
         box(-s - 0.02, -s - 0.02, 0, s + 0.02, s + 0.02, WALL_H + 0.06, WHITE, mat=mat_tex('granite', period=1.0), bevel=0.015); return
     if mat == 'whitewash' and has_tex('oak'):
-        box(-s - .03, -s - .03, 0, s + .03, s + .03, 0.42, WHITE, mat=mat_tex('granite', period=1.0)); oak_box(-s, -s, 0.42, s, s, WALL_H + 0.06); return
+        box(-s - .03, -s - .03, 0, s + .03, s + .03, 0.42, WHITE, mat=mat_tex('granite', period=1.0)); oak_box(-s, -s, 0.42, s, s, WALL_H); return
     if mat == 'granite':
         z = 0.0; i = 0
         while z < WALL_H + 0.08:
@@ -316,12 +329,20 @@ def roof_panel(side, seed, x_len=1.0):
     """one tile of slate roof along game x. side 'far': eave at y=0 rising to the ridge at y=1; 'near': ridge at y=0 down to y=1."""
     rnd = random.Random(seed); run = 1.0 + OVER; rise = RIDGE_H - EAVE_H
     if has_tex('slate'):
+        # one deck with explicit UVs: u runs along the eave in world metres (period 2 m, CUR_OFF carries the tile parity),
+        # v runs up the slope, so slate courses lie parallel to the eave on every panel. Overlaps its neighbours by 2 cm.
+        TP = 2.0; ov = 0.02; L = math.hypot(run, rise)
         def P2(f, a, lift=0.0): dist = f * run; return G(a, (1.0 + OVER - dist) if side == 'near' else (dist - OVER), EAVE_H + f * rise + lift)
-        bm = bmesh.new(); vv = [bm.verts.new(P2(0, 0, .04)), bm.verts.new(P2(0, x_len, .04)), bm.verts.new(P2(1, x_len, .04)), bm.verts.new(P2(1, 0, .04))]
-        bm.faces.new(vv if side == 'far' else vv[::-1]); bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.06)
-        o = _obj(bm, 'slates', WHITE, mat_tex('slate', rough=0.55, bump=0.7, period=1.0))
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
+        corners = [(0, -ov), (0, x_len + ov), (1, x_len + ov), (1, -ov)]
+        vv = [bm.verts.new(P2(f, a, .04)) for f, a in corners]
+        face = bm.faces.new(vv if side == 'far' else vv[::-1])
+        for lp in face.loops:
+            f, a = corners[vv.index(lp.vert)]; lp[uvl].uv = (a / TP + CUR_OFF[0], f * L / TP)
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.05)
+        _obj(bm, 'slates', WHITE, mat_uv('slate'))
         ey = (1.0 + OVER) if side == 'near' else -OVER
-        box(0, ey - 0.03, EAVE_H - 0.12, x_len, ey + 0.03, EAVE_H + 0.02, hexcol(PAL['oakd']))
+        box(-0.02, ey - 0.03, EAVE_H - 0.12, x_len + 0.02, ey + 0.03, EAVE_H + 0.02, hexcol(PAL['oakd']))
         if side == 'near':
             for c in range(4): box(c * 0.25 + 0.005, -0.07, RIDGE_H + 0.03, c * 0.25 + 0.245, 0.07, RIDGE_H + 0.11, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02)
         return
@@ -571,10 +592,10 @@ def kit_mining_v1():
             suf = '' if kind == 'plain' else ('_window' if kind == 'window' else '_doorframe')
             K[f'wall_{mat}{suf}_x_b'] = (off(lambda m=mat, k=kind: wall_piece(m, 'x', k, hash((m, k, 'xb')) & 0xffff), .5, 0), 64, 140, 12, 118, 'wall')
             K[f'wall_{mat}{suf}_z_b'] = (off(lambda m=mat, k=kind: wall_piece(m, 'z', k, hash((m, k, 'zb')) & 0xffff), 0, .5), 64, 140, 52, 118, 'wall')
-    K['roof_slate_far_x'] = (lambda: roof_panel('far', 21), 96, 190, 32, 168, 'wall')
-    K['roof_slate_near_x'] = (off(lambda: roof_panel('near', 22), 0, .5), 96, 190, 32, 168, 'wall')
-    K['roof_slate_far_x_b'] = (off(lambda: roof_panel('far', 23), .5, 0), 96, 190, 32, 168, 'wall')
-    K['roof_slate_near_x_b'] = (off(lambda: roof_panel('near', 24), .5, .5), 96, 190, 32, 168, 'wall')
+    K['roof_slate_far_x'] = (lambda: roof_panel('far', 21), 128, 190, 48, 168, 'wall')
+    K['roof_slate_near_x'] = (off(lambda: roof_panel('near', 22), 0, .5), 128, 190, 48, 168, 'wall')
+    K['roof_slate_far_x_b'] = (off(lambda: roof_panel('far', 23), .5, 0), 128, 190, 48, 168, 'wall')
+    K['roof_slate_near_x_b'] = (off(lambda: roof_panel('near', 24), .5, .5), 128, 190, 48, 168, 'wall')
     K['chimney_forge'] = (lambda: chimney('forge', 31), 96, 260, 48, 236, 'wall')
     K['chimney_cottage'] = (lambda: chimney('cottage', 32), 48, 220, 24, 200, 'wall')
     K['post_timber'] = (lambda: timber_post(41), 32, 120, 16, 106, 'wall')
