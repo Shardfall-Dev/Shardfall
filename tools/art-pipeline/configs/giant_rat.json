@@ -1,5 +1,5 @@
 {
- "about": "Bestiary 2.0 batch 0, quadruped proof: the Ludo giant rat (assets/art/ludo/giant-rat/v1.0.0), General rig. Idle, bite and hit are Ludo prompt clips made for this rat (animate3DModel, 4 candidates each; the chosen take is named in clips). Walk and Death are keyed in Blender by blender/quadruped_keys.py from the quadruped block (Ludo cannot make quadruped gaits, and none of its 4 death takes fell over). Same world scale as the orc (40 px per metre).",
+ "about": "Bestiary 2.0 batch 0, quadruped proof: the Ludo giant rat (assets/art/ludo/giant-rat/v1.0.0), General rig. Idle, bite and hit are Ludo prompt clips made for this rat (animate3DModel, 4 candidates each; the chosen take is named in clips). Walk and Death are keyed in Blender by blender/quadruped_keys.py from the quadruped block (Ludo cannot make quadruped gaits, and none of its 4 death takes fell over). Same world scale as the orc (40 px per metre). Run 1: the importer cut Idle and Attack to a 4-frame 'cycle', so both are imported with #nocycle (whole clip: forward then back). Attack renders 9 frames so frame 4 is the clip's midpoint (the bite's reach) = contact.",
  "pack_name": "Shardfall_GiantRat3D",
  "version": "0.1.0",
  "armature": "Armature",
@@ -143,7 +143,7 @@
   {
    "name": "Attack",
    "action": "Attack",
-   "frames": 8,
+   "frames": 9,
    "loop": false
   },
   {
@@ -173,12 +173,21 @@
    "walk": {
     "action": "Walk",
     "pick": "all",
-    "strideTiles": 0.38,
+    "strideTiles": 0.371,
     "loop": true
    },
    "attack": {
     "action": "Attack",
-    "pick": "all",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     8
+    ],
     "durationMs": [
      110,
      110,

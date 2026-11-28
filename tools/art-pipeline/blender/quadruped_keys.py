@@ -106,12 +106,13 @@ def main():
     W = arm.matrix_world; Wi = W.inverted(); W3i = W.to_3x3().normalized().inverted()
     up = (W3i @ Vector((0, 0, 1))).normalized()
     head_w = W @ arm.data.bones[Q['head']].head_local; root_w = W @ arm.data.bones[root].head_local
-    fwd_w = Vector((0, -1 if head_w.y < root_w.y else 1, 0))        # the side the head is on (S = -Y)
+    fwd_w = Vector((head_w.x - root_w.x, head_w.y - root_w.y, 0)).normalized()   # the way the head points (S = -Y)
     fwd = (W3i @ fwd_w).normalized(); lat = fwd.cross(up).normalized()
     meshes = body_meshes(arm); lo, hi = world_bbox(meshes)
-    height = hi.z - lo.z; width = hi.x - lo.x
+    height = hi.z - lo.z
+    width = abs((hi - lo).x * fwd_w.y) + abs((hi - lo).y * fwd_w.x)   # across the body
     s_arm = 1.0 / W.to_scale().x                                     # world metres -> armature units
-    report = {'facing': 'S (-Y)' if fwd_w.y < 0 else 'N (+Y), turned by sf_render facing_offset_deg',
+    report = {'facing_vector': [round(fwd_w.x, 3), round(fwd_w.y, 3)],
               'height_m': round(height, 3), 'width_m': round(width, 3)}
 
     # ---------------- walk ----------------

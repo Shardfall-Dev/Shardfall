@@ -140,7 +140,15 @@
    },
    "death": {
     "action": "Death",
-    "pick": "all",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     5,
+     6,
+     7
+    ],
     "durationMs": 110,
     "loop": false
    }
@@ -164,5 +172,5 @@
   ],
   "weapon_drop_px": 10
  },
- "scale_note": "1.8 m like the orc and the humans (72 px). The attack picks and contact frame are the orc's, since the clip is the same; check attack_bboxes after the render."
+ "scale_note": "1.8 m like the orc and the humans (72 px). The attack picks and contact frame are the orc's, since the clip is the same; check attack_bboxes after the render. Death frame 4 (mid-fall) touched the W/E cell edge in run 1, so it is left out of the sheet (pick)."
 }

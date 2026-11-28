@@ -8,3 +8,27 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-28T22:56Z	0	giant_rat	animate3DModel bite	b0b0c859-dba6-477f-b312-8fd365eeb2df	0.5	running	
 2026-11-28T22:56Z	0	giant_rat	animate3DModel hit	f795c038-9b45-4cea-b236-450793578337	0.5	running	
 2026-11-28T22:56Z	0	giant_rat	animate3DModel death loop=false	4467f40d-8268-4ac3-9ff0-5512c4d022e6	0.5	running	
+2026-11-28T23:03Z	1	wolf	create3DModelImage	1737ec1d-a3d2-4b7c-8982-7c9a4cc39803	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	bear	create3DModelImage	f65cff37-d612-4e36-846b-788962e0473f	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	deer	create3DModelImage	9a37df0b-8874-41db-b230-69031ca36763	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	boar	create3DModelImage	6fe7443e-42ec-4d63-a07d-46d52c57d3c9	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	hare	create3DModelImage	6b51742d-a59b-4a0c-acfd-04187bb6cb98	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	zombie	create3DModelImage	9d8d4df4-9e2e-433d-a01d-508d64b1996b	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	ratman	create3DModelImage	93a57a82-20d1-4648-b753-a839922e7621	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	ogre	create3DModelImage	3b94baad-89c0-42f2-86b3-2e6a81bb206e	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	lizardman	create3DModelImage	1ab2926a-2ac0-47ed-9899-4e10e10b85da	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	troll	create3DModelImage	27e12de1-2e00-4657-a519-c3a77ae77f2f	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	ettin	create3DModelImage	22e4e2f4-15ed-4862-ac85-ee004b2ac4cc	0.5	succeeded	concept1
+2026-11-28T23:03Z	1	lich	create3DModelImage	e66e0bbc-1083-45ed-a31f-4cc96a8a6269	0.5	succeeded	concept1
+2026-11-28T23:05Z	1	wolf	create3DModel prop+rig	1b0e360f-6983-47af-bc2a-c3984eb40de4	5	submitted	model1
+2026-11-28T23:05Z	1	bear	create3DModel prop+rig	82353944-384a-4872-b09d-36c617d1e046	5	submitted	model1
+2026-11-28T23:05Z	1	lizardman	create3DModel prop+rig	1f823ced-95f7-49e0-a417-a35494783040	5	submitted	model1
+2026-11-28T23:05Z	1	troll	create3DModel prop+rig	43748548-4b91-4106-b34b-c23c26f66e61	5	submitted	model1
+2026-11-28T23:05Z	1	ettin	create3DModel prop+rig	ef296d62-761a-4234-bb7c-fcc71f9160c7	5	submitted	model1
+2026-11-28T23:05Z	1	zombie	create3DModel prop+rig	2d792892-e2d0-4756-be8b-94a4c3a003ad	5	submitted	model1
+2026-11-28T23:05Z	1	ratman	create3DModel prop+rig	99f06c97-b5f8-4cf6-ae70-711e960006a9	5	submitted	model1
+2026-11-28T23:05Z	1	ogre	create3DModel prop+rig	0f02712e-a5b6-46a2-84d8-39707bd0d336	5	submitted	model1
+2026-11-28T23:05Z	1	lich	create3DModel prop+rig	e31b9c24-5c0d-43e9-90ba-9399bf5eacc4	5	submitted	model1
+2026-11-28T23:05Z	1	deer	create3DModel prop+rig	0e41984f-5e75-46d6-9013-5ae0cbf1de54	5	submitted	model1
+2026-11-28T23:05Z	1	boar	create3DModel prop+rig	55510844-7126-4347-b833-6b11e3bb0640	5	submitted	model1
+2026-11-28T23:05Z	1	hare	create3DModel prop+rig	fd1ed74a-7443-42b4-be8d-6988e584ec49	5	submitted	model1
