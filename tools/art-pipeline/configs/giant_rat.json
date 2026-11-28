@@ -1,0 +1,228 @@
+{
+ "about": "Bestiary 2.0 batch 0, quadruped proof: the Ludo giant rat (assets/art/ludo/giant-rat/v1.0.0), General rig. Idle, bite and hit are Ludo prompt clips made for this rat (animate3DModel, 4 candidates each; the chosen take is named in clips). Walk and Death are keyed in Blender by blender/quadruped_keys.py from the quadruped block (Ludo cannot make quadruped gaits, and none of its 4 death takes fell over). Same world scale as the orc (40 px per metre).",
+ "pack_name": "Shardfall_GiantRat3D",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [
+  160,
+  160
+ ],
+ "anchor": [
+  80,
+  137
+ ],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 0.6,
+ "figure_px": 24,
+ "facing_offset_deg": 0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "look": {
+  "matte": true,
+  "max_specular": 0.15,
+  "min_roughness": 0.7
+ },
+ "out": "render_out/giant_rat",
+ "mask_classes": [
+  {
+   "kind": "primary",
+   "hue": [
+    12,
+    52
+   ],
+   "sat": [
+    0.06,
+    0.75
+   ],
+   "val": [
+    0.12,
+    1.0
+   ],
+   "about": "grey-brown fur (pink ears, paws, tail and the teeth stay)"
+  }
+ ],
+ "layers": [
+  {
+   "id": "body",
+   "masks": true
+  }
+ ],
+ "clips": {
+  "Idle": "clips/idle_b.glb (Air Smelling)",
+  "Attack": "clips/bite_d.glb (Biting Lunge)",
+  "Hit": "clips/hit_c.glb (Startled Flinch)"
+ },
+ "quadruped": {
+  "root": "bone_0",
+  "head": "bone_6",
+  "spine": [
+   "bone_1",
+   "bone_2",
+   "bone_3",
+   "bone_4",
+   "bone_5"
+  ],
+  "tail": [
+   "bone_48",
+   "bone_49",
+   "bone_50",
+   "bone_51",
+   "bone_52"
+  ],
+  "legs": {
+   "LH": {
+    "chain": [
+     "bone_34",
+     "bone_35",
+     "bone_36"
+    ],
+    "paw": "bone_37",
+    "phase": 0.0
+   },
+   "LF": {
+    "chain": [
+     "bone_12",
+     "bone_13",
+     "bone_14"
+    ],
+    "paw": "bone_15",
+    "phase": 0.25
+   },
+   "RH": {
+    "chain": [
+     "bone_41",
+     "bone_42",
+     "bone_43"
+    ],
+    "paw": "bone_44",
+    "phase": 0.5
+   },
+   "RF": {
+    "chain": [
+     "bone_23",
+     "bone_24",
+     "bone_25"
+    ],
+    "paw": "bone_26",
+    "phase": 0.75
+   }
+  },
+  "walk": {
+   "frames": 24,
+   "duty": 0.6,
+   "stride_m": 0.42,
+   "lift_m": 0.06,
+   "bob_m": 0.012,
+   "sway_deg": 3,
+   "tail_deg": 12,
+   "nod_deg": 3
+  },
+  "death": {
+   "frames": 20,
+   "side": "right",
+   "roll_deg": 88,
+   "tuck_deg": 28,
+   "droop_deg": 22
+  }
+ },
+ "actions": [
+  {
+   "name": "Idle",
+   "action": "Idle",
+   "frames": 6,
+   "fps": 6
+  },
+  {
+   "name": "Walk",
+   "action": "Walk",
+   "frames": 8,
+   "fps": 12
+  },
+  {
+   "name": "Attack",
+   "action": "Attack",
+   "frames": 8,
+   "loop": false
+  },
+  {
+   "name": "Hit",
+   "action": "Hit",
+   "frames": 5,
+   "loop": false
+  },
+  {
+   "name": "Death",
+   "action": "Death",
+   "frames": 8,
+   "loop": false
+  }
+ ],
+ "bestiary": {
+  "id": "rat",
+  "name": "Giant rat",
+  "pack_version": "1.3.0",
+  "animations": {
+   "idle": {
+    "action": "Idle",
+    "pick": "all",
+    "durationMs": 220,
+    "loop": true
+   },
+   "walk": {
+    "action": "Walk",
+    "pick": "all",
+    "strideTiles": 0.38,
+    "loop": true
+   },
+   "attack": {
+    "action": "Attack",
+    "pick": "all",
+    "durationMs": [
+     110,
+     110,
+     90,
+     80,
+     120,
+     120,
+     120,
+     140
+    ],
+    "contactIndex": 4,
+    "loop": false
+   },
+   "hit": {
+    "action": "Hit",
+    "pick": "all",
+    "durationMs": 70,
+    "loop": false
+   },
+   "death": {
+    "action": "Death",
+    "pick": "all",
+    "durationMs": 100,
+    "loop": false
+   }
+  },
+  "variants": [
+   {
+    "id": "brown"
+   },
+   {
+    "id": "sewer",
+    "primary": "#5e5a55"
+   },
+   {
+    "id": "plague",
+    "primary": "#6f7347"
+   },
+   {
+    "id": "pale",
+    "primary": "#b8ad9c"
+   }
+  ],
+  "weapon_drop_px": 0
+ },
+ "scale_note": "0.6 m to the ear tips, about 0.9 m nose to tail, against the orc's 1.8 m. strideTiles is a placeholder until quadruped_keys.py reports stride_tiles."
+}

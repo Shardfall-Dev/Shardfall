@@ -38,7 +38,7 @@ GL2BL = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # gl
 
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    o = {'glb': None, 'layers': None, 'height': 1.8, 'out': None, 'anim': [], 'anim_glb': [], 'info': None}
+    o = {'glb': None, 'layers': None, 'height': 1.8, 'out': None, 'anim': [], 'anim_glb': [], 'info': None, 'centre': 'root'}
     i = 0
     while i < len(a):
         k = a[i]; v = a[i + 1] if i + 1 < len(a) else None
@@ -49,6 +49,7 @@ def args():
         elif k == '--anim': o['anim'].append(v.split('=', 1))
         elif k == '--anim-glb': o['anim_glb'].append(v.split('=', 1))
         elif k == '--master-info': o['info'] = v
+        elif k == '--centre': o['centre'] = v       # root (default: the first bone, a biped's pelvis) or bbox (quadrupeds)
         else: raise SystemExit('import_ludo_base: unknown option %s' % k)
         i += 2
     if not o['glb'] or not o['out']: raise SystemExit('import_ludo_base: --glb and --out are required')
@@ -323,6 +324,7 @@ def main():
     lo, hi = world_bbox(meshes, arm)
     # feet on the origin; x/y centred on the pelvis (not the bbox, which the arms make lopsided) so turning in place is stable
     pel = arm.matrix_world @ arm.data.bones[0].head_local
+    if o['centre'] == 'bbox': pel = (lo + hi) / 2   # a quadruped's root bone sits at its hips: turn about the middle of the body
     arm.location = arm.location - Vector((pel.x, pel.y, lo.z)); bpy.context.view_layer.update()
     lo, hi = world_bbox(meshes, arm)
 
@@ -377,7 +379,7 @@ def main():
     info = {'source_glb': os.path.relpath(o['glb']).replace(os.sep, '/'), 'source_glb_sha256': glb_hash, 'blender': bpy.app.version_string,
             'height_m': round(hi.z - lo.z, 4), 'scale': round(s, 6), 'feet_z': round(lo.z, 5), 'armature': arm.name,
             'bones': len(arm.data.bones), 'body_meshes': [m.name for m in meshes], 'layers': layer_ids, 'actions': named,
-            'removed_bone_display_shapes': n_shapes, 'clips': clips, 'clip_convert_check_m': check}
+            'removed_bone_display_shapes': n_shapes, 'centre': o['centre'], 'clips': clips, 'clip_convert_check_m': check}
     sc['sf_master'] = json.dumps(info)                # recorded inside the .blend too
     os.makedirs(os.path.dirname(os.path.abspath(o['out'])), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o['out']), compress=True)

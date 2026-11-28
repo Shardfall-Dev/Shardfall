@@ -1,0 +1,10 @@
+time_utc	batch	creature	tool	job_id	credits	status	notes
+2026-11-28T22:49Z	0	skeleton	create3DModelImage	6b7ce128-fed1-4f07-b0f3-c6c689e938e1	0.5	succeeded	concept 1
+2026-11-28T22:49Z	0	giant_rat	create3DModelImage	397c2b92-7f4e-4cd3-b829-abe438b7bca3	0.5	succeeded	concept 1
+2026-11-28T22:50Z	0	skeleton	create3DModel prop+rig smpl	8d6c4703-7369-45e2-80ce-736f41a68d3d	5	succeeded	
+2026-11-28T22:50Z	0	giant_rat	create3DModel prop+rig	d1d7cb38-3cb8-4ecf-bf78-b43f8bf2fc49	5	succeeded	
+2026-11-28T22:55Z	ledger	update					skeleton and rat models succeeded (5 each), rigged true
+2026-11-28T22:56Z	0	giant_rat	animate3DModel idle	88a34b86-e459-4399-956e-33e97b05c381	0.5	running	
+2026-11-28T22:56Z	0	giant_rat	animate3DModel bite	b0b0c859-dba6-477f-b312-8fd365eeb2df	0.5	running	
+2026-11-28T22:56Z	0	giant_rat	animate3DModel hit	f795c038-9b45-4cea-b236-450793578337	0.5	running	
+2026-11-28T22:56Z	0	giant_rat	animate3DModel death loop=false	4467f40d-8268-4ac3-9ff0-5512c4d022e6	0.5	running	
