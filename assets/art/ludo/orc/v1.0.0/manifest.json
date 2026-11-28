@@ -1,0 +1,592 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "generations": {
+  "71bf741a-da6c-4dee-9969-bd2b56264133": {
+   "id": "71bf741a-da6c-4dee-9969-bd2b56264133",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "rig": true,
+   "joint_naming": "smpl",
+   "credits_charged": 5,
+   "from_image_job": "8e291219-6d0d-4d7a-a6a8-e9750096a4e2",
+   "reference": "source/orc_bestiary_v1_S_neutral_x4.webp (bestiary v1 orc, S neutral frame)",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/orc_rigged.glb",
+     "sha256": "efa606c9c433c8c34bdc40303fa80b3f38444c06f06b167977ae7689fdc2472e",
+     "bytes": 8033528,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5a1e9c327912779651bb3e0500525a08.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/orc_rigged_source.webp",
+     "sha256": "b95415ffa821252014f4343e0d423d3eeadf41493cdde2ccfab66f57c11fbfc7",
+     "bytes": 406060,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/3407d9209c25da8dfb828a4d8c9b3065.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/orc_rigged_snaps0.png",
+     "sha256": "423d32558b5c7c95b933490759f3e1aa13c3658ce39588d44351d2b9b141dcd1",
+     "bytes": 29168,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-337348a4b76bca5842ae728ef25fff65.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/orc_rigged_snaps1.png",
+     "sha256": "c7911b466571f2da543bc23dde1bc4d12d0ea6defbb02c3c114637c473d4f5dc",
+     "bytes": 28608,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-e4010354e7a77a6b26f4db2b52d23ea6.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/orc_rigged_snaps2.png",
+     "sha256": "c4507fefc4720399939b7b210685362019a1f7a38137800f386eab57030d174b",
+     "bytes": 25510,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-302a80fae8181573992d515dcf8af519.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/orc_rigged_snaps3.png",
+     "sha256": "46c3d025b3557b21106c1923b6d56a014156fd5e4c039b465be5115b1038d5a4",
+     "bytes": 26072,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-f3e7cdb236ec0a7b279df612dcce2381.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:S": {
+   "id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:S",
+   "job_id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "idle_loop_quaternius",
+   "direction": "S",
+   "num_frames": 8,
+   "num_cols": 4,
+   "num_rows": 2,
+   "fps": 3.2,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/idle_S.webp",
+     "sha256": "95e8999c95c371724e1ece9de7a73f07a5771068385b3ebe82a1d95262978c2c",
+     "bytes": 177032,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ac58654f726e76e802b64e16a461b8f6.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/idle_S_video.mp4",
+     "sha256": "78f68376e938dacdc0f84af2f2d7ba0567b6d0699a0a30115bc984f46ffbf5d3",
+     "bytes": 86799,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/2f9ed88a02e58b09a12d7eb33c20b323.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:SW": {
+   "id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:SW",
+   "job_id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "idle_loop_quaternius",
+   "direction": "SW",
+   "num_frames": 8,
+   "num_cols": 4,
+   "num_rows": 2,
+   "fps": 3.2,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/idle_SW.webp",
+     "sha256": "ddaa742ec47de55ba142e1f0c3f6d4816b2dde47545eef9e7b3759a4cb78c986",
+     "bytes": 152658,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/c404c01ac3f42997a24017e92f4df322.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/idle_SW_video.mp4",
+     "sha256": "2496756307da31bfe05f67a4853dd311250b60d0923ddf1be423fdd5bc9fe581",
+     "bytes": 80562,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/e5c31a9e285796a03352f27d31046255.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:W": {
+   "id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:W",
+   "job_id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "idle_loop_quaternius",
+   "direction": "W",
+   "num_frames": 8,
+   "num_cols": 4,
+   "num_rows": 2,
+   "fps": 3.2,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/idle_W.webp",
+     "sha256": "231b58a70a661e76f06ad3de704f54ef5c679c87e01e33fd2979dcbcaf63f6bc",
+     "bytes": 145428,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/203e5646ba269c1280811423696f1ee3.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/idle_W_video.mp4",
+     "sha256": "948cb3c778a6c8629f68adc2609117925cdb0c38b02aa6dd8e025edc5a8b7bb7",
+     "bytes": 79827,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/4dbb6e2785e68bffed33ec5ae9f62e09.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:NW": {
+   "id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:NW",
+   "job_id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "idle_loop_quaternius",
+   "direction": "NW",
+   "num_frames": 8,
+   "num_cols": 4,
+   "num_rows": 2,
+   "fps": 3.2,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/idle_NW.webp",
+     "sha256": "2ce161ff0a5e14accd4c2dcad3afb565377d30ab2080d49504364edb4d74847b",
+     "bytes": 159816,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/71b78ae1eb9694b0267c901ccb9bd171.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/idle_NW_video.mp4",
+     "sha256": "c2d983f72ea27423930b4275e22e63761d320f04582d8111cdfd6e19b6e0e3df",
+     "bytes": 82509,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/44712ab9c4941e589d52ca9d0a1a82fb.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:N": {
+   "id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf:N",
+   "job_id": "2d15636e-3180-4f42-b8d1-cc8ddad4a3cf",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "idle_loop_quaternius",
+   "direction": "N",
+   "num_frames": 8,
+   "num_cols": 4,
+   "num_rows": 2,
+   "fps": 3.2,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/idle_N.webp",
+     "sha256": "4094d5e464b8e618f6f30f186fd0bfa837b8c9a393086e11d870a44b84b31a5d",
+     "bytes": 164868,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6e940538b78c0b290e29497770d12d00.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/idle_N_video.mp4",
+     "sha256": "14351c9e47c6482a3034d10db2fd2739a77ae1cd97fe38f9e21d2184b582075a",
+     "bytes": 80288,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/755e016736fd4a69bdf5b04c59cad8cf.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "50ce9b77-3854-444f-a64d-97674a516e3b:S": {
+   "id": "50ce9b77-3854-444f-a64d-97674a516e3b:S",
+   "job_id": "50ce9b77-3854-444f-a64d-97674a516e3b",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "walk_forward",
+   "direction": "S",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/walk_S.webp",
+     "sha256": "74bd53d609c04f2793dc4d259b27e0f62f16ce95c32cbf9c4de37e8869448a23",
+     "bytes": 246490,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/0fda120ccd9f8a5c03dcd01147bdc8d6.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/walk_S_video.mp4",
+     "sha256": "6a0f9e0425761cd8a1a32a1ec8f5d73057517e410a28d0cfee1162150931488c",
+     "bytes": 160260,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/2729d18118c0e0efae9613ccc70b3629.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "50ce9b77-3854-444f-a64d-97674a516e3b:SW": {
+   "id": "50ce9b77-3854-444f-a64d-97674a516e3b:SW",
+   "job_id": "50ce9b77-3854-444f-a64d-97674a516e3b",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "walk_forward",
+   "direction": "SW",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/walk_SW.webp",
+     "sha256": "12ab7be7a838d9bc1a049d3c4574155ba221b83d121d32b9f8a73d0975ba1e04",
+     "bytes": 244952,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/800d5aad2a368222913b1b61b8421457.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/walk_SW_video.mp4",
+     "sha256": "2fa87ef131e9ebd1232805a1f68e1b9828cb9e28b3ad6e816c68f81c814b46de",
+     "bytes": 164734,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ecd2a196e9e0a6900ba3f93121006537.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "50ce9b77-3854-444f-a64d-97674a516e3b:W": {
+   "id": "50ce9b77-3854-444f-a64d-97674a516e3b:W",
+   "job_id": "50ce9b77-3854-444f-a64d-97674a516e3b",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "walk_forward",
+   "direction": "W",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/walk_W.webp",
+     "sha256": "310cc66332a078c2b3e819507d11d9133380e265d7ba83256581733b84c535ff",
+     "bytes": 214308,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/54b0cc7d7b9ef106e05ab5e0d569be2c.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/walk_W_video.mp4",
+     "sha256": "177fe729a78d754dd6f3b697f36e7cb47b673cf77a2fa5ae017fd6e994ca2bd7",
+     "bytes": 145201,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/9c3a847256922aadfd6c0da4454796a4.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "50ce9b77-3854-444f-a64d-97674a516e3b:NW": {
+   "id": "50ce9b77-3854-444f-a64d-97674a516e3b:NW",
+   "job_id": "50ce9b77-3854-444f-a64d-97674a516e3b",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "walk_forward",
+   "direction": "NW",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/walk_NW.webp",
+     "sha256": "fb6941ccac594254a8b9bb0f0676f4ef172e9222f0305866617ef45950fc7fed",
+     "bytes": 205464,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/f7e5dce70c8d1038fdc30d9d4eb773f3.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/walk_NW_video.mp4",
+     "sha256": "15ebbad8cdf266c7932fe69a77e0e3ebcb6415ae1cb43ef85cfebf5664994682",
+     "bytes": 141385,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/b0514135cbb91a12f0045fca9ef61175.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "50ce9b77-3854-444f-a64d-97674a516e3b:N": {
+   "id": "50ce9b77-3854-444f-a64d-97674a516e3b:N",
+   "job_id": "50ce9b77-3854-444f-a64d-97674a516e3b",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "walk_forward",
+   "direction": "N",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/walk_N.webp",
+     "sha256": "f5f49d94049538a4ace02040d03c62da8602393bdcc4bd8cbf00308221468cfe",
+     "bytes": 218298,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/88c66c78313482a14840255bc5111516.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/walk_N_video.mp4",
+     "sha256": "f658c6cc86e903f640983b6f56644c36aef9611fdb878dc174ce8d37f8303cd3",
+     "bytes": 145350,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/a7376033117bc7712dfbb54e813182c3.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "84ed464e-80ee-453f-b358-d5011d104123:S": {
+   "id": "84ed464e-80ee-453f-b358-d5011d104123:S",
+   "job_id": "84ed464e-80ee-453f-b358-d5011d104123",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "1h_slash_diagonal",
+   "direction": "S",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4.615,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/attack_S.webp",
+     "sha256": "cec07faf7c455c9f1ac906a65f448977e394f06ff84c8dad64d719f88304214a",
+     "bytes": 145856,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5674c20759beb1927f9030b0fedeb559.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/attack_S_video.mp4",
+     "sha256": "7387e54f3735e6504a83c734a1b29744aaa1691669b69828a46a958b173d532f",
+     "bytes": 107429,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/11ff43aa1db13b3becb89d2c3b5344a9.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "84ed464e-80ee-453f-b358-d5011d104123:SW": {
+   "id": "84ed464e-80ee-453f-b358-d5011d104123:SW",
+   "job_id": "84ed464e-80ee-453f-b358-d5011d104123",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "1h_slash_diagonal",
+   "direction": "SW",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4.615,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/attack_SW.webp",
+     "sha256": "6a0a87d9bf4c82fbe186ee9edd9b96b47b0a709922e77eb034da0f65c00027a9",
+     "bytes": 143990,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/1e27334cabb3aa785efd1b15e48e02ed.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/attack_SW_video.mp4",
+     "sha256": "8ba3e1d5a16206e7f3c4e1c10e0d15ad639add4fc9e69a000abd45e1dc38fd41",
+     "bytes": 105164,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/1a89a74f674380fd2251a5f5737440f0.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "84ed464e-80ee-453f-b358-d5011d104123:W": {
+   "id": "84ed464e-80ee-453f-b358-d5011d104123:W",
+   "job_id": "84ed464e-80ee-453f-b358-d5011d104123",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "1h_slash_diagonal",
+   "direction": "W",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4.615,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/attack_W.webp",
+     "sha256": "76223a7b7af8ad088f1540a9f5ab3650c53b89be394219d083b3d9a7676f2928",
+     "bytes": 131202,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/31d09d69eee2dab839b8c18e2430097f.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/attack_W_video.mp4",
+     "sha256": "e350a382c624085f4641aaacc7fb6351a8aad4f7a636ede4466cdea95a7dd723",
+     "bytes": 98796,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/76a6c818bf7c1f805f51bf9da9d1a6bc.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "84ed464e-80ee-453f-b358-d5011d104123:NW": {
+   "id": "84ed464e-80ee-453f-b358-d5011d104123:NW",
+   "job_id": "84ed464e-80ee-453f-b358-d5011d104123",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "1h_slash_diagonal",
+   "direction": "NW",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4.615,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/attack_NW.webp",
+     "sha256": "64bd88e746fc98811027660262b0f6fe5e0b9ccdd27ff1bc22dd6c3b01dfc910",
+     "bytes": 135342,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/683a29155e5990bd684316364661dd97.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/attack_NW_video.mp4",
+     "sha256": "2c36c635644609e76f009ff4730ba883b924f86ee8f752f66eb257a39afdc469",
+     "bytes": 97722,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5defeb2a53d2abd1d10b92a224d4cb9b.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "84ed464e-80ee-453f-b358-d5011d104123:N": {
+   "id": "84ed464e-80ee-453f-b358-d5011d104123:N",
+   "job_id": "84ed464e-80ee-453f-b358-d5011d104123",
+   "type": "spritesheet",
+   "task_type": "createDirectionalSprites",
+   "preset_id": "1h_slash_diagonal",
+   "direction": "N",
+   "num_frames": 16,
+   "num_cols": 4,
+   "num_rows": 4,
+   "fps": 4.615,
+   "style_id": "painted",
+   "style_version": 1,
+   "perspective": "30",
+   "target_frame_size": 320,
+   "credits_charged": 1,
+   "files": [
+    {
+     "field": "spritesheet_url",
+     "path": "sheets/attack_N.webp",
+     "sha256": "9586d1f0d2155ab4de7e9241490a3007143fce69b44e69294e70461b73f28196",
+     "bytes": 138398,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/dd1297f4a919dde4363e3bf6f31e08eb.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "video_url",
+     "path": "sheets/attack_N_video.mp4",
+     "sha256": "259dbdaec45617c8f2aa720bfca53cd2eb15b1a2e12882019c470b99bdc5db8a",
+     "bytes": 100318,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/01e975b771aa58d23bee6ef6f229cc2d.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  }
+ },
+ "recovered_at": "2026-11-28T18:37:30Z"
+}
