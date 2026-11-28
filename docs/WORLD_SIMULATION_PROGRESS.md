@@ -1032,3 +1032,7 @@ Phases 5 and 6 are complete. Next is phase 7, emergent gameplay (§29 G):
 3. NPC healing and recovery between fights (beyond the healer for ghosts).
 4. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy.
 5. Dungeon expeditions once the interiors exist.
+
+## Bestiary 2.0 batch 1 (v0.54, alongside the phases)
+
+Fourteen classic creatures join the ecosystem as variants of existing species (`src/bestiary2.js`): profiles copy their base's faction, habitat, senses and social behaviour with explicit overrides (black bear, grey and timber wolf passive; great hart timid). They spawn at camps and dungeon mouths (camp caps raised to match) and in wild cells from their own random stream (`SIM.stream(2026, 'bestiary2')`), so the phase 3 population is unchanged. Audit and catalogue: `docs/bestiary/`.

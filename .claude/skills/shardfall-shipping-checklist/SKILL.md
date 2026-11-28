@@ -38,7 +38,7 @@ Work through these steps in order. If you skip a step, say so in the final repor
 ## 5. Checks (the same ones CI runs, see `.github/workflows/ci.yml`)
 - `python3 tests/check-build.py Shardfall_v<ver>.html`
 - Rules suites. Every one must pass. Keep this list in step with `ci.yml`:
-  `for t in rules skills stats creation magery equipment combat world persist adventurers npcdeath inventory gear painted wardrobe; do node tests/$t.test.js Shardfall_v<ver>.html || break; done`
+  `for t in rules skills stats creation magery equipment combat world persist adventurers npcdeath inventory gear painted wardrobe bestiary2; do node tests/$t.test.js Shardfall_v<ver>.html || break; done`
 - Server changes: `npm run typecheck` and `npm run test:unit`. Run `npm run test:server` too if the docker compose stack in `server/dev/` is available.
 - Browser smoke suites (Playwright + Chrome), if the environment can run them. Always run `tests/stability-smoke/run.py` and `durability.py`, plus the suites for the areas you touched. If Chrome or Playwright isn't available, say which suites didn't run. CI runs all of them on the PR.
 - For big world or simulation changes, also run `python3 tests/soak/run.py Shardfall_v<ver>.html`.
