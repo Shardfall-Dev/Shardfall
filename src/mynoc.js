@@ -113,7 +113,9 @@ function annMynoc(H) {
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
     const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, b.mat, b.role, { open: b.open });
-    Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' }); ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
+    Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
+    if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
+    ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
     if (b.open) continue; const dx = b.x + (b.w >> 1), st = b.door === 'S' ? 1 : -1, dy = b.door === 'S' ? b.y + b.d : b.y - 1;
     for (let k = 0; k < 3; k++) { const yy = dy + k * st, t = Gt(dx, yy); if (t !== T.G && k) break; if (t === T.G) S(dx, yy, T.DI); }
   }
@@ -166,29 +168,46 @@ function annMynoc(H) {
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
 /* customer side and work side of each interior (placeholder art keyed by id) */
+/* Interiors: every public building has a WORK side (back wall, behind the counter or round the hearth) and a CUSTOMER side
+   (between the counter and the door: a rug, a bench or a stool, goods on show). The door is at x + (w >> 1) on the south wall,
+   so the column in front of it stays clear. Placeholder props; the art kit replaces them by id. */
 function annMynocFurnish(b, lm) {
-  const { x, y, w, d } = b, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), mid = w / 2;
+  const { x, y, w, d } = b, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), mid = w / 2, dc = (w >> 1) + .5, rug = (fy, len) => F('rug', dc, fy, { extra: { len: len || 1.6 } });
   switch (b.kind === 'home' ? 'home' : b.id) {
-    case 'bank': F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); F('strongbox', w - 1.2, .7); F('shelf', 1.2, .55); F('scales', 2.4, 1.2); break;
-    case 'forge': F('rack', 1.2, .8); F('quench', 6.6, 2.6); F('coal', 8.6, 1.0); break;
-    case 'inn': F('hearth', mid, .45, { extra: { big: 1 } }); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('casks', 1.0, .7);
-      for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } break;
-    case 'music': F('stage', mid, 1.2, { extra: { len: 4 } }); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 5.5, 8.5]) F('bench', tx, ty); F('cases', w - 1.2, .8); break;
-    case 'charter': F('desk', 2.5, 2.2); F('desk', 6.5, 2.2); F('shelf', 1.2, .55); F('shelf', w - 2.2, .55); F('bench', 4.5, 4.6); break;
-    case 'petition': F('desk', 2.2, 1.6); F('desk', 5.4, 1.6); F('bench', 4.0, 3.2); break;
-    case 'guild': F('board', mid, .5); F('table', 3.5, 2.8, { extra: { long: 1 } }); F('table', 8.5, 2.8, { extra: { long: 1 } }); F('bench', 3.5, 3.6); F('bench', 8.5, 3.6); F('lamps', 1.2, .9); F('map', w - 2, .5); break;
-    case 'weigh': F('counter', 1.0, 1.5, { extra: { len: 3 } }); F('ore_bin', 5.5, 1.5); F('sacks', 6.8, 1.0); break;
-    case 'stable': for (let k = 1; k < w; k += 3) F('stall', k + .5, 1.6); break;
-    case 'tannery': F('vat', 1.6, 1.5); F('vat', 3.4, 1.5); F('hides', 6.0, 1.0); break;
-    case 'architect': F('drafting', 2.6, 2.4); F('truss', 5.6, 1.4); F('shelf', 1.2, .55); break;
-    case 'tinker': F('workbench', 1.8, 1.0); F('gears', 4.2, .9); F('counter', 1.0, 2.6, { extra: { len: 3 } }); break;
-    case 'armourer': F('armour_stand', 1.4, 1.2); F('armour_stand', 4.6, 1.0); F('counter', 1.0, 2.6, { extra: { len: 3 } }); break;
-    case 'ward': for (const tx of [1.5, 3.5, 5.5]) F('bed', tx, 1.0); F('shelf', w - 1.2, .55); break;
-    case 'butcher': F('block', 2.2, 1.6); F('hooks', 3.8, .55); F('counter', 1.0, 2.8, { extra: { len: 3 } }); break;
-    case 'supply': F('counter', 1.0, 2.5, { extra: { len: w - 3 } }); F('shelf', 1.2, .55); F('shelf', 3.4, .55); F('rope', 5.6, .9); F('picks', 6.8, .8); F('lamps', 2.5, 1.3); break;
-    case 'milepost': F('counter', 1.0, 2.4, { extra: { len: 4 } }); F('shelf', 1.2, .55); F('packs', 4.8, .9); F('sacks', 6.6, 1.2); break;
-    case 'oath': F('rack', 1.4, 1.0); F('rack', 3.2, 1.0); F('table', 6.5, 2.0); F('bench', 6.5, 2.7); break;
-    case 'home': { const beds = Math.min(b.home || 2, Math.floor(w / 2)); for (let k = 0; k < beds; k++) F('bed', 1.2 + k * 2, .9); F('table', w - 1.8, d - 1.4); F('hearth', w - 1, .45); break; }
+    case 'bank':   // work: strongbox, ledger shelf, scales behind the counter. customer: rug and a waiting bench
+      F('shelf', 1.2, .55); F('strongbox', w - 1.2, .7); F('strongbox', w - 2.2, .7); F('desk', 3.4, .9); F('scales', 2.4, 1.3);
+      F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); rug(2.9, 2.2); F('bench', 1.6, 3.2); F('bench', w - 1.6, 3.2); break;
+    case 'forge':  // open front. work: rack, coal, quench, grindstone round the forge. customer: a finished-goods rack at the front
+      F('rack', 1.2, .8); F('coal', 8.6, 1.0); F('quench', 6.6, 2.6); F('grindstone', 4.4, 1.2); F('bellows', 1.6, 1.6); F('rack', 8.2, 3.0); F('crates', 9.0, 3.2); break;
+    case 'inn':    // work: bar, casks, hearth with the cook's table. customer: five tables and benches, the miners' long table
+      F('hearth', mid, .45, { extra: { big: 1 } }); F('casks', 1.0, .7); F('casks', 2.2, .7); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('stool', 1.6, 2.3); F('stool', 2.8, 2.3);
+      for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } F('table', mid, 1.5, { extra: { long: 1 } }); break;
+    case 'music':  // work: stage, instrument cases. customer: two rows of benches
+      F('stage', mid, 1.2, { extra: { len: 4 } }); F('cases', w - 1.2, .8); F('cases', 1.2, .8); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 4.5, 8.5, 10.0]) F('bench', tx, ty); break;
+    case 'charter': // work: clerks' desks, record shelves, the charter on the wall. customer: petition bench and rug
+      F('shelf', 1.2, .55); F('shelf', 2.4, .55); F('shelf', w - 2.2, .55); F('map', mid, .5); F('desk', 2.5, 2.2); F('desk', 7.5, 2.2); rug(3.6, 2.4); F('bench', 2.5, 4.6); F('bench', 7.5, 4.6); break;
+    case 'petition': // work: two advisers' desks and a shelf of notices. customer: a waiting bench
+      F('shelf', 1.2, .55); F('map', w - 1.6, .5); F('desk', 2.2, 1.6); F('desk', 5.6, 1.6); rug(2.6); F('bench', 2.0, 3.2); break;
+    case 'guild':  // work: shift board, seam maps, lamps. customer: the long tables where shifts are given out
+      F('board', mid, .5); F('map', w - 2, .5); F('lamps', 1.2, .9); F('desk', 2.2, 1.5); F('table', 3.5, 2.8, { extra: { long: 1 } }); F('table', 8.5, 2.8, { extra: { long: 1 } }); F('bench', 3.5, 3.6); F('bench', 8.5, 3.6); F('picks', w - 1.2, 1.4); break;
+    case 'weigh':  // open front. work: tally board, bins, sacks behind the weighmaster's counter. customer: the cart scale is outside
+      F('tally', 1.2, .5); F('ore_bin', 5.2, 1.0); F('ore_bin', 6.6, 1.0); F('sacks', 3.4, .9); F('counter', 1.0, 2.0, { extra: { len: 3 } }); F('scales', 2.0, 1.4); break;
+    case 'stable': for (let k = 1; k < w; k += 3) F('stall', k + .5, 1.6); F('hay', w - 1.0, .7); F('trough', 1.5, 3.2); break;
+    case 'tannery': F('vat', 1.6, 1.5); F('vat', 3.4, 1.5); F('hide_frame', 5.0, .9); F('hides', 6.4, 1.0); F('counter', 4.6, 2.8, { extra: { len: 2.6 } }); break;
+    case 'architect': // work: drafting table, model truss, plan shelf. customer: a desk with plans laid out, two stools
+      F('shelf', 1.2, .55); F('drafting', 2.6, 1.6); F('truss', 6.2, 1.2); F('desk', 3.4, 3.6); F('stool', 2.6, 4.3); F('stool', 4.2, 4.3); rug(4.6); break;
+    case 'tinker': // work: bench, gears, a half-mended wheel. customer: counter and stool
+      F('workbench', 1.8, .9); F('gears', 4.2, .8); F('cartwheel', 4.8, 1.6); F('counter', 1.0, 2.3, { extra: { len: 3 } }); F('stool', 2.0, 3.2); break;
+    case 'armourer': // work: anvil and stands behind the counter. customer: a stand on show by the door, rug
+      F('armour_stand', 1.4, .9); F('armour_stand', 4.6, .9); F('anvil', 3.0, 1.2); F('counter', 1.0, 2.2, { extra: { len: 3 } }); F('armour_stand', 4.8, 3.0); rug(3.2); break;
+    case 'ward':   // work: beds and the herb table. customer: a bench for the waiting sick
+      for (const tx of [1.5, 3.5, 5.5]) F('bed', tx, .9); F('shelf', w - 1.2, .55); F('herbs', 1.6, 2.4); F('bench', 5.4, 3.0); rug(3.0); break;
+    case 'butcher': F('hooks', 3.8, .55); F('block', 2.2, 1.4); F('casks', 5.0, .8); F('counter', 1.0, 2.4, { extra: { len: 3 } }); rug(3.2); break;
+    case 'supply': F('shelf', 1.2, .55); F('shelf', 3.4, .55); F('rope', 5.6, .9); F('picks', 6.8, .8); F('lamps', 2.5, 1.3); F('counter', 1.0, 2.3, { extra: { len: w - 3 } }); F('crates', w - 1.0, 3.0); rug(3.2); break;
+    case 'milepost': F('shelf', 1.2, .55); F('packs', 4.8, .9); F('sacks', 6.6, 1.2); F('counter', 1.0, 2.3, { extra: { len: 4 } }); F('crates', w - 1.0, 3.0); rug(3.2); break;
+    case 'oath':   // north door onto its yard. work: weapon racks and the dummy. customer: the veterans' table
+      F('rack', 1.4, .9); F('rack', 3.2, .9); F('dummy', 2.4, 2.4); F('table', 7.5, 1.6); F('bench', 7.5, 2.3); F('chest', w - 1.0, 3.0); break;
+    case 'home': { const beds = Math.min(b.home || 2, Math.floor(w / 2)); for (let k = 0; k < beds; k++) F('bed', 1.2 + k * 2, .9); F('hearth', w - 1, .45); F('table', w - 1.8, d - 1.4); F('stool', w - 2.6, d - 1.0); F('chest', .9, d - 1.0); break; }
   }
 }
 
@@ -257,6 +276,18 @@ const MYNOC_LMD = {
     g.fillStyle = '#d6c8a6'; for (let k = 0; k < 7; k += 2) g.fillRect(X - 26 + k * 7.5, Y - 44, 7, 10); },
   truss(g, p) { const [X, Y] = mynXY(p); g.strokeStyle = MYC.timberL; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 18, Y - 6); g.lineTo(X, Y - 26); g.lineTo(X + 18, Y - 6); g.closePath(); g.moveTo(X, Y - 26); g.lineTo(X, Y - 6); g.stroke(); },
   stonework(g, p) { mynBox(g, p.x - .35, p.y - .35, .7, .7, 12, MYC.stoneL, MYC.stone, MYC.stoneD); mynBox(g, p.x - .2, p.y - .2, .4, .4, 10, '#bfb8a8', '#a39c8c', '#857e70', 12 / HPX); },
+  scales(g, p) { const [X, Y] = mynXY(p); g.fillStyle = MYC.timberD; g.fillRect(X - 1, Y - 30, 3, 14); g.fillStyle = MYC.copper; g.fillRect(X - 12, Y - 31, 25, 2);
+    for (const ox of [-11, 11]) { g.beginPath(); g.ellipse(X + ox, Y - 22, 5, 2, 0, 0, 7); g.fill(); } },
+  rug(g, p) { const n = p.len || 1.6, c = (ox, oy) => [SX(p.x + ox, p.y + oy), SY(p.x + ox, p.y + oy)];
+    annPoly(g, '#6b3a2e', [c(-n / 2, -.45), c(n / 2, -.45), c(n / 2, .45), c(-n / 2, .45)]); annPoly(g, '#8e5a3a', [c(-n / 2 + .12, -.3), c(n / 2 - .12, -.3), c(n / 2 - .12, .3), c(-n / 2 + .12, .3)]); },
+  stool(g, p) { mynBox(g, p.x - .18, p.y - .18, .36, .36, 8, MYC.timberL, MYC.timber, MYC.timberD); },
+  chest(g, p) { mynBox(g, p.x - .4, p.y - .25, .8, .5, 13, '#6a4c32', MYC.timber, MYC.timberD); const [X, Y] = mynXY(p); g.fillStyle = MYC.iron; g.fillRect(X - 2, Y - 13, 4, 4); },
+  grindstone(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y, 12, 4); g.fillStyle = MYC.timber; g.fillRect(X - 10, Y - 12, 3, 12); g.fillRect(X + 7, Y - 12, 3, 12);
+    g.fillStyle = MYC.stoneL; g.beginPath(); g.ellipse(X, Y - 16, 4, 10, 0, 0, 7); g.fill(); g.fillStyle = MYC.stoneD; g.fillRect(X - 1, Y - 17, 2, 2); },
+  dummy(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y, 10, 4); g.fillStyle = MYC.timberD; g.fillRect(X - 1, Y - 44, 3, 44); g.fillRect(X - 13, Y - 34, 27, 3);
+    g.fillStyle = MYC.hay; g.fillRect(X - 7, Y - 40, 15, 22); g.beginPath(); g.arc(X + .5, Y - 46, 6, 0, 7); g.fill(); },
+  herbs(g, p) { mynBox(g, p.x - .6, p.y - .3, 1.2, .6, 13, '#7a5a3a', MYC.timber, MYC.timberD); const [X, Y] = mynXY(p);
+    for (let k = 0; k < 5; k++) { g.fillStyle = ['#6f8f4a', '#9aa86a', '#5d7a3c'][k % 3]; g.fillRect(X - 14 + k * 6, Y - 20, 4, 6); } },
   strongbox(g, p) { mynBox(g, p.x - .35, p.y - .25, .7, .5, 16, MYC.ironL, MYC.iron, '#3e4146'); },
   counter(g, p) { const n = p.len || 3; mynBox(g, p.x, p.y - .2, n, .4, 18, '#8a6a46', MYC.timber, MYC.timberD); },
   shelf(g, p) { const [X, Y] = mynXY(p); g.fillStyle = MYC.timberD; g.fillRect(X - 14, Y - 50, 28, 46); g.fillStyle = MYC.timberL; for (const oy of [-40, -26, -12]) g.fillRect(X - 14, Y + oy, 28, 2);
