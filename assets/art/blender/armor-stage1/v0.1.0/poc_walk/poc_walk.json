@@ -31,6 +31,52 @@
    "action": "Walk",
    "frames": 8,
    "fps": 10
+  },
+  {
+   "name": "Idle",
+   "action": "Idle",
+   "frames": 4,
+   "fps": 4
+  },
+  {
+   "name": "Run",
+   "action": "Run",
+   "frames": 8,
+   "fps": 12
+  },
+  {
+   "name": "Ready",
+   "action": "Ready",
+   "frames": 4,
+   "fps": 4
+  },
+  {
+   "name": "Slash1h",
+   "action": "Slash1h",
+   "frames": 8,
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "name": "Cast1h",
+   "action": "Cast1h",
+   "frames": 8,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "Hit",
+   "action": "Hit",
+   "frames": 4,
+   "fps": 10,
+   "loop": false
+  },
+  {
+   "name": "Death",
+   "action": "Death",
+   "frames": 8,
+   "fps": 10,
+   "loop": false
   }
  ],
  "pack_name": "Shardfall_Armor_poc_walk",

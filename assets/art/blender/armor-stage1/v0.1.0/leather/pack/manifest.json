@@ -33,7 +33,8 @@
      "frames": 8,
      "loop": true,
      "fps": 10,
-     "sheet": "body/Walk.png"
+     "sheet": "body/Walk.png",
+     "depth": "body/Walk.depth.png"
     }
    }
   },
@@ -49,7 +50,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "shirt/Walk.png",
-     "mask": "shirt/Walk.mask.png"
+     "mask": "shirt/Walk.mask.png",
+     "depth": "shirt/Walk.depth.png"
     }
    }
   },
@@ -65,7 +67,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "trousers/Walk.png",
-     "mask": "trousers/Walk.mask.png"
+     "mask": "trousers/Walk.mask.png",
+     "depth": "trousers/Walk.depth.png"
     }
    }
   },
@@ -81,7 +84,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "legs/Walk.png",
-     "mask": "legs/Walk.mask.png"
+     "mask": "legs/Walk.mask.png",
+     "depth": "legs/Walk.depth.png"
     }
    }
   },
@@ -97,7 +101,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "feet/Walk.png",
-     "mask": "feet/Walk.mask.png"
+     "mask": "feet/Walk.mask.png",
+     "depth": "feet/Walk.depth.png"
     }
    }
   },
@@ -113,7 +118,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "chest/Walk.png",
-     "mask": "chest/Walk.mask.png"
+     "mask": "chest/Walk.mask.png",
+     "depth": "chest/Walk.depth.png"
     }
    }
   },
@@ -129,7 +135,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "arms/Walk.png",
-     "mask": "arms/Walk.mask.png"
+     "mask": "arms/Walk.mask.png",
+     "depth": "arms/Walk.depth.png"
     }
    }
   },
@@ -145,7 +152,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "hands/Walk.png",
-     "mask": "hands/Walk.mask.png"
+     "mask": "hands/Walk.mask.png",
+     "depth": "hands/Walk.depth.png"
     }
    }
   },
@@ -161,18 +169,16 @@
      "loop": true,
      "fps": 10,
      "sheet": "head/Walk.png",
-     "mask": "head/Walk.mask.png"
+     "mask": "head/Walk.mask.png",
+     "depth": "head/Walk.depth.png"
     }
    }
   }
  },
  "checks": {
-  "ok": false,
-  "problems": [
-   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
-   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
-  ],
-  "count": 2
+  "ok": true,
+  "problems": [],
+  "count": 0
  },
  "z_by_dir": {
   "S": [
@@ -183,8 +189,8 @@
    "hands",
    "legs",
    "shirt",
-   "chest",
-   "arms"
+   "arms",
+   "chest"
   ],
   "SW": [
    "body",
@@ -212,9 +218,9 @@
    "body",
    "trousers",
    "feet",
-   "head",
    "legs",
    "hands",
+   "head",
    "shirt",
    "chest",
    "arms"
@@ -246,9 +252,9 @@
    "trousers",
    "feet",
    "legs",
+   "hands",
    "head",
    "shirt",
-   "hands",
    "chest",
    "arms"
   ],
@@ -257,9 +263,9 @@
    "trousers",
    "feet",
    "head",
-   "legs",
-   "shirt",
    "hands",
+   "shirt",
+   "legs",
    "arms",
    "chest"
   ]
@@ -271,6 +277,28 @@
     "trousers",
     "shirt",
     "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "feet",
+    "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
     "arms",
     "feet",
     "chest",
@@ -330,28 +358,6 @@
     "hands",
     "feet",
     "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "feet",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "arms",
-    "feet",
-    "chest",
-    "hands",
     "head"
    ]
   ],
@@ -361,72 +367,6 @@
     "trousers",
     "shirt",
     "legs",
-    "arms",
-    "hands",
-    "feet",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
     "hands",
     "chest",
     "feet",
@@ -442,6 +382,72 @@
     "arms",
     "feet",
     "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "feet",
+    "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "feet",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "feet",
+    "hands",
+    "chest",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
     "head"
    ]
   ],
@@ -451,61 +457,6 @@
     "trousers",
     "shirt",
     "legs",
-    "chest",
-    "arms",
-    "feet",
-    "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
     "hands",
     "chest",
     "feet",
@@ -529,9 +480,64 @@
     "shirt",
     "legs",
     "chest",
+    "feet",
+    "arms",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
     "arms",
     "feet",
     "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
     "head"
    ]
   ],
@@ -541,6 +547,39 @@
     "trousers",
     "shirt",
     "legs",
+    "arms",
+    "feet",
+    "chest",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "feet",
+    "chest",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "head",
+    "feet",
+    "chest"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
     "hands",
     "arms",
     "chest",
@@ -563,17 +602,6 @@
     "trousers",
     "shirt",
     "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
     "chest",
     "hands",
     "feet",
@@ -586,9 +614,9 @@
     "shirt",
     "legs",
     "hands",
-    "arms",
-    "feet",
     "chest",
+    "feet",
+    "arms",
     "head"
    ],
    [
@@ -600,28 +628,6 @@
     "feet",
     "chest",
     "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "arms",
-    "feet",
-    "chest",
-    "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
     "head"
    ]
   ],
@@ -631,6 +637,17 @@
     "trousers",
     "shirt",
     "legs",
+    "arms",
+    "feet",
+    "chest",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
     "hands",
     "arms",
     "feet",
@@ -687,20 +704,9 @@
     "shirt",
     "legs",
     "arms",
-    "hands",
     "feet",
     "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "arms",
     "hands",
-    "feet",
-    "chest",
     "head"
    ],
    [
@@ -721,181 +727,12 @@
     "trousers",
     "shirt",
     "legs",
-    "hands",
-    "arms",
-    "feet",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "feet",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "feet",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
     "chest",
     "feet",
     "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "arms",
-    "feet",
     "hands",
     "head"
    ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
-    "feet",
-    "chest",
-    "head"
-   ]
-  ],
-  "E": [
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "arms",
-    "feet",
-    "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "arms",
-    "feet",
-    "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "arms",
-    "feet",
-    "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "chest",
-    "feet",
-    "arms",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "arms",
-    "feet",
-    "hands",
-    "head"
-   ]
-  ],
-  "SE": [
    [
     "body",
     "trousers",
@@ -925,17 +762,6 @@
     "legs",
     "hands",
     "arms",
-    "chest",
-    "feet",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "hands",
-    "arms",
     "feet",
     "chest",
     "head"
@@ -956,8 +782,87 @@
     "trousers",
     "shirt",
     "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
     "arms",
     "chest",
+    "feet",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
     "feet",
     "hands",
     "head"
@@ -967,11 +872,112 @@
     "trousers",
     "shirt",
     "legs",
+    "chest",
+    "feet",
+    "arms",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "feet",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "feet",
+    "chest",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "feet",
+    "chest",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "feet",
+    "hands",
+    "arms",
+    "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "head",
+    "arms",
+    "feet",
+    "chest"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "feet",
+    "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
     "arms",
     "head",
     "feet",
+    "chest"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "feet",
+    "hands",
     "chest",
-    "hands"
+    "head"
    ],
    [
     "body",
@@ -988,36 +994,36 @@
  },
  "order_error_pct": {
   "S": {
-   "dir_order_pct": 10.7,
-   "frame_order_pct": 11.31
+   "dir_order_pct": 10.49,
+   "frame_order_pct": 11.46
   },
   "SW": {
-   "dir_order_pct": 9.79,
-   "frame_order_pct": 10.14
+   "dir_order_pct": 9.5,
+   "frame_order_pct": 9.78
   },
   "W": {
-   "dir_order_pct": 8.14,
-   "frame_order_pct": 8.56
+   "dir_order_pct": 8.62,
+   "frame_order_pct": 8.79
   },
   "NW": {
-   "dir_order_pct": 12.2,
-   "frame_order_pct": 12.4
+   "dir_order_pct": 12.19,
+   "frame_order_pct": 12.42
   },
   "N": {
-   "dir_order_pct": 20.34,
-   "frame_order_pct": 13.16
+   "dir_order_pct": 20.38,
+   "frame_order_pct": 13.29
   },
   "NE": {
-   "dir_order_pct": 12.14,
-   "frame_order_pct": 12.26
+   "dir_order_pct": 11.97,
+   "frame_order_pct": 12.04
   },
   "E": {
-   "dir_order_pct": 9.78,
-   "frame_order_pct": 9.83
+   "dir_order_pct": 9.96,
+   "frame_order_pct": 10.05
   },
   "SE": {
-   "dir_order_pct": 10.51,
-   "frame_order_pct": 10.98
+   "dir_order_pct": 10.14,
+   "frame_order_pct": 10.7
   }
  },
  "pieces": [
@@ -1172,5 +1178,8 @@
     33
    ]
   }
- ]
+ ],
+ "base": "male",
+ "occlusion": "depth",
+ "depth": "16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away (sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference)."
 }

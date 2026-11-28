@@ -5,163 +5,163 @@
  "occlusion": {
   "S": {
    "z_order": {
-    "mean_pct": 0.264,
-    "max_pct": 0.406
+    "mean_pct": 0.235,
+    "max_pct": 0.378
    },
    "dir_order": {
-    "mean_pct": 0.143,
-    "max_pct": 0.206
+    "mean_pct": 0.171,
+    "max_pct": 0.259
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.953,
-    "max_pct": 1.332
+    "mean_pct": 0.859,
+    "max_pct": 1.168
    },
-   "sync_mismatch_pct": 0.058,
-   "sync_mismatch_incl_layer_edges_pct": 3.759
+   "sync_mismatch_pct": 0.182,
+   "sync_mismatch_incl_layer_edges_pct": 3.888
   },
   "SW": {
    "z_order": {
-    "mean_pct": 1.1,
-    "max_pct": 1.47
+    "mean_pct": 1.063,
+    "max_pct": 1.5
    },
    "dir_order": {
-    "mean_pct": 0.843,
-    "max_pct": 1.071
+    "mean_pct": 0.794,
+    "max_pct": 1.041
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.522,
-    "max_pct": 0.69
+    "mean_pct": 0.47,
+    "max_pct": 0.693
    },
-   "sync_mismatch_pct": 0.174,
-   "sync_mismatch_incl_layer_edges_pct": 4.625
+   "sync_mismatch_pct": 0.189,
+   "sync_mismatch_incl_layer_edges_pct": 4.033
   },
   "W": {
    "z_order": {
-    "mean_pct": 1.746,
-    "max_pct": 2.094
+    "mean_pct": 1.681,
+    "max_pct": 2.109
    },
    "dir_order": {
-    "mean_pct": 1.653,
-    "max_pct": 2.079
+    "mean_pct": 1.596,
+    "max_pct": 1.94
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.204,
-    "max_pct": 0.296
+    "mean_pct": 0.224,
+    "max_pct": 0.408
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 2.597
+   "sync_mismatch_incl_layer_edges_pct": 2.471
   },
   "NW": {
    "z_order": {
-    "mean_pct": 1.884,
-    "max_pct": 2.456
+    "mean_pct": 1.825,
+    "max_pct": 2.453
    },
    "dir_order": {
-    "mean_pct": 10.732,
-    "max_pct": 12.75
+    "mean_pct": 10.305,
+    "max_pct": 12.434
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.357,
-    "max_pct": 0.422
+    "mean_pct": 0.434,
+    "max_pct": 0.541
    },
-   "sync_mismatch_pct": 0.13,
-   "sync_mismatch_incl_layer_edges_pct": 3.748
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 3.831
   },
   "N": {
    "z_order": {
-    "mean_pct": 1.318,
-    "max_pct": 1.494
+    "mean_pct": 1.294,
+    "max_pct": 1.539
    },
    "dir_order": {
-    "mean_pct": 1.109,
-    "max_pct": 1.313
+    "mean_pct": 1.077,
+    "max_pct": 1.246
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.503,
-    "max_pct": 0.627
+    "mean_pct": 0.46,
+    "max_pct": 0.55
    },
-   "sync_mismatch_pct": 0.067,
-   "sync_mismatch_incl_layer_edges_pct": 4.999
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.026
   },
   "NE": {
    "z_order": {
-    "mean_pct": 2.562,
-    "max_pct": 4.55
+    "mean_pct": 2.737,
+    "max_pct": 4.867
    },
    "dir_order": {
-    "mean_pct": 1.153,
-    "max_pct": 1.584
+    "mean_pct": 1.167,
+    "max_pct": 1.551
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.577,
-    "max_pct": 0.852
+    "mean_pct": 0.589,
+    "max_pct": 0.802
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 5.309
+   "sync_mismatch_incl_layer_edges_pct": 5.903
   },
   "E": {
    "z_order": {
-    "mean_pct": 5.443,
-    "max_pct": 7.359
+    "mean_pct": 5.477,
+    "max_pct": 7.163
    },
    "dir_order": {
-    "mean_pct": 0.778,
-    "max_pct": 1.047
+    "mean_pct": 0.819,
+    "max_pct": 1.057
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.452,
-    "max_pct": 0.738
+    "mean_pct": 0.54,
+    "max_pct": 1.032
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 5.849
+   "sync_mismatch_incl_layer_edges_pct": 6.672
   },
   "SE": {
    "z_order": {
-    "mean_pct": 1.652,
-    "max_pct": 1.844
+    "mean_pct": 1.633,
+    "max_pct": 2.044
    },
    "dir_order": {
-    "mean_pct": 0.263,
-    "max_pct": 0.358
+    "mean_pct": 0.273,
+    "max_pct": 0.381
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 1.026,
-    "max_pct": 1.269
+    "mean_pct": 1.028,
+    "max_pct": 1.141
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 6.412
+   "sync_mismatch_incl_layer_edges_pct": 5.822
   }
  },
  "z_by_dir": {
@@ -227,74 +227,68 @@
    [
     "chest",
     "shield",
-    113,
-    62
+    96,
+    71
    ]
   ],
   "SW": [
    [
-    "body",
-    "weapon",
-    12,
-    107
-   ],
-   [
     "chest",
     "shield",
-    279,
-    1250
+    264,
+    1479
    ]
   ],
   "W": [
    [
     "body",
     "weapon",
-    15,
-    68
+    12,
+    90
    ],
    [
     "chest",
     "head",
-    275,
-    380
+    261,
+    384
    ]
   ],
   "NW": [
    [
     "chest",
     "head",
-    365,
-    156
+    354,
+    170
    ]
   ],
   "N": [
    [
     "chest",
     "head",
-    208,
-    95
+    216,
+    99
    ],
    [
     "chest",
     "shield",
-    457,
-    1090
+    440,
+    913
    ]
   ],
   "NE": [
    [
     "chest",
     "head",
-    294,
-    155
+    312,
+    157
    ]
   ],
   "E": [
    [
     "chest",
     "head",
-    233,
-    379
+    264,
+    380
    ]
   ],
   "SE": []
@@ -302,84 +296,84 @@
  "anchor": {
   "lowest_body_row": {
    "S": [
-    109.0,
-    111.0,
+    112.5,
     113.5,
+    110.5,
+    106.0,
+    112.0,
     114.5,
-    110.0,
-    107.0,
-    113.0,
-    113.0
-   ],
-   "SW": [
-    108.0,
-    110.5,
-    111.0,
-    112.5,
-    109.5,
-    105.5,
-    109.0,
-    111.0
-   ],
-   "W": [
-    106.0,
-    107.5,
-    106.0,
-    107.5,
-    107.5,
-    107.0,
-    107.0,
-    106.5
-   ],
-   "NW": [
-    107.0,
-    108.0,
-    110.5,
-    110.0,
-    106.5,
-    109.0,
-    111.5,
-    110.0
-   ],
-   "N": [
-    108.0,
-    109.5,
-    113.0,
-    113.0,
-    109.0,
-    109.5,
-    112.5,
-    112.5
-   ],
-   "NE": [
-    106.0,
-    108.5,
-    111.5,
-    109.5,
-    106.5,
-    107.0,
-    109.0,
-    109.5
-   ],
-   "E": [
-    107.5,
-    107.0,
-    107.0,
-    105.0,
-    105.0,
-    107.5,
-    105.0,
+    112.0,
     107.0
    ],
-   "SE": [
+   "SW": [
     108.5,
+    110.5,
+    109.0,
+    105.5,
+    110.5,
+    112.5,
+    111.0,
+    107.5
+   ],
+   "W": [
     108.0,
+    106.5,
+    105.5,
+    106.5,
+    106.5,
+    107.5,
+    108.5,
+    108.0
+   ],
+   "NW": [
+    111.0,
+    112.5,
+    109.5,
+    107.5,
     109.5,
     111.5,
     108.0,
+    108.0
+   ],
+   "N": [
+    112.0,
+    113.5,
+    111.5,
+    108.5,
+    112.0,
+    114.5,
+    111.0,
+    108.0
+   ],
+   "NE": [
+    108.5,
+    109.5,
+    108.0,
     108.0,
     111.0,
-    111.5
+    112.5,
+    107.5,
+    107.5
+   ],
+   "E": [
+    107.0,
+    107.5,
+    108.0,
+    107.5,
+    107.5,
+    105.5,
+    104.5,
+    105.0
+   ],
+   "SE": [
+    111.5,
+    112.5,
+    110.0,
+    106.5,
+    108.0,
+    110.5,
+    109.0,
+    105.5
    ]
   },
   "ground_origin_px": {
@@ -518,42 +512,42 @@
  "failures": [],
  "sync_debug": {
   "S": {
-   "interior_px": 1580,
-   "figure_px": 6156,
-   "off_interior_px": 5,
+   "interior_px": 1662,
+   "figure_px": 6056,
+   "off_interior_px": 3,
    "off_interior_abs_m_p50_p90_max": [
-    0.0171,
-    0.0313,
-    0.0391
+    0.0146,
+    0.0146,
+    0.0146
    ],
    "off_interior_by_layer": {
     "body": 0,
-    "chest": 4,
-    "head": 1,
+    "chest": 3,
+    "head": 0,
     "weapon": 0,
     "shield": 0
    }
   },
   "SW": {
-   "interior_px": 1409,
-   "figure_px": 5931,
-   "off_interior_px": 2,
+   "interior_px": 1586,
+   "figure_px": 6258,
+   "off_interior_px": 8,
    "off_interior_abs_m_p50_p90_max": [
-    0.0195,
-    0.0254,
-    0.0269
+    0.0208,
+    0.0296,
+    0.0391
    ],
    "off_interior_by_layer": {
     "body": 0,
-    "chest": 1,
-    "head": 1,
+    "chest": 8,
+    "head": 0,
     "weapon": 0,
     "shield": 0
    }
   },
   "W": {
-   "interior_px": 2533,
-   "figure_px": 5178,
+   "interior_px": 2961,
+   "figure_px": 5154,
    "off_interior_px": 0,
    "off_interior_abs_m_p50_p90_max": [
     0.0,
@@ -569,26 +563,9 @@
    }
   },
   "NW": {
-   "interior_px": 3047,
-   "figure_px": 6350,
-   "off_interior_px": 6,
-   "off_interior_abs_m_p50_p90_max": [
-    0.0134,
-    0.0195,
-    0.0244
-   ],
-   "off_interior_by_layer": {
-    "body": 0,
-    "chest": 6,
-    "head": 0,
-    "weapon": 0,
-    "shield": 0
-   }
-  },
-  "N": {
-   "interior_px": 1538,
-   "figure_px": 6873,
-   "off_interior_px": 7,
+   "interior_px": 3034,
+   "figure_px": 6277,
+   "off_interior_px": 3,
    "off_interior_abs_m_p50_p90_max": [
     0.0146,
     0.0205,
@@ -596,20 +573,71 @@
    ],
    "off_interior_by_layer": {
     "body": 0,
-    "chest": 7,
+    "chest": 3,
+    "head": 0,
+    "weapon": 0,
+    "shield": 0
+   }
+  },
+  "N": {
+   "interior_px": 1372,
+   "figure_px": 6704,
+   "off_interior_px": 11,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0171,
+    0.0269,
+    0.0366
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "chest": 11,
     "head": 0,
     "weapon": 0,
     "shield": 0
    }
   },
   "NE": {
-   "interior_px": 1517,
-   "figure_px": 5952,
-   "off_interior_px": 4,
+   "interior_px": 1311,
+   "figure_px": 5826,
+   "off_interior_px": 6,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0159,
+    0.0183,
+    0.0195
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "chest": 4,
+    "head": 2,
+    "weapon": 0,
+    "shield": 0
+   }
+  },
+  "E": {
+   "interior_px": 1071,
+   "figure_px": 4872,
+   "off_interior_px": 2,
    "off_interior_abs_m_p50_p90_max": [
     0.0134,
-    0.0161,
-    0.0168
+    0.0144,
+    0.0146
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "chest": 2,
+    "head": 0,
+    "weapon": 0,
+    "shield": 0
+   }
+  },
+  "SE": {
+   "interior_px": 1286,
+   "figure_px": 5934,
+   "off_interior_px": 4,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0232,
+    0.0303,
+    0.0317
    ],
    "off_interior_by_layer": {
     "body": 0,
@@ -618,46 +646,12 @@
     "weapon": 0,
     "shield": 0
    }
-  },
-  "E": {
-   "interior_px": 1266,
-   "figure_px": 5177,
-   "off_interior_px": 1,
-   "off_interior_abs_m_p50_p90_max": [
-    0.0195,
-    0.0195,
-    0.0195
-   ],
-   "off_interior_by_layer": {
-    "body": 0,
-    "chest": 1,
-    "head": 0,
-    "weapon": 0,
-    "shield": 0
-   }
-  },
-  "SE": {
-   "interior_px": 1599,
-   "figure_px": 6129,
-   "off_interior_px": 7,
-   "off_interior_abs_m_p50_p90_max": [
-    0.0171,
-    0.0273,
-    0.0391
-   ],
-   "off_interior_by_layer": {
-    "body": 0,
-    "chest": 7,
-    "head": 0,
-    "weapon": 0,
-    "shield": 0
-   }
   }
  },
  "occlusion_mean_pct": {
-  "z_order": 1.996,
-  "dir_order": 2.084,
+  "z_order": 1.993,
+  "dir_order": 2.025,
   "depth": 0.0,
-  "shading_pct": 0.574
+  "shading_pct": 0.576
  }
 }

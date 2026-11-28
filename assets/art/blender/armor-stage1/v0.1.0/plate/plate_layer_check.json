@@ -5,163 +5,163 @@
  "occlusion": {
   "S": {
    "z_order": {
-    "mean_pct": 11.648,
-    "max_pct": 13.062
+    "mean_pct": 11.569,
+    "max_pct": 12.579
    },
    "dir_order": {
-    "mean_pct": 8.014,
-    "max_pct": 8.673
+    "mean_pct": 8.074,
+    "max_pct": 8.775
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 1.146,
-    "max_pct": 1.391
+    "mean_pct": 1.088,
+    "max_pct": 1.412
    },
    "sync_mismatch_pct": 0.05,
-   "sync_mismatch_incl_layer_edges_pct": 5.047
+   "sync_mismatch_incl_layer_edges_pct": 4.949
   },
   "SW": {
    "z_order": {
-    "mean_pct": 14.257,
-    "max_pct": 15.437
+    "mean_pct": 13.622,
+    "max_pct": 14.925
    },
    "dir_order": {
-    "mean_pct": 9.211,
-    "max_pct": 11.208
+    "mean_pct": 9.005,
+    "max_pct": 10.606
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.589,
-    "max_pct": 0.67
+    "mean_pct": 0.556,
+    "max_pct": 0.754
    },
-   "sync_mismatch_pct": 0.165,
-   "sync_mismatch_incl_layer_edges_pct": 5.282
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.335
   },
   "W": {
    "z_order": {
-    "mean_pct": 15.176,
-    "max_pct": 17.086
+    "mean_pct": 14.849,
+    "max_pct": 16.202
    },
    "dir_order": {
-    "mean_pct": 5.657,
-    "max_pct": 6.999
+    "mean_pct": 5.906,
+    "max_pct": 7.391
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.625,
-    "max_pct": 0.909
+    "mean_pct": 0.713,
+    "max_pct": 0.851
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 4.092
+   "sync_mismatch_incl_layer_edges_pct": 3.894
   },
   "NW": {
    "z_order": {
-    "mean_pct": 15.493,
-    "max_pct": 17.852
+    "mean_pct": 15.193,
+    "max_pct": 17.014
    },
    "dir_order": {
-    "mean_pct": 14.062,
-    "max_pct": 16.142
+    "mean_pct": 13.678,
+    "max_pct": 16.696
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 1.085,
-    "max_pct": 1.254
+    "mean_pct": 1.038,
+    "max_pct": 1.17
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 5.115
+   "sync_mismatch_incl_layer_edges_pct": 5.078
   },
   "N": {
    "z_order": {
-    "mean_pct": 13.069,
-    "max_pct": 14.233
+    "mean_pct": 13.182,
+    "max_pct": 13.883
    },
    "dir_order": {
-    "mean_pct": 4.887,
-    "max_pct": 5.47
+    "mean_pct": 4.723,
+    "max_pct": 5.406
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 1.06,
-    "max_pct": 1.393
+    "mean_pct": 1.038,
+    "max_pct": 1.174
    },
    "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 6.933
+   "sync_mismatch_incl_layer_edges_pct": 6.452
   },
   "NE": {
    "z_order": {
-    "mean_pct": 15.87,
-    "max_pct": 17.601
+    "mean_pct": 16.127,
+    "max_pct": 16.961
    },
    "dir_order": {
-    "mean_pct": 7.238,
-    "max_pct": 8.31
+    "mean_pct": 7.2,
+    "max_pct": 7.968
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.954,
-    "max_pct": 1.145
+    "mean_pct": 0.945,
+    "max_pct": 1.149
    },
-   "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 6.988
+   "sync_mismatch_pct": 0.069,
+   "sync_mismatch_incl_layer_edges_pct": 7.148
   },
   "E": {
    "z_order": {
-    "mean_pct": 17.583,
-    "max_pct": 19.49
+    "mean_pct": 17.087,
+    "max_pct": 19.081
    },
    "dir_order": {
-    "mean_pct": 3.645,
-    "max_pct": 5.791
+    "mean_pct": 3.616,
+    "max_pct": 6.179
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 0.721,
-    "max_pct": 0.816
+    "mean_pct": 0.731,
+    "max_pct": 0.839
    },
-   "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 7.516
+   "sync_mismatch_pct": 0.085,
+   "sync_mismatch_incl_layer_edges_pct": 7.39
   },
   "SE": {
    "z_order": {
-    "mean_pct": 14.186,
-    "max_pct": 15.471
+    "mean_pct": 14.209,
+    "max_pct": 15.444
    },
    "dir_order": {
-    "mean_pct": 8.57,
-    "max_pct": 9.936
+    "mean_pct": 8.415,
+    "max_pct": 10.008
    },
    "depth": {
     "mean_pct": 0.0,
     "max_pct": 0.0
    },
    "shading_pct": {
-    "mean_pct": 1.031,
-    "max_pct": 1.254
+    "mean_pct": 1.03,
+    "max_pct": 1.292
    },
-   "sync_mismatch_pct": 0.0,
-   "sync_mismatch_incl_layer_edges_pct": 7.067
+   "sync_mismatch_pct": 0.21,
+   "sync_mismatch_incl_layer_edges_pct": 6.914
   }
  },
  "z_by_dir": {
@@ -232,9 +232,9 @@
   ],
   "NE": [
    "body",
+   "shield",
    "trousers",
    "feet",
-   "shield",
    "head",
    "shirt",
    "legs",
@@ -250,8 +250,8 @@
    "feet",
    "shirt",
    "legs",
-   "head",
    "chest",
+   "head",
    "weapon",
    "hands",
    "arms"
@@ -275,592 +275,568 @@
    [
     "shirt",
     "legs",
-    590,
-    4702
-   ],
-   [
-    "shirt",
-    "arms",
-    866,
-    8268
+    527,
+    4750
    ],
    [
     "shirt",
     "hands",
-    232,
-    604
+    262,
+    581
    ],
    [
     "shirt",
     "shield",
-    484,
-    132
+    465,
+    158
    ],
    [
     "trousers",
     "feet",
-    337,
-    1764
+    382,
+    1776
    ],
    [
     "chest",
     "arms",
-    1887,
-    758
+    1811,
+    768
    ],
    [
     "arms",
     "shield",
-    820,
-    428
+    739,
+    513
    ],
    [
     "hands",
     "weapon",
-    120,
-    330
+    112,
+    336
    ]
   ],
   "SW": [
    [
-    "body",
-    "weapon",
-    12,
-    107
-   ],
-   [
     "shirt",
     "legs",
-    687,
-    3741
+    683,
+    3699
    ],
    [
     "shirt",
     "arms",
-    849,
-    7641
+    802,
+    7556
    ],
    [
     "shirt",
     "hands",
-    396,
-    655
+    364,
+    648
    ],
    [
     "trousers",
     "feet",
-    268,
-    2589
-   ],
-   [
-    "trousers",
-    "hands",
-    64,
-    513
+    251,
+    2478
    ],
    [
     "legs",
     "hands",
-    232,
-    639
+    213,
+    682
    ],
    [
     "chest",
     "arms",
-    1990,
-    2131
+    1883,
+    2170
    ],
    [
     "chest",
     "hands",
-    662,
-    372
+    668,
+    377
    ],
    [
     "arms",
     "shield",
-    756,
-    3765
+    789,
+    4012
    ],
    [
     "hands",
     "weapon",
-    247,
-    163
+    229,
+    153
    ]
   ],
   "W": [
    [
     "body",
     "weapon",
-    15,
-    68
+    12,
+    90
    ],
    [
     "shirt",
     "legs",
-    814,
-    3624
+    775,
+    3657
    ],
    [
     "shirt",
     "chest",
-    1005,
-    7943
+    989,
+    7969
    ],
    [
     "shirt",
     "hands",
-    325,
-    495
+    338,
+    484
    ],
    [
     "shirt",
     "head",
-    120,
-    399
+    99,
+    407
    ],
    [
     "legs",
     "hands",
-    284,
-    1037
+    252,
+    991
    ],
    [
     "chest",
     "arms",
-    646,
-    2257
+    828,
+    2227
    ],
    [
     "chest",
     "hands",
-    598,
-    392
+    667,
+    395
    ],
    [
     "chest",
     "head",
-    369,
+    346,
     462
    ],
    [
     "arms",
     "head",
+    46,
+    131
+   ],
+   [
+    "arms",
+    "weapon",
     55,
-    116
+    6
    ],
    [
     "arms",
     "shield",
-    1414,
-    4779
+    1409,
+    4831
    ],
    [
     "hands",
     "weapon",
     122,
-    59
+    62
    ]
   ],
   "NW": [
    [
     "shirt",
     "arms",
-    914,
-    7808
+    898,
+    7902
    ],
    [
     "shirt",
     "hands",
-    333,
-    472
+    307,
+    474
    ],
    [
     "shirt",
     "head",
-    174,
-    141
+    169,
+    152
    ],
    [
     "shirt",
     "weapon",
-    56,
-    33
+    53,
+    37
    ],
    [
     "legs",
     "hands",
-    116,
-    372
+    85,
+    345
    ],
    [
     "chest",
     "arms",
-    1779,
-    1358
+    1723,
+    1342
    ],
    [
     "chest",
     "hands",
-    340,
-    217
+    250,
+    188
    ],
    [
     "chest",
     "head",
-    357,
-    152
+    363,
+    150
    ],
    [
     "arms",
     "weapon",
-    50,
-    52
+    42,
+    56
    ],
    [
     "arms",
     "shield",
-    1512,
-    3917
+    1482,
+    3926
    ],
    [
     "hands",
     "weapon",
-    253,
-    256
+    246,
+    266
    ]
   ],
   "N": [
    [
     "shirt",
     "arms",
-    922,
-    7703
+    918,
+    7749
    ],
    [
     "shirt",
     "hands",
-    288,
-    427
+    287,
+    430
    ],
    [
     "shirt",
     "head",
-    128,
-    73
+    127,
+    85
    ],
    [
     "chest",
     "arms",
-    1497,
-    501
+    1459,
+    535
    ],
    [
     "chest",
     "head",
-    141,
-    223
-   ],
-   [
-    "arms",
-    "weapon",
-    12,
-    70
+    142,
+    227
    ],
    [
     "arms",
     "shield",
-    1121,
-    3048
+    1086,
+    3046
    ],
    [
     "hands",
     "weapon",
-    325,
-    270
+    305,
+    274
    ]
   ],
   "NE": [
    [
     "shirt",
     "legs",
-    651,
-    5582
+    641,
+    5444
    ],
    [
     "shirt",
     "arms",
-    961,
-    7265
+    981,
+    7249
    ],
    [
     "shirt",
     "hands",
-    348,
-    454
+    322,
+    469
    ],
    [
     "shirt",
     "head",
-    147,
-    135
+    159,
+    131
    ],
    [
     "shirt",
     "shield",
-    443,
-    387
+    472,
+    314
    ],
    [
     "trousers",
     "hands",
-    64,
-    523
+    70,
+    581
    ],
    [
     "legs",
     "hands",
-    249,
-    644
+    239,
+    672
    ],
    [
     "chest",
     "arms",
-    1806,
-    1569
+    1789,
+    1609
    ],
    [
     "chest",
     "hands",
-    587,
-    268
+    569,
+    252
    ],
    [
     "chest",
     "head",
-    240,
-    189
-   ],
-   [
-    "chest",
-    "shield",
-    1041,
-    121
+    262,
+    187
    ],
    [
     "arms",
     "shield",
-    661,
-    631
+    658,
+    545
    ],
    [
     "hands",
     "weapon",
-    297,
-    130
+    304,
+    128
    ],
    [
     "hands",
     "shield",
-    71,
-    89
+    85,
+    65
    ]
   ],
   "E": [
    [
     "shirt",
     "legs",
-    972,
-    3133
+    973,
+    3078
    ],
    [
     "shirt",
     "chest",
-    1120,
-    7313
+    1106,
+    7350
    ],
    [
     "shirt",
     "hands",
-    256,
-    517
+    231,
+    495
    ],
    [
     "shirt",
     "head",
-    91,
-    413
+    102,
+    422
    ],
    [
     "legs",
     "hands",
-    196,
-    1028
+    166,
+    970
    ],
    [
     "chest",
     "arms",
-    746,
-    2031
+    721,
+    2034
    ],
    [
     "chest",
     "hands",
-    435,
-    389
+    399,
+    399
    ],
    [
     "chest",
     "head",
-    268,
-    417
+    306,
+    419
    ],
    [
     "arms",
     "shield",
-    362,
-    40
+    341,
+    35
    ],
    [
     "hands",
     "weapon",
-    263,
-    161
+    291,
+    147
    ]
   ],
   "SE": [
    [
     "shirt",
     "legs",
-    586,
-    4363
+    582,
+    4366
    ],
    [
     "shirt",
     "hands",
-    356,
-    607
+    314,
+    619
    ],
    [
     "trousers",
     "feet",
-    278,
-    2347
+    271,
+    2404
    ],
    [
     "trousers",
     "hands",
-    44,
-    123
+    32,
+    102
    ],
    [
     "legs",
     "hands",
-    158,
-    184
+    131,
+    143
    ],
    [
     "chest",
     "arms",
-    1946,
-    1426
+    1937,
+    1368
    ],
    [
     "chest",
     "hands",
-    571,
-    172
+    507,
+    121
    ],
    [
     "hands",
     "weapon",
-    253,
-    206
+    252,
+    218
    ]
   ]
  },
  "anchor": {
   "lowest_body_row": {
    "S": [
-    109.0,
-    111.0,
+    112.5,
     113.5,
+    110.5,
+    106.0,
+    112.0,
     114.5,
-    110.0,
-    107.0,
-    113.0,
-    113.0
-   ],
-   "SW": [
-    108.0,
-    110.5,
-    111.0,
-    112.5,
-    109.5,
-    105.5,
-    109.0,
-    111.0
-   ],
-   "W": [
-    106.0,
-    107.5,
-    106.0,
-    107.5,
-    107.5,
-    107.0,
-    107.0,
-    106.5
-   ],
-   "NW": [
-    107.0,
-    108.0,
-    110.5,
-    110.0,
-    106.5,
-    109.0,
-    111.5,
-    110.0
-   ],
-   "N": [
-    108.0,
-    109.5,
-    113.0,
-    113.0,
-    109.0,
-    109.5,
-    112.5,
-    112.5
-   ],
-   "NE": [
-    106.0,
-    108.5,
-    111.5,
-    109.5,
-    106.5,
-    107.0,
-    109.0,
-    109.5
-   ],
-   "E": [
-    107.5,
-    107.0,
-    107.0,
-    105.0,
-    105.0,
-    107.5,
-    105.0,
+    112.0,
     107.0
    ],
-   "SE": [
+   "SW": [
     108.5,
+    110.5,
+    109.0,
+    105.5,
+    110.5,
+    112.5,
+    111.0,
+    107.5
+   ],
+   "W": [
     108.0,
+    106.5,
+    105.5,
+    106.5,
+    106.5,
+    107.5,
+    108.5,
+    108.0
+   ],
+   "NW": [
+    111.0,
+    112.5,
+    109.5,
+    107.5,
     109.5,
     111.5,
     108.0,
+    108.0
+   ],
+   "N": [
+    112.0,
+    113.5,
+    111.5,
+    108.5,
+    112.0,
+    114.5,
+    111.0,
+    108.0
+   ],
+   "NE": [
+    108.5,
+    109.5,
+    108.0,
     108.0,
     111.0,
-    111.5
+    112.5,
+    107.5,
+    107.5
+   ],
+   "E": [
+    107.0,
+    107.5,
+    108.0,
+    107.5,
+    107.5,
+    105.5,
+    104.5,
+    105.0
+   ],
+   "SE": [
+    111.5,
+    112.5,
+    110.0,
+    106.5,
+    108.0,
+    110.5,
+    109.0,
+    105.5
    ]
   },
   "ground_origin_px": {
@@ -1076,66 +1052,66 @@
  "failures": [],
  "sync_debug": {
   "S": {
-   "interior_px": 1748,
-   "figure_px": 7392,
-   "off_interior_px": 10,
+   "interior_px": 1823,
+   "figure_px": 7266,
+   "off_interior_px": 8,
    "off_interior_abs_m_p50_p90_max": [
-    0.0171,
-    0.022,
+    0.0134,
+    0.0203,
     0.022
    ],
    "off_interior_by_layer": {
     "body": 0,
     "shirt": 0,
     "trousers": 0,
-    "legs": 0,
+    "legs": 2,
     "feet": 0,
-    "chest": 6,
-    "arms": 3,
-    "hands": 0,
-    "head": 1,
+    "chest": 5,
+    "arms": 0,
+    "hands": 1,
+    "head": 0,
     "weapon": 0,
     "shield": 0
    }
   },
   "SW": {
-   "interior_px": 1578,
-   "figure_px": 7129,
-   "off_interior_px": 6,
-   "off_interior_abs_m_p50_p90_max": [
-    0.0183,
-    0.0244,
-    0.0269
-   ],
-   "off_interior_by_layer": {
-    "body": 0,
-    "shirt": 0,
-    "trousers": 0,
-    "legs": 4,
-    "feet": 1,
-    "chest": 0,
-    "arms": 0,
-    "hands": 0,
-    "head": 1,
-    "weapon": 0,
-    "shield": 0
-   }
-  },
-  "W": {
-   "interior_px": 2458,
-   "figure_px": 6266,
+   "interior_px": 1745,
+   "figure_px": 7213,
    "off_interior_px": 4,
    "off_interior_abs_m_p50_p90_max": [
-    0.0195,
-    0.0229,
-    0.0244
+    0.0208,
+    0.0278,
+    0.0293
    ],
    "off_interior_by_layer": {
     "body": 0,
     "shirt": 0,
     "trousers": 0,
     "legs": 1,
-    "feet": 3,
+    "feet": 1,
+    "chest": 2,
+    "arms": 0,
+    "hands": 0,
+    "head": 0,
+    "weapon": 0,
+    "shield": 0
+   }
+  },
+  "W": {
+   "interior_px": 2827,
+   "figure_px": 6075,
+   "off_interior_px": 4,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0159,
+    0.0188,
+    0.0195
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 0,
+    "legs": 2,
+    "feet": 2,
     "chest": 0,
     "arms": 0,
     "hands": 0,
@@ -1145,82 +1121,59 @@
    }
   },
   "NW": {
-   "interior_px": 2901,
-   "figure_px": 7448,
-   "off_interior_px": 9,
+   "interior_px": 3025,
+   "figure_px": 7219,
+   "off_interior_px": 10,
    "off_interior_abs_m_p50_p90_max": [
-    0.0171,
-    0.0195,
-    0.0195
+    0.0146,
+    0.0149,
+    0.0171
    ],
    "off_interior_by_layer": {
     "body": 0,
     "shirt": 0,
     "trousers": 0,
-    "legs": 4,
+    "legs": 0,
     "feet": 2,
-    "chest": 1,
+    "chest": 5,
     "arms": 2,
-    "hands": 0,
+    "hands": 1,
     "head": 0,
     "weapon": 0,
     "shield": 0
    }
   },
   "N": {
-   "interior_px": 1654,
-   "figure_px": 7857,
-   "off_interior_px": 10,
+   "interior_px": 1469,
+   "figure_px": 7860,
+   "off_interior_px": 4,
    "off_interior_abs_m_p50_p90_max": [
-    0.0195,
-    0.0244,
-    0.0244
+    0.0122,
+    0.0156,
+    0.0171
    ],
    "off_interior_by_layer": {
     "body": 0,
     "shirt": 0,
     "trousers": 0,
-    "legs": 4,
+    "legs": 2,
     "feet": 0,
-    "chest": 6,
+    "chest": 1,
     "arms": 0,
-    "hands": 0,
+    "hands": 1,
     "head": 0,
     "weapon": 0,
     "shield": 0
    }
   },
   "NE": {
-   "interior_px": 1709,
-   "figure_px": 7103,
+   "interior_px": 1450,
+   "figure_px": 6945,
    "off_interior_px": 9,
    "off_interior_abs_m_p50_p90_max": [
-    0.0171,
-    0.0205,
-    0.0244
-   ],
-   "off_interior_by_layer": {
-    "body": 0,
-    "shirt": 0,
-    "trousers": 0,
-    "legs": 1,
-    "feet": 0,
-    "chest": 3,
-    "arms": 2,
-    "hands": 3,
-    "head": 0,
-    "weapon": 0,
-    "shield": 0
-   }
-  },
-  "E": {
-   "interior_px": 1358,
-   "figure_px": 6296,
-   "off_interior_px": 6,
-   "off_interior_abs_m_p50_p90_max": [
-    0.0159,
-    0.0256,
-    0.0269
+    0.0122,
+    0.0215,
+    0.0293
    ],
    "off_interior_by_layer": {
     "body": 0,
@@ -1228,8 +1181,31 @@
     "trousers": 0,
     "legs": 0,
     "feet": 3,
+    "chest": 1,
+    "arms": 0,
+    "hands": 2,
+    "head": 3,
+    "weapon": 0,
+    "shield": 0
+   }
+  },
+  "E": {
+   "interior_px": 1181,
+   "figure_px": 5964,
+   "off_interior_px": 8,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0146,
+    0.022,
+    0.022
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 0,
+    "legs": 0,
+    "feet": 4,
     "chest": 0,
-    "arms": 1,
+    "arms": 2,
     "hands": 2,
     "head": 0,
     "weapon": 0,
@@ -1237,23 +1213,23 @@
    }
   },
   "SE": {
-   "interior_px": 1809,
-   "figure_px": 7264,
-   "off_interior_px": 5,
+   "interior_px": 1426,
+   "figure_px": 6893,
+   "off_interior_px": 9,
    "off_interior_abs_m_p50_p90_max": [
-    0.0146,
-    0.0317,
-    0.0366
+    0.0195,
+    0.0254,
+    0.0293
    ],
    "off_interior_by_layer": {
     "body": 0,
     "shirt": 0,
     "trousers": 0,
-    "legs": 3,
-    "feet": 0,
-    "chest": 2,
-    "arms": 0,
-    "hands": 0,
+    "legs": 0,
+    "feet": 1,
+    "chest": 6,
+    "arms": 1,
+    "hands": 1,
     "head": 0,
     "weapon": 0,
     "shield": 0
@@ -1261,9 +1237,9 @@
   }
  },
  "occlusion_mean_pct": {
-  "z_order": 14.66,
-  "dir_order": 7.661,
+  "z_order": 14.48,
+  "dir_order": 7.577,
   "depth": 0.0,
-  "shading_pct": 0.901
+  "shading_pct": 0.892
  }
 }

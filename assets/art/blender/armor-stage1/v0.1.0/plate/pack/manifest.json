@@ -33,7 +33,8 @@
      "frames": 8,
      "loop": true,
      "fps": 10,
-     "sheet": "body/Walk.png"
+     "sheet": "body/Walk.png",
+     "depth": "body/Walk.depth.png"
     }
    }
   },
@@ -49,7 +50,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "shirt/Walk.png",
-     "mask": "shirt/Walk.mask.png"
+     "mask": "shirt/Walk.mask.png",
+     "depth": "shirt/Walk.depth.png"
     }
    }
   },
@@ -65,7 +67,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "trousers/Walk.png",
-     "mask": "trousers/Walk.mask.png"
+     "mask": "trousers/Walk.mask.png",
+     "depth": "trousers/Walk.depth.png"
     }
    }
   },
@@ -81,7 +84,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "legs/Walk.png",
-     "mask": "legs/Walk.mask.png"
+     "mask": "legs/Walk.mask.png",
+     "depth": "legs/Walk.depth.png"
     }
    }
   },
@@ -97,7 +101,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "feet/Walk.png",
-     "mask": "feet/Walk.mask.png"
+     "mask": "feet/Walk.mask.png",
+     "depth": "feet/Walk.depth.png"
     }
    }
   },
@@ -113,7 +118,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "chest/Walk.png",
-     "mask": "chest/Walk.mask.png"
+     "mask": "chest/Walk.mask.png",
+     "depth": "chest/Walk.depth.png"
     }
    }
   },
@@ -129,7 +135,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "arms/Walk.png",
-     "mask": "arms/Walk.mask.png"
+     "mask": "arms/Walk.mask.png",
+     "depth": "arms/Walk.depth.png"
     }
    }
   },
@@ -145,7 +152,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "hands/Walk.png",
-     "mask": "hands/Walk.mask.png"
+     "mask": "hands/Walk.mask.png",
+     "depth": "hands/Walk.depth.png"
     }
    }
   },
@@ -161,7 +169,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "head/Walk.png",
-     "mask": "head/Walk.mask.png"
+     "mask": "head/Walk.mask.png",
+     "depth": "head/Walk.depth.png"
     }
    }
   },
@@ -177,7 +186,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "weapon/Walk.png",
-     "mask": "weapon/Walk.mask.png"
+     "mask": "weapon/Walk.mask.png",
+     "depth": "weapon/Walk.depth.png"
     }
    }
   },
@@ -193,18 +203,16 @@
      "loop": true,
      "fps": 10,
      "sheet": "shield/Walk.png",
-     "mask": "shield/Walk.mask.png"
+     "mask": "shield/Walk.mask.png",
+     "depth": "shield/Walk.depth.png"
     }
    }
   }
  },
  "checks": {
-  "ok": false,
-  "problems": [
-   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
-   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
-  ],
-  "count": 2
+  "ok": true,
+  "problems": [],
+  "count": 0
  },
  "z_by_dir": {
   "S": [
@@ -274,9 +282,9 @@
   ],
   "NE": [
    "body",
+   "shield",
    "trousers",
    "feet",
-   "shield",
    "head",
    "shirt",
    "legs",
@@ -292,8 +300,8 @@
    "feet",
    "shirt",
    "legs",
-   "head",
    "chest",
+   "head",
    "weapon",
    "hands",
    "arms"
@@ -319,87 +327,9 @@
     "trousers",
     "shirt",
     "legs",
+    "chest",
+    "hands",
     "shield",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "shield",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "shield",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "shield",
-    "hands",
-    "arms",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "arms",
-    "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "hands",
-    "arms",
-    "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "shield",
-    "chest",
-    "hands",
     "weapon",
     "feet",
     "arms",
@@ -410,6 +340,32 @@
     "trousers",
     "shirt",
     "legs",
+    "chest",
+    "hands",
+    "shield",
+    "weapon",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
     "shield",
     "hands",
     "arms",
@@ -417,6 +373,58 @@
     "feet",
     "head",
     "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "shield",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
    ]
   ],
   "SW": [
@@ -425,8 +433,8 @@
     "trousers",
     "shirt",
     "legs",
-    "arms",
     "chest",
+    "arms",
     "hands",
     "feet",
     "head",
@@ -442,19 +450,6 @@
     "chest",
     "hands",
     "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "arms",
-    "chest",
-    "hands",
     "head",
     "weapon",
     "shield"
@@ -477,10 +472,49 @@
     "trousers",
     "shirt",
     "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
     "chest",
     "arms",
     "hands",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
     "feet",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "hands",
+    "chest",
+    "arms",
     "head",
     "weapon",
     "shield"
@@ -494,32 +528,6 @@
     "arms",
     "hands",
     "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
-    "arms",
-    "hands",
-    "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "hands",
-    "arms",
-    "chest",
     "head",
     "weapon",
     "shield"
@@ -532,19 +540,6 @@
     "shirt",
     "legs",
     "chest",
-    "hands",
-    "arms",
-    "weapon",
-    "feet",
-    "head",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "chest",
     "arms",
     "hands",
     "weapon",
@@ -558,8 +553,8 @@
     "shirt",
     "legs",
     "chest",
-    "hands",
     "arms",
+    "hands",
     "weapon",
     "feet",
     "head",
@@ -610,8 +605,8 @@
     "shirt",
     "legs",
     "chest",
-    "arms",
     "hands",
+    "arms",
     "weapon",
     "feet",
     "head",
@@ -623,8 +618,21 @@
     "shirt",
     "legs",
     "chest",
-    "arms",
     "hands",
+    "arms",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
     "weapon",
     "feet",
     "head",
@@ -634,12 +642,25 @@
   "NW": [
    [
     "body",
-    "trousers",
     "shirt",
+    "trousers",
     "legs",
     "chest",
-    "hands",
     "arms",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "shirt",
+    "trousers",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
     "feet",
     "head",
     "weapon",
@@ -716,21 +737,8 @@
     "shirt",
     "legs",
     "chest",
-    "arms",
     "hands",
-    "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "shirt",
-    "trousers",
-    "legs",
-    "chest",
     "arms",
-    "hands",
     "feet",
     "head",
     "weapon",
@@ -743,6 +751,45 @@
     "trousers",
     "shirt",
     "legs",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
     "arms",
     "chest",
     "hands",
@@ -768,11 +815,11 @@
     "body",
     "trousers",
     "shirt",
+    "feet",
     "legs",
     "arms",
     "chest",
     "hands",
-    "feet",
     "head",
     "weapon",
     "shield"
@@ -782,47 +829,8 @@
     "trousers",
     "shirt",
     "legs",
-    "arms",
-    "chest",
-    "hands",
-    "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "arms",
-    "hands",
-    "chest",
-    "feet",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
     "hands",
     "arms",
-    "chest",
-    "head",
-    "weapon",
-    "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "arms",
-    "hands",
     "chest",
     "feet",
     "head",
@@ -834,8 +842,8 @@
     "trousers",
     "shirt",
     "legs",
-    "arms",
     "hands",
+    "arms",
     "chest",
     "feet",
     "head",
@@ -849,9 +857,35 @@
     "trousers",
     "shirt",
     "legs",
+    "shield",
+    "chest",
     "hands",
     "arms",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
     "shield",
+    "hands",
+    "chest",
+    "arms",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "shield",
+    "arms",
     "chest",
     "feet",
     "head",
@@ -874,13 +908,13 @@
     "body",
     "trousers",
     "shirt",
-    "feet",
     "legs",
     "hands",
     "arms",
     "shield",
-    "chest",
     "head",
+    "chest",
+    "feet",
     "weapon"
    ],
    [
@@ -891,8 +925,21 @@
     "legs",
     "hands",
     "arms",
-    "shield",
     "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
     "head",
     "weapon"
    ],
@@ -902,10 +949,51 @@
     "shirt",
     "legs",
     "shield",
+    "chest",
+    "weapon",
+    "hands",
+    "arms",
+    "feet",
+    "head"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
     "hands",
     "chest",
     "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
     "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
     "head",
     "weapon"
    ],
@@ -939,47 +1027,6 @@
     "body",
     "trousers",
     "shirt",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "arms",
-    "feet",
-    "head",
-    "weapon"
-   ]
-  ],
-  "E": [
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "shield",
-    "chest",
-    "hands",
-    "arms",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "legs",
-    "shield",
-    "chest",
-    "hands",
-    "arms",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
     "feet",
     "legs",
     "shield",
@@ -1006,50 +1053,11 @@
     "body",
     "trousers",
     "shirt",
-    "feet",
     "legs",
     "shield",
     "hands",
     "chest",
-    "arms",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
     "feet",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "arms",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "arms",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "shield",
-    "chest",
-    "hands",
     "arms",
     "head",
     "weapon"
@@ -1060,6 +1068,45 @@
     "body",
     "trousers",
     "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
     "legs",
     "shield",
     "hands",
@@ -1086,19 +1133,6 @@
     "body",
     "trousers",
     "shirt",
-    "feet",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "arms",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
     "legs",
     "shield",
     "hands",
@@ -1131,32 +1165,6 @@
     "arms",
     "chest",
     "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "shield",
-    "hands",
-    "arms",
-    "chest",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "arms",
     "head",
     "weapon"
    ]
@@ -1164,36 +1172,36 @@
  },
  "order_error_pct": {
   "S": {
-   "dir_order_pct": 13.97,
-   "frame_order_pct": 14.43
+   "dir_order_pct": 14.02,
+   "frame_order_pct": 14.91
   },
   "SW": {
-   "dir_order_pct": 12.94,
-   "frame_order_pct": 14.26
+   "dir_order_pct": 12.54,
+   "frame_order_pct": 12.94
   },
   "W": {
-   "dir_order_pct": 8.89,
-   "frame_order_pct": 16.91
+   "dir_order_pct": 9.16,
+   "frame_order_pct": 16.68
   },
   "NW": {
-   "dir_order_pct": 18.9,
-   "frame_order_pct": 18.48
+   "dir_order_pct": 18.51,
+   "frame_order_pct": 18.19
   },
   "N": {
-   "dir_order_pct": 12.71,
-   "frame_order_pct": 17.57
+   "dir_order_pct": 12.76,
+   "frame_order_pct": 17.07
   },
   "NE": {
    "dir_order_pct": 14.39,
-   "frame_order_pct": 17.26
+   "frame_order_pct": 18.07
   },
   "E": {
-   "dir_order_pct": 9.81,
-   "frame_order_pct": 10.09
+   "dir_order_pct": 9.77,
+   "frame_order_pct": 11.32
   },
   "SE": {
-   "dir_order_pct": 13.55,
-   "frame_order_pct": 11.51
+   "dir_order_pct": 13.46,
+   "frame_order_pct": 11.3
   }
  },
  "pieces": [
@@ -1428,5 +1436,8 @@
    ],
    "source": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb"
   }
- ]
+ ],
+ "base": "male",
+ "occlusion": "depth",
+ "depth": "16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away (sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference)."
 }

@@ -33,7 +33,8 @@
      "frames": 8,
      "loop": true,
      "fps": 10,
-     "sheet": "body/Walk.png"
+     "sheet": "body/Walk.png",
+     "depth": "body/Walk.depth.png"
     }
    }
   },
@@ -49,7 +50,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "trousers/Walk.png",
-     "mask": "trousers/Walk.mask.png"
+     "mask": "trousers/Walk.mask.png",
+     "depth": "trousers/Walk.depth.png"
     }
    }
   },
@@ -65,7 +67,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "legs/Walk.png",
-     "mask": "legs/Walk.mask.png"
+     "mask": "legs/Walk.mask.png",
+     "depth": "legs/Walk.depth.png"
     }
    }
   },
@@ -81,7 +84,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "feet/Walk.png",
-     "mask": "feet/Walk.mask.png"
+     "mask": "feet/Walk.mask.png",
+     "depth": "feet/Walk.depth.png"
     }
    }
   },
@@ -97,7 +101,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "chest/Walk.png",
-     "mask": "chest/Walk.mask.png"
+     "mask": "chest/Walk.mask.png",
+     "depth": "chest/Walk.depth.png"
     }
    }
   },
@@ -113,7 +118,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "hands/Walk.png",
-     "mask": "hands/Walk.mask.png"
+     "mask": "hands/Walk.mask.png",
+     "depth": "hands/Walk.depth.png"
     }
    }
   },
@@ -129,7 +135,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "head/Walk.png",
-     "mask": "head/Walk.mask.png"
+     "mask": "head/Walk.mask.png",
+     "depth": "head/Walk.depth.png"
     }
    }
   },
@@ -145,7 +152,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "weapon/Walk.png",
-     "mask": "weapon/Walk.mask.png"
+     "mask": "weapon/Walk.mask.png",
+     "depth": "weapon/Walk.depth.png"
     }
    }
   },
@@ -161,18 +169,16 @@
      "loop": true,
      "fps": 10,
      "sheet": "shield/Walk.png",
-     "mask": "shield/Walk.mask.png"
+     "mask": "shield/Walk.mask.png",
+     "depth": "shield/Walk.depth.png"
     }
    }
   }
  },
  "checks": {
-  "ok": false,
-  "problems": [
-   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
-   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
-  ],
-  "count": 2
+  "ok": true,
+  "problems": [],
+  "count": 0
  },
  "z_by_dir": {
   "S": [
@@ -232,13 +238,13 @@
   ],
   "NE": [
    "body",
-   "trousers",
    "shield",
+   "trousers",
    "legs",
    "feet",
    "head",
-   "hands",
    "weapon",
+   "hands",
    "chest"
   ],
   "E": [
@@ -248,8 +254,8 @@
    "legs",
    "feet",
    "head",
-   "hands",
    "chest",
+   "hands",
    "weapon"
   ],
   "SE": [
@@ -260,8 +266,8 @@
    "feet",
    "head",
    "hands",
-   "chest",
-   "weapon"
+   "weapon",
+   "chest"
   ]
  },
  "z_by_frame": {
@@ -292,6 +298,17 @@
     "body",
     "trousers",
     "legs",
+    "hands",
+    "feet",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
     "shield",
     "hands",
     "chest",
@@ -307,6 +324,28 @@
     "hands",
     "chest",
     "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "hands",
+    "shield",
+    "feet",
+    "chest",
     "head",
     "weapon"
    ],
@@ -320,39 +359,6 @@
     "head",
     "weapon",
     "shield"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "hands",
-    "shield",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "hands",
-    "shield",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
    ]
   ],
   "SW": [
@@ -395,10 +401,10 @@
     "legs",
     "chest",
     "hands",
-    "shield",
     "feet",
     "head",
-    "weapon"
+    "weapon",
+    "shield"
    ],
    [
     "body",
@@ -720,12 +726,34 @@
     "body",
     "trousers",
     "legs",
+    "shield",
+    "chest",
+    "feet",
+    "hands",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
+    "chest",
+    "weapon",
+    "feet",
+    "hands",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
     "hands",
     "chest",
     "feet",
     "head",
-    "weapon",
-    "shield"
+    "weapon"
    ],
    [
     "body",
@@ -742,8 +770,8 @@
     "body",
     "trousers",
     "legs",
-    "chest",
     "hands",
+    "chest",
     "feet",
     "head",
     "weapon",
@@ -777,30 +805,8 @@
     "legs",
     "shield",
     "chest",
-    "weapon",
     "feet",
     "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "chest",
-    "weapon",
-    "feet",
-    "hands",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "feet",
     "head",
     "weapon"
    ]
@@ -811,6 +817,39 @@
     "trousers",
     "legs",
     "shield",
+    "hands",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
+    "hands",
+    "feet",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
     "chest",
     "hands",
     "feet",
@@ -858,39 +897,6 @@
     "hands",
     "chest",
     "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "hands",
-    "chest",
-    "feet",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "feet",
-    "hands",
-    "chest",
-    "head",
-    "weapon"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "chest",
-    "feet",
-    "hands",
     "head",
     "weapon"
    ]
@@ -901,8 +907,41 @@
     "trousers",
     "legs",
     "shield",
+    "hands",
+    "feet",
+    "weapon",
+    "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
     "feet",
     "hands",
+    "weapon",
+    "chest",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "feet",
+    "shield",
+    "hands",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "legs",
+    "shield",
+    "hands",
+    "feet",
     "chest",
     "head",
     "weapon"
@@ -924,8 +963,8 @@
     "legs",
     "shield",
     "hands",
-    "chest",
     "feet",
+    "chest",
     "head",
     "weapon"
    ],
@@ -934,17 +973,6 @@
     "trousers",
     "legs",
     "shield",
-    "hands",
-    "feet",
-    "weapon",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
     "feet",
     "hands",
     "weapon",
@@ -960,64 +988,42 @@
     "weapon",
     "chest",
     "feet",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "feet",
-    "hands",
-    "weapon",
-    "chest",
-    "head"
-   ],
-   [
-    "body",
-    "trousers",
-    "legs",
-    "shield",
-    "feet",
-    "hands",
-    "weapon",
-    "chest",
     "head"
    ]
   ]
  },
  "order_error_pct": {
   "S": {
-   "dir_order_pct": 9.5,
-   "frame_order_pct": 9.37
+   "dir_order_pct": 9.62,
+   "frame_order_pct": 9.48
   },
   "SW": {
-   "dir_order_pct": 8.44,
-   "frame_order_pct": 8.95
+   "dir_order_pct": 8.15,
+   "frame_order_pct": 8.59
   },
   "W": {
-   "dir_order_pct": 7.43,
-   "frame_order_pct": 7.5
+   "dir_order_pct": 7.21,
+   "frame_order_pct": 7.18
   },
   "NW": {
-   "dir_order_pct": 22.06,
-   "frame_order_pct": 9.36
+   "dir_order_pct": 21.71,
+   "frame_order_pct": 9.25
   },
   "N": {
-   "dir_order_pct": 10.58,
-   "frame_order_pct": 10.63
+   "dir_order_pct": 10.6,
+   "frame_order_pct": 10.64
   },
   "NE": {
-   "dir_order_pct": 10.87,
-   "frame_order_pct": 10.0
+   "dir_order_pct": 10.81,
+   "frame_order_pct": 9.91
   },
   "E": {
-   "dir_order_pct": 9.08,
-   "frame_order_pct": 8.97
+   "dir_order_pct": 9.45,
+   "frame_order_pct": 8.89
   },
   "SE": {
-   "dir_order_pct": 9.28,
-   "frame_order_pct": 9.0
+   "dir_order_pct": 9.15,
+   "frame_order_pct": 8.85
   }
  },
  "pieces": [
@@ -1190,5 +1196,8 @@
    ],
    "source": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb"
   }
- ]
+ ],
+ "base": "male",
+ "occlusion": "depth",
+ "depth": "16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away (sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference)."
 }

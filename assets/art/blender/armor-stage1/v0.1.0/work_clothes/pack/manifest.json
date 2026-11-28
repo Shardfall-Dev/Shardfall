@@ -33,7 +33,8 @@
      "frames": 8,
      "loop": true,
      "fps": 10,
-     "sheet": "body/Walk.png"
+     "sheet": "body/Walk.png",
+     "depth": "body/Walk.depth.png"
     }
    }
   },
@@ -49,7 +50,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "shirt/Walk.png",
-     "mask": "shirt/Walk.mask.png"
+     "mask": "shirt/Walk.mask.png",
+     "depth": "shirt/Walk.depth.png"
     }
    }
   },
@@ -65,7 +67,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "trousers/Walk.png",
-     "mask": "trousers/Walk.mask.png"
+     "mask": "trousers/Walk.mask.png",
+     "depth": "trousers/Walk.depth.png"
     }
    }
   },
@@ -81,7 +84,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "feet/Walk.png",
-     "mask": "feet/Walk.mask.png"
+     "mask": "feet/Walk.mask.png",
+     "depth": "feet/Walk.depth.png"
     }
    }
   },
@@ -97,7 +101,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "hands/Walk.png",
-     "mask": "hands/Walk.mask.png"
+     "mask": "hands/Walk.mask.png",
+     "depth": "hands/Walk.depth.png"
     }
    }
   },
@@ -113,7 +118,8 @@
      "loop": true,
      "fps": 10,
      "sheet": "tunic/Walk.png",
-     "mask": "tunic/Walk.mask.png"
+     "mask": "tunic/Walk.mask.png",
+     "depth": "tunic/Walk.depth.png"
     }
    }
   },
@@ -129,18 +135,16 @@
      "loop": true,
      "fps": 10,
      "sheet": "belt/Walk.png",
-     "mask": "belt/Walk.mask.png"
+     "mask": "belt/Walk.mask.png",
+     "depth": "belt/Walk.depth.png"
     }
    }
   }
  },
  "checks": {
-  "ok": false,
-  "problems": [
-   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
-   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
-  ],
-  "count": 2
+  "ok": true,
+  "problems": [],
+  "count": 0
  },
  "z_by_dir": {
   "S": [
@@ -193,16 +197,16 @@
    "trousers",
    "feet",
    "hands",
-   "shirt",
    "tunic",
+   "shirt",
    "belt"
   ],
   "E": [
    "body",
    "trousers",
    "feet",
-   "shirt",
    "hands",
+   "shirt",
    "belt",
    "tunic"
   ],
@@ -224,62 +228,62 @@
     "shirt",
     "belt",
     "feet",
-    "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "feet",
-    "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "feet",
-    "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "feet",
-    "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "feet",
-    "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "feet",
-    "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "feet",
     "tunic",
     "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
    ],
    [
     "body",
@@ -297,8 +301,26 @@
     "trousers",
     "shirt",
     "belt",
-    "feet",
     "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
     "tunic"
    ],
    [
@@ -344,24 +366,6 @@
     "belt",
     "feet",
     "hands",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "hands",
-    "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "hands",
-    "feet",
     "tunic"
    ]
   ],
@@ -380,15 +384,6 @@
     "trousers",
     "shirt",
     "belt",
-    "hands",
-    "tunic",
-    "feet"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
     "feet",
     "tunic",
     "hands"
@@ -397,8 +392,8 @@
     "body",
     "trousers",
     "shirt",
-    "belt",
     "feet",
+    "belt",
     "tunic",
     "hands"
    ],
@@ -406,17 +401,35 @@
     "body",
     "trousers",
     "shirt",
-    "hands",
     "belt",
+    "hands",
     "feet",
     "tunic"
    ],
    [
     "body",
     "trousers",
-    "feet",
     "shirt",
     "belt",
+    "feet",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
     "tunic",
     "hands"
    ],
@@ -427,15 +440,6 @@
     "belt",
     "tunic",
     "feet",
-    "hands"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "feet",
-    "belt",
-    "tunic",
     "hands"
    ]
   ],
@@ -443,24 +447,6 @@
    [
     "body",
     "trousers",
-    "tunic",
-    "shirt",
-    "hands",
-    "feet",
-    "belt"
-   ],
-   [
-    "body",
-    "trousers",
-    "hands",
-    "shirt",
-    "feet",
-    "tunic",
-    "belt"
-   ],
-   [
-    "body",
-    "trousers",
     "feet",
     "tunic",
     "shirt",
@@ -470,9 +456,9 @@
    [
     "body",
     "trousers",
-    "shirt",
     "feet",
     "tunic",
+    "shirt",
     "hands",
     "belt"
    ],
@@ -489,9 +475,9 @@
     "body",
     "trousers",
     "tunic",
+    "hands",
     "shirt",
     "feet",
-    "hands",
     "belt"
    ],
    [
@@ -509,6 +495,24 @@
     "feet",
     "tunic",
     "shirt",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
     "hands",
     "belt"
    ]
@@ -592,35 +596,8 @@
     "body",
     "trousers",
     "tunic",
-    "hands",
     "shirt",
     "feet",
-    "belt"
-   ],
-   [
-    "body",
-    "trousers",
-    "tunic",
-    "shirt",
-    "feet",
-    "hands",
-    "belt"
-   ],
-   [
-    "body",
-    "trousers",
-    "feet",
-    "tunic",
-    "shirt",
-    "hands",
-    "belt"
-   ],
-   [
-    "body",
-    "trousers",
-    "feet",
-    "tunic",
-    "shirt",
     "hands",
     "belt"
    ],
@@ -636,10 +613,19 @@
    [
     "body",
     "trousers",
-    "tunic",
+    "hands",
     "shirt",
     "feet",
+    "tunic",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
     "hands",
+    "shirt",
+    "feet",
     "belt"
    ],
    [
@@ -654,10 +640,28 @@
    [
     "body",
     "trousers",
+    "feet",
+    "tunic",
+    "shirt",
     "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "hands",
+    "shirt",
+    "feet",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
     "tunic",
     "shirt",
     "feet",
+    "hands",
     "belt"
    ]
   ],
@@ -666,6 +670,24 @@
     "body",
     "trousers",
     "shirt",
+    "hands",
+    "belt",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "belt",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
     "belt",
     "feet",
     "hands",
@@ -675,8 +697,17 @@
     "body",
     "trousers",
     "shirt",
-    "feet",
     "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
     "tunic",
     "hands"
    ],
@@ -685,16 +716,16 @@
     "trousers",
     "shirt",
     "belt",
-    "tunic",
     "feet",
-    "hands"
+    "hands",
+    "tunic"
    ],
    [
     "body",
     "trousers",
     "shirt",
-    "belt",
     "feet",
+    "belt",
     "hands",
     "tunic"
    ],
@@ -704,33 +735,6 @@
     "shirt",
     "hands",
     "belt",
-    "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "hands",
-    "belt",
-    "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "hands",
-    "shirt",
-    "belt",
-    "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "hands",
     "feet",
     "tunic"
    ]
@@ -741,35 +745,8 @@
     "trousers",
     "shirt",
     "belt",
-    "hands",
     "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
     "hands",
-    "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "hands",
-    "feet",
-    "tunic"
-   ],
-   [
-    "body",
-    "trousers",
-    "shirt",
-    "belt",
-    "hands",
-    "feet",
     "tunic"
    ],
    [
@@ -789,6 +766,33 @@
     "feet",
     "hands",
     "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "tunic",
+    "feet"
    ],
    [
     "body",
@@ -812,36 +816,36 @@
  },
  "order_error_pct": {
   "S": {
-   "dir_order_pct": 9.55,
-   "frame_order_pct": 9.53
+   "dir_order_pct": 9.61,
+   "frame_order_pct": 9.6
   },
   "SW": {
-   "dir_order_pct": 8.87,
-   "frame_order_pct": 8.9
+   "dir_order_pct": 8.95,
+   "frame_order_pct": 9.0
   },
   "W": {
-   "dir_order_pct": 8.88,
-   "frame_order_pct": 8.89
+   "dir_order_pct": 8.92,
+   "frame_order_pct": 8.96
   },
   "NW": {
-   "dir_order_pct": 12.12,
-   "frame_order_pct": 11.61
+   "dir_order_pct": 12.27,
+   "frame_order_pct": 11.69
   },
   "N": {
-   "dir_order_pct": 15.32,
-   "frame_order_pct": 13.98
+   "dir_order_pct": 15.57,
+   "frame_order_pct": 14.2
   },
   "NE": {
-   "dir_order_pct": 12.23,
-   "frame_order_pct": 11.72
+   "dir_order_pct": 11.93,
+   "frame_order_pct": 11.89
   },
   "E": {
-   "dir_order_pct": 9.5,
-   "frame_order_pct": 9.48
+   "dir_order_pct": 9.69,
+   "frame_order_pct": 9.62
   },
   "SE": {
-   "dir_order_pct": 9.59,
-   "frame_order_pct": 9.59
+   "dir_order_pct": 9.74,
+   "frame_order_pct": 9.74
   }
  },
  "pieces": [
@@ -953,5 +957,8 @@
     8107
    ]
   }
- ]
+ ],
+ "base": "male",
+ "occlusion": "depth",
+ "depth": "16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away (sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference)."
 }
