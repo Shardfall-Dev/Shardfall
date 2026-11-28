@@ -2,7 +2,8 @@
 """Armor production stage 1, end to end: master .blend -> each outfit of configs/armor_sets_v1.json -> layered renders in
 8 directions -> layer_check -> sf_pack -> previews, recolour demo and a summary, copied into the repo.
 
-    python tools/art-pipeline/armor_stage1.py [--blender PATH] [--outfits poc_walk,leather,...] [--quick] [--no-publish]
+    python tools/art-pipeline/armor_stage1.py [--blender PATH] [--outfits poc_walk,leather,...] [--base male|female]
+                                              [--actions walk|all|Walk,Idle,...] [--quick] [--no-publish] [--fresh-log]
 
 Run it with any Python 3 that has Pillow and numpy (on Windows, Blender's bundled python.exe in a venv). Blender runs in
 background mode. Scratch goes to work/armor (gitignored); results are copied to assets/art/blender/armor-stage1/v0.1.0
@@ -13,8 +14,10 @@ Per outfit:
      GLB with Ludo's walk_forward clip as "Walk") and writes the sf_render config for exactly its layers.
   2. sf_render.py renders every layer apart (holdout = body) with --depth --combined, then once with --ground-marker.
   3. layer_check.py: wrong layer on top (fixed order / order per direction / per-pixel depth), shading, sync, anchor, masks.
-  4. sf_pack.py packs the sheets (128x128, feet at 64,106, rows S SW W NW N NE E SE) with outline, checks and manifest.
-  5. previews: the layered composite as an animated GIF (order per direction from layer_check), an exploded view, the masks,
+  4. sf_pack.py packs the sheets (128x128, feet at 64,106, rows S SW W NW N NE E SE) with outline, checks and manifest;
+     pack_depth adds a 16-bit depth sheet per layer and action: the game composites layers per pixel by depth (the
+     occlusion route chosen on 2026-11-28; stacking in any fixed order leaves 2-15 % of pixels wrong).
+  5. previews: the depth composite as an animated GIF, an exploded view, the masks, every action (SW),
      and (poc_walk) a recolour demo that tints each channel by the bible's ratio rule."""
 import argparse, glob, json, os, shutil, subprocess, sys, time
 
@@ -22,8 +25,18 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.pat
 sys.path.insert(0, os.path.join(HERE, 'blender'))
 from test_blender_pipeline import find_blender   # noqa: E402  (same Blender search everywhere)
 
-GLB = os.path.join(ROOT, 'assets', 'art', 'ludo', 'hero-male', 'v1.0.0', 'model', 'hero_male_rigged.glb')
-WALK = os.path.join(ROOT, 'assets', 'art', 'ludo', 'hero-male-clips', 'v1.0.0', 'clips', 'walk_walk_forward.glb')
+LUDO = os.path.join(ROOT, 'assets', 'art', 'ludo')
+BASES = {b: {'glb': os.path.join(LUDO, 'hero-%s' % b, 'v1.0.0', 'model', 'hero_%s_rigged.glb' % b),
+             'clips': os.path.join(LUDO, 'hero-%s-clips' % b, 'v1.0.0', 'clips')} for b in ('male', 'female')}
+# game action <- stage 2 Ludo clip file, and how sf_render samples it
+CLIPS = [('Walk', 'walk_walk_forward.glb', {'frames': 8, 'fps': 10}),
+         ('Idle', 'idle_idle_loop_quaternius.glb', {'frames': 4, 'fps': 4}),
+         ('Run', 'run_run_forward.glb', {'frames': 8, 'fps': 12}),
+         ('Ready', 'ready_idle_combat.glb', {'frames': 4, 'fps': 4}),
+         ('Slash1h', 'slash1h_1h_slash_diagonal.glb', {'frames': 8, 'fps': 12, 'loop': False}),
+         ('Cast1h', 'cast1h_cast_projectile.glb', {'frames': 8, 'fps': 10, 'loop': False}),
+         ('Hit', 'hit_hit_front_heavy.glb', {'frames': 4, 'fps': 10, 'loop': False}),
+         ('Death', 'death_death_backward.glb', {'frames': 8, 'fps': 10, 'loop': False})]
 SETS = os.path.join(HERE, 'configs', 'armor_sets_v1.json'); TPL = os.path.join(HERE, 'configs', 'armor_render_template.json')
 RENDER = os.path.join(ROOT, 'tools', 'sprites3d', 'sf_render.py'); PACK = os.path.join(ROOT, 'tools', 'sprites3d', 'sf_pack.py')
 PUBLISH = os.path.join(ROOT, 'assets', 'art', 'blender', 'armor-stage1', 'v0.1.0')
@@ -108,29 +121,98 @@ def frame_orders(R, cfg, dir_orders, frames):
     return out, err
 
 
+# ---------------------------------------------------------------- depth sprites (the chosen occlusion route)
+DEPTH_ABOUT = ('16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away '
+               '(sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with '
+               'the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference).')
+
+
+def pack_depth(R, PK, cfg):
+    """sf_render wrote <layer>/<action>/<DIR>/<NN>.depth.png at cell x supersample; pack them like sf_pack packs colour.
+    Downscale by taking, in each block, the nearest (largest) depth among opaque samples, so a thin piece in front never
+    loses its depth to the background. Returns the files written."""
+    import numpy as np
+    from PIL import Image
+    cw, ch = cfg['cell']; out = []
+    for L in cfg['layers']:
+        for A in cfg['actions']:
+            n = A['frames']; sheet = np.zeros((ch * 8, cw * n), np.uint16); ok = False
+            for r, d in enumerate(DIRS):
+                for f in range(n):
+                    b = os.path.join(R, L['id'], A['name'], d, '%02d' % f)
+                    if not os.path.exists(b + '.depth.png'): continue
+                    dp = np.asarray(Image.open(b + '.depth.png')).astype(np.float64)
+                    if dp.max() <= 255 and Image.open(b + '.depth.png').mode in ('L', 'RGB', 'RGBA'): dp = dp * 257.0
+                    if dp.ndim == 3: dp = dp[..., 0]
+                    al = np.asarray(Image.open(b + '.png').convert('RGBA'))[..., 3] > 0
+                    k = dp.shape[0] // ch
+                    dp = np.where(al, dp, 0).reshape(ch, k, cw, k).max(axis=(1, 3))
+                    sheet[r * ch:(r + 1) * ch, f * cw:(f + 1) * cw] = dp.astype(np.uint16); ok = True
+            if ok:
+                p = os.path.join(PK, L['id'], A['name'] + '.depth.png'); os.makedirs(os.path.dirname(p), exist_ok=True)
+                Image.fromarray(sheet.astype('<u2')).save(p); out.append(p)
+    return out
+
+
+def depth_composite(cells):
+    """cells: list of (RGBA image, uint16 depth array) for one frame. Per pixel the opaque layer with the largest depth is in
+    front; layers behind it still show through its antialiased edge (front-to-back alpha blend)."""
+    import numpy as np
+    from PIL import Image
+    if not cells: return Image.new('RGBA', (128, 128))
+    C = np.stack([np.asarray(c, np.float32) / 255.0 for c, _ in cells]); D = np.stack([d.astype(np.float32) for _, d in cells])
+    D = np.where(C[..., 3] > 0, D, -1.0); order = np.argsort(-D, axis=0)          # front first
+    h, w = D.shape[1:]; acc = np.zeros((h, w, 3), np.float32); a = np.zeros((h, w), np.float32)
+    ii, jj = np.indices((h, w))
+    for k in range(len(cells)):
+        L = order[k]; px = C[L, ii, jj]; al = px[..., 3] * (1 - a)
+        acc += px[..., :3] * al[..., None]; a += al
+    rgb = np.where(a[..., None] > 0, acc / np.maximum(a[..., None], 1e-6), 0)
+    return Image.fromarray(np.dstack([rgb, a]).clip(0, 1).__mul__(255).astype('uint8'), 'RGBA')
+
+
 # ---------------------------------------------------------------- previews (Pillow + numpy)
-def sheets(pack, cfg):
+def sheets(pack, cfg, action='Walk'):
+    """{layer: (colour sheet, mask sheet or None, depth sheet as uint16 array or None)}"""
+    import numpy as np
     from PIL import Image
     out = {}
     for L in cfg['layers']:
-        p = os.path.join(pack, L['id'], 'Walk.png')
+        p = os.path.join(pack, L['id'], action + '.png')
         if os.path.exists(p):
-            m = os.path.join(pack, L['id'], 'Walk.mask.png')
-            out[L['id']] = (Image.open(p).convert('RGBA'), Image.open(m).convert('RGBA') if os.path.exists(m) else None)
+            m, dp = p[:-4] + '.mask.png', p[:-4] + '.depth.png'
+            out[L['id']] = (Image.open(p).convert('RGBA'), Image.open(m).convert('RGBA') if os.path.exists(m) else None,
+                            np.asarray(Image.open(dp)).astype(np.uint16) if os.path.exists(dp) else None)
     return out
 
 
 def cell(im, d, f, c=128): r = DIRS.index(d); return im.crop((f * c, r * c, f * c + c, r * c + c))
+def dcell(a, d, f, c=128): r = DIRS.index(d); return a[r * c:(r + 1) * c, f * c:(f + 1) * c]
 
 
 def composite(sh, order, d, f, tint=None):
+    """per-pixel depth composite when every layer has a depth sheet (the chosen route), else stack in `order`"""
     from PIL import Image
-    can = Image.new('RGBA', (128, 128), (0, 0, 0, 0))
+    cells = []
     for lid in order:
         if lid not in sh: continue
         im = cell(sh[lid][0], d, f)
         if tint and lid in tint and sh[lid][1] is not None: im = recolour(im, cell(sh[lid][1], d, f), tint[lid])
-        can.alpha_composite(im)
+        cells.append((lid, im))
+    if cells and all(sh[l][2] is not None for l, _ in cells):
+        # sf_pack's 1 px outline is not in the depth pass: give each outline pixel its neighbours' nearest depth
+        import numpy as np
+        out = []
+        for l, im in cells:
+            dp = dcell(sh[l][2], d, f).astype(np.int64); al = np.asarray(im)[..., 3] > 0
+            grow = dp.copy()
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+                grow = np.maximum(grow, np.roll(np.roll(dp, dy, 0), dx, 1))
+            dp = np.where((dp == 0) & al, grow, dp)
+            out.append((im, dp.astype(np.uint16)))
+        return depth_composite(out)
+    can = Image.new('RGBA', (128, 128), (0, 0, 0, 0))
+    for _, im in cells: can.alpha_composite(im)
     return can
 
 
@@ -192,6 +274,15 @@ def previews(name, pack, cfg, lc, pieces, outdir, zf=None):
                 can.alpha_composite(composite(sh, (zf[d][f0] if zf else zd(d)), d, f0, tint).resize((128 * S, 128 * S), Image.NEAREST), (i * 128 * S, 16 + r * 128 * S))
             dr.text((i * 128 * S + 4, 2), label, fill=(255, 255, 255, 255))
         p = os.path.join(outdir, '%s_recolour.png' % name); can.save(p); made.append(p)
+    # 5. every rendered action, SW, all frames, depth composite
+    acts = [A for A in cfg['actions'] if A['name'] != 'Walk']
+    if acts:
+        nmax = max(A['frames'] for A in cfg['actions'])
+        can = Image.new('RGBA', (128 * nmax + 70, 128 * len(cfg['actions'])), (58, 62, 54, 255)); dr = ImageDraw.Draw(can)
+        for r, A in enumerate(cfg['actions']):
+            sa = sheets(pack, cfg, A['name']); dr.text((4, r * 128 + 4), A['name'], fill=(255, 255, 255, 255))
+            for f in range(A['frames']): can.alpha_composite(composite(sa, z, 'SW', f), (70 + f * 128, r * 128))
+        p = os.path.join(outdir, '%s_actions.png' % name); can.save(p); made.append(p)
     return made
 
 
@@ -199,27 +290,39 @@ def previews(name, pack, cfg, lc, pieces, outdir, zf=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('--blender'); ap.add_argument('--work', default=os.path.join(ROOT, 'work', 'armor'))
     ap.add_argument('--outfits'); ap.add_argument('--quick', action='store_true'); ap.add_argument('--no-publish', action='store_true')
-    ap.add_argument('--keep-master', action='store_true', help='reuse work/armor/hero_male.blend if it exists')
+    ap.add_argument('--keep-master', action='store_true', help='reuse the master .blend in --work if it exists')
+    ap.add_argument('--fresh-log', action='store_true', help='start run_log.txt and summary.json over instead of adding to them')
+    ap.add_argument('--base', choices=['male', 'female'], default='male', help='shared body to fit the sets to (same skeleton)')
+    ap.add_argument('--actions', default='walk', help='walk (default), all (the 8 stage 2 clips) or a comma list of action names')
     o = ap.parse_args()
+    B = BASES[o.base]; want = [c[0] for c in CLIPS] if o.actions == 'all' else ['Walk'] if o.actions == 'walk' else o.actions.split(',')
+    clips = [c for c in CLIPS if c[0] in want]
+    if not clips or clips[0][0] != 'Walk': raise SystemExit('armor_stage1: the actions must include Walk (layer_check measures it)')
     b = find_blender(o.blender)
     if not b: say('armor_stage1: Blender not found (pass --blender PATH or set BLENDER)'); sys.exit(2)
     S = json.load(open(SETS)); outfits = o.outfits.split(',') if o.outfits else list(S['outfits'])
-    W = os.path.abspath(o.work); os.makedirs(W, exist_ok=True)
+    W = os.path.abspath(o.work if o.base == 'male' else os.path.join(o.work, o.base)); os.makedirs(W, exist_ok=True)
+    tpl = json.load(open(TPL)); tpl['actions'] = [dict({'name': n, 'action': n}, **kw) for n, _, kw in clips]
+    TPLW = os.path.join(W, 'render_template.json'); json.dump(tpl, open(TPLW, 'w'), indent=1)
     rc, out, _ = run([b, '-b', '--factory-startup', '--version']); say('Blender:', out.strip().splitlines()[0] if out.strip() else b)
-    master, minfo = os.path.join(W, 'hero_male.blend'), os.path.join(W, 'master_info.json')
+    master, minfo = os.path.join(W, 'hero_%s.blend' % o.base), os.path.join(W, 'master_info.json')
+    have = json.load(open(minfo)).get('actions', []) if os.path.exists(minfo) else []
+    if o.keep_master and any(n not in have for n, _, _ in clips): o.keep_master = False   # the master lacks a clip: rebuild
     if not (o.keep_master and os.path.exists(master)):
-        rc, out, t = blender(b, None, os.path.join(HERE, 'blender', 'import_ludo_base.py'), '--glb', GLB, '--layers', os.path.join(HERE, 'configs', 'hero_male.json'),
-                             '--anim', 'Ref=walk_loop_quaternius', '--anim-glb', 'Walk=' + WALK, '--out', master, '--master-info', minfo)
+        ag = [x for n, f, _ in clips for x in ('--anim-glb', '%s=%s' % (n, os.path.join(B['clips'], f)))]
+        rc, out, t = blender(b, None, os.path.join(HERE, 'blender', 'import_ludo_base.py'), '--glb', B['glb'], '--layers', os.path.join(HERE, 'configs', 'hero_male.json'),
+                             '--anim', 'Ref=walk_loop_quaternius', *ag, '--out', master, '--master-info', minfo)
         if rc: say('FAIL master .blend\n      ' + tail(out)); sys.exit(1)
         say('ok    master .blend (%.0f s): %s' % (t, json.dumps({k: json.load(open(minfo)).get(k) for k in ('height_m', 'feet_z', 'actions', 'clip_convert_check_m')})))
     dirs = ['--dirs', 'S,SW,W,N'] if o.quick else []
     summary = {'blender': out.strip().splitlines()[0] if out else '', 'master': json.load(open(minfo)) if os.path.exists(minfo) else {}, 'outfits': {}}
-    pub = None if o.no_publish else PUBLISH
+    pub = None if o.no_publish else (PUBLISH if o.base == 'male' else os.path.join(PUBLISH, o.base))
+    summary['base'] = o.base; summary['actions'] = [n for n, _, _ in clips]
     for name in outfits:
         say('\n== %s' % name); res = {}; summary['outfits'][name] = res
         blend, cfgp, rep = os.path.join(W, name + '.blend'), os.path.join(W, name + '.json'), os.path.join(W, name + '_pieces.json')
         rc, out, t = blender(b, master, os.path.join(HERE, 'blender', 'make_armor_set.py'), '--sets', SETS, '--outfit', name, '--out', blend,
-                             '--render-config', cfgp, '--report', rep, '--template', TPL)
+                             '--render-config', cfgp, '--report', rep, '--template', TPLW)
         if rc: say('FAIL build\n      ' + tail(out, 16)); res['build'] = 'FAIL'; continue
         say('ok    build (%.0f s)' % t); res['build'] = 'ok'
         R = os.path.join(W, 'render_out', name); shutil.rmtree(R, ignore_errors=True)
@@ -240,6 +343,7 @@ def main():
         res['pack'] = 'ok' if rc == 0 else 'FAIL'; say(('ok   ' if rc == 0 else 'FAIL ') + ' sf_pack\n      ' + tail(out, 6))
         cfg = json.load(open(cfgp)); pieces = json.load(open(rep))['pieces']
         snap_masks(PK)   # sf_pack's box downscale blends mask channels again at part edges
+        dps = pack_depth(R, PK, cfg); say('ok    depth sheets: %d (one per layer and action)' % len(dps))
         zf, zerr = frame_orders(R, cfg, lc.get('z_by_dir', {}), cfg['actions'][0]['frames']); res['order_error'] = zerr
         say('ok    draw order per frame, wrong layer on top (%): ' + ', '.join('%s %.2f->%.2f' % (d, e['dir_order_pct'], e['frame_order_pct']) for d, e in zerr.items()))
         made = previews(name, PK, cfg, lc, pieces, W, zf); say('ok    previews: ' + ', '.join(os.path.basename(x) for x in made))
@@ -249,10 +353,18 @@ def main():
             for src in [cfgp, rep, lcj, lcp] + made:
                 if os.path.exists(src): shutil.copy(src, os.path.join(D, os.path.basename(src)))
             man = json.load(open(os.path.join(D, 'pack', 'manifest.json'))); man['z_by_dir'] = lc.get('z_by_dir'); man['z_by_frame'] = zf; man['order_error_pct'] = zerr; man['pieces'] = pieces
+            man['base'] = o.base; man['occlusion'] = 'depth'; man['depth'] = DEPTH_ABOUT
+            for lid, ent in man['layers'].items():
+                for an, ae in ent.get('actions', {}).items():
+                    if isinstance(ae, dict) and os.path.exists(os.path.join(D, 'pack', lid, an + '.depth.png')): ae['depth'] = '%s/%s.depth.png' % (lid, an)
             json.dump(man, open(os.path.join(D, 'pack', 'manifest.json'), 'w'), indent=1)
     sp = os.path.join(pub or W, 'summary.json')
     if pub: os.makedirs(pub, exist_ok=True)
-    json.dump(summary, open(sp, 'w'), indent=1); open(os.path.join(pub or W, 'run_log.txt'), 'w').write('\n'.join(log) + '\n')
+    if os.path.exists(sp) and not o.fresh_log:   # several invocations (e.g. poc_walk with every clip, the rest with Walk) add up
+        old = json.load(open(sp)); old.setdefault('outfits', {}).update(summary['outfits'])
+        old.setdefault('runs', []).append({k: summary[k] for k in ('blender', 'base', 'actions')} | {'outfits': list(summary['outfits'])}); summary = old
+    json.dump(summary, open(sp, 'w'), indent=1)
+    with open(os.path.join(pub or W, 'run_log.txt'), 'w' if o.fresh_log else 'a') as fh: fh.write('\n'.join(log) + '\n\n')
     say('\nsummary: %s' % sp)
     bad = [n for n, r in summary['outfits'].items() if 'FAIL' in (r.get('build'), r.get('render'))]
     sys.exit(1 if bad else 0)

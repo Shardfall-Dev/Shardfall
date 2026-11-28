@@ -76,4 +76,7 @@ if os.path.isdir(PUB):
         check(set(man.get('z_by_dir') or {}) == {'S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE'}, '%s: published manifest has a draw order for all 8 directions' % name)
         for lid, L in man['layers'].items():
             check(os.path.exists(os.path.join(D, 'pack', lid, 'Walk.png')), '%s: %s walk sheet published' % (name, lid))
+            if man.get('occlusion') == 'depth':
+                for an in L.get('actions', {}):
+                    check(os.path.exists(os.path.join(D, 'pack', lid, an + '.depth.png')), '%s: %s %s depth sheet published' % (name, lid, an))
 print('\n%d failure(s)' % len(fails)); sys.exit(1 if fails else 0)
