@@ -118,8 +118,8 @@ function annMynoc(H) {
     for (let k = 0; k < 3; k++) { const yy = dy + k * st, t = Gt(dx, yy); if (t !== T.G && k) break; if (t === T.G) S(dx, yy, T.DI); }
   }
   // 4. the forge and anvil stations (the player's smithing), the shrine on its old tile, lantern posts at the junctions
-  const fg = [562, 295], an = M.anchors.outdoor_anvil; S(fg[0], fg[1], T.FG); S(Math.floor(an[0]), Math.floor(an[1]), T.AN);
-  STATIONS.push({ k: 'forge', x: fg[0] + AO, y: fg[1], town: 'mynoc' }, { k: 'anvil', x: Math.floor(an[0]) + AO, y: Math.floor(an[1]), town: 'mynoc' });
+  const fg = [562, 295], an = [563, 296]; S(fg[0], fg[1], T.FG); S(an[0], an[1], T.AN);   // the anvil within 2 m of the forge (anvilHasForge)
+  STATIONS.push({ k: 'forge', x: fg[0] + AO, y: fg[1], town: 'mynoc' }, { k: 'anvil', x: an[0] + AO, y: an[1], town: 'mynoc' });
   H.shrine('mynoc', 'Mynoc shrine', M.shrine[0], M.shrine[1]);
   for (const [x, y] of [[533, 314], [558, 314], [534, 301], [556, 301], [541, 330], [574, 298], [588, 301], [549, 289], [533, 289], [509, 306], [585, 313]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI) { S(x, y, T.LP); LIGHTS.push({ x: x + AO + .5, y: y + .5, r: 3.5 }); }
   // 5. anchors (moved with the town by annStretch; ANN.anchors[k] = {x, y} in world coordinates afterwards)
@@ -129,7 +129,7 @@ function annMynoc(H) {
   P2('monument', A.monument[0], A.monument[1], { col: .7 }); P2('well', A.well[0], A.well[1], { col: .55 });
   P2('bench', A.benches[0], A.benches[1], { col: .3 }); P2('bench', A.benches2[0], A.benches2[1], { col: .3 }); P2('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 });
   // the forge yard: chimney over the hearth, outdoor anvil, slack tub, bar rack, cart pull-off with an ore cart
-  P2('chimney', fg[0] + .5, fg[1] - .7, { d: fg[0] + fg[1] + .2 }); P2('bellows', fg[0] - .5, fg[1] + .3); P2('slack_tub', A.slack_tub[0], A.slack_tub[1], { col: .3 });
+  P2('chimney', fg[0] + .5, fg[1] - .7, { d: fg[0] + fg[1] + .2 }); P2('bellows', fg[0] - .5, fg[1] + .3); P2('slack_tub', A.slack_tub[0], A.slack_tub[1], { col: .3 }); P2('anvil', A.outdoor_anvil[0], A.outdoor_anvil[1], { col: .3 });
   P2('rack', 568.5, 296.2); P2('ore_cart', A.cart_pulloff_forge[0], A.cart_pulloff_forge[1], { col: .45 });
   // the weigh house: the covered cart scale in the road's pull-off, bins, the chalk tally
   P2('cart_scale', A.weigh_scale[0], A.weigh_scale[1], { d: A.weigh_scale[0] + A.weigh_scale[1] + .6 }); P2('ore_bin', A.ore_bins[0], A.ore_bins[1], { col: .4 }); P2('ore_bin', 579.2, 293.4); P2('tally', 583.6, 293.2);
@@ -161,7 +161,7 @@ function annMynoc(H) {
   // 9. zones, protection, people and names
   const [z0, z1, z2, z3] = M.mineZone, [w0, w1, w2, w3] = M.zone, [p0, p1, p2, p3] = M.prot;
   H.town('mine', null, z0, z1, z2, z3); H.town('mynoc', 'Mynoc', w0, w1, w2, w3, 546, 308); H.prot(p0, p1, p2, p3);
-  npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 563.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
+  npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 564.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
   npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
@@ -170,7 +170,7 @@ function annMynocFurnish(b, lm) {
   const { x, y, w, d } = b, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), mid = w / 2;
   switch (b.kind === 'home' ? 'home' : b.id) {
     case 'bank': F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); F('strongbox', w - 1.2, .7); F('shelf', 1.2, .55); F('scales', 2.4, 1.2); break;
-    case 'forge': F('rack', 1.2, .8); F('anvil', 4.6, 2.2); F('quench', 6.6, 2.6); F('coal', 8.6, 1.0); break;
+    case 'forge': F('rack', 1.2, .8); F('quench', 6.6, 2.6); F('coal', 8.6, 1.0); break;
     case 'inn': F('hearth', mid, .45, { extra: { big: 1 } }); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('casks', 1.0, .7);
       for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } break;
     case 'music': F('stage', mid, 1.2, { extra: { len: 4 } }); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 5.5, 8.5]) F('bench', tx, ty); F('cases', w - 1.2, .8); break;
