@@ -7699,7 +7699,7 @@ function advThink(e) {
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
-  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
+  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5 && Object.keys(LIFE_TOWNS).some(k => k !== A.town && !(A.dry && A.dry[k] > GT))) {   // v0.55: never move on when every other town is still 'dry' (to was undefined: soak crash in lifeTownGeo)
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
     A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; }
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
