@@ -1,5 +1,5 @@
-SUMMARY bear (bestiary id "bear"), 2026-11-29 00:29
-make_creature: exit 0, 74 s
+SUMMARY bear (bestiary id "bear"), 2026-11-29 00:44
+make_creature: exit 0, 86 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
@@ -10,77 +10,9 @@ clip lines:
   import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
 
 bestiary_pack: bear, 35 columns x 8 rows (5600x1280), with mask -> C:/Users/pitre/AppData/Local/Temp/claude/530bb6e9f750f9c8/32e900f6-8617-440d-b887-1d66f9588c7d/scratchpad\pack_check\bear
-bestiary_pack result: 69 problem(s)
+bestiary_pack result: all checks pass
 FAIL lines (full, from the pack with the 20-line limit lifted; same sheet):
-  FAIL walk/S/Walk01: feet on row 149, allowed 133..148
-  FAIL walk/S/Walk02: feet on row 155, allowed 133..148
-  FAIL walk/S/Walk03: feet on row 152, allowed 133..148
-  FAIL walk/S/Walk05: feet on row 149, allowed 133..148
-  FAIL walk/S/Walk06: feet on row 156, allowed 133..148
-  FAIL walk/S/Walk07: feet on row 152, allowed 133..148
-  FAIL death/S/Death05: touches the cell border (0, 81, 63, 151) (no room)
-  FAIL death/S/Death06: touches the cell border (0, 81, 62, 151) (no room)
-  FAIL death/S/Death07: touches the cell border (0, 80, 63, 151) (no room)
-  FAIL idle/SW/Idle01: lowest pixel on row 149, allowed 134..148
-  FAIL idle/SW/Idle05: lowest pixel on row 149, allowed 134..148
-  FAIL walk/SW/Walk00: feet on row 150, allowed 133..148
-  FAIL walk/SW/Walk06: feet on row 155, allowed 133..148
-  FAIL walk/SW/Walk07: feet on row 152, allowed 133..148
-  FAIL death/SW/Death05: touches the cell border (0, 71, 98, 139) (no room)
-  FAIL death/SW/Death06: touches the cell border (0, 72, 97, 139) (no room)
-  FAIL death/SW/Death07: touches the cell border (0, 71, 98, 139) (no room)
-  FAIL idle/NW/Idle00: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NW/Idle01: lowest pixel on row 154, allowed 134..148
-  FAIL idle/NW/Idle02: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NW/Idle03: lowest pixel on row 154, allowed 134..148
-  FAIL idle/NW/Idle04: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NW/Idle05: lowest pixel on row 154, allowed 134..148
-  FAIL walk/NW/Walk02: feet on row 152, allowed 133..148
-  FAIL walk/NW/Walk04: feet on row 157, allowed 133..148
-  FAIL walk/NW/Walk05: touches the cell border (41, 70, 118, 160) (no room)
-  FAIL walk/NW/Walk05: feet on row 158, allowed 133..148
-  FAIL idle/N/Idle00: lowest pixel on row 152, allowed 134..148
-  FAIL idle/N/Idle01: lowest pixel on row 153, allowed 134..148
-  FAIL idle/N/Idle02: lowest pixel on row 152, allowed 134..148
-  FAIL idle/N/Idle03: lowest pixel on row 154, allowed 134..148
-  FAIL idle/N/Idle04: lowest pixel on row 152, allowed 134..148
-  FAIL idle/N/Idle05: lowest pixel on row 153, allowed 134..148
-  FAIL walk/N/Walk00: feet on row 157, allowed 133..148
-  FAIL walk/N/Walk01: touches the cell border (57, 69, 104, 160) (no room)
-  FAIL walk/N/Walk01: feet on row 158, allowed 133..148
-  FAIL walk/N/Walk02: feet on row 151, allowed 133..148
-  FAIL walk/N/Walk04: feet on row 157, allowed 133..148
-  FAIL walk/N/Walk05: feet on row 157, allowed 133..148
-  FAIL walk/N/Walk06: feet on row 151, allowed 133..148
-  FAIL death/N/Death05: touches the cell border (97, 88, 160, 158) (no room)
-  FAIL death/N/Death06: touches the cell border (98, 89, 160, 159) (no room)
-  FAIL death/N/Death07: touches the cell border (97, 88, 160, 158) (no room)
-  FAIL idle/NE/Idle00: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NE/Idle01: lowest pixel on row 153, allowed 134..148
-  FAIL idle/NE/Idle02: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NE/Idle03: lowest pixel on row 154, allowed 134..148
-  FAIL idle/NE/Idle04: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NE/Idle05: lowest pixel on row 153, allowed 134..148
-  FAIL walk/NE/Walk00: feet on row 157, allowed 133..148
-  FAIL walk/NE/Walk01: touches the cell border (42, 70, 119, 160) (no room)
-  FAIL walk/NE/Walk01: feet on row 158, allowed 133..148
-  FAIL walk/NE/Walk06: feet on row 152, allowed 133..148
-  FAIL death/NE/Death00: touches the cell border (44, 71, 117, 160) (no room)
-  FAIL death/NE/Death04: touches the cell border (59, 99, 157, 160) (no room)
-  FAIL death/NE/Death05: touches the cell border (62, 101, 160, 160) (no room)
-  FAIL death/NE/Death06: touches the cell border (63, 101, 160, 160) (no room)
-  FAIL death/NE/Death07: touches the cell border (62, 100, 160, 160) (no room)
-  FAIL death/E/Death04: touches the cell border (32, 110, 125, 160) (no room)
-  FAIL death/E/Death05: touches the cell border (31, 113, 125, 160) (no room)
-  FAIL death/E/Death06: touches the cell border (31, 113, 125, 160) (no room)
-  FAIL death/E/Death07: touches the cell border (31, 113, 125, 160) (no room)
-  FAIL walk/SE/Walk02: feet on row 155, allowed 133..148
-  FAIL walk/SE/Walk03: feet on row 152, allowed 133..148
-  FAIL walk/SE/Walk04: feet on row 150, allowed 133..148
-  FAIL death/SE/Death04: touches the cell border (13, 95, 92, 160) (no room)
-  FAIL death/SE/Death05: touches the cell border (10, 96, 89, 160) (no room)
-  FAIL death/SE/Death06: touches the cell border (10, 97, 89, 160) (no room)
-  FAIL death/SE/Death07: touches the cell border (10, 96, 89, 160) (no room)
+  none
 
 strideTiles used: strideTiles from the keyed walk: 0.663
 render frame count: 288

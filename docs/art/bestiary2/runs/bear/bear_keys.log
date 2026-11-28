@@ -1,4 +1,4 @@
-00:01.078  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\bear.blend"
+00:01.328  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\bear.blend"
 Info: Saved as "bear_keyed.blend"
 quadruped_keys: saved C:\Users\pitre\Projects\Shardfall-blender\work\bear_keyed.blend
 {
@@ -6,8 +6,8 @@ quadruped_keys: saved C:\Users\pitre\Projects\Shardfall-blender\work\bear_keyed.
   0.0,
   -1.0
  ],
- "height_m": 1.3,
- "width_m": 0.959,
+ "height_m": 1.15,
+ "width_m": 0.848,
  "walk": {
   "action": "Walk",
   "frames": 24,
