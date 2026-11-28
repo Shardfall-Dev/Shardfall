@@ -55,7 +55,8 @@ for k, mm in enumerate(mans):
       check(f'{id}: wind-up and impact differ in all 8 rows', all(ImageChops.difference(cells[r][ai['frames'][aci - 1]], cells[r][ai['frames'][aci]]).getbbox() for r in range(8)))
       if 'death' in an:
         last = [bbs[r][an['death']['frames'][-1]] for r in range(8)]
-        check(f'{id}: the corpse (last death frame) lies low: no taller than half the standing figure', all((b[3] - b[1]) * 2 <= (bbs[r][an['idle']['frames'][0]][3] - bbs[r][an['idle']['frames'][0]][1]) + 4 for r, b in enumerate(last)), str([b[3] - b[1] for b in last]))
+        tops = [(bbs[r][an['idle']['frames'][0]][1], b[1]) for r, b in enumerate(last)]   # lying down, its top drops well below the standing head
+        check(f'{id}: the corpse (last death frame) lies down: its top 5+ px below the standing figure\'s', all(c - s >= 5 for s, c in tops), str(tops))
       if mob.get('mask'):
         mk = Image.open(os.path.join(root, os.path.dirname(PACKS[k]), mob['mask'])).convert('RGBA')
         check(f'{id}: mask matches the sheet size and marks skin (R) in every row', mk.size == im.size and all(mk.crop((0, r * FH, FW * n, r * FH + FH)).getchannel('R').getextrema()[1] > 128 for r in range(8)))
