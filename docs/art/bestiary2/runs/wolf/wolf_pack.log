@@ -1,7 +1,2 @@
 bestiary_pack: dire_wolf, 35 columns x 8 rows (5600x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
-  FAIL death/E/Death05: touches the cell border (50, 125, 108, 160) (no room)
-  FAIL death/E/Death06: touches the cell border (50, 125, 108, 160) (no room)
-  FAIL death/E/Death07: touches the cell border (50, 125, 108, 160) (no room)
-  FAIL death/SE/Death05: touches the cell border (37, 114, 88, 160) (no room)
-  FAIL death/SE/Death06: touches the cell border (36, 115, 87, 160) (no room)
-bestiary_pack: 5 problem(s)
+bestiary_pack: all checks pass
