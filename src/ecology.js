@@ -203,6 +203,7 @@ function ecoSortieStep(m, dt) {
     if (m.nav.state === 'moving') { navStep(m, dt); m.act = s.kind + (s.phase === 'out' ? ' (out)' : ' (home)'); m.anchor = { x: m.x, y: m.y }; return; }
     if (s.phase === 'back' && Math.hypot(m.x - m.home.x, m.y - m.home.y) > 3 && m.nav.state === 'done') { m.nav = null; return; }   // a long way home: the next leg
     if (s.phase === 'out' && Math.hypot(m.x - s.gx, m.y - s.gy) > 3 && m.nav.state === 'done') { m.nav = null; return; }
+    if (s.phase === 'out' && m.nav.state === 'failed' && (s.fails = (s.fails || 0) + 1) <= 4) { m.nav = null; return; }   // v0.43.2: a search that timed out in a busy path queue is asked again, not taken as arrival (the patrol used to "arrive" at its own camp); the 150 s leg limit still ends it
     if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + (s.wait || 8); m.nav = null; if (s.kind === 'scout' && MON[m.type].hideChance) for (const o of ecoFollowers(m).concat([m])) o.hidden = true; return; }
     return ecoSortieEnd(m);
   }

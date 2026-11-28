@@ -451,6 +451,10 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
+## Fix — Adventurers and outlaws stuck in the wild (v0.43.2) — **Tested**
+
+The §27 long-run check "no adventurer is stuck" failed intermittently on CI. An adventurer could keep picking creatures it could see but not reach. Each pick restarted the 10 s give-up rule in `advFight` and cancelled the path search to its hunting ground, so it never moved again. `advStuck` (`src/adventurers.js`) is a watchdog: away from town, if an adventurer has not moved 1.5 m or traded a blow for 60 s, it disengages, ignores the creatures in sight for 120 s, marks the ground bad and returns home. After a second stuck minute it is moved to its town market, only when that happens out of the player's sight. The counters are `ADV.stats.unstuck` and `sentHome`. Test: `tests/world-smoke/phase5_adv.py` §14. The soak now prints each stuck actor's state when the check fails. Also fixed: moving on with every other town marked dry left `A.town` undefined, so `lifeTownGeo` threw. A camp sortie whose path search timed out in a busy queue counted that as arrival (`ecoSortieStep`); it now retries up to four times within the 150 s leg limit.
+
 ## Phase 6, step 2 — Remains and cargo through a reload, phone drawing, the long-run checks (v0.43) — **Tested**
 
 Branch `feature/living-world-phase6b`, on main at v0.39. This finishes phase 6.
