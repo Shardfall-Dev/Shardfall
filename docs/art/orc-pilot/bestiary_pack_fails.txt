@@ -1,10 +1,1 @@
-FAIL death/S/Death04: touches the cell border (47, 90, 107, 160) (no room)
-FAIL death/S/Death05: touches the cell border (59, 66, 121, 160) (no room)
-FAIL death/S/Death06: touches the cell border (38, 78, 122, 160) (no room)
-FAIL death/S/Death07: touches the cell border (38, 89, 122, 160) (no room)
-FAIL death/SW/Death04: touches the cell border (24, 87, 89, 160) (no room)
-FAIL death/SW/Death07: touches the cell border (20, 95, 132, 160) (no room)
-FAIL attack/W/Attack09: touches the cell border (0, 67, 96, 148) (no room)
-FAIL death/N/Death07: touches the cell border (38, 85, 122, 160) (no room)
-FAIL attack/E/Attack09: touches the cell border (64, 62, 160, 146) (no room)
-FAIL death/SE/Death07: touches the cell border (23, 99, 151, 160) (no room)
+all checks pass

@@ -62,7 +62,7 @@
      "attack:Attack05",
      "attack:Attack07",
      "attack:Attack08",
-     "attack:Attack09",
+     "attack:Attack10",
      "attack:Attack11",
      "attack:Attack15",
      "hit:Hit00",
@@ -117,7 +117,7 @@
        100
       ],
       "loop": true,
-      "strideTiles": 1.067
+      "strideTiles": 1.071
      },
      "attack": {
       "frames": [
