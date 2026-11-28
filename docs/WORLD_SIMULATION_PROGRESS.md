@@ -4,7 +4,7 @@ The roadmap is `docs/WORLD_SIMULATION_MASTER.md` (the full specification, unchan
 
 **Status words:** **Tested** — implemented and covered by an automated test that passes. **Implemented** — in the build, checked by hand only. **Partial** — some of the item is in; the rest is listed. **Planned** — not started. **Blocked** — waiting on something named.
 
-**Current build:** v0.45 (`Shardfall_v0.45.html`), branch `feature/living-world-phase7a`, on main at v0.43 (phases 5 and 6 complete). Phase 7, step 1: merchant ambushes. (v0.38–v0.42 and v0.44 belong to the server work in #57, #58, #60 and #62.)
+**Current build:** v0.46 (`Shardfall_v0.46.html`), branch `feature/living-world-phase7a`, on main at v0.43 (phases 5 and 6 complete). Phase 7, step 1: merchant ambushes. (v0.38–v0.42 and v0.44 belong to the server work in #57, #58, #60 and #62.)
 
 ---
 
@@ -21,7 +21,7 @@ The spec's development sequence (§29, phases A–G) is numbered 1–7 here. Eac
 | 4 | D | Living NPCs: named townsfolk with homes, workplaces and schedules; guards patrolling; merchants travelling; resource workers; basic adventurers | 1, 2, 3 (factions) | **Tested** (v0.27); adventurers moved to phase 5, which gives NPCs combat |
 | 5 | E | Shared combat and law: NPC-vs-NPC and NPC-vs-monster combat, NPC spellcasting through Magery, actor death and looting, criminal flags, murder counts, guards, witnesses | 1, 3, 4 | **Tested**: step 1 (NPCs as combatants, guards fight creatures, v0.30); step 2 (notoriety, aggression, criminal flags, witnesses, guards against you, murder counts, v0.34); step 3 (NPC adventurers and NPC Magery, v0.36); step 4 (NPC death, bodies, looting crimes, the first NPC outlaws, v0.39) |
 | 6 | F | Persistence and optimisation: world-state save (regions, camps, corpses, cargo), simulation tiers A/B/C, spatial index, mobile profiling, regression tests | 1–5 | **Tested**: step 1 (tiers A/B/C, the population saved creature by creature, phone profiling, v0.35); step 2 (creature remains and merchant cargo through a reload, the phone back-buffer budget, the long-run world checks in the soak, v0.43). NPC adventurers (v0.36) and townsfolk bodies (v0.39) were saved by phase 5 |
-| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Partial**: step 1 (merchant ambushes: Brigand's Rest, raids on the cart road, Hale the caravan guard, the cargo abandoned, carried off and recovered, adventurers answering the cry, v0.45) **Tested**; camp patrols on the roads, NPC healing, the economy and dungeon expeditions planned |
+| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Partial**: step 1 (merchant ambushes: Brigand's Rest, raids on the cart road, Hale the caravan guard, the cargo abandoned, carried off and recovered, adventurers answering the cry, v0.46) **Tested**; camp patrols on the roads, NPC healing, the economy and dungeon expeditions planned |
 
 Spatial indexing (phase 6 in the spec) is needed earlier: phase 3 adds dozens of roaming actors with perception, and `aiMon` already checks every entity against every other for push-apart (see Performance). Plan to pull a chunk index into phase 3.
 
@@ -451,7 +451,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
-## Phase 7, step 1 — Merchant ambushes (v0.45) — **Tested**
+## Phase 7, step 1 — Merchant ambushes (v0.46) — **Tested**
 
 Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan attack" (§22), built only from actors that already live in the world: the merchant and his cargo (phase 6), bandits from a persistent camp (phase 3), a guard (phases 4–5), adventurers (phase 5) and the navigator (phase 2).
 
@@ -489,7 +489,7 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
   8. with tiers on and the player at the Quay, 1,570 m away, the raiders are tier A throughout and the raid runs its course;
   9. a save without the block, and a block with a raider no longer in the world (dropped, counted, its goods at the camp); the developer panel line; `?amb=off`.
 - `expansion.py` now expects nine camps.
-- **Regression.** Every rules suite, `check-build`, `stability-smoke`, `durability`, the whole of `world-smoke` and the one-day soak pass on v0.45, except two timing checks: phase 3's seeded three-day run (under 3 ms a step) and phase 4's town-life cost (under 3 ms). This container is too slow for them on the old build too: v0.43 measured 3.14 and 3.08 ms, v0.45 3.31–3.35 and 3.04 ms back to back. The 5 % on the phase 3 run is Hale, the four bandits and the raids themselves. The first version built the whole travel graph to find the cart road at the first raid (about 1 ms a step averaged over that stretch of the run); the road is now read from the map's own cart-road line.
+- **Regression.** Every rules suite, `check-build`, `stability-smoke`, `durability`, the whole of `world-smoke` and the one-day soak pass on v0.46, except two timing checks: phase 3's seeded three-day run (under 3 ms a step) and phase 4's town-life cost (under 3 ms). This container is too slow for them on the old build too: v0.43 measured 3.14 and 3.08 ms, v0.46 3.31–3.35 and 3.04 ms back to back. The 5 % on the phase 3 run is Hale, the four bandits and the raids themselves. The first version built the whole travel graph to find the cart road at the first raid (about 1 ms a step averaged over that stretch of the run); the road is now read from the map's own cart-road line.
 - Soak, one game day: every world check passes (25 species, 946 creatures at the start; gold 2,500 → 7,360, at most +580 in an hour; remains 65 → 63 through the reload; save 134 KB). In 20 minutes of ordinary play with tiers on, the first raid set out after the merchant's second departure.
 - Six seeded raids with the escort, run while tuning: the cart was abandoned in every one; in one Tobin got all of it back, in three the raiders carried off part or all of it (in two of those Hale then cut enough of them down to end the raid), and in two Hale cut them down before they took anything. Before the strike sprint, the pounce on NPC quarry and the freeze, Tobin simply walked away from every ambush: a creature's wind-up lets anyone moving whiff it.
 

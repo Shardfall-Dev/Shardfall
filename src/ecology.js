@@ -129,7 +129,7 @@ function ecoThink(m) {
     if (!cur) opts.push({ act: key, c: m.target, kind: m.chaseKind || 'attack', score: .55, why: 'still after ' + (m.target.name || aidOf(m.target)) }); else cur.score += .1; }
   // badly hurt: a creature with a retreat rule runs from whatever is hurting it
   if (pr.flee && hpF < pr.flee && m.target && !m.fleeDone) opts.push({ act: 'flee:' + aidOf(m.target), c: m.target, kind: 'flee', score: 2, force: true, why: 'badly wounded (' + Math.round(hpF * 100) + '%)' });
-  if (m.raid) ambThinkOpts(m, opts);   // a raider goes for the merchant (v0.45, src/ambush.js)
+  if (m.raid) ambThinkOpts(m, opts);   // a raider goes for the merchant (v0.46, src/ambush.js)
   m.seen = seen; const pick = SIM.decide(mind, opts, GT, { commit: 1.8, margin: .15 }); mind.kind = pick && pick.kind;
   if (pick && pick.c) ecoApply(m, pick);
   if (DEV.on) ECOS.thinkMs += performance.now() - t0;
@@ -178,7 +178,7 @@ function ecoCampCleared(c) {
 function ecoIdle(m, dt, step) {
   const d = MON[m.type], pr = ecoP(m.type), act = ecoActivity(m); m.act = act;
   if (m.feed) { if (GT > m.feed.until) m.feed = null; else { if (Math.hypot(m.feed.x - m.x, m.feed.y - m.y) > .9) step(m.feed.x, m.feed.y, d.speed * .4); m.act = 'feeding'; return; } }
-  if (m.raid) return ambRaidStep(m, dt, step);   // a raiding party on the move (v0.45, src/ambush.js)
+  if (m.raid) return ambRaidStep(m, dt, step);   // a raiding party on the move (v0.46, src/ambush.js)
   if (m.sortie) return ecoSortieStep(m, dt);
   const L = m.leader; if (L && L !== m && !L.gone && !L.dead && L.kind === 'mon') {                          // packs and herds keep together behind their leader
     const ox = ((m.id % 3) - 1) * 1.6, oy = 1.4 + (m.id % 2) * .8, gx = L.x + ox, gy = L.y + oy, dd = Math.hypot(gx - m.x, gy - m.y);
@@ -314,7 +314,7 @@ function ecoSinkTick() {
 /* camps send members out: orc patrols down the trail to the road, bandits to watch the road, wolf packs on hunting trips */
 function ecoCampTick() {
   for (const c of ECOS.camps.values()) {
-    if (c.sortie && (c.sortie.gone || c.sortie.dead || !(c.sortie.sortie || c.sortie.raid))) c.sortie = null;   // a leader that died, sank or was tamed (a raid holds the camp's sortie slot too, v0.45)
+    if (c.sortie && (c.sortie.gone || c.sortie.dead || !(c.sortie.sortie || c.sortie.raid))) c.sortie = null;   // a leader that died, sank or was tamed (a raid holds the camp's sortie slot too, v0.46)
     if (c.sortie || GT < c.sortieAt || (c.site && c.site.raids)) continue; const s = c.site; c.sortieAt = GT + 200;   // a raiding camp sends raids, not scouts (src/ambush.js)
     const mem = ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c && e.state === 'idle' && !e.sortie && !e.gone && !(e.pacified > GT));
     if (!mem.length) { c.sortieAt = GT + 30; continue; } const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;

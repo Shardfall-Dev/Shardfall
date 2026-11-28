@@ -29,7 +29,7 @@ const FRONT_SITES = [
   { id: 'liarskeep', k: 'dungeon', n: "Liar's Keep", theme: 'Deceit', local: [1268, 392], art: 'keep' },
   { id: 'sorrowstone', k: 'dungeon', n: 'Sorrowstone', theme: 'Shame', at: [842, 1428], art: 'crypt' },
   { id: 'giltmaw', k: 'dungeon', n: 'Gilt Maw', theme: 'Covetous', local: [962, 424], art: 'cave' },
-  /* v0.45 (Living World phase 7): a bandit camp in the rocks above the Mynoc–Vespar cart road, outside both towns' jurisdiction.
+  /* v0.46 (Living World phase 7): a bandit camp in the rocks above the Mynoc–Vespar cart road, outside both towns' jurisdiction.
      Its bandits do not send scouts: they raid the travelling merchant (src/ambush.js). Last in the list, so every other site,
      spawner and trail is laid out exactly as before. */
   { id: 'brigands', k: 'camp', n: "Brigand's Rest", at: [1662, 575], camp: 'bandit', raids: true, spawn: [['bandit', 4, 2]] }];

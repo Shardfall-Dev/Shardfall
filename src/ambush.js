@@ -1,4 +1,4 @@
-/* ================= MERCHANT AMBUSHES (Living World phase 7, step 1, v0.45; master spec §22 "caravan attack", §29 G) =================
+/* ================= MERCHANT AMBUSHES (Living World phase 7, step 1, v0.46; master spec §22 "caravan attack", §29 G) =================
    The first emergent encounter, built only from actors that already live in the world:
      · Brigand's Rest (src/frontier.js) is a bandit camp in the rocks above the Mynoc–Vespar cart road. Its bandits do not send
        scouts; when the travelling merchant sets out with a full cart, the camp may send a raiding party (2–3 healthy members) down

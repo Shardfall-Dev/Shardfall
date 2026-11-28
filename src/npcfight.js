@@ -52,7 +52,7 @@ function damageNpc(e, amt, kind, src, hx) {
   if (e.adv) return advDamaged(e, amt, kind, src, hx);   // NPC adventurers take blows, fight back and die by the player's rules (src/adventurers.js)
   if (!npcUp(e) || !(amt > 0)) return;
   if (src && lawSide(src)) lawAggress(src, e);   // the law (src/law.js): the swing already recorded it; this catches every other path
-  if (e === LIFE.trader && src && src.raid) ambMerchantHit(e, amt, src);   // v0.45: raiders on the merchant: he may abandon the cart (src/ambush.js)
+  if (e === LIFE.trader && src && src.raid) ambMerchantHit(e, amt, src);   // v0.46: raiders on the merchant: he may abandon the cart (src/ambush.js)
   e.hp -= amt; e.lastHit = GT; e.lastCombat = GT; NPCF.hitsTaken++;
   simEmit('ActorDamaged', { actor: aidOf(e), source: aidOf(src), amount: amt, kind: kind || 'phys', x: e.x, y: e.y });
   floater(e.x, e.y, '-' + Math.round(amt), kind === 'poison' ? '#7be07b' : '#ff8a6a'); hitSound(e, kind, src, hx, e.hp <= 0);

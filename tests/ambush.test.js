@@ -1,10 +1,10 @@
-// usage: node tests/ambush.test.js Shardfall_v0.45.html — the pure merchant-ambush rules (src/world.js, Living World phase 7 step 1).
+// usage: node tests/ambush.test.js Shardfall_v0.46.html — the pure merchant-ambush rules (src/world.js, Living World phase 7 step 1).
 // Where the ambush is laid (ambushSpot: nearest the camp, never inside a town's jurisdiction), when a camp raids (raidReady),
 // when the party calls it off (raidWithdraw), when the merchant abandons his cart (cargoDrop), how the plunder is shared
 // (shareLoot: every item once, dearest first) and the saved raid state (ambushRows: unknown members, duplicates, bad items,
 // a lost carrier's goods kept).
 const fs = require('fs');
-const html = fs.readFileSync(process.argv[2] || 'Shardfall_v0.45.html', 'utf8');
+const html = fs.readFileSync(process.argv[2] || 'Shardfall_v0.46.html', 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const src = scripts.find(t => t.includes('SIM.VERSION'));
 const m = { exports: {} }; new Function('module', 'globalThis', src)(m, {}); const SIM = m.exports;

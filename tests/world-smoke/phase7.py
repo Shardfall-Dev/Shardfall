@@ -4,10 +4,10 @@
 # jurisdiction and rises when Tobin is on top of them; Hale fights; Tobin abandons the cart when badly hurt; the raiders carry the
 # real cargo (same uids) home, through a save and reload, and drop it in their remains when killed; Tobin goes back for goods left
 # on the road; adventurers hear the cry; a raid far from the player plays out with tiers on; ?amb=off; older and broken saves.
-# usage: python3 tests/world-smoke/phase7.py Shardfall_v0.45.html [/path/to/chrome]   (also run by world-smoke/run.py)
+# usage: python3 tests/world-smoke/phase7.py Shardfall_v0.46.html [/path/to/chrome]   (also run by world-smoke/run.py)
 import sys, json, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.45.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.46.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
 SEED = "S => { let a = %d >>> 0; S.setRng(() => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }); }"
@@ -157,7 +157,7 @@ with sync_playwright() as p:
   J(pg, """() => { const S = __SF; S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')); delete sv.life.amb; localStorage.setItem('shardfall.save.v1', JSON.stringify(sv)); }""")
   cont(pg, 9); J(pg, HELP)
   r = J(pg, "() => ({ raid: __SF.AMB.raid, at: __SF.AMB.at, hale: !!__T.hale(), stats: __SF.AMB.stats.raids })")
-  check(r['raid'] is None and r['hale'] and r['stats'] == 0, 'a save from before v0.45 (no raids block) loads: Hale is there, no raid, counters fresh', r)
+  check(r['raid'] is None and r['hale'] and r['stats'] == 0, 'a save from before v0.46 (no raids block) loads: Hale is there, no raid, counters fresh', r)
   J(pg, """() => { const S = __SF; S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')); sv.life.amb = { v: 1, in: 30, stats: { raids: 2 }, raid: { phase: 'strike', members: [{ id: 'mon:nobody:1', hx: 1, hy: 1 }] }, carry: [{ id: 'mon:nobody:1', items: [{ uid: 999999, id: 'ironbar', qty: 2 }] }] }; localStorage.setItem('shardfall.save.v1', JSON.stringify(sv)); }""")
   cont(pg, 9); J(pg, HELP)
   r = J(pg, """() => { const S = __SF, c = S.ambCamp(); const pile = S.ents.find(e => e.kind === 'corpse' && e.pile && e.name === 'stolen goods' && !e.gone); return { raid: S.AMB.raid, dropped: S.AMB.loadDropped, pile: pile ? pile.cont.items.map(i => i.uid) : null, near: pile ? Math.round(Math.hypot(pile.x - c.x, pile.y - c.y)) : null, raids: S.AMB.stats.raids, at: Math.round(S.AMB.at - S.GT) } }""")
