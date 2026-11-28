@@ -138,6 +138,8 @@ function ecoApply(m, pick) {
   const c = pick.c;
   if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike') return; if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
+  if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
+    const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
   if (m.state === 'tele' || m.state === 'strike' || m.state === 'rec') return;
   const fresh = m.target !== c; m.target = c; m.chaseKind = pick.kind; m.provoked = 0; m.state = 'chase'; if (m.nav) m.nav = null; m.feed = null; m.anchor = m.anchor || { x: m.x, y: m.y };
   if (fresh) { if (pick.kind === 'hunt') ECOS.hunts++; else if (c.kind === 'mon') ECOS.mvm++; simEmit('CombatStarted', { actor: aidOf(m), target: aidOf(c), reason: pick.kind, x: m.x, y: m.y }); ecoAlertSound(m, c); ecoCall(m, c, false, pick.kind); }

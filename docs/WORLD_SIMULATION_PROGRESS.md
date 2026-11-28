@@ -508,6 +508,18 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 - Dungeon expeditions (the interiors are not built yet).
 - Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
 
+## Fix — creatures going home after a chase (v0.43.1) — **Tested**
+
+Reported in play: a marsh hound outside Mynoc could not be killed. Changes to the `return` state of `aiMon` (`src/game.js`) and `ecoApply` (`src/ecology.js`):
+
+- Any attack, hit or miss (`monProvoked`, called from `damageMon` and `missFx`), turns a returning creature to fight with its pursuit anchor moved to where it stands. Before, the stale anchor sent it straight back home.
+- `ecoApply` no longer turns a returning creature that is still near its pursuit limit back into a chase just because it sees an enemy (that flipped the state every think, about every 0.45 s).
+- Healing on the way home only when calm (`monCalm`: 10 s with no attack and no enemy player within 12 m), at 5 % of maximum health a second; full health on arrival only when calm. Before: 15 % a second after 4 s without a hit.
+- Return speed 75 % of the species speed (a hound: about 4.9 m/s against the player's 6.15 m/s walk); a creature fleeing because it is badly wounded runs at 70 % (was 85 %). Timid prey unchanged.
+- Stuck recovery: no ground gained for 1.5 s switches the walk home to the navigator (also within 20 m of home); about 12 s without progress, calm and out of the player's sight, the creature is put back at home (`ECOS.stuckHomes` counts it).
+
+Tests: `tests/world-smoke/leash.py`.
+
 ## Phase 6, step 2 — Remains and cargo through a reload, phone drawing, the long-run checks (v0.43) — **Tested**
 
 Branch `feature/living-world-phase6b`, on main at v0.39. This finishes phase 6.
