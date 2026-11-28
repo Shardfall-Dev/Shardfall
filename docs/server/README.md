@@ -16,7 +16,9 @@ gateway), which is unchanged.
 
 **Update — Server Economy v1 (v0.51):** banks and shops are the server's: the game's bankers and shopkeepers at their posts, buying and selling at the build's prices, the bank; see [ECONOMY.md](ECONOMY.md).
 
-**What this is not yet:** apart from walking, creatures, combat, items, banks and shops, the world is not simulated on the server. Crafting, magic, the townsfolk's lives, trading between players and PvP still run
+**Update — Server Trainers v1 (v0.52):** the townsfolk who teach keep their posts too, and every lesson is decided by the server with the game's rules; see [TRAINERS.md](TRAINERS.md).
+
+**What this is not yet:** apart from walking, creatures, combat, items, banks, shops and lessons, the world is not simulated on the server. Crafting, magic, the townsfolk's lives, trading between players and PvP still run
 only in the offline game. The UI says so on every online screen; nothing here should be described as "multiplayer" until the
 gameplay itself is server-authoritative.
 

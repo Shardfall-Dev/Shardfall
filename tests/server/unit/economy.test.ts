@@ -42,10 +42,10 @@ const last = (out: [Actor, string, any][], a: Actor, type: string) => [...out].r
 const gold = (c: any) => SF.count(c, 'gold');
 const units = (ch: any) => { const m: Record<string, number> = {}; for (const it of allItems(ch)) m[it.id] = (m[it.id] || 0) + it.qty; return m; };
 
-test('protocol v6: counter commands are validated; a price or an amount of gold is never accepted', () => {
+test('protocol v6+: counter commands are validated; a price or an amount of gold is never accepted', () => {
   const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'counter', p }));
   const id = '11111111-1111-4111-8111-111111111111';
-  assert.equal(P.PROTOCOL_VERSION, 6);
+  assert.ok(P.PROTOCOL_VERSION >= 6);
   for (const p of [{ op: 'open', at: 3 }, { op: 'buy', at: 3, itemDef: 'bandage', qty: 10 }, { op: 'buy', at: 3, itemDef: 'plate_chest' }, { op: 'sell', at: 3, item: id }, { op: 'sell', at: 3, item: id, qty: 4 },
     { op: 'deposit', at: 3, item: id }, { op: 'depositgold', at: 3 }, { op: 'depositworn', at: 3, slot: 'weapon' }, { op: 'withdraw', at: 3, item: id }])
     assert.ok(ok(p).ok, JSON.stringify(p));

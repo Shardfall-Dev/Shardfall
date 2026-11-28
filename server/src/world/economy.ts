@@ -11,14 +11,19 @@
        left), at least 1 gold each; any shop buys;
      · bank: one account at every bank (game.js "one account at every bank"): deposit a backpack item, all gold or a worn piece;
        withdraw within the carrying capacity. The bank is kept and saved by the server (Server Items v1).
+   Since Server Trainers v1 the townsfolk who teach keep their posts too ('trainer' posts: Master Vey, the healers, the mage, the
+   stablehand…), and every teacher, shopkeepers among them, gives lessons by game.js ACT.train on the shared rules:
+     · train: only a skill this keeper's role teaches (SK.TRAINERS), up to SK.TRAIN_CAP (30.0) at SK.TRAIN_PRICE gold per tenth,
+       a lighter purse buying a shorter lesson, never past the 700 cap, never a skill on Hold or Lower, and never without its
+       required skills (SK.trainQuote / SK.train). Online characters have no free lessons (new characters start with none).
    Gold is an item like any other (id 'gold', a server id, saved rows): buying removes units, selling adds a new stack. Nothing
    here trusts the client for a price, a quantity it does not hold, a keeper it is not beside or an item it does not own.
    Pure: no I/O, no timers. */
 import fs = require('node:fs');
 import path = require('node:path');
 
-export interface Post { key: string; role: string; kind: 'bank' | 'shop'; name: string; x: number; y: number; town: string | null }
-export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; reach: number }
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer'; name: string; x: number; y: number; town: string | null }
+export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; post: Post }
 
 export const ECONOMY = { sellRate: .4, maxBuy: 100 };
@@ -27,7 +32,7 @@ export function loadEconomy(repoRoot: string, worldHash?: string): EconomyData {
   const m = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'data', 'economy.json'), 'utf8'));
   if (worldHash && m.world !== worldHash) throw new Error(`economy.json was exported for world ${m.world}, the terrain is ${worldHash} — run python3 tools/export-world.py`);
   if (!Array.isArray(m.posts) || !m.shops || !m.prices) throw new Error('server/data/economy.json is malformed — run python3 tools/export-world.py');
-  return { world: m.world, posts: m.posts, shops: m.shops, prices: m.prices, reach: m.reach || 4 };
+  return { world: m.world, posts: m.posts, shops: m.shops, prices: m.prices, trainers: m.trainers || {}, reach: m.reach || 4 };
 }
 
 const cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? '' : '.'); };
@@ -49,7 +54,24 @@ export function offersFor(SF: any, eco: EconomyData, ch: any): Record<string, nu
   const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = sellPrice(SF, eco, it); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
 }
 
-export type Result = { ok: true; note?: string; gold?: number } | { ok: false; reason: string };
+export type Result = { ok: true; note?: string; gold?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
+
+/* what a keeper teaches: the skills of its role (SK.TRAINERS, the rules module's own table), or none */
+export function teaches(SF: any, post: Post): string[] { return (SF.SK.TRAINERS[post.role] || []).slice(); }
+/* the lessons this character could take from this keeper now (game.js trainerRows): per skill, the lesson or why not */
+export function lessonsFor(SF: any, post: Post, ch: any) {
+  const gold = SF.count(ch.pack, 'gold');
+  return teaches(SF, post).map(k => { const q = SF.SK.trainQuote(ch, k, gold, false), v = ch.skills[k] ? ch.skills[k].v : 0;
+    return q.ok ? { skill: k, value: v, to: q.to, price: q.price } : { skill: k, value: v, reason: q.reason }; });
+}
+/* one lesson (game.js ACT.train): the rules decide how far this purse goes; the gold is taken in the same step */
+export function train(SF: any, ch: any, post: Post, k: string): Result {
+  if (!teaches(SF, post).includes(k)) return { ok: false, reason: 'Speak to a teacher of that skill.' };
+  const gold = SF.count(ch.pack, 'gold'), q = SF.SK.trainQuote(ch, k, gold, false); if (!q.ok) return { ok: false, reason: q.reason };
+  if (!q.price || q.price > gold || !SF.removeQty(ch.pack, 'gold', q.price)) return { ok: false, reason: 'You cannot afford even a short lesson.' };
+  const from = ch.skills[k].v; ch.skills[k].v += q.tenths;
+  return { ok: true, gold: -q.price, skill: k, from, to: ch.skills[k].v, full: !!q.full };
+}
 
 /* buy n of an item from this shop (game.js ACT.buy, with the counter checks of atCounter / COUNTER_ACT) */
 export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number): Result {

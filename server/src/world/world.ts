@@ -19,7 +19,8 @@
    (creature loot, a dead character's body, dropped piles) are bodies in the interest grid (actor.enter kind 'remains').
    Since Server Economy v1 the offline game's bankers and shopkeepers keep their posts online (server/src/world/economy.ts):
    they are bodies in the interest grid (actor.enter kind 'npc'), and every purchase, sale, deposit and withdrawal at their
-   counters is a counter command checked by the server with the game's own rules and price list.
+   counters is a counter command checked by the server with the game's own rules and price list. Since Server Trainers v1 the
+   townsfolk who teach keep their posts as well, and every lesson (counter op 'train') is game.js ACT.train on SK.trainQuote.
    Nothing a client sends sets a position, a speed or a stamina value. Combat, NPCs, items and the rest are not simulated here
    yet; they will arrive as further systems in this loop, one at a time. */
 import P = require('../../../shared/protocol');
@@ -30,7 +31,7 @@ import { Population, type Creature, type CreatureHost, type PopulationData, type
 import type { SimApi } from '../../../shared/game-rules-adapter';
 import { playerSwing, creatureBlow, weaponOf, type Learned } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
-import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, type EconomyData, type Keeper, type Result } from './economy';
+import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
 export interface ActorInfo { characterId: string; name: string; body: string; appearance: any; title: string | null; town: string; equip: Record<string, any> }
@@ -50,7 +51,7 @@ export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostRet
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper;
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number }
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string }
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
@@ -468,9 +469,11 @@ export class World {
   counterView(a: Actor, k: Keeper) {
     const SF = this.SF, base = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name };
     if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') });
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post), offers: offersFor(SF, this.eco!, a.ch), gold: SF.count(a.ch.pack, 'gold') });
+    const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
+    if (k.post.kind === 'trainer') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') });
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post), offers: offersFor(SF, this.eco!, a.ch), gold: SF.count(a.ch.pack, 'gold') }, teach);
   }
-  /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw — at the keeper 'at'.
+  /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
      the right kind of counter. Returns a refusal reason or null; on success the inventory is saved and the counter redrawn. */
   counter(characterId: string, cmd: CounterCmd): string | null {
@@ -491,12 +494,14 @@ export class World {
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
       case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it); break; }
+      case 'train': r = train(SF, ch, post, cmd.skill || ''); break;   // Server Trainers v1
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
+    if (r.skill) { a.dirty = true; this.sink(a, 'gain', { skill: r.skill, value: r.to, lesson: { from: r.from, price: -(r.gold || 0), full: r.full, keeper: post.name } }); }
     this.inventoryChanged(a, true, look);
     this.sink(a, 'counter', this.counterView(a, k));
-    this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef, qty: cmd.qty, gold: r.gold });
+    this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef || r.skill, qty: cmd.qty ?? (r.skill ? (r.to! - r.from!) : undefined), gold: r.gold });
     return null;
   }
   /* the live inventory for a character that just (re)joined: the welcome's snapshot comes from the database, which can trail memory */

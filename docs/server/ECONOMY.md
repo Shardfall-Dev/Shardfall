@@ -84,5 +84,5 @@ either), and an economy ledger in the database (transactions are written to the 
 
 ## Next
 
-Lessons from trainers and repairs at the smith (both counter commands on the shared rules), then crafting and gathering on the
-server, then player-to-player trading (a two-sided, server-held exchange), then magic.
+Lessons from trainers arrived in v0.52 ([TRAINERS.md](TRAINERS.md)). Next: repairs (a crafting-station command on the shared rules),
+then crafting and gathering on the server, then player-to-player trading (a two-sided, server-held exchange), then magic.
