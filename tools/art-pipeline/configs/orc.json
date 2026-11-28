@@ -13,8 +13,8 @@
  ],
  "supersample": 2,
  "elevation_deg": 30,
- "figure_height_m": 2.0,
- "figure_px": 80,
+ "figure_height_m": 1.8,
+ "figure_px": 72,
  "facing_offset_deg": 0,
  "outline": "#1c140e",
  "alpha_cut": 0,
@@ -107,7 +107,7 @@
    "walk": {
     "action": "Walk",
     "pick": "all",
-    "strideTiles": 1.185,
+    "strideTiles": 1.067,
     "loop": true
    },
    "attack": {
@@ -166,5 +166,6 @@
    }
   ],
   "weapon_drop_px": 10
- }
+ },
+ "scale_note": "1.8 m tall (72 px, the humans' height): at 2.0 m / 80 px the overhead swing left the top of the 160 px cell (orc run 3). The v1 orc was 80 px tall; in game the new orc still reads as the bigger figure."
 }

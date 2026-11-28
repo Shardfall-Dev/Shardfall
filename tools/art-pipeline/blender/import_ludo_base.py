@@ -179,7 +179,7 @@ def bisect(ts, t):
 def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False):
     """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
     pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
-    160 px cell in the E and W rows; pinned, the body folds down around the pivot)."""
+    160 px cell in the E and W rows), then slides the body as it drops so the final pose is centred on the pivot."""
     rest, frames, fps = sample_clip(path, anim_index)
     bones = [b for b in arm.data.bones if b.name in rest]
     if pin_root:
@@ -187,6 +187,16 @@ def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False):
         for G in frames:
             d = G[root].to_translation() - p0; T = Matrix.Translation(Vector((d.x, 0.0, d.z)))   # glTF ground plane = x, z
             for k in G: G[k] = T.inverted() @ G[k]
+        # then slide the body, as it drops, so the lying body is centred on the pivot (hips on the pivot left the head
+        # 1 m out of the cell: orc run 3). Progress = how far the root has come down towards its final height.
+        names = [b.name for b in bones]; last = frames[-1]
+        xs = [last[n].to_translation().x for n in names]; zs = [last[n].to_translation().z for n in names]
+        cx, cz = (min(xs) + max(xs)) / 2 - p0.x, (min(zs) + max(zs)) / 2 - p0.z
+        h0, h1 = frames[0][root].to_translation().y, last[root].to_translation().y
+        for G in frames:
+            u = max(0.0, min(1.0, (h0 - G[root].to_translation().y) / (h0 - h1))) if abs(h0 - h1) > 1e-4 else 1.0
+            u = u * u * (3 - 2 * u); T = Matrix.Translation(Vector((-cx * u, 0.0, -cz * u)))
+            for k in G: G[k] = T @ G[k]
     missing = [b.name for b in arm.data.bones if b.name not in rest]
     if missing: print('import_ludo_base: WARNING %s has no joint for bone(s) %s (left at rest)' % (path, ', '.join(missing)))
     A0i = A0.inverted(); C, Ci = GL2BL, GL2BL.inverted()
