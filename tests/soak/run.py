@@ -34,6 +34,8 @@ WORLD = """() => { const S = __SF, P = S.P, sp = {}; for (const e of S.ents) if 
   for (const c of S.ents) if (c.kind === 'corpse' && !c.gone && c.cont) gold += g(c.cont);
   const C = S.NPCD.cfg; const late = S.NPCD.dead.filter(e => e.npcDead.back && S.GT - e.npcDead.at > C.back + C.unseen + 5).length;
   return { sp, gold, late, dead: S.NPCD.dead.length, adv: S.ADV.list.map(a => [a.actorId, Math.round(a.x * 2) / 2, Math.round(a.y * 2) / 2, a.adv.mode, !!a.ghost]),
+    advWhy: S.ADV.list.map(a => ({ id: a.actorId, x: Math.round(a.x * 10) / 10, y: Math.round(a.y * 10) / 10, mode: a.adv.mode, was: a.adv.was, why: a.adv.why, hp: Math.round(a.hp), nav: a.nav ? [a.nav.state, a.nav.goal && a.nav.goal.name] : null, failN: a.adv.failN, retry: Math.round((a.adv.retryAt || 0) - S.GT), sinceBlow: Math.round(S.GT - (a.lastCombat ?? -1e9)), prep: !!a.adv.prep, tend: !!a.adv.tend, loot: a.adv.lootQ ? [a.adv.lootQ.name, !!a.adv.lootQ.gone] : null, ground: a.adv.ground, sees: a.adv.spot,
+      foe: a.foe ? { kind: a.foe.kind, type: a.foe.type || a.foe.name, state: a.foe.state, hp: Math.round(a.foe.hp), d: Math.round(Math.hypot(a.foe.x - a.x, a.foe.y - a.y) * 10) / 10, onMe: a.foe.target === a, prot: !!S.protAt(a.foe.x, a.foe.y) } : null })),
     law: S.LAW.records().length, bus: S.WS.bus.recent().length, remains: S.ents.filter(c => c.kind === 'corpse' && c.mon && !c.gone && c.expires > S.GT).length }; }"""
 # run the real simulation for `secs` game seconds in 50 ms steps, timing every step (the browser's own frame loop is paused meanwhile)
 RUN = """async ([secs, chunk]) => { const S = __SF; const steps = Math.round(secs / .05), times = []; let done = 0;
@@ -109,11 +111,12 @@ boom = {k: max(w['sp'].get(k, 0) for w in ws) for k, n in w0.items() if max(w['s
 check(ws and not extinct and not boom, f'no species dies out or explodes ({len(w0)} species, {sum(w0.values())} creatures at the start)', {'extinct': extinct, 'boom': boom})
 golds = [w['gold'] for w in ws]; per_hour = max(b - a for a, b in zip(golds, golds[1:])) if len(golds) > 1 else 0
 check(not ws or (golds[-1] - golds[0] <= 2000 * hours and per_hour <= 4000), f'gold does not run away: {golds[0]} at the start, {golds[-1]} at the end, at most +{per_hour} in an hour', golds[:: max(1, len(golds) // 12)])
-stuck = set()
+stuck, stuck_at = set(), {}
 for i in range(2, len(ws)):
   for a, b, c in zip(ws[i - 2]['adv'], ws[i - 1]['adv'], ws[i]['adv']):
-    if a[0] == b[0] == c[0] and a[1:3] == b[1:3] == c[1:3] and c[3] not in ('town',) and not c[4]: stuck.add(c[0])
+    if a[0] == b[0] == c[0] and a[1:3] == b[1:3] == c[1:3] and c[3] not in ('town',) and not c[4]: stuck.add(c[0]); stuck_at.setdefault(c[0], i)
 check(not stuck, 'no adventurer or outlaw stands in the same spot away from home for two game hours', sorted(stuck))
+for k, i in sorted(stuck_at.items()): print('     %s, game hours %d-%d:' % (k, i - 1, i + 1), json.dumps([d for d in ws[i]['advWhy'] if d['id'] == k]))   # what it was doing, to find the cause
 check(all(w['late'] == 0 for w in ws), 'no dead townsperson stays dead past their time', [w['late'] for w in ws])
 check(max((w['law'] for w in ws), default=0) <= 96 and max((w['bus'] for w in ws), default=0) <= 256, "the law's records and the event bus stay bounded", [max((w['law'] for w in ws), default=0), max((w['bus'] for w in ws), default=0)])
 rl = [x for x in samples if x.get('reload')]

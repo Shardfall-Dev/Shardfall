@@ -211,5 +211,23 @@ with sync_playwright() as p:
   check(all(t in ('A', 'B') for t in r['tiers']), f"with tiers on, adventurers are never distant: {r['tiers']}", r)
   check(r['adv'] < .3, f"their controllers cost {r['adv']:.3f} ms per step for all six ({r['step']:.2f} ms the whole step; their long searches run in the background lane)", r)
   check(not errs, 'no page errors', errs[:5]); ctx.close()
+
+  # 14. v0.43.2: the stuck watchdog. Pinned in place away from town with a creature it cannot reach, it gives up within about a
+  # minute and heads home; still stuck a minute later, it is put back in its town where nobody sees it (the soak's stuck check)
+  ctx, pg, errs = page(b); new_char(pg); J(pg, HELP)
+  r = J(pg, """() => { const S = __SF, T = __T, e = T.stage(T.A('Aldric'), T.wild(S.lifeTownGeo('vespar').center.x + 70, S.lifeTownGeo('vespar').center.y)), x0 = e.x, y0 = e.y;
+    const m = T.mon('hound', e, 10); m.pacified = 1e12; e.foe = m; e.adv.mode = 'fight'; e.adv.was = 'hunt'; e.adv.foeAt = S.GT; const u0 = S.ADV.stats.unstuck, h0 = S.ADV.stats.sentHome;
+    const seen = Math.hypot(e.x - S.P.x, e.y - S.P.y) < S.TIER.radii.a + 10; let gaveUp = null, home = null;
+    for (let i = 0; i < 20 * 150; i++) { S.update(.05); if (!gaveUp && e.adv.why[0] === 'stuck: heading home') gaveUp = { t: i * .05, mode: e.adv.mode, foe: !!e.foe, ignored: (e.adv.ignore || {})[m.id] > S.GT };
+      if (e.adv.mode === 'town') { home = { t: i * .05, why: e.adv.why[0], d: Math.round(Math.hypot(e.x - S.lifeTownGeo(e.adv.town).center.x, e.y - S.lifeTownGeo(e.adv.town).center.y)) }; break; }
+      e.x = x0; e.y = y0; e._px = x0; e._py = y0; }   // pinned: it cannot move from here
+    S.rmEnt(m); return { seen, gaveUp, home, unstuck: S.ADV.stats.unstuck - u0, sentHome: S.ADV.stats.sentHome - h0 } }""")
+  check(not r['seen'] and r['gaveUp'] and 55 <= r['gaveUp']['t'] <= 75 and r['gaveUp']['mode'] == 'return' and not r['gaveUp']['foe'] and r['gaveUp']['ignored'], 'stuck away from town for a minute, an adventurer drops the fight, leaves that creature alone and heads home', r)
+  check(r['home'] and r['home']['why'] == 'found my way home' and r['home']['t'] <= 140 and r['home']['d'] < 40 and r['sentHome'] == 1, 'still stuck a minute later and out of sight, it is put back in its town', r)
+  # ... and in town it walks the last metre to its spot: at night one used to wait 1.3 m short, in the one door of Vespar's hall, shutting the others in
+  r = J(pg, """() => { const S = __SF, T = __T, e = T.A('Fenwick'), G = S.advGeo('vespar'); e.adv.town = 'vespar'; e.town = 'vespar'; T.put(e, { x: 1881.5, y: 774.9 }); e.adv.mode = 'town'; e.adv.thinkAt = 1e12; e.adv.spot = { x: 1881.2, y: 773.6 }; e.adv.spotKind = S.WS.clock && (() => { const h = S.hourOfDay(); return h >= S.ADV.cfg.nightAt || h < S.ADV.cfg.dayStart; })() && e.adv.courage < .8 ? 'hall' : 'market'; e.adv.busyUntil = 0;
+    T.run(4); const d = Math.hypot(e.x - 1881.2, e.y - 773.6); e.adv.thinkAt = 0; return { d: Math.round(d * 100) / 100, at: [e.x, e.y], hall: [G.hall.x, G.hall.y] } }""")
+  check(r['d'] < .5, f"in town it stands on its spot, not 1.3 m short in a doorway ({r['d']} m away)", r)
+  check(not errs, 'no page errors', errs[:5]); ctx.close()
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
