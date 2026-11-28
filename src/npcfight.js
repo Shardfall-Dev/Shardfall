@@ -52,6 +52,7 @@ function damageNpc(e, amt, kind, src, hx) {
   if (e.adv) return advDamaged(e, amt, kind, src, hx);   // NPC adventurers take blows, fight back and die by the player's rules (src/adventurers.js)
   if (!npcUp(e) || !(amt > 0)) return;
   if (src && lawSide(src)) lawAggress(src, e);   // the law (src/law.js): the swing already recorded it; this catches every other path
+  if (e === LIFE.trader && src && src.raid) ambMerchantHit(e, amt, src);   // v0.45: raiders on the merchant: he may abandon the cart (src/ambush.js)
   e.hp -= amt; e.lastHit = GT; e.lastCombat = GT; NPCF.hitsTaken++;
   simEmit('ActorDamaged', { actor: aidOf(e), source: aidOf(src), amount: amt, kind: kind || 'phys', x: e.x, y: e.y });
   floater(e.x, e.y, '-' + Math.round(amt), kind === 'poison' ? '#7be07b' : '#ff8a6a'); hitSound(e, kind, src, hx, e.hp <= 0);
@@ -119,7 +120,7 @@ function npcCombatTick(e, dt) {
   return guardFightTick(e, dt);
 }
 /* is the creature inside the guard's town's jurisdiction? (slack: extra metres before letting it go) */
-function npcInJurisdiction(g, c, slack) { const G = lifeTownGeo(g.life.town); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
+function npcInJurisdiction(g, c, slack) { if (g.life && g.life.escort) return ambEscortReach(g, c, slack); const G = lifeTownGeo(g.life.town); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
 /* a creature is a threat a guard acts on when it is fighting a person, or when it is hostile to townsfolk and right beside the guard */
 function npcThreat(g, c) {
   if (c.kind !== 'mon' || !alive(c) || c.hidden || c.pacified > GT) return false;

@@ -4,7 +4,7 @@ The roadmap is `docs/WORLD_SIMULATION_MASTER.md` (the full specification, unchan
 
 **Status words:** **Tested** — implemented and covered by an automated test that passes. **Implemented** — in the build, checked by hand only. **Partial** — some of the item is in; the rest is listed. **Planned** — not started. **Blocked** — waiting on something named.
 
-**Current build:** v0.43 (`Shardfall_v0.43.html`), branch `feature/living-world-phase6b`, on main at v0.39 (phase 5 complete). Phase 6, step 2: remains and cargo through a reload, the phone back-buffer budget, the long-run world checks. (v0.38–v0.42 belong to the server work in #57, #58 and #60.)
+**Current build:** v0.45 (`Shardfall_v0.45.html`), branch `feature/living-world-phase7a`, on main at v0.43 (phases 5 and 6 complete). Phase 7, step 1: merchant ambushes. (v0.38–v0.42 and v0.44 belong to the server work in #57, #58, #60 and #62.)
 
 ---
 
@@ -21,7 +21,7 @@ The spec's development sequence (§29, phases A–G) is numbered 1–7 here. Eac
 | 4 | D | Living NPCs: named townsfolk with homes, workplaces and schedules; guards patrolling; merchants travelling; resource workers; basic adventurers | 1, 2, 3 (factions) | **Tested** (v0.27); adventurers moved to phase 5, which gives NPCs combat |
 | 5 | E | Shared combat and law: NPC-vs-NPC and NPC-vs-monster combat, NPC spellcasting through Magery, actor death and looting, criminal flags, murder counts, guards, witnesses | 1, 3, 4 | **Tested**: step 1 (NPCs as combatants, guards fight creatures, v0.30); step 2 (notoriety, aggression, criminal flags, witnesses, guards against you, murder counts, v0.34); step 3 (NPC adventurers and NPC Magery, v0.36); step 4 (NPC death, bodies, looting crimes, the first NPC outlaws, v0.39) |
 | 6 | F | Persistence and optimisation: world-state save (regions, camps, corpses, cargo), simulation tiers A/B/C, spatial index, mobile profiling, regression tests | 1–5 | **Tested**: step 1 (tiers A/B/C, the population saved creature by creature, phone profiling, v0.35); step 2 (creature remains and merchant cargo through a reload, the phone back-buffer budget, the long-run world checks in the soak, v0.43). NPC adventurers (v0.36) and townsfolk bodies (v0.39) were saved by phase 5 |
-| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | Planned |
+| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Partial**: step 1 (merchant ambushes: Brigand's Rest, raids on the cart road, Hale the caravan guard, the cargo abandoned, carried off and recovered, adventurers answering the cry, v0.45) **Tested**; camp patrols on the roads, NPC healing, the economy and dungeon expeditions planned |
 
 Spatial indexing (phase 6 in the spec) is needed earlier: phase 3 adds dozens of roaming actors with perception, and `aiMon` already checks every entity against every other for push-apart (see Performance). Plan to pull a chunk index into phase 3.
 
@@ -450,6 +450,63 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Wolves are the bestiary's dire wolves; bears are drawn in code** until a sheet exists (deer and hares have bestiary v1.1.0 sheets since v0.28.2).
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
+
+## Phase 7, step 1 — Merchant ambushes (v0.45) — **Tested**
+
+Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan attack" (§22), built only from actors that already live in the world: the merchant and his cargo (phase 6), bandits from a persistent camp (phase 3), a guard (phases 4–5), adventurers (phase 5) and the navigator (phase 2).
+
+### What was built
+
+- **Brigand's Rest** (`src/frontier.js`): a bandit camp (4 bandits in packs of 2) at (1662, 575), in the rocks 38 m above the Mynoc–Vespar cart road and about 320 m from either town. It is the last site in the list, so every other site, spawner and trail is laid out exactly as before. Its bandits send no scouts (`raids: true`); the camp's sortie slot is held by a raid.
+- **The ambush point** (`SIM.ambushSpot`): the point of the merchant's road (the travel-graph route from Mynoc market to Vespar market, sampled every 4 m) nearest the camp that is at least 80 m from every town centre, so always outside the guards' jurisdiction (60 m + 12).
+- **Raids** (`src/ambush.js`):
+  - **When.** Only when Tobin sets out on a leg with goods aboard (`ambOnDepart`, from `traderThink`). The camp needs at least 2 healthy, idle members at home and must not be cleared; raids are at least 15–25 minutes apart (the first 5–10 minutes into a session). `SIM.raidReady` gives the reason either way (developer panel).
+  - **Out and in wait.** Up to 3 members walk to the ambush point on the navigator (one local search; never the travel graph, which would send them through towns and moongates). There they hide. Their home is the ambush point for the length of the raid, so a fight on the way returns them there, not to the camp.
+  - **The strike.** They rise when Tobin is within 6 m and in sight. Tobin freezes for 1.5 s (`shock`), then runs on to his destination and cries for help. While striking, a raider runs the merchant down like a hunter (the hunt's speed and pursuit) and keeps after its NPC quarry through its wind-up (the player can still sidestep a telegraph, as before). A raider locked in a fight with the escort may keep at it.
+  - **The cart.** Below 45 % health with a raider on him, Tobin abandons the cart (`SIM.cargoDrop`): the cargo, the same items, becomes a pile on the road ("Tobin's cargo", 15 minutes). The raiders go for it; each takes a share, dearest first (`SIM.shareLoot`), into its own pack (`npcPack`, the pack Snooping and Stealing already use). If Tobin dies instead, they rob his body.
+  - **Calling it off** (`SIM.raidWithdraw`): he got away (40 m from the ambush point, or on protected ground), more than half the party is out of the fight (dead or below half health; checked while lying in wait too, so a party mauled by wolves before he comes goes home instead of striking), they have the goods, someone else took them, or he never came (10 minutes). Then they walk home; at the camp the raid ends.
+  - **What they carry is real.** A raider killed on the way home drops the cargo in its remains (the corpse already holds a creature's pack). It is saved with the raider by actor id.
+- **Hale, the caravan guard** (`ambPopulate`, id `npc:hale-caravan-guard`, a guard of Mynoc with the guard's fighting profile): he walks a step behind Tobin on every leg (straight to his side each step when in sight; on the navigator otherwise) and stands guard at the market. His jurisdiction travels with the cart: he fights anything that attacks Tobin within 24 m of him (`npcInJurisdiction` asks `ambEscortReach`). Tobin waits for him before a leg (up to 150 s) and goes alone when Hale is dead. Hale dies like any guard and comes back at Tobin's last market.
+- **The aftermath.**
+  - Adventurers within 45 m of Tobin when he is first struck (lawful, healthy, out hunting or travelling) make the road their hunting ground; their own decisions (`advFoes` already helps townsfolk in a fight) do the rest.
+  - Once no raider or bandit is within 14 m of the goods and they lie within 40 m of him, Tobin goes back for them, loads what is left and carries on (`ambTraderDetour`).
+  - The player may join in, ignore it or take what lies on the road (abandoned goods on the ground are not a crime, as in UO).
+- **Tiers.** A creature on a raid counts as busy (`tierBusy`), so the raid is simulated every step wherever the player is: there is no abstract resolution to diverge from what you would have seen.
+- **Save** (the life block's `amb`, additive, `SIM.AMB_VERSION` 1): seconds to the next raid, the counters, the party (actor ids and their camp homes) and every item a raider carries. `SIM.ambushRows` validates it: unknown members and duplicate rows are dropped and counted; a carrier no longer in the world leaves its goods as a pile at the camp, never lost and never doubled. A raid in progress is called off by a reload (the party walks home with what it has). The save's uid counter counts what the raiders carry.
+- **Developer panel**: a line with the current raid (phase, party, reason), the last check's reason, the counters and Hale's distance from Tobin. `?amb=off` leaves out raids and Hale.
+
+### Tests
+
+- `node tests/ambush.test.js`: the ambush point (outside every jurisdiction, nearest the camp, a camp beside a town, a road entirely inside a town, broken points), raid readiness (each reason), withdrawal (each reason, plunder keeping the party, too many down while plundering or while still in wait), the cart drop, the share-out (dearest first, round robin, every item once, the input untouched), the saved state (members, duplicates, bad items, a lost carrier, future and missing blocks).
+- `python3 tests/world-smoke/phase7.py` (called by `world-smoke/run.py`), 31 checks:
+  1. the camp, Hale beside Tobin with a stable id, the ambush point on the road 38 m from the camp and 319 m from the nearest town, no raid at the start;
+  2. Tobin waits for Hale (3.8 s) and Hale keeps beside him all the way to Vespar (mean 2.7 m, at most 8.3 m); with Hale dead, Tobin goes at once;
+  3. no raid before its time, with too few at the camp, or with no cart on the road;
+  4. a raid with the escort: 3 raiders, hidden in wait at the point (10 s), rising 5 m from Tobin, Tobin frozen, Hale fighting, an outcome and the survivors home;
+  5. without the escort: the cart abandoned at 35 % health (the same 6 items), picked up by the raiders (same uids), carried home, through a save and reload on the same raiders, and in a killed raider's remains;
+  6. goods on the road recovered by Tobin once the raiders are cut down, and his journey finished;
+  7. an adventurer 20 m away answers the cry;
+  8. with tiers on and the player at the Quay, 1,570 m away, the raiders are tier A throughout and the raid runs its course;
+  9. a save without the block, and a block with a raider no longer in the world (dropped, counted, its goods at the camp); the developer panel line; `?amb=off`.
+- `expansion.py` now expects nine camps.
+- **Regression.** Every rules suite, `check-build`, `stability-smoke`, `durability`, the whole of `world-smoke` and the one-day soak pass on v0.45, except two timing checks: phase 3's seeded three-day run (under 3 ms a step) and phase 4's town-life cost (under 3 ms). This container is too slow for them on the old build too: v0.43 measured 3.14 and 3.08 ms, v0.45 3.31–3.35 and 3.04 ms back to back. The 5 % on the phase 3 run is Hale, the four bandits and the raids themselves. The first version built the whole travel graph to find the cart road at the first raid (about 1 ms a step averaged over that stretch of the run); the road is now read from the map's own cart-road line.
+- Soak, one game day: every world check passes (25 species, 946 creatures at the start; gold 2,500 → 7,360, at most +580 in an hour; remains 65 → 63 through the reload; save 134 KB). In 20 minutes of ordinary play with tiers on, the first raid set out after the merchant's second departure.
+- Six seeded raids with the escort, run while tuning: the cart was abandoned in every one; in one Tobin got all of it back, in three the raiders carried off part or all of it (in two of those Hale then cut enough of them down to end the raid), and in two Hale cut them down before they took anything. Before the strike sprint, the pounce on NPC quarry and the freeze, Tobin simply walked away from every ambush: a creature's wind-up lets anyone moving whiff it.
+
+### Decisions
+
+- **A new camp beside the road, not a long raid from Cutpurse Hollow.** Cutpurse Hollow is 520 m from the cart road, and the travel graph's way there runs through Skara Bryn, its ferry and a moongate. A camp in sight of the road is what makes an ambush plausible; it is the only world change, placed last so nothing else moves.
+- **Raids are tied to the cart setting out**, not to a timer near the player. The camp reacts to the world (a full cart on the road, its own strength, its last raid), and the raid happens wherever the player is.
+- **Hale is a guard, not an adventurer.** The escort's job is the merchant, so he reuses the guard's fighting and jurisdiction code with a jurisdiction that follows the cart.
+- **No save version bump**: everything is additive, as in phase 6.
+
+### Not done yet
+
+- Camp patrols and sorties that reach the roads, and tier C resolution for distant fights (raids do not need it: raiders are busy and always simulated).
+- NPC healing and recovery beyond the existing regeneration and the adventurers' bandages.
+- Shop stock that responds to what the merchant brings in and what the raiders take.
+- Dungeon expeditions (the interiors are not built yet).
+- Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
 
 ## Phase 6, step 2 — Remains and cargo through a reload, phone drawing, the long-run checks (v0.43) — **Tested**
 
@@ -1009,10 +1066,9 @@ v0.26 merges phase 3 with the equipment and paper doll work (#19, which already 
 
 ## Next task
 
-Phases 5 and 6 are complete. Next is phase 7, emergent gameplay (§29 G):
+Phase 7, step 1 (merchant ambushes) is done. The rest of phase 7, emergent gameplay (§29 G):
 
-1. Merchant ambushes: outlaws and creatures go after the cargo on the cart road; guards escort and respond.
-2. Camp patrols and sorties that reach the roads; tier C encounter resolution for distant fights.
-3. NPC healing and recovery between fights (beyond the healer for ghosts).
-4. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy.
-5. Dungeon expeditions once the interiors exist.
+1. Camp patrols and sorties that reach the roads (orc patrols from Kragmaw, wolf packs from Greywolf Den); tier C encounter resolution for distant fights between creatures.
+2. NPC healing and recovery between fights: Hale and Tobin patching up after a raid, the healer adventurer tending wounded townsfolk.
+3. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy (and to cargo lost to raiders).
+4. Dungeon expeditions once the interiors exist.
