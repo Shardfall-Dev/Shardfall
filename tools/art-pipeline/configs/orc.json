@@ -1,0 +1,27 @@
+{
+ "about": "Orc pilot (bestiary replacement): the Ludo orc (assets/art/ludo/orc/v1.0.0) with Ludo clips made for it (assets/art/ludo/orc-clips/v1.0.0), rendered in Blender in 8 directions in the bestiary contract (160 px cells, feet at 80,137) at the same world scale as the humans (46.2 px per metre). One layer, no equipment layers: creatures get colour variants through the R mask (skin), not armour. mask_classes is read by blender/creature_masks.py.",
+ "pack_name": "Shardfall_Orc3D",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [160, 160],
+ "anchor": [80, 137],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 2.0,
+ "figure_px": 80,
+ "facing_offset_deg": 0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "look": { "matte": true, "max_specular": 0.15, "min_roughness": 0.7 },
+ "out": "render_out/orc",
+ "mask_classes": [
+  { "kind": "primary", "hue": [42, 165], "sat": [0.16, 1.0], "val": [0.10, 1.0], "about": "olive-green skin" }
+ ],
+ "layers": [ { "id": "body", "masks": true } ],
+ "actions": [
+  { "name": "Idle", "action": "Idle", "frames": 4, "fps": 4 },
+  { "name": "Walk", "action": "Walk", "frames": 8, "fps": 10 },
+  { "name": "Attack", "action": "Attack", "frames": 8, "fps": 12, "loop": false }
+ ]
+}
