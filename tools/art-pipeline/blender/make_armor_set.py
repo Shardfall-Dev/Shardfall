@@ -111,8 +111,19 @@ class Rig:
 
     def lv(self, v): return v if isinstance(v, (int, float)) else self.levels[v]
 
+    # glTF imports give bones made-up tails (the file stores joints, not bones), so a limb segment runs from its joint to
+    # the next joint down the limb, never to the Blender tail (first run, 2026-11-28: sleeves and gloves came out empty)
+    NEXT = {'Shoulder': 'Elbow', 'Elbow': 'Wrist', 'Hip': 'Knee', 'Knee': 'Ankle', 'Ankle': 'Foot', 'Collar': 'Shoulder'}
+
+    def end(self, bone):
+        if bone[1] == '_' and bone[2:] in self.NEXT: return self.head[bone[:2] + self.NEXT[bone[2:]]]
+        if bone.endswith('_Wrist'):     # the hand: towards the mean of the finger joints
+            kids = [b.head_local for b in self.arm.data.bones[bone].children_recursive]
+            if kids: return self.arm.matrix_world @ (sum(kids, Vector()) / len(kids))
+        return self.tail[bone]
+
     def t(self, bone, p):
-        h, tl = self.head[bone], self.tail[bone]; d = tl - h
+        h, tl = self.head[bone], self.end(bone); d = tl - h
         return max(0.0, min(1.0, (p - h).dot(d) / max(d.length_squared, 1e-9)))
 
 
@@ -299,6 +310,17 @@ def rigid_shape(rig, S, name, R, layer):
     link(ob, layer); return ob, {'sf_bone': bone, 'shape': R['shape']}
 
 
+def soften_metal(m, k):
+    """sf_render's scene has no environment to reflect, so a fully metallic surface renders almost black (first run: the
+    helm read as a black ball). Scale metallic by k; the matte look then keeps soft highlights."""
+    for b in [n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED']:
+        mi = b.inputs['Metallic']
+        if mi.is_linked:
+            src = mi.links[0].from_socket; mul = m.node_tree.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'
+            mul.inputs[1].default_value = k; m.node_tree.links.new(src, mul.inputs[0]); m.node_tree.links.new(mul.outputs[0], mi)
+        else: mi.default_value = mi.default_value * k
+
+
 def import_item(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
@@ -365,7 +387,7 @@ def ludo_piece(rig, S, key, layer_override=None):
     elif fit == 'sword':
         me.transform(Matrix.Translation(Vector((0, 0, -D['grip_y']))))
         a, b = bb(); me.transform(Matrix.Scale(D['length_m'] / (b.z - a.z), 4))
-        w0, w1 = H['R_Wrist'], T['R_Wrist']; f = (w0 - H['R_Elbow']).normalized()
+        w0, w1 = H['R_Wrist'], rig.end('R_Wrist'); f = (w0 - H['R_Elbow']).normalized()
         hand = w0 + (w1 - w0).normalized() * 0.07
         fwd = Vector((0, -1, 0)); fwd = (fwd - f * fwd.dot(f)).normalized()
         t = math.radians(D.get('tilt_deg', 30)); blade = (fwd * math.cos(t) + f * math.sin(t)).normalized()
@@ -379,6 +401,7 @@ def ludo_piece(rig, S, key, layer_override=None):
         me.transform(frame_matrix(x, y, up, mid)); fitinfo = {'centre': [round(v, 3) for v in mid], 'up': [round(v, 3) for v in up]}
     else: raise SystemExit('make_armor_set: unknown fit %s' % fit)
     for p in me.polygons: p.use_smooth = True
+    for m in mats: soften_metal(m, S['ludo_items'].get('metal_scale', 0.35))
     ob['sf_bone'] = D['bone']; link(ob, layer_override or D['slot'])
     return ob, dict(fitinfo, sf_bone=D['bone'], faces_per_class=counts, source=D['glb'])
 

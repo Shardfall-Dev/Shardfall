@@ -52,6 +52,62 @@ def tail(out, n=10): return '\n      '.join(out.strip().splitlines()[-n:])
 def hexrgb(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
+# ---------------------------------------------------------------- masks and per-frame draw order (numpy, on the raw renders)
+def snap_masks(root):
+    """ARMOR_BIBLE 4.1 rule 1: every opaque mask pixel belongs to one channel; antialiased edges go to the larger share.
+    sf_render's mask pass is filtered like the colour pass, so pixels where two parts meet come out as R/B blends.
+    Snap each pixel to its dominant channel; alpha is left as it is. Returns the number of pixels changed."""
+    import numpy as np
+    from PIL import Image
+    n = 0
+    for mp in glob.glob(os.path.join(root, '**', '*.mask.png'), recursive=True):
+        a = np.asarray(Image.open(mp).convert('RGBA')).copy(); rgb = a[..., :3].astype(np.int32); op = a[..., 3] > 0
+        if not op.any(): continue
+        win = rgb.argmax(-1); snapped = np.zeros_like(a[..., :3]); idx = np.indices(win.shape)
+        snapped[idx[0], idx[1], win] = 255; snapped[~op] = a[..., :3][~op]
+        ch = (snapped != a[..., :3]).any(-1) & op; n += int(ch.sum())
+        if ch.any(): a[..., :3] = snapped; Image.fromarray(a, 'RGBA').save(mp)
+    return n
+
+
+def frame_orders(R, cfg, dir_orders, frames):
+    """one draw order per direction AND frame, from the depth passes (an arm swings in front of the chest in one frame and
+    behind it in the next, which a single order per direction cannot follow). Returns (orders, error report)."""
+    import numpy as np
+    from PIL import Image
+    lids = [L['id'] for L in cfg['layers']]; out = {}; err = {}
+    def load(lid, d, f):
+        b = os.path.join(R, lid, 'Walk', d, '%02d' % f)
+        a = np.asarray(Image.open(b + '.png').convert('RGBA'))[..., 3] > 127
+        dp = np.asarray(Image.open(b + '.depth.png')).astype(np.float32); dp = dp / (65535.0 if dp.max() > 255 else 255.0)
+        return a, np.where(a, dp, -1.0)
+    for d in DIRS:
+        out[d] = []; e_dir = e_frame = tot = 0
+        for f in range(frames):
+            A = {l: load(l, d, f) for l in lids}
+            wins = {l: {m: 0 for m in lids} for l in lids}
+            for i, l in enumerate(lids):
+                for m in lids[i + 1:]:
+                    both = A[l][0] & A[m][0]
+                    if both.any():
+                        ln = int((A[l][1][both] > A[m][1][both]).sum()); wins[l][m] = ln; wins[m][l] = int(both.sum()) - ln
+            rest = [l for l in lids if l != 'body']; order = ['body']
+            while rest:   # next: the layer that is in front of the remaining ones least often
+                nxt = min(rest, key=lambda l: (sum(wins[l][m] for m in rest if m != l) - sum(wins[m][l] for m in rest if m != l), lids.index(l)))
+                order.append(nxt); rest.remove(nxt)
+            out[d].append(order)
+            D = np.stack([A[l][1] for l in lids]); cov = (D >= 0).any(0); truth = D.argmax(0)
+            def top(o):
+                t = np.full(cov.shape, -1)
+                for l in o:
+                    t[A[l][0]] = lids.index(l)
+                return t
+            tot += int(cov.sum()); e_frame += int(((top(order) != truth) & cov).sum())
+            e_dir += int(((top(dir_orders.get(d) or lids) != truth) & cov).sum())
+        err[d] = {'dir_order_pct': round(100.0 * e_dir / max(tot, 1), 2), 'frame_order_pct': round(100.0 * e_frame / max(tot, 1), 2)}
+    return out, err
+
+
 # ---------------------------------------------------------------- previews (Pillow + numpy)
 def sheets(pack, cfg):
     from PIL import Image
@@ -91,17 +147,17 @@ def recolour(im, mask, rule):
     return Image.fromarray(a.astype('uint8'), 'RGBA')
 
 
-def previews(name, pack, cfg, lc, pieces, outdir):
+def previews(name, pack, cfg, lc, pieces, outdir, zf=None):
     from PIL import Image, ImageDraw
     sh = sheets(pack, cfg); z = [L['id'] for L in sorted(cfg['layers'], key=lambda L: L.get('z', -1))]
-    order = lambda d: lc.get('z_by_dir', {}).get(d) or z
+    zd = lambda d: lc.get('z_by_dir', {}).get(d) or z
     n = cfg['actions'][0]['frames']; S = 2; made = []
     # 1. animated layered composite, 8 directions
     frames = []
     for f in range(n):
         can = Image.new('RGBA', (128 * 4 * S, 128 * 2 * S), (58, 62, 54, 255))
         for i, d in enumerate(DIRS):
-            can.alpha_composite(composite(sh, order(d), d, f).resize((128 * S, 128 * S), Image.NEAREST), ((i % 4) * 128 * S, (i // 4) * 128 * S))
+            can.alpha_composite(composite(sh, (zf[d][f] if zf else zd(d)), d, f).resize((128 * S, 128 * S), Image.NEAREST), ((i % 4) * 128 * S, (i // 4) * 128 * S))
         frames.append(can.convert('RGB'))
     p = os.path.join(outdir, '%s_walk_layered.gif' % name); frames[0].save(p, save_all=True, append_images=frames[1:], duration=100, loop=0); made.append(p)
     # 2. exploded: each layer alone, the layered composite, for S / SW / W / N, frame 2 (mid-stride)
@@ -109,13 +165,13 @@ def previews(name, pack, cfg, lc, pieces, outdir):
     can = Image.new('RGBA', (128 * (len(lids) + 1), 128 * 4), (58, 62, 54, 255)); dr = ImageDraw.Draw(can)
     for r, d in enumerate(['S', 'SW', 'W', 'N']):
         for i, lid in enumerate(lids): can.alpha_composite(cell(sh[lid][0], d, f0), (i * 128, r * 128))
-        can.alpha_composite(composite(sh, order(d), d, f0), (len(lids) * 128, r * 128))
+        can.alpha_composite(composite(sh, (zf[d][f0] if zf else zd(d)), d, f0), (len(lids) * 128, r * 128))
     for i, lid in enumerate(lids + ['layered']): dr.text((i * 128 + 4, 2), lid, fill=(255, 255, 255, 255))
     p = os.path.join(outdir, '%s_exploded.png' % name); can.save(p); made.append(p)
     # 3. masks stacked in draw order, 8 directions, frame 0
     can = Image.new('RGBA', (128 * 8, 128), (0, 0, 0, 255))
     for i, d in enumerate(DIRS):
-        for lid in order(d):
+        for lid in (zf[d][0] if zf else zd(d)):
             if lid in sh and sh[lid][1] is not None:
                 m = cell(sh[lid][1], d, 0); can.alpha_composite(m, (i * 128, 0))
     p = os.path.join(outdir, '%s_masks.png' % name); can.save(p); made.append(p)
@@ -133,7 +189,7 @@ def previews(name, pack, cfg, lc, pieces, outdir):
                 rule = {CH_IDX[c]: (REF[k], tg[k]) for c, k in chans.items() if k in tg and c != 'fixed'}
                 if rule: tint[slot] = rule
             for r, d in enumerate(['S', 'SW']):
-                can.alpha_composite(composite(sh, order(d), d, f0, tint).resize((128 * S, 128 * S), Image.NEAREST), (i * 128 * S, 16 + r * 128 * S))
+                can.alpha_composite(composite(sh, (zf[d][f0] if zf else zd(d)), d, f0, tint).resize((128 * S, 128 * S), Image.NEAREST), (i * 128 * S, 16 + r * 128 * S))
             dr.text((i * 128 * S + 4, 2), label, fill=(255, 255, 255, 255))
         p = os.path.join(outdir, '%s_recolour.png' % name); can.save(p); made.append(p)
     return made
@@ -172,9 +228,10 @@ def main():
         say('ok    layered render --depth --combined (%.0f s)' % t)
         rc, out, t = blender(b, blend, RENDER, '--config', cfgp, '--ground-marker', *dirs)
         if rc: say('FAIL ground marker\n      ' + tail(out)); res['render'] = 'FAIL'; continue
+        say('ok    masks snapped to their dominant channel: %d px' % snap_masks(R))
         lcj, lcp = os.path.join(W, name + '_layer_check.json'), os.path.join(W, name + '_layer_check.png')
         rc, out, _ = run([sys.executable, os.path.join(HERE, 'layer_check.py'), R, '--report', lcj, '--sheet', lcp])
-        res['layer_check'] = 'ok' if rc == 0 else 'FAIL'; say(('ok   ' if rc == 0 else 'FAIL ') + ' layer_check\n      ' + tail(out, 14))
+        res['layer_check'] = 'ok' if rc == 0 else 'FAIL'; say(('ok   ' if rc == 0 else 'FAIL ') + ' layer_check\n      ' + tail(out, 40))
         lc = json.load(open(lcj)) if os.path.exists(lcj) else {}
         res['occlusion'] = lc.get('occlusion'); res['z_by_dir'] = lc.get('z_by_dir')
         PK = os.path.join(W, 'pack', name); shutil.rmtree(PK, ignore_errors=True)
@@ -182,13 +239,16 @@ def main():
         rc, out, _ = run([sys.executable, PACK, R, '--out', PK, '--no-zip'])
         res['pack'] = 'ok' if rc == 0 else 'FAIL'; say(('ok   ' if rc == 0 else 'FAIL ') + ' sf_pack\n      ' + tail(out, 6))
         cfg = json.load(open(cfgp)); pieces = json.load(open(rep))['pieces']
-        made = previews(name, PK, cfg, lc, pieces, W); say('ok    previews: ' + ', '.join(os.path.basename(x) for x in made))
+        snap_masks(PK)   # sf_pack's box downscale blends mask channels again at part edges
+        zf, zerr = frame_orders(R, cfg, lc.get('z_by_dir', {}), cfg['actions'][0]['frames']); res['order_error'] = zerr
+        say('ok    draw order per frame, wrong layer on top (%): ' + ', '.join('%s %.2f->%.2f' % (d, e['dir_order_pct'], e['frame_order_pct']) for d, e in zerr.items()))
+        made = previews(name, PK, cfg, lc, pieces, W, zf); say('ok    previews: ' + ', '.join(os.path.basename(x) for x in made))
         if pub:
             D = os.path.join(pub, name); shutil.rmtree(D, ignore_errors=True); os.makedirs(D)
             shutil.copytree(PK, os.path.join(D, 'pack'))
             for src in [cfgp, rep, lcj, lcp] + made:
                 if os.path.exists(src): shutil.copy(src, os.path.join(D, os.path.basename(src)))
-            man = json.load(open(os.path.join(D, 'pack', 'manifest.json'))); man['z_by_dir'] = lc.get('z_by_dir'); man['pieces'] = pieces
+            man = json.load(open(os.path.join(D, 'pack', 'manifest.json'))); man['z_by_dir'] = lc.get('z_by_dir'); man['z_by_frame'] = zf; man['order_error_pct'] = zerr; man['pieces'] = pieces
             json.dump(man, open(os.path.join(D, 'pack', 'manifest.json'), 'w'), indent=1)
     sp = os.path.join(pub or W, 'summary.json')
     if pub: os.makedirs(pub, exist_ok=True)

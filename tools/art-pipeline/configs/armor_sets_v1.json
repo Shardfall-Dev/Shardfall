@@ -5,14 +5,14 @@
  "draw_order_about": "EQ.RENDER_LAYERS (body, under, legs, feet, torso, arms, hands, outer, head, cloak, main, off) spelled out per slot. A fixed order is only the default: layer_check.py writes the per-direction order (z_by_dir) the renders actually need.",
 
  "materials": {
-  "iron":       { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.85, "roughness": 0.45, "pattern": "metal" },
-  "iron_mail":  { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.80, "roughness": 0.55, "pattern": "mail" },
-  "iron_plate": { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.85, "roughness": 0.40, "pattern": "lames" },
+  "iron":       { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.30, "roughness": 0.45, "pattern": "metal" },
+  "iron_mail":  { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.30, "roughness": 0.55, "pattern": "mail" },
+  "iron_plate": { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.30, "roughness": 0.40, "pattern": "lames" },
   "hide":       { "kind": "leather", "ref": "regular", "rgb": "#9a6a40", "roughness": 0.80, "pattern": "leather" },
   "linen":      { "kind": "cloth",   "ref": "cloth",   "rgb": "#c8bca0", "roughness": 0.95, "pattern": "cloth" },
   "linen_trim": { "kind": "cloth",   "ref": "cloth",   "rgb": "#c8bca0", "roughness": 0.95, "pattern": "cloth" },
   "strap":      { "kind": "fixed",   "rgb": "#4a3322", "roughness": 0.80, "pattern": "leather", "about": "dark straps, laces, stitching: never recoloured" },
-  "brass":      { "kind": "fixed",   "rgb": "#b08d3c", "metallic": 0.85, "roughness": 0.45, "about": "buckles, rivets, buttons: never recoloured" },
+  "brass":      { "kind": "fixed",   "rgb": "#b08d3c", "metallic": 0.30, "roughness": 0.45, "about": "buckles, rivets, buttons: never recoloured" },
   "hem_cloth":  { "kind": "fixed",   "rgb": "#7d7264", "roughness": 0.95, "pattern": "cloth", "about": "arming-coat hem under mail" }
  },
  "masks_about": "Per piece, each part names a material and a channel: R primary, G secondary, B fixed. The channel's kind (metal / leather / cloth / wood) is recorded in the piece manifest so the game's SF.GEAR knows which item material fills it.",
@@ -103,7 +103,8 @@
  },
 
  "ludo_items": {
-  "about": "Rigid Ludo props (stage 2, already paid for). Each is imported from its GLB, turned and scaled onto its bone in the rest pose, and its faces are split into mask channels by the colour of its own texture. Axes are the GLB's (Y up).",
+  "metal_scale": 0.35,
+  "about": "Rigid Ludo props (stage 2, already paid for). Their metallic maps are scaled by metal_scale (no environment to reflect in sf_render's scene). Each is imported from its GLB, turned and scaled onto its bone in the rest pose, and its faces are split into mask channels by the colour of its own texture. Axes are the GLB's (Y up).",
   "plate_helm":    { "glb": "assets/art/ludo/items-pilot/v1.0.0/model/plate_helm.glb", "slot": "head", "bone": "Head", "fit": "helm",
                      "front_axis": "+X", "game_items": ["great_helm", "plate_helm"],
                      "classes": [ { "ch": "R", "kind": "metal", "default": true } ] },
