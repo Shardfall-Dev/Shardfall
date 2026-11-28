@@ -131,7 +131,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 **Two more fixes found the same way:**
 - An adventurer moving on to another town while every other town was marked hunted out picked no town at all, and the next step threw (`TypeError ... lifeTownGeo`, seen once in a soak on GitHub). Now it stays where it is.
-- A camp patrol whose path search timed out in a busy path queue counted that as arriving, so it "patrolled" 2 m from its camp and went home (the flaky world smoke check "an orc patrol leaves Kragmaw"). Now it asks again, up to four times. The 150 s limit on the way out still ends a patrol that really can't get there.
+- A camp patrol whose path search timed out in a busy path queue counted that as arriving, so it "patrolled" 2 m from its camp and went home (the flaky world smoke check "an orc patrol leaves Kragmaw"). Now it asks again, up to four times, and a leg that gains no ground for 20 s starts its path again. The 150 s limit on the way out still ends a patrol that really can't get there. If the check fails again, it now prints the patrol leader's step-by-step trace.
 
 No new mechanics, items, art or save-format changes. Old saves load unchanged.
 
