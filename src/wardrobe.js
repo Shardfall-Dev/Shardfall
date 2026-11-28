@@ -144,6 +144,7 @@ W.ROLES = {
   beggar:     C({ n: 'Beggar / refugee', pieces: [...BASE.slice(0, 2), ['feet', 'shoes', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['wear']], palettes: [['fadedtan', 'charcoal', 'dirt'], ['charcoal', 'fadedtan', 'grey'], ['fadedtan', 'dirt', 'charcoal']], prop: null }),
   prisoner:   C({ n: 'Prisoner / captive', pieces: [['shirt', 'shirt', null, 'p'], ['trousers', 'trousers', null, 's']], overlays: [['wear']], palettes: [['oatmeal', 'grey', 'grey'], ['grey', 'oatmeal', 'grey'], ['linen', 'grey', 'stone']], prop: null }),
   fence:      C({ n: 'Fence / outlaw camp civilian', pieces: [...BASE.slice(0, 2), ['feet', 'boots', 'regular'], ['chest', 'leather_tunic', 'regular'], ['belt', 'belt', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['pouch'], ['wear']], palettes: [['charcoal', 'brown', 'wine'], ['darkbrown', 'charcoal', 'rust'], ['charcoal', 'fadedtan', 'scarlet']], prop: null }),
+  musician:   C({ n: 'Musician / bard', pieces: [...BASE.slice(0, 2), ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['vest', 'p']], palettes: [['wine', 'cream', 'goldbrown'], ['mutedblue', 'linen', 'wine'], ['moss', 'cream', 'rust']], prop: null }),
   hireling:   C({ n: 'Hireling (real equipment)', pieces: [], overlays: [], palettes: [['charcoal', 'linen', 'brown']], prop: null, realEquip: true }) };
 const H = o => Object.assign({ kind: 'hostile' }, o);
 // variants: 2–4 garment / condition combinations; weapon: ONE cosmetic held shape per mob type (mobs have no weapon item and
@@ -175,11 +176,14 @@ W.HOSTILE = {
 W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', tailor: 'tailor', tinker: 'tinker', provisioner: 'merchant', fishmonger: 'fishmonger',
   innkeeper: 'innkeeper', workshop: 'fletcher', fletcher: 'fletcher', ranger: 'ranger', reagents: 'reagents', mage: 'mage', scholar: 'scholar', banker: 'banker', campbank: 'fence',
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
-  outlaw: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard' };
+  outlaw: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
+  // Mynoc's establishments (src/mynoc-people.js)
+  armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
-W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student' };
+W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
+  crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager' };
 // stable actor id → role, where the name says more than the generic profession (data, reviewable; never changes the NPC's rules)
-W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:ysolde-herb-gatherer': 'herbalist', 'npc:old-tomas': 'elder', 'npc:corin-carter': 'villager',
+W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:ysolde-herb-gatherer': 'herbalist', 'npc:old-tomas': 'elder', 'npc:corin-carter': 'villager', 'npc:old-wenna': 'elder', 'npc:mother-orla-caravan-cook': 'cook', 'npc:foreman-hadley': 'assayer',
   'npc:tollin-mine-stores': 'miner', 'npc:sister-maud-healer': 'priest', 'npc:sister-ewe-healer': 'priest', 'npc:sister-moira-healer': 'priest', 'npc:brother-lune-healer': 'priest', 'npc:wren': 'hireling' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
 W.MOB_ROLE = { bandit: 'bandit_road', smuggler: 'smuggler', captain: 'drowned_captain' };
@@ -199,7 +203,13 @@ W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-tra
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,
   'npc:sister-moira-healer': F, 'npc:captain-hollis-vespar-boat': M, 'npc:captain-bram-vespar-packet': M, 'npc:nell-fisherwoman': F, 'npc:garrick-dockhand': M,
   'npc:lise-weaver': F, 'npc:old-tomas': M, 'npc:corin-carter': M, 'npc:durn-miner': M, 'npc:kessa-miner': F, 'npc:fennick-woodcutter': M, 'npc:mabry-cook': F,
-  'npc:ysolde-herb-gatherer': F, 'npc:tibbet-student': M, 'npc:mira-student': F, 'npc:tobin-travelling-merchant': M, 'npc:wren': F };
+  'npc:ysolde-herb-gatherer': F, 'npc:tibbet-student': M, 'npc:mira-student': F, 'npc:tobin-travelling-merchant': M, 'npc:wren': F,
+  // Mynoc (src/mynoc-people.js)
+  'npc:jory-forge-apprentice': M, 'npc:ansel-armourer': M, 'npc:odo-harrow-town-clerk': M, 'npc:pim-courier': M, 'npc:wat-stablehand': M, 'npc:lark-fiddler': F,
+  'npc:hesk-butcher': M, 'npc:dalla-outfitter': F, 'npc:brother-tam-orderly': M, 'npc:counsellor-imre-vane': M, 'npc:veteran-gorm-ashby': M, 'npc:rook-recruit': M,
+  'npc:elsie-recruit': F, 'npc:sabine-coll-weighmaster': F, 'npc:marrok-dunn-shift-boss': M, 'npc:tess-copperpot-tinker': F, 'npc:oswin-marl-master-builder': M,
+  'npc:fen-surveyor': F, 'npc:rurik-tanner': M, 'npc:bess-kettleby-publican': F, 'npc:garth-ore-carter': M, 'npc:brannoc-miner': M, 'npc:ilsa-miner': F, 'npc:cobb-miner': M,
+  'npc:wynn-miner': F, 'npc:foreman-hadley': M, 'npc:mother-orla-caravan-cook': F, 'npc:dace-caravan-hand': M, 'npc:old-wenna': F };
 
 /* ---------------- identity (body, skin, hair, beard): stable per actor, independent of role, wealth or hostility ---------------- */
 W.SKINS = ['fair', 'tan', 'olive', 'brown', 'deep'];
@@ -245,6 +255,7 @@ W.regionOf = regionOf;
 /* ---------------- the activity → outfit state (reads the existing town-life state; changes nothing in the simulation) ---------------- */
 // states: work (at the job: apron, work prop), off (home, hall, market: no prop, no work apron), travel (on the road: cloak),
 //         sleep (indoors; no sleeping-clothes art, so it is 'off' + no prop), duty (guards: always armed — no off-duty schedule exists)
+W.WORK_ACTS = {};   // more acts that read as work (filled by the town routines, e.g. src/mynoc-people.js)
 W.outfitState = (a, ctx) => {
   const L = a.life, c = ctx || {};
   if (a.kind === 'mon') return 'duty';
@@ -253,8 +264,8 @@ W.outfitState = (a, ctx) => {
   const d = L.doing, g = L.goal && L.goal.act;
   if (L.prof === 'trader') return d === 'walk' ? 'travel' : d === 'sleep' ? 'sleep' : 'work';
   if (d === 'sleep') return 'sleep';
-  if (d === 'work' || d === 'gather' || d === 'study') return 'work';
-  if (d === 'walk' && (g === 'work' || g === 'gather' || g === 'study')) return 'work';
+  if (d === 'work' || d === 'gather' || d === 'study' || W.WORK_ACTS[d]) return 'work';
+  if (d === 'walk' && (g === 'work' || g === 'gather' || g === 'study' || W.WORK_ACTS[g])) return 'work';
   if (d === 'idle' && !L.goal) return 'work';            // freshly placed shopkeepers stand at their counters
   return 'off';
 };

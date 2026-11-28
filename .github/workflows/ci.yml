@@ -73,6 +73,7 @@ jobs:
           run sfx         python3 tests/sfx-smoke/run.py "$G"
           run anniabreen  python3 tests/anniabreen-smoke/run.py "$G"
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
+          run mynocppl    python3 tests/world-smoke/mynoc_people.py "$G"
           run ui          python3 tests/ui-smoke/run.py "$G"
           run world       python3 tests/world-smoke/run.py "$G"
           run creation    python3 tests/creation-smoke/run.py "$G"

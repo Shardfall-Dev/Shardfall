@@ -27,7 +27,7 @@ MEASURE = """async ([steps, draws]) => { const S = __SF, q = a => { a.sort((x, y
   return { step: q(st), draw: q(dr), perTier: S.TIER.on ? S.TIER.last : null, actors: S.ents.filter(e => !e.gone && e.kind !== 'corpse').length,
     heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, saveKB: Math.round(kb) }; }"""
 FPS = """() => new Promise(res => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 4000) requestAnimationFrame(f); else res(n / ((performance.now() - t0) / 1000)); }; requestAnimationFrame(f); })"""
-PLACES = {'quay': [92.5, 304.5], 'vespar': None}
+PLACES = {'quay': [92.5, 304.5], 'vespar': None, 'mynoc': None}   # mynoc: Charter Square, the busiest town since v0.55
 rows = []
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox', '--enable-precise-memory-info'])
@@ -40,9 +40,9 @@ with sync_playwright() as p:
         pg.goto(URL + ('' if tiers == 'on' else '?tiers=off')); pg.wait_for_timeout(600)
         pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(600); pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(800)
         cdp = ctx.new_cdp_session(pg); cdp.send('Emulation.setCPUThrottlingRate', {'rate': rate})
-        for place in (['quay'] if quick else ['quay', 'vespar']):
+        for place in (['quay'] if quick else ['quay', 'vespar', 'mynoc']):
           for hour in (12, 0):
-            pg.evaluate("""([pl, h]) => { const S = __SF, P = S.P; if (pl === 'quay') { P.x = 92.5; P.y = 304.5; } else { const G = S.lifeTownGeo('vespar'); P.x = G.center.x; P.y = G.center.y + 4; }
+            pg.evaluate("""([pl, h]) => { const S = __SF, P = S.P; if (pl === 'quay') { P.x = 92.5; P.y = 304.5; } else { const G = S.lifeTownGeo(pl); P.x = G.center.x; P.y = G.center.y + 4; }
               if (!S.canStand(P, P.x, P.y)) for (let r = 1; r < 10; r++) if (S.canStand(P, P.x + r, P.y)) { P.x += r; break; } S.WS.clock.setHour(S.GT, h); }""", [place, hour])
             m = pg.evaluate(MEASURE, [200 if quick else 400, 30 if quick else 60]); fps = pg.evaluate(FPS)
             row = dict(cpu=rate, screen=scr, tiers=tiers, place=place, hour=hour, fps=round(fps, 1), **m); rows.append(row)
