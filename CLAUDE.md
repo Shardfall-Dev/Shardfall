@@ -11,6 +11,7 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - For implementation work, use a feature branch, run the relevant checks, and open a pull request. Leave merging to the owner unless they ask you to merge.
 - Keep game code, assets and documentation in their existing folders. Generated art (for example from Ludo) goes under assets/art/, following the conventions in docs/art/.
 - If you can't reach the repo or a tool you need, say what access is missing.
+- Blender master .blend files are build products: rebuild them with tools/art-pipeline/blender/import_ludo_base.py and keep them in work/ (gitignored). Commit the inputs (GLB, configs, scripts). Only hand-made Blender work that no script can rebuild goes under assets/art/blender/<asset>/<version>/.
 
 ## Builds and versions
 

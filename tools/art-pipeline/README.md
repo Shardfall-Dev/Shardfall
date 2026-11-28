@@ -41,6 +41,13 @@ All Python tools use the standard library only (Pillow for the image ones), so t
 | `ludo_recover.py` | Downloads every file a set of Ludo generation records points to, names them, records sha256 and metadata in `manifest.json`, never overwrites a different file. `--verify` rechecks a manifest. | 0 |
 | `glb_inspect.py` | GLB report: meshes, skeleton, clips, textures, bounds. `--extract DIR` writes the textures; `--require-base` checks a model can be a base body. | 0 |
 | `bone_map.json` | Ludo (SMPL) ↔ Mixamo bone names, finger bones, the bone each rigid slot follows (`sf_bone`). | — |
+| `blender/inspect_glb.py` | Inside Blender: JSON report on a rigged GLB (geometry, materials and textures, skeleton, weights incl. weight bleed, clip root drift and foot contact). | 0 |
+| `blender/make_test_outfit.py` | Adds a TEST proxy outfit (plain shapes, not production art) to a copy of the master .blend: 5 skinned pieces cut from the body with its own weights, 3 rigid pieces on bones. Exercises layered rendering. | 0 |
+| `blender/test_blender_pipeline.py` | The real Blender run end to end: master .blend → body render → `sf_pack.py` → TEST outfit → layered render with depth and the combined truth → ground marker → `layer_check.py`. Writes only to `work/test_pipeline`. | 0 |
+| `configs/hero_male_test_outfit.json` | Render config for the TEST outfit (9 layers, Walk, matte look). | — |
+| `layer_check.py` | Checks layered renders against the combined render: wrong layer on top for fixed z order / per-direction order / per-pixel depth, shading lost between layers, depth sync, ground anchor, masks. Writes `z_by_dir` (a draw order per direction). | 0 |
+| `test_layer_check.py` | Tests `layer_check.py` on synthetic renders. | 0 |
+| `run_tests.py` | Runs every check above, plus the Blender run when Blender is found. | 0 |
 | `blender/import_ludo_base.py` | Ludo GLB → a .blend `sf_render.py` can render: 1.8 m tall, feet on the origin, armature "Armature", one collection per layer, clips renamed to game actions, extra clip GLBs imported. | 0 |
 | `configs/hero_male.json` | The male layer plan: body + 17 slot layers matching `src/equipment.js` slots plus hair and beard, with draw order. Source of the Blender collections. | — |
 | `configs/hero_male_body.json` | Stage 1 test render: body only, Walk, 8 directions. | — |
@@ -68,7 +75,7 @@ Inspect a model and check it can be a base body:
 python3 tools/art-pipeline/glb_inspect.py assets/art/ludo/hero-male/v1.0.0/model/hero_male_rigged.glb --require-base
 ```
 
-Build the Blender scene and render the Stage 1 test (needs Blender 4.2 LTS or newer; on Windows use the full path to `blender.exe`):
+Build the Blender scene and render the Stage 1 test (needs Blender 4.2 LTS or newer; tested on Blender 5.3.0 on Windows 11. On Windows use the full path to `blender.exe`. With no system Python, Blender's own `python.exe` in a venv with Pillow and numpy runs the plain-Python tools):
 
 ```bash
 blender -b -P tools/art-pipeline/blender/import_ludo_base.py -- --glb assets/art/ludo/hero-male/v1.0.0/model/hero_male_rigged.glb --layers tools/art-pipeline/configs/hero_male.json --out work/hero_male.blend
@@ -90,7 +97,33 @@ blender -b work/hero_male.blend -P tools/sprites3d/sf_render.py -- --config work
 python3 tools/sprites3d/sf_pack.py work/render_out/hero_male_body
 ```
 
-`work/` is scratch space: keep it out of commits. The .blend is rebuilt from the committed GLB at any time.
+`work/` is scratch space and `.gitignore` keeps it out of commits.
+
+**The master .blend is not committed.** It is a build product: `import_ludo_base.py` rebuilds it from the committed GLB and `configs/hero_male.json` in about 10 seconds, records the GLB's sha256 and the Blender version inside it (`sf_master`) and in `--master-info`, and a 6 MB binary per rebuild would bloat the history. Commit the inputs (GLB, configs, scripts) instead. Hand-made Blender work that cannot be rebuilt by a script (sculpted or fitted clothing, for example) is different: it goes under `assets/art/blender/<asset>/<version>/` with a README saying how it was made.
+
+Layered renders (equipment on separate layers):
+
+```bash
+blender -b work/hero_male.blend -P tools/art-pipeline/blender/make_test_outfit.py -- --out work/hero_male_test_outfit.blend
+```
+
+```bash
+cp tools/art-pipeline/configs/hero_male_test_outfit.json work/
+```
+
+```bash
+blender -b work/hero_male_test_outfit.blend -P tools/sprites3d/sf_render.py -- --config work/hero_male_test_outfit.json --depth --combined
+```
+
+```bash
+blender -b work/hero_male_test_outfit.blend -P tools/sprites3d/sf_render.py -- --config work/hero_male_test_outfit.json --ground-marker
+```
+
+```bash
+python3 tools/art-pipeline/layer_check.py work/render_out/hero_male_test_outfit --report work/layer_check.json --sheet work/layer_check.png
+```
+
+What the first real run measured (Blender 5.3, Walk, 8 directions × 8 frames, TEST outfit): the world origin lands on (63.99, 106.00) in every direction, the masks are pure, and the wrong layer ends up on top on 4.5 % of pixels with one fixed z order, 2.4 % with one order per direction and 0 % with per-pixel depth. Shadows that pieces cast on each other exist only in the combined render (about 11 % of pixels), so layered sprites need shadowless or very soft lighting (`"light": {"shadows": false}`).
 
 Price a plan before anything is generated:
 
@@ -104,10 +137,16 @@ Pack Ludo directional sheets (monsters, or a quick look at any render):
 python3 tools/art-pipeline/ludo_sheets_pack.py --sheets S=s.webp SW=sw.webp W=w.webp NW=nw.webp N=n.webp --mirror-east --grid 6x6 --frames 36 --cell 160 160 --anchor 80 137 --out out/creature_walk.png
 ```
 
-Test:
+Test everything (the Blender run is included when Blender is found; `--quick` renders 2 directions instead of 8):
 
 ```bash
-python3 tools/art-pipeline/test_art_pipeline.py
+python3 tools/art-pipeline/run_tests.py --blender "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
+```
+
+Without Blender (CI, cloud sessions):
+
+```bash
+python3 tools/art-pipeline/run_tests.py --no-blender
 ```
 
 ## Credit rules
