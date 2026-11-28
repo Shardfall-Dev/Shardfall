@@ -1,4 +1,4 @@
-/* /api/gm/* — Game Master v1 (v0.56).
+/* /api/gm/* — Game Master v1 (v0.44).
    A GM is a signed-in account whose current session has entered the GM password. The server checks it against
    GM_PASSWORD_HASH (salted scrypt, a host secret; see gm/password.ts and docs/server/GAME_MASTER.md). Nothing about the
    password is in the repository, the database or the browser build.

@@ -168,7 +168,7 @@ export class Gateway {
     for (const c of [...this.conns]) if (c.characterId === characterId) this.endConn(c, 'character_deleted');
     const e = this.presence.get(characterId); if (e && !e.conn) this.removeEntry(e);
   }
-  /* Game Master (v0.56, gm/routes.ts) */
+  /* Game Master (v0.44, gm/routes.ts) */
   gmPlayers() { return [...this.presence.values()].map(e => ({ characterId: e.characterId, name: e.info.name, title: e.info.title, town: e.info.town, realmId: e.realmId, connected: !!e.conn })); }
   gmNotice(text: string) { let n = 0; for (const e of this.presence.values()) if (e.conn) { this.send(e.conn, 'notice', { from: 'gm', text }); n++; } return n; }
   gmKick(characterId: string) {

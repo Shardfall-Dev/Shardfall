@@ -1,4 +1,4 @@
-/* ---------- Game Master (v0.56): GM sign-in on the title screen and the in-game GM menu ----------
+/* ---------- Game Master (v0.44): GM sign-in on the title screen and the in-game GM menu ----------
    Offline (this browser build): the title screen's "Game Master" button asks for the GM password. The page holds only a
    salted PBKDF2-SHA256 hash of it (GM_OFFLINE_HASH below), never the password. Honest limit: this build is a public web page
    and an offline single-player game, so the check is a convenience lock, not security. Anyone can read the page, try to guess

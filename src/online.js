@@ -175,7 +175,7 @@ function onRosterHtml() {
   return `${onAlpha()}${realmSel}<div class="oncards">${cards}${empty}</div>${gone}`;
 }
 const ON_PURGE = 7;
-/* ---- Game Master (v0.56): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
+/* ---- Game Master (v0.44): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
 async function onLoadGm() {
   ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
   try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;

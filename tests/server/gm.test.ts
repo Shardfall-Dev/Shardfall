@@ -1,4 +1,4 @@
-/* Game Master v1 (v0.56): elevation with the hashed GM password, the allow-list, rate limit, audit, and the GM tools
+/* Game Master v1 (v0.44): elevation with the hashed GM password, the allow-list, rate limit, audit, and the GM tools
    (who is online, a notice to everyone, removing a character). The password used here is a test value. */
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';

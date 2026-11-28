@@ -1,8 +1,8 @@
-# Game Master v0.56 in the built game (Playwright + Chrome): the title-screen GM sign-in (wrong password refused, a test hash
+# Game Master v0.44 in the built game (Playwright + Chrome): the title-screen GM sign-in (wrong password refused, a test hash
 # accepted, the real hash is never the password), the GM menu on desktop and phone (Spawn grouped by category with sub-groups
 # and search, mobs / NPCs / weapons / armor sets with materials / stackables, Skills with set-all, Stats within the cap,
 # god mode, unseen, heal, gold, teleport), saves that still load, and no page errors.
-# usage: python3 tests/gm-smoke/run.py Shardfall_v0.56.html [chrome] [--shots DIR]
+# usage: python3 tests/gm-smoke/run.py Shardfall_v0.44.html [chrome] [--shots DIR]
 import base64, hashlib, json, os, sys
 from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]

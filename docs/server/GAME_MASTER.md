@@ -1,4 +1,4 @@
-# Game Master (v0.56)
+# Game Master (v0.44)
 
 A Game Master (GM) is a player with extra tools. There are two places to be one.
 

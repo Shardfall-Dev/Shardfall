@@ -1,4 +1,4 @@
-/* Game Master password hashing (v0.56): scrypt server hash, config parsing, and the offline PBKDF2 line the browser checks. */
+/* Game Master password hashing (v0.44): scrypt server hash, config parsing, and the offline PBKDF2 line the browser checks. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto = require('node:crypto');

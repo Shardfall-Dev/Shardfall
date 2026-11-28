@@ -1,4 +1,4 @@
-/* Make a Game Master password hash (v0.56). The password is read from the terminal without echo (or from stdin when piped)
+/* Make a Game Master password hash (v0.44). The password is read from the terminal without echo (or from stdin when piped)
    and is never written anywhere; only the hash is printed.
      npm run gm:hash                 → scrypt line for the server's GM_PASSWORD_HASH secret (docs/server/GAME_MASTER.md)
      npm run gm:hash -- --offline    → PBKDF2 line for GM_OFFLINE_HASH in src/gm.js (the browser build; public, see the note there)

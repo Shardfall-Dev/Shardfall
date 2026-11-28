@@ -10,7 +10,7 @@
 # src/equipment-art.js is generated: python3 tools/embed_equipment_art.py > src/equipment-art.js
 # Painted Human Candidates v0.1 (experimental, ?dev&painted=strict): src/painted-art.js is generated (python3 tools/painted_candidates.py --embed); src/painted.js (SF.PAINTED) is pure; src/painted-render.js draws it before the layered renderer.
 # Online play (Server Foundation v1): shared/protocol.js (SF_PROTOCOL, the realtime protocol shared with server/) and src/online.js (accounts, roster, alpha lobby) come right before the creator UI, which hooks them into the title screen.
-# Game Master (v0.56): src/gm.js (GM sign-in on the title screen, the in-game GM menu; offline lock is a hash, not security) comes after the renderers, before online play.
+# Game Master (v0.44): src/gm.js (GM sign-in on the title screen, the in-game GM menu; offline lock is a hash, not security) comes after the renderers, before online play.
 # Equipment appearance: src/gear.js (SF.GEAR, after creation) and src/human-rig.js (HUMAN_RIG) are pure; src/gear-render.js draws them (after the equipment UI).
 set -e
 V="${1:?usage: ./build.sh <version> [--offline]}"

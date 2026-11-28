@@ -1,5 +1,5 @@
 {
- "name": "Stage 2 proposal (NOT authorised; for the owner to approve or cut)",
+ "name": "Stage 2 proposal (approved by the owner 2026-11-28 at 73 credits and run; results and changes in docs/art/ART_PRODUCTION_STAGE2.md)",
  "notes": "Final layered human frames are rendered locally in Blender (tools/sprites3d), which costs no credits. Ludo is used for what Blender cannot make: animation clips for our own rig, the female base, rigid 3D items and complete monster sprites.",
  "items": [
   {"group": "A male clips (first-release set)", "op": "animate3DModelPreset", "count": 8, "what": "idle_loop_quaternius, walk_forward, run_forward, idle_combat (ready), 1h_slash_diagonal, cast_projectile, hit_front_heavy, death_backward -> GLB clips for Blender"},

@@ -1,4 +1,4 @@
-/* Game Master password hashing (v0.56).
+/* Game Master password hashing (v0.44).
    The GM password is never stored or committed in clear. The server keeps only a salted, memory-hard scrypt hash, supplied by
    the GM_PASSWORD_HASH environment variable (a host secret, never the repository). scrypt is built into node:crypto, so no
    native add-on is needed; its parameters follow the OWASP Password Storage Cheat Sheet (N = 2^17, r = 8, p = 1).

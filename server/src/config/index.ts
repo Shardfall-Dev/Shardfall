@@ -22,7 +22,7 @@ export interface Config {
   trustProxy: boolean | string;
   logLevel: string;
   rateLimit: { globalPerMin: number; authPerMin: number };
-  gm: { hash: GmHash | null; accounts: Set<string> | null; sessionMs: number; loginPerWindow: number };   // Game Master (v0.56): off unless GM_PASSWORD_HASH is set
+  gm: { hash: GmHash | null; accounts: Set<string> | null; sessionMs: number; loginPerWindow: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
 }
 
 export function findRepoRoot(from = __dirname): string {

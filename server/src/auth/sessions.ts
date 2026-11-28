@@ -112,7 +112,7 @@ export class Sessions {
   async markAuthenticated(sessionId: string) { await this.db.query('update game.sessions set authenticated_at = now() where id = $1', [sessionId]); }
   recentlyAuthenticated(s: SessionRow) { return Date.now() - new Date(s.authenticated_at).getTime() <= this.cfg.reauthWindowMs; }
 
-  /* Game Master (v0.56): elevate / drop this session's GM rights (the password check happens in gm/routes.ts) */
+  /* Game Master (v0.44): elevate / drop this session's GM rights (the password check happens in gm/routes.ts) */
   async setGm(sessionId: string, on: boolean) { await this.db.query('update game.sessions set gm_at = ' + (on ? 'now()' : 'null') + ' where id = $1 and revoked_at is null', [sessionId]); }
   isGm(s: SessionRow) { return !!s.gm_at && !!this.cfg.gm.hash && s.kind === 'full' && Date.now() - new Date(s.gm_at).getTime() <= this.cfg.gm.sessionMs
     && (!this.cfg.gm.accounts || this.cfg.gm.accounts.has(s.account_id)); }
