@@ -72,7 +72,7 @@
     59
    ],
    "loop": false,
-   "about": "1h_slash_diagonal, 0.29 s to 2.46 s at 24 fps, every 0.103 s: windup peaks ~1.0 s, the blade lands ~1.22 s (frame 9)"
+   "about": "1h_slash_diagonal, 0.29 s to 2.46 s at 24 fps, every 0.103 s: windup peaks ~1.0 s, the blade lands ~1.22-1.32 s; frame 10 (1.32 s) is the contact column: frame 9 is the full forward reach and leaves the cell in W/E (attack_bboxes.json)"
   },
   {
    "name": "Hit",
@@ -89,7 +89,8 @@
     36
    ],
    "loop": false,
-   "about": "death01_quaternius imported with #pin_root; settled on the ground by 1.33 s (frame 32), the last frame is the corpse"
+   "about": "death01_quaternius imported with #pin_root; settled on the ground by 1.33 s (frame 32), the last frame is the corpse; drift_back_m 0.6 lifts the corpse ~12 px in the cell so its near end clears the bottom",
+   "drift_back_m": 0.6
   }
  ],
  "bestiary": {
@@ -107,7 +108,7 @@
    "walk": {
     "action": "Walk",
     "pick": "all",
-    "strideTiles": 1.067,
+    "strideTiles": 1.071,
     "loop": true
    },
    "attack": {
@@ -118,7 +119,7 @@
      5,
      7,
      8,
-     9,
+     10,
      11,
      15
     ],
