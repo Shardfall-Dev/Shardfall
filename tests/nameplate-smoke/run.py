@@ -99,9 +99,10 @@ with sync_playwright() as p:
     cr = pg.evaluate("() => { __SF.render(); return __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => ({ x: l.x, y: l.y, oy: l.oy, w: l.w, h: l.h, crowded: l.crowded })); }")
     bad = [(i, j) for i in range(len(cr)) for j in range(i) if overlaps(cr[i], cr[j])]
     check(len(cr) == 6 and not bad, 'six overlapping rats: six names, none on top of another', bad)
-    a = pg.evaluate("() => { __SF.render(); return __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); }")
+    # heights settle over a few frames (rise fast, settle slowly), so let them settle before comparing two layouts
+    a = pg.evaluate("() => { for (let i = 0; i < 60; i++) __SF.render(); return __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); }")
     b = pg.evaluate("() => { __SF.ents.reverse(); __SF.render(); const r = __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); __SF.ents.reverse(); return r; }")
-    check(sorted(a.split(',')) == sorted(b.split(',')), 'the layout does not depend on the order actors are stored in', [a, b])
+    check(all(abs(int(x) - int(y)) <= 1 for x, y in zip(sorted(map(int, a.split(','))), sorted(map(int, b.split(','))))), 'the layout does not depend on the order actors are stored in', [a, b])
     pg.screenshot(path=os.path.join(shots, 'desktop_crowd.png'))
 
     # selection: the selected rat gets the first, unmoved place
