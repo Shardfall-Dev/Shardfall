@@ -9,3 +9,5 @@ lizardman
 troll
 ettin
 lich
+deer
+boar
