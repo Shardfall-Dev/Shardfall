@@ -18,7 +18,7 @@ def check(ok, msg, got=None):
 
 LABELS = """() => { const S = __SF; S.render(); return S.NPM.pool.map(l => ({ t: l.text, c: l.color, k: l.e.kind, ty: l.e.type || l.e.role || '', id: String(l.e.actorId || l.e.aid || l.e.name), nh: Math.round(l.e._nh || 0),
   x: l.x, y: l.y, oy: l.oy, w: l.w, h: l.h, crowded: l.crowded })); }"""
-STEP = "n => { for (let i = 0; i < n; i++) __SF.update(.05); __SF.render(); }"
+STEP = "n => { const S = __SF; for (let i = 0; i < n; i++) { if (!S.P.ghost) S.P.hp = S.SF.maxHp(S.P); S.update(.05); } S.render(); }"   # you stay alive while creatures swing
 # clear wild ground: nobody within 25 tiles, not protected, so creatures behave like creatures
 CLEAR = """() => { const S = __SF, P = S.P; for (let r = 20; r < 400; r += 4) for (let a = 0; a < 24; a++) { const x = P.x + Math.cos(a / 12 * Math.PI) * r, y = P.y + Math.sin(a / 12 * Math.PI) * r;
     if (!S.canStand(P, x, y) || S.protAt(x, y) || [[2,0],[-2,0],[0,2],[3,1],[1,-3],[-3,1]].some(([dx, dy]) => !S.canStand({ kind: 'mon', type: 'troll' }, x + dx, y + dy))) continue;
