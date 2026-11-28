@@ -52,7 +52,8 @@ function lifeOutside(b) {   // a point just outside a building's door
 function lifeTownGeo(id) {
   if (LIFE.towns[id]) return LIFE.towns[id];
   const blds = KBUILD.filter(b => lifeZone(b.cx, b.cy) === id), sh = SHRINES.find(s => s.id === id), t = ANN.towns.find(t => t.id === id);
-  const center = sh ? { x: sh.x + .5, y: sh.y + 2 } : { x: t.x, y: t.y };
+  const z = !sh && !t && ANN.zones.find(z => z.id === id);
+  const center = sh ? { x: sh.x + .5, y: sh.y + 2 } : t ? { x: t.x, y: t.y } : z ? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 } : { x: P.x, y: P.y };   // unknown id: never throw
   const homes = blds.filter(b => b.role === 'house' || b.role === 'cottage');
   const hallB = blds.find(b => /_hall$|_inn$/.test(b.role));
   const G = { id, blds, homes, center, hall: hallB ? { x: hallB.cx, y: hallB.cy, b: hallB, r: Math.max(1.2, Math.min(hallB.w, hallB.h) / 2 - .9) } : { x: center.x, y: center.y + 3, r: 3 },
