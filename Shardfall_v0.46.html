@@ -7914,6 +7914,7 @@ function ambTick() {
   const Rd = AMB.raid; if (!Rd) return;
   const before = Rd.members.length; Rd.members = Rd.members.filter(m => { if (ambLive(m) && m.raid === Rd && m.kind === 'mon') return true; if (m.dead || m.gone) AMB.stats.lost++; else if (m.raid === Rd) m.raid = null; return false; });   // a raider tamed or turned leaves the party
   if (!Rd.members.length) return ambEnd(Rd, before ? 'all fallen' : 'all home');
+  if (Rd.phase !== 'wait') for (const m of Rd.members) if (m.hidden) m.hidden = false;   // only lying in wait hides: a raider that walked back to its post after a fight (the post is its home for the raid) would otherwise hide there and never plunder
   const t = LIFE.trader, alive = Rd.members.length, fit = Rd.members.filter(m => m.hp >= m.max * AMB.cfg.hurt).length, sp = Rd.spot;
   const tUp = !!t && !t.npcDead && !t.gone, tDist = tUp ? Math.hypot(t.x - sp.x, t.y - sp.y) : Infinity;
   if (Rd.phase === 'home') { for (const m of Rd.members.slice()) if (Math.hypot(m.raidHome.x - m.x, m.raidHome.y - m.y) < 4 && (m.state === 'idle' || m.state === 'return')) ambDone(m); if (!Rd.members.length) ambEnd(Rd, 'all home'); return; }
