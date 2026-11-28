@@ -1180,7 +1180,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
     for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
-  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash' && mat !== 'granite') roof.push([K.chimney, x + .45, y + .8]);
+  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }

@@ -4343,6 +4343,9 @@ const kitMat = mat => KIT_MAT[mat] && (KIT_MAT[mat].wall === 'saltstone' || KIT_
 /* Ground regions: inside a rectangle (global tiles) tile types draw with kit materials instead of the Saltmarsh ground.
    map: { tileType: material } with material one of the kit's ground_<m>_1..3 sets; roads lists the road materials that get verges. */
 const KIT_REGIONS = [];
+/* towns dressed in the mining kit: their plan's stone/timber become granite/whitewash once the kit art is loaded */
+const KIT_TOWN_MAT = { mynoc: { stone: 'granite', timber: 'whitewash' } };
+function kitTownMat(town, mat) { const m = (KIT_TOWN_MAT[town] || {})[mat]; return m && ENV_SPR['wall_' + m + '_x'] ? m : mat; }
 function kitRegion(x0, y0, x1, y1, map, roads) { const r = { x0, y0, x1, y1, map, roads: roads || {} }; KIT_REGIONS.push(r); return r; }
 function kitRegionAt(x, y) { for (let i = KIT_REGIONS.length - 1; i >= 0; i--) { const r = KIT_REGIONS[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; } return null; }
 const kitMatAt = (r, x, y) => r.map[tAt(x, y)] || null;
@@ -5091,7 +5094,7 @@ function annMynoc(H) {
   for (const [x, y] of [[566, 273], [571, 270], [577, 273], [583, 270], [586, 275], [569, 276], [562, 270], [580, 266], [507, 262], [499, 268], [498, 279], [500, 292], [538, 263], [546, 262], [556, 264], [610, 300], [604, 313]]) if (Gt(x, y) === T.G) S(x, y, T.TR);
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
-    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, b.mat, b.role, { open: b.open });
+    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat), b.role, { open: b.open });
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
@@ -9636,7 +9639,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
     for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
-  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash' && mat !== 'granite') roof.push([K.chimney, x + .45, y + .8]);
+  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }

@@ -12,6 +12,9 @@ const kitMat = mat => KIT_MAT[mat] && (KIT_MAT[mat].wall === 'saltstone' || KIT_
 /* Ground regions: inside a rectangle (global tiles) tile types draw with kit materials instead of the Saltmarsh ground.
    map: { tileType: material } with material one of the kit's ground_<m>_1..3 sets; roads lists the road materials that get verges. */
 const KIT_REGIONS = [];
+/* towns dressed in the mining kit: their plan's stone/timber become granite/whitewash once the kit art is loaded */
+const KIT_TOWN_MAT = { mynoc: { stone: 'granite', timber: 'whitewash' } };
+function kitTownMat(town, mat) { const m = (KIT_TOWN_MAT[town] || {})[mat]; return m && ENV_SPR['wall_' + m + '_x'] ? m : mat; }
 function kitRegion(x0, y0, x1, y1, map, roads) { const r = { x0, y0, x1, y1, map, roads: roads || {} }; KIT_REGIONS.push(r); return r; }
 function kitRegionAt(x, y) { for (let i = KIT_REGIONS.length - 1; i >= 0; i--) { const r = KIT_REGIONS[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; } return null; }
 const kitMatAt = (r, x, y) => r.map[tAt(x, y)] || null;
