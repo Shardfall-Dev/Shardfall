@@ -80,7 +80,60 @@
      "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
     }
    ]
+  },
+  "d892c3f4-f38e-4c6b-87a8-09a888780042": {
+   "id": "d892c3f4-f38e-4c6b-87a8-09a888780042",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "hit_chest_quaternius",
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/hit_hit_chest_quaternius_video.mp4",
+     "sha256": "5d54ed16ad75e941f581a036a896d9afa5e1fd164828412f22ca2b7a2188c04e",
+     "bytes": 38462,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-6068d5505f09ab3dfadf992a0917ed61.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/hit_hit_chest_quaternius.glb",
+     "sha256": "8d017407cf4334671f5e8a20aef27dac19638b0db5167cb804c7a143a62c70f4",
+     "bytes": 29764,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ce52e4d20b5a0a17177e6912f6ff4465.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "f79a7497-b87c-4224-8484-bfcbac887033": {
+   "id": "f79a7497-b87c-4224-8484-bfcbac887033",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "death01_quaternius",
+   "in_place": false,
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/death_death01_quaternius_video.mp4",
+     "sha256": "fef723cb04ee15b36695d89bfd04546a158380f319257e6a29b8356564622b20",
+     "bytes": 126921,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-c69d4be603c942aa6a17e48e3a47c518.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/death_death01_quaternius.glb",
+     "sha256": "7fddaf270af12791542f513de1bf81de8b5e8bd49ecf4a913eb38778223940d1",
+     "bytes": 85656,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/4ef0516b7342c990895d22276af3d2c4.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
   }
  },
- "recovered_at": "2026-11-28T18:56:20Z"
+ "recovered_at": "2026-11-28T19:21:43Z"
 }

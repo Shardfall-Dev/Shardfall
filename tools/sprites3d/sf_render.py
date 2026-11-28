@@ -298,10 +298,15 @@ def render_to(sc, path):
 def main():
     o = args(); c = load_config(o['config']); sc = setup_scene(c); arm = armature(c)
     attach_rigid(arm); apply_look(c)
-    # the glTF importer leaves the armature in QUATERNION mode, where rotation_euler is ignored and every direction would
-    # render facing S (found on the first real run, Blender 5.3). Turn in XYZ Euler while rendering; restore at the end.
-    mode0 = arm.rotation_mode; arm.rotation_mode = 'XYZ'
-    rot0, act0 = arm.rotation_euler.copy(), (arm.animation_data.action if arm.animation_data else None)
+    # (Turning the armature's own rotation_euler also failed once: the glTF importer leaves it in QUATERNION mode, where
+    # rotation_euler is ignored and every direction rendered facing S. The turntable avoids both problems.)
+    # Turn the character about the WORLD origin (the feet anchor), not about the armature's own origin: a Ludo orc's
+    # armature origin sits ~0.4 m from its feet, so turning the armature itself swung the body round in a circle (orc run,
+    # 2026-11-28: the N and NE rows stood 20 px below the pivot). The armature is parented to a turntable empty at the
+    # origin for the render and put back afterwards; its own rotation is never touched.
+    act0 = arm.animation_data.action if arm.animation_data else None
+    table = bpy.data.objects.new('SF_Turntable', None); sc.collection.objects.link(table)
+    par0, mw0 = arm.parent, arm.matrix_world.copy(); arm.parent = table; arm.matrix_world = mw0; bpy.context.view_layer.update()
     layers = [L for L in c['layers'] if not o['only'] or L['id'] in o['only']]
     if o['combined']: layers.append({'id': '_combined', 'holdout': [], 'masks': False})
     if o['marker']:
@@ -321,9 +326,13 @@ def main():
                     times = frame_times(act, A)
                 if o['preview']: times = times[:1]
                 for d in dirs:
-                    arm.rotation_euler = rot0.copy(); arm.rotation_euler.z = rot0.z + math.radians(DIR_DEG[d] + c['facing_offset_deg'])
+                    table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg']))
                     for fi, t in enumerate(times):
                         sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
+                        # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
+                        # half way: a 3 m corpse lying towards the camera had only the 23 px below the pivot (orc run 6)
+                        u = min(1.0, fi / max(1, (len(times) - 1) * 0.5)); u = u * u * (3 - 2 * u)
+                        table.location = (0.0, A.get('drift_back_m', 0.0) * u, 0.0)
                         base = os.path.join(c['out'], L['id'], A['name'], d, '%02d' % fi)
                         if warm:   # EEVEE's first render after a layer switch can use half-built shaders: the first mask came
                             warm = False   # out with R/G blends on material seams (Blender 5.3). Render once and throw it away.
@@ -341,7 +350,8 @@ def main():
                             finally: restore(saved)
                 print('sf_render: %s / %s done' % (L['id'], A['name']), flush=True)
     finally:
-        arm.rotation_euler = rot0; arm.rotation_mode = mode0; arm.data.pose_position = 'POSE'
+        table.rotation_euler = (0.0, 0.0, 0.0); table.location = (0.0, 0.0, 0.0); bpy.context.view_layer.update()
+        arm.parent = par0; arm.matrix_world = mw0; bpy.data.objects.remove(table, do_unlink=True); arm.data.pose_position = 'POSE'
         if o['marker']: bpy.data.collections.remove(gcol)
         if arm.animation_data: arm.animation_data.action = act0
     json.dump({'pipeline': '1.0.0', 'config': c, 'frames': total}, open(os.path.join(c['out'], 'render_ground.json' if o['marker'] else 'render.json'), 'w'), indent=1)
