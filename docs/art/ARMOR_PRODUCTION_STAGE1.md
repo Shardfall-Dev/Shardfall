@@ -199,3 +199,38 @@ Known, not armour problems:
 - **Female fit.** It runs, but it is a straight cut of her mesh: no narrower shoulders and no shaped breastplate yet. Her hair bun is still part of the body mesh (bible §3.5).
 
 Size: 31 MB of PNG for the published results. Mass production should keep only the per-piece sheets and move to WebP (limit 9).
+
+## Stage 1c: weapon clips
+
+The stage 2 Ludo clips are generic motion capture. The hands are open, Ready is a boxing guard and Walk swings the arms, so a
+held weapon (the war mace first) flops around. Classic-style weapon play needs its own clips.
+
+- **How a clip is made.** Ludo createAnimation (0.5 credits, with `right_hand: grip`), then animate3DModelPreset onto the
+  male base (0.5 credits), then `import_ludo_base.py --anim-glb`.
+- **One clip serves everyone.** All bodies share one rig, so each clip works for every armour set and every human NPC.
+- **Blender does the free part.** It aims the weapon (the `aim` field in `ludo_items`), corrects the grip and pins the feet.
+
+| Mode | Clips |
+|---|---|
+| Peace | idle with the weapon held low, walk, run |
+| War mode | stance idle, stance walk, stance run |
+| Attacks | 1-hand overhead bash, 1-hand slash, 1-hand thrust, 2-hand overhead, polearm thrust, bow shot, crossbow shot |
+| Defence | block |
+| Paperdoll | paperdoll pose (a still) |
+
+That makes 14 moving clips. With 2 versions of each to pick from, it comes to about 21 credits. It needs the owner's OK
+before any spending. Hit, Death and Cast1h stay as they are.
+
+## Stage 1d: dressed figures
+
+The owner's verdict on the stage 1 look, 2026-11-28, was "thats look crap". Garments cut from the bare body and pushed out
+have no folds, seams or painted detail.
+
+The new route is `blender/fit_ludo_outfit.py`:
+
+1. Ludo redraws the male base wearing a whole set (create3DModelImage with the base concept as the image).
+2. create3DModel turns that drawing into a rigged prop model.
+3. The script moves the result onto the master skeleton, drops the faces that are still bare skin, and cuts the rest into
+   slots (chest, arms, hands, legs, feet, hair) by their dominant joint, keeping Ludo's texture.
+
+Each set costs about 5.5 credits. The owner approved up to 50 credits for the look fix.
