@@ -140,7 +140,15 @@
    },
    "death": {
     "action": "Death",
-    "pick": "all",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     5,
+     6,
+     7
+    ],
     "durationMs": 110,
     "loop": false
    }
@@ -164,7 +172,7 @@
   ],
   "weapon_drop_px": 8
  },
- "scale_note": "1.5 m (60 px) at 40 px per metre. Check the attack and death rows for cell-edge problems in bestiary_pack output.",
+ "scale_note": "1.5 m (60 px) at 40 px per metre. Check the attack and death rows for cell-edge problems in bestiary_pack output. Death frame 4 (mid-fall) is left out of the sheet: it touched the W/E cell edge for ratman, the skeleton and the orc.",
  "pipeline": {
   "glb": "assets/art/ludo/ratman/v1.0.0/model/ratman_rigged.glb",
   "height_m": 1.5,

@@ -149,7 +149,8 @@
    "name": "Death",
    "action": "Death",
    "frames": 8,
-   "loop": false
+   "loop": false,
+   "drift_back_m": 0.8
   }
  ],
  "bestiary": {
@@ -220,7 +221,7 @@
     "primary": "#c9b99a"
    }
   ],
-  "weapon_drop_px": 0,
+  "weapon_drop_px": 8,
   "replaces": "1.1.0"
  },
  "scale_note": "1.7 m tall (68 px).",
