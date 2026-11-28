@@ -164,6 +164,7 @@
     "id": "moss",
     "primary": "#4f6b3a"
    }
-  ]
+  ],
+  "weapon_drop_px": 10
  }
 }
