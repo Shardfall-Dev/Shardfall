@@ -1,0 +1,232 @@
+{
+ "source": "Ludo listGenerations (type 3d and spritesheet, source all), read 2026-11-28; image, video and API-job history were empty",
+ "items": [
+  {
+   "id": "b030ae44-e7cc-4e2b-a80f-47bf46ee2fe1",
+   "model_url": "https://storage.googleapis.com/ludo-assets/2debb4c0c240cb4793994465a528f53d.glb",
+   "snapshots": [
+    "https://storage.googleapis.com/ludo-assets/6b0a8738de0d693d184d7e17-00e088abc77c9b7dcba2b56629a75475.png",
+    "https://storage.googleapis.com/ludo-assets/6b0a8738de0d693d184d7e17-c4ba481307a0815bc62893d33bea17a1.png",
+    "https://storage.googleapis.com/ludo-assets/6b0a8738de0d693d184d7e17-80254be182870c98a54da0a8eca24e88.png",
+    "https://storage.googleapis.com/ludo-assets/6b0a8738de0d693d184d7e17-75aae058cc352ac3dc5d898caa6a49aa.png"
+   ],
+   "model": "hero",
+   "source_image_url": "https://storage.googleapis.com/ludo-assets/1002cab5e3e01d3eebcd5d469360c9fd.webp",
+   "request_id": null,
+   "created_at": 1795852493,
+   "type": "3d"
+  },
+  {
+   "id": "30242095-8401-45a6-bfa5-8fc0936fc129",
+   "prompt": "Photorealistic 3D render of a full-body game-ready character model, centered in the frame against a plain solid neutral grey background, shot front-on at eye level with deep focus keeping the entire figure equally sharp from front to back. The subject is a single adult medieval European male human base body for a classic isometric MMORPG, shown in full view from the top of the head to the soles of the feet with clear space above the head and below the feet. He stands in a neutral symmetrical A-pose for humanoid skeletal rigging, legs straight and slightly apart, both arms straight and hanging down 45 degrees out from the body, hands well out at the sides with clearly separated fingers, never against the body or raised, and he holds nothing. He has realistic human anatomy with a medium athletic build and natural adult proportions, neutral light skin, and a bald head with no hair, a clean-shaven face with a closed mouth, plain ears, and simple facial features in a neutral expression. His torso is bare, with a defined chest, abdomen, and navel, and his arms show shoulders, upper arms, elbows, forearms, wrists, and open hands. He wears only short, plain, undyed medieval linen braies in an off-white beige color, with a simple gathered waistband and loose legs ending just below the knee, leaving the lower legs fully bare. His legs show knees, calves, ankles, and bare feet with clearly separated toes, standing flat and unshod with no footwear, belt, jewellery, armour, weapons, or other accessories. Soft diffuse studio lighting illuminates the model evenly from all sides, with no harsh shadows and no shadow cast on the ground, presenting clean surface detail and readable form across the head, torso, limbs, hands, and feet.",
+   "source_image_url": "https://storage.googleapis.com/ludo-assets/2a5ae942d43e141f01c705c457ba7876.webp",
+   "request_id": null,
+   "created_at": 1795852286,
+   "type": "3d"
+  },
+  {
+   "id": "df072133-4c3c-4fbf-bd1e-4bbe49cd49d0",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/77026dfbddf935d4f7085f51a5fe9bbf.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/4f2279dac1ce24a264a954f902983c0d.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852976,
+   "type": "spritesheet"
+  },
+  {
+   "id": "37b4ae37-270c-4b6f-8453-a7acaa77f458",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/2883af3d57987cd872b9367e47912950.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/c98565bb026caa3ba9ee1cb47b839e85.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852976,
+   "type": "spritesheet"
+  },
+  {
+   "id": "bb938f7e-ed7a-482f-bc51-858453154589",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/a1d65ed3f03d7080b12ff0bc94dc4019.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/4b5925b587fb145089962156884fc955.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852975,
+   "type": "spritesheet"
+  },
+  {
+   "id": "8aecce75-1da5-4481-a370-4122e6ffd697",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/d15038b7c47526c2dc212ed461137bd7.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/3a00be39a709e057a5213e6fec4f288d.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852975,
+   "type": "spritesheet"
+  },
+  {
+   "id": "18c0ff8e-d402-458d-9730-02063e6e5345",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/5eac6780c5fe4bd0b81a9a5d7a90d8a7.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/0a20e448d8e56b5623549b98af08cd8c.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852975,
+   "type": "spritesheet"
+  },
+  {
+   "id": "d161007d-459d-4335-9f44-7a933d0d499d",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/28c08fd407f0d9f573c2f33e62c2a5fa.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/e41be6b8040e92a42eb1ad133433947a.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852974,
+   "type": "spritesheet"
+  },
+  {
+   "id": "9f2a13df-2823-4ad5-99d0-251d92ea13c4",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/e7db6b016f4a1eaf937c516924063c7c.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/72fb4eecc089028c8f2f5515add6669a.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852974,
+   "type": "spritesheet"
+  },
+  {
+   "id": "caff7ac5-2697-43dc-82b0-1ec6b6d87c74",
+   "spritesheet_url": "https://storage.googleapis.com/ludo-assets/c7425fc268618d702e28cafb74721872.webp",
+   "video_url": "https://storage.googleapis.com/ludo-assets/b6e56b08725d862b8cfea787f43f0acf.mp4",
+   "num_frames": 9,
+   "num_cols": 3,
+   "num_rows": 3,
+   "duration": 1.3333333730697632,
+   "out_of_frame": false,
+   "frame_width": 84,
+   "frame_height": 134,
+   "out_of_frame_edges": [],
+   "request_id": null,
+   "created_at": 1795852973,
+   "type": "spritesheet"
+  }
+ ],
+ "labels": {
+  "b030ae44-e7cc-4e2b-a80f-47bf46ee2fe1": {
+   "group": "model",
+   "name": "hero_male_rigged",
+   "role": "THE male base model (Hero 3D, rigged, embedded walk). Do not regenerate."
+  },
+  "30242095-8401-45a6-bfa5-8fc0936fc129": {
+   "group": "concept",
+   "name": "hero_male_concept",
+   "role": "Text-to-image starting image of the male base body (the prompt above); the 3D model was made from a redraw of it."
+  },
+  "df072133-4c3c-4fbf-bd1e-4bbe49cd49d0": {
+   "group": "walk",
+   "name": "walk_E",
+   "direction": "E",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "37b4ae37-270c-4b6f-8453-a7acaa77f458": {
+   "group": "walk",
+   "name": "walk_SW",
+   "direction": "SW",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "bb938f7e-ed7a-482f-bc51-858453154589": {
+   "group": "walk",
+   "name": "walk_NE",
+   "direction": "NE",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "8aecce75-1da5-4481-a370-4122e6ffd697": {
+   "group": "walk",
+   "name": "walk_N",
+   "direction": "N",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "18c0ff8e-d402-458d-9730-02063e6e5345": {
+   "group": "walk",
+   "name": "walk_NW",
+   "direction": "NW",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "d161007d-459d-4335-9f44-7a933d0d499d": {
+   "group": "walk",
+   "name": "walk_SE",
+   "direction": "SE",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "9f2a13df-2823-4ad5-99d0-251d92ea13c4": {
+   "group": "walk",
+   "name": "walk_W",
+   "direction": "W",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  },
+  "caff7ac5-2697-43dc-82b0-1ec6b6d87c74": {
+   "group": "walk",
+   "name": "walk_S",
+   "direction": "S",
+   "direction_source": "visual read of the silhouette (Ludo does not return the direction); confirm in the web studio",
+   "animation": "walk_loop_quaternius (embedded in the model)",
+   "style": "render_3d (assumed: plain shaded 3D look)"
+  }
+ }
+}

@@ -4,7 +4,7 @@ The roadmap is `docs/WORLD_SIMULATION_MASTER.md` (the full specification, unchan
 
 **Status words:** **Tested** — implemented and covered by an automated test that passes. **Implemented** — in the build, checked by hand only. **Partial** — some of the item is in; the rest is listed. **Planned** — not started. **Blocked** — waiting on something named.
 
-**Current build:** v0.53 (`Shardfall_v0.53.html`), branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66, merchant ambushes), on main at v0.43. Phase 7, step 2: camp patrols on the roads, hunting grounds, distant fights settled. (v0.47–v0.52 belong to the server work in #57–#72; v0.54 is claimed by the orc art pilot.)
+**Current build:** v0.53 (`Shardfall_v0.53.html`), branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66, merchant ambushes), with main at v0.43.1 merged in. Phase 7, step 2: camp patrols on the roads, hunting grounds, distant fights settled. (v0.47–v0.52 belong to the server work in #57–#72; v0.54 is claimed by the orc art pilot.)
 
 ---
 
@@ -464,13 +464,14 @@ Branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66). The spec's camps 
   - **Greywolf Den** (dire wolves, packs): hunting trips go to a hunting ground (`SIM.huntGrounds`): the den's prey spawners (deer, hares, boar) 60–160 m away, best stocked and nearest first, at most three, never two within 25 m; `SIM.pickGround` picks one weighted by the prey alive there. Only at its ground (`patMayHunt`) may a pack on a trip hunt; then the chase is theirs, and they go home afterwards.
   - Any other camp keeps its phase 3 sortie. A camp with no road near its trail (`noRoute`) keeps the old short patrol.
 - **Meeting something on the road.** A patrol that sees an enemy (you, an adventurer, wildlife of a hostile faction) breaks off the trip and fights with its own decisions. The survivors go back to the camp (`state 'return'`). The trip counts as `fought` (or `fallen` if the leader died).
+- **Their own dice.** Route directions, hunting-ground picks and settled fights draw from a seeded stream of their own (`SIM.stream(seed, 'patrols')`), so they shift no other system's random numbers.
 - **Distant fights** (`patEncTick`, `patGather`, `patSettle`, `SIM.resolveEncounter`): once a second, a fight between creatures (chase, wind-up, strike or recovery with a creature target) with every fighter beyond tier B + hysteresis of the player (126 m at the usual radii) is gathered (everyone striking or fleeing from anyone in it, within 25 m) and settled at once, at most three per second:
   - Each fighter brings its own numbers: accuracy (`fighter().atk`, with the monster accuracy bonus), defence, damage range, blow interval (wind-up + recovery), speed, retreat rule (`flee`) and timidity. The abstract fight runs in 0.5 s steps for at most 60 s: blows hit by `SF.hitChance` and are reduced by the target's armour (`SF.mitigate`); a timid creature or one past its retreat threshold tries to get away once a second (chance 0.3 × (its speed / the fastest pursuer's)², at most 0.9).
   - The dead die through `killMon` with the killer named (one body, one loot roll, one `ActorKilled`, camp and spawner counts, a predator feeds). Survivors keep the health they had left (and regenerate on the way home as before). A creature that got away is put down 8–16 m away from the fight, still beyond tier B. A draw (time ran out) sends the side worse off away. One `CombatEnded` (`settled at a distance`) per fight.
   - Never settled: anything with you, a pet, Wren, a townsperson, a guard or an adventurer in it or near it (`target` or `foe` on any non-creature within 40 m), raiders, quest and developer creatures, pacified, tamed-in-progress or lured creatures, a three-way brawl, protected ground, or any fighter within tier B. Raids (step 1) still play out step by step.
 - **Fixes found on the way** (`src/ecology.js`, `src/game.js`):
-  - `ecoSortieEnd` cleared the chase anchor, so a sortie that broke off to fight measured its pursuit from the camp: a patrol 45 m out (and a hunting pack 100 m out) gave up the chase at once. A trip broken off to fight now keeps its anchor where it stands; a pack member joining its leader's chase sets its own.
-  - A creature walking the last 20 m home stepped straight at its home spot and could catch on a fence or rock for good (seen as orcs stuck at Kragmaw in state `return`). With no progress for 1.5 s it now takes a path; if no path exists, it settles where it is.
+  - `ecoSortieEnd` cleared the chase anchor, so a sortie that broke off to fight measured its pursuit from the camp: a patrol 45 m out (and a hunting pack 100 m out) gave up the chase at once. A trip broken off to fight now keeps its anchor where it stands; a pack member out on a trip (more than 20 m from home) joining its leader's chase sets its own.
+  - (The stuck walk home seen while testing is fixed by v0.43.1, merged in from main.)
   - A creature restored more than 25 m from home (saved out on a trip) walks home (`state 'return'`) instead of roaming towards it in straight lines.
 - **Developer panel:** a patrols line (each trip out with its phase and waypoint, the counters, the distant fights settled with deaths and escapes and the last one). The ecosystem line keeps counting sorties.
 - **Not saved.** A trip in progress is called off by a reload, like a raid. No save format change.
@@ -556,6 +557,18 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 - Shop stock that responds to what the merchant brings in and what the raiders take.
 - Dungeon expeditions (the interiors are not built yet).
 - Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
+
+## Fix — creatures going home after a chase (v0.43.1) — **Tested**
+
+Reported in play: a marsh hound outside Mynoc could not be killed. Changes to the `return` state of `aiMon` (`src/game.js`) and `ecoApply` (`src/ecology.js`):
+
+- Any attack, hit or miss (`monProvoked`, called from `damageMon` and `missFx`), turns a returning creature to fight with its pursuit anchor moved to where it stands. Before, the stale anchor sent it straight back home.
+- `ecoApply` no longer turns a returning creature that is still near its pursuit limit back into a chase just because it sees an enemy (that flipped the state every think, about every 0.45 s).
+- Healing on the way home only when calm (`monCalm`: 10 s with no attack and no enemy player within 12 m), at 5 % of maximum health a second; full health on arrival only when calm. Before: 15 % a second after 4 s without a hit.
+- Return speed 75 % of the species speed (a hound: about 4.9 m/s against the player's 6.15 m/s walk); a creature fleeing because it is badly wounded runs at 70 % (was 85 %). Timid prey unchanged.
+- Stuck recovery: no ground gained for 1.5 s switches the walk home to the navigator (also within 20 m of home); about 12 s without progress, calm and out of the player's sight, the creature is put back at home (`ECOS.stuckHomes` counts it).
+
+Tests: `tests/world-smoke/leash.py`.
 
 ## Phase 6, step 2 — Remains and cargo through a reload, phone drawing, the long-run checks (v0.43) — **Tested**
 
