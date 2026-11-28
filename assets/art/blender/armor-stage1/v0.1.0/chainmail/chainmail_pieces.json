@@ -43,10 +43,10 @@
    "game_items": [
     "chain_tunic"
    ],
-   "vertices": 14614,
-   "pruned_influences": 23784,
+   "vertices": 14544,
+   "pruned_influences": 23664,
    "faces_per_part": [
-    23663,
+    23548,
     251
    ]
   },
@@ -97,10 +97,10 @@
    "game_items": [
     "leather_gloves"
    ],
-   "vertices": 2810,
-   "pruned_influences": 3686,
+   "vertices": 3077,
+   "pruned_influences": 4198,
    "faces_per_part": [
-    3846
+    4258
    ]
   },
   {
@@ -136,9 +136,9 @@
     "broadsword"
    ],
    "hand": [
-    -0.534,
-    -0.049,
-    1.107
+    -0.569,
+    -0.077,
+    0.983
    ],
    "blade_dir": [
     -0.166,

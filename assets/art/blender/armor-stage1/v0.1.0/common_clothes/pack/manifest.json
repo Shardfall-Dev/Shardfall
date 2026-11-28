@@ -192,6 +192,570 @@
    "cloak"
   ]
  },
+ "z_by_frame": {
+  "S": [
+   [
+    "body",
+    "trousers",
+    "feet",
+    "cloak",
+    "hands",
+    "shirt"
+   ],
+   [
+    "body",
+    "trousers",
+    "cloak",
+    "hands",
+    "shirt",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "cloak",
+    "hands",
+    "shirt",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "cloak",
+    "hands",
+    "shirt",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "cloak",
+    "shirt",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "cloak",
+    "shirt",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "cloak",
+    "shirt",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "cloak",
+    "hands",
+    "shirt"
+   ]
+  ],
+  "SW": [
+   [
+    "body",
+    "trousers",
+    "feet",
+    "cloak",
+    "shirt",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "cloak",
+    "hands",
+    "shirt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "shirt",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "hands",
+    "shirt",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "hands",
+    "shirt",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "hands",
+    "shirt",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "hands",
+    "feet",
+    "shirt",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "hands",
+    "cloak",
+    "shirt"
+   ]
+  ],
+  "W": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "cloak",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "cloak",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ]
+  ],
+  "NW": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "cloak",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "cloak",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "cloak",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "hands",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "hands",
+    "cloak"
+   ]
+  ],
+  "N": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "cloak",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "hands",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "hands",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "cloak",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ]
+  ],
+  "NE": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "cloak",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "cloak",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "feet",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "cloak",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "cloak",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "hands",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "cloak",
+    "feet",
+    "hands"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "trousers",
+    "feet",
+    "cloak",
+    "hands",
+    "shirt"
+   ],
+   [
+    "body",
+    "trousers",
+    "hands",
+    "feet",
+    "shirt",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "hands",
+    "cloak",
+    "shirt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "hands",
+    "shirt",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "hands",
+    "shirt",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "hands",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "shirt",
+    "hands",
+    "cloak"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "shirt",
+    "cloak",
+    "hands"
+   ]
+  ]
+ },
+ "order_error_pct": {
+  "S": {
+   "dir_order_pct": 10.47,
+   "frame_order_pct": 10.71
+  },
+  "SW": {
+   "dir_order_pct": 9.03,
+   "frame_order_pct": 8.77
+  },
+  "W": {
+   "dir_order_pct": 5.91,
+   "frame_order_pct": 5.92
+  },
+  "NW": {
+   "dir_order_pct": 5.5,
+   "frame_order_pct": 5.54
+  },
+  "N": {
+   "dir_order_pct": 5.87,
+   "frame_order_pct": 5.9
+  },
+  "NE": {
+   "dir_order_pct": 5.27,
+   "frame_order_pct": 5.25
+  },
+  "E": {
+   "dir_order_pct": 8.01,
+   "frame_order_pct": 7.96
+  },
+  "SE": {
+   "dir_order_pct": 11.18,
+   "frame_order_pct": 10.91
+  }
+ },
  "pieces": [
   {
    "ref": "common_clothes.shirt",
@@ -205,10 +769,10 @@
    "game_items": [
     "shirt"
    ],
-   "vertices": 11947,
-   "pruned_influences": 19046,
+   "vertices": 11877,
+   "pruned_influences": 18926,
    "faces_per_part": [
-    19402,
+    19287,
     100
    ]
   },
@@ -259,10 +823,10 @@
    "game_items": [
     "cloth_gloves"
    ],
-   "vertices": 2810,
-   "pruned_influences": 3686,
+   "vertices": 2962,
+   "pruned_influences": 3968,
    "faces_per_part": [
-    3846
+    4071
    ]
   },
   {
@@ -277,11 +841,11 @@
    "game_items": [
     "cloak"
    ],
-   "vertices": 8685,
-   "pruned_influences": 18016,
+   "vertices": 7389,
+   "pruned_influences": 15223,
    "faces_per_part": [
-    13096,
-    566
+    11090,
+    572
    ]
   }
  ]

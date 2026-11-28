@@ -24,10 +24,10 @@
    "game_items": [
     "shirt"
    ],
-   "vertices": 11947,
-   "pruned_influences": 19046,
+   "vertices": 11877,
+   "pruned_influences": 18926,
    "faces_per_part": [
-    19402,
+    19287,
     100
    ]
   },
@@ -62,10 +62,10 @@
    "game_items": [
     "leather_tunic"
    ],
-   "vertices": 10149,
-   "pruned_influences": 15259,
+   "vertices": 8491,
+   "pruned_influences": 12568,
    "faces_per_part": [
-    15611,
+    12955,
     245,
     649
    ]
@@ -82,11 +82,11 @@
    "game_items": [
     "leather_sleeves"
    ],
-   "vertices": 1777,
-   "pruned_influences": 3745,
+   "vertices": 2641,
+   "pruned_influences": 5317,
    "faces_per_part": [
-    0,
-    2794
+    3654,
+    540
    ]
   },
   {
@@ -100,10 +100,10 @@
    "game_items": [
     "leather_gloves"
    ],
-   "vertices": 2810,
-   "pruned_influences": 3686,
+   "vertices": 3077,
+   "pruned_influences": 4198,
    "faces_per_part": [
-    3846
+    4258
    ]
   },
   {

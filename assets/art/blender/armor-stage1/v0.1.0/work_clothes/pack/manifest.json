@@ -146,9 +146,9 @@
   "S": [
    "body",
    "trousers",
+   "shirt",
    "feet",
    "hands",
-   "shirt",
    "belt",
    "tunic"
   ],
@@ -184,8 +184,8 @@
    "hands",
    "trousers",
    "feet",
-   "tunic",
    "shirt",
+   "tunic",
    "belt"
   ],
   "NE": [
@@ -216,6 +216,634 @@
    "tunic"
   ]
  },
+ "z_by_frame": {
+  "S": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ]
+  ],
+  "SW": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ]
+  ],
+  "W": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "tunic",
+    "feet"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "belt",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "shirt",
+    "belt",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "tunic",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "belt",
+    "tunic",
+    "hands"
+   ]
+  ],
+  "NW": [
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "hands",
+    "feet",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "hands",
+    "shirt",
+    "feet",
+    "tunic",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "tunic",
+    "shirt",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "tunic",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "tunic",
+    "shirt",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "tunic",
+    "shirt",
+    "hands",
+    "belt"
+   ]
+  ],
+  "N": [
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ]
+  ],
+  "NE": [
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "hands",
+    "shirt",
+    "feet",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "tunic",
+    "shirt",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "tunic",
+    "shirt",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "hands",
+    "shirt",
+    "feet",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "tunic",
+    "shirt",
+    "feet",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "feet",
+    "tunic",
+    "shirt",
+    "hands",
+    "belt"
+   ],
+   [
+    "body",
+    "trousers",
+    "hands",
+    "tunic",
+    "shirt",
+    "feet",
+    "belt"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "belt",
+    "tunic",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "tunic",
+    "feet",
+    "hands"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "belt",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "hands",
+    "belt",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "hands",
+    "shirt",
+    "belt",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "hands",
+    "feet",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "belt",
+    "feet",
+    "hands",
+    "tunic"
+   ]
+  ]
+ },
+ "order_error_pct": {
+  "S": {
+   "dir_order_pct": 9.55,
+   "frame_order_pct": 9.53
+  },
+  "SW": {
+   "dir_order_pct": 8.87,
+   "frame_order_pct": 8.9
+  },
+  "W": {
+   "dir_order_pct": 8.88,
+   "frame_order_pct": 8.89
+  },
+  "NW": {
+   "dir_order_pct": 12.12,
+   "frame_order_pct": 11.61
+  },
+  "N": {
+   "dir_order_pct": 15.32,
+   "frame_order_pct": 13.98
+  },
+  "NE": {
+   "dir_order_pct": 12.23,
+   "frame_order_pct": 11.72
+  },
+  "E": {
+   "dir_order_pct": 9.5,
+   "frame_order_pct": 9.48
+  },
+  "SE": {
+   "dir_order_pct": 9.59,
+   "frame_order_pct": 9.59
+  }
+ },
  "pieces": [
   {
    "ref": "work_clothes.work_shirt",
@@ -228,10 +856,10 @@
    "game_items": [
     "work_shirt"
    ],
-   "vertices": 11947,
-   "pruned_influences": 19046,
+   "vertices": 10407,
+   "pruned_influences": 15775,
    "faces_per_part": [
-    19502
+    16914
    ]
   },
   {
@@ -283,10 +911,10 @@
    "game_items": [
     "work_gloves"
    ],
-   "vertices": 2810,
-   "pruned_influences": 3686,
+   "vertices": 3031,
+   "pruned_influences": 4103,
    "faces_per_part": [
-    3846
+    4183
    ]
   },
   {

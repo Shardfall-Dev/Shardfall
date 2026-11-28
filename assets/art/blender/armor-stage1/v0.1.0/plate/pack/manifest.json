@@ -214,22 +214,22 @@
    "feet",
    "weapon",
    "head",
+   "shirt",
    "legs",
    "hands",
-   "shirt",
    "chest",
    "arms"
   ],
   "SW": [
    "body",
-   "trousers",
    "weapon",
+   "trousers",
    "feet",
    "shirt",
-   "legs",
    "head",
-   "hands",
+   "legs",
    "chest",
+   "hands",
    "arms",
    "shield"
   ],
@@ -239,9 +239,9 @@
    "trousers",
    "feet",
    "shirt",
-   "hands",
    "head",
    "legs",
+   "hands",
    "chest",
    "arms",
    "shield"
@@ -249,11 +249,11 @@
   "NW": [
    "body",
    "head",
-   "weapon",
    "trousers",
    "feet",
-   "hands",
+   "weapon",
    "shirt",
+   "hands",
    "legs",
    "arms",
    "shield",
@@ -263,12 +263,12 @@
    "body",
    "trousers",
    "feet",
-   "hands",
    "head",
-   "weapon",
    "shirt",
-   "legs",
+   "hands",
    "arms",
+   "weapon",
+   "legs",
    "chest",
    "shield"
   ],
@@ -280,8 +280,8 @@
    "head",
    "shirt",
    "legs",
-   "hands",
    "arms",
+   "hands",
    "weapon",
    "chest"
   ],
@@ -292,11 +292,11 @@
    "feet",
    "shirt",
    "legs",
-   "hands",
    "head",
    "chest",
-   "arms",
-   "weapon"
+   "weapon",
+   "hands",
+   "arms"
   ],
   "SE": [
    "body",
@@ -304,13 +304,897 @@
    "trousers",
    "feet",
    "shirt",
-   "hands",
-   "head",
    "legs",
+   "head",
+   "weapon",
    "chest",
    "arms",
-   "weapon"
+   "hands"
   ]
+ },
+ "z_by_frame": {
+  "S": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "weapon",
+    "feet",
+    "arms",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ]
+  ],
+  "SW": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "W": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "weapon",
+    "feet",
+    "head",
+    "shield"
+   ]
+  ],
+  "NW": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "shirt",
+    "trousers",
+    "legs",
+    "chest",
+    "arms",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "N": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "chest",
+    "hands",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "arms",
+    "hands",
+    "chest",
+    "feet",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "NE": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "shield",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "hands",
+    "arms",
+    "shield",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "hands",
+    "arms",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "hands",
+    "arms",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "chest",
+    "weapon",
+    "hands",
+    "arms",
+    "feet",
+    "head"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "feet",
+    "head",
+    "weapon"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "chest",
+    "hands",
+    "arms",
+    "head",
+    "weapon"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "feet",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "feet",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "arms",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "trousers",
+    "shirt",
+    "feet",
+    "legs",
+    "shield",
+    "hands",
+    "chest",
+    "arms",
+    "head",
+    "weapon"
+   ]
+  ]
+ },
+ "order_error_pct": {
+  "S": {
+   "dir_order_pct": 13.97,
+   "frame_order_pct": 14.43
+  },
+  "SW": {
+   "dir_order_pct": 12.94,
+   "frame_order_pct": 14.26
+  },
+  "W": {
+   "dir_order_pct": 8.89,
+   "frame_order_pct": 16.91
+  },
+  "NW": {
+   "dir_order_pct": 18.9,
+   "frame_order_pct": 18.48
+  },
+  "N": {
+   "dir_order_pct": 12.71,
+   "frame_order_pct": 17.57
+  },
+  "NE": {
+   "dir_order_pct": 14.39,
+   "frame_order_pct": 17.26
+  },
+  "E": {
+   "dir_order_pct": 9.81,
+   "frame_order_pct": 10.09
+  },
+  "SE": {
+   "dir_order_pct": 13.55,
+   "frame_order_pct": 11.51
+  }
  },
  "pieces": [
   {
@@ -325,10 +1209,10 @@
    "game_items": [
     "shirt"
    ],
-   "vertices": 11947,
-   "pruned_influences": 19046,
+   "vertices": 11877,
+   "pruned_influences": 18926,
    "faces_per_part": [
-    19402,
+    19287,
     100
    ]
   },
@@ -381,10 +1265,10 @@
    "game_items": [
     "plate_arms"
    ],
-   "vertices": 1777,
-   "pruned_influences": 3745,
+   "vertices": 3487,
+   "pruned_influences": 6379,
    "faces_per_part": [
-    2794
+    5515
    ],
    "rigid_parts": [
     {
@@ -408,10 +1292,10 @@
    "game_items": [
     "plate_gauntlets"
    ],
-   "vertices": 2810,
-   "pruned_influences": 3686,
+   "vertices": 3279,
+   "pruned_influences": 4678,
    "faces_per_part": [
-    3846
+    4574
    ]
   },
   {
@@ -499,9 +1383,9 @@
     "broadsword"
    ],
    "hand": [
-    -0.534,
-    -0.049,
-    1.107
+    -0.569,
+    -0.077,
+    0.983
    ],
    "blade_dir": [
     -0.166,

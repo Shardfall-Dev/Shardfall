@@ -168,6 +168,506 @@
    "head"
   ]
  },
+ "z_by_frame": {
+  "S": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "SW": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "W": [
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ]
+  ],
+  "NW": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "N": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "NE": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "head",
+    "chest",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "head",
+    "chest",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ]
+ },
+ "order_error_pct": {
+  "S": {
+   "dir_order_pct": 3.79,
+   "frame_order_pct": 3.88
+  },
+  "SW": {
+   "dir_order_pct": 3.97,
+   "frame_order_pct": 4.18
+  },
+  "W": {
+   "dir_order_pct": 2.49,
+   "frame_order_pct": 2.58
+  },
+  "NW": {
+   "dir_order_pct": 13.77,
+   "frame_order_pct": 4.96
+  },
+  "N": {
+   "dir_order_pct": 6.66,
+   "frame_order_pct": 6.67
+  },
+  "NE": {
+   "dir_order_pct": 5.94,
+   "frame_order_pct": 5.6
+  },
+  "E": {
+   "dir_order_pct": 3.87,
+   "frame_order_pct": 3.87
+  },
+  "SE": {
+   "dir_order_pct": 3.88,
+   "frame_order_pct": 3.88
+  }
+ },
  "pieces": [
   {
    "ref": "leather.leather_tunic",
@@ -181,10 +681,10 @@
    "game_items": [
     "leather_tunic"
    ],
-   "vertices": 10149,
-   "pruned_influences": 15259,
+   "vertices": 8491,
+   "pruned_influences": 12568,
    "faces_per_part": [
-    15611,
+    12955,
     245,
     649
    ]
@@ -227,9 +727,9 @@
     "broadsword"
    ],
    "hand": [
-    -0.534,
-    -0.049,
-    1.107
+    -0.569,
+    -0.077,
+    0.983
    ],
    "blade_dir": [
     -0.166,

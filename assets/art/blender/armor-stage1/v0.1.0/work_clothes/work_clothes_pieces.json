@@ -23,10 +23,10 @@
    "game_items": [
     "work_shirt"
    ],
-   "vertices": 11947,
-   "pruned_influences": 19046,
+   "vertices": 10407,
+   "pruned_influences": 15775,
    "faces_per_part": [
-    19502
+    16914
    ]
   },
   {
@@ -78,10 +78,10 @@
    "game_items": [
     "work_gloves"
    ],
-   "vertices": 2810,
-   "pruned_influences": 3686,
+   "vertices": 3031,
+   "pruned_influences": 4103,
    "faces_per_part": [
-    3846
+    4183
    ]
   },
   {

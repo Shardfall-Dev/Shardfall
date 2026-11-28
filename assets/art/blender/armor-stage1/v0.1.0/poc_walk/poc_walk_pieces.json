@@ -24,10 +24,10 @@
    "game_items": [
     "leather_tunic"
    ],
-   "vertices": 10149,
-   "pruned_influences": 15259,
+   "vertices": 8491,
+   "pruned_influences": 12568,
    "faces_per_part": [
-    15611,
+    12955,
     245,
     649
    ]
@@ -70,9 +70,9 @@
     "broadsword"
    ],
    "hand": [
-    -0.534,
-    -0.049,
-    1.107
+    -0.569,
+    -0.077,
+    0.983
    ],
    "blade_dir": [
     -0.166,
