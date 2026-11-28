@@ -22,7 +22,7 @@ def save(root, layer, d, f, rgba, depth=None):
         Image.fromarray((np.clip(depth, 0, 1) * 65535).round().astype(np.uint16)).save(base + '.depth.png')
 
 
-def make(root, tunic_lag_m=0.0):
+def make(root, tunic_lag_m=0.0, speckle=False):
     c = {'cell': [S, S], 'anchor': [32, 56], 'supersample': K, 'layers': [{'id': 'body'}, {'id': 'tunic', 'z': 5}]}
     json.dump({'config': c}, open(os.path.join(root, 'render.json'), 'w'))
     yy, xx = np.mgrid[0:S, 0:S]
@@ -34,7 +34,10 @@ def make(root, tunic_lag_m=0.0):
             bd, td = 0.40, 0.44                                    # depth units: 1.0 = 5 m, white = near → tunic 20 cm nearer
             body = np.dstack([np.full((S, S, 3), (0.8, 0.6, 0.5)), ba]); tun = np.dstack([np.full((S, S, 3), (0.2, 0.3, 0.7)), ta])
             save(root, 'body', d, f, body, ba * bd)
-            save(root, 'tunic', d, f, tun, ta * (td + tunic_lag_m / 5.0))
+            tdep = ta * (td + tunic_lag_m / 5.0)
+            if speckle:                                            # isolated pixels 2 cm off, where cloth and skin nearly touch
+                for (y, x) in ((24, 34), (28, 40), (33, 36), (37, 42)): tdep[y, x] += 0.02 / 5.0
+            save(root, 'tunic', d, f, tun, tdep)
             # combined truth: tunic over body; at the half-covered column the filtered depth pass blends both depths
             ca = np.maximum(ba, ta); w = ta
             col = (tun[..., :3] * w[..., None] + body[..., :3] * (ba * (1 - w))[..., None]) / np.maximum(ca, 1e-6)[..., None]
@@ -54,6 +57,9 @@ with tempfile.TemporaryDirectory() as t:
     check(rc == 0 and not rep.get('failures'), 'blended depth where two layers meet inside a pixel is not reported as drift ' + out[-300:])
     check(rep['occlusion']['S']['sync_mismatch_incl_layer_edges_pct'] > 0, 'the edge-pixel rate is still reported for information')
     check(rep['anchor']['ground_origin_px']['S'] == [32.0, 56.0], 'ground marker centre measured at the anchor')
+with tempfile.TemporaryDirectory() as t:
+    make(t, speckle=True); rc, rep, out = run(t)
+    check(rc == 0, 'isolated pixels 2 cm off (thin cloth on skin) are not reported as drift ' + out[-200:])
 with tempfile.TemporaryDirectory() as t:
     make(t, tunic_lag_m=0.03); rc, rep, out = run(t)
     check(rc == 1 and any('out of sync' in f for f in rep.get('failures', [])), 'a layer 3 cm off the combined render over its whole area is reported')

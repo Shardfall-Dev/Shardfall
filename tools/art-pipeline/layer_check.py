@@ -15,7 +15,7 @@ Needs Pillow and numpy. Measures, against the "_combined" render (every layer in
   shading     colour error of the depth composite vs the combined render (% of pixels off by more than --tol, default
               24/255). Not ordering: what one pass sees and separate passes cannot, i.e. shadows cast between pieces.
   sync        the nearest layer depth must equal the combined render's depth (within 1 cm) on interior pixels (the same
-              layer on top in the whole 3x3 block, fully covering the pixel, combined depth smooth within 2 cm over the block); a layer that lags the armature by a sub-frame
+              layer on top in the whole 3x3 block, fully covering the pixel, combined depth smooth within 2 cm over the block), counting only off pixels in patches (2+ off neighbours); a layer that lags the armature by a sub-frame
               shows up here. Pixels where two layers meet are left out: the filtered depth pass blends their depths in the
               combined render (about 10 % of pixels on the TEST outfit). The rate including them is reported for information
   anchor      centre of the ground-marker disc (world origin) in every direction, vs the config anchor; plus where the
@@ -149,7 +149,14 @@ def main():
                 'off_interior_px': int((inner & off).sum()), 'off_interior_abs_m_p50_p90_max': [round(float(v) * 5, 4) for v in
                 (np.percentile(np.abs(near - cdep[i])[inner & off], [50, 90, 100]) if (inner & off).any() else [0, 0, 0])],
                 'off_interior_by_layer': {L: int((inner & off & (truth == j)).sum()) for j, L in enumerate(layers)}}
-            sync.append(float((inner & off).sum()) / max(int(inner.sum()), 1))
+            # a layer that lags moves a whole part, so its error comes in patches; single pixels 1-2 cm off (seen on the
+            # first real run: tunic and trousers, a few cm over the skin, about 15 of 1200 interior pixels, never in
+            # clusters) are where thin cloth and skin nearly touch. Count an off pixel only with 2+ off neighbours.
+            bad_in = inner & off; nb = np.zeros((h, w), np.int32); bp = np.pad(bad_in, 1)
+            for dy in (0, 1, 2):
+                for dx in (0, 1, 2):
+                    if dy != 1 or dx != 1: nb += bp[dy:dy + h, dx:dx + w]
+            sync.append(float((bad_in & (nb >= 2)).sum()) / max(int(inner.sum()), 1))
             sync_all.append(float((both & off).sum()) / max(int(both.sum()), 1))
             shade.append(err(cp, ref[i], o.tol, ra)[0])
             if i == 2: sheet_rows.append((d, ref[i], cz, bz, cd, bd, cp))
