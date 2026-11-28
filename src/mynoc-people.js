@@ -165,8 +165,18 @@ function mypPlace(e, place) {
   if (kind === 'a') { c = mypAnchor(role); r = role === 'practice_yard' || role === 'caravan_camp' || role === 'mining_camp' ? 2.6 : 1.4; }
   else { const b = bld = role === 'cottage' ? mypHomeBld(e) : mypBld(role); if (!b) c = role === 'mynoc_ward' ? { x: G.center.x + 1, y: G.center.y + 2 } : { x: G.center.x, y: G.center.y };
     else if (kind === 'd') { c = lifeOutside(b); if (sub === 'kitchen') c = { x: c.x + Math.min(3, b.w / 2 - .5), y: c.y }; r = 1; }
-    else { c = { x: b.cx, y: b.cy }; r = Math.max(1, Math.min(b.w, b.h) / 2 - .9); } }
+    else { const t = mypFreeTile(b, e); if (t) { c = t; r = .35; } else { c = { x: b.cx, y: b.cy }; r = Math.max(1, Math.min(b.w, b.h) / 2 - .9); } } }
   const p = lifeSpot(e, c, r); if (bld && kind === 'b') p.b = bld; return p;   // .b: the building (homes are checked against it)
+}
+/* a floor tile inside the building that is wholly clear of beds, counters and walls (never a pocket behind the furniture),
+   spread by person: the clear tiles nearest the middle, taken in turn */
+function mypFreeTile(b, e) {
+  const free = b._free || (b._free = (() => { const out = []; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+    let ok = true; for (const [ox, oy] of [[.2, .2], [.8, .2], [.2, .8], [.8, .8], [.5, .5]]) if (!canStand({ kind: 'npc' }, x + ox, y + oy)) { ok = false; break; }
+    if (ok) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!canStand({ kind: 'npc' }, x + .5 + dx * .7, y + .5 + dy * .7)) continue; ok = 2; break; }   // and open to at least one side
+    if (ok === 2) out.push({ x: x + .5, y: y + .5, d: Math.hypot(x + .5 - b.cx, y + .5 - b.cy) }); }
+    return out.sort((p, q) => p.d - q.d); })());
+  if (!free.length) return null; return free[(e.id * 7) % Math.min(free.length, 8)];
 }
 /* each person who lives in "a cottage" gets one, shared out in turn */
 function mypHomeBld(e) {

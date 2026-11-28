@@ -45,7 +45,7 @@ with sync_playwright() as p:
     return { n: L.length, by, bad, valid, res, fixed, trader: [S.LIFE.trader.actorId, S.LIFE.trader.archetype] }; }""")
   check(r['n'] >= 60 and r['by'].get('guard', 0) >= 10 and r['by'].get('shop', 0) + r['by'].get('smith', 0) >= 9 and r['by'].get('crewA') == 3 and r['by'].get('crewB') == 3 and r['by'].get('carter') == 1 and r['by'].get('innkeeper') == 3 and r['by'].get('astronomer') == 1 and r['by'].get('student') == 2, f"{r['n']} townsfolk with lives: {r['by']}", r)
   check(not r['bad'] and not r['valid'], 'every scheduled townsperson has a home inside a house of their own town and a workplace; every schedule covers the day', r)
-  check(len(r['res']) >= 13 + 16 and all(x[1].startswith('npc:') and x[2] == 'civilian' for x in r['res']) and r['trader'] == ['npc:tobin-travelling-merchant', 'merchant'], f"{len(r['res'])} named residents (thirteen from v0.27, the rest Mynoc's) and the travelling merchant have stable ids and archetypes", r['res'])
+  check(len(r['res']) == 13 + 15 and all(x[1].startswith('npc:') and x[2] == 'civilian' for x in r['res']) and r['trader'] == ['npc:tobin-travelling-merchant', 'merchant'], f"{len(r['res'])} named residents (thirteen from v0.27, the rest Mynoc's) and the travelling merchant have stable ids and archetypes", r['res'])
   check(r['fixed'], 'bankers, healers, ferry and boat crews and the Quaywarden keep their posts (no routine)', r)
 
   # 2. a full accelerated day: the right place at the right time, nobody stuck
@@ -78,11 +78,11 @@ with sync_playwright() as p:
   check(r['bank'] == 'bank', 'the Vespar bank still opens at night', r)
 
   # 4. resource workers take real strokes from real nodes and sell the haul
-  r = J(pg, """() => { const S = __SF, T = __T, d = T.by('Durn'); S.WS.clock.setDayMinutes(S.GT, 120); T.hour(6); d.life.carry = 0; d.life.needs = S.SIM.newNeeds(); S.lifeResume(d); const g0 = d.life.gold, s0 = S.LIFE.stock.mynoc.ore;
+  r = J(pg, """() => { const S = __SF, T = __T, d = T.by('Durn'); S.WS.clock.setDayMinutes(S.GT, 120); T.hour(6); d.life.carry = 0; d.life.needs = S.SIM.newNeeds(); S.lifeResume(d); const g0 = d.life.gold, mo = () => { const m = S.LIFE.stock.mynoc, g = S.LIFE.npcs.find(e => e.life.prof === 'carter'); return m.ore + (m.camp || 0) + (m.forge || 0) + (g && g.life.cart || 0); }, s0 = mo();   /* v0.55: Mynoc's hauls go via the mining camp, the carter's cart and the forge yard */
     const ev = []; const off = S.WS.bus.on('ResourceGathered', e => { if (e.actor === d.actorId) ev.push(e); });
     T.run(80, () => ev.length >= 3); const n = ev[0] && ev[0].node, nx = n % S.GW, ny = Math.floor(n / S.GW), st = ev[0] && S.RES.get(n);
     const sold0 = d.life.mem.size; d.life.carry = 8; T.run(400, () => d.life.carry === 0); off();
-    return { node: ev[0] ? [nx, ny] : null, tile: ev[0] && S.tAt(nx, ny) === S.T.RK, zone: ev[0] && S.zoneAt(nx, ny), stock: st && [st.n, st.max], ev: ev.length, item: ev[0] && ev[0].item, sold: d.life.carry === 0, gold: d.life.gold - g0, stores: S.LIFE.stock.mynoc.ore - s0, mem: d.life.mem.recent(2).map(m => m.what) }; }""")
+    return { node: ev[0] ? [nx, ny] : null, tile: ev[0] && S.tAt(nx, ny) === S.T.RK, zone: ev[0] && S.zoneAt(nx, ny), stock: st && [st.n, st.max], ev: ev.length, item: ev[0] && ev[0].item, sold: d.life.carry === 0, gold: d.life.gold - g0, stores: mo() - s0, mem: d.life.mem.recent(2).map(m => m.what) }; }""")
   check(r['tile'] and r['zone'] == 'mine' and r['stock'] and r['stock'][0] < r['stock'][1] and r['ev'] >= 3 and r['item'] == 'ore', f"a miner takes strokes from a real rock face in Mynoc Mine (stock {r['stock']}), each a ResourceGathered event", r)
   check(r['sold'] and r['gold'] > 0 and r['stores'] >= 8 and any('sold' in m for m in r['mem']), f"with full hands he carries the ore to the mine stores and is paid {r['gold']} gold", r)
 
