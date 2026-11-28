@@ -340,7 +340,7 @@ function annStretch(carve) {
   for (const [k, a] of [...DOORK]) if (k % W >= AO) DOORK.delete(k);
   for (const d of DOORS) if (inAnn(d.x)) { const [dx, dy] = mv(d.x + .5, d.y); d.x += dx; d.y += dy; d.key = d.x + ',' + d.y; for (let i = 0; i < 4; i++) d.col[i] += i % 2 ? dy : dx;
     for (let ty = Math.floor(d.col[1] - .5); ty <= Math.floor(d.col[3] + .5); ty++) for (let tx = Math.floor(d.col[0] - .5); tx <= Math.floor(d.col[2] + .5); tx++) { const k = ty * W + tx; let a = DOORK.get(k); if (!a) DOORK.set(k, a = []); a.push(d); } }
-  for (const B of new Set([...KBUILD, ...BUILD])) if (inAnn(B.x)) { const [dx, dy] = mv(B.cx, B.cy); B.x += dx; B.y += dy; B.cx += dx; B.cy += dy; if (B.roof) for (const r of B.roof) { r[1] += dx; r[2] += dy; } }
+  for (const B of new Set([...KBUILD, ...BUILD])) if (inAnn(B.x)) { const [dx, dy] = mv(B.cx, B.cy); B.x += dx; B.y += dy; B.cx += dx; B.cy += dy; if (B.door) { B.door.x += dx; B.door.y += dy; } if (B.roof) for (const r of B.roof) { r[1] += dx; r[2] += dy; } }
   for (const L of [LIGHTS, STATIONS, SHRINES, ANN.towns, ANN.labels, ANN.gates, ANN.signs, ANN.npcs, ANN.anchorList]) for (const o of L) if (inAnn(o.x)) { const [dx, dy] = mv(o.x, o.y); o.x += dx; o.y += dy; }
   for (const rt of ANN.routes) for (const e of [rt.a, rt.b]) if (inAnn(e.x)) { const [dx, dy] = mv(e.x, e.y); e.x += dx; e.y += dy; }
   for (const z of ANN.zones) { const [dx, dy] = mv((z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2); z.x0 += dx; z.x1 += dx; z.y0 += dy; z.y1 += dy; }

@@ -1,12 +1,12 @@
 {
 "zones": {
 "mine": [
-78,
-94
+70,
+95
 ],
 "mynoc": [
-100,
-72
+178,
+94
 ],
 "vespar": [
 222,
@@ -25,8 +25,8 @@
 375
 ]
 },
-"builds": 42,
-"doors": 42,
+"builds": 62,
+"doors": 58,
 "npcs": 39,
 "shrines": 4,
 "stations": 2,
@@ -34,28 +34,33 @@
 "signs": 2,
 "tiles": {
 "mine": {
-"0": 353,
-"1": 4,
-"2": 5,
+"0": 198,
+"2": 12,
 "3": 38,
-"8": 11,
-"25": 2,
-"29": 694,
-"32": 6398
+"5": 3,
+"8": 9,
+"29": 698,
+"32": 5858
 },
 "mynoc": {
-"0": 5611,
-"1": 18,
-"2": 12,
-"5": 585,
-"6": 208,
-"8": 216,
+"0": 9715,
+"1": 32,
+"2": 441,
+"3": 5,
+"5": 1088,
+"6": 1007,
+"8": 1110,
+"9": 208,
 "10": 1,
 "11": 1,
 "14": 1,
-"25": 6,
-"29": 142,
-"32": 572
+"15": 8,
+"21": 72,
+"23": 79,
+"25": 3,
+"29": 152,
+"32": 3064,
+"35": 18
 },
 "vespar": {
 "0": 20716,
@@ -114,5 +119,5 @@
 "35": 682
 }
 },
-"_note": "Anniabreen towns in v0.22 (before the v0.23 stretch): zone sizes, counts and tile histograms. The stretch must leave every town exactly as it was."
+"_note": "Anniabreen towns in v0.22 (before the v0.23 stretch): zone sizes, counts and tile histograms. The stretch must leave every town exactly as it was. Mynoc and its mine were rebuilt in v0.55 (Mynoc v2, src/mynoc.js): their rows are the v0.55 town; every other town is still the v0.22 one."
 }

@@ -57,8 +57,8 @@ the mining camp (tents, rails, spoil, ore carts) and the caravan camp (wagons, t
 
 ## The three walks
 
-1. **First visit:** South Gate → Counting House (target 12–22 s).
+1. **First visit:** South Gate → Counting House (target 5–12 s at walking pace).
 2. **Working miner:** Counting House → Wick & Wedge → Lamp Lane → mine mouth (10–22 s).
-3. **Loaded cart:** mine mouth → mining camp → Weigh House scale → Redbell Forge (5–14 s at walking pace).
+3. **Loaded cart:** mine mouth → mining camp → Weigh House scale → Redbell Forge (4–12 s at walking pace).
 
 Each junction is marked by a landmark (monument, noticeboard, weigh scale, forge chimney), a change of surface (cobbled square and roads, packed-earth lanes, spoil at the mine) or a pictorial sign.
