@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.43.2</title>
+<title>Shardfall v0.58</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -3324,6 +3324,90 @@ PT.coverage = () => {
 
 SF.PAINTED = PT;
 if (typeof module !== 'undefined' && module.exports) module.exports = PT;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Shardfall overhead names (SF.NAMEPLATE) — v0.58, Bestiary 2.0 priority 0 (docs/art/BESTIARY_V2_PRODUCTION_PLAN.md).
+   Every visible actor carries a readable name over its head by default: you, townsfolk, merchants, guards, adventurers,
+   outlaws, creatures, wildlife, pets, the hireling and summons. This module is pure (no DOM, no Canvas, no game state):
+     · clean(text)        a name made safe to draw: no control or bidi-override characters, one line, at most MAX characters
+     · relation(facts)    the colour and the text tag for an actor from the facts the game passes in (notoriety, ownership,
+                          hostility). Colour is never the only sign of an important status: criminals, murderers, tame,
+                          summoned and hireling actors also get a word in brackets.
+     · visible(facts)     the visibility rule: hidden, invisible, not drawn this frame, dead and gone actors get no label,
+                          and a ghost sees only its own; your own label stays while you hide (dimmed, tagged)
+     · layout(labels)     deterministic overlap resolution in screen space: labels are placed in priority order and a label
+                          that would overlap one already placed moves up in small steps, so crowds stay readable
+   The game (src/game.js, drawOverlay) measures each actor's real drawn sprite top every frame and draws the labels in one
+   screen-space pass after the world, at a fixed CSS pixel size, so zoom, phone screens and device pixel ratio do not shrink them. */
+(function (root) {
+'use strict';
+const SF = root.SF || (root.SF = {});
+const NP = { VERSION: '1.0.0', MAX: 24 };
+
+/* restrained colours, close to the classic notoriety hues the law already uses (src/law.js NOTO_COLOR) */
+NP.COLORS = {
+  innocent: '#5aa8ff',   // blue: people you may not attack without becoming a criminal
+  criminal: '#b8b8b8',   // grey: criminals, anyone may attack them
+  murderer: '#ff5a48',   // red: murderers and outlaws
+  owned: '#7ee08a',      // green: your pets, summons and your hireling
+  hostile: '#ff7a5a',    // red-orange: a creature that will attack you (or is fighting you or yours)
+  neutral: '#c8c8c8',    // grey: wildlife and creatures that leave you alone
+  boss: '#ffa040',       // orange: bosses
+  corpse: '#d8d0c0'
+};
+NP.TAGS = { criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
+
+// eslint-disable-next-line no-control-regex
+const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
+NP.clean = function (s, max) {
+  max = max || NP.MAX; let t = String(s == null ? '' : s).replace(BAD, '').replace(/\s+/g, ' ').trim();
+  const cps = Array.from(t); if (cps.length > max) t = cps.slice(0, max - 1).join('').trimEnd() + '…';
+  return t;
+};
+
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost } */
+NP.relation = function (f) {
+  f = f || {}; let rel, tag = null;
+  if (f.kind === 'corpse') rel = 'corpse';
+  else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
+  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; }
+  else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
+  else rel = 'neutral';
+  if (f.self && f.hidden) tag = tag ? tag + ' ' + NP.TAGS.hidden : NP.TAGS.hidden;
+  if (f.ghost && !tag) tag = NP.TAGS.ghost;
+  return { rel, color: NP.COLORS[rel], tag };
+};
+
+/* facts: { self, gone, dead, hidden, invisible, drawn, viewerGhost } */
+NP.visible = function (f) {
+  if (!f || f.gone || f.dead || !f.drawn) return false;
+  if (f.self) return true;
+  if (f.viewerGhost || f.hidden || f.invisible) return false;
+  return true;
+};
+
+/* labels: [{ x, y (bottom edge, screen px), w, h, pri (lower first), d (distance, tie break), key (stable id) }].
+   Sets oy (how far the label moved up) and crowded (true when it still overlaps after maxShift moves).
+   The order is total and does not depend on the input order, so the same scene always lays out the same way. */
+NP.order = (a, b) => (a.pri - b.pri) || (a.d - b.d) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+NP.layout = function (labels, opt) {
+  opt = opt || {}; const gap = opt.gap == null ? 1 : opt.gap, maxShift = opt.maxShift || 6, n = opt.n == null ? labels.length : opt.n;
+  const L = n === labels.length ? labels : labels.slice(0, n); L.sort(NP.order);
+  for (let i = 0; i < L.length; i++) {
+    const a = L[i]; let bot = a.y, top = bot - a.h, k = 0, hit = true;
+    while (hit && k <= maxShift) {
+      hit = false;
+      for (let j = 0; j < i; j++) { const b = L[j], bb = b.y - b.oy, bt = bb - b.h;
+        if (Math.abs(a.x - b.x) * 2 < a.w + b.w + gap * 2 && top < bb + gap && bot > bt - gap) { bot = bt - gap; top = bot - a.h; hit = true; k++; break; } }
+    }
+    a.oy = a.y - bot; a.crowded = hit;
+  }
+  return L;
+};
+
+SF.NAMEPLATE = NP;
+if (typeof module !== 'undefined' && module.exports) module.exports = NP;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
@@ -7790,7 +7874,18 @@ const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); retu
 const rmEnt = e => { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); e.gone = true; if (e._gk !== undefined) ECOS.grid.remove(e); if (e.kind === 'mon' && e.sp && !e.dead) ecoLeft(e); if (WS && e.actorId && WS.reg.get(e.actorId) === e) { WS.drop(e); simEmit('ActorRemoved', { actor: e.actorId, dead: !!e.dead }); } };
 const alive = e => e && !e.gone && !e.dead;
 /* people carry their notoriety colour (src/law.js) */
-function relColor(e) { if (e === P || e.kind === 'npc') return notoColor(e); if (e.kind === 'pet' || e.kind === 'ally') return '#5aa8ff'; if (e.kind === 'mon') return MON[e.type].boss ? '#ff9a40' : '#c0c0c0'; return '#d8d0c0'; }
+function relColor(e) { return e && e.kind !== 'corpse' ? npRel(e).color : '#d8d0c0'; }   // the overhead-name colour (v0.58): rings and the minimap agree with the names
+/* the facts an overhead name shows (src/nameplate.js): notoriety from the law, ownership, and whether a creature will fight you */
+function npHostile(m) {
+  if (!(m.hp > 0) || m.pacified > GT) return false; const t = m.target;
+  if (t && (t === P || t.kind === 'pet' || t.kind === 'ally' || t.owner === P || !!t.summon)) return true;
+  return typeof ecoEnemy === 'function' ? !!ecoEnemy(m, P) : !!MON[m.type] && (MON[m.type].aggro || 0) > 0;
+}
+function npRel(e) {
+  const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc', d = e.kind === 'mon' ? MON[e.type] : null;
+  return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P });
+}
 
 /* ---------- log ---------- */
 function log(t, c, kind) { LOG.push({ t, c: c || '#e8e2d2', at: GT, kind: kind || 'sys' }); if (LOG.length > 300) LOG.shift(); renderLog(); }
@@ -9592,6 +9687,37 @@ const HW = 32, HH = 16, TW = 64, TH = 32;
 const SX = (x, y) => (x - y) * HW, SY = (x, y) => (x + y) * HH;          // continuous world (m) -> world px
 const LB = document.createElement('canvas'), lbx = LB.getContext('2d'); ctx = lbx;
 const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
+/* ---- overhead names (v0.58, SF.NAMEPLATE in src/nameplate.js): the real drawn top of every actor ----
+   While an actor is drawn, every drawImage into the back buffer is measured against the opaque box of the source pixels
+   (cached per image and source rectangle), through the current transform, so the name sits over the sprite actually on
+   screen: the tall Ludo orc, a rat, a downed townsman, the layered humans, the bestiary sheets and the procedural beasts alike. */
+const NPL = SF.NAMEPLATE, NPM = { on: false, minY: Infinity, frame: 0, bb: new WeakMap(), sc: null, sg: null, w: new Map(), pool: [], n: 0 };
+const npDraw = lbx.drawImage;
+lbx.drawImage = function () { if (NPM.on) npTrack(this, arguments); return npDraw.apply(this, arguments); };
+function npBox(img, sx, sy, sw, sh) {
+  if (!img || !(sw > 0) || !(sh > 0)) return null; const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; if (!iw || !ih) return null;   // not decoded yet: not cached
+  let per = NPM.bb.get(img); if (!per) { per = new Map(); NPM.bb.set(img, per); }
+  const k = sx + ',' + sy + ',' + sw + ',' + sh + '|' + iw + 'x' + ih; let b = per.get(k); if (b !== undefined) return b;
+  b = null; try {
+    const w = Math.max(1, Math.round(sw)), h = Math.max(1, Math.round(sh));
+    if (!NPM.sc) { NPM.sc = document.createElement('canvas'); NPM.sg = NPM.sc.getContext('2d', { willReadFrequently: true }); }
+    if (NPM.sc.width < w || NPM.sc.height < h) { NPM.sc.width = Math.max(NPM.sc.width, w); NPM.sc.height = Math.max(NPM.sc.height, h); }
+    const g = NPM.sg; g.clearRect(0, 0, w, h); g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); const a = g.getImageData(0, 0, w, h).data;
+    let t = -1, bm = -1, l = w, r = -1;
+    for (let y = 0; y < h && t < 0; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 40) { t = y; break; }
+    if (t >= 0) { for (let y = h - 1; y >= t && bm < 0; y--) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 40) { bm = y; break; }
+      for (let y = t; y <= bm; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 40) { if (x < l) l = x; if (x > r) r = x; }
+      b = [l * sw / w, t * sh / h, (r + 1) * sw / w, (bm + 1) * sh / h]; }
+  } catch (err) { b = null; }   // unreadable pixels: the actor falls back to its table height
+  per.set(k, b); return b;
+}
+function npTrack(g, a) {
+  const img = a[0]; if (!img) return; const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height; let sx = 0, sy = 0, sw = iw, sh = ih, dx, dy, dw, dh;
+  if (a.length >= 9) { sx = a[1]; sy = a[2]; sw = a[3]; sh = a[4]; dx = a[5]; dy = a[6]; dw = a[7]; dh = a[8]; } else if (a.length >= 5) { dx = a[1]; dy = a[2]; dw = a[3]; dh = a[4]; } else { dx = a[1]; dy = a[2]; dw = sw; dh = sh; }
+  const b = npBox(img, sx, sy, sw, sh); if (!b) return; const m = g.getTransform(), kx = dw / sw, ky = dh / sh;
+  const x0 = dx + b[0] * kx, x1 = dx + b[2] * kx, y0 = dy + b[1] * ky, y1 = dy + b[3] * ky;
+  const t = Math.min(m.b * x0 + m.d * y0, m.b * x1 + m.d * y0, m.b * x0 + m.d * y1, m.b * x1 + m.d * y1) + m.f; if (t < NPM.minY) NPM.minY = t;
+}
 let CAM = { x: 0, y: 0, f: 1 };
 function resize() {
   DPR = Math.min(3, window.devicePixelRatio || 1); VW = innerWidth; VH = innerHeight; cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
@@ -9821,7 +9947,13 @@ function drawBestiary(g, e, x, y) {
   if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
   return true;
 }
+/* draws one actor and records its real height above the feet for its overhead name (e._nh, back-buffer px; rises fast, settles slowly) */
 function drawEnt(e) {
+  NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; }
+  e._npF = NPM.frame; if (NPM.minY === Infinity) return;
+  const h = cl(SY(e.x, e.y) - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
+}
+function drawEnt0(e) {
   const x = SX(e.x, e.y), y = SY(e.x, e.y), g = ctx; g.save();
   if (e.hidden && e === P) g.globalAlpha = .45;
   const big = (e.kind === 'mon' || e.kind === 'pet') && e.type ? MON[e.type].size : 1;
@@ -9893,7 +10025,7 @@ function darkness() { return lightNow().dark; }   // kept for callers; the light
 const PXF = '"Pixelify Sans", ui-monospace, monospace';
 function render() {
   if (!P) return; const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
-  let camX = SX(P.x, P.y) - vw / 2, camY = SY(P.x, P.y) - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX; CAM.y = camY; CAM.f = DPR / DP;
+  let camX = SX(P.x, P.y) - vw / 2, camY = SY(P.x, P.y) - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX; CAM.y = camY; CAM.f = DPR / DP; NPM.frame++;
   const inDun = levelAt(Math.floor(P.x), Math.floor(P.y)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
@@ -9908,21 +10040,49 @@ function render() {
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
   drawOverlay(camX, camY);
 }
+/* ---- overhead names, health bars, telegraphs and speech: one screen-space pass after the world (v0.58, src/nameplate.js) ----
+   On by default for every actor drawn this frame (Menu → Names turns it back to the old rule: the selected actor and people nearby).
+   Hidden and invisible actors get nothing, since only actors the renderer drew can have a label, and a ghost sees only its own name (§4).
+   Labels keep a fixed CSS size at every zoom and on phones, sit over the measured sprite top (drawEnt, e._nh) and step upwards
+   out of each other's way in a fixed priority order: the selected actor, you, whoever is attacking you, then by distance. */
+function npName(e) { const n = e === P ? P.name : e.name || (e.type && MON[e.type] ? MON[e.type].n : ''); if (e._npN0 !== n) { e._npN0 = n; e._npN = NPL.clean(n); } return e._npN; }
+function npW(font, t) { const k = font + '|' + t; let w = NPM.w.get(k); if (w === undefined) { if (NPM.w.size > 3000) NPM.w.clear(); w = mctx.measureText(t).width; NPM.w.set(k, w); } return w; }
+function npOverlay(g, S) {
+  const L = NPM.pool, all = SETTINGS.names !== false, fs = Math.min(VW, VH) < 600 ? 12 : 13, font = `600 ${fs}px ${PXF}`; let n = 0; g.font = font;
+  for (const e of ents) {
+    if (e.gone) continue; const isC = e.kind === 'corpse', self = e === P;
+    if (isC) { if (P.ghost || !(e === P.sel || e.mine || e.allyBody)) continue; }             // remains keep their own interaction rule
+    else if (!NPL.visible({ self, gone: e.gone, dead: !!e.dead, hidden: !!e.hidden, invisible: e.invisUntil > GT, drawn: e._npF === NPM.frame, viewerGhost: !!P.ghost })) continue;
+    const [x, fy] = S(e.x, e.y), hh = isC ? 18 : (e._nh || (e.type && MON[e.type] ? MON[e.type].h : 74)), top = fy - hh / CAM.f - 2;
+    if (x < -150 || x > VW + 150 || top < -60 || top > VH + 80) continue;
+    const sel = e === P.sel, near = (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7;
+    const named = isC || sel || (all ? true : near), tele = e.kind === 'mon' && e.state === 'tele', say = !!(e.say && e.say.until > GT);
+    const bar = !isC && !self && (e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.max > 0 && (e.hp < e.max || sel);
+    if (!named && !bar && !tele && !say) continue;
+    const r = isC ? { color: NPL.COLORS.corpse, tag: null } : npRel(e); let text = named ? npName(e) : ''; if (text && r.tag) text += ' ' + r.tag;
+    const lb = L[n] || (L[n] = {}); n++;
+    lb.e = e; lb.x = Math.round(x); lb.y = Math.round(top); lb.text = text; lb.color = r.color; lb.bar = bar; lb.tele = tele; lb.say = say; lb.dim = (self && !!P.hidden) || (!!e.ghost && !self);
+    lb.w = Math.max(text ? npW(font, text) + 4 : 0, bar ? 36 : 0, tele ? 12 : 0); lb.h = (text ? fs + 2 : 0) + (bar ? 6 : 0) + (tele ? 18 : 0);
+    lb.pri = sel ? 0 : self ? 1 : (tele || (e.kind === 'mon' && e.target === P)) ? 2 : isC ? 4 : 3; lb.d = Math.round(Math.hypot(e.x - P.x, e.y - P.y) * 100); lb.key = String(e.actorId || e.aid || e.id || e.name || ''); lb.oy = 0; lb.crowded = false;
+  }
+  L.length = n; NPL.layout(L, { gap: 1, maxShift: 6 }); NPM.shown = n;
+  g.textAlign = 'center'; g.lineJoin = 'round';
+  for (const lb of L) {
+    const e = lb.e; let b = lb.y - lb.oy; g.globalAlpha = lb.dim ? .6 : lb.crowded ? .8 : 1;
+    if (lb.bar) { const w = 34, f = cl(e.hp / e.max, 0, 1); g.fillStyle = '#000'; g.fillRect(lb.x - w / 2 - 1, b - 5, w + 2, 6); g.fillStyle = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'; g.fillRect(lb.x - w / 2, b - 4, w * f, 4); b -= 6; }
+    if (lb.text) { g.font = font; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.92)'; g.strokeText(lb.text, lb.x, b + 1); g.fillStyle = lb.color; g.fillText(lb.text, lb.x, b + 1); b -= fs + 2; }
+    if (lb.tele) { g.font = `bold 18px ${PXF}`; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', lb.x, b + 2); g.fillStyle = '#ff5040'; g.fillText('!', lb.x, b + 2); b -= 18; }
+    g.textBaseline = 'alphabetic';
+    if (lb.say) { g.globalAlpha = 1; g.font = `13px ${PXF}`; const ty = b - 6, tw = g.measureText(e.say.t).width + 12; g.fillStyle = 'rgba(14,20,36,.88)'; g.fillRect(lb.x - tw / 2, ty - 13, tw, 18); g.strokeStyle = '#c8a860'; g.lineWidth = 1; g.strokeRect(lb.x - tw / 2 + .5, ty - 12.5, tw - 1, 17); g.fillStyle = '#f2ecdc'; g.fillText(e.say.t, lb.x, ty); }
+  }
+  g.globalAlpha = 1; g.textBaseline = 'alphabetic';
+}
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
   const g = mctx; g.setTransform(DPR, 0, 0, DPR, 0, 0); const S = (wx, wy) => [(SX(wx, wy) - camX) / CAM.f, (SY(wx, wy) - camY) / CAM.f]; g.textAlign = 'center';
   const [px, py] = S(P.x, P.y);
   annOverlay(g, S);
-  if (!P.ghost) for (const e of ents) {
-    if (e.gone || e === P || e.hidden) continue; const isC = e.kind === 'corpse';
-    const hgt = isC ? 18 : e.type && MON[e.type] ? MON[e.type].h : 74; const [x, top] = S(e.x, e.y); const yy = top - hgt / CAM.f * 1 - 6;
-    if (x < -150 || x > VW + 150 || yy < -40 || yy > VH + 40) continue;
-    const show = e === P.sel || (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7 || (isC && (e.mine || e.allyBody));
-    if ((e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.hp < e.max) { const w = 34, f = cl(e.hp / e.max, 0, 1); g.fillStyle = '#000'; g.fillRect(x - w / 2 - 1, yy - 1, w + 2, 6); g.fillStyle = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'; g.fillRect(x - w / 2, yy, w * f, 4); }
-    if (e.kind === 'mon' && e.state === 'tele') { g.font = `bold 18px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', x, yy - 8); g.fillStyle = '#ff5040'; g.fillText('!', x, yy - 8); }
-    if (show) { g.font = `13px ${PXF}`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.9)'; const nm = e.name; g.strokeText(nm, x, yy - (e.kind === 'mon' && e.state === 'tele' ? 26 : 6)); g.fillStyle = isC ? '#d8d0c0' : relColor(e); g.fillText(nm, x, yy - (e.kind === 'mon' && e.state === 'tele' ? 26 : 6)); }
-    if (e.say && e.say.until > GT) { g.font = `13px ${PXF}`; const ty = yy - 24; const tw = g.measureText(e.say.t).width + 12; g.fillStyle = 'rgba(14,20,36,.88)'; g.fillRect(x - tw / 2, ty - 13, tw, 18); g.strokeStyle = '#c8a860'; g.lineWidth = 1; g.strokeRect(x - tw / 2 + .5, ty - 12.5, tw - 1, 17); g.fillStyle = '#f2ecdc'; g.fillText(e.say.t, x, ty); }
-  }
+  npOverlay(g, S);
   for (const f of FX) { if (f.k !== 'txt') continue; const p = (GT - f.t0) / f.dur; const [x, y] = S(f.x, f.y); g.font = `bold 15px ${PXF}`; g.globalAlpha = 1 - p * p; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(f.t, x, y - 80 - p * 26); g.fillStyle = f.c; g.fillText(f.t, x, y - 80 - p * 26); g.globalAlpha = 1; }
   questMarkers(g, S);
   // ground-aim reticle preview
@@ -10159,7 +10319,7 @@ const PANELS = {
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
-  menu: () => ['Menu', `<div class="grid2">${btn('open', 'Abilities', { p: 'abilities' })}${btn('open', 'Log', { p: 'log' })}${btn('zoom', 'Zoom ×' + ZOOM)}${btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout')}${btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)')}${btn('mute', muted ? 'Sound off' : 'Sound on')}${btn('music', SFXA.musicOn ? 'Music on' : 'Music off')}${btn('savenow', 'Save now')}${btn('open', 'How to play', { p: 'help' })}</div><p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`],
+  menu: () => ['Menu', `<div class="grid2">${btn('open', 'Abilities', { p: 'abilities' })}${btn('open', 'Log', { p: 'log' })}${btn('zoom', 'Zoom ×' + ZOOM)}${btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on')}${btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout')}${btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)')}${btn('mute', muted ? 'Sound off' : 'Sound on')}${btn('music', SFXA.musicOn ? 'Music on' : 'Music off')}${btn('savenow', 'Save now')}${btn('open', 'How to play', { p: 'help' })}</div><p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`],
   quest: () => questPanel(), journal: () => journalPanel(),
   help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, E interact, B bandage self, 1–3 current bar slots, Tab target, Esc cancel.</p>`] };
 let PICK = [];
@@ -10215,6 +10375,7 @@ const ACT = {
   pick: d => { P.sel = PICK[+d.i]; closePanel(); },
   petatk: () => petCommand('attack'),
   zoom: () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; resize(); renderPanel(); }, mirror: () => { SETTINGS.mirror = !SETTINGS.mirror; document.body.classList.toggle('mirror', SETTINGS.mirror); saveSettings(); renderPanel(); },
+  names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
   wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
   rotok: () => { $('#rot').hidden = true; ROTOK = true; },
@@ -10883,7 +11044,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
+window.__SF = { NPM, npRel, NPL, missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
