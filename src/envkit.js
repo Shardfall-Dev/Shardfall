@@ -15,7 +15,7 @@ const KIT_REGIONS = [];
 function kitRegion(x0, y0, x1, y1, map, roads) { const r = { x0, y0, x1, y1, map, roads: roads || {} }; KIT_REGIONS.push(r); return r; }
 function kitRegionAt(x, y) { for (let i = KIT_REGIONS.length - 1; i >= 0; i--) { const r = KIT_REGIONS[i]; if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return r; } return null; }
 const kitMatAt = (r, x, y) => r.map[tAt(x, y)] || null;
-function kitGroundId(t, x, y) { if (!KIT_REGIONS.length) return null; const r = kitRegionAt(x, y); if (!r) return null; const m = r.map[t]; if (!m) return null; const h = hash(x, y); return 'ground_' + m + '_' + VAR(h); }
+function kitGroundId(t, x, y) { if (!KIT_REGIONS.length) return null; const r = kitRegionAt(x, y); if (!r) return null; const m = r.map[t]; if (!m) return null; if (ENV_SPR['ground_' + m + '_q00']) return 'ground_' + m + '_q' + (x & 3) + (y & 3); return 'ground_' + m + '_' + VAR(hash(x, y)); }
 /* verges: a road tile draws a grass fringe on each side whose neighbour is not road and a rounding at convex corners;
    a grass tile draws the road into a corner where both sides around it are road (stair-step roads read as curves) */
 const KIT_SIDES = [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]], KIT_CORNERS = [['NE', 0, 1], ['SE', 2, 1], ['SW', 2, 3], ['NW', 0, 3]];
@@ -47,13 +47,13 @@ function kitForgeFx(hearth, stack) {
    between the South Road and the Vespar cart road. It changes nothing without the flag and is never saved. ---- */
 const KIT_PROOF = /[?&#]kit=proof\b/.test(typeof location !== 'undefined' ? location.search + location.hash : '');
 function kitProof() {
-  const [bx, by] = annWarp(560, 314); const X = bx, Y = by;
+  const [bx, by] = annWarp(562, 380); const X = bx, Y = by;
   for (let y = Y - 14; y <= Y + 14; y++) for (let x = X - 14; x <= X + 16; x++) { const t = tAt(x, y); if (t !== T.RD) tSet(x, y, T.G); }
   // the road bend: from the South Road east past the forge, then turning north-east towards the cottage
   const pts = [[X - 13, Y + 7], [X - 2, Y + 7], [X + 4, Y + 5], [X + 8, Y], [X + 9, Y - 6]];
   for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [cx, cy] = pts[i + 1], n = Math.ceil(Math.hypot(cx - ax, cy - ay) * 3);
     for (let k = 0; k <= n; k++) { const px = ax + (cx - ax) * k / n, py = ay + (cy - ay) * k / n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx, dy) <= 1.6) tSet(Math.round(px + dx), Math.round(py + dy), T.DI); } }
-  kitRegion(X - 60, Y - 40, X + 60, Y + 40, { [T.G]: 'hill', [T.TR]: 'hill', [T.DI]: 'packed', [T.FL]: 'packed', [T.FG]: 'packed', [T.AN]: 'packed' }, { packed: 1 });
+  kitRegion(X - 34, Y - 22, X + 34, Y + 22, { [T.G]: 'hill', [T.TR]: 'hill', [T.DI]: 'packed', [T.FL]: 'packed', [T.FG]: 'packed', [T.AN]: 'packed' }, { packed: 1 });
   // Redbell Forge corner: an open-fronted granite forge facing the road, its hearth on the back wall under a broad stack
   const f = kitBuilding(X - 6, Y, 7, 4, 'S', 'granite', 'kit_forge', { open: true, chimney: [X - 3.5, Y + 3.2, 'chimney_forge'] });
   kitForgeFx(kitProp('forge_hearth', X - 3.5, Y + 3.35), [X - 3.5, Y + 3.2, 4.65]); LIGHTS.push({ x: X - 3.5, y: Y + 3.8, r: 5 });

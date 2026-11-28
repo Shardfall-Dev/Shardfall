@@ -76,11 +76,19 @@ def pack(sprites, page=1024, pad=2):
         pos[k] = (pg, x, y); x += w + pad; sh = max(sh, h)
     return pos, pg + 1
 
+# Ludo paint-overs that replace a Blender render. The Ludo image was made from that render (same canvas, possibly resized),
+# so it is scaled back to the render's size and keeps its anchor.
+OVERRIDES = {'mining-v1': {'tree_ridge_larch': 'mining-v1/ludo/tree_ridge_larch.webp',
+                          'tree_rowan': 'mining-v1/ludo/tree_rowan.webp'}}
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True); a = ap.parse_args()
     meta = json.load(open(os.path.join(a.raw, 'raw.json'))); sprites, anchors, kinds = {}, {}, {}
     for pid in sorted(meta):
-        m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png')); img, _, _ = pixelate(pid, im, m['kind'])
+        m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png'))
+        ov = OVERRIDES.get(a.kit, {}).get(pid)
+        if ov and os.path.exists(os.path.join(ROOT, 'assets', 'art', 'envkit', ov)): im = Image.open(os.path.join(ROOT, 'assets', 'art', 'envkit', ov)).convert('RGBA').resize(im.size, Image.LANCZOS)
+        img, _, _ = pixelate(pid, im, m['kind'])
         bb = img.getbbox()
         if not bb: print('empty', pid); continue
         sprites[pid] = img.crop(bb); anchors[pid] = (m['ax'] - bb[0], m['ay'] - bb[1]); kinds[pid] = m['kind']

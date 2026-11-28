@@ -70,6 +70,46 @@ def mat_color(name='col', rough=0.88, noise=0.0, emit=0.0):
         L.new(oi.outputs['Color'], bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = emit
     MATS[key] = m; return m
 
+# ---------------------------------------------------------------- Ludo textures (seamless, square): mapped in world space with
+# a 2 m period, so pieces on odd grid positions are rendered as "_b" variants offset by half a period and neighbours join.
+TEXDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'art', 'envkit')
+TEXTURES = {}            # filled per kit: name -> path
+CUR_OFF = [0.0, 0.0]     # texture offset (in periods) along game x and game y for the piece being built
+PERIOD = 2.0
+def has_tex(name): return name in TEXTURES and os.path.exists(TEXTURES[name])
+def mat_tex(name, rough=0.85, bump=0.45, period=PERIOD, tint=1.0):
+    key = ('tex', name, tuple(CUR_OFF), period, bump, tint)
+    if key in MATS: return MATS[key]
+    m = bpy.data.materials.new('tex_' + name); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
+    bs = N['Principled BSDF']; bs.inputs['Roughness'].default_value = rough
+    tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1 / period, 1 / period, 1 / period)
+    mp.inputs['Location'].default_value = (CUR_OFF[0], -CUR_OFF[1], 0)
+    im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(TEXTURES[name], check_existing=True); im.projection = 'BOX'; im.projection_blend = 0.12; im.interpolation = 'Cubic'
+    L.new(tc.outputs['Object'], mp.inputs['Vector']); L.new(mp.outputs['Vector'], im.inputs['Vector'])
+    oi = N.new('ShaderNodeObjectInfo'); mix = N.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = 1.0
+    L.new(im.outputs['Color'], mix.inputs['A']); L.new(oi.outputs['Color'], mix.inputs['B']); L.new(mix.outputs['Result'], bs.inputs['Base Color'])
+    if bump:
+        bw = N.new('ShaderNodeRGBToBW'); bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.02
+        L.new(im.outputs['Color'], bw.inputs['Color']); L.new(bw.outputs['Val'], bp.inputs['Height']); L.new(bp.outputs['Normal'], bs.inputs['Normal'])
+    MATS[key] = m; return m
+WHITE = (1, 1, 1, 1)
+
+def tex_slab(a0, a1, z0, z1, t, along, name, tint=WHITE):
+    if along == 'x': return box(a0, -t / 2, z0, a1, t / 2, z1, tint, mat=mat_tex(name))
+    return box(-t / 2, a0, z0, t / 2, a1, z1, tint, mat=mat_tex(name))
+
+def tex_holed(L, z0, H, t, along, name, opening):
+    if not opening: return tex_slab(0, L, z0, H, t, along, name)
+    o0, o1, zl, zh = opening
+    if o0 > 0.001: tex_slab(0, o0, z0, H, t, along, name)
+    if o1 < L - 0.001: tex_slab(o1, L, z0, H, t, along, name)
+    if zl > z0 + 0.001: tex_slab(o0, o1, z0, zl, t, along, name)
+    if zh < H - 0.001: tex_slab(o0, o1, max(z0, zh), H, t, along, name)
+
+def oak_box(*a, **kw):
+    kw.setdefault('mat', mat_tex('oak', bump=0.3, period=1.0) if has_tex('oak') else None)
+    return box(*a, hexcol(PAL['oak']) if not has_tex('oak') else (0.62, 0.55, 0.5, 1), **kw)
+
 def shadow_catcher(size=6):
     me = bpy.data.meshes.new('sc'); bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=size); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new('ShadowCatcher', me); bpy.context.scene.collection.objects.link(o); o.is_shadow_catcher = True
@@ -204,6 +244,19 @@ def frame_run(rnd, L, H, t, along='x', opening=None, z_plinth=0.42):
         if along == 'x': box(L / 2 - 0.5, -d, zc - 0.035, L / 2 + 0.5, d, zc + 0.035, ok, ry=s * 38)
         else: box(-d, L / 2 - 0.5, zc - 0.035, d, L / 2 + 0.5, zc + 0.035, ok, rx=s * 38)
 
+def frame_tex(rnd, L, H, t, along, opening, z_plinth=0.42):
+    tex_slab(0, L, 0, z_plinth, t + 0.03, along, 'granite') if has_tex('granite') else rubble_run(rnd, L, z_plinth, t + 0.02, along)
+    tex_holed(L, z_plinth, H, t * 0.9, along, 'limewash', opening)
+    d = t * .5 + 0.012
+    def B(a0, a1, z0, z1, **kw):
+        if along == 'x': return oak_box(a0, -d, z0, a1, d, z1, **kw)
+        return oak_box(-d, a0, z0, d, a1, z1, **kw)
+    B(0, L, z_plinth, z_plinth + 0.1); B(0, L, H - 0.12, H); B(0, 0.1, z_plinth, H); B(L - 0.1, L, z_plinth, H)
+    if not opening:
+        B(0, L, 1.42, 1.5); s_ = 1 if rnd.random() < 0.5 else -1; zc = (z_plinth + 1.42) / 2
+        if along == 'x': B(L / 2 - 0.5, L / 2 + 0.5, zc - 0.035, zc + 0.035, ry=s_ * 38)
+        else: B(L / 2 - 0.5, L / 2 + 0.5, zc - 0.035, zc + 0.035, rx=s_ * 38)
+
 def window_dressing(rnd, along, o0, o1, zl, zh, t, kind):
     """frame, sill, mullion, dark glazing and a pair of open shutters"""
     ok = hexcol(PAL['oak']); dk = hexcol('#1f2328'); sh = hexcol('#5a6a4a', 0.05, rnd)
@@ -236,13 +289,19 @@ def wall_piece(mat, along, kind, seed):
     opening = None
     if kind == 'window': opening = (0.3, 0.7, 1.0, 1.58)
     if kind == 'door': opening = (0.16, 0.84, 0.0, 2.0)
-    if mat == 'granite': rubble_run(rnd, L, H, t, along, 0.0, opening)
+    if mat == 'granite' and has_tex('granite'): tex_holed(L, 0.0, H, t, along, 'granite', opening)
+    elif mat == 'whitewash' and has_tex('limewash'): frame_tex(rnd, L, H, t, along, opening)
+    elif mat == 'granite': rubble_run(rnd, L, H, t, along, 0.0, opening)
     else: frame_run(rnd, L, H, t, along, opening)
     if kind == 'window': window_dressing(rnd, along, *opening, t, 'dark')
     if kind == 'door': door_reveal(along, opening[0], opening[1], opening[3], t)
 
 def corner_piece(mat, seed):
     rnd = random.Random(seed); s = 0.105
+    if mat == 'granite' and has_tex('granite'):
+        box(-s - 0.02, -s - 0.02, 0, s + 0.02, s + 0.02, WALL_H + 0.06, WHITE, mat=mat_tex('granite', period=1.0), bevel=0.015); return
+    if mat == 'whitewash' and has_tex('oak'):
+        box(-s - .03, -s - .03, 0, s + .03, s + .03, 0.42, WHITE, mat=mat_tex('granite', period=1.0)); oak_box(-s, -s, 0.42, s, s, WALL_H + 0.06); return
     if mat == 'granite':
         z = 0.0; i = 0
         while z < WALL_H + 0.08:
@@ -256,6 +315,16 @@ def corner_piece(mat, seed):
 def roof_panel(side, seed, x_len=1.0):
     """one tile of slate roof along game x. side 'far': eave at y=0 rising to the ridge at y=1; 'near': ridge at y=0 down to y=1."""
     rnd = random.Random(seed); run = 1.0 + OVER; rise = RIDGE_H - EAVE_H
+    if has_tex('slate'):
+        def P2(f, a, lift=0.0): dist = f * run; return G(a, (1.0 + OVER - dist) if side == 'near' else (dist - OVER), EAVE_H + f * rise + lift)
+        bm = bmesh.new(); vv = [bm.verts.new(P2(0, 0, .04)), bm.verts.new(P2(0, x_len, .04)), bm.verts.new(P2(1, x_len, .04)), bm.verts.new(P2(1, 0, .04))]
+        bm.faces.new(vv if side == 'far' else vv[::-1]); bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.06)
+        o = _obj(bm, 'slates', WHITE, mat_tex('slate', rough=0.55, bump=0.7, period=1.0))
+        ey = (1.0 + OVER) if side == 'near' else -OVER
+        box(0, ey - 0.03, EAVE_H - 0.12, x_len, ey + 0.03, EAVE_H + 0.02, hexcol(PAL['oakd']))
+        if side == 'near':
+            for c in range(4): box(c * 0.25 + 0.005, -0.07, RIDGE_H + 0.03, c * 0.25 + 0.245, 0.07, RIDGE_H + 0.11, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02)
+        return
     slope = math.atan2(rise, run); L = math.hypot(run, rise); rows = 7; rl = L / rows
     deck = hexcol('#2c3036')
     for r in range(rows):
@@ -289,7 +358,15 @@ def gable_piece(mat, side, seed):
     """the triangle of end wall under one roof panel, on the plane x = 0 (game). far: y 0..1 rising; near: y 0..1 falling."""
     rnd = random.Random(seed); t = WALL_T
     pts = [(0, WALL_H), (1, WALL_H), (1, RIDGE_H)] if side == 'far' else [(0, WALL_H), (1, WALL_H), (0, RIDGE_H)]
-    if mat == 'granite':
+    tn = 'granite' if mat == 'granite' else 'limewash'
+    if has_tex(tn):
+        bm = bmesh.new(); a = [bm.verts.new(G(-t * .45, y, z)) for y, z in pts]; b = [bm.verts.new(G(t * .45, y, z)) for y, z in pts]
+        bm.faces.new(a); bm.faces.new(b[::-1]); [bm.faces.new((a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i])) for i in range(3)]
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'gable', WHITE, mat_tex(tn))
+        if mat != 'granite':
+            d = t / 2 + 0.012; yk = 1 if side == 'far' else 0
+            oak_box(-d, yk - 0.05, WALL_H, d, yk + 0.05, RIDGE_H); oak_box(-d, 0.45, WALL_H, d, 0.55, WALL_H + (RIDGE_H - WALL_H) * 0.5)
+    elif mat == 'granite':
         # rubble courses clipped to the triangle
         z = WALL_H
         while z < RIDGE_H - 0.02:
@@ -322,6 +399,13 @@ def gable_piece(mat, side, seed):
 
 def chimney(kind, seed):
     rnd = random.Random(seed)
+    if has_tex('granite'):
+        w, d, h0, h1 = (0.62, 0.5, 1.6, RIDGE_H + 1.25) if kind == 'forge' else (0.24, 0.24, 1.8, RIDGE_H + 0.7)
+        box(-w, -d, h0, w, d, h1, (0.85, 0.85, 0.85, 1), mat=mat_tex('granite', period=1.0 if kind == 'forge' else 0.6), bevel=0.02)
+        box(-w - .06, -d - .06, h1, w + .06, d + .06, h1 + 0.12, hexcol('#5f5b55'), bevel=0.02)
+        box(-w + .08, -d + .08, h1 + 0.05, w - .08, d - .08, h1 + 0.125, hexcol('#151312'))
+        if kind != 'forge': cyl(0, 0, h1 + .12, h1 + .24, 0.08, hexcol('#8a4a2a'))
+        return
     if kind == 'forge':      # broad granite stack with a corbelled cap, a little soot
         w, d, h0, h1 = 0.62, 0.5, 1.6, RIDGE_H + 1.25
         z = h0
@@ -468,7 +552,12 @@ def boulder_granite(seed):
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
+def off(fn, ox=0.0, oy=0.0):
+    def run(): CUR_OFF[0], CUR_OFF[1] = ox, oy; fn()
+    return run
+
 def kit_mining_v1():
+    for n in ('granite', 'slate', 'limewash', 'oak'): TEXTURES[n] = os.path.join(TEXDIR, 'mining-v1', 'ludo', f'tex_{n}.webp')
     K = {}
     for mat in ('granite', 'whitewash'):
         for kind in ('plain', 'window', 'door'):
@@ -477,9 +566,15 @@ def kit_mining_v1():
             K[f'wall_{mat}{suf}_z'] = (lambda m=mat, k=kind: wall_piece(m, 'z', k, hash((m, k, 'z')) & 0xffff), 64, 140, 52, 118, 'wall')
         K[f'corner_{mat}'] = (lambda m=mat: corner_piece(m, 7), 32, 130, 16, 118, 'wall')
         K[f'gable_{mat}_far_x'] = (lambda m=mat: gable_piece(m, 'far', 11), 64, 180, 40, 160, 'wall')
-        K[f'gable_{mat}_near_x'] = (lambda m=mat: gable_piece(m, 'near', 12), 64, 180, 40, 160, 'wall')
+        K[f'gable_{mat}_near_x'] = (off(lambda m=mat: gable_piece(m, 'near', 12), 0, .5), 64, 180, 40, 160, 'wall')
+        for kind in ('plain', 'window', 'door'):   # odd grid positions: the texture continues from the neighbour
+            suf = '' if kind == 'plain' else ('_window' if kind == 'window' else '_doorframe')
+            K[f'wall_{mat}{suf}_x_b'] = (off(lambda m=mat, k=kind: wall_piece(m, 'x', k, hash((m, k, 'xb')) & 0xffff), .5, 0), 64, 140, 12, 118, 'wall')
+            K[f'wall_{mat}{suf}_z_b'] = (off(lambda m=mat, k=kind: wall_piece(m, 'z', k, hash((m, k, 'zb')) & 0xffff), 0, .5), 64, 140, 52, 118, 'wall')
     K['roof_slate_far_x'] = (lambda: roof_panel('far', 21), 96, 190, 32, 168, 'wall')
-    K['roof_slate_near_x'] = (lambda: roof_panel('near', 22), 96, 190, 32, 168, 'wall')
+    K['roof_slate_near_x'] = (off(lambda: roof_panel('near', 22), 0, .5), 96, 190, 32, 168, 'wall')
+    K['roof_slate_far_x_b'] = (off(lambda: roof_panel('far', 23), .5, 0), 96, 190, 32, 168, 'wall')
+    K['roof_slate_near_x_b'] = (off(lambda: roof_panel('near', 24), .5, .5), 96, 190, 32, 168, 'wall')
     K['chimney_forge'] = (lambda: chimney('forge', 31), 96, 260, 48, 236, 'wall')
     K['chimney_cottage'] = (lambda: chimney('cottage', 32), 48, 220, 24, 200, 'wall')
     K['post_timber'] = (lambda: timber_post(41), 32, 120, 16, 106, 'wall')
@@ -508,7 +603,7 @@ def main(argv):
     meta_p = os.path.join(a.out, 'raw.json'); meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
     for pid, (fn, W, H, ax, ay, kind) in K.items():
         if only and pid not in only: continue
-        MATS.clear(); sc = reset_scene(a.samples); fn()
+        MATS.clear(); CUR_OFF[0] = CUR_OFF[1] = 0.0; sc = reset_scene(a.samples); fn()
         if kind in ('prop', 'tree'): shadow_catcher(8)
         aim_camera(sc, W, H, ax, ay); sc.render.filepath = os.path.join(a.out, pid + '.png')
         bpy.ops.render.render(write_still=True)

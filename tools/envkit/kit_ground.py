@@ -112,8 +112,9 @@ def fringe(grass, road, mask, seed):
     alpha = ((mask > 0) | tufts).astype(float)
     return tex, alpha
 
+LUDO_TEX = {}
 def verges(road_m, grass_m, out, meta):
-    U, V = uvgrid(); road, grass = MATERIALS[road_m](1), MATERIALS[grass_m](1)
+    U, V = uvgrid(); road, grass = LUDO_TEX.get(road_m, MATERIALS[road_m](1)), LUDO_TEX.get(grass_m, MATERIALS[grass_m](1))
     wob = pnoise(700, 6.0) - 0.5; wob2 = pnoise(701, 14.0) - 0.5
     for s, f in SIDES.items():
         d = f(U, V); mask = (0.2 + wob * 0.22 + wob2 * 0.08) - d
@@ -129,10 +130,44 @@ def verges(road_m, grass_m, out, meta):
         tex = road.copy(); edge = (m2 > 0) & (m2 < 0.06); tex[edge] = grass[edge] * 0.8
         save(to_tile(tex, (m2 > 0).astype(float)), f'fill_{road_m}_{c}', out, meta)
 
+# ---------------------------------------------------------------- Ludo ground (createTile, diamond grid): one 1472x736 seamless
+# diamond is spread over Q x Q game tiles, so each tile shows a quarter of the painting at full detail and the pattern
+# repeats only every Q tiles. Colour is matched to TARGET so Ludo and Saltmarsh ground sit together.
+LUDO_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'art', 'envkit')
+Q = 4
+def ludo_square(path, n=N * Q):
+    im = np.asarray(Image.open(path).convert('RGB'), float); H, W = im.shape[:2]
+    a = (np.arange(n) + 0.5) / n; U, V = np.meshgrid(a, a)                      # rows = v, cols = u
+    sx = W / 2 + (U - V) * W / 2; sy = (U + V) * H / 2
+    x0 = np.clip(np.floor(sx - .5).astype(int), 0, W - 2); y0 = np.clip(np.floor(sy - .5).astype(int), 0, H - 2); fx = (sx - .5 - x0)[..., None]; fy = (sy - .5 - y0)[..., None]
+    c = im[y0, x0] * (1 - fx) * (1 - fy) + im[y0, x0 + 1] * fx * (1 - fy) + im[y0 + 1, x0] * (1 - fx) * fy + im[y0 + 1, x0 + 1] * fx * fy
+    return c
+
+def ludo_tiles(m, path, out, meta):
+    big = ludo_square(path); mean = big.reshape(-1, 3).mean(0); big = big * (np.array(TARGET[m]) / mean)
+    # gentle contrast lift after the colour match, so detail survives the reduction to 64 px
+    mm = big.mean(axis=(0, 1)); big = mm + (big - mm) * 1.15
+    S = 4; u, v = diamond_uv(64 * S, 33 * S); u = (u * S + (0.5 * S - 0.5) * 0) ; 
+    for qi in range(Q):
+        for qj in range(Q):
+            uu, vv = diamond_uv(64 * S, 33 * S)
+            # supersampled diamond: the supersampled grid has its top vertex at (32S, S)
+            ii, jj = np.meshgrid(np.arange(64 * S) + 0.5, np.arange(33 * S) + 0.5); sx, sy = (ii - 32 * S) / (32 * S), (jj - S) / (16 * S)
+            uu, vv = (sx + sy) / 2, (sy - sx) / 2
+            inside = (uu >= -0.015) & (uu < 1.015) & (vv >= -0.015) & (vv < 1.015)
+            xi = (np.floor((uu + qi) * N).astype(int)) % (N * Q); yi = (np.floor((vv + qj) * N).astype(int)) % (N * Q)
+            col = big[yi, xi]; col[~inside] = 0
+            c = col.reshape(33, S, 64, S, 3).mean(axis=(1, 3)); a = inside.reshape(33, S, 64, S).mean(axis=(1, 3))
+            c = c / np.maximum(a, 1e-6)[..., None]
+            o = np.zeros((33, 64, 4), np.uint8); o[..., :3] = np.clip(c, 0, 255); o[..., 3] = np.where(a >= 0.5, 255, 0)
+            save(Image.fromarray(o, 'RGBA'), f'ground_{m}_q{qi}{qj}', out, meta)
+    return big[:N, :N]          # the first tile's texture, for verges
+
 def save(img, pid, out, meta):
     img.save(os.path.join(out, pid + '.png')); meta[pid] = {'w': 64, 'h': 33, 'ax': 32, 'ay': 1, 'kind': 'ground'}
 
-KITS = {'mining-v1': {'ground': ['hill', 'packed', 'setts', 'scree'], 'verges': [('packed', 'hill'), ('setts', 'hill'), ('scree', 'hill')]}}
+KITS = {'mining-v1': {'ground': ['hill', 'packed', 'setts', 'scree'], 'verges': [('packed', 'hill'), ('setts', 'hill'), ('scree', 'hill')],
+                      'ludo': {m: f'mining-v1/ludo/tile_{m}.webp' for m in ('hill', 'packed', 'setts', 'scree')}}}
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--out', required=True); a = ap.parse_args()
@@ -140,5 +175,7 @@ if __name__ == '__main__':
     K = KITS[a.kit]
     for m in K['ground']:
         for v in (1, 2, 3): save(to_tile(MATERIALS[m](v)), f'ground_{m}_{v}', a.out, meta)
+        lp = os.path.join(LUDO_DIR, K.get('ludo', {}).get(m, '-'))
+        if os.path.exists(lp): LUDO_TEX[m] = ludo_tiles(m, lp, a.out, meta)
     for road_m, grass_m in K['verges']: verges(road_m, grass_m, a.out, meta)
     json.dump(meta, open(mp, 'w'), indent=1, sort_keys=True); print('ground pieces:', sum(1 for k in meta.values() if k['kind'] == 'ground'))

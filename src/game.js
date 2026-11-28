@@ -1144,6 +1144,7 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
+  const alt = (id, n) => (n & 1) && ENV_SPR[id + '_b'] ? id + '_b' : id; // half-period texture variant on odd tiles
   for (let i = 0; i < w; i++) for (const ey of [y, y + d]) {
     if (ey === openY) {
       if (kitOpen && ENV_SPR.beam_timber_x) place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: ey === y + d });
@@ -1151,13 +1152,13 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       continue; }
     const isDoor = ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
-    place(id, x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
+    place(alt(id, x + i), x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), K.door); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
   }
-  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const win = j % 2 === 1; place(`wall_${wall}_${win ? 'window_' : ''}z`, ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true }); }
+  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const win = j % 2 === 1; place(alt(`wall_${wall}_${win ? 'window_' : ''}z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true }); }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
-  const roof = []; for (let z = y; z < y + d; z += 2) { for (let i = 0; i < w; i++) { roof.push([K.roofFar, x + i, z]); roof.push([K.roofNear, x + i, z + 1]); } roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1], [K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]); }
+  const roof = []; for (let z = y; z < y + d; z += 2) { for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); } roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1], [K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]); }
   if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash' && mat !== 'granite') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
