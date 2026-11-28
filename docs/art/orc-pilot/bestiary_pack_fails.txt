@@ -1,0 +1,125 @@
+FAIL idle/S/Idle00: feet on row 148, pivot row 137
+FAIL idle/S/Idle01: feet on row 148, pivot row 137
+FAIL idle/S/Idle02: feet on row 148, pivot row 137
+FAIL idle/S/Idle03: feet on row 148, pivot row 137
+FAIL idle/SW/Idle00: feet on row 153, pivot row 137
+FAIL idle/SW/Idle01: feet on row 153, pivot row 137
+FAIL idle/SW/Idle02: feet on row 153, pivot row 137
+FAIL idle/SW/Idle03: feet on row 153, pivot row 137
+FAIL walk/SW/Walk01: feet on row 151, allowed 133..148
+FAIL walk/SW/Walk07: feet on row 149, allowed 133..148
+FAIL death/SW/Death06: touches the cell border (47, 65, 160, 147) (no room)
+FAIL death/SW/Death07: touches the cell border (42, 78, 160, 158) (no room)
+FAIL idle/W/Idle00: feet on row 154, pivot row 137
+FAIL idle/W/Idle01: feet on row 154, pivot row 137
+FAIL idle/W/Idle02: feet on row 154, pivot row 137
+FAIL idle/W/Idle03: feet on row 154, pivot row 137
+FAIL walk/W/Walk00: feet on row 151, allowed 133..148
+FAIL walk/W/Walk01: feet on row 152, allowed 133..148
+FAIL walk/W/Walk02: feet on row 152, allowed 133..148
+FAIL walk/W/Walk03: feet on row 153, allowed 133..148
+FAIL walk/W/Walk04: feet on row 153, allowed 133..148
+FAIL walk/W/Walk05: feet on row 155, allowed 133..148
+FAIL walk/W/Walk06: feet on row 151, allowed 133..148
+FAIL walk/W/Walk07: feet on row 150, allowed 133..148
+FAIL death/W/Death05: touches the cell border (50, 89, 160, 154) (no room)
+FAIL death/W/Death06: touches the cell border (53, 104, 160, 158) (no room)
+FAIL death/W/Death07: touches the cell border (50, 107, 160, 157) (no room)
+FAIL idle/NW/Idle00: feet on row 154, pivot row 137
+FAIL idle/NW/Idle01: feet on row 154, pivot row 137
+FAIL idle/NW/Idle02: feet on row 154, pivot row 137
+FAIL idle/NW/Idle03: feet on row 154, pivot row 137
+FAIL walk/NW/Walk00: feet on row 152, allowed 133..148
+FAIL walk/NW/Walk01: feet on row 154, allowed 133..148
+FAIL walk/NW/Walk02: feet on row 156, allowed 133..148
+FAIL walk/NW/Walk03: feet on row 156, allowed 133..148
+FAIL walk/NW/Walk04: touches the cell border (53, 68, 127, 160) (no room)
+FAIL walk/NW/Walk04: feet on row 158, allowed 133..148
+FAIL walk/NW/Walk05: touches the cell border (54, 67, 128, 160) (no room)
+FAIL walk/NW/Walk05: feet on row 158, allowed 133..148
+FAIL walk/NW/Walk06: touches the cell border (61, 66, 128, 160) (no room)
+FAIL walk/NW/Walk06: feet on row 158, allowed 133..148
+FAIL walk/NW/Walk07: feet on row 150, allowed 133..148
+FAIL death/NW/Death05: touches the cell border (42, 108, 146, 160) (no room)
+FAIL death/NW/Death06: touches the cell border (43, 102, 160, 160) (no room)
+FAIL death/NW/Death07: touches the cell border (41, 113, 160, 160) (no room)
+FAIL idle/N/Idle00: touches the cell border (48, 69, 111, 160) (no room)
+FAIL idle/N/Idle00: feet on row 158, pivot row 137
+FAIL idle/N/Idle01: touches the cell border (48, 69, 111, 160) (no room)
+FAIL idle/N/Idle01: feet on row 158, pivot row 137
+FAIL idle/N/Idle02: touches the cell border (47, 69, 111, 160) (no room)
+FAIL idle/N/Idle02: feet on row 158, pivot row 137
+FAIL idle/N/Idle03: touches the cell border (48, 69, 111, 160) (no room)
+FAIL idle/N/Idle03: feet on row 158, pivot row 137
+FAIL walk/N/Walk00: touches the cell border (49, 55, 111, 160) (no room)
+FAIL walk/N/Walk00: feet on row 158, allowed 133..148
+FAIL walk/N/Walk01: touches the cell border (48, 55, 110, 160) (no room)
+FAIL walk/N/Walk01: feet on row 158, allowed 133..148
+FAIL walk/N/Walk02: feet on row 157, allowed 133..148
+FAIL walk/N/Walk03: feet on row 156, allowed 133..148
+FAIL walk/N/Walk04: feet on row 157, allowed 133..148
+FAIL walk/N/Walk05: touches the cell border (48, 68, 111, 160) (no room)
+FAIL walk/N/Walk05: feet on row 158, allowed 133..148
+FAIL walk/N/Walk06: feet on row 157, allowed 133..148
+FAIL walk/N/Walk07: feet on row 156, allowed 133..148
+FAIL hit/N/Hit00: touches the cell border (47, 74, 110, 160) (no room)
+FAIL hit/N/Hit01: touches the cell border (47, 67, 111, 160) (no room)
+FAIL hit/N/Hit02: touches the cell border (47, 69, 110, 160) (no room)
+FAIL hit/N/Hit03: touches the cell border (47, 69, 110, 160) (no room)
+FAIL hit/N/Hit04: touches the cell border (47, 69, 110, 160) (no room)
+FAIL death/N/Death05: touches the cell border (42, 103, 111, 160) (no room)
+FAIL death/N/Death06: touches the cell border (44, 101, 108, 160) (no room)
+FAIL death/N/Death07: touches the cell border (43, 111, 108, 160) (no room)
+FAIL idle/NE/Idle00: touches the cell border (49, 69, 121, 160) (no room)
+FAIL idle/NE/Idle00: feet on row 158, pivot row 137
+FAIL idle/NE/Idle01: touches the cell border (48, 68, 121, 160) (no room)
+FAIL idle/NE/Idle01: feet on row 158, pivot row 137
+FAIL idle/NE/Idle02: touches the cell border (47, 68, 119, 160) (no room)
+FAIL idle/NE/Idle02: feet on row 158, pivot row 137
+FAIL idle/NE/Idle03: touches the cell border (48, 69, 120, 160) (no room)
+FAIL idle/NE/Idle03: feet on row 158, pivot row 137
+FAIL walk/NE/Walk00: touches the cell border (41, 64, 121, 160) (no room)
+FAIL walk/NE/Walk00: feet on row 158, allowed 133..148
+FAIL walk/NE/Walk01: touches the cell border (41, 64, 120, 160) (no room)
+FAIL walk/NE/Walk01: feet on row 158, allowed 133..148
+FAIL walk/NE/Walk02: feet on row 157, allowed 133..148
+FAIL walk/NE/Walk03: feet on row 149, allowed 133..148
+FAIL walk/NE/Walk04: feet on row 151, allowed 133..148
+FAIL walk/NE/Walk05: feet on row 153, allowed 133..148
+FAIL walk/NE/Walk06: feet on row 154, allowed 133..148
+FAIL walk/NE/Walk07: feet on row 156, allowed 133..148
+FAIL hit/NE/Hit00: touches the cell border (44, 72, 118, 160) (no room)
+FAIL hit/NE/Hit01: touches the cell border (46, 71, 120, 160) (no room)
+FAIL hit/NE/Hit02: touches the cell border (49, 69, 121, 160) (no room)
+FAIL hit/NE/Hit03: touches the cell border (48, 69, 120, 160) (no room)
+FAIL hit/NE/Hit04: touches the cell border (46, 68, 118, 160) (no room)
+FAIL death/NE/Death00: touches the cell border (46, 67, 109, 160) (no room)
+FAIL death/NE/Death01: touches the cell border (52, 72, 97, 160) (no room)
+FAIL death/NE/Death02: touches the cell border (54, 73, 105, 160) (no room)
+FAIL death/NE/Death03: touches the cell border (54, 75, 107, 160) (no room)
+FAIL death/NE/Death05: touches the cell border (1, 101, 113, 160) (no room)
+FAIL death/NE/Death06: touches the cell border (0, 98, 113, 160) (no room)
+FAIL death/NE/Death07: touches the cell border (1, 108, 117, 160) (no room)
+FAIL idle/E/Idle00: feet on row 156, pivot row 137
+FAIL idle/E/Idle01: feet on row 156, pivot row 137
+FAIL idle/E/Idle02: feet on row 156, pivot row 137
+FAIL idle/E/Idle03: feet on row 156, pivot row 137
+FAIL walk/E/Walk00: feet on row 152, allowed 133..148
+FAIL walk/E/Walk01: feet on row 154, allowed 133..148
+FAIL walk/E/Walk02: feet on row 150, allowed 133..148
+FAIL walk/E/Walk03: feet on row 150, allowed 133..148
+FAIL walk/E/Walk04: feet on row 151, allowed 133..148
+FAIL walk/E/Walk05: feet on row 152, allowed 133..148
+FAIL walk/E/Walk06: feet on row 152, allowed 133..148
+FAIL walk/E/Walk07: feet on row 152, allowed 133..148
+FAIL death/E/Death05: touches the cell border (0, 83, 110, 154) (no room)
+FAIL death/E/Death06: touches the cell border (0, 103, 107, 160) (no room)
+FAIL death/E/Death07: touches the cell border (0, 107, 109, 160) (no room)
+FAIL idle/SE/Idle00: feet on row 146, pivot row 137
+FAIL idle/SE/Idle01: feet on row 146, pivot row 137
+FAIL idle/SE/Idle02: feet on row 146, pivot row 137
+FAIL idle/SE/Idle03: feet on row 146, pivot row 137
+FAIL walk/SE/Walk03: feet on row 149, allowed 133..148
+FAIL walk/SE/Walk05: feet on row 150, allowed 133..148
+FAIL death/SE/Death06: touches the cell border (0, 88, 117, 145) (no room)
+FAIL death/SE/Death07: touches the cell border (0, 87, 119, 159) (no room)
