@@ -19,5 +19,32 @@
   "Walk",
   "Attack"
  ],
- "removed_bone_display_shapes": 1
+ "removed_bone_display_shapes": 1,
+ "clips": {
+  "Idle": {
+   "frames": 61,
+   "fps": 24.0,
+   "cycle_frames": 30,
+   "cycles": 2.0,
+   "source": "idle_idle_loop_quaternius.glb",
+   "mode": "converted"
+  },
+  "Walk": {
+   "frames": 97,
+   "fps": 24.0,
+   "cycle_frames": 32,
+   "cycles": 3.0,
+   "source": "walk_walk_forward.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 84,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycles": 1,
+   "source": "attack_1h_slash_diagonal.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
 }

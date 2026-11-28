@@ -22,8 +22,8 @@
   "geometry_0": {
    "faces": 51151,
    "by_kind": {
-    "fixed": 36793,
-    "primary": 14358
+    "fixed": 37241,
+    "primary": 13910
    },
    "texture": "Image_0",
    "texture_size": [
