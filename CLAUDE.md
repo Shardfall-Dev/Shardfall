@@ -14,8 +14,10 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 
 ## Builds and versions
 
-- Every build gets a version number, and that number goes in every delivered file name (`Shardfall_v0.47.html`). The repo keeps only the current web build. Open PRs may already have claimed the next numbers, so check them first.
-- To ship a build, follow the `shardfall-shipping` skill (`.claude/skills/shardfall-shipping/SKILL.md`): versioning, generated files, build, checks, save compatibility, docs, PR, Pages.
+- Every build gets a version number, and that number goes in every delivered file name (`Shardfall_v0.47.html`). The repo keeps only the current web build.
+- Open PRs reserve their version numbers. Before picking a number, list the open PRs and the `Shardfall_v*.html` files they add, and take the next number that neither `main` nor any open PR uses.
+- When another PR merges first with the same or a higher number, the PR still open renumbers: rebase onto `main`, move to the next free number, rebuild, and update its README section, file names and PR title. Stacked PRs renumber together and stay in order. If the PR that merged had a lower number, rebase and rebuild but keep your number.
+- To ship a build, follow the `shardfall-shipping-checklist` skill. Its only copy is `.claude/skills/shardfall-shipping-checklist/SKILL.md` in this repo. Change the checklist there, in a PR, not in an account or chat copy.
 - A merge to `main` publishes the newest build to https://shardfall-dev.github.io/Shardfall/ through `.github/workflows/pages.yml`. The owner's son playtests from that link on a Mac, so it has to keep working.
 - Old saves must keep loading. Change the save format only with a version bump, a migration, a backup and a test.
 

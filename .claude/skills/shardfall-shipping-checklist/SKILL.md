@@ -1,5 +1,5 @@
 ---
-name: shardfall-shipping
+name: shardfall-shipping-checklist
 description: Use when shipping a new Shardfall build — versioning, building, running checks, updating docs, opening the PR and confirming the GitHub Pages link.
 ---
 
@@ -16,7 +16,9 @@ Work through these steps in order. If you skip a step, say so in the final repor
 - Check for constraints the owner set for this release. For example, a stabilization release means no new mechanics, no balance, art, world or item-ID changes, and old saves must keep working.
 
 ## 2. Version number
-- Find the newest build: `ls Shardfall_v*.html | grep -v _offline | sort -V | tail -1`. Also check the version numbers the open PRs claim. Stacked PRs reserve numbers ahead of `main`.
+- Find the newest build: `ls Shardfall_v*.html | grep -v _offline | sort -V | tail -1`.
+- Open PRs reserve their version numbers, including stacked PRs that run ahead of `main`. List the `Shardfall_v*.html` files each open PR adds: `for n in $(gh api repos/Shardfall-Dev/Shardfall/pulls --jq '.[].number'); do gh api repos/Shardfall-Dev/Shardfall/pulls/$n/files --jq ".[].filename | select(startswith(\"Shardfall_v\"))"; done`
+- If another PR merges first with the same or a higher number, renumber this one: rebase onto `main`, move to the next free number, rebuild, and update the README section, file names and PR title. If it had a lower number, rebase and rebuild but keep this number.
 - Pick the next free version: a patch (`0.43.1`) for fixes, a minor (`0.47`) for features. Every build gets a version number, and that number goes in every delivered file name (`Shardfall_v0.47.html`).
 - `git rm` the old `Shardfall_v<old>.html`. The repo keeps only the current build.
 - Change every `<old>` reference in `README.md` to the new version: the Play section, the `build.sh` examples and every test command.
