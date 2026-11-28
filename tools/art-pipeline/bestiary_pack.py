@@ -15,8 +15,9 @@ The render config (render.json, written by sf_render) must use the bestiary cell
       "death":  { "action": "Death",  "pick": "all", "durationMs": 90, "loop": false } },
     "variants": [ { "id": "olive" }, { "id": "ash", "primary": "#8e9189" } ] }
 
-Writes into --out: <id>.png (rows S SW W NW N NE E SE, one column per picked frame, in animation order), <id>.mask.png
-(R/G/B material weights, alpha = the colour alpha; only when the render has masks) and manifest.json in the bestiary
+Writes into --out: <id>.png (rows S SW W NW N NE E SE, one column per picked frame, in animation order; a 256-colour
+palette PNG unless --colors 0), <id>.mask.png (R/G/B material weights, or greyscale R when only the primary is used;
+only when the render has masks) and manifest.json in the bestiary
 format, the creature carrying its own "layout" (columns + animations: frame indices into its columns). Frames are scaled
 down with premultiplied alpha and get the painted style's 1 px outline (tools/sprites3d/sf_pack.py). walk.strideTiles is
 the distance one full walk cycle covers in game tiles (blender/walk_check.py measures it): the game advances the walk by
@@ -39,6 +40,7 @@ DIRS = sf_pack.DIRS
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0]); ap.add_argument('render_dir'); ap.add_argument('--out', required=True)
     ap.add_argument('--preview'); ap.add_argument('--layer', default='body')
+    ap.add_argument('--colors', type=int, default=256, help='palette size of the written sheet (0 = full RGBA)')
     ap.add_argument('--config', help='take the bestiary block from this config instead of the one saved at render time (re-pack after changing picks or timings)'); o = ap.parse_args()
     meta = json.load(open(os.path.join(o.render_dir, 'render.json'))); c = meta['config']; B = (json.load(open(o.config)).get('bestiary') if o.config else None) or c.get('bestiary')
     if not B: raise SystemExit('bestiary_pack: the render config has no "bestiary" block')
@@ -82,9 +84,13 @@ def main():
                 if bad > cell[0] * cell[1] * .01: problems.append(f'{tag}: {bad} opaque pixels have no material weight')
                 msheet.alpha_composite(m, (ci * cell[0], r * cell[1]))
     os.makedirs(o.out, exist_ok=True); bid = B['id']
-    sheet.save(os.path.join(o.out, bid + '.png'), optimize=True)
+    # the game embeds every sheet in the build as base64: a 33-column RGBA sheet is 2.5 MB, palette-quantised ~0.45 MB
+    out_sheet = sheet.quantize(o.colors, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE) if o.colors else sheet
+    out_sheet.save(os.path.join(o.out, bid + '.png'), optimize=True)
     mob = {'id': bid, 'name': B.get('name', bid.title()), 'atlas': bid + '.png', 'boss': bool(B.get('boss', False))}
-    if has_mask: msheet.save(os.path.join(o.out, bid + '.mask.png'), optimize=True); mob['mask'] = bid + '.mask.png'
+    if has_mask:   # the game reads only R (primary) unless G is used: then a greyscale R mask is 4x smaller
+        mo = msheet if msheet.getchannel('G').getextrema()[1] > 0 else Image.composite(msheet.getchannel('R'), Image.new('L', msheet.size), msheet.getchannel('A').point(lambda v: 255 if v else 0))
+        mo.save(os.path.join(o.out, bid + '.mask.png'), optimize=True); mob['mask'] = bid + '.mask.png'
     if B.get('replaces'): mob['replaces'] = B['replaces']
     if B.get('variants'): mob['variants'] = B['variants']
     mob['layout'] = {'columns': ['%s:%s%02d' % (an, act, f) for an, act, f in cols], 'animations': anims}
