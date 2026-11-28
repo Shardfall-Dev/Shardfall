@@ -88,8 +88,8 @@ const B2_SITES = {   // camp and dungeon additions: site id → [type, max, pack
   sorrowstone: [['lich', 1, 1], ['skeletal_mage', 2, 1], ['skeleton', 2, 2]] };
 const B2_WILD = {   // wild cells only (no town ground, not the starter slice): biome → [type, max, pack, every Nth cell, offset]
   forest: [['great_hart', 2, 2, 1, 0], ['black_bear', 1, 1, 2, 1], ['timber_wolf', 3, 3, 2, 0]],
-  mountain: [['grizzly_bear', 1, 1, 3, 1], ['grey_wolf', 3, 3, 3, 2]],
-  plains: [['grey_wolf', 3, 3, 5, 3]] };
+  mountain: [['grizzly_bear', 1, 1, 4, 1], ['grey_wolf', 2, 2, 4, 2]],
+  plains: [['grey_wolf', 2, 2, 7, 3]] };
 function b2Species() {
   if (MON.great_hart) return;
   for (const id in B2) MON[id] = b2Derive(id);

@@ -234,8 +234,11 @@ SK.detectBeats = (det, hide, rng) => det + Math.floor(rng() * 21) - 10 >= hide +
 /* Tracking: classic range 10 + skill/10 tiles; Shardfall's terrain is drawn at about 2.5 m per classic tile for this purpose */
 SK.trackRange = s => (10 + s / 10) * 2.5;
 SK.TRACK_KINDS = { animals: 'Animals', monsters: 'Monsters', people: 'People' };
-/* Animal Taming (UOSA table where a Shardfall creature matches a classic one; the rest are placed between them) */
-SK.TAME_MIN = { hare: 0, rat: 0, deer: 23.6, hound: 35.1, boar: 35, wreckcrab: 41.1, bear: 59.1, spider: 59.1, giant_spider: 71.1, snapper: 77.1, dire_wolf: 83.1 };
+/* Animal Taming. v0.54 (owner's decision, 2026-11-28: easier taming): creatures with a UO match use the current official uo.com
+   first-owner minimum (docs/bestiary/sources/uo-com_tameable-creatures_2026-11-28.tsv; below 0 counts as 0); Shardfall originals
+   (hound, wreckcrab, spider, snapper) keep their places. The old T2A community table (UOSA) stays as a reference: SK.TAME_MIN_UOSA. */
+SK.TAME_MIN = { hare: 0, rat: 0, deer: 23.1, hound: 35.1, boar: 29.1, wreckcrab: 41.1, bear: 41.1, spider: 59.1, giant_spider: 59.1, snapper: 77.1, dire_wolf: 83.1 };
+SK.TAME_MIN_UOSA = { hare: 0, rat: 0, deer: 23.6, hound: 35.1, boar: 35, wreckcrab: 41.1, bear: 59.1, spider: 59.1, giant_spider: 71.1, snapper: 77.1, dire_wolf: 83.1 };   // reference only, not used
 SK.tameWindow = min => [min - 25, min + 25];      // you need the minimum to try; it teaches up to 25 points past it
 /* control: creatures needing 45 or less obey anyone; harder ones check 80% Taming + 20% Animal Lore against their minimum
    (RunUO's pre-AoS weighting: 70% at par, ±0.6 / 1.4 points per tenth above / below, 20–99%), minus 1% per loyalty step lost */

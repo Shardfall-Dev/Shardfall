@@ -144,8 +144,9 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T, c = S.ECOS.camps.get('kragmaw'), sp = S.SPAWNS.filter(s => s.camp === c);
     const boot = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c).length; for (let i = 0; i < 20; i++) { for (const s of sp) s.next = 0; S.spawnTick(); S.update(.05); }
     const after = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c).length; const oc = S.ECOS.camps.get('cutpurse'), osp = S.SPAWNS.filter(s => s.camp === oc); for (let i = 0; i < 20; i++) { for (const s of osp) s.next = 0; S.spawnTick(); } const other = oc.alive;   // since phase 6 the save brings back the creatures it had; the others refill at their spawners' pace (forced here)
+    // v0.54: Kragmaw also holds its orcish mages, lord and captain (Bestiary 2.0), so refilling takes more trickle steps
     c.clearedAt = S.GT - c.recover - 1; c.nextAt = 0; const r0 = S.ECOS.replenished; const steps = [];
-    for (let k = 0; k < 6; k++) { for (let i = 0; i < 5; i++) { for (const s of sp) s.next = 0; S.spawnTick(); } steps.push(c.alive); c.nextAt = S.GT; for (let i = 0; i < Math.ceil(c.trickle / .05); i++) S.update(.05); }
+    for (let k = 0; k < 12; k++) { for (let i = 0; i < 5; i++) { for (const s of sp) s.next = 0; S.spawnTick(); } steps.push(c.alive); if (c.alive >= c.cap) break; c.nextAt = S.GT; for (let i = 0; i < Math.ceil(c.trickle / .05); i++) S.update(.05); }
     return { boot, after, cleared0: true, other, steps, cap: c.cap, cleared: c.cleared, repl: S.ECOS.replenished - r0 }; }""")
   check(r['boot'] == 0 and r['after'] == 0 and r['other'] > 0, 'after a reload the cleared camp is still empty (other camps populate as usual)', r)
   check(r['steps'][0] <= 2 and r['steps'] == sorted(r['steps']) and r['steps'][-1] == r['cap'] and not r['cleared'] and r['repl'] >= 2, f"after its recovery time it fills back gradually {r['steps']} and is whole again", r)
