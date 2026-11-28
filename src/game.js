@@ -2120,7 +2120,9 @@ function bsLayoutPose(e, L) {
   return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: 'idle' };
 }
 function bestiaryPose(e) {
-  const L = bsLayout(e.type); if (L) return bsLayoutPose(e, L);
+  const L = bsLayout(e.type);
+  if (L) { if (e._wx != null) e._wd = (e._wd || 0) + Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy)); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks
+    return bsLayoutPose(e, L); }
   const atk = BA.attack, ci = atk.contactIndex, row = e.sect || 0;
   if (e.state === 'tele') return { row: e.atkSt === e.st ? e.atkRow : row, col: atk.frames[ci - 1], ph: 'windup' };
   if (e.impactT != null) { let ms = (GT - e.impactT) * 1000; for (let i = ci; i < atk.frames.length; i++) { if (ms < atk.durationMs[i]) return { row: e.atkRow ?? row, col: atk.frames[i], ph: i === ci ? 'impact' : 'recover' }; ms -= atk.durationMs[i]; } }
@@ -2129,7 +2131,6 @@ function bestiaryPose(e) {
 }
 function drawBestiary(g, e, x, y) {
   const im = bsSheet(e.type, bsVariantOf(e)); if (!im) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
-  if (e._wx != null) e._wd = (e._wd || 0) + Math.min(1, Math.hypot(e.x - e._wx, e.y - e._wy)); e._wx = e.x; e._wy = e.y;   // distance walked, for stride-locked walks
   const p = bestiaryPose(e); e.pose = p;
   g.imageSmoothingEnabled = false; g.drawImage(im, p.col * F.width, p.row * F.height, F.width, F.height, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
