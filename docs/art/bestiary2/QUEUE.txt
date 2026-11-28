@@ -1,0 +1,11 @@
+giant_rat
+skeleton
+wolf
+bear
+zombie
+ratman
+ogre
+lizardman
+troll
+ettin
+lich

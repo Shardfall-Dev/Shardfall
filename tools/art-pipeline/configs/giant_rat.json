@@ -49,11 +49,6 @@
    "masks": true
   }
  ],
- "clips": {
-  "Idle": "clips/idle_b.glb (Air Smelling)",
-  "Attack": "clips/bite_d.glb (Biting Lunge)",
-  "Hit": "clips/hit_c.glb (Startled Flinch)"
- },
  "quadruped": {
   "root": "bone_0",
   "head": "bone_6",
@@ -233,5 +228,17 @@
   ],
   "weapon_drop_px": 0
  },
- "scale_note": "0.6 m to the ear tips, about 0.9 m nose to tail, against the orc's 1.8 m. strideTiles is a placeholder until quadruped_keys.py reports stride_tiles."
+ "scale_note": "0.6 m to the ear tips, about 0.9 m nose to tail, against the orc's 1.8 m. strideTiles is a placeholder until quadruped_keys.py reports stride_tiles.",
+ "pipeline": {
+  "glb": "assets/art/ludo/giant-rat/v1.0.0/model/rat_rigged.glb",
+  "height_m": 0.6,
+  "centre": "bbox",
+  "quadruped": true,
+  "anims": [],
+  "anim_glb": [
+   "Idle=assets/art/ludo/giant-rat/v1.0.0/clips/idle_b.glb#nocycle",
+   "Attack=assets/art/ludo/giant-rat/v1.0.0/clips/bite_d.glb#nocycle",
+   "Hit=assets/art/ludo/giant-rat/v1.0.0/clips/hit_c.glb#nocycle"
+  ]
+ }
 }

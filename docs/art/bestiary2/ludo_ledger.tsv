@@ -20,15 +20,33 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-28T23:03Z	1	troll	create3DModelImage	27e12de1-2e00-4657-a519-c3a77ae77f2f	0.5	succeeded	concept1
 2026-11-28T23:03Z	1	ettin	create3DModelImage	22e4e2f4-15ed-4862-ac85-ee004b2ac4cc	0.5	succeeded	concept1
 2026-11-28T23:03Z	1	lich	create3DModelImage	e66e0bbc-1083-45ed-a31f-4cc96a8a6269	0.5	succeeded	concept1
-2026-11-28T23:05Z	1	wolf	create3DModel prop+rig	1b0e360f-6983-47af-bc2a-c3984eb40de4	5	submitted	model1
-2026-11-28T23:05Z	1	bear	create3DModel prop+rig	82353944-384a-4872-b09d-36c617d1e046	5	submitted	model1
-2026-11-28T23:05Z	1	lizardman	create3DModel prop+rig	1f823ced-95f7-49e0-a417-a35494783040	5	submitted	model1
-2026-11-28T23:05Z	1	troll	create3DModel prop+rig	43748548-4b91-4106-b34b-c23c26f66e61	5	submitted	model1
-2026-11-28T23:05Z	1	ettin	create3DModel prop+rig	ef296d62-761a-4234-bb7c-fcc71f9160c7	5	submitted	model1
-2026-11-28T23:05Z	1	zombie	create3DModel prop+rig	2d792892-e2d0-4756-be8b-94a4c3a003ad	5	submitted	model1
-2026-11-28T23:05Z	1	ratman	create3DModel prop+rig	99f06c97-b5f8-4cf6-ae70-711e960006a9	5	submitted	model1
-2026-11-28T23:05Z	1	ogre	create3DModel prop+rig	0f02712e-a5b6-46a2-84d8-39707bd0d336	5	submitted	model1
-2026-11-28T23:05Z	1	lich	create3DModel prop+rig	e31b9c24-5c0d-43e9-90ba-9399bf5eacc4	5	submitted	model1
-2026-11-28T23:05Z	1	deer	create3DModel prop+rig	0e41984f-5e75-46d6-9013-5ae0cbf1de54	5	submitted	model1
-2026-11-28T23:05Z	1	boar	create3DModel prop+rig	55510844-7126-4347-b833-6b11e3bb0640	5	submitted	model1
-2026-11-28T23:05Z	1	hare	create3DModel prop+rig	fd1ed74a-7443-42b4-be8d-6988e584ec49	5	submitted	model1
+2026-11-28T23:05Z	1	wolf	create3DModel prop+rig	1b0e360f-6983-47af-bc2a-c3984eb40de4	5	succeeded	model1
+2026-11-28T23:05Z	1	bear	create3DModel prop+rig	82353944-384a-4872-b09d-36c617d1e046	5	succeeded	model1
+2026-11-28T23:05Z	1	lizardman	create3DModel prop+rig	1f823ced-95f7-49e0-a417-a35494783040	5	succeeded	model1
+2026-11-28T23:05Z	1	troll	create3DModel prop+rig	43748548-4b91-4106-b34b-c23c26f66e61	5	succeeded	model1
+2026-11-28T23:05Z	1	ettin	create3DModel prop+rig	ef296d62-761a-4234-bb7c-fcc71f9160c7	5	succeeded	model1
+2026-11-28T23:05Z	1	zombie	create3DModel prop+rig	2d792892-e2d0-4756-be8b-94a4c3a003ad	5	succeeded	model1
+2026-11-28T23:05Z	1	ratman	create3DModel prop+rig	99f06c97-b5f8-4cf6-ae70-711e960006a9	5	succeeded	model1
+2026-11-28T23:05Z	1	ogre	create3DModel prop+rig	0f02712e-a5b6-46a2-84d8-39707bd0d336	5	succeeded	model1
+2026-11-28T23:05Z	1	lich	create3DModel prop+rig	e31b9c24-5c0d-43e9-90ba-9399bf5eacc4	5	succeeded	model1
+2026-11-28T23:05Z	1	deer	create3DModel prop+rig	0e41984f-5e75-46d6-9013-5ae0cbf1de54	5	succeeded	model1
+2026-11-28T23:05Z	1	boar	create3DModel prop+rig	55510844-7126-4347-b833-6b11e3bb0640	5	succeeded	model1
+2026-11-28T23:05Z	1	hare	create3DModel prop+rig	fd1ed74a-7443-42b4-be8d-6988e584ec49	5	succeeded	model1
+2026-11-28T23:10Z	1	wolf	animate3DModel idle	3ca50656-3e1f-41ea-8acb-95803121aec0	0.5	submitted	clips1
+2026-11-28T23:10Z	1	wolf	animate3DModel bite	9e446af4-bb08-40a7-ad06-7508bad32678	0.5	submitted	clips1
+2026-11-28T23:10Z	1	wolf	animate3DModel hit	d3134989-8b42-467a-8d1e-a0af7e90afe1	0.5	submitted	clips1
+2026-11-28T23:10Z	1	bear	animate3DModel idle	d3cf51eb-47cd-42e8-9442-5f053a4208d2	0.5	submitted	clips1
+2026-11-28T23:10Z	1	bear	animate3DModel attack	6ed89a4d-711e-434f-bff5-1826b6e3586c	0.5	submitted	clips1
+2026-11-28T23:10Z	1	bear	animate3DModel hit	53492d71-a32d-419a-bf93-2cc74e6d31e3	0.5	submitted	clips1
+2026-11-28T23:18Z	1	zombie	animate3DModelPreset zombie_walk_fwd_loop_quaternius	286d37a2-5d28-47ea-91ac-7ab795b22b2b	0.5	submitted	preview free first
+2026-11-28T23:18Z	1	zombie	animate3DModelPreset zombie_idle_loop_quaternius	755fd1b5-f586-4636-aa19-ab993ec85612	0.5	submitted	preview free first
+2026-11-28T23:18Z	1	zombie	animate3DModelPreset zombie_scratch_quaternius	827d6b88-0e97-4094-ab36-2150caaf9632	0.5	submitted	preview free first
+2026-11-28T23:18Z	1	deer	animate3DModel idle	789bc131-3414-4771-a056-3f8005431fc8	0.5	submitted	clips1
+2026-11-28T23:18Z	1	deer	animate3DModel attack	e7fea89b-a6d6-43ce-abff-e5b74c6e22ee	0.5	submitted	clips1
+2026-11-28T23:18Z	1	deer	animate3DModel hit	2c6cd6e2-1013-4e60-b4e8-ebf2c59e7d4c	0.5	submitted	clips1
+2026-11-28T23:18Z	1	boar	animate3DModel idle	5e7c1e75-b96e-4e82-8792-492dd5685829	0.5	submitted	clips1
+2026-11-28T23:18Z	1	boar	animate3DModel attack	389fc75d-d822-4f50-8fe5-5839bb17e54d	0.5	submitted	clips1
+2026-11-28T23:18Z	1	boar	animate3DModel hit	485cf41e-23f2-458b-95b7-28ff45188fac	0.5	submitted	clips1
+2026-11-28T23:19Z	1	hare	animate3DModel idle	fa70bede-89da-4621-a7d2-672caa3161b1	0.5	submitted	clips1
+2026-11-28T23:19Z	1	hare	animate3DModel attack	aead3e90-88ca-45cd-b301-3eba5c6e8185	0.5	submitted	clips1
+2026-11-28T23:19Z	1	hare	animate3DModel hit	a6ec6248-b270-4efc-bf96-8e2d6273b1df	0.5	submitted	clips1
