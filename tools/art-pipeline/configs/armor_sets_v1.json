@@ -1,128 +1,800 @@
 {
  "about": "Armor production stage 1: the five master equipment families for the shared human bases (male first; the female base has the same 52-joint skeleton). Read by blender/make_armor_set.py, which builds every piece on a copy of the master .blend (import_ludo_base.py): skinned pieces are cut from the body mesh and keep its own weights, rigid pieces are Ludo item GLBs (assets/art/ludo/items-pilot/v1.0.0) or simple shapes parented to one bone. Layer ids are the game's EQ.SLOTS ids (src/equipment.js). Masks follow docs/art/ARMOR_BIBLE.md (PR #75, sections 4.3 and 5): R = primary, G = secondary, B = fixed, at most two recolourable channels per piece, each painted in its reference neutral (materials below). Nothing here spends Ludo credits.",
  "version": "1.0.0",
- "draw_order": ["body", "shirt", "trousers", "legs", "feet", "chest", "neck", "arms", "hands", "robe", "tunic", "belt", "hair", "beard", "head", "cloak", "weapon", "shield"],
+ "draw_order": [
+  "body",
+  "shirt",
+  "trousers",
+  "legs",
+  "feet",
+  "chest",
+  "neck",
+  "arms",
+  "hands",
+  "robe",
+  "tunic",
+  "belt",
+  "hair",
+  "beard",
+  "head",
+  "cloak",
+  "weapon",
+  "shield"
+ ],
  "draw_order_about": "EQ.RENDER_LAYERS (body, under, legs, feet, torso, arms, hands, outer, head, cloak, main, off) spelled out per slot. A fixed order is only the default: layer_check.py writes the per-direction order (z_by_dir) the renders actually need.",
-
  "materials": {
-  "iron":       { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.30, "roughness": 0.45, "pattern": "metal" },
-  "iron_mail":  { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.30, "roughness": 0.55, "pattern": "mail" },
-  "iron_plate": { "kind": "metal",   "ref": "iron",    "rgb": "#8e8f8a", "metallic": 0.30, "roughness": 0.40, "pattern": "lames" },
-  "hide":       { "kind": "leather", "ref": "regular", "rgb": "#9a6a40", "roughness": 0.80, "pattern": "leather" },
-  "linen":      { "kind": "cloth",   "ref": "cloth",   "rgb": "#c8bca0", "roughness": 0.95, "pattern": "cloth" },
-  "linen_trim": { "kind": "cloth",   "ref": "cloth",   "rgb": "#c8bca0", "roughness": 0.95, "pattern": "cloth" },
-  "strap":      { "kind": "fixed",   "rgb": "#4a3322", "roughness": 0.80, "pattern": "leather", "about": "dark straps, laces, stitching: never recoloured" },
-  "brass":      { "kind": "fixed",   "rgb": "#b08d3c", "metallic": 0.30, "roughness": 0.45, "about": "buckles, rivets, buttons: never recoloured" },
-  "hem_cloth":  { "kind": "fixed",   "rgb": "#7d7264", "roughness": 0.95, "pattern": "cloth", "about": "arming-coat hem under mail" }
+  "iron": {
+   "kind": "metal",
+   "ref": "iron",
+   "rgb": "#8e8f8a",
+   "metallic": 0.3,
+   "roughness": 0.45,
+   "pattern": "metal"
+  },
+  "iron_mail": {
+   "kind": "metal",
+   "ref": "iron",
+   "rgb": "#8e8f8a",
+   "metallic": 0.3,
+   "roughness": 0.55,
+   "pattern": "mail"
+  },
+  "iron_plate": {
+   "kind": "metal",
+   "ref": "iron",
+   "rgb": "#8e8f8a",
+   "metallic": 0.3,
+   "roughness": 0.4,
+   "pattern": "lames"
+  },
+  "hide": {
+   "kind": "leather",
+   "ref": "regular",
+   "rgb": "#9a6a40",
+   "roughness": 0.8,
+   "pattern": "leather"
+  },
+  "linen": {
+   "kind": "cloth",
+   "ref": "cloth",
+   "rgb": "#c8bca0",
+   "roughness": 0.95,
+   "pattern": "cloth"
+  },
+  "linen_trim": {
+   "kind": "cloth",
+   "ref": "cloth",
+   "rgb": "#c8bca0",
+   "roughness": 0.95,
+   "pattern": "cloth"
+  },
+  "strap": {
+   "kind": "fixed",
+   "rgb": "#4a3322",
+   "roughness": 0.8,
+   "pattern": "leather",
+   "about": "dark straps, laces, stitching: never recoloured"
+  },
+  "brass": {
+   "kind": "fixed",
+   "rgb": "#b08d3c",
+   "metallic": 0.3,
+   "roughness": 0.45,
+   "about": "buckles, rivets, buttons: never recoloured"
+  },
+  "hem_cloth": {
+   "kind": "fixed",
+   "rgb": "#7d7264",
+   "roughness": 0.95,
+   "pattern": "cloth",
+   "about": "arming-coat hem under mail"
+  }
  },
  "masks_about": "Per piece, each part names a material and a channel: R primary, G secondary, B fixed. The channel's kind (metal / leather / cloth / wood) is recorded in the piece manifest so the game's SF.GEAR knows which item material fills it.",
-
  "families": {
   "common_clothes": {
-   "name": "Common Clothes Set v1", "game_family": "cloth",
+   "name": "Common Clothes Set v1",
+   "game_family": "cloth",
    "pieces": {
-    "shirt":     { "slot": "shirt",    "region": "torso", "top": "neck", "bottom": "hip", "sleeves": "long", "offset": 0.010, "flare": 0.012,
-                   "parts": [ { "mat": "linen", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "front_strip": 0.010, "above": "chest" } } ] },
-    "trousers":  { "slot": "trousers", "region": "legs", "top": "waist", "bottom": "ankle", "offset": 0.008,
-                   "parts": [ { "mat": "linen", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "band_top": 0.025 } } ] },
-    "shoes":     { "slot": "feet",     "region": "feet", "top": "ankle", "offset": 0.010,
-                   "parts": [ { "mat": "hide", "ch": "R" } ] },
-    "cloth_gloves": { "slot": "hands", "region": "hands", "cuff": 0.90, "offset": 0.004, "mesh": "glove",
-                   "parts": [ { "mat": "linen", "ch": "R" } ] },
-    "cloak":     { "slot": "cloak",    "region": "cloak", "bottom": "knee", "offset": 0.045, "flare": 0.10, "optional": true,
-                   "stiffen": { "to": "Spine1", "amount": 0.75 },
-                   "parts": [ { "mat": "linen", "ch": "R" }, { "mat": "linen_trim", "ch": "G", "where": { "band_top": 0.06 } } ] }
+    "shirt": {
+     "slot": "shirt",
+     "region": "torso",
+     "top": "neck",
+     "bottom": "hip",
+     "sleeves": "long",
+     "offset": 0.01,
+     "flare": 0.012,
+     "parts": [
+      {
+       "mat": "linen",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "front_strip": 0.01,
+        "above": "chest"
+       }
+      }
+     ]
+    },
+    "trousers": {
+     "slot": "trousers",
+     "region": "legs",
+     "top": "waist",
+     "bottom": "ankle",
+     "offset": 0.008,
+     "parts": [
+      {
+       "mat": "linen",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band_top": 0.025
+       }
+      }
+     ]
+    },
+    "shoes": {
+     "slot": "feet",
+     "region": "feet",
+     "top": "ankle",
+     "offset": 0.01,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      }
+     ]
+    },
+    "cloth_gloves": {
+     "slot": "hands",
+     "region": "hands",
+     "cuff": 0.9,
+     "offset": 0.004,
+     "mesh": "glove",
+     "parts": [
+      {
+       "mat": "linen",
+       "ch": "R"
+      }
+     ]
+    },
+    "cloak": {
+     "slot": "cloak",
+     "region": "cloak",
+     "bottom": "knee",
+     "offset": 0.045,
+     "flare": 0.1,
+     "optional": true,
+     "stiffen": {
+      "to": "Spine1",
+      "amount": 0.75
+     },
+     "parts": [
+      {
+       "mat": "linen",
+       "ch": "R"
+      },
+      {
+       "mat": "linen_trim",
+       "ch": "G",
+       "where": {
+        "band_top": 0.06
+       }
+      }
+     ]
+    }
    }
   },
   "work_clothes": {
-   "name": "Work Clothes Set v1", "game_family": "cloth",
+   "name": "Work Clothes Set v1",
+   "game_family": "cloth",
    "pieces": {
-    "work_shirt": { "slot": "shirt",   "region": "torso", "top": "neck", "bottom": "hip", "sleeves": "elbow", "offset": 0.010, "flare": 0.010,
-                    "parts": [ { "mat": "linen", "ch": "R" } ] },
-    "trousers":   { "slot": "trousers", "reuse": "common_clothes.trousers" },
-    "boots":      { "slot": "feet",    "region": "feet", "top": "calf", "offset": 0.014,
-                    "parts": [ { "mat": "hide", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "band_top": 0.02 } } ] },
-    "work_gloves": { "slot": "hands",  "mesh": "glove", "reuse_mesh": "common_clothes.cloth_gloves", "region": "hands", "cuff": 0.85, "offset": 0.005,
-                    "parts": [ { "mat": "hide", "ch": "R" } ] },
-    "belt":       { "slot": "belt",    "region": "band", "at": "waist", "height": 0.045, "offset": 0.026,
-                    "parts": [ { "mat": "hide", "ch": "R" }, { "mat": "iron", "ch": "G", "where": { "front_strip": 0.022 } } ] },
-    "apron":      { "slot": "tunic",   "region": "apron", "top": "chest", "bottom": "knee", "offset": 0.032, "flare": 0.03, "cosmetic": true,
-                    "stiffen": { "to": "Pelvis", "amount": 0.7 },
-                    "parts": [ { "mat": "hide", "ch": "R" } ] }
+    "work_shirt": {
+     "slot": "shirt",
+     "region": "torso",
+     "top": "neck",
+     "bottom": "hip",
+     "sleeves": "elbow",
+     "offset": 0.01,
+     "flare": 0.01,
+     "parts": [
+      {
+       "mat": "linen",
+       "ch": "R"
+      }
+     ]
+    },
+    "trousers": {
+     "slot": "trousers",
+     "reuse": "common_clothes.trousers"
+    },
+    "boots": {
+     "slot": "feet",
+     "region": "feet",
+     "top": "calf",
+     "offset": 0.014,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band_top": 0.02
+       }
+      }
+     ]
+    },
+    "work_gloves": {
+     "slot": "hands",
+     "mesh": "glove",
+     "reuse_mesh": "common_clothes.cloth_gloves",
+     "region": "hands",
+     "cuff": 0.85,
+     "offset": 0.005,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      }
+     ]
+    },
+    "belt": {
+     "slot": "belt",
+     "region": "band",
+     "at": "waist",
+     "height": 0.045,
+     "offset": 0.026,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      },
+      {
+       "mat": "iron",
+       "ch": "G",
+       "where": {
+        "front_strip": 0.022
+       }
+      }
+     ]
+    },
+    "apron": {
+     "slot": "tunic",
+     "region": "apron",
+     "top": "chest",
+     "bottom": "knee",
+     "offset": 0.032,
+     "flare": 0.03,
+     "cosmetic": true,
+     "stiffen": {
+      "to": "Pelvis",
+      "amount": 0.7
+     },
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      }
+     ]
+    }
    }
   },
   "leather": {
-   "name": "Leather Armor Set v1", "game_family": "leather",
+   "name": "Leather Armor Set v1",
+   "game_family": "leather",
    "pieces": {
-    "leather_tunic":    { "slot": "chest", "region": "torso", "top": "neck", "bottom": "hip", "sleeves": "cap", "offset": 0.020, "flare": 0.018,
-                          "parts": [ { "mat": "hide", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "front_strip": 0.012, "above": "waist" } },
-                                     { "mat": "strap", "ch": "B", "where": { "band": ["waist", 0.03] } } ] },
-    "leather_sleeves":  { "slot": "arms",  "region": "arms", "from": 0.25, "to": 0.92, "offset": 0.014,
-                          "parts": [ { "mat": "hide", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "limb_end": 0.12 } } ] },
-    "leather_gloves":   { "slot": "hands", "mesh": "glove", "reuse_mesh": "common_clothes.cloth_gloves", "region": "hands", "cuff": 0.82, "offset": 0.006,
-                          "parts": [ { "mat": "hide", "ch": "R" } ] },
-    "leather_leggings": { "slot": "legs",  "region": "legs", "top": "waist", "bottom": "calf", "offset": 0.014,
-                          "parts": [ { "mat": "hide", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "band_top": 0.02 } } ] },
-    "boots":            { "slot": "feet",  "reuse": "work_clothes.boots" },
-    "leather_cap":      { "slot": "head",  "region": "cap", "offset": 0.012, "mesh": "cap",
-                          "parts": [ { "mat": "hide", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "band_bottom": 0.015 } } ] }
+    "leather_tunic": {
+     "slot": "chest",
+     "region": "torso",
+     "top": "neck",
+     "bottom": "hip",
+     "sleeves": "cap",
+     "offset": 0.02,
+     "flare": 0.018,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "front_strip": 0.012,
+        "above": "waist"
+       }
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band": [
+         "waist",
+         0.03
+        ]
+       }
+      }
+     ]
+    },
+    "leather_sleeves": {
+     "slot": "arms",
+     "region": "arms",
+     "from": 0.25,
+     "to": 0.92,
+     "offset": 0.014,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "limb_end": 0.12
+       }
+      }
+     ]
+    },
+    "leather_gloves": {
+     "slot": "hands",
+     "mesh": "glove",
+     "reuse_mesh": "common_clothes.cloth_gloves",
+     "region": "hands",
+     "cuff": 0.82,
+     "offset": 0.006,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      }
+     ]
+    },
+    "leather_leggings": {
+     "slot": "legs",
+     "region": "legs",
+     "top": "waist",
+     "bottom": "calf",
+     "offset": 0.014,
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band_top": 0.02
+       }
+      }
+     ]
+    },
+    "boots": {
+     "slot": "feet",
+     "reuse": "work_clothes.boots"
+    },
+    "leather_cap": {
+     "slot": "head",
+     "region": "cap",
+     "offset": 0.012,
+     "mesh": "cap",
+     "parts": [
+      {
+       "mat": "hide",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band_bottom": 0.015
+       }
+      }
+     ]
+    }
    }
   },
   "chainmail": {
-   "name": "Chainmail Set v1", "game_family": "chain",
+   "name": "Chainmail Set v1",
+   "game_family": "chain",
    "pieces": {
-    "chain_tunic":    { "slot": "chest", "region": "torso", "top": "neck", "bottom": "thigh", "sleeves": "long", "offset": 0.018, "flare": 0.035,
-                        "stiffen": { "to": "Pelvis", "amount": 0.45, "below": "hip" },
-                        "parts": [ { "mat": "iron_mail", "ch": "R" }, { "mat": "hem_cloth", "ch": "B", "where": { "band_bottom": 0.02 } } ] },
-    "chain_leggings": { "slot": "legs",  "region": "legs", "top": "waist", "bottom": "ankle", "offset": 0.013,
-                        "parts": [ { "mat": "iron_mail", "ch": "R" } ] },
-    "chain_coif":     { "slot": "head",  "region": "coif", "offset": 0.012,
-                        "parts": [ { "mat": "iron_mail", "ch": "R" }, { "mat": "hem_cloth", "ch": "B", "where": { "band_bottom": 0.015 } } ] },
-    "leather_gloves": { "slot": "hands", "reuse": "leather.leather_gloves" },
-    "boots":          { "slot": "feet",  "reuse": "work_clothes.boots" }
+    "chain_tunic": {
+     "slot": "chest",
+     "region": "torso",
+     "top": "neck",
+     "bottom": "thigh",
+     "sleeves": "long",
+     "offset": 0.018,
+     "flare": 0.035,
+     "stiffen": {
+      "to": "Pelvis",
+      "amount": 0.45,
+      "below": "hip"
+     },
+     "parts": [
+      {
+       "mat": "iron_mail",
+       "ch": "R"
+      },
+      {
+       "mat": "hem_cloth",
+       "ch": "B",
+       "where": {
+        "band_bottom": 0.02
+       }
+      }
+     ]
+    },
+    "chain_leggings": {
+     "slot": "legs",
+     "region": "legs",
+     "top": "waist",
+     "bottom": "ankle",
+     "offset": 0.013,
+     "parts": [
+      {
+       "mat": "iron_mail",
+       "ch": "R"
+      }
+     ]
+    },
+    "chain_coif": {
+     "slot": "head",
+     "region": "coif",
+     "offset": 0.012,
+     "parts": [
+      {
+       "mat": "iron_mail",
+       "ch": "R"
+      },
+      {
+       "mat": "hem_cloth",
+       "ch": "B",
+       "where": {
+        "band_bottom": 0.015
+       }
+      }
+     ]
+    },
+    "leather_gloves": {
+     "slot": "hands",
+     "reuse": "leather.leather_gloves"
+    },
+    "boots": {
+     "slot": "feet",
+     "reuse": "work_clothes.boots"
+    }
    }
   },
   "plate": {
-   "name": "Plate Armor Set v1", "game_family": "plate",
+   "name": "Plate Armor Set v1",
+   "game_family": "plate",
    "pieces": {
-    "plate_chest":     { "slot": "chest", "region": "torso", "top": "neck", "bottom": "hip", "sleeves": "none", "offset": 0.032, "flare": 0.03,
-                         "stiffen": { "to": "Spine2", "amount": 0.35, "above": "waist" },
-                         "parts": [ { "mat": "iron_plate", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "band": ["waist", 0.02] } } ] },
-    "plate_arms":      { "slot": "arms",  "region": "arms", "from": 0.10, "to": 0.95, "offset": 0.022,
-                         "parts": [ { "mat": "iron_plate", "ch": "R" } ],
-                         "rigid": [ { "shape": "pauldron", "side": "L", "mat": "iron_plate", "ch": "R" }, { "shape": "pauldron", "side": "R", "mat": "iron_plate", "ch": "R" } ] },
-    "plate_gauntlets": { "slot": "hands", "region": "hands", "cuff": 0.70, "offset": 0.012,
-                         "parts": [ { "mat": "iron_plate", "ch": "R" } ] },
-    "plate_leggings":  { "slot": "legs",  "region": "legs", "top": "waist", "bottom": "ankle", "offset": 0.022,
-                         "parts": [ { "mat": "iron_plate", "ch": "R" }, { "mat": "strap", "ch": "B", "where": { "band_top": 0.02 } } ],
-                         "rigid": [ { "shape": "knee_cop", "side": "L", "mat": "iron_plate", "ch": "R" }, { "shape": "knee_cop", "side": "R", "mat": "iron_plate", "ch": "R" } ] },
-    "boots":           { "slot": "feet",  "reuse": "work_clothes.boots" },
-    "great_helm":      { "slot": "head",  "ludo": "plate_helm" }
+    "plate_chest": {
+     "slot": "chest",
+     "region": "torso",
+     "top": "neck",
+     "bottom": "hip",
+     "sleeves": "none",
+     "offset": 0.032,
+     "flare": 0.03,
+     "stiffen": {
+      "to": "Spine2",
+      "amount": 0.35,
+      "above": "waist"
+     },
+     "parts": [
+      {
+       "mat": "iron_plate",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band": [
+         "waist",
+         0.02
+        ]
+       }
+      }
+     ]
+    },
+    "plate_arms": {
+     "slot": "arms",
+     "region": "arms",
+     "from": 0.1,
+     "to": 0.95,
+     "offset": 0.022,
+     "parts": [
+      {
+       "mat": "iron_plate",
+       "ch": "R"
+      }
+     ],
+     "rigid": [
+      {
+       "shape": "pauldron",
+       "side": "L",
+       "mat": "iron_plate",
+       "ch": "R"
+      },
+      {
+       "shape": "pauldron",
+       "side": "R",
+       "mat": "iron_plate",
+       "ch": "R"
+      }
+     ]
+    },
+    "plate_gauntlets": {
+     "slot": "hands",
+     "region": "hands",
+     "cuff": 0.7,
+     "offset": 0.012,
+     "parts": [
+      {
+       "mat": "iron_plate",
+       "ch": "R"
+      }
+     ]
+    },
+    "plate_leggings": {
+     "slot": "legs",
+     "region": "legs",
+     "top": "waist",
+     "bottom": "ankle",
+     "offset": 0.022,
+     "parts": [
+      {
+       "mat": "iron_plate",
+       "ch": "R"
+      },
+      {
+       "mat": "strap",
+       "ch": "B",
+       "where": {
+        "band_top": 0.02
+       }
+      }
+     ],
+     "rigid": [
+      {
+       "shape": "knee_cop",
+       "side": "L",
+       "mat": "iron_plate",
+       "ch": "R"
+      },
+      {
+       "shape": "knee_cop",
+       "side": "R",
+       "mat": "iron_plate",
+       "ch": "R"
+      }
+     ]
+    },
+    "boots": {
+     "slot": "feet",
+     "reuse": "work_clothes.boots"
+    },
+    "great_helm": {
+     "slot": "head",
+     "ludo": "plate_helm"
+    }
    }
   }
  },
-
  "ludo_items": {
   "metal_scale": 0.35,
   "about": "Rigid Ludo props (stage 2, already paid for). Their metallic maps are scaled by metal_scale (no environment to reflect in sf_render's scene). Each is imported from its GLB, turned and scaled onto its bone in the rest pose, and its faces are split into mask channels by the colour of its own texture. Axes are the GLB's (Y up).",
-  "plate_helm":    { "glb": "assets/art/ludo/items-pilot/v1.0.0/model/plate_helm.glb", "slot": "head", "bone": "Head", "fit": "helm",
-                     "front_axis": "+X", "game_items": ["great_helm", "plate_helm"],
-                     "classes": [ { "ch": "R", "kind": "metal", "default": true } ] },
-  "longsword":     { "glb": "assets/art/ludo/items-pilot/v1.0.0/model/longsword.glb", "slot": "weapon", "bone": "R_Wrist", "fit": "sword",
-                     "grip_y": -0.345, "length_m": 1.0, "tilt_deg": 35, "game_items": ["longsword", "broadsword"],
-                     "classes": [ { "ch": "R", "kind": "metal", "default": true }, { "ch": "B", "kind": "fixed", "sat": [0.25, 1.0], "val": [0.0, 0.45], "about": "leather grip wrap: fixed paint (SF.GEAR weapons have metal and wood channels only)" } ] },
-  "heater_shield": { "glb": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb", "slot": "shield", "bone": "L_Elbow", "fit": "shield",
-                     "height_m": 0.72, "out_m": 0.075, "game_items": ["heater_shield"],
-                     "classes": [ { "ch": "G", "kind": "metal", "default": true }, { "ch": "R", "kind": "wood", "sat": [0.18, 1.0], "val": [0.25, 1.0] } ] }
+  "plate_helm": {
+   "glb": "assets/art/ludo/items-pilot/v1.0.0/model/plate_helm.glb",
+   "slot": "head",
+   "bone": "Head",
+   "fit": "helm",
+   "front_axis": "+X",
+   "game_items": [
+    "great_helm",
+    "plate_helm"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    }
+   ]
+  },
+  "longsword": {
+   "glb": "assets/art/ludo/items-pilot/v1.0.0/model/longsword.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.345,
+   "length_m": 1.0,
+   "tilt_deg": 35,
+   "game_items": [
+    "longsword",
+    "broadsword"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "B",
+     "kind": "fixed",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "val": [
+      0.0,
+      0.45
+     ],
+     "about": "leather grip wrap: fixed paint (SF.GEAR weapons have metal and wood channels only)"
+    }
+   ]
+  },
+  "heater_shield": {
+   "glb": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb",
+   "slot": "shield",
+   "bone": "L_Elbow",
+   "fit": "shield",
+   "height_m": 0.72,
+   "out_m": 0.075,
+   "game_items": [
+    "heater_shield"
+   ],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "wood",
+     "sat": [
+      0.18,
+      1.0
+     ],
+     "val": [
+      0.25,
+      1.0
+     ]
+    }
+   ]
+  },
+  "war_mace": {
+   "glb": "assets/art/blender/war-mace/v1.0.0/war_mace.glb",
+   "about": "Our own model built by blender/build_war_mace.py from docs/art/WAR_MACE_SPEC.md (owner's favourite weapon). Not a Ludo generation: 0 credits.",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.26,
+   "length_m": 0.86,
+   "tilt_deg": -55,
+   "game_items": [
+    "warmace"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "B",
+     "kind": "fixed",
+     "sat": [
+      0.45,
+      1.0
+     ],
+     "hue": [
+      30,
+      60
+     ],
+     "about": "yellow grip wrap: fixed paint"
+    }
+   ],
+   "aim": {
+    "action": "Idle",
+    "frame": 0,
+    "dir": [
+     0.0,
+     -0.45,
+     1.0
+    ],
+    "about": "standing: head up and a little forward, held low at the side (owner's reference)"
+   }
+  }
  },
-
  "outfits": {
-  "poc_walk":        { "about": "Proof of concept: base body, leather chest piece, helmet, sword, shield as independent layers.",
-                       "pieces": ["leather.leather_tunic", "ludo.plate_helm", "ludo.longsword", "ludo.heater_shield"] },
-  "common_clothes":  { "pieces": ["common_clothes.shirt", "common_clothes.trousers", "common_clothes.shoes", "common_clothes.cloth_gloves", "common_clothes.cloak"] },
-  "work_clothes":    { "pieces": ["work_clothes.work_shirt", "work_clothes.trousers", "work_clothes.boots", "work_clothes.work_gloves", "work_clothes.belt", "work_clothes.apron"] },
-  "leather":         { "pieces": ["common_clothes.shirt", "common_clothes.trousers", "leather.leather_tunic", "leather.leather_sleeves", "leather.leather_gloves", "leather.leather_leggings", "leather.boots", "leather.leather_cap"] },
-  "chainmail":       { "pieces": ["common_clothes.trousers", "chainmail.chain_tunic", "chainmail.chain_leggings", "chainmail.chain_coif", "chainmail.leather_gloves", "chainmail.boots", "ludo.longsword", "ludo.heater_shield"] },
-  "plate":           { "pieces": ["common_clothes.shirt", "common_clothes.trousers", "plate.plate_chest", "plate.plate_arms", "plate.plate_gauntlets", "plate.plate_leggings", "plate.boots", "plate.great_helm", "ludo.longsword", "ludo.heater_shield"] }
+  "poc_walk": {
+   "about": "Proof of concept: base body, leather chest piece, helmet, sword, shield as independent layers.",
+   "pieces": [
+    "leather.leather_tunic",
+    "ludo.plate_helm",
+    "ludo.longsword",
+    "ludo.heater_shield"
+   ]
+  },
+  "common_clothes": {
+   "pieces": [
+    "common_clothes.shirt",
+    "common_clothes.trousers",
+    "common_clothes.shoes",
+    "common_clothes.cloth_gloves",
+    "common_clothes.cloak"
+   ]
+  },
+  "work_clothes": {
+   "pieces": [
+    "work_clothes.work_shirt",
+    "work_clothes.trousers",
+    "work_clothes.boots",
+    "work_clothes.work_gloves",
+    "work_clothes.belt",
+    "work_clothes.apron"
+   ]
+  },
+  "leather": {
+   "pieces": [
+    "common_clothes.shirt",
+    "common_clothes.trousers",
+    "leather.leather_tunic",
+    "leather.leather_sleeves",
+    "leather.leather_gloves",
+    "leather.leather_leggings",
+    "leather.boots",
+    "leather.leather_cap"
+   ]
+  },
+  "chainmail": {
+   "pieces": [
+    "common_clothes.trousers",
+    "chainmail.chain_tunic",
+    "chainmail.chain_leggings",
+    "chainmail.chain_coif",
+    "chainmail.leather_gloves",
+    "chainmail.boots",
+    "ludo.longsword",
+    "ludo.heater_shield"
+   ]
+  },
+  "plate": {
+   "pieces": [
+    "common_clothes.shirt",
+    "common_clothes.trousers",
+    "plate.plate_chest",
+    "plate.plate_arms",
+    "plate.plate_gauntlets",
+    "plate.plate_leggings",
+    "plate.boots",
+    "plate.great_helm",
+    "ludo.longsword",
+    "ludo.heater_shield"
+   ]
+  },
+  "warmace_test": {
+   "about": "War mace in hand (owner's reference poses: standing, combat stance, swing).",
+   "pieces": [
+    "leather.leather_tunic",
+    "ludo.war_mace"
+   ]
+  }
  }
 }

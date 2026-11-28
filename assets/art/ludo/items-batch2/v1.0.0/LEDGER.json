@@ -1,0 +1,340 @@
+{
+ "note": "Ludo.ai jobs for gear batches 2 and 3 and the player look fix (2026-11-28). Caps approved by the owner: gear2 54 credits, gear3 about 31 credits, look fix up to 50 credits. Failed jobs are refunded by Ludo (credits 0).",
+ "jobs": [
+  {
+   "id": "e7bc458e-108b-4ba2-ab43-9d4cce141545",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-bascinet",
+   "budget": "gear2",
+   "item": "bascinet",
+   "credits": 0.5
+  },
+  {
+   "id": "53c7e3c6-970b-4f86-b06d-a67e6cfa3a01",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-open-helm",
+   "budget": "gear2",
+   "item": "open_helm",
+   "credits": 0.5
+  },
+  {
+   "id": "7a8be1a2-0d16-4761-8ca5-e1576cd9dacc",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-norse-helm",
+   "budget": "gear2",
+   "item": "norse_helm",
+   "credits": 0.5
+  },
+  {
+   "id": "4d70b1b2-abec-414d-b204-451d0856e26f",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-closed-helm",
+   "budget": "gear2",
+   "item": "closed_helm",
+   "credits": 0.5
+  },
+  {
+   "id": "cb41fc76-2136-499e-b79a-dfe973e94a36",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-wooden-shield",
+   "budget": "gear2",
+   "item": "wooden_shield",
+   "credits": 0.5
+  },
+  {
+   "id": "d963b64a-455e-4089-89bc-654807f1fd1d",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-metal-shield",
+   "budget": "gear2",
+   "item": "metal_shield",
+   "credits": 0.5
+  },
+  {
+   "id": "84d06d58-b62e-4fc3-ab0a-5b17c2cb4ef5",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-kite-shield",
+   "budget": "gear2",
+   "item": "kite_shield",
+   "credits": 0.5
+  },
+  {
+   "id": "dc2722da-cf05-4753-8535-d4ee7bf42e5a",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-mace",
+   "budget": "gear2",
+   "item": "mace",
+   "credits": 0.5
+  },
+  {
+   "id": "a72db6df-5b55-4566-b2c9-ee49c1b9e268",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-war-hammer",
+   "budget": "gear2",
+   "item": "hammer",
+   "credits": 0.5
+  },
+  {
+   "id": "f0c2f101-a7c5-4537-a858-437fade9caaf",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-war-axe",
+   "budget": "gear2",
+   "item": "waraxe",
+   "credits": 0.5
+  },
+  {
+   "id": "c35ec253-f1fb-4cde-87c9-719564dfea08",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-spear",
+   "budget": "gear2",
+   "item": "spear",
+   "credits": 0.5
+  },
+  {
+   "id": "7f938ef8-dde1-48ec-8634-49dfe8a7a7ef",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-halberd",
+   "budget": "gear2",
+   "item": "glaive",
+   "credits": 0.5
+  },
+  {
+   "id": "6867d638-baaa-49f1-941a-b7d9969917a6",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-kryss",
+   "budget": "gear3",
+   "item": "kryss",
+   "credits": 0.5
+  },
+  {
+   "id": "1131431b-2042-4ec1-99c2-f36d437adc9e",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-knife",
+   "budget": "gear3",
+   "item": "knife",
+   "credits": 0.5
+  },
+  {
+   "id": "8ff19fb8-8910-444f-9402-f2e4c0c72b07",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-hatchet",
+   "budget": "gear3",
+   "item": "hatchet",
+   "credits": 0.5
+  },
+  {
+   "id": "56312809-e861-4f2f-9b4a-087b1a3a0b48",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-pickaxe",
+   "budget": "gear3",
+   "item": "pickaxe",
+   "credits": 0.5
+  },
+  {
+   "id": "3eaaf912-b7f4-4cc9-b2c3-ae79fa7e04d9",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-shortbow",
+   "budget": "gear3",
+   "item": "shortbow",
+   "credits": 0.5
+  },
+  {
+   "id": "2319daf9-0e5e-41ad-80da-320fd9eb28f5",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-crossbow",
+   "budget": "gear3",
+   "item": "crossbow",
+   "credits": 0.5
+  },
+  {
+   "id": "95c7e234-a4c6-4487-b0a1-6091f633cf54",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-heavycrossbow",
+   "budget": "gear3",
+   "item": "heavycrossbow",
+   "credits": 0.5
+  },
+  {
+   "id": "93b5bb14-8b0a-40c5-9edd-e2676c21fb76",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-bascinet-model",
+   "budget": "gear2",
+   "item": "bascinet",
+   "credits": 4.0
+  },
+  {
+   "id": "94d12ff2-6404-42ed-ad21-1513eecd0c01",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-open-helm-model",
+   "budget": "gear2",
+   "item": "open_helm",
+   "credits": 4.0
+  },
+  {
+   "id": "dd514609-37c4-4459-987c-89a2fab8da49",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-norse-helm-model",
+   "budget": "gear2",
+   "item": "norse_helm",
+   "credits": 4.0
+  },
+  {
+   "id": "5e487bfe-e348-4a89-8294-210e8cdc18bb",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-closed-helm-model",
+   "budget": "gear2",
+   "item": "closed_helm",
+   "credits": 4.0
+  },
+  {
+   "id": "35c12ed4-63a6-4912-9b07-6fec606e98d6",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-wooden-shield-model",
+   "budget": "gear2",
+   "item": "wooden_shield",
+   "credits": 4.0
+  },
+  {
+   "id": "a8d4d9a2-ae90-4ae8-a046-81257c168eb8",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-metal-shield-model",
+   "budget": "gear2",
+   "item": "metal_shield",
+   "credits": 4.0
+  },
+  {
+   "id": "d30987ac-c3de-4692-b312-40476cdec1dd",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-kite-shield-model",
+   "budget": "gear2",
+   "item": "kite_shield",
+   "credits": 4.0
+  },
+  {
+   "id": "cbd55d27-83a6-47f8-8be0-ef8b5f429d33",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-mace-model",
+   "budget": "gear2",
+   "item": "mace",
+   "credits": 4.0
+  },
+  {
+   "id": "15fbc13a-ba1b-4e28-a9d3-572ab2d0c7be",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-war-hammer-model",
+   "budget": "gear2",
+   "item": "hammer",
+   "credits": 4.0
+  },
+  {
+   "id": "715514fa-bbd9-43fa-a265-f49827933c3c",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-war-axe-model",
+   "budget": "gear2",
+   "item": "waraxe",
+   "credits": 4.0
+  },
+  {
+   "id": "dcc421e7-1220-4176-a2cc-2fd6c0042f7f",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-spear-model",
+   "budget": "gear2",
+   "item": "spear",
+   "credits": 4.0
+  },
+  {
+   "id": "a4364c7f-e7cf-4adc-9024-88a04a71d9d5",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-halberd-model",
+   "budget": "gear2",
+   "item": "glaive",
+   "credits": 4.0
+  },
+  {
+   "id": "36454b74-9f8f-4ffa-b488-276a4cdacbcc",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-kryss-model",
+   "budget": "gear3",
+   "item": "kryss",
+   "credits": 4.0
+  },
+  {
+   "id": "0f57c13c-1cdb-477f-9d57-576361b60b4e",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-knife-model",
+   "budget": "gear3",
+   "item": "knife",
+   "credits": 4.0
+  },
+  {
+   "id": "c6bd475c-be41-432c-b46e-cf8b14850dbf",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-hatchet-model",
+   "budget": "gear3",
+   "item": "hatchet",
+   "credits": 4.0
+  },
+  {
+   "id": "4e3abfbb-8bd3-45ca-8db6-d3af1254c88c",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-pickaxe-model",
+   "budget": "gear3",
+   "item": "pickaxe",
+   "credits": 4.0
+  },
+  {
+   "id": "dd761768-774d-41b8-a06e-f148259f09be",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-shortbow-model",
+   "budget": "gear3",
+   "item": "shortbow",
+   "credits": 4.0
+  },
+  {
+   "id": "fcda8e1f-9d02-4cfc-9b24-225d8048feef",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-crossbow-model",
+   "budget": "gear3",
+   "item": "crossbow",
+   "credits": 4.0
+  },
+  {
+   "id": "65e29a89-e8e8-4ce9-9b72-0d4e4b700b89",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-heavycrossbow-model",
+   "budget": "gear3",
+   "item": "heavycrossbow",
+   "credits": 4.0
+  },
+  {
+   "id": "73e8d855-0f41-4d84-becb-70e0a44bcdd2",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-leather-a",
+   "budget": "look",
+   "item": "leather_a",
+   "credits": 0,
+   "result": "failed: generation service unavailable (refunded)"
+  },
+  {
+   "id": "1b8d4088-87eb-41a3-9cd3-824b526673c5",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-leather-b",
+   "budget": "look",
+   "item": "leather_b",
+   "credits": 0,
+   "result": "failed: generation service unavailable (refunded)"
+  },
+  {
+   "id": "f58536a5-4886-4cc6-98e7-9b1996dd8763",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-leather-a2",
+   "budget": "look",
+   "item": "leather_a2",
+   "credits": 0.5
+  }
+ ],
+ "totals": {
+  "gear2": 54.0,
+  "gear3": 31.5,
+  "look": 0.5
+ }
+}

@@ -359,6 +359,25 @@ def classify_faces(ob, classes, mats_by_class):
     return counts
 
 
+def aim_in_rest(arm, bone, aim):
+    """the rest-pose direction (world) that the hand carries onto aim['dir'] at aim['action'] frame aim['frame']: a held
+    weapon is placed so that it points where the owner's reference shows it in that pose (war mace: head up at the side
+    when standing), instead of a fixed tilt from the A-pose forearm"""
+    act = bpy.data.actions[aim['action']]
+    if not arm.animation_data: arm.animation_data_create()
+    old = arm.animation_data.action; arm.animation_data.action = act
+    if hasattr(arm.animation_data, 'action_slot') and getattr(act, 'slots', None):
+        try: arm.animation_data.action_slot = act.slots[0]
+        except Exception: pass
+    sc = bpy.context.scene; arm.data.pose_position = 'POSE'; sc.frame_set(int(act.frame_range[0]) + int(aim.get('frame', 0)))
+    bpy.context.view_layer.update()
+    Rp = (arm.matrix_world @ arm.pose.bones[bone].matrix).to_3x3().normalized()
+    Rr = (arm.matrix_world @ arm.data.bones[bone].matrix_local).to_3x3().normalized()
+    d = Rr @ (Rp.inverted() @ Vector(aim['dir']).normalized())
+    arm.data.pose_position = 'REST'; arm.animation_data.action = old; sc.frame_set(0); bpy.context.view_layer.update()
+    return d.normalized()
+
+
 def ludo_piece(rig, S, key, layer_override=None):
     D = S['ludo_items'][key]; path = os.path.join(ROOT, D['glb'])
     ob = import_item(path); ob.name = 'ARM_ludo_' + key; me = ob.data
@@ -391,6 +410,7 @@ def ludo_piece(rig, S, key, layer_override=None):
         hand = w0 + (w1 - w0).normalized() * 0.07
         fwd = Vector((0, -1, 0)); fwd = (fwd - f * fwd.dot(f)).normalized()
         t = math.radians(D.get('tilt_deg', 30)); blade = (fwd * math.cos(t) + f * math.sin(t)).normalized()
+        if 'aim' in D: blade = aim_in_rest(rig.arm, 'R_Wrist', D['aim'])
         th = Vector((1, 0, 0)); th = (th - blade * th.dot(blade)).normalized(); wd = th.cross(blade).normalized()
         me.transform(frame_matrix(wd, th, blade, hand)); fitinfo = {'hand': [round(x, 3) for x in hand], 'blade_dir': [round(x, 3) for x in blade]}
     elif fit == 'shield':
