@@ -47,15 +47,16 @@ function kitForgeFx(hearth, stack) {
    between the South Road and the Vespar cart road. It changes nothing without the flag and is never saved. ---- */
 const KIT_PROOF = /[?&#]kit=proof\b/.test(typeof location !== 'undefined' ? location.search + location.hash : '');
 function kitProof() {
-  const [bx, by] = annWarp(562, 380); const X = bx, Y = by;
+  const [bx, by] = annWarp(562, 380); const X = Math.round(bx), Y = Math.round(by);   // whole tiles: floors and footprints line up
   for (let y = Y - 14; y <= Y + 14; y++) for (let x = X - 14; x <= X + 16; x++) { const t = tAt(x, y); if (t !== T.RD) tSet(x, y, T.G); }
   // the road bend: from the South Road east past the forge, then turning north-east towards the cottage
   const pts = [[X - 13, Y + 7], [X - 2, Y + 7], [X + 4, Y + 5], [X + 8, Y], [X + 9, Y - 6]];
   for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [cx, cy] = pts[i + 1], n = Math.ceil(Math.hypot(cx - ax, cy - ay) * 3);
     for (let k = 0; k <= n; k++) { const px = ax + (cx - ax) * k / n, py = ay + (cy - ay) * k / n; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (Math.hypot(dx, dy) <= 1.6) tSet(Math.round(px + dx), Math.round(py + dy), T.DI); } }
-  kitRegion(X - 34, Y - 22, X + 34, Y + 22, { [T.G]: 'hill', [T.TR]: 'hill', [T.DI]: 'packed', [T.FL]: 'packed', [T.FG]: 'packed', [T.AN]: 'packed' }, { packed: 1 });
+  kitRegion(X - 34, Y - 22, X + 34, Y + 22, { [T.G]: 'hill', [T.TR]: 'hill', [T.DI]: 'packed', [T.FG]: 'packed', [T.AN]: 'packed' }, { packed: 1 });
   // Redbell Forge corner: an open-fronted granite forge facing the road, its hearth on the back wall under a broad stack
   const f = kitBuilding(X - 6, Y, 7, 4, 'S', 'granite', 'kit_forge', { open: true, chimney: [X - 3.5, Y + 3.2, 'chimney_forge'] });
+  if (ENV_SPR.floor_earth) f.floor = 'floor_earth';
   kitForgeFx(kitProp('forge_hearth', X - 3.5, Y + 3.35), [X - 3.5, Y + 3.2, 4.65]); LIGHTS.push({ x: X - 3.5, y: Y + 3.8, r: 5 });
   kitProp('stock_rack', X - 0.2, Y + 3.3); kitProp('coal_heap', X - 5.6, Y + 5.6);
   kitProp('anvil_stump', X - 2.6, Y + 5.2); kitProp('slack_tub', X - 1.3, Y + 5.6); kitProp('bench_oak', X - 7.6, Y + 5.2);
