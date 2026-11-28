@@ -6801,6 +6801,7 @@ function lifeTick(e, dt) {
   if (npcCombatTick(e, dt)) return;   // knocked down, or a guard in a fight (src/npcfight.js)
   L.needs = SIM.needsTick(L.needs, dt / WS.clock.secondsPerHour(), e.nav && e.nav.state === 'moving' ? 'walk' : L.doing);
   if (GT >= L.thinkAt) { const t0 = DEV.on ? performance.now() : 0; L.thinkAt = GT + .9 + (e.id % 10) * .02; if (L.prof === 'guard') guardThink(e); else if (L.prof === 'trader') traderThink(e); else lifeThink(e); if (DEV.on) LIFE.thinkMs += performance.now() - t0; }
+  if (!e.nav && L.doing === 'sleep' && L.goal && L.goal.act === 'sleep' && (!P || Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 20)) { e.speed = 0; return; }   // v0.55: asleep at home, out of earshot: nothing to do until the next think (Mynoc's 40 residents)
   if (e.nav && e.nav.state === 'moving') {
     const gd = L.goal ? Math.hypot(L.goal.x - e.x, L.goal.y - e.y) : 0;
     if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running')) L.wd = { d: gd, t: GT };   // a path still being searched is not a stall
