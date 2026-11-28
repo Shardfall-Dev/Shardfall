@@ -34,7 +34,7 @@ HELP = """() => { const S = __SF; window.__T = {
   hold() { for (const c of S.ECOS.camps.values()) c.sortieAt = 1e12; },
   send(k) { const c = this.camp(k); c.sortieAt = S.GT - 1; this.run(1.1); return c.sortie && c.sortie.sortie ? c.sortie : null; },
   rest(k) { const c = this.camp(k); if (c.sortie) S.ecoSortieEnd ? S.ecoSortieEnd(c.sortie) : null; for (const m of this.band(k)) { m.target = null; m.state = 'idle'; m.hp = m.max; m.nav = null; m.sortie = null; m.leader = m.ownLeader || null; m.x = m.home.x; m.y = m.home.y; m._px = m.x; m._py = m.y; } c.sortie = null; },
-  clear(k, pts) { const c = S.ECOS.camps.get(k); for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && !(m.sp && m.sp.camp === c) && pts.some(p => Math.hypot(m.x - p.x, m.y - p.y) < 45)) S.rmEnt(m); },
+  clear(k, pts) { const c = S.ECOS.camps.get(k); for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && !(m.sp && m.sp.camp === c) && pts.some(p => Math.hypot(m.x - p.x, m.y - p.y) < 110)) S.rmEnt(m); },   /* wildlife and other camps' creatures out of the way: this checks the trip, not a chance meeting */
   put(e, x, y) { e.x = x; e.y = y; e._px = x; e._py = y; },
   roadDist(k, x, y) { const r = S.PATROL.roads.find(r => r.k === k); return Math.min(...r.pts.map(p => Math.hypot(p[0] - x, p[1] - y))); },
   seq() { const r = S.WS.bus.recent(); return r.length ? r[r.length - 1].seq : 0; },
@@ -46,7 +46,7 @@ with sync_playwright() as p:
   ctx, pg, errs = page(b); new_char(pg); J(pg, HELP)
 
   # 1. a Kragmaw patrol: its route along the road
-  r = J(pg, """() => { const S = __SF, T = __T; S.WS.clock.setHour(S.GT, 10); T.hold(); const L = T.send('kragmaw'); if (!L) return { none: true }; const s = L.sortie, c = T.camp('kragmaw');
+  r = J(pg, """() => { const S = __SF, T = __T; S.WS.clock.setHour(S.GT, 10); T.hold(); T.clear('kragmaw', [T.camp('kragmaw')]); const L = T.send('kragmaw'); if (!L) return { none: true }; const s = L.sortie, c = T.camp('kragmaw'); T.clear('kragmaw', s.route);
     return { kind: s.kind, road: s.road, n: s.route.length, party: T.band('kragmaw').filter(o => o === L || o.leader === L).length, onRoad: Math.max(...s.route.map(p => T.roadDist(s.road, p.x, p.y))),
       bad: s.route.filter(p => S.protAt(Math.floor(p.x), Math.floor(p.y)) || S.BLK[S.tAt(Math.floor(p.x), Math.floor(p.y))] || S.tAt(Math.floor(p.x), Math.floor(p.y)) === S.T.WA).length,
       far: Math.round(Math.hypot(s.route[s.route.length - 1].x - c.x, s.route[s.route.length - 1].y - c.y)), along: Math.round(s.route.slice(1).reduce((a, p, i) => a + Math.hypot(p.x - s.route[i].x, p.y - s.route[i].y), 0)),
@@ -68,7 +68,7 @@ with sync_playwright() as p:
   check(r['prot'] == 0 and r['skipped'] == 0, 'never a step on protected ground; no waypoint skipped', r)
 
   # 3. a patrol that meets you breaks off to fight; once you are gone the survivors go home
-  r = J(pg, """() => { const S = __SF, T = __T; T.rest('kragmaw'); const L = T.send('kragmaw'); T.hold(); const s = L.sortie, wp = s.route[Math.min(3, s.route.length - 1)]; T.clear('kragmaw', s.route);
+  r = J(pg, """() => { const S = __SF, T = __T; T.rest('kragmaw'); T.clear('kragmaw', [T.camp('kragmaw')]); const L = T.send('kragmaw'); T.hold(); const s = L.sortie, wp = s.route[Math.min(3, s.route.length - 1)]; T.clear('kragmaw', s.route);
     T.put(S.P, wp.x + .5, wp.y); S.P.hp = 9999; const fought0 = S.PATROL.stats.fought;
     const t = T.run(200, () => L.target === S.P); const fought = S.PATROL.stats.fought - fought0, onTrip = !!L.sortie;
     const G = S.LIFE.towns.mynoc.market; T.put(S.P, G.x, G.y); S.P.hp = S.P.max || 100;
@@ -79,7 +79,7 @@ with sync_playwright() as p:
 
   # 4. the dead of the Ashen Barrows walk the road at night, never by day, and turn back at dawn
   r = J(pg, """() => { const S = __SF, T = __T; T.put(S.P, 93, 305); S.WS.clock.setHour(S.GT, 13); T.run(1); const h0 = S.PATROL.stats.haunts; const day = T.send('barrows');
-    S.WS.clock.setHour(S.GT, 23); T.run(1); const L = T.send('barrows'); if (!L) return { day: !!day, none: true }; const s = L.sortie; T.hold(); T.clear('barrows', s.route.concat([{ x: L.home.x, y: L.home.y }]));
+    S.WS.clock.setHour(S.GT, 23); T.run(1); T.clear('barrows', [T.camp('barrows')]); const L = T.send('barrows'); if (!L) return { day: !!day, none: true }; const s = L.sortie; T.hold(); T.clear('barrows', s.route.concat([{ x: L.home.x, y: L.home.y }]));
     const res = { day: !!day, count: S.PATROL.stats.haunts - h0, kind: s.kind, road: s.road, n: s.route.length, onRoad: Math.max(...s.route.map(p => T.roadDist(s.road, p.x, p.y))), prot: s.route.filter(p => S.protAt(Math.floor(p.x), Math.floor(p.y))).length };
     T.run(40); res.out = Math.round(Math.hypot(L.x - L.home.x, L.y - L.home.y)); S.WS.clock.setHour(S.GT, 7); T.run(1.2); res.dawn = L.sortie && L.sortie.phase;
     res.home = T.run(400, () => !L.sortie); return res; }""")
@@ -87,7 +87,7 @@ with sync_playwright() as p:
   check(r.get('out', 0) > 15 and r.get('dawn') in ('back', 'home') and r.get('home', -1) > 0, f"{r.get('out')} m out on the road at night, they turn for their graves at dawn and get there", r)
 
   # 5. Greywolf's pack travels to a hunting ground and hunts there
-  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); const L = T.send('greywolf'); if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) };
+  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); const L = T.send('greywolf'); if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); T.clear('greywolf', [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]);
     const s = L.sortie, gr = S.PATROL.grounds.get('greywolf'), d = Math.round(Math.hypot(s.gx - c.x, s.gy - c.y)), nearG = Math.min(...gr.map(g => Math.hypot(g.x - s.gx, g.y - s.gy)));
     const t = T.run(300, () => !L.sortie || L.sortie.phase === 'wait'); const at = L.sortie && L.sortie.phase;
     for (const o of T.band('greywolf')) o.fedAt = S.GT - 5000; const deer = T.mon('deer', L.x + 7, L.y + 2); deer.fedAt = S.GT; const seq = T.seq();
@@ -99,7 +99,7 @@ with sync_playwright() as p:
   check(not errs, 'no page errors through the patrols', errs[:5])
 
   # 6. a reload mid-patrol: the trip is over, members far from home walk back
-  r = J(pg, """() => { const S = __SF, T = __T; T.rest('kragmaw'); S.WS.clock.setHour(S.GT, 10); const L = T.send('kragmaw'); T.hold(); T.clear('kragmaw', L.sortie.route); T.run(200, () => Math.hypot(L.x - L.home.x, L.y - L.home.y) > 60); const ids = T.band('kragmaw').map(o => o.actorId).sort();
+  r = J(pg, """() => { const S = __SF, T = __T; T.rest('kragmaw'); S.WS.clock.setHour(S.GT, 10); T.clear('kragmaw', [T.camp('kragmaw')]); const L = T.send('kragmaw'); T.hold(); T.clear('kragmaw', L.sortie.route); T.run(200, () => Math.hypot(L.x - L.home.x, L.y - L.home.y) > 60); const ids = T.band('kragmaw').map(o => o.actorId).sort();
     const away = T.band('kragmaw').filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 40).map(o => o.actorId), far = Math.round(Math.max(...T.band('kragmaw').map(o => Math.hypot(o.x - o.home.x, o.y - o.home.y)))); S.save(); return { ids, away, far } }""")
   cont(pg); J(pg, HELP)
   r2 = J(pg, """() => { const S = __SF, T = __T, band = T.band('kragmaw'); const ids = band.map(o => o.actorId).sort(), st = band.filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 25).map(o => [o.actorId, o.state]);

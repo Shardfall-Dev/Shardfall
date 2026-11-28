@@ -8126,8 +8126,8 @@ function patPlan(c, so, L, grp) {
   simEmit('CombatStarted', { actor: aidOf(L), x: L.x, y: L.y, detail: { why: s.kind === 'hunt' ? 'hunting trip' : s.kind === 'haunt' ? 'the dead walk the road' : 'patrol on the ' + s.road + ' road', party: grp.map(aidOf), waypoints: s.route.length } });
   return true;
 }
-/* may a creature on a trip hunt prey? only a pack at (or nearly at) its hunting ground */
-function patMayHunt(m) { const L = m.sortie ? m : m.leader && m.leader.sortie ? m.leader : null; if (!L) return true; const s = L.sortie; return !!s.ground && s.phase !== 'back'; }
+/* may a creature on a trip hunt prey? only a pack at its hunting ground (or within 30 m of it) */
+function patMayHunt(m) { const L = m.sortie ? m : m.leader && m.leader.sortie ? m.leader : null; if (!L) return true; const s = L.sortie; return !!s.ground && (s.phase === 'wait' || (s.phase === 'out' && Math.hypot(L.x - s.gx, L.y - s.gy) < 30)); }
 
 /* ---------- each step of a trip with a route (src/ecology.js ecoSortieStep hands over) ---------- */
 function patSortieStep(m, dt) {
