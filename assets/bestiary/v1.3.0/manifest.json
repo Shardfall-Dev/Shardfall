@@ -705,175 +705,6 @@
    }
   },
   {
-   "id": "troll",
-   "name": "Troll",
-   "atlas": "troll.png",
-   "boss": false,
-   "mask": "troll.mask.png",
-   "replaces": "1.0.0",
-   "variants": [
-    {
-     "id": "moss"
-    },
-    {
-     "id": "stone",
-     "primary": "#7d8083"
-    },
-    {
-     "id": "bog",
-     "primary": "#4a5a3a"
-    },
-    {
-     "id": "frost",
-     "primary": "#9fb0b8"
-    }
-   ],
-   "layout": {
-    "columns": [
-     "idle:Idle00",
-     "idle:Idle01",
-     "idle:Idle02",
-     "idle:Idle03",
-     "walk:Walk00",
-     "walk:Walk01",
-     "walk:Walk02",
-     "walk:Walk03",
-     "walk:Walk04",
-     "walk:Walk05",
-     "walk:Walk06",
-     "walk:Walk07",
-     "attack:Attack01",
-     "attack:Attack03",
-     "attack:Attack05",
-     "attack:Attack07",
-     "attack:Attack08",
-     "attack:Attack10",
-     "attack:Attack11",
-     "attack:Attack15",
-     "hit:Hit00",
-     "hit:Hit01",
-     "hit:Hit02",
-     "hit:Hit03",
-     "hit:Hit04",
-     "death:Death00",
-     "death:Death01",
-     "death:Death02",
-     "death:Death03",
-     "death:Death05",
-     "death:Death06",
-     "death:Death07"
-    ],
-    "animations": {
-     "idle": {
-      "frames": [
-       0,
-       1,
-       2,
-       3
-      ],
-      "durationMs": [
-       300,
-       300,
-       300,
-       300
-      ],
-      "loop": true
-     },
-     "walk": {
-      "frames": [
-       4,
-       5,
-       6,
-       7,
-       8,
-       9,
-       10,
-       11
-      ],
-      "durationMs": [
-       100,
-       100,
-       100,
-       100,
-       100,
-       100,
-       100,
-       100
-      ],
-      "loop": true,
-      "strideTiles": 1.234
-     },
-     "attack": {
-      "frames": [
-       12,
-       13,
-       14,
-       15,
-       16,
-       17,
-       18,
-       19
-      ],
-      "durationMs": [
-       150,
-       150,
-       150,
-       100,
-       80,
-       120,
-       150,
-       200
-      ],
-      "loop": false,
-      "contactIndex": 5
-     },
-     "hit": {
-      "frames": [
-       20,
-       21,
-       22,
-       23,
-       24
-      ],
-      "durationMs": [
-       70,
-       70,
-       70,
-       70,
-       70
-      ],
-      "loop": false
-     },
-     "death": {
-      "frames": [
-       25,
-       26,
-       27,
-       28,
-       29,
-       30,
-       31
-      ],
-      "durationMs": [
-       110,
-       110,
-       110,
-       110,
-       110,
-       110,
-       110
-      ],
-      "loop": false
-     }
-    }
-   },
-   "source": {
-    "render": "Shardfall_Troll3D",
-    "render_version": "0.1.0",
-    "pipeline": "1.0.0"
-   }
-  },
-  {
    "id": "ettin",
    "name": "Ettin",
    "atlas": "ettin.png",
@@ -1910,6 +1741,175 @@
    },
    "source": {
     "render": "Shardfall_Ratman3D",
+    "render_version": "0.1.0",
+    "pipeline": "1.0.0"
+   }
+  },
+  {
+   "id": "troll",
+   "name": "Troll",
+   "atlas": "troll.png",
+   "boss": false,
+   "mask": "troll.mask.png",
+   "replaces": "1.0.0",
+   "variants": [
+    {
+     "id": "moss"
+    },
+    {
+     "id": "stone",
+     "primary": "#7d8083"
+    },
+    {
+     "id": "bog",
+     "primary": "#4a5a3a"
+    },
+    {
+     "id": "frost",
+     "primary": "#9fb0b8"
+    }
+   ],
+   "layout": {
+    "columns": [
+     "idle:Idle00",
+     "idle:Idle01",
+     "idle:Idle02",
+     "idle:Idle03",
+     "walk:Walk00",
+     "walk:Walk01",
+     "walk:Walk02",
+     "walk:Walk03",
+     "walk:Walk04",
+     "walk:Walk05",
+     "walk:Walk06",
+     "walk:Walk07",
+     "attack:Attack01",
+     "attack:Attack03",
+     "attack:Attack05",
+     "attack:Attack07",
+     "attack:Attack08",
+     "attack:Attack10",
+     "attack:Attack11",
+     "attack:Attack15",
+     "hit:Hit00",
+     "hit:Hit01",
+     "hit:Hit02",
+     "hit:Hit03",
+     "hit:Hit04",
+     "death:Death00",
+     "death:Death01",
+     "death:Death02",
+     "death:Death03",
+     "death:Death05",
+     "death:Death06",
+     "death:Death07"
+    ],
+    "animations": {
+     "idle": {
+      "frames": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "durationMs": [
+       300,
+       300,
+       300,
+       300
+      ],
+      "loop": true
+     },
+     "walk": {
+      "frames": [
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ],
+      "durationMs": [
+       100,
+       100,
+       100,
+       100,
+       100,
+       100,
+       100,
+       100
+      ],
+      "loop": true,
+      "strideTiles": 1.234
+     },
+     "attack": {
+      "frames": [
+       12,
+       13,
+       14,
+       15,
+       16,
+       17,
+       18,
+       19
+      ],
+      "durationMs": [
+       150,
+       150,
+       150,
+       100,
+       80,
+       120,
+       150,
+       200
+      ],
+      "loop": false,
+      "contactIndex": 5
+     },
+     "hit": {
+      "frames": [
+       20,
+       21,
+       22,
+       23,
+       24
+      ],
+      "durationMs": [
+       70,
+       70,
+       70,
+       70,
+       70
+      ],
+      "loop": false
+     },
+     "death": {
+      "frames": [
+       25,
+       26,
+       27,
+       28,
+       29,
+       30,
+       31
+      ],
+      "durationMs": [
+       110,
+       110,
+       110,
+       110,
+       110,
+       110,
+       110
+      ],
+      "loop": false
+     }
+    }
+   },
+   "source": {
+    "render": "Shardfall_Troll3D",
     "render_version": "0.1.0",
     "pipeline": "1.0.0"
    }

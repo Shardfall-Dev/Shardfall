@@ -171,7 +171,7 @@
     "primary": "#9fb0b8"
    }
   ],
-  "weapon_drop_px": 0
+  "weapon_drop_px": 4
  },
  "scale_note": "1.9 m (76 px) at 40 px per metre. Check the attack and death rows for cell-edge problems in bestiary_pack output. Death frame 4 (mid-fall) is left out of the sheet: it touched the W/E cell edge for ratman, the skeleton and the orc.",
  "pipeline": {
