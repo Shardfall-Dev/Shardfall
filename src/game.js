@@ -1158,7 +1158,14 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const win = j % 2 === 1; place(alt(`wall_${wall}_${win ? 'window_' : ''}z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true }); }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
-  const roof = []; for (let z = y; z < y + d; z += 2) { for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); } roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1], [K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]); }
+  const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
+  const roof = []; for (let z = y; z < y + d; z += 2) {
+    // back to front: the far gable end and its verge first, so the slopes cover it; the near gable end and its verge last
+    if (vF && ENV_SPR[vF]) roof.push([vF, x - .16, z], [vN, x - .16, z + 1]);
+    roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1]);
+    for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); }
+    roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
+    if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
   if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash' && mat !== 'granite') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;

@@ -17,6 +17,7 @@ from mathutils import Vector, Matrix
 PPM = 45.254834 * 2          # px per metre at render scale (2x)
 ELEV = math.radians(30.0)
 WALL_H, WALL_T, EAVE_H, RIDGE_H, OVER = 2.35, 0.15, 2.30, 3.25, 0.16
+VERGE = 0.16              # slates run this far past each gable
 
 def G(x, y, z=0.0): return Vector((x, -y, z))
 
@@ -92,14 +93,21 @@ def mat_tex(name, rough=0.85, bump=0.45, period=PERIOD, tint=1.0):
         bw = N.new('ShaderNodeRGBToBW'); bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.02
         L.new(im.outputs['Color'], bw.inputs['Color']); L.new(bw.outputs['Val'], bp.inputs['Height']); L.new(bp.outputs['Normal'], bs.inputs['Normal'])
     MATS[key] = m; return m
-def mat_uv(name, rough=0.55, bump=0.7):
+def mat_uv(name, rough=0.55, bump=0.7, dark=False):
     """image texture read through the mesh's own UVs (for slopes, where box projection smears the courses)"""
-    key = ('uv', name, bump)
+    key = ('uv', name, bump, dark)
     if key in MATS: return MATS[key]
     m = bpy.data.materials.new('uv_' + name); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
     bs = N['Principled BSDF']; bs.inputs['Roughness'].default_value = rough
     tc = N.new('ShaderNodeTexCoord'); im = N.new('ShaderNodeTexImage'); im.image = bpy.data.images.load(TEXTURES[name], check_existing=True); im.interpolation = 'Cubic'
-    L.new(tc.outputs['UV'], im.inputs['Vector']); L.new(im.outputs['Color'], bs.inputs['Base Color'])
+    L.new(tc.outputs['UV'], im.inputs['Vector'])
+    if dark:   # cool charcoal slate: desaturate, darken, and break the stamp with a low-frequency tone noise
+        hs = N.new('ShaderNodeHueSaturation'); hs.inputs['Saturation'].default_value = 0.35; hs.inputs['Value'].default_value = 0.55
+        nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3.0; nz.inputs['Detail'].default_value = 2
+        mx = N.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs['Factor'].default_value = 0.45
+        L.new(im.outputs['Color'], hs.inputs['Color']); L.new(hs.outputs['Color'], mx.inputs['A']); L.new(nz.outputs['Color'], mx.inputs['B'])
+        L.new(mx.outputs['Result'], bs.inputs['Base Color'])
+    else: L.new(im.outputs['Color'], bs.inputs['Base Color'])
     if bump:
         bw = N.new('ShaderNodeRGBToBW'); bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.02
         L.new(im.outputs['Color'], bw.inputs['Color']); L.new(bw.outputs['Val'], bp.inputs['Height']); L.new(bp.outputs['Normal'], bs.inputs['Normal'])
@@ -325,13 +333,60 @@ def corner_piece(mat, seed):
         box(-s - .03, -s - .03, 0, s + .03, s + .03, 0.42, hexcol(PAL['granite'][1]), bevel=0.03)
         box(-s, -s, 0.42, s, s, WALL_H + 0.06, hexcol(PAL['oak']), bevel=0.012)
 
+ROOF_STYLE = os.environ.get('SF_ROOF', 'uv')    # 'uv': Ludo slate texture on UVs (in use); 'geo': modelled slates; 'tex': darker, smaller texture
+SLATE_PAL = ['#2f353d', '#363d46', '#3c444e', '#2a3037', '#434b55', '#323a43', '#3a4048', '#465059']
+SLATE_MOSS = ['#4d5340', '#555a42', '#4a5045']
+
+def roof_geo(side, x_len=1.0):
+    """thin staggered slates, modelled one by one. The pattern repeats every 1 m along the eave (slates crossing the tile
+    edge are split and coloured from the same seed), so neighbouring tiles meet without a seam."""
+    run = 1.0 + OVER; rise = RIDGE_H - EAVE_H; L = math.hypot(run, rise)
+    rows = 12; cl = L / rows; lap = 1.55                       # course length along the slope; each slate covers 1.55 courses
+    def P(f, a, lift): dist = f * run; return G(a, (1.0 + OVER - dist) if side == 'near' else (dist - OVER), EAVE_H + f * rise + lift)
+    deck = hexcol('#1d2126')
+    bm = bmesh.new(); vv = [bm.verts.new(P(f, a, 0.0)) for f, a in [(0, -.02), (0, x_len + .02), (1, x_len + .02), (1, -.02)]]
+    bm.faces.new(vv if side == 'far' else vv[::-1]); _obj(bm, 'deck', deck, mat_color())
+    rr = random.Random(7)                                       # same layout on every tile and side
+    for r in range(rows):
+        f0 = r / rows; f1 = min(1.0, (r + lap) / rows)
+        # widths that sum to exactly 1 m, then a per-row stagger
+        ws = []; tot = 0.0
+        while tot < 0.999:
+            w = rr.uniform(0.14, 0.22); w = min(w, 1.0 - tot) if 1.0 - tot - w > 0.08 else 1.0 - tot; ws.append(w); tot += w
+        sh = (0.5 * ws[0] if r % 2 else 0.0) + rr.uniform(0, 0.04)
+        a = -sh
+        for i, w in enumerate(ws):
+            q = random.Random(r * 101 + i)
+            if q.random() < 0.10: c = hexcol(q.choice(SLATE_MOSS), 0.05, q)
+            else: c = hexcol(q.choice(SLATE_PAL), 0.06, q)
+            if r == 0: c = tuple(v * 0.8 for v in c[:3]) + (1,)
+            for k in (0, 1, -1):                                # wrap pieces across the tile edge
+                a0, a1 = a + k + 0.006, a + w + k - 0.006
+                a0, a1 = max(a0, -0.02), min(a1, x_len + 0.02)
+                if a1 - a0 < 0.01: continue
+                tilt = q.uniform(-0.006, 0.006)
+                vs = [P(f0, a0, 0.03 + tilt), P(f0, a1, 0.03 - tilt), P(f1, a1, 0.004), P(f1, a0, 0.004)]
+                b2 = bmesh.new(); v2 = [b2.verts.new(v) for v in vs]; b2.faces.new(v2 if side == 'far' else v2[::-1])
+                bmesh.ops.solidify(b2, geom=b2.faces[:], thickness=0.018)
+                _obj(b2, 'slate', c, mat_color(rough=0.7, noise=0.25))
+            a += w
+    ey = (1.0 + OVER) if side == 'near' else -OVER
+    box(-0.02, ey - 0.035, EAVE_H - 0.14, x_len + 0.02, ey + 0.035, EAVE_H + 0.03, hexcol('#2a1d14'))
+    if side == 'near':                                          # capped ridge: a rolled lead-grey cap with a shadowed seat
+        box(-0.02, -0.09, RIDGE_H - 0.02, x_len + 0.02, 0.09, RIDGE_H + 0.04, hexcol('#1c2025'))
+        bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.07, radius2=0.07, depth=x_len + 0.04)
+        bmesh.ops.rotate(bm, verts=bm.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'Y'))
+        bmesh.ops.translate(bm, vec=G(x_len / 2, 0.0, RIDGE_H + 0.05), verts=bm.verts)
+        _obj(bm, 'ridgecap', hexcol('#3b4148'), mat_color(rough=0.5, noise=0.2))
+
 def roof_panel(side, seed, x_len=1.0):
     """one tile of slate roof along game x. side 'far': eave at y=0 rising to the ridge at y=1; 'near': ridge at y=0 down to y=1."""
     rnd = random.Random(seed); run = 1.0 + OVER; rise = RIDGE_H - EAVE_H
+    if ROOF_STYLE == 'geo': return roof_geo(side, x_len)
     if has_tex('slate'):
         # one deck with explicit UVs: u runs along the eave in world metres (period 2 m, CUR_OFF carries the tile parity),
         # v runs up the slope, so slate courses lie parallel to the eave on every panel. Overlaps its neighbours by 2 cm.
-        TP = 2.0; ov = 0.02; L = math.hypot(run, rise)
+        TP = 1.0 if ROOF_STYLE == 'tex' else 2.0; ov = 0.02; L = math.hypot(run, rise)
         def P2(f, a, lift=0.0): dist = f * run; return G(a, (1.0 + OVER - dist) if side == 'near' else (dist - OVER), EAVE_H + f * rise + lift)
         bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap')
         corners = [(0, -ov), (0, x_len + ov), (1, x_len + ov), (1, -ov)]
@@ -340,11 +395,13 @@ def roof_panel(side, seed, x_len=1.0):
         for lp in face.loops:
             f, a = corners[vv.index(lp.vert)]; lp[uvl].uv = (a / TP + CUR_OFF[0], f * L / TP)
         bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.05)
-        _obj(bm, 'slates', WHITE, mat_uv('slate'))
+        _obj(bm, 'slates', WHITE, mat_uv('slate', dark=ROOF_STYLE == 'tex'))
         ey = (1.0 + OVER) if side == 'near' else -OVER
         box(-0.02, ey - 0.03, EAVE_H - 0.12, x_len + 0.02, ey + 0.03, EAVE_H + 0.02, hexcol(PAL['oakd']))
         if side == 'near':
-            for c in range(4): box(c * 0.25 + 0.005, -0.07, RIDGE_H + 0.03, c * 0.25 + 0.245, 0.07, RIDGE_H + 0.11, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02)
+            c = 0.0
+            while c < x_len - 0.01:
+                box(c + 0.005, -0.07, RIDGE_H + 0.03, min(c + 0.245, x_len), 0.07, RIDGE_H + 0.11, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02); c += 0.25
         return
     slope = math.atan2(rise, run); L = math.hypot(run, rise); rows = 7; rl = L / rows
     deck = hexcol('#2c3036')
@@ -594,6 +651,8 @@ def kit_mining_v1():
             K[f'wall_{mat}{suf}_z_b'] = (off(lambda m=mat, k=kind: wall_piece(m, 'z', k, hash((m, k, 'zb')) & 0xffff), 0, .5), 64, 140, 52, 118, 'wall')
     K['roof_slate_far_x'] = (lambda: roof_panel('far', 21), 128, 190, 48, 168, 'wall')
     K['roof_slate_near_x'] = (off(lambda: roof_panel('near', 22), 0, .5), 128, 190, 48, 168, 'wall')
+    K['roof_slate_verge_far_x'] = (lambda: roof_panel('far', 25, x_len=VERGE), 96, 190, 48, 168, 'wall')
+    K['roof_slate_verge_near_x'] = (off(lambda: roof_panel('near', 26, x_len=VERGE), 0, .5), 96, 190, 48, 168, 'wall')
     K['roof_slate_far_x_b'] = (off(lambda: roof_panel('far', 23), .5, 0), 128, 190, 48, 168, 'wall')
     K['roof_slate_near_x_b'] = (off(lambda: roof_panel('near', 24), .5, .5), 128, 190, 48, 168, 'wall')
     K['chimney_forge'] = (lambda: chimney('forge', 31), 96, 260, 48, 236, 'wall')
