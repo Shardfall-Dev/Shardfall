@@ -35,3 +35,14 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - The owner's Ludo.ai account is used for Shardfall assets. It holds a rigged male human model and walking animations.
 - Never generate anything or spend Ludo credits without asking the owner first. Say what you'll generate and roughly what it costs, then wait for a yes. Browsing docs, listing past generations and checking pricing are fine without asking.
 - Put generated art under `assets/art/`, following `docs/art/`.
+
+## AI team and model routing
+
+- The main conversation is the project director (recommended: Opus, high effort). It classifies each task by complexity and risk, picks the cheapest capable agent, delegates, reviews the result and owns commits, PRs and docs. Trivial tasks are done directly, without delegating.
+- Subagents live in `.claude/agents/shardfall-*.md`: architect and security (Fable, high, read-only), gameplay, art-engineer and QA (Opus, high), art-producer, UI and research (Sonnet, medium), data (Haiku, low). Roles, workflows and verification: `docs/AI_DEVELOPMENT_TEAM.md`.
+- Critical systems (server authority, accounts, banking, trading, loot, saves, sync): architect design → Opus implementation → independent security review → QA. Ordinary systems: Opus implementation → QA. Repetitive art and UI: Sonnet → automated checks.
+- Fable only for hard reasoning, never for bulk generation, simple edits, rendering, metadata or formatting. At most one Fable agent per problem. If Fable would bill usage credits, ask the owner first; otherwise run the agent with the per-call model override `opus` and say so.
+- Only the art-producer agent may call Ludo, and only after the owner approves the priced batch. Other agents have Ludo tools removed.
+- Parallel agents that edit files get separate branches or worktrees and never edit the same files at once. QA reports only tests it actually ran.
+- Report the agent used and the model that actually ran (from `/tasks` or the run log); never claim a delegation or model switch that didn't happen.
+- Blender, GPU and other local-only work: prepare scripts and a precise handoff for the owner's Windows PC; never bypass sandbox restrictions.
