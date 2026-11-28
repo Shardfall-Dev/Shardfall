@@ -167,10 +167,10 @@ with sync_playwright() as p:
     check(r['killed'] and r['healed'] and r['band'] == 9, 'a new Swordsman kills a rat and bandages himself', r)
     # a natural attribute gain from a real swing (src/skills.js SK.statGain): with the roll forced low the next skill gain also raises a stat
     r = J(pg, """(() => { const S = __SF, P = S.P, SF = S.SF; const step = (sec) => { for (let i = 0; i < Math.round(sec / .05); i++) S.update(.05); };
-      const b0 = Object.assign({}, P.base), sum = b => b.str + b.dex + b.int; const rat = S.spawnMon('rat', 1.2, 0); rat.hp = rat.max = 400; S.setRng(() => 0);
+      const b0 = Object.assign({}, P.base), sum = b => b.str + b.dex + b.int, seen = new Set(S.LOG);   /* count only lines from this fight: the rat fight above can already have raised a stat */ const rat = S.spawnMon('rat', 1.2, 0); rat.hp = rat.max = 400; S.setRng(() => 0);
       let t = 0; while (sum(P.base) === sum(b0) && t < 20) { step(.25); t += .25; P.sel = rat; P.armed = true; rat.hp = Math.max(rat.hp, 100); }
       S.setRng(null); P.armed = false; rat.hp = 0; S.killMon && S.killMon(rat);
-      return { gained: sum(P.base) > sum(b0), b0, b1: P.base, msg: S.LOG.filter(l => /rises to/.test(l.t)).map(l => l.t), eff: [P.str, P.dex] }; })()""")
+      return { gained: sum(P.base) > sum(b0), b0, b1: P.base, msg: S.LOG.filter(l => !seen.has(l) && /rises to/.test(l.t)).map(l => l.t), eff: [P.str, P.dex] }; })()""")
     check(r['gained'] and sum(r['b1'].values()) == sum(r['b0'].values()) + len(r['msg']) and len(r['msg']) >= 1 and all('rises to' in m for m in r['msg']) and r['eff'] == [r['b1']['str'], r['b1']['dex']], 'fighting raises Strength or Dexterity naturally, with a journal line', r)
     check(not errs, 'no page errors (warrior)', errs[:3]); ctx.close()
 
