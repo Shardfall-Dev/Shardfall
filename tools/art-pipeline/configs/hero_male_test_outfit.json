@@ -1,0 +1,32 @@
+{
+ "about": "Layer test: the male Hero with the TEST proxy outfit from blender/make_test_outfit.py (not production art). Rendered by blender/test_blender_pipeline.py with --depth --combined and checked by layer_check.py: occlusion between layers, synchronised animation, ground anchor, masks. Same camera contract as hero_male.json.",
+ "pack_name": "Shardfall_HeroMale3D_LayerTest",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [128, 128],
+ "anchor": [64, 106],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 1.8,
+ "figure_px": 72,
+ "facing_offset_deg": 0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "look": { "matte": true, "max_specular": 0.15, "min_roughness": 0.7 },
+ "out": "render_out/hero_male_test_outfit",
+ "layers": [
+  { "id": "body" },
+  { "id": "trousers", "slot": "trousers", "z": 2 },
+  { "id": "tunic",    "slot": "tunic",    "z": 7 },
+  { "id": "hair",     "slot": "hair",     "z": 12 },
+  { "id": "beard",    "slot": "beard",    "z": 13 },
+  { "id": "head",     "slot": "head",     "z": 14 },
+  { "id": "cloak",    "slot": "cloak",    "z": 15 },
+  { "id": "weapon",   "slot": "weapon",   "z": 16 },
+  { "id": "shield",   "slot": "shield",   "z": 17 }
+ ],
+ "actions": [
+  { "name": "Walk", "action": "Walk", "frames": 8, "fps": 10 }
+ ]
+}

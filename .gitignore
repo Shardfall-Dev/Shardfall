@@ -8,3 +8,7 @@ _site/
 .env.*
 !.env.example
 server/dist/
+
+# art pipeline scratch (rebuilt from committed sources)
+work/
+render_out/
