@@ -1052,6 +1052,7 @@ function genWorld() {
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
   genAnniabreen(carve, disc); genFrontier(carve, disc);
+  if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
@@ -1133,23 +1134,27 @@ function useDoor(d) {
 /* which door, if any, a screen tap lands on: the leaf stands about one storey above its edge */
 function doorAtScreen(wx, wy) { for (const d of DOORS) { const X = SX(d.x + .5, d.y), Y = SY(d.x + .5, d.y); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return d; } return null; }
 /* A modular building: floor cells [x, x+w) × [y, y+d) with d even; walls on grid edges; gabled roof pairs along X; door on the south or north edge */
-function kitBuilding(x, y, w, d, doorSide, mat, role) {
-  const wall = mat === 'stone' ? 'saltstone' : 'timber', B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true };
+/* o (optional): open = no wall on the door side, timber posts and a beam instead (forges, sheds); chimney = [x, y, id] */
+function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
+  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
   const doorX = x + (w >> 1), doorY = doorSide === 'S' ? y + d : y;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
-  B.floor = mat === 'stone' ? 'floor_flagstone' : 'floor_timber';
+  B.floor = K.floor;
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
   for (let i = 0; i < w; i++) for (const ey of [y, y + d]) {
+    if (o.open && ey === doorY) { place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x') }); continue; }
     const isDoor = ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
     place(id, x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
-    if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), 'wood'); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
+    if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), K.door); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
   }
   for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const win = j % 2 === 1; place(`wall_${wall}_${win ? 'window_' : ''}z`, ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true }); }
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(`corner_${wall}`, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) {
+    if (o.open && cy === doorY) { place('post_timber', cx, cy, { d: cx + cy + .02, grp, near: true, col: true }); continue; }
+    place(K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true }); }
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
-  const roof = []; for (let z = y; z < y + d; z += 2) { for (let i = 0; i < w; i++) { roof.push(['roof_far_x', x + i, z]); roof.push(['roof_near_x', x + i, z + 1]); } roof.push(['gable_far_x', x, z], ['gable_near_x', x, z + 1], ['gable_far_x', x + w, z], ['gable_near_x', x + w, z + 1]); }
-  if (mat === 'stone') roof.push(['chimney_saltstone', x + .45, y + .8]);
+  const roof = []; for (let z = y; z < y + d; z += 2) { for (let i = 0; i < w; i++) { roof.push([K.roofFar, x + i, z]); roof.push([K.roofNear, x + i, z + 1]); } roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1], [K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]); }
+  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash' && mat !== 'granite') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }
@@ -1177,6 +1182,7 @@ function insideBuildTile(x, y) { for (const b of KBUILD) if (x >= b.x && x < b.x
 const isWet = t => t === T.WA || t === T.SH || t === T.BR || t === T.SBR;
 /* overlays drawn after the whole ground pass: shorelines, floors, decks */
 function envOverlay(g, t, x, y) {
+  if (kitOverlay(g, t, x, y) && !insideBuildTile(x, y)) return;
   if (t === T.FL || t === T.DR || t === T.FG || t === T.AN || t === T.BN || t === T.ST) { const b = insideBuildTile(x, y); if (b) return envDraw(g, b.floor, x, y); }
   if (t === T.BR) { const ax = tAt(x - 1, y) === T.BR || tAt(x + 1, y) === T.BR, az = tAt(x, y - 1) === T.BR || tAt(x, y + 1) === T.BR; envDraw(g, ax && !az ? 'boardwalk_straight_x' : az && !ax ? 'boardwalk_straight_z' : 'pier_platform', x, y); return; }
   if (t === T.SB || t === T.SC) { const X = Math.round(SX(x + .5, y + .5)), Y = Math.round(SY(x + .5, y + .5)), h = hash(x, y); g.fillStyle = t === T.SB ? '#efe6d2' : '#f4f4f0'; for (let k = 0; k < 6; k++) g.fillRect(X - 12 + ((h >> (k * 3)) % 24), Y - 5 + ((h >> (k * 2 + 1)) % 10), t === T.SB ? 3 : 4, 2); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X - 4, Y + 2, 8, 1); }
@@ -2176,7 +2182,7 @@ function render() {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && VOID[y * W + x]) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK && !inDun ? envGroundId(t, x, y, wf) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = !inDun && PIECES.get(y * W + x); if (pc) for (const p of pc) vis.push({ d: p.d, p }); }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && VOID[y * W + x]) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK && !inDun ? (kitGroundId(t, x, y) || envGroundId(t, x, y, wf)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = !inDun && PIECES.get(y * W + x); if (pc) for (const p of pc) vis.push({ d: p.d, p }); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   for (const e of ents) if (e.kind === 'corpse' && !e.gone) drawCorpse(e);
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); if (X < camX - 100 || X > camX + vw + 100 || Y < camY - 20 || Y > camY + vh + 120) continue; vis.push({ d: e.x + e.y, e }); }

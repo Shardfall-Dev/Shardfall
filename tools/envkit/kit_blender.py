@@ -1,0 +1,520 @@
+"""Shardfall environment kit renderer (Blender 5.x, bpy).
+
+Builds every 3D piece of an environment kit from code, renders it with the game's camera and writes one PNG per piece
+plus raw.json (anchor, kind) into the work folder. kit_pack.py turns those into the shipped atlas.
+
+    python tools/envkit/kit_blender.py --kit mining-v1 --out work/envkit/mining-v1/raw [--only id,id] [--samples 48]
+    blender --background --python tools/envkit/kit_blender.py -- --kit mining-v1 --out ...
+
+The game's camera (src/game.js): yaw 45°, elevation 30°, orthographic. One world metre = one tile edge.
+Screen X = (x - y) * 32, screen Y = (x + y) * 16 - z * 39.19, so one metre is 45.2548 px across the view.
+Pieces are rendered at 2x and reduced by kit_pack.py. Game axes map to Blender as (x, y, z) -> (x, -y, z).
+Nothing here touches the shipped game; .blend files are never written unless --save-blend is given (into work/).
+"""
+import bpy, bmesh, math, random, json, os, sys, argparse
+from mathutils import Vector, Matrix
+
+PPM = 45.254834 * 2          # px per metre at render scale (2x)
+ELEV = math.radians(30.0)
+WALL_H, WALL_T, EAVE_H, RIDGE_H, OVER = 2.35, 0.15, 2.30, 3.25, 0.16
+
+def G(x, y, z=0.0): return Vector((x, -y, z))
+
+# ---------------------------------------------------------------- scene
+def reset_scene(samples):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    try: sc.cycles.denoiser = 'OPENIMAGEDENOISE'
+    except Exception: pass
+    sc.cycles.max_bounces = 4; sc.render.film_transparent = True
+    sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
+    sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'RGBA'
+    sc.render.resolution_percentage = 100
+    w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
+    bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (0.50, 0.58, 0.72, 1); bg.inputs[1].default_value = 0.42
+    # sun from the screen's left and a little in front: lights the +y (south-west) faces, leaves the +x faces in shade
+    sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sc.collection.objects.link(sun)
+    d = G(0.55, -1.0, -1.25).normalized()
+    sun.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); sun.data.energy = 2.75; sun.data.color = (1.0, 0.94, 0.84); sun.data.angle = math.radians(3)
+    cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam); sc.camera = cam
+    cam.data.type = 'ORTHO'; cam.data.sensor_fit = 'HORIZONTAL'; cam.data.clip_start = 0.1; cam.data.clip_end = 200
+    return sc
+
+def aim_camera(sc, W, H, ax, ay):
+    """W×H canvas at 1x; the game point (0,0,0) lands exactly on pixel corner (ax, ay) at 1x."""
+    W2, H2 = W * 2, H * 2; sc.render.resolution_x = W2; sc.render.resolution_y = H2
+    cam = sc.camera; hb = G(1, 1, 0).normalized(); fwd = -(hb * math.cos(ELEV) + Vector((0, 0, math.sin(ELEV))))
+    rot = fwd.to_track_quat('-Z', 'Y'); right = rot @ Vector((1, 0, 0)); up = rot @ Vector((0, 1, 0))
+    dr = (W2 / 2 - ax * 2) / PPM; du = (ay * 2 - H2 / 2) / PPM
+    cam.location = -fwd * 60 + right * dr + up * du; cam.rotation_euler = rot.to_euler(); cam.data.ortho_scale = W2 / PPM
+
+# ---------------------------------------------------------------- materials
+MATS = {}
+def mat_color(name='col', rough=0.88, noise=0.0, emit=0.0):
+    key = (name, rough, noise, emit)
+    if key in MATS: return MATS[key]
+    m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; N = nt.nodes; L = nt.links
+    bs = N['Principled BSDF']; bs.inputs['Roughness'].default_value = rough
+    oi = N.new('ShaderNodeObjectInfo')
+    if noise:
+        nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 9.0; nz.inputs['Detail'].default_value = 3
+        mix = N.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = noise
+        mr = N.new('ShaderNodeMapRange'); mr.inputs['To Min'].default_value = 0.72; mr.inputs['To Max'].default_value = 1.18
+        L.new(nz.outputs['Fac'], mr.inputs['Value']); cr = N.new('ShaderNodeCombineColor')
+        for i in range(3): L.new(mr.outputs['Result'], cr.inputs[i])
+        L.new(oi.outputs['Color'], mix.inputs['A']); L.new(cr.outputs['Color'], mix.inputs['B']); L.new(mix.outputs['Result'], bs.inputs['Base Color'])
+    else: L.new(oi.outputs['Color'], bs.inputs['Base Color'])
+    if emit:
+        L.new(oi.outputs['Color'], bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value = emit
+    MATS[key] = m; return m
+
+def shadow_catcher(size=6):
+    me = bpy.data.meshes.new('sc'); bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=size); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new('ShadowCatcher', me); bpy.context.scene.collection.objects.link(o); o.is_shadow_catcher = True
+    o.data.materials.append(mat_color()); o.location = (0, 0, -0.001); return o
+
+# ---------------------------------------------------------------- primitives (game coordinates, metres)
+def hexcol(h, j=0.0, rnd=None):
+    h = h.lstrip('#'); c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    if j and rnd: k = 1 + (rnd.random() * 2 - 1) * j; c = [min(1, max(0, v * k)) for v in c]
+    # sRGB -> linear for the shader
+    return tuple(((v + 0.055) / 1.055) ** 2.4 if v > 0.04045 else v / 12.92 for v in c) + (1.0,)
+
+def _obj(bm, name, col, mat):
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o); o.color = col; me.materials.append(mat)
+    for p in me.polygons: p.use_smooth = False
+    return o
+
+def box(x0, y0, z0, x1, y1, z1, col, mat=None, bevel=0.0, rz=0.0, rx=0.0, ry=0.0, pivot=None):
+    """axis-aligned box in game coordinates, optionally rotated about its centre (or pivot) in game degrees"""
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
+    sx, sy, sz = abs(x1 - x0), abs(y1 - y0), abs(z1 - z0)
+    bmesh.ops.scale(bm, vec=(max(sx, 1e-4), max(sy, 1e-4), max(sz, 1e-4)), verts=bm.verts)
+    if bevel: bmesh.ops.bevel(bm, geom=bm.edges[:] + bm.verts[:], offset=min(bevel, sx / 2.2, sy / 2.2, sz / 2.2), segments=1, affect='EDGES')
+    c = G((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+    R = Matrix.Rotation(math.radians(-rz), 4, 'Z') @ Matrix.Rotation(math.radians(rx), 4, 'X') @ Matrix.Rotation(math.radians(-ry), 4, 'Y')
+    bmesh.ops.transform(bm, matrix=R, verts=bm.verts)
+    if pivot is not None:
+        pv = G(*pivot); off = c - pv; off = R.to_3x3() @ off; c = pv + off
+    bmesh.ops.translate(bm, vec=c, verts=bm.verts)
+    return _obj(bm, 'box', col, mat or mat_color())
+
+def cyl(x, y, z0, z1, r, col, mat=None, seg=10, r1=None, axis='z', rz=0.0):
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r if r1 is None else r1, depth=abs(z1 - z0))
+    if axis == 'x': bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'Y'), verts=bm.verts)
+    if axis == 'y': bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'X'), verts=bm.verts)
+    if rz: bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-rz), 3, 'Z'), verts=bm.verts)
+    if axis == 'z': bmesh.ops.translate(bm, vec=G(x, y, (z0 + z1) / 2), verts=bm.verts)
+    else: bmesh.ops.translate(bm, vec=G(x, y, z0), verts=bm.verts)
+    return _obj(bm, 'cyl', col, mat or mat_color())
+
+def blob(x, y, z, r, col, mat=None, rnd=None, sub=2, squash=1.0, jitter=0.18):
+    bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
+    rnd = rnd or random.Random(1)
+    for v in bm.verts: v.co *= 1 + (rnd.random() * 2 - 1) * jitter; v.co.z *= squash
+    bmesh.ops.translate(bm, vec=G(x, y, z), verts=bm.verts)
+    o = _obj(bm, 'blob', col, mat or mat_color(rough=0.95))
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+def clump(x, y, z, r, cols, rnd, n=14, squash=0.8, small=0.42):
+    """a cauliflower clump of foliage: small smooth spheres on the upper shell of a sphere, lighter on top"""
+    blob(x, y, z, r * 0.82, hexcol(cols[0], 0.04, rnd), rnd=rnd, sub=2, squash=squash, jitter=0.12)
+    for i in range(n):
+        u = rnd.random(); th = rnd.random() * math.tau; ph = math.acos(1 - u * 1.4)          # mostly upper half
+        dx, dy, dz = math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph)
+        top = 1 if dz > 0.45 else (2 if dz > -0.1 else 0)
+        c = cols[min(len(cols) - 1, top + (1 if rnd.random() < 0.3 else 0))]
+        blob(x + dx * r * 0.8, y + dy * r * 0.8, z + dz * r * 0.8 * squash, r * small * rnd.uniform(0.8, 1.2), hexcol(c, 0.05, rnd), rnd=rnd, sub=1, squash=squash, jitter=0.15)
+
+def tri_prism(pts_yz, x0, x1, col, mat=None):
+    """a prism along game x whose cross-section is the polygon pts_yz [(y, z), ...]"""
+    bm = bmesh.new(); a = [bm.verts.new(G(x0, y, z)) for y, z in pts_yz]; b = [bm.verts.new(G(x1, y, z)) for y, z in pts_yz]
+    bm.faces.new(a[::-1]); bm.faces.new(b); n = len(a)
+    for i in range(n): bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(bm, 'prism', col, mat or mat_color())
+
+def tri_prism_y(pts_xz, y0, y1, col, mat=None):
+    bm = bmesh.new(); a = [bm.verts.new(G(x, y0, z)) for x, z in pts_xz]; b = [bm.verts.new(G(x, y1, z)) for x, z in pts_xz]
+    bm.faces.new(a); bm.faces.new(b[::-1]); n = len(a)
+    for i in range(n): bm.faces.new((a[i], b[i], b[(i + 1) % n], a[(i + 1) % n]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(bm, 'prism', col, mat or mat_color())
+
+# ---------------------------------------------------------------- palette (Mynoc: granite, slate, whitewash, dark oak, rust)
+PAL = dict(
+    granite=['#7d7b76', '#6e6c68', '#8a8780', '#76736d', '#64625f', '#918d84', '#7a766c'], lichen='#8a8558', mortar='#5e5952',
+    slate=['#434b55', '#4c555f', '#3b434c', '#535b64', '#363d45'], ridge='#34393f',
+    plaster=['#d6cfbd', '#cdc5b1', '#dcd5c4'], oak='#4a3424', oak2='#5b412c', oakd='#35251a',
+    iron='#3d3f44', ironl='#686c73', rust='#8a4a2a', copper='#b06a3a', water='#3f6b7a', coal='#262322', ember='#ff7a26',
+    straw='#c9a95a', hide='#9c7550', rope='#a68b5b', canvas='#cdbf9c')
+
+# ---------------------------------------------------------------- wall builders
+def rubble_run(rnd, L, H, t, along='x', z0=0.0, opening=None, base_band=True):
+    """rough granite courses filling a wall face along game x (or y) from 0..L, height z0..H, thickness t (centred).
+    opening = (a0, a1, z_lo, z_hi) leaves a hole."""
+    mortar = box(*( (0, -t * .42, z0, L, t * .42, H) if along == 'x' else (-t * .42, 0, z0, t * .42, L, H)), hexcol(PAL['mortar']))
+    if opening:
+        pass  # mortar core is hidden behind stones; openings are cut by not placing stones and adding reveal pieces
+    z = z0; row = 0
+    while z < H - 0.01:
+        ch = min(H - z, rnd.uniform(0.17, 0.26) if z > z0 + 0.01 or not base_band else 0.28)
+        a = -rnd.uniform(0, 0.18) if row % 2 else 0.0
+        while a < L - 0.01:
+            w = rnd.uniform(0.2, 0.36) if z > z0 + 0.01 or not base_band else rnd.uniform(0.32, 0.5)
+            a0, a1 = max(0, a), min(L, a + w)
+            if a1 - a0 > 0.03:
+                skip = opening and a1 > opening[0] + 0.005 and a0 < opening[1] - 0.005 and z + ch > opening[2] + 0.005 and z < opening[3] - 0.005
+                if not skip:
+                    g = 0.012; dep = t / 2 + rnd.uniform(0.0, 0.025)
+                    c = rnd.choice(PAL['granite']); col = hexcol(PAL['lichen'], 0.1, rnd) if rnd.random() < 0.06 else hexcol(c, 0.07, rnd)
+                    if along == 'x': box(a0 + g, -dep, z + g, a1 - g, dep, z + ch - g, col, bevel=0.022)
+                    else: box(-dep, a0 + g, z + g, dep, a1 - g, z + ch - g, col, bevel=0.022)
+            a += w
+        z += ch; row += 1
+
+def frame_run(rnd, L, H, t, along='x', opening=None, z_plinth=0.42):
+    """half-timbered: granite plinth, whitewashed panels, dark oak sill, posts, rail and braces"""
+    rubble_run(rnd, L, z_plinth, t + 0.02, along, 0.0, None, base_band=True)
+    pl = hexcol(rnd.choice(PAL['plaster']), 0.03, rnd); ok = hexcol(PAL['oak']); ok2 = hexcol(PAL['oak2'])
+    def B(a0, a1, z0, z1, d, col, **kw):
+        if along == 'x': return box(a0, -d, z0, a1, d, z1, col, **kw)
+        return box(-d, a0, z0, d, a1, z1, col, **kw)
+    # plaster infill, with the opening cut out as up to four panels
+    if opening:
+        o0, o1, zl, zh = opening
+        if o0 > 0.001: B(0, o0, z_plinth, H, t * .45, pl)
+        if o1 < L - 0.001: B(o1, L, z_plinth, H, t * .45, pl)
+        if zl > z_plinth + 0.001: B(o0, o1, z_plinth, zl, t * .45, pl)
+        if zh < H - 0.001: B(o0, o1, zh, H, t * .45, pl)
+    else: B(0, L, z_plinth, H, t * .45, pl)
+    d = t * .5 + 0.012
+    B(0, L, z_plinth, z_plinth + 0.1, d, ok2, bevel=0.01)                 # sill beam
+    B(0, L, H - 0.12, H, d, ok2, bevel=0.01)                              # top plate
+    B(0, 0.1, z_plinth, H, d, ok, bevel=0.01); B(L - 0.1, L, z_plinth, H, d, ok, bevel=0.01)   # posts at both ends
+    if not opening:
+        B(0, L, 1.42, 1.5, d, ok, bevel=0.008)                            # mid rail
+        # one brace, alternating direction by seed
+        s = 1 if rnd.random() < 0.5 else -1; zc = (z_plinth + 1.42) / 2; ang = math.degrees(math.atan2(1.42 - z_plinth - 0.1, L - 0.25))
+        bc = (L / 2, 0, zc)
+        if along == 'x': box(L / 2 - 0.5, -d, zc - 0.035, L / 2 + 0.5, d, zc + 0.035, ok, ry=s * 38)
+        else: box(-d, L / 2 - 0.5, zc - 0.035, d, L / 2 + 0.5, zc + 0.035, ok, rx=s * 38)
+
+def window_dressing(rnd, along, o0, o1, zl, zh, t, kind):
+    """frame, sill, mullion, dark glazing and a pair of open shutters"""
+    ok = hexcol(PAL['oak']); dk = hexcol('#1f2328'); sh = hexcol('#5a6a4a', 0.05, rnd)
+    def B(a0, a1, z0, z1, d0, d1, col, **kw):
+        if along == 'x': return box(a0, d0, z0, a1, d1, z1, col, **kw)
+        return box(d0, a0, z0, d1, a1, z1, col, **kw)
+    B(o0, o1, zl, zh, -0.03, 0.03, dk)                                    # glazing set back
+    gl = hexcol('#e7c27a') if kind == 'lit' else hexcol('#5b6f7c')
+    B(o0 + 0.04, o1 - 0.04, zl + 0.04, zh - 0.04, 0.03, 0.035, gl, mat=mat_color(rough=0.3))
+    fr = t / 2 + 0.03
+    B(o0 - 0.05, o0, zl - 0.04, zh + 0.05, -fr, fr, ok); B(o1, o1 + 0.05, zl - 0.04, zh + 0.05, -fr, fr, ok)
+    B(o0 - 0.06, o1 + 0.06, zh, zh + 0.07, -fr, fr, ok)                    # lintel
+    B(o0 - 0.07, o1 + 0.07, zl - 0.07, zl, -fr - 0.04, fr, hexcol('#9b968a'))   # stone sill
+    m = (o0 + o1) / 2; B(m - 0.02, m + 0.02, zl, zh, 0.0, 0.05, ok); B(o0, o1, (zl + zh) / 2 - 0.015, (zl + zh) / 2 + 0.015, 0.0, 0.05, ok)
+    # shutters, opened flat against the face (outside = +y for x walls, +x for z walls)
+    w = (o1 - o0) / 2
+    B(o0 - 0.05 - w, o0 - 0.05, zl, zh, fr, fr + 0.03, sh); B(o1 + 0.05, o1 + 0.05 + w, zl, zh, fr, fr + 0.03, sh)
+
+def door_reveal(along, o0, o1, zh, t):
+    ok = hexcol(PAL['oakd']); st = hexcol('#9b968a')
+    def B(a0, a1, z0, z1, d0, d1, col, **kw):
+        if along == 'x': return box(a0, d0, z0, a1, d1, z1, col, **kw)
+        return box(d0, a0, z0, d1, a1, z1, col, **kw)
+    fr = t / 2 + 0.035
+    B(o0 - 0.06, o0, 0, zh, -fr, fr, ok); B(o1, o1 + 0.06, 0, zh, -fr, fr, ok); B(o0 - 0.09, o1 + 0.09, zh, zh + 0.12, -fr - 0.01, fr + 0.01, st, bevel=0.01)
+    B(o0, o1, 0, 0.02, -t / 2, t / 2, hexcol('#3a3532'))                  # threshold shadow
+
+def wall_piece(mat, along, kind, seed):
+    rnd = random.Random(seed); L, H, t = 1.0, WALL_H, WALL_T
+    opening = None
+    if kind == 'window': opening = (0.3, 0.7, 1.0, 1.58)
+    if kind == 'door': opening = (0.16, 0.84, 0.0, 2.0)
+    if mat == 'granite': rubble_run(rnd, L, H, t, along, 0.0, opening)
+    else: frame_run(rnd, L, H, t, along, opening)
+    if kind == 'window': window_dressing(rnd, along, *opening, t, 'dark')
+    if kind == 'door': door_reveal(along, opening[0], opening[1], opening[3], t)
+
+def corner_piece(mat, seed):
+    rnd = random.Random(seed); s = 0.105
+    if mat == 'granite':
+        z = 0.0; i = 0
+        while z < WALL_H + 0.08:
+            h = min(WALL_H + 0.1 - z, rnd.uniform(0.2, 0.28)); w = s + 0.03 + (0.03 if i % 2 else 0)
+            box(-w, -s - 0.02, z + 0.01, s + 0.02, w, z + h - 0.01, hexcol(rnd.choice(PAL['granite'][2:]), 0.05, rnd), bevel=0.025); z += h; i += 1
+    else:
+        rubble_run(rnd, 0.01, 0.0, 0.0)  # no-op keeps the seed stream aligned
+        box(-s - .03, -s - .03, 0, s + .03, s + .03, 0.42, hexcol(PAL['granite'][1]), bevel=0.03)
+        box(-s, -s, 0.42, s, s, WALL_H + 0.06, hexcol(PAL['oak']), bevel=0.012)
+
+def roof_panel(side, seed, x_len=1.0):
+    """one tile of slate roof along game x. side 'far': eave at y=0 rising to the ridge at y=1; 'near': ridge at y=0 down to y=1."""
+    rnd = random.Random(seed); run = 1.0 + OVER; rise = RIDGE_H - EAVE_H
+    slope = math.atan2(rise, run); L = math.hypot(run, rise); rows = 7; rl = L / rows
+    deck = hexcol('#2c3036')
+    for r in range(rows):
+        f0 = r / rows                                                     # 0 at eave, 1 at ridge
+        for c in range(5):
+            a0 = c * 0.2 - (0.1 if r % 2 else 0); a1 = a0 + 0.2; a0 = max(-0.005, a0); a1 = min(x_len + 0.005, a1)
+            if a1 - a0 < 0.02: continue
+            col = hexcol(rnd.choice(PAL['slate']), 0.07, rnd)
+            # slate as a thin tilted board: lower edge at f0, upper edge at f0 + 1.35/rows (overlapping the next row)
+            f1 = min(1.0, f0 + 1.35 / rows)
+            def P(f, a, lift):
+                dist = f * run; z = EAVE_H + f * rise + lift
+                y = (1.0 + OVER - dist) if side == 'near' else (dist - OVER)
+                return (a, y, z)
+            lift0 = 0.03 + r * 0.0
+            vs = [P(f0, a0 + .008, 0.035), P(f0, a1 - .008, 0.035), P(f1, a1 - .008, 0.005), P(f1, a0 + .008, 0.005)]
+            bm = bmesh.new(); vv = [bm.verts.new(G(*v)) for v in vs]; bm.faces.new(vv if side == 'far' else vv[::-1])
+            bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.028)
+            _obj(bm, 'slate', col, mat_color(rough=0.6))
+    # under-deck so the gaps read dark, plus a ridge cap on the near panel
+    def P2(f, a): dist = f * run; return G(a, (1.0 + OVER - dist) if side == 'near' else (dist - OVER), EAVE_H + f * rise)
+    bm = bmesh.new(); vv = [bm.verts.new(P2(0, 0)), bm.verts.new(P2(0, x_len)), bm.verts.new(P2(1, x_len)), bm.verts.new(P2(1, 0))]; bm.faces.new(vv if side == 'far' else vv[::-1]); _obj(bm, 'deck', deck, mat_color())
+    # fascia board under the eave
+    ey = (1.0 + OVER) if side == 'near' else -OVER
+    box(0, ey - 0.03, EAVE_H - 0.12, x_len, ey + 0.03, EAVE_H + 0.02, hexcol(PAL['oakd']))
+    if side == 'near':
+        for c in range(4):
+            box(c * 0.25 + 0.005, -0.07, RIDGE_H + 0.01, c * 0.25 + 0.245, 0.07, RIDGE_H + 0.09, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02)
+
+def gable_piece(mat, side, seed):
+    """the triangle of end wall under one roof panel, on the plane x = 0 (game). far: y 0..1 rising; near: y 0..1 falling."""
+    rnd = random.Random(seed); t = WALL_T
+    pts = [(0, WALL_H), (1, WALL_H), (1, RIDGE_H)] if side == 'far' else [(0, WALL_H), (1, WALL_H), (0, RIDGE_H)]
+    if mat == 'granite':
+        # rubble courses clipped to the triangle
+        z = WALL_H
+        while z < RIDGE_H - 0.02:
+            ch = rnd.uniform(0.17, 0.24); a = -rnd.uniform(0, 0.15)
+            while a < 1:
+                w = rnd.uniform(0.2, 0.34); a0, a1 = max(0, a), min(1, a + w)
+                # height of the gable line at a0..a1
+                lim = lambda y: WALL_H + (y if side == 'far' else 1 - y) * (RIDGE_H - WALL_H)
+                top = min(z + ch, min(lim(a0), lim(a1)) if True else 0)
+                if top - z > 0.05 and a1 - a0 > 0.04:
+                    box(-t / 2 - rnd.uniform(0, .02), a0 + .012, z + .012, t / 2 + rnd.uniform(0, .02), a1 - .012, top - .012, hexcol(rnd.choice(PAL['granite']), 0.07, rnd), bevel=0.02)
+                a += w
+            z += ch
+        tri_prism_y([(-t * .4, 0), (t * .4, 0), (t * .4, 0), (-t * .4, 0)], 0, 0.001, hexcol(PAL['mortar'])) if False else None
+        bm = bmesh.new(); q = [(y, z) for y, z in pts]
+        a = [bm.verts.new(G(-t * .4, y, z)) for y, z in q]; b = [bm.verts.new(G(t * .4, y, z)) for y, z in q]
+        bm.faces.new(a); bm.faces.new(b[::-1]); [bm.faces.new((a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i])) for i in range(3)]
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'gcore', hexcol(PAL['mortar']), mat_color())
+    else:
+        bm = bmesh.new(); a = [bm.verts.new(G(-t * .45, y, z)) for y, z in pts]; b = [bm.verts.new(G(t * .45, y, z)) for y, z in pts]
+        bm.faces.new(a); bm.faces.new(b[::-1]); [bm.faces.new((a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i])) for i in range(3)]
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'gpl', hexcol(rnd.choice(PAL['plaster'])), mat_color())
+        d = t / 2 + 0.012; ok = hexcol(PAL['oak'])
+        yk = 1 if side == 'far' else 0
+        box(-d, yk - 0.05, WALL_H, d, yk + 0.05, RIDGE_H, ok)              # king post at the ridge end
+        box(-d, 0.45, WALL_H, d, 0.55, WALL_H + (RIDGE_H - WALL_H) * 0.5, ok)
+    # verge board along the slope
+    ang = math.degrees(math.atan2(RIDGE_H - WALL_H, 1.0)); mid = (0.5, WALL_H + (RIDGE_H - WALL_H) / 2 + 0.06)
+    box(-t / 2 - 0.04, mid[0] - 0.62, mid[1] - 0.05, t / 2 + 0.04, mid[0] + 0.62, mid[1] + 0.05, hexcol(PAL['oakd']), rx=(-ang if side == 'far' else ang))
+
+def chimney(kind, seed):
+    rnd = random.Random(seed)
+    if kind == 'forge':      # broad granite stack with a corbelled cap, a little soot
+        w, d, h0, h1 = 0.62, 0.5, 1.6, RIDGE_H + 1.25
+        z = h0
+        while z < h1:
+            ch = rnd.uniform(0.17, 0.24)
+            for a0, a1 in ((-w, -w / 3), (-w / 3, w / 3), (w / 3, w)):
+                box(a0 + .01, -d, z + .01, a1 - .01, d, min(h1, z + ch) - .01, hexcol(rnd.choice(PAL['granite']), 0.06, rnd), bevel=0.02)
+            z += ch
+        box(-w - .06, -d - .06, h1, w + .06, d + .06, h1 + 0.12, hexcol('#6f6b64'), bevel=0.02)
+        box(-w + .12, -d + .12, h1 + 0.05, w - .12, d - .12, h1 + 0.125, hexcol('#151312'))
+    else:                    # cottage stack
+        w, d, h1 = 0.24, 0.24, RIDGE_H + 0.7; z = 1.8
+        while z < h1:
+            ch = rnd.uniform(0.17, 0.22); box(-w, -d, z, w, d, min(h1, z + ch) - .012, hexcol(rnd.choice(PAL['granite']), 0.06, rnd), bevel=0.02); z += ch
+        box(-w - .04, -d - .04, h1, w + .04, d + .04, h1 + .08, hexcol('#6f6b64')); cyl(0, 0, h1 + .08, h1 + .2, 0.08, hexcol('#8a4a2a'))
+
+# ---------------------------------------------------------------- props
+def forge_hearth(seed):
+    """the smith's hearth against the back wall: granite block, firepit with coals, leather bellows, iron hood"""
+    rnd = random.Random(seed); x0, x1, y0, y1, h = -0.8, 0.8, -0.45, 0.45, 0.78
+    z = 0
+    while z < h:
+        ch = min(h - z, rnd.uniform(0.18, 0.24)); a = x0 - rnd.uniform(0, .1)
+        while a < x1:
+            w = rnd.uniform(0.25, 0.4); b0, b1 = max(x0, a), min(x1, a + w)
+            if b1 - b0 > 0.04: box(b0 + .01, y0, z + .01, b1 - .01, y1, z + ch - .01, hexcol(rnd.choice(PAL['granite']), 0.06, rnd), bevel=0.02)
+            a += w
+        z += ch
+    box(x0 + .02, y0 + .02, h, x1 - .02, y1 - .02, h + 0.06, hexcol('#5e5a54'), bevel=0.02)             # top slab
+    box(-0.42, -0.25, h + 0.02, 0.42, 0.25, h + 0.07, hexcol(PAL['coal']))                               # pit
+    em = mat_color(emit=1.1, rough=1)
+    for i in range(18):
+        bx, by = rnd.uniform(-0.36, 0.36), rnd.uniform(-0.2, 0.2); s = rnd.uniform(0.04, 0.08)
+        hot = abs(bx) < 0.22 and abs(by) < 0.14
+        box(bx - s, by - s, h + 0.06, bx + s, by + s, h + 0.06 + s * 1.2, hexcol('#ff5a0a' if hot else '#b02a0c', 0.1, rnd) if hot or rnd.random() < .5 else hexcol(PAL['coal'], 0.2, rnd), mat=em if hot or rnd.random() < .3 else None, bevel=0.01)
+    # hood: an iron cowl over the pit that leads up into the stack
+    hood = hexcol('#3a3a3d'); box(-0.6, -0.42, 1.55, 0.6, 0.38, 1.62, hood); 
+    bm = bmesh.new(); top = [(-0.36, -0.36, 2.25), (0.36, -0.36, 2.25), (0.36, 0.12, 2.25), (-0.36, 0.12, 2.25)]; bot = [(-0.6, -0.42, 1.62), (0.6, -0.42, 1.62), (0.6, 0.38, 1.62), (-0.6, 0.38, 1.62)]
+    vt = [bm.verts.new(G(*p)) for p in top]; vb = [bm.verts.new(G(*p)) for p in bot]
+    for i in range(4): bm.faces.new((vb[i], vb[(i + 1) % 4], vt[(i + 1) % 4], vt[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'hood', hood, mat_color(rough=0.5))
+    for sx in (-0.58, 0.58): box(sx - .03, 0.32, h, sx + .03, 0.38, 1.6, hexcol(PAL['iron']))
+    # bellows on the right (+x) side, with its lever
+    box(0.82, -0.3, 0.45, 1.3, 0.25, 0.62, hexcol(PAL['hide'], 0.05, rnd), bevel=0.05); box(0.82, -0.32, 0.62, 1.34, 0.27, 0.66, hexcol(PAL['oak2']))
+    box(1.3, -0.04, 0.5, 1.5, 0.04, 0.56, hexcol(PAL['iron'])); cyl(1.36, 0.0, 0.0, 0.45, 0.04, hexcol(PAL['oak']))
+    box(0.7, -0.03, 0.95, 1.6, 0.03, 1.0, hexcol(PAL['oak']), ry=-14)
+
+def anvil_stump(seed):
+    rnd = random.Random(seed); cyl(0, 0, 0, 0.5, 0.26, hexcol('#6a4a30'), seg=12, r1=0.23)
+    cyl(0, 0, 0.5, 0.52, 0.23, hexcol('#b08a5a'), seg=12)
+    ir = hexcol('#3b3d42'); hi = mat_color(rough=0.35)
+    box(-0.13, -0.09, 0.52, 0.13, 0.09, 0.6, ir, mat=hi)                    # foot
+    box(-0.07, -0.06, 0.6, 0.07, 0.06, 0.72, ir, mat=hi)                    # waist
+    box(-0.22, -0.09, 0.72, 0.2, 0.09, 0.83, ir, mat=hi, bevel=0.01)       # face
+    bm = bmesh.new(); pts = [(0.2, -0.07, 0.73), (0.2, 0.07, 0.73), (0.2, 0.07, 0.83), (0.2, -0.07, 0.83), (0.42, 0, 0.8)]
+    v = [bm.verts.new(G(*p)) for p in pts]; bm.faces.new(v[:4][::-1]); [bm.faces.new((v[i], v[(i + 1) % 4], v[4])) for i in range(4)]
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'horn', ir, hi)
+    box(-0.2, -0.085, 0.831, 0.18, 0.085, 0.835, hexcol('#8f949b'), mat=hi)   # bright worn face
+    box(-0.3, 0.15, 0.52, -0.05, 0.2, 0.54, hexcol(PAL['iron']), rz=20)       # tongs on the stump
+
+def slack_tub(seed):
+    rnd = random.Random(seed); n = 14
+    for i in range(n):
+        a = i / n * math.tau; x, y = math.cos(a) * 0.3, math.sin(a) * 0.3
+        box(x - 0.05, y - 0.05, 0, x + 0.05, y + 0.05, 0.5 + rnd.uniform(-.015, .015), hexcol(PAL['oak2'], 0.08, rnd), rz=-math.degrees(a))
+    cyl(0, 0, 0.0, 0.46, 0.28, hexcol('#2e2a26'))
+    cyl(0, 0, 0.12, 0.16, 0.335, hexcol(PAL['iron'])); cyl(0, 0, 0.38, 0.42, 0.335, hexcol(PAL['iron']))
+    cyl(0, 0, 0.44, 0.45, 0.27, hexcol(PAL['water']), mat=mat_color(rough=0.15))
+    box(-0.05, -0.22, 0.45, 0.02, 0.1, 0.62, hexcol('#4a4c51'), rx=30)       # a bar left in the tub
+
+def stock_rack(seed):
+    rnd = random.Random(seed); ok = hexcol(PAL['oak2'])
+    for x in (-0.45, 0.45): box(x - .04, -0.04, 0, x + .04, 0.04, 1.1, ok); box(x - .04, -0.25, 0, x + .04, 0.25, 0.06, ok)
+    box(-0.5, -0.05, 0.55, 0.5, 0.05, 0.6, ok); box(-0.5, -0.05, 1.0, 0.5, 0.05, 1.05, ok)
+    for i in range(9):
+        x = -0.4 + i * 0.1 + rnd.uniform(-.01, .01)
+        box(x - 0.018, -0.02, 0.06, x + 0.018, 0.02, rnd.uniform(0.95, 1.3), hexcol(rnd.choice(['#4a4c51', '#5a5d63', '#6a4a32', '#3d3f44'])), ry=rnd.uniform(-8, 8))
+
+def coal_heap(seed):
+    rnd = random.Random(seed)
+    for i in range(70):
+        r = rnd.random() ** 0.6 * 0.5; a = rnd.random() * math.tau; x, y = math.cos(a) * r, math.sin(a) * r * 0.8
+        z = (0.5 - r) * 0.55; s = rnd.uniform(0.035, 0.07)
+        box(x - s, y - s, z, x + s, y + s, z + s * 1.4, hexcol(rnd.choice(['#232120', '#2c2a28', '#383430', '#1b1a19']), 0.1, rnd), bevel=0.012, rz=rnd.uniform(0, 90))
+    box(0.35, 0.25, 0, 0.75, 0.3, 0.04, hexcol(PAL['oak']), rz=25); box(0.55, 0.2, 0, 0.75, 0.38, 0.03, hexcol('#5a5d63'), rz=25)  # shovel
+
+def timber_post(seed):
+    rnd = random.Random(seed); box(-0.11, -0.11, 0, 0.11, 0.11, 0.18, hexcol(PAL['granite'][2]), bevel=0.02)
+    box(-0.075, -0.075, 0.18, 0.075, 0.075, EAVE_H, hexcol(PAL['oak']), bevel=0.01)
+    box(-0.09, -0.09, EAVE_H - 0.1, 0.09, 0.09, EAVE_H, hexcol(PAL['oakd']))
+
+def beam_x(seed):
+    box(0, -0.08, EAVE_H - 0.22, 1.0, 0.08, EAVE_H, hexcol(PAL['oak']), bevel=0.01)
+
+def bench(seed):
+    rnd = random.Random(seed); ok = hexcol(PAL['oak2'])
+    box(-0.6, -0.15, 0.4, 0.6, 0.15, 0.46, ok, bevel=0.01)
+    for x in (-0.48, 0.48): box(x - .05, -0.12, 0, x + .05, 0.12, 0.4, hexcol(PAL['oak']))
+
+# ---------------------------------------------------------------- trees
+def tree_larch(seed):
+    """a ridge larch: straight tapering trunk, tiers of drooping clumps, yellow-green, a few dead twigs"""
+    rnd = random.Random(seed); H = 5.0
+    cyl(0, 0, 0, H * 0.95, 0.14, hexcol('#5c4130'), seg=10, r1=0.03)
+    for k in range(4):
+        a = k / 4 * math.tau + 0.4; cyl(math.cos(a) * 0.12, math.sin(a) * 0.12, 0, 0.16, 0.08, hexcol('#4b3424'), seg=6, r1=0.03)
+    cols = ['#46602a', '#5d7a33', '#7a9a42', '#9ab855']
+    tiers = 7
+    for i in range(tiers):
+        z = 1.25 + i * (H - 1.5) / tiers; rr = 1.05 * (1 - i / (tiers + 0.8)) + 0.15
+        n = max(3, int(6 * rr) + 1)
+        for j in range(n):
+            a = j / n * math.tau + i * 0.7 + rnd.uniform(-.25, .25); d = rr * rnd.uniform(0.35, 0.75)
+            clump(math.cos(a) * d, math.sin(a) * d, z - d * 0.18, rnd.uniform(0.26, 0.36) * (0.7 + rr * 0.3), cols, rnd, n=9, squash=0.6)
+        clump(0, 0, z + 0.1, 0.28 * (0.6 + rr * 0.4), cols, rnd, n=8, squash=0.7)
+    clump(0, 0, H + 0.05, 0.16, cols, rnd, n=6)
+
+def tree_rowan(seed):
+    """mountain ash: short forked grey trunk, a rounded open crown of clumps with red berry bunches"""
+    rnd = random.Random(seed); bark = hexcol('#6d665c')
+    cyl(0, 0, 0, 1.15, 0.15, bark, seg=10, r1=0.11)
+    limbs = [(0.5, 1.25, 30), (2.5, 1.1, 34), (4.3, 1.0, 28)]
+    for a, l, tilt in limbs:
+        box(-0.055, -0.055, 1.05, 0.055, 0.055, 1.05 + l, bark, rx=math.sin(a) * tilt, ry=math.cos(a) * tilt, pivot=(0, 0, 1.05))
+    cols = ['#36552a', '#467034', '#5b8a3e', '#79a64e']
+    spots = [(0, 0, 2.55, 0.62)] + [(math.cos(a) * 0.72, math.sin(a) * 0.72, 2.25 + rnd.uniform(-.1, .25), 0.5) for a in [0.3, 1.5, 2.6, 3.7, 4.8, 5.8]]
+    for x, y, z, r in spots: clump(x, y, z, r, cols, rnd, n=16, squash=0.78, small=0.36)
+    em = mat_color(rough=0.5)
+    for i in range(11):
+        a = rnd.random() * math.tau; d = rnd.uniform(0.75, 1.15); x, y = math.cos(a) * d, math.sin(a) * d; z = 2.15 + rnd.uniform(-0.3, 0.55)
+        for k in range(5): blob(x + rnd.uniform(-.07, .07), y + rnd.uniform(-.07, .07), z + rnd.uniform(-.06, .04), 0.045, hexcol('#b8301c', 0.08, rnd), mat=em, rnd=rnd, sub=1)
+
+def shrub_heather(seed):
+    rnd = random.Random(seed)
+    for i in range(14):
+        a = rnd.random() * math.tau; d = rnd.random() * 0.35
+        blob(math.cos(a) * d, math.sin(a) * d, 0.12 + rnd.random() * 0.12, rnd.uniform(0.12, 0.2), hexcol(rnd.choice(['#6b5a72', '#7d6585', '#5a6a3c', '#4e5d33', '#8a6e8f']), 0.06, rnd), rnd=rnd, sub=1, squash=0.7)
+
+def boulder_granite(seed):
+    rnd = random.Random(seed)
+    blob(0, 0, 0.18, 0.42, hexcol('#8a867d'), rnd=rnd, sub=2, squash=0.65, jitter=0.25)
+    blob(0.3, 0.2, 0.1, 0.22, hexcol('#7b776f'), rnd=rnd, sub=1, squash=0.7, jitter=0.25)
+    blob(-0.1, 0.05, 0.36, 0.16, hexcol('#7d7a5c'), rnd=rnd, sub=1, squash=0.3)
+
+# ---------------------------------------------------------------- the kit
+# id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
+def kit_mining_v1():
+    K = {}
+    for mat in ('granite', 'whitewash'):
+        for kind in ('plain', 'window', 'door'):
+            suf = '' if kind == 'plain' else ('_window' if kind == 'window' else '_doorframe')
+            K[f'wall_{mat}{suf}_x'] = (lambda m=mat, k=kind: wall_piece(m, 'x', k, hash((m, k, 'x')) & 0xffff), 64, 140, 12, 118, 'wall')
+            K[f'wall_{mat}{suf}_z'] = (lambda m=mat, k=kind: wall_piece(m, 'z', k, hash((m, k, 'z')) & 0xffff), 64, 140, 52, 118, 'wall')
+        K[f'corner_{mat}'] = (lambda m=mat: corner_piece(m, 7), 32, 130, 16, 118, 'wall')
+        K[f'gable_{mat}_far_x'] = (lambda m=mat: gable_piece(m, 'far', 11), 64, 180, 40, 160, 'wall')
+        K[f'gable_{mat}_near_x'] = (lambda m=mat: gable_piece(m, 'near', 12), 64, 180, 40, 160, 'wall')
+    K['roof_slate_far_x'] = (lambda: roof_panel('far', 21), 96, 190, 32, 168, 'wall')
+    K['roof_slate_near_x'] = (lambda: roof_panel('near', 22), 96, 190, 32, 168, 'wall')
+    K['chimney_forge'] = (lambda: chimney('forge', 31), 96, 260, 48, 236, 'wall')
+    K['chimney_cottage'] = (lambda: chimney('cottage', 32), 48, 220, 24, 200, 'wall')
+    K['post_timber'] = (lambda: timber_post(41), 32, 120, 16, 106, 'wall')
+    K['beam_timber_x'] = (lambda: beam_x(42), 64, 120, 12, 106, 'wall')
+    K['forge_hearth'] = (lambda: forge_hearth(51), 160, 150, 80, 110, 'prop')
+    K['anvil_stump'] = (lambda: anvil_stump(52), 64, 72, 32, 54, 'prop')
+    K['slack_tub'] = (lambda: slack_tub(53), 56, 64, 28, 46, 'prop')
+    K['stock_rack'] = (lambda: stock_rack(54), 80, 90, 40, 70, 'prop')
+    K['coal_heap'] = (lambda: coal_heap(55), 96, 64, 44, 40, 'prop')
+    K['bench_oak'] = (lambda: bench(56), 80, 56, 40, 38, 'prop')
+    K['tree_ridge_larch'] = (lambda: tree_larch(61), 160, 260, 80, 236, 'tree')
+    K['tree_rowan'] = (lambda: tree_rowan(62), 180, 210, 90, 186, 'tree')
+    K['shrub_heather'] = (lambda: shrub_heather(63), 64, 48, 32, 34, 'tree')
+    K['boulder_granite'] = (lambda: boulder_granite(64), 80, 64, 40, 44, 'prop')
+    return K
+
+KITS = {'mining-v1': kit_mining_v1}
+
+def main(argv):
+    ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--out', required=True)
+    ap.add_argument('--only', default=''); ap.add_argument('--samples', type=int, default=48); ap.add_argument('--save-blend', action='store_true')
+    a = ap.parse_args(argv); os.makedirs(a.out, exist_ok=True)
+    # hash() of tuples of str is salted per process; make seeds stable
+    import builtins; builtins.hash = lambda o: int.from_bytes(__import__('hashlib').md5(repr(o).encode()).digest()[:4], 'little')
+    K = KITS[a.kit](); only = set(filter(None, a.only.split(',')))
+    meta_p = os.path.join(a.out, 'raw.json'); meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
+    for pid, (fn, W, H, ax, ay, kind) in K.items():
+        if only and pid not in only: continue
+        MATS.clear(); sc = reset_scene(a.samples); fn()
+        if kind in ('prop', 'tree'): shadow_catcher(8)
+        aim_camera(sc, W, H, ax, ay); sc.render.filepath = os.path.join(a.out, pid + '.png')
+        bpy.ops.render.render(write_still=True)
+        if a.save_blend: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, pid + '.blend'))
+        meta[pid] = {'w': W, 'h': H, 'ax': ax, 'ay': ay, 'kind': kind}; print('rendered', pid, flush=True)
+    json.dump(meta, open(meta_p, 'w'), indent=1, sort_keys=True)
+
+if __name__ == '__main__':
+    main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])

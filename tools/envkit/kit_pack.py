@@ -1,0 +1,127 @@
+"""Shardfall environment kit packer: raw renders -> pixel-art sprites -> atlas, manifest and the game embed.
+
+    python3 tools/envkit/kit_pack.py --kit mining-v1 --raw work/envkit/mining-v1/raw
+
+Writes  assets/art/envkit/<kit>/atlas_<cat>.png, assets/art/envkit/<kit>/manifest.json, assets/art/envkit/<kit>/contact_sheet.png
+and     src/envkit-art.js (merged into ENV_ATLAS / ENV_SPR / ENV_COL at load; the only file the build reads).
+Pixel treatment: 2x renders are reduced with alpha-weighted box filtering, quantised to an adaptive palette per sprite,
+lightly graded toward the Saltmarsh kit's muted values; props and trees get a 1 px dark outline and a single-level ground shadow.
+"""
+import json, os, argparse, base64, io
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+
+# colliders in tile units relative to the anchor (same convention as ENV_COL)
+WX, WZ = [[0, -0.075, 1, 0.075]], [[-0.075, 0, 0.075, 1]]
+DX, DZ = [[0, -0.095, 0.12, 0.095], [0.88, -0.095, 1, 0.095]], [[-0.095, 0, 0.095, 0.12], [-0.095, 0.88, 0.095, 1]]
+def colliders(pid):
+    if pid.startswith('wall_'):
+        if '_doorframe_' in pid: return DX if pid.endswith('_x') else DZ
+        return WX if pid.endswith('_x') else WZ
+    C = {'corner_granite': [[-0.105, -0.105, 0.105, 0.105]], 'corner_whitewash': [[-0.105, -0.105, 0.105, 0.105]],
+         'post_timber': [[-0.1, -0.1, 0.1, 0.1]], 'forge_hearth': [[-0.8, -0.45, 0.8, 0.45], [0.8, -0.3, 1.32, 0.25]],
+         'anvil_stump': [[-0.26, -0.26, 0.26, 0.26]], 'slack_tub': [[-0.32, -0.32, 0.32, 0.32]], 'stock_rack': [[-0.5, -0.25, 0.5, 0.25]],
+         'coal_heap': [[-0.42, -0.36, 0.42, 0.36]], 'bench_oak': [[-0.6, -0.15, 0.6, 0.15]], 'tree_ridge_larch': [[-0.16, -0.16, 0.16, 0.16]],
+         'tree_rowan': [[-0.15, -0.15, 0.15, 0.15]], 'boulder_granite': [[-0.42, -0.32, 0.5, 0.42]]}
+    return C.get(pid)
+
+def reduce2x(im):
+    a = np.asarray(im.convert('RGBA'), float) / 255.0; H, W = a.shape[0] // 2, a.shape[1] // 2; a = a[:H * 2, :W * 2]
+    al = a[..., 3:4]; pre = a[..., :3] * al
+    q = lambda x: x.reshape(H, 2, W, 2, -1).mean(axis=(1, 3))
+    body = (a[..., 3] > 0.92).astype(float)[..., None]
+    A = q(al); C = q(pre) / np.maximum(A, 1e-6); B = q(body)[..., 0]
+    # body colour = average of the opaque sub-pixels only, so shadow never tints an object's edge
+    Cb = q(a[..., :3] * body) / np.maximum(q(body), 1e-6)
+    return np.where(B[..., None] >= 0.5, Cb, C), A[..., 0], B
+
+def grade(rgb, kind):
+    """toward the Saltmarsh kit: slightly lower contrast and saturation, a touch warmer in the lights"""
+    m = rgb.mean(axis=-1, keepdims=True); rgb = m + (rgb - m) * 0.86
+    rgb = 0.06 + rgb * 0.9; rgb[..., 0] *= 1.02; rgb[..., 2] *= 0.98
+    return np.clip(rgb, 0, 1)
+
+def pixelate(pid, im, kind):
+    if kind == 'ground': return im, 0, 0
+    rgb, A, B = reduce2x(im); rgb = grade(rgb, kind)
+    H, W = A.shape; out = np.zeros((H, W, 4), np.uint8)
+    body = B >= 0.5
+    # palette: adaptive per sprite (props 28 colours, walls 36), dither off for clean clusters
+    src = Image.fromarray((rgb * 255).astype(np.uint8), 'RGB')
+    pal = src.quantize(colors=36 if kind == 'wall' else 30, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    q = np.asarray(pal)
+    out[body, :3] = q[body]; out[body, 3] = 255
+    if kind in ('prop', 'tree'):
+        shadow = (~body) & (A > 0.12)
+        out[shadow] = (22, 20, 28, 92)
+        # 1 px outline outside the silhouette, darker than the neighbouring fill
+        pad = np.pad(body, 1); nb = pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
+        ring = nb & ~body
+        if ring.any():
+            qq = np.pad(q.astype(float) * body[..., None], ((1, 1), (1, 1), (0, 0))); cnt = np.pad(body.astype(float), 1)
+            s = qq[:-2, 1:-1] + qq[2:, 1:-1] + qq[1:-1, :-2] + qq[1:-1, 2:]; c = cnt[:-2, 1:-1] + cnt[2:, 1:-1] + cnt[1:-1, :-2] + cnt[1:-1, 2:]
+            avg = s / np.maximum(c, 1)[..., None]; dark = (avg * 0.38 + np.array([10, 8, 12])).clip(0, 255)
+            out[ring, :3] = dark[ring]; out[ring, 3] = 235
+    return Image.fromarray(out, 'RGBA'), 0, 0
+
+def pack(sprites, page=1024, pad=2):
+    """shelf packer: tallest first; returns {id: (page, x, y)}"""
+    order = sorted(sprites, key=lambda k: (-sprites[k].height, k)); pos = {}; pg = 0; x = pad; y = pad; sh = 0
+    for k in order:
+        w, h = sprites[k].size
+        if x + w + pad > page: x = pad; y += sh + pad; sh = 0
+        if y + h + pad > page: pg += 1; x = pad; y = pad; sh = 0
+        pos[k] = (pg, x, y); x += w + pad; sh = max(sh, h)
+    return pos, pg + 1
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True); a = ap.parse_args()
+    meta = json.load(open(os.path.join(a.raw, 'raw.json'))); sprites, anchors, kinds = {}, {}, {}
+    for pid in sorted(meta):
+        m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png')); img, _, _ = pixelate(pid, im, m['kind'])
+        bb = img.getbbox()
+        if not bb: print('empty', pid); continue
+        sprites[pid] = img.crop(bb); anchors[pid] = (m['ax'] - bb[0], m['ay'] - bb[1]); kinds[pid] = m['kind']
+    cat0 = a.kit.split('-')[0]
+    pos, pages = pack(sprites)
+    out_dir = os.path.join(ROOT, 'assets', 'art', 'envkit', a.kit); os.makedirs(out_dir, exist_ok=True)
+    atlases, spr, col = {}, {}, {}
+    for p in range(pages):
+        cat = f'{cat0}{p + 1 if p else ""}'; sheet = Image.new('RGBA', (1024, 1024), (0, 0, 0, 0))
+        used_h = 0
+        for k, (pg, x, y) in pos.items():
+            if pg == p: sheet.paste(sprites[k], (x, y)); used_h = max(used_h, y + sprites[k].height + 2)
+        sheet = sheet.crop((0, 0, 1024, max(64, ((used_h + 63) // 64) * 64)))
+        fn = os.path.join(out_dir, f'atlas_{cat}.png'); sheet.save(fn, optimize=True)
+        buf = io.BytesIO(); sheet.save(buf, 'PNG', optimize=True); atlases[cat] = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+        for k, (pg, x, y) in pos.items():
+            if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
+    for k in spr:
+        c = colliders(k)
+        if c: col[k] = c
+    man = {'kit': a.kit, 'atlases': {c: f'assets/art/envkit/{a.kit}/atlas_{c}.png' for c in atlases}, 'sprites': spr, 'colliders': col,
+           'kinds': kinds, 'contract': 'ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels'}
+    json.dump(man, open(os.path.join(out_dir, 'manifest.json'), 'w'), indent=1, sort_keys=True)
+    js = ('/* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/%s (do not edit by hand). Environment kit "%s":\n'
+          '   %d sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */\n'
+          'Object.assign(ENV_ATLAS, %s);\nObject.assign(ENV_SPR, %s);\nObject.assign(ENV_COL, %s);\n') % (
+        a.kit, a.kit, len(spr), json.dumps(atlases), json.dumps(spr, separators=(',', ':')), json.dumps(col, separators=(',', ':')))
+    open(os.path.join(ROOT, 'src', 'envkit-art.js'), 'w').write(js)
+    # contact sheet for review (3x, labelled order = manifest order)
+    ks = sorted(spr, key=lambda k: (kinds[k], k)); cw = 0; rows = []; row = []; x = 0
+    for k in ks:
+        w = sprites[k].width + 6
+        if x + w > 900: rows.append(row); row = []; x = 0
+        row.append(k); x += w
+    rows.append(row); Hs = [max(sprites[k].height for k in r) + 6 for r in rows]
+    cs = Image.new('RGBA', (900, sum(Hs)), (74, 92, 62, 255)); y = 0
+    for r, h in zip(rows, Hs):
+        x = 0
+        for k in r: cs.alpha_composite(sprites[k], (x + 3, y + h - sprites[k].height - 3)); x += sprites[k].width + 6
+        y += h
+    cs.resize((cs.width * 2, cs.height * 2), Image.NEAREST).save(os.path.join(out_dir, 'contact_sheet.png'))
+    print(f'{len(spr)} sprites, {pages} atlas page(s), embed {sum(len(v) for v in atlases.values()) // 1024} KB')
+
+if __name__ == '__main__': main()
