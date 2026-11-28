@@ -1,8 +1,10 @@
 // The v1.0 playthrough: starter Quay → packet to Vespar → walk to Mynoc → mine, smelt, bank → fork → Skara ferry →
 // orchard moongate → Moonglen → boat to Vespar → packet home, with timings on the measured legs.
 const R = S.ANN.roads, A = road;
-const FORGE = L(556.5, 291.9), MARKET = L(905.5, 597.5), FORK = L(481.5, 681.5);
-const MYNOC_IN = [L(566, 300), L(560, 297), FORGE];
+const FORGE = L(562.5, 296.9), MARKET = L(905.5, 597.5), FORK = L(481.5, 681.5);
+// v0.55 Mynoc v2: the cart road enters by Rivet Row and Tinker's Cut; the forge is open to its yard
+const MYNOC_IN = [L(576, 312.5), L(576, 302), L(566, 302), L(562.5, 299), FORGE], FORGE_OUT = [L(562.5, 299), L(566, 302), L(576, 302), L(576, 312.5), L(590, 312.5)];
+const NORTH = [[543, 314], [539, 324], [535, 334], [531, 344], [536, 360], [512, 430], [488, 520], [474, 610], [480, 680]];
 const VESPAR_IN = [L(867.5, 591), L(880, 590.8), L(893, 591), L(900, 595), MARKET];
 out.start = { zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)), quaywarden: !!npcNamed('Quaywarden Brann'), beacon: S.Q.beacon };
 // 1. Quay packet → Vespar Customs pier
@@ -14,13 +16,13 @@ out.route2 = walk([L(903.5, 580), L(920, 584), L(930.9, 579), L(931, 568), L(931
 out.eastBank = walk([L(1001, 580), L(1001, 557), L(980, 546), L(930, 546), L(913, 545), L(913, 532), L(913, 512), L(913, 507), L(925, 507)]);
 // 3. market → Mynoc forge by the cart road (reverse), then the measured forward leg
 tp(MARKET[0], MARKET[1]);
-const cartBack = A([[866, 590], [858, 578], [846, 556], [826, 526], [781, 491], [731, 441], [681, 386], [631, 336], [592, 322], [566, 303]]);
+const cartBack = A([[866, 590], [858, 578], [846, 556], [826, 526], [781, 491], [731, 441], [681, 386], [631, 336], [600, 323], [592, 318], [590, 312]]);
 out.marketToForge = walk([L(900, 595), L(893, 591), L(880, 590.8), L(867.5, 591)].concat(cartBack, MYNOC_IN));
-tp(FORGE[0], FORGE[1]); out.forgeToMarket = walk([L(560, 297), L(566, 300)].concat(A([[566, 303], [592, 322], [631, 336], [681, 386], [731, 441], [781, 491], [826, 526], [846, 556], [858, 578], [866, 590]]), VESPAR_IN));
+tp(FORGE[0], FORGE[1]); out.forgeToMarket = walk(FORGE_OUT.concat(A([[590, 312], [592, 318], [600, 323], [631, 336], [681, 386], [731, 441], [781, 491], [826, 526], [846, 556], [858, 578], [866, 590]]), VESPAR_IN));
 // 4. the mining loop: forge → first ore face, mine, back to the forge, smelt, deposit at the Mynoc bank
 tp(FORGE[0], FORGE[1]); const oreBefore = SF.count(P.pack, 'ore');
 const adit = [[589, 284], [589, 262], [598, 255], [609, 242], [614, 226], [615, 218]].map(([x, y]) => L(x, y));
-const toMouth = [L(567, 301), L(579, 291), L(589, 285.6)];
+const toMouth = [L(562.5, 299), L(566, 302), L(576, 300.5), L(586, 299.5), L(591, 294), L(589.5, 287.5), L(589.5, 285.6)];
 const w1 = walk(toMouth.concat(adit), { reach: .8 }); let face = null, fd = 1e9;
 for (let y = S.ANN.mine.y0 - 1; y <= S.ANN.mine.y1 + 1; y++) for (let x = S.ANN.mine.x0 - 1; x <= S.ANN.mine.x1 + 1; x++) if (S.tAt(x, y) === S.T.RK) { const d = Math.hypot(x + .5 - P.x, y + .5 - P.y); if (d < fd) { fd = d; face = { x, y }; } }
 const dx = face.x + .5 - P.x, dy = face.y + .5 - P.y, dl = Math.hypot(dx, dy);
@@ -29,14 +31,14 @@ out.forgeToOre = { ok: w1.ok && w2.ok, t: +(w1.t + w2.t).toFixed(1), face: S.ann
 const node = { kind: 'node', x: face.x, y: face.y, t: S.T.RK, skill: 'mining', name: 'rock face' }; P.sel = node;
 for (let k = 0; k < 40 && SF.count(P.pack, 'ore') - oreBefore < 3; k++) { if (!P.task) S.startGather(node); step(2.2); }
 out.mined = SF.count(P.pack, 'ore') - oreBefore;
-out.oreToForge = walk(adit.slice().reverse().concat([L(589, 285.6), L(579, 291), L(567, 301), FORGE]));
+out.oreToForge = walk(adit.slice().reverse().concat([L(589.5, 285.6), L(589.5, 287.5), L(591, 294), L(586, 299.5), L(576, 300.5), L(566, 302), L(562.5, 299), FORGE]));
 const barsBefore = SF.count(P.pack, 'ironbar'); for (let k = 0; k < 6 && SF.count(P.pack, 'ironbar') === barsBefore; k++) { S.startCraft('ironbar', 1); step(4); }
 out.smelted = SF.count(P.pack, 'ironbar') - barsBefore;
-out.forgeToBank = walk([L(559, 288), L(558.5, 282), L(558.5, 279.2)]);
+out.forgeToBank = walk([L(562.5, 299), L(556, 305), L(545.5, 305), L(545.5, 300.8), L(545.5, 298.6)]);
 talkTo('Hobb'); out.bankPanel = S.PANEL_K; const bar = P.pack.items.find(i => i.id === 'ironbar'); if (bar) S.ACT.dep({ u: bar.uid }); out.deposited = SF.count(P.bank, 'ironbar'); S.ACT.close();
 // 5. Mynoc → fork → Skara landing; the reverse legs are the measured fork → Mynoc and landing → fork
-tp(FORGE[0], FORGE[1]); out.forgeToFork = walk([L(560, 297), L(556, 304)].concat(A([[554, 306], [536, 360], [512, 430], [488, 520], [474, 610], [480, 680]])));
-out.forkToForge = walk(A([[480, 680], [474, 610], [488, 520], [512, 430], [536, 360], [554, 306]]).concat(MYNOC_IN));
+tp(FORGE[0], FORGE[1]); out.forgeToFork = walk([L(562.5, 299), L(556, 304), L(546, 306), L(544.5, 314)].concat(A(NORTH)));
+out.forkToForge = walk(A(NORTH.slice().reverse()).concat([L(545, 306), L(556, 303), L(562.5, 299), FORGE]));
 tp(FORK[0], FORK[1]); out.forkToVespar = walk(A([[482, 682], [580, 652], [680, 602], [760, 560], [812, 548], [846, 556], [858, 578], [866, 590]]).concat(VESPAR_IN));
 tp(FORK[0], FORK[1]); out.forkToLanding = walk(A([[480, 680], [420, 677], [360, 672], [292, 660], [232, 646], [194, 640]]).concat([L(190.5, 641)]));
 tp(...L(190.5, 640.5)); out.landingToFork = walk(A([[194, 640], [232, 646], [292, 660], [360, 672], [420, 677], [480, 680]]));
@@ -61,6 +63,6 @@ talkTo('Captain Bram'); out.packetAgain = pos(); talkTo('Captain Rhea'); out.boa
 // 8. the other moongates: Moonglen → Miner's Cross → Skara Bryn
 walk([L(1264.5, 772), L(1264.5, 741), L(1263.5, 701), L(1265.5, 661), L(1250, 655), L(1226, 641.5), L(1210, 612), L(1205.5, 605.6), L(1205.5, 603.6)], { reach: .5 }); step(.3); out.mgPicker = S.PANEL_K;
 S.ACT.mgto({ i: S.ANN.gates.findIndex(g => g.id === 'cross') }); out.atCross = { at: pos(), zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)) }; step(2); out.crossNoReopen = S.PANEL_K !== 'mgpick';
-const sg = S.ANN.signs.find(s => s.lines[0].includes('Mynoc Mine')); out.crossSign = sg && sg.lines;
+const sg = S.ANN.signs.find(s => s.lines[0].startsWith('↖ Mynoc Mine')); out.crossSign = sg && sg.lines;
 S.interact(); out.crossPicker = S.PANEL_K; S.ACT.mgto({ i: S.ANN.gates.findIndex(g => g.id === 'skara') }); out.atSkara = { at: pos(), zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)) };
 out.log = S.LOG.slice(-6).map(l => l.t);
