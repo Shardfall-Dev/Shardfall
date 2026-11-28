@@ -7,6 +7,12 @@ Each PACK is either a versioned ZIP (manifest at assets/bestiary/v1/ or assets/b
 or a directory holding manifest.json and the atlases. With no PACK the default set is used:
   assets/bestiary/Shardfall_Bestiary_v1.0.0.zip   (the original eleven sheets, unchanged)
   assets/bestiary/v1.1.0                           (draft01: boar, hound, snapper, spider, deer, hare)
+  assets/bestiary/v1.2.0                           (Ludo + Blender creatures: the orc, replacing v1.0.0's)
+
+A creature may carry its own "layout" ({columns, animations}: more frames, hit and death); its sheet is then
+len(layout.columns) cells wide, and a pack whose creatures all have layouts needs no pack-level columns or animations.
+"replaces": "<pack version>" lets it take over an id from that earlier pack. "mask": "<file>" is an R/G/B material
+mask of the same size (R = primary, recoloured by the creature's "variants"), embedded under BESTIARY.mask[id].
 
 The packs are merged into one manifest. Every pack must share the frame, rows, columns and animations of the
 first one; a creature id may appear in only one pack. Each PNG must be a 5x8 grid of manifest-sized cells with
@@ -18,7 +24,7 @@ the Lich Lord's rim and its glints stay as painted. Output is deterministic for 
 """
 import base64, io, json, os, struct, sys, zipfile
 
-DEFAULT_PACKS = ['assets/bestiary/Shardfall_Bestiary_v1.0.0.zip', 'assets/bestiary/v1.1.0']
+DEFAULT_PACKS = ['assets/bestiary/Shardfall_Bestiary_v1.0.0.zip', 'assets/bestiary/v1.1.0', 'assets/bestiary/v1.2.0']
 SHARED = ('frame', 'rows', 'columns', 'animations')
 
 
@@ -73,17 +79,28 @@ def main(argv):
     merged = {k: first[k] for k in SHARED}
     fw, fh = first['frame']['width'], first['frame']['height']
     cols, rows = len(first['columns']), len(first['rows'])
-    mobs, src, bad, owner, cellcheck = [], {}, [], {}, True
+    mobs, src, mask, bad, owner, cellcheck = [], {}, {}, [], {}, True
     for pk in packs:
         m = pk.man
+        all_layout = all('layout' in mob for mob in m['mobs'])
         for k in SHARED:
+            if all_layout and k != 'frame' and k not in m: continue
             if m.get(k) != first[k]:
                 bad.append(f'{pk.name}: "{k}" differs from {packs[0].name}')
         for mob in m['mobs']:
             id = mob['id']
             if id in owner:
-                bad.append(f'{pk.name}: duplicate creature id "{id}" (already in {owner[id]})'); continue
+                prev = next(x for x in mobs if x['id'] == id)
+                if mob.get('replaces') and mob['replaces'] == prev['pack']:
+                    mobs.remove(prev); src.pop(id, None); mask.pop(id, None)
+                else:
+                    bad.append(f'{pk.name}: duplicate creature id "{id}" (already in {owner[id]})'); continue
             owner[id] = pk.name
+            ncols = len(mob['layout']['columns']) if 'layout' in mob else cols
+            if 'layout' in mob:
+                for an, a in mob['layout']['animations'].items():
+                    if any(not 0 <= f < ncols for f in a['frames']) or len(a.get('durationMs', a['frames'])) != len(a['frames']):
+                        bad.append(f'{pk.name}: {id}: layout animation "{an}" has frames outside its {ncols} columns or a duration per frame missing')
             try:
                 b = pk.read(mob['atlas'])
             except (KeyError, FileNotFoundError):
@@ -92,21 +109,27 @@ def main(argv):
             if not info:
                 bad.append(f'{pk.name}: {id}: not a PNG'); continue
             w, h, ct = info
-            if (w, h) != (fw * cols, fh * rows):
-                bad.append(f'{pk.name}: {id}: {w}x{h}, expected {fw * cols}x{fh * rows}')
+            if (w, h) != (fw * ncols, fh * rows):
+                bad.append(f'{pk.name}: {id}: {w}x{h}, expected {fw * ncols}x{fh * rows}')
             if ct not in (4, 6) and not (ct == 3 and b'tRNS' in b):
                 bad.append(f'{pk.name}: {id}: no alpha channel')
-            empty = cell_check(b, fw, fh, cols, rows) if (w, h) == (fw * cols, fh * rows) else []
+            empty = cell_check(b, fw, fh, ncols, rows) if (w, h) == (fw * ncols, fh * rows) else []
             if empty is None:
                 cellcheck = False
             elif empty:
                 bad.append(f'{pk.name}: {id}: empty cells (row, col) {empty[:6]}')
             mobs.append(dict(mob, pack=m['version']))
             src[id] = 'data:image/png;base64,' + base64.b64encode(b).decode()
+            if mob.get('mask'):
+                try: mb = pk.read(mob['mask'])
+                except (KeyError, FileNotFoundError): bad.append(f'{pk.name}: {id}: mask {mob["mask"]} missing'); continue
+                mi = png_info(mb)
+                if not mi or mi[:2] != (w, h): bad.append(f'{pk.name}: {id}: mask is not a PNG of the sheet size {w}x{h}')
+                mask[id] = 'data:image/png;base64,' + base64.b64encode(mb).decode()
     if bad:
         raise SystemExit('bestiary pack rejected:\n  ' + '\n  '.join(bad))
     versions = [p.man['version'] for p in packs]
-    data = {'version': '+'.join(versions), 'packs': versions, **merged, 'mobs': mobs, 'src': src}
+    data = {'version': '+'.join(versions), 'packs': versions, **merged, 'mobs': mobs, 'src': src, 'mask': mask}
     with open(out, 'w') as f:
         f.write('/* Shardfall bestiary %s: generated by tools/embed_bestiary.py from %s. Do not edit by hand. */\n'
                 % (' + '.join('v' + v for v in versions), ', '.join(p.name for p in packs)))
