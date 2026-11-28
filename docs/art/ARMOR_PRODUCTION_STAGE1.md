@@ -172,3 +172,30 @@ Everything below can be done **without Ludo credits**:
 5. Hand-model plate v2 and the robe, surcoat and cloak masters with skirt and cape bones.
 
 Optional Ludo spend, not approved: more rigid props for M16 and M17 and weapons at 4.5 credits each (0.5 concept + 4 model, stage 2 prices). For example, four helmets (bascinet, open, norse, closed), three shields (buckler is done; wooden, metal, kite) and five weapons make **12 items ≈ 54 credits** of the 928.51 left. Price it with `tools/art-pipeline/ludo_cost.py` and ask the owner before generating.
+
+## 9. Stage 1b: depth occlusion, every clip, the female base (2026-11-28)
+
+Decided on the owner's standing instruction to take the recommended option: **layers are composited per pixel by depth**. This was limit 1, option (a).
+
+- **Depth sheets.** Every layer and action now ships `pack/<layer>/<Action>.depth.png` next to its colour and mask sheets: 16-bit greyscale on the same grid, the largest value in front.
+- **Format and reference compositor.** The manifest says `"occlusion": "depth"` and describes the format. `depth_composite` in `tools/art-pipeline/armor_stage1.py` is the reference compositor for the game integration. Every preview now uses it, including the outline pixels sf_pack adds.
+- **Draw orders kept.** `z_by_dir` and `z_by_frame` stay in the manifest for comparison only. A per-pixel depth composite is exact (0.000 % in every direction of every outfit and of both bodies). No fixed order gets there.
+
+Third run (Blender 5.3, 4090), 38 minutes in total:
+
+| Step | Time | Result |
+|---|---|---|
+| Walk test with all 8 male clips (Walk, Idle, Run, Ready, Slash1h, Cast1h, Hit, Death), `--actions all` | 12.6 min | `layer_check` passes. 40 depth sheets. `poc_walk/poc_walk_actions.png` shows every clip in SW with all layers following the body |
+| The 5 sets again, with depth | 17.6 min | all `layer_check` pass, depth sheets for every layer |
+| Female base, `--base female`: walk test, leather, common clothes | 7.7 min | every piece built on the first try (the levels are measured on her rig), `layer_check` passes, depth 0.000 %. Results in `v0.1.0/female/` |
+
+Known, not armour problems:
+
+- **sf_pack body checks.** sf_pack applies its walk-cycle checks (feet back on the anchor, steady head) to every action. They flag Slash1h, Cast1h, Hit and Death, which legitimately move the head, and Idle, whose feet sit about 7 px under the anchor. The female walk bobs 4 px in W.
+  - These checks need per-action limits in `sf_pack.py`.
+  - The Idle foot offset needs a look when the clip is imported.
+- **Ready clip.** The combat-ready pose holds the sword through the helmet. The sword fit is made for walking. Combat clips need a grip pose, or a second fit per clip.
+- **Death clip.** The corpse slides out of the 128 px cell. The orc pilot fixed the same thing with a back-drift and a larger cell.
+- **Female fit.** It runs, but it is a straight cut of her mesh: no narrower shoulders and no shaped breastplate yet. Her hair bun is still part of the body mesh (bible §3.5).
+
+Size: 31 MB of PNG for the published results. Mass production should keep only the per-piece sheets and move to WebP (limit 9).
