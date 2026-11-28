@@ -149,6 +149,25 @@ The first emergent encounter (master spec §22 "caravan attack"). Numbered v0.46
 - Not in this step: camp patrols reaching the roads, NPC healing beyond today's regeneration and bandages, shop stock that responds to trade, dungeon expeditions (the next steps of phase 7).
 - Tests: `tests/ambush.test.js` (rules), `tests/world-smoke/phase7.py` (Chrome); `expansion.py` now counts nine camps. `?amb=off` leaves out the raids and Hale.
 
+## v0.43.2 — Adventurers and outlaws no longer get stuck in the wild (fix)
+
+**Found by the soak check.** The long-run check "no adventurer or outlaw stands in the same spot away from home for two game hours" (`tests/soak/run.py`, since v0.43) failed now and then on GitHub, on main's code and on unrelated branches, with a different adventurer or outlaw each time. With the soak now printing what a stuck one was doing, it showed an outlaw in a fight with a marsh hound 14 m away for over two game hours, never landing a blow and never moving.
+
+**Cause** (`src/adventurers.js`): an adventurer can pick a creature it can see but cannot walk to (wedged against something, or across water). It gave up after 10 s, but then at once picked the next creature it could not reach. Each new pick restarted the 10 s rule, and each one cancelled the path search to its hunting ground before the search finished, so it never moved again.
+
+**Fix:** a stuck watchdog. Away from town, an adventurer or outlaw that has neither moved 1.5 m nor traded a blow for a minute is treated as stuck, whatever it was doing. It drops the fight, leaves every creature it can see alone for two minutes, gives up that hunting ground and heads home. If it is still stuck a minute later, it is put back in its town, but only where you can't see it happen (the same rule adventurers already used for journeys that fail). Resting in town, casting and bandaging don't count as stuck.
+
+**A second way to get stuck, caught by this PR's own soak run:** at night, adventurers wait in their town's hall. One that stopped 1.3 m short of its spot counted as arrived, and in Vespar that spot was the hall's only door, so the others inside could not get out. Now an adventurer walks the last metre to its spot. A walk in town that fails or ends short is tried again, and after a few tries it picks another spot, instead of making wherever it stopped its spot.
+
+**Two more fixes found the same way:**
+- An adventurer moving on to another town while every other town was marked hunted out picked no town at all, and the next step threw (`TypeError ... lifeTownGeo`, seen once in a soak on GitHub). Now it stays where it is.
+- A camp patrol whose path search timed out in a busy path queue counted that as arriving, so it "patrolled" 2 m from its camp and went home (the flaky world smoke check "an orc patrol leaves Kragmaw"). Now it asks again, up to four times, and a leg that gains no ground for 20 s starts its path again. The 150 s limit on the way out still ends a patrol that really can't get there. If the check fails again, it now prints the patrol leader's step-by-step trace.
+
+No new mechanics, items, art or save-format changes. Old saves load unchanged.
+
+**Tests:** `tests/world-smoke/phase5_adv.py` gains a check that pins an adventurer in place with a creature it can't reach: within about a minute it heads home, and a minute later it is back in its town. When the soak's stuck check fails, it now prints each stuck actor's mode, reason, path, foe and timers. `tests/creation-smoke/run.py` now counts only the stat-gain journal lines from its own fight. It used to also count a gain from the rat fight before it, so it failed whenever that fight had already raised a stat.
+
+
 ## v0.43.1 — Creatures you can finish off (fix)
 
 A fix release; no new mechanics, items, art or save changes. Reported in play: a marsh hound outside Mynoc could not be killed. It ran off faster than you walk, stuck on trees on its way home, healed in seconds while you hit it and kept saying it was going back. Four causes, all in how a creature goes home after a chase (`aiMon`, `return` state in `src/game.js`):

@@ -39,6 +39,9 @@ HELP = """() => { const S = __SF; window.__T = {
     if (h && !h.npcDead) { h.x = t.x + 1; h.y = t.y + .5; if (!S.canStand(h, h.x, h.y)) { h.x = t.x; h.y = t.y; } h._px = h.x; h._py = h.y; h.nav = null; h.foe = null; h.life.goal = null; h.hp = h.max; }
     const c = this.camp(); for (const m of this.band()) { m.raid = null; m.target = null; m.state = 'idle'; m.hp = m.max; m.nav = null; m.hidden = false; if (m.raidHome) m.home = m.raidHome; if (Math.hypot(m.x - c.x, m.y - c.y) > 20) { m.x = m.home.x; m.y = m.home.y; m._px = m.x; m._py = m.y; } } },
   raidNow() { S.AMB.at = S.GT - 1; },
+  /* wildlife calmed (on) or back to normal (off). Since v0.43.1 a creature that is struck fights back instead of walking home, so a wolf or a
+     rat on the road turns scenes 2-6 into wildlife fights (Hale held up, a raider busy with a wolf); those scenes test the raid, not the ecosystem */
+  calm(on) { const c = this.camp(); for (const m of S.ents) if (m.kind === 'mon' && !m.gone && !(m.sp && m.sp.camp === c)) { if (on) { m.pacified = S.GT + 1e9; m.target = null; if (m.state !== 'idle') m.state = 'return'; } else if (m.pacified > S.GT + 1e8) m.pacified = 0; } },
   uids: items => items.map(i => i.uid).sort((a, b) => a - b),
   seq() { const r = S.WS.bus.recent(); return r.length ? r[r.length - 1].seq : 0; },
   ev(type, since, pred) { return S.WS.bus.recent().filter(r => r.type === type && r.seq > (since || 0) && (!pred || pred(r))); } }; }"""
@@ -58,7 +61,7 @@ with sync_playwright() as p:
   check(r['raid'] is None, 'no raid at the start of a session', r)
 
   # 2. Tobin waits for his escort; Hale keeps beside him all the way
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.depart(); S.AMB.at = S.GT + 1e9;   // no raid on this leg
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); T.depart(); S.AMB.at = S.GT + 1e9;   // no raid on this leg
     h.x = t.x + 25; h.y = t.y; if (!S.canStand(h, h.x, h.y)) h.x = t.x - 25; h._px = h.x; h._py = h.y; h.nav = null; h.life.goal = null;
     const waited = T.run(60, () => L.phase === 'travel'); const gapAtStart = Math.round(S.dist(h, t));
     let worst = 0, sum = 0, n = 0; const end = T.run(260, () => { const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
@@ -85,7 +88,7 @@ with sync_playwright() as p:
 
   # 4. a raid with the escort: out, hidden in wait, rising on Tobin, Hale fighting, then over (whatever the outcome)
   J(pg, '(' + (SEED % 11) + ')(__SF)')
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life, s0 = T.seq(); T.reset();
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life, s0 = T.seq(); T.reset(); T.calm(true);
     t.hp = t.max; h.hp = h.max; T.raidNow(); T.depart();
     T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy }; const party = Rd.members.length, cargo = (L.cargo || []).length;
     const tw = T.run(120, () => Rd.phase === 'wait'); const hidden = Rd.members.every(m => m.hidden), atSpot = Rd.members.every(m => Math.hypot(m.x - Rd.spot.x, m.y - Rd.spot.y) < 4);
@@ -100,7 +103,7 @@ with sync_playwright() as p:
 
   # 5. without the escort: Tobin abandons the cart; the raiders carry the real goods home
   J(pg, '(' + (SEED % 7) + ')(__SF)')
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); S.npcDies(h, null);
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); S.npcDies(h, null);
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy };
     const cargo = T.uids(L.cargo); const td = T.run(300, () => Rd.loot || !S.AMB.raid); const pile = Rd.loot, dropped = !!pile && pile.pile, pileUids = pile ? T.uids(pile.cont.items) : [];
     const hpF = Math.round(t.hp / t.max * 100) / 100, emptyCart = (L.cargo || []).length;
@@ -124,7 +127,7 @@ with sync_playwright() as p:
 
   # 6. goods left on the road: Tobin goes back for them once the raiders are gone
   J(pg, '(' + (SEED % 7) + ')(__SF)')
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); if (!h.npcDead) S.npcDies(h, null); for (const m of T.band()) m.carryN = 0;
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); if (!h.npcDead) S.npcDies(h, null); for (const m of T.band()) m.carryN = 0;
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy }; const cargo = T.uids(L.cargo);
     T.run(300, () => Rd.loot || !S.AMB.raid); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
     for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
