@@ -152,6 +152,7 @@ function ecoCall(m, c, flee, kind) {
   ECOS.grid.query(m.x, m.y, pr.call, o => {
     if (o === m || o.kind !== 'mon' || o.gone || o.dead || o.pacified > GT) return; if (!(o.type === m.type || (o.sp && m.sp && o.sp.camp && o.sp.camp === m.sp.camp))) return;
     if (o.state !== 'idle' && o.state !== 'return') return;
+    if (o.raid && (o.raid.phase === 'out' || o.raid.phase === 'wait')) return;   // a raider on the way or lying in wait keeps to the plan (v0.46, src/ambush.js)
     if (flee) { if (ecoP(o.type).temper === 'timid') { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
