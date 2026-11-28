@@ -1133,13 +1133,15 @@ function useDoor(d) {
 /* which door, if any, a screen tap lands on: the leaf stands about one storey above its edge */
 function doorAtScreen(wx, wy) { for (const d of DOORS) { const X = SX(d.x + .5, d.y), Y = SY(d.x + .5, d.y); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return d; } return null; }
 /* A modular building: floor cells [x, x+w) × [y, y+d) with d even; walls on grid edges; gabled roof pairs along X; door on the south or north edge */
-function kitBuilding(x, y, w, d, doorSide, mat, role) {
-  const wall = mat === 'stone' ? 'saltstone' : 'timber', B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true };
+function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
+  const wall = mat === 'stone' ? 'saltstone' : 'timber', B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true }, open = o && o.open;   // open: 'S' or 'N', a wall left open (forge, stalls, sheds) with timber posts
+  B.door = { x: x + (w >> 1), y: doorSide === 'S' ? y + d : y, side: doorSide, open: !!open };
   const doorX = x + (w >> 1), doorY = doorSide === 'S' ? y + d : y;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = mat === 'stone' ? 'floor_flagstone' : 'floor_timber';
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
   for (let i = 0; i < w; i++) for (const ey of [y, y + d]) {
+    if (open && ey === (open === 'S' ? y + d : y)) { if (i && i % 3 === 0) place(`corner_${wall}`, x + i, ey, { d: x + i + ey + .02, grp, near: ey === y + d, col: true }); continue; }
     const isDoor = ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
     place(id, x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
