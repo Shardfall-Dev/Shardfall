@@ -20,6 +20,8 @@ const PATROL = { on: !/[?&#]patrol=off\b/.test(location.search + location.hash),
   stats: { patrols: 0, haunts: 0, hunts: 0, completed: 0, fought: 0, fallen: 0, skipped: 0, noRoute: 0 },
   enc: { at: 0, settled: 0, dead: 0, fled: 0, secs: 0, aborted: 0, last: null } };
 const PATROL_ALONG = { patrol: 120, haunt: 80 };   // metres along the road per kind of trip
+/* the trips and the settled fights draw from their own seeded stream (SIM.stream), so adding them shifts no other system's dice */
+const patR = () => (PATROL.rng || (PATROL.rng = SIM.stream(WS ? WS.seed : 1, 'patrols')))();
 const patLive = m => !!m && !m.gone && !m.dead && m.hp > 0;
 
 /* ---------- roads ---------- */
@@ -30,7 +32,7 @@ function patRoute(c, kind) {
   const s = c.site, j = s && s.join ? { x: s.join[0] + .5, y: s.join[1] + .5 } : null; if (!j) return null;
   let best = null, bd = Infinity; for (const r of patRoads()) for (const p of r.pts) { const d = Math.hypot(p[0] - j.x, p[1] - j.y); if (d < bd) { bd = d; best = r; } }
   if (!best) return null;
-  const rt = SIM.patrolRoute(best.pts, j, PATROL_ALONG[kind] || 100, R() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
+  const rt = SIM.patrolRoute(best.pts, j, PATROL_ALONG[kind] || 100, patR() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
   const pts = []; for (const p of rt.pts) { const sp = navSnap(Math.floor(p.x), Math.floor(p.y), 4), q = { x: sp[0] + .5, y: sp[1] + .5 }; if (!patBlocked(q.x, q.y) && canStand({ kind: 'mon' }, q.x, q.y)) pts.push(q); }
   return pts.length > 1 ? { road: best.k, pts, dir: rt.dir } : null;
 }
@@ -39,8 +41,8 @@ function patGround(c, m) {
   let g = PATROL.grounds.get(c.id); const prey = ecoP(m.type).prey || [];
   if (!g) { g = SIM.huntGrounds(c, SPAWNS.filter(s => !s.camp && prey.includes(s.type)).map(s => ({ x: s.x, y: s.y, n: s.n, type: s.type, ref: s })), prey, PATROL.cfg); PATROL.grounds.set(c.id, g); }
   if (!g.length) return null;
-  const live = g.map(o => Object.assign({}, o, { n: (SPAWNS.find(s => s.x === o.x && s.y === o.y) || { n: 0 }).n })), pick = SIM.pickGround(live, R());
-  for (let k = 0; k < 6; k++) { const x = pick.x + (R() - .5) * 12, y = pick.y + (R() - .5) * 12; if (!patBlocked(x, y) && canStand({ kind: 'mon' }, x, y)) return { x, y, n: pick.n }; }
+  const live = g.map(o => Object.assign({}, o, { n: (SPAWNS.find(s => s.x === o.x && s.y === o.y) || { n: 0 }).n })), pick = SIM.pickGround(live, patR());
+  for (let k = 0; k < 6; k++) { const x = pick.x + (patR() - .5) * 12, y = pick.y + (patR() - .5) * 12; if (!patBlocked(x, y) && canStand({ kind: 'mon' }, x, y)) return { x, y, n: pick.n }; }
   return null;
 }
 
@@ -132,7 +134,7 @@ function patSettle(seed, g) {
   const ids = new Map(), rows = g.list.map(o => { const d = MON[o.type], pr = ecoP(o.type), A = fighter(o), id = o.actorId || 'm' + o.id; ids.set(id, o);
     return { id, side: g.side.get(o), hp: o.hp, max: o.max, atk: A.atk, def: A.def, dmg: d.dmg, every: (d.tele || .6) + (d.rec || 1.2), speed: d.speed || 3, flee: pr.flee || 0,
       timid: pr.temper === 'timid' || o.state === 'flee', target: o.target ? o.target.actorId || 'm' + o.target.id : null, ent: o }; });
-  const res = SIM.resolveEncounter(rows, { rng: R, hit: SF.hitChance, mit: (v, f) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: fighter(f.ent).armorAR, player: false, mace: false }, R).final }, PATROL.cfg);
+  const res = SIM.resolveEncounter(rows, { rng: patR, hit: SF.hitChance, mit: (v, f) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: fighter(f.ent).armorAR, player: false, mace: false }, patR).final }, PATROL.cfg);
   const E = PATROL.enc; E.settled++; E.secs += res.secs; let dead = 0, fled = 0;
   for (const r of res.rows) if (r.out === 'dead') { const o = ids.get(r.id), k = ids.get(r.killer); if (!patLive(o)) continue; o.hp = 0; killMon(o, k && patLive(k) ? k : null); dead++; }
   // a draw (time ran out): the side worse off breaks away, so the two do not fall on each other again at once

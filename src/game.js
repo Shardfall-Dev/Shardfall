@@ -528,9 +528,7 @@ function aiMon(m, dt) {
     case 'return': {
       const hd = Math.hypot(m.x - m.home.x, m.y - m.home.y), hurtLately = GT - (m.hitT ?? -99) < 4;
       if (hd > 20) { if (!m.nav || m.nav.goal.name !== 'home' || m.nav.state === 'failed') { if (!m.nav || m.nav.state !== 'failed' || GT > (m.navRetry || 0)) { const k = hd > 55 ? 50 / hd : 1, g = k < 1 ? navSnap(Math.floor(m.x + (m.home.x - m.x) * k), Math.floor(m.y + (m.home.y - m.y) * k), 4).map(v => v + .5) : [m.home.x, m.home.y]; ecoNav(m, g[0], g[1], { doors: false, avoidProt: true, speed: d.speed * .8, name: 'home' }); m.navRetry = GT + 6; /* legs of at most 50 m: never a continent-wide path */ } } if (m.nav && m.nav.state === 'moving') navStep(m, dt); else { if (m.nav && m.nav.state === 'done') m.nav = null; step(m.home.x, m.home.y, d.speed); } }
-      else if (m.nav && m.nav.goal.name === 'home' && m.nav.state === 'moving') navStep(m, dt);
-      else { const failed = m.nav && m.nav.goal.name === 'home' && m.nav.state === 'failed'; m.nav = null; step(m.home.x, m.home.y, d.speed);   // the last stretch straight home; caught on a fence or a rock, a path (v0.53: patrols come home from further away)
-        if (hd >= (m.retBest ?? Infinity) - .02) { m.retStuck = (m.retStuck || 0) + dt; if (m.retStuck > 1.5) { m.retStuck = 0; m.retBest = Infinity; if (failed) { m.state = 'idle'; m.anchor = null; m.chaseKind = null; m.fleeDone = false; break; } ecoNav(m, m.home.x, m.home.y, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'home' }); } } else { m.retStuck = 0; m.retBest = hd; } }   // no nearer home for 1.5 s
+      else { m.nav = null; step(m.home.x, m.home.y, d.speed); }
       if (!hurtLately) m.hp = Math.min(m.max, m.hp + m.max * .15 * dt);
       if (hd < 1.2) { m.state = 'idle'; m.anchor = null; m.chaseKind = null; m.fleeDone = false; m.nav = null; if (!hurtLately) m.hp = m.max; if (d.hideChance && R() < d.hideChance) m.hidden = true; }
       if (seeP() && Math.hypot(m.x - m.home.x, m.y - m.home.y) < d.leash * .6) { m.target = P; m.state = 'chase'; m.nav = null; } } break;
