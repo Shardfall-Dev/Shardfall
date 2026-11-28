@@ -54,10 +54,11 @@ with sync_playwright() as p:
   # 3. the roof hides inside every building; signs read; the forge and anvil are Mynoc's stations
   r = run(pg, """const B = S.ANN.mynoc; out.roof = []; for (const [k, kb] of Object.entries(B)) { tp(kb.x + 1.5, kb.y + kb.h - 1); if (S.insideBuild(P.x, P.y) !== kb) out.roof.push(k); }
     out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'mynoc').map(s => s.lines[0]);
-    out.stations = S.STATIONS.filter(s => s.town === 'mynoc').map(s => [s.k, S.tAt(s.x, s.y) === (s.k === 'forge' ? S.T.FG : S.T.AN)]);""")
+    out.stations = S.STATIONS.filter(s => s.town === 'mynoc').map(s => [s.k, S.tAt(s.x, s.y) === (s.k === 'forge' ? S.T.FG : S.T.AN)]);
+    { const st = S.STATIONS.filter(s => s.town === 'mynoc'), f = st.find(s => s.k === 'forge'), a = st.find(s => s.k === 'anvil'); out.anvilGap = Math.hypot(f.x - a.x, f.y - a.y); }""")
   check(not r['roof'], 'standing inside any Mynoc building puts you inside it (the roof and the near walls fade)', r['roof'])
   check(len(r['signs']) >= 4, f"{len(r['signs'])} readable signposts guide the walks", r['signs'])
-  check(sorted(x[0] for x in r['stations']) == ['anvil', 'forge'] and all(x[1] for x in r['stations']), 'the forge and anvil stations stand in Redbell Forge and its yard')
+  check(sorted(x[0] for x in r['stations']) == ['anvil', 'forge'] and all(x[1] for x in r['stations']) and r['anvilGap'] <= 2.01, f"the forge and anvil stations stand in Redbell Forge, the anvil {r['anvilGap']:.2f} m from the hearth (it needs a forge within 2 m)")
   # 4. the three walks, with the real joystick at full stick (no sprint)
   r = run(pg, """out.walks = {}; for (const w of S.MYNOC_PLAN.walks) { const pts = w.pts.map(([x, y]) => L(x, y)); tp(pts[0][0], pts[0][1]); const res = walk(pts.slice(1)); res.target = w.target; out.walks[w.id] = res; }""")
   for k, w in r['walks'].items():

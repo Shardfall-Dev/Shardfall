@@ -26,6 +26,7 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - Shardfall is a T2A-era Ultima Online-style 2.5D isometric sandbox MMORPG. It's built as a web game that is also the phone version, with the App Store as a later goal.
 - The Living World expansion (`docs/WORLD_SIMULATION_MASTER.md`) is built one phase at a time. Stop after each phase is tested, and track progress in `docs/WORLD_SIMULATION_PROGRESS.md`.
 - Server Foundation (`server/`, `docs/server/`): Node/TypeScript/Fastify, WebSocket, PostgreSQL, Supabase Auth. Play Offline and Play Online both exist, and offline saves are never authoritative online. Don't call the game fully multiplayer until gameplay is server-authoritative. Hosting decisions are deferred until the owner says otherwise.
+- Mynoc is Shardfall's Minoc (v0.55, Mynoc v2). Towns are built from data: `MYNOC_PLAN` in `src/mynoc.js` is the pattern (footprints, doors, streets, anchors, walks), checked by `tests/mynoc-smoke/run.py`. Keep a town's name, zone id, shrine and NPC names when rebuilding it, and keep its rigid move (`ANN_RIGID`) so saves and other towns stay put.
 - Human and armour sprites are rendered from 3D models (`tools/sprites3d/`). The layered equipment renderer is `SF.GEAR` (`src/gear.js`, `src/gear-render.js`).
 
 ## Ludo (art and audio generation)
