@@ -50,3 +50,16 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-28T23:19Z	1	hare	animate3DModel idle	fa70bede-89da-4621-a7d2-672caa3161b1	0.5	submitted	clips1
 2026-11-28T23:19Z	1	hare	animate3DModel attack	aead3e90-88ca-45cd-b301-3eba5c6e8185	0.5	submitted	clips1
 2026-11-28T23:19Z	1	hare	animate3DModel hit	a6ec6248-b270-4efc-bf96-8e2d6273b1df	0.5	submitted	clips1
+2026-11-28T23:54Z	2	cougar	animate3DModel idle	f37d83f3-cd10-4e15-b720-5de0d2d7c60d	0.5	submitted	clips2
+2026-11-28T23:54Z	2	cougar	animate3DModel attack	33e59aa7-59cf-4c2b-9751-73849e035d18	0.5	submitted	clips2
+2026-11-28T23:54Z	2	cougar	animate3DModel hit	838fe51d-e834-4235-b9a9-cc22a3d6b14e	0.5	submitted	clips2
+2026-11-28T23:54Z	2	horse	animate3DModel idle	763332f3-dca5-490b-84d9-2f7060171823	0.5	submitted	clips2
+2026-11-28T23:54Z	2	horse	animate3DModel attack	e791cb80-7e22-4e1b-8ffe-003bba6b4044	0.5	submitted	clips2
+2026-11-28T23:54Z	2	horse	animate3DModel hit	aeb786b6-473b-4c53-9e60-a9a68a4227af	0.5	submitted	clips2
+2026-11-28T23:54Z	2	cow	animate3DModel idle	cfc16e60-450b-4a4d-9199-f79e73a5ee47	0.5	submitted	clips2
+2026-11-28T23:54Z	2	cow	animate3DModel attack	86a9b0e2-d8ac-4f07-b1d4-c7c8eb310042	0.5	submitted	clips2
+2026-11-28T23:54Z	2	cow	animate3DModel hit	506d2453-47a2-47b5-baa2-dec53889e084	0.5	submitted	clips2
+2026-11-28T23:54Z	2	sheep	animate3DModel idle	14184ce5-6113-458c-82a1-96c9cd741439	0.5	submitted	clips2
+2026-11-28T23:54Z	2	sheep	animate3DModel attack	00141a4a-3edb-4572-a812-00be08e9139e	0.5	submitted	clips2
+2026-11-28T23:54Z	2	sheep	animate3DModel hit	e3fb7e54-3b90-43d2-9ec7-c8c4b83072be	0.5	submitted	clips2
+2026-11-28T23:54Z	2	alligator	create3DModel (failed, 500, 0 charged)	fce9fdb0-57dc-4037-a179-0d943f1ac873	0	failed	models2
