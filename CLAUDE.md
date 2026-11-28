@@ -12,4 +12,26 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - Keep game code, assets and documentation in their existing folders. Generated art (for example from Ludo) goes under assets/art/, following the conventions in docs/art/.
 - If you can't reach the repo or a tool you need, say what access is missing.
 - Blender master .blend files are build products: rebuild them with tools/art-pipeline/blender/import_ludo_base.py and keep them in work/ (gitignored). Commit the inputs (GLB, configs, scripts). Only hand-made Blender work that no script can rebuild goes under assets/art/blender/<asset>/<version>/.
+
+## Builds and versions
+
+- Every build gets a version number, and that number goes in every delivered file name (`Shardfall_v0.47.html`). The repo keeps only the current web build.
+- Open PRs reserve their version numbers. Before picking a number, list the open PRs and the `Shardfall_v*.html` files they add, and take the next number that neither `main` nor any open PR uses.
+- When another PR merges first with the same or a higher number, the PR still open renumbers: rebase onto `main`, move to the next free number, rebuild, and update its README section, file names and PR title. Stacked PRs renumber together and stay in order. If the PR that merged had a lower number, rebase and rebuild but keep your number.
+- To ship a build, follow the `shardfall-shipping-checklist` skill. Its only copy is `.claude/skills/shardfall-shipping-checklist/SKILL.md` in this repo. Change the checklist there, in a PR, not in an account or chat copy.
+- A merge to `main` publishes the newest build to https://shardfall-dev.github.io/Shardfall/ through `.github/workflows/pages.yml`. The owner's son playtests from that link on a Mac, so it has to keep working.
+- Old saves must keep loading. Change the save format only with a version bump, a migration, a backup and a test.
+
+## Standing decisions
+
+- Shardfall is a T2A-era Ultima Online-style 2.5D isometric sandbox MMORPG. It's built as a web game that is also the phone version, with the App Store as a later goal.
+- The Living World expansion (`docs/WORLD_SIMULATION_MASTER.md`) is built one phase at a time. Stop after each phase is tested, and track progress in `docs/WORLD_SIMULATION_PROGRESS.md`.
+- Server Foundation (`server/`, `docs/server/`): Node/TypeScript/Fastify, WebSocket, PostgreSQL, Supabase Auth. Play Offline and Play Online both exist, and offline saves are never authoritative online. Don't call the game fully multiplayer until gameplay is server-authoritative. Hosting decisions are deferred until the owner says otherwise.
+- Human and armour sprites are rendered from 3D models (`tools/sprites3d/`). The layered equipment renderer is `SF.GEAR` (`src/gear.js`, `src/gear-render.js`).
 - Creature art (owner decision, 2026-11-28): Ludo creatures replace the bestiary v1 art, one creature at a time. A creature is a Ludo model with Ludo animation clips, cleaned up and rendered in Blender in all 8 directions (tools/art-pipeline, bestiary_pack.py), then embedded as a bestiary pack. Creatures get no layered armor: variety comes from colour variants (R mask). Only player characters and human NPCs have layered armor and equipment. Ask before any Ludo spending; the orc pilot budget was 7.5 credits.
+
+## Ludo (art and audio generation)
+
+- The owner's Ludo.ai account is used for Shardfall assets. It holds a rigged male human model and walking animations.
+- Never generate anything or spend Ludo credits without asking the owner first. Say what you'll generate and roughly what it costs, then wait for a yes. Browsing docs, listing past generations and checking pricing are fine without asking.
+- Put generated art under `assets/art/`, following `docs/art/`.
