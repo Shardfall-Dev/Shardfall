@@ -7265,10 +7265,17 @@ function advLoot(e, dt) {
 /* ---------- in town: sell, repair, re-kit, restock, bank, rest ---------- */
 function advTown(e, dt) {
   const A = e.adv, G = advTownGeo(e), night = advNight() && A.courage < .8;
-  const want = night ? 'hall' : 'market'; if (!A.spot || A.spotKind !== want) { A.spot = want === 'hall' ? lifeSpot(e, G.hall, G.hall.r, e.id) : lifeSpot(e, G.market, 7, e.id); A.spotKind = want; e.nav = null; }
-  if (e.nav && e.nav.state === 'done') { e.nav = null; A.spot = { x: e.x, y: e.y }; }
-  if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) > 1.5) { if (!e.nav || (e.nav.state === 'failed' && GT > (A.retryAt || 0))) { A.retryAt = GT + 4; advGo(e, A.spot.x, A.spot.y, want === 'hall' ? 'the inn' : 'the market'); } if (e.nav && e.nav.state === 'moving') navStep(e, dt); else if (e.nav && e.nav.state === 'failed') A.spot = { x: e.x, y: e.y }; return; }
-  e.nav = null; e.speed = 0; if (GT < A.busyUntil) return;
+  const want = night ? 'hall' : 'market'; if (!A.spot || A.spotKind !== want) { const salt = e.id + (A.spotTry || 0); A.spot = want === 'hall' ? lifeSpot(e, G.hall, G.hall.r, salt) : lifeSpot(e, G.market, 7, salt); A.spotKind = want; e.nav = null; }
+  /* v0.43.2: a walk that ends short of its spot, or fails, no longer makes "here" the spot. It used to: blocked in Vespar's one-tile
+     gate by a guard or another adventurer, it settled in the gate to wait for daylight and blocked everyone else going out (the soak's
+     stuck healer). It tries again, and after a few tries picks another spot. */
+  const spotMiss = () => { e.nav = null; if ((A.spotFails = (A.spotFails || 0) + 1) > 4) { A.spot = null; A.spotFails = 0; A.spotTry = (A.spotTry || 0) + 1; } };
+  if (e.nav && e.nav.state === 'done') { if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) < 4) { e.nav = null; A.spot = { x: e.x, y: e.y }; A.spotFails = 0; } else spotMiss(); }
+  if (!A.spot) return;
+  if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) > 1.5) { if (!e.nav && GT > (A.retryAt || 0)) { A.retryAt = GT + 4; advGo(e, A.spot.x, A.spot.y, want === 'hall' ? 'the inn' : 'the market'); } if (e.nav && e.nav.state === 'moving') navStep(e, dt); else if (e.nav && e.nav.state === 'failed') spotMiss(); else e.speed = 0; return; }
+  e.nav = null; e.speed = 0;
+  if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) > .35) allyStep(e, A.spot.x, A.spot.y, dt);   // v0.43.2: the last metre too, so it never idles in a doorway (Vespar's hall has one door; one waiting in it shut the others in)
+  if (GT < A.busyUntil) return;
   if (advSell(e) || advRepair(e) || advRekit(e) || advShop(e) || advBank(e)) { A.busyUntil = GT + 2.5; return; }
   if (advWorst(e) < .95) A.noRepair = GT;   // nothing it could pay for: decided on (SIM.advChoose skip)
   const have = { bandage: advCount(e, 'bandage'), arrow: advCount(e, 'arrow'), reg: advRegMin(e) }, St = ADV.cfg.stock;

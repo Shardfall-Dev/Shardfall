@@ -224,6 +224,10 @@ with sync_playwright() as p:
     S.rmEnt(m); return { seen, gaveUp, home, unstuck: S.ADV.stats.unstuck - u0, sentHome: S.ADV.stats.sentHome - h0 } }""")
   check(not r['seen'] and r['gaveUp'] and 55 <= r['gaveUp']['t'] <= 75 and r['gaveUp']['mode'] == 'return' and not r['gaveUp']['foe'] and r['gaveUp']['ignored'], 'stuck away from town for a minute, an adventurer drops the fight, leaves that creature alone and heads home', r)
   check(r['home'] and r['home']['why'] == 'found my way home' and r['home']['t'] <= 140 and r['home']['d'] < 40 and r['sentHome'] == 1, 'still stuck a minute later and out of sight, it is put back in its town', r)
+  # ... and in town it walks the last metre to its spot: at night one used to wait 1.3 m short, in the one door of Vespar's hall, shutting the others in
+  r = J(pg, """() => { const S = __SF, T = __T, e = T.A('Fenwick'), G = S.advGeo('vespar'); e.adv.town = 'vespar'; e.town = 'vespar'; T.put(e, { x: 1881.5, y: 774.9 }); e.adv.mode = 'town'; e.adv.thinkAt = 1e12; e.adv.spot = { x: 1881.2, y: 773.6 }; e.adv.spotKind = S.WS.clock && (() => { const h = S.hourOfDay(); return h >= S.ADV.cfg.nightAt || h < S.ADV.cfg.dayStart; })() && e.adv.courage < .8 ? 'hall' : 'market'; e.adv.busyUntil = 0;
+    T.run(4); const d = Math.hypot(e.x - 1881.2, e.y - 773.6); e.adv.thinkAt = 0; return { d: Math.round(d * 100) / 100, at: [e.x, e.y], hall: [G.hall.x, G.hall.y] } }""")
+  check(r['d'] < .5, f"in town it stands on its spot, not 1.3 m short in a doorway ({r['d']} m away)", r)
   check(not errs, 'no page errors', errs[:5]); ctx.close()
   b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

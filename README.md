@@ -127,6 +127,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 **Fix:** a stuck watchdog. Away from town, an adventurer or outlaw that has neither moved 1.5 m nor traded a blow for a minute is treated as stuck, whatever it was doing. It drops the fight, leaves every creature it can see alone for two minutes, gives up that hunting ground and heads home. If it is still stuck a minute later, it is put back in its town, but only where you can't see it happen (the same rule adventurers already used for journeys that fail). Resting in town, casting and bandaging don't count as stuck.
 
+**A second way to get stuck, caught by this PR's own soak run:** at night, adventurers wait in their town's hall. One that stopped 1.3 m short of its spot counted as arrived, and in Vespar that spot was the hall's only door, so the others inside could not get out. Now an adventurer walks the last metre to its spot. A walk in town that fails or ends short is tried again, and after a few tries it picks another spot, instead of making wherever it stopped its spot.
+
 **Two more fixes found the same way:**
 - An adventurer moving on to another town while every other town was marked hunted out picked no town at all, and the next step threw (`TypeError ... lifeTownGeo`, seen once in a soak on GitHub). Now it stays where it is.
 - A camp patrol whose path search timed out in a busy path queue counted that as arriving, so it "patrolled" 2 m from its camp and went home (the flaky world smoke check "an orc patrol leaves Kragmaw"). Now it asks again, up to four times. The 150 s limit on the way out still ends a patrol that really can't get there.
