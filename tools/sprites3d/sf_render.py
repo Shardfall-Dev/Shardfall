@@ -247,9 +247,11 @@ def swap_to_masks(objs):
 
 
 def restore(saved):
+    # slot by slot: materials.clear() also resets every face's material index to 0, which turned a split creature into one
+    # "fixed" material after the first mask (orc run, 2026-11-28: every mask came out blue)
     for o, mats in saved:
-        o.data.materials.clear()
-        for m in mats: o.data.materials.append(m)
+        for i, m in enumerate(mats): o.data.materials[i] = m
+        while len(o.data.materials) > len(mats): o.data.materials.pop()
 
 
 def set_action(arm, action_name):
