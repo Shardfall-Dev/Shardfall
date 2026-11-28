@@ -84,7 +84,7 @@ function lifeField(e) {
   let best = null; for (const t of tiles) { if (taken.has(t.ny * W + t.nx)) continue; if (nodeStock(t.nx, t.ny).n <= 0) continue; best = { x: t.x, y: t.y, nx: t.nx, ny: t.ny }; break; }
   return best || lifeSpot(e, G.center, 4);
 }
-function lifeMineMouth(G) { const t = ents.find(o => o.kind === 'npc' && o.role === 'miner' && o.town === 'mynoc'); return t ? { x: t.x + 14, y: t.y - 10 } : G.center; }
+function lifeMineMouth(G) { const m = ANN.anchors && ANN.anchors.mine_mouth; if (m) return { x: m.x, y: m.y + 1.5 }; const t = ents.find(o => o.kind === 'npc' && o.role === 'miner' && o.town === 'mynoc'); return t ? { x: t.x + 14, y: t.y - 10 } : G.center; }
 function lifeBuyer(e) {
   const L = e.life, roles = LIFE_BUYERS[LIFE_ITEM[L.prof]] || ['miner'], b = ents.find(o => o.kind === 'npc' && roles.includes(o.role) && o.town === L.town);
   if (!b) return lifeSpot(e, lifeTownGeo(L.town).center, 3); const p = lifeSpot(e, b.life ? b.life.work : b, 1.6); p.near = b; return p;   // trading happens across the counter: within reach of the buyer counts

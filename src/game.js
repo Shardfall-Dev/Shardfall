@@ -1134,24 +1134,28 @@ function useDoor(d) {
 /* which door, if any, a screen tap lands on: the leaf stands about one storey above its edge */
 function doorAtScreen(wx, wy) { for (const d of DOORS) { const X = SX(d.x + .5, d.y), Y = SY(d.x + .5, d.y); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return d; } return null; }
 /* A modular building: floor cells [x, x+w) × [y, y+d) with d even; walls on grid edges; gabled roof pairs along X; door on the south or north edge */
-/* o (optional): open = no wall on the door side, timber posts and a beam instead (forges, sheds); chimney = [x, y, id] */
+/* o (optional): open = 'S' or 'N' (true = the door side): that wall is left open (forge, stalls, sheds) with timber posts
+   every three tiles and a beam (kit art when the material has it); chimney = [x, y, id] places a stack */
 function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
+  const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
+  B.door = { x: x + (w >> 1), y: doorSide === 'S' ? y + d : y, side: doorSide, open: !!open };
   const doorX = x + (w >> 1), doorY = doorSide === 'S' ? y + d : y;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
   for (let i = 0; i < w; i++) for (const ey of [y, y + d]) {
-    if (o.open && ey === doorY) { place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x') }); continue; }
+    if (ey === openY) {
+      if (kitOpen && ENV_SPR.beam_timber_x) place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: ey === y + d });
+      if (i && i % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, x + i, ey, { d: x + i + ey + .02, grp, near: ey === y + d, col: true });
+      continue; }
     const isDoor = ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
     place(id, x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), K.door); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
   }
   for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const win = j % 2 === 1; place(`wall_${wall}_${win ? 'window_' : ''}z`, ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true }); }
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) {
-    if (o.open && cy === doorY) { place('post_timber', cx, cy, { d: cx + cy + .02, grp, near: true, col: true }); continue; }
-    place(K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true }); }
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
   const roof = []; for (let z = y; z < y + d; z += 2) { for (let i = 0; i < w; i++) { roof.push([K.roofFar, x + i, z]); roof.push([K.roofNear, x + i, z + 1]); } roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1], [K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]); }
   if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash' && mat !== 'granite') roof.push([K.chimney, x + .45, y + .8]);
