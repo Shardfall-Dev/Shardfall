@@ -15,7 +15,7 @@ Needs Pillow and numpy. Measures, against the "_combined" render (every layer in
   shading     colour error of the depth composite vs the combined render (% of pixels off by more than --tol, default
               24/255). Not ordering: what one pass sees and separate passes cannot, i.e. shadows cast between pieces.
   sync        the nearest layer depth must equal the combined render's depth (within 1 cm) on interior pixels (the same
-              layer on top in the whole 3x3 block, fully covering the pixel); a layer that lags the armature by a sub-frame
+              layer on top in the whole 3x3 block, fully covering the pixel, combined depth smooth within 2 cm over the block); a layer that lags the armature by a sub-frame
               shows up here. Pixels where two layers meet are left out: the filtered depth pass blends their depths in the
               combined render (about 10 % of pixels on the TEST outfit). The rate including them is reported for information
   anchor      centre of the ground-marker disc (world origin) in every direction, vs the config anchor; plus where the
@@ -136,7 +136,19 @@ def main():
             for dy in (0, 1, 2):
                 for dx in (0, 1, 2): same &= tp[dy:dy + h, dx:dx + w] == truth
             ta = np.take_along_axis(np.stack([cols[L][i][..., 3] for L in layers]), np.maximum(truth, 0)[None], 0)[0]
-            inner = both & same & (ta > 0.99)
+            # the same filter blends depth across any depth step inside one layer too (an arm in front of the chest): in the
+            # combined render the neighbours on the far side of the step can belong to a layer the separate pass held out.
+            # Leave out pixels whose 3x3 block of combined depth spans more than 2 cm.
+            cp_ = np.pad(np.where(fig, cdep[i], np.nan), 1, mode='edge'); lo = np.full((h, w), np.inf); hi = np.full((h, w), -np.inf)
+            for dy in (0, 1, 2):
+                for dx in (0, 1, 2):
+                    win = cp_[dy:dy + h, dx:dx + w]; lo = np.fmin(lo, win); hi = np.fmax(hi, win)
+            smooth = (hi - lo) <= 0.02 / 5.0
+            inner = both & same & (ta > 0.99) & smooth
+            if i == 2: rep.setdefault('sync_debug', {})[d] = {'interior_px': int(inner.sum()), 'figure_px': int(both.sum()),
+                'off_interior_px': int((inner & off).sum()), 'off_interior_abs_m_p50_p90_max': [round(float(v) * 5, 4) for v in
+                (np.percentile(np.abs(near - cdep[i])[inner & off], [50, 90, 100]) if (inner & off).any() else [0, 0, 0])],
+                'off_interior_by_layer': {L: int((inner & off & (truth == j)).sum()) for j, L in enumerate(layers)}}
             sync.append(float((inner & off).sum()) / max(int(inner.sum()), 1))
             sync_all.append(float((both & off).sum()) / max(int(both.sum()), 1))
             shade.append(err(cp, ref[i], o.tol, ra)[0])
