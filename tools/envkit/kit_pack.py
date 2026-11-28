@@ -78,8 +78,19 @@ def pack(sprites, page=1024, pad=2):
 
 # Ludo paint-overs that replace a Blender render. The Ludo image was made from that render (same canvas, possibly resized),
 # so it is scaled back to the render's size and keeps its anchor.
+_WB = os.path.join(ROOT, 'assets', 'art', 'envkit', 'world-v1', 'ludo', 'inputs', 'boxes.json')
+OVERRIDES_WORLD = {pid: (f'world-v1/ludo/{pid}.webp', tuple(b)) for pid, b in (json.load(open(_WB)).items() if os.path.exists(_WB) else [])}
 OVERRIDES = {'mining-v1': {'tree_ridge_larch': 'mining-v1/ludo/tree_ridge_larch.webp',
-                          'tree_rowan': 'mining-v1/ludo/tree_rowan.webp'}}
+                          'tree_rowan': 'mining-v1/ludo/tree_rowan.webp'}, 'world-v1': OVERRIDES_WORLD}
+
+def paint_over(render, path, box):
+    """a Ludo paint-over of a crop of the render (box = x0, y0, x1, y1 in render px): the render's body is replaced by the
+    painting scaled back into the box; the render's soft ground shadow is kept"""
+    fp = os.path.join(ROOT, 'assets', 'art', 'envkit', path)
+    if not os.path.exists(fp): return render
+    a = np.asarray(render.convert('RGBA')).copy(); a[a[..., 3] > 235] = 0; base = Image.fromarray(a, 'RGBA')
+    x0, y0, x1, y1 = box; lu = Image.open(fp).convert('RGBA').resize((x1 - x0, y1 - y0), Image.LANCZOS)
+    base.alpha_composite(lu, (x0, y0)); return base
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True); a = ap.parse_args()
@@ -87,7 +98,8 @@ def main():
     for pid in sorted(meta):
         m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png'))
         ov = OVERRIDES.get(a.kit, {}).get(pid)
-        if ov and os.path.exists(os.path.join(ROOT, 'assets', 'art', 'envkit', ov)): im = Image.open(os.path.join(ROOT, 'assets', 'art', 'envkit', ov)).convert('RGBA').resize(im.size, Image.LANCZOS)
+        if isinstance(ov, tuple): im = paint_over(im, *ov)
+        elif ov and os.path.exists(os.path.join(ROOT, 'assets', 'art', 'envkit', ov)): im = Image.open(os.path.join(ROOT, 'assets', 'art', 'envkit', ov)).convert('RGBA').resize(im.size, Image.LANCZOS)
         img, _, _ = pixelate(pid, im, m['kind'])
         bb = img.getbbox()
         if not bb: print('empty', pid); continue

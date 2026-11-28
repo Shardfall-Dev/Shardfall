@@ -78,7 +78,7 @@ function worldOverlay(g, t, x, y) {
   const ord = [...list.entries()].sort((p, q) => p[0] - q[0]);
   const q = '' + (x & 3) + (y & 3); key = m + ':' + q + ':' + ord.map(([n, ps]) => n + ps.join('')).join('|');
   let c = WG.cache.get(key);
-  if (!c) { if (WG.cache.size > 2500) WG.cache.clear(); c = wgMake(m, q, ord, m <= 1); WG.cache.set(key, c); WG.made++; } else WG.hits++;
+  if (!c) { if (WG.cache.size > 1000) WG.cache.clear(); c = wgMake(m, q, ord, m <= 1); WG.cache.set(key, c); WG.made++; } else WG.hits++;
   g.drawImage(c, Math.round(SX(x, y)) - 32, Math.round(SY(x, y)) - 1);
   return true;
 }

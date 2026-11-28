@@ -67,6 +67,7 @@ LUDO_DIR = os.path.join(os.path.dirname(__file__), '..', '..', 'assets', 'art', 
 
 def material(m):
     p = os.path.join(LUDO_DIR, f'tile_{m}.webp')
+    if m == 'deep' and not os.path.exists(p): p = os.path.join(LUDO_DIR, 'tile_shallow.webp')   # Ludo kept leaving holes in deep-water tiles: the shallow water, darkened
     t = KG.ludo_square(p) if os.path.exists(p) else tex(m)
     t = t * (np.array(TARGET[m]) / t.reshape(-1, 3).mean(0)); mm = t.mean(axis=(0, 1))
     return mm + (t - mm) * (1.12 if os.path.exists(p) else 1.0), os.path.exists(p)

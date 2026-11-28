@@ -150,7 +150,7 @@ def cliff(mask, v):
         vt.co.x = (x + dx) - .5; vt.co.y = -((y + dy) - .5); vt.co.z = z + dz
     bmesh.ops.translate(bm, vec=Vector((.5, -.5, 0)), verts=bm.verts)
     tex = KB.has_tex('cliff')
-    o = KB._obj(bm, 'cliff', hexcol('#7c7468'), KB.mat_tex('cliff', rough=.95, bump=.8, period=1.0) if tex else KB.mat_color(rough=.95, noise=.35))
+    o = KB._obj(bm, 'cliff', (1, 1, 1, 1) if tex else hexcol('#7c7468'), KB.mat_tex('cliff', rough=.95, bump=.8, period=1.0) if tex else KB.mat_color(rough=.95, noise=.35))
     # scree at the foot of exposed faces
     rnd = random.Random(mask * 31 + v)
     for side, (fx, fy) in enumerate([(None, -.05), (1.05, None), (None, 1.05), (-.05, None)]):
@@ -181,7 +181,7 @@ def scaled(fn, k=TREE_SCALE):
 def kit_world_v1():
     KB.TEXTURES['cliff'] = os.path.join(KB.TEXDIR, 'world-v1', 'ludo', 'tex_cliff.webp')
     K = {pid: (fn, W, H, ax, ay, 'stump' if pid.startswith('stump') else 'tree') for pid, (fn, W, H, ax, ay) in TREES.items()}
-    for pid in K: fn, W, H, ax, ay, _ = K[pid]; K[pid] = (scaled(fn), W + 130, H, ax, ay, 'tree')   # room on the right for the cast shadow
+    for pid in K: fn, W, H, ax, ay, _ = K[pid]; K[pid] = (scaled(fn), W + 300, H + 20, ax, ay, 'tree')   # room on the right for the cast shadow
     for m in range(16):
         for v in (1, 2): K[f'cliff_w_{m}_{v}'] = (lambda m=m, v=v: cliff(m, v), 84, 130, 42, 80, 'wall')
     return K
