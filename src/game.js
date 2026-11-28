@@ -1053,6 +1053,7 @@ function genWorld() {
   placeQuayNodes();
   genAnniabreen(carve, disc); genFrontier(carve, disc);
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
+  wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
@@ -1191,10 +1192,12 @@ function envOverlay(g, t, x, y) {
   if (t === T.FL || t === T.DR || t === T.FG || t === T.AN || t === T.BN || t === T.ST) { const b = insideBuildTile(x, y); if (b) return envDraw(g, b.floor, x, y); }
   if (t === T.BR) { const ax = tAt(x - 1, y) === T.BR || tAt(x + 1, y) === T.BR, az = tAt(x, y - 1) === T.BR || tAt(x, y + 1) === T.BR; envDraw(g, ax && !az ? 'boardwalk_straight_x' : az && !ax ? 'boardwalk_straight_z' : 'pier_platform', x, y); return; }
   if (t === T.SB || t === T.SC) { const X = Math.round(SX(x + .5, y + .5)), Y = Math.round(SY(x + .5, y + .5)), h = hash(x, y); g.fillStyle = t === T.SB ? '#efe6d2' : '#f4f4f0'; for (let k = 0; k < 6; k++) g.fillRect(X - 12 + ((h >> (k * 3)) % 24), Y - 5 + ((h >> (k * 2 + 1)) % 10), t === T.SB ? 3 : 4, 2); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(X - 4, Y + 2, 8, 1); }
+  if (worldOverlay(g, t, x, y)) return;   // the world kit blends shorelines and every other edge itself
   if (!isWet(t) && levelAt(x, y) === 0) { const m = (isWet(tAt(x - 1, y)) ? 1 : 0) | (isWet(tAt(x + 1, y)) ? 2 : 0) | (isWet(tAt(x, y - 1)) ? 4 : 0) | (isWet(tAt(x, y + 1)) ? 8 : 0); if (m) envDraw(g, 'shore_sand_' + String(m).padStart(2, '0'), x, y); }
 }
 /* ---- tall tiles drawn with kit sprites ---- */
 function envTall(g, t, x, y) {
+  if (worldTall(g, t, x, y)) return true;   // world kit trees and cliffs (src/envkit-world.js)
   const h = hash(x, y), cx = x + .5, cy = y + .5;
   if (t === T.TR) { const o = RES.get(y * W + x); if (o && o.n <= 0) { envDraw(g, 'stump_cut', cx, cy); return true; } const z = zoneAt(x, y); const pool = z === 'pine' || z === 'homes' ? ['tree_salt_pine', 'tree_salt_pine', 'tree_salt_pine', 'tree_autumn_birch'] : z === 'ashfen' || z === 'silt' || z === 'camp' ? ['tree_dead_snag', 'tree_marsh_oak', 'tree_dead_snag'] : ['tree_salt_pine', 'tree_marsh_oak', 'tree_salt_pine', 'tree_autumn_birch', 'tree_salt_pine']; envDraw(g, pool[h % pool.length], cx + ((h >> 4) % 5 - 2) * .05, cy); return true; }
   if (t === T.RK) { const o = RES.get(y * W + x), sv0 = P && P.cx && o && P.cx.survey[y * W + x]; envDraw(g, 'boulder_moss', cx, cy); if (o && o.n <= 0) { g.fillStyle = 'rgba(30,28,26,.55)'; g.fillRect(Math.round(SX(cx, cy)) - 10, Math.round(SY(cx, cy)) - 20, 20, 3); return true; } if (isQuayNode(x, y)) { g.fillStyle = '#ffd23a'; g.fillRect(Math.round(SX(cx, cy)) + 9, Math.round(SY(cx, cy)) - 30, 2, 12); g.fillRect(Math.round(SX(cx, cy)) + 11, Math.round(SY(cx, cy)) - 30, 6, 4); } g.fillStyle = sv0 && sv0.gen === o.gen && sv0.id ? SF.METAL[sv0.id].col : '#b08a50'; g.fillRect(Math.round(SX(cx, cy)) - 6, Math.round(SY(cx, cy)) - 18, 3, 2); g.fillRect(Math.round(SX(cx, cy)) + 4, Math.round(SY(cx, cy)) - 12, 2, 2); return true; }
@@ -2188,7 +2191,7 @@ function render() {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && VOID[y * W + x]) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK && !inDun ? (kitGroundId(t, x, y) || envGroundId(t, x, y, wf)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = !inDun && PIECES.get(y * W + x); if (pc) for (const p of pc) vis.push({ d: p.d, p }); }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && VOID[y * W + x]) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK && !inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = !inDun && PIECES.get(y * W + x); if (pc) for (const p of pc) vis.push({ d: p.d, p }); }
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   for (const e of ents) if (e.kind === 'corpse' && !e.gone) drawCorpse(e);
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); if (X < camX - 100 || X > camX + vw + 100 || Y < camY - 20 || Y > camY + vh + 120) continue; vis.push({ d: e.x + e.y, e }); }

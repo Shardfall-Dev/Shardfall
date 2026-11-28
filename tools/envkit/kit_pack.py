@@ -44,7 +44,7 @@ def grade(rgb, kind):
     return np.clip(rgb, 0, 1)
 
 def pixelate(pid, im, kind):
-    if kind == 'ground': return im, 0, 0
+    if kind in ('ground', 'mask'): return im, 0, 0
     rgb, A, B = reduce2x(im); rgb = grade(rgb, kind)
     H, W = A.shape; out = np.zeros((H, W, 4), np.uint8)
     body = B >= 0.5
@@ -116,7 +116,7 @@ def main():
           '   %d sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */\n'
           'Object.assign(ENV_ATLAS, %s);\nObject.assign(ENV_SPR, %s);\nObject.assign(ENV_COL, %s);\n') % (
         a.kit, a.kit, len(spr), json.dumps(atlases), json.dumps(spr, separators=(',', ':')), json.dumps(col, separators=(',', ':')))
-    open(os.path.join(ROOT, 'src', 'envkit-art.js'), 'w').write(js)
+    open(os.path.join(ROOT, 'src', 'envkit-art.js' if a.kit == 'mining-v1' else f'envkit-art-{cat0}.js'), 'w').write(js)   # one embed per kit
     # contact sheet for review (3x, labelled order = manifest order)
     ks = sorted(spr, key=lambda k: (kinds[k], k)); cw = 0; rows = []; row = []; x = 0
     for k in ks:
