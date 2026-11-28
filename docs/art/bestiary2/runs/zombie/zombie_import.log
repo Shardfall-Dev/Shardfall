@@ -1,6 +1,6 @@
-00:29:43 | INFO: Data are loaded, start creating Blender stuff
-00:29:43 | INFO: Blender create Mesh node geometry_0
-00:29:44 | INFO: glTF import finished in 0.25s
+00:45:02 | INFO: Data are loaded, start creating Blender stuff
+00:45:02 | INFO: Blender create Mesh node geometry_0
+00:45:02 | INFO: glTF import finished in 0.28s
 import_ludo_base: clip conversion check on Walk: 0.0000 m
 import_ludo_base: Idle <- idle.glb: 33 frames at 24 fps, does not repeat
 import_ludo_base: Attack <- attack.glb: 44 frames at 24 fps, does not repeat
