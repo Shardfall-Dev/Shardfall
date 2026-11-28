@@ -42,6 +42,7 @@ const LIFE_LINES = {
 const LIFE_COL = { student: '#4a3a6a', fisher: '#3a5a7a', dockhand: '#5a4a3a', townsfolk: '#6a5a4a', miner: '#4a4a52', woodcutter: '#3a5a32', trader: '#7a5a1a', weaver: '#6a3a5a' };
 const LIFE_ITEM = { miner: 'ore', woodcutter: 'pine', fisher: 'fish' };
 const LIFE_CARRY = 8;
+const lifeMiner = L => LIFE_ITEM[L.prof] === 'ore';   // Mynoc's two crews (src/mynoc-people.js) are miners too
 
 /* ---------- town geometry: homes, halls, markets, fields, buyers ---------- */
 const lifeZone = (x, y) => zoneAt(Math.floor(x), Math.floor(y));
@@ -52,7 +53,8 @@ function lifeOutside(b) {   // a point just outside a building's door
 function lifeTownGeo(id) {
   if (LIFE.towns[id]) return LIFE.towns[id];
   const blds = KBUILD.filter(b => lifeZone(b.cx, b.cy) === id), sh = SHRINES.find(s => s.id === id), t = ANN.towns.find(t => t.id === id);
-  const center = sh ? { x: sh.x + .5, y: sh.y + 2 } : { x: t.x, y: t.y };
+  const z = !sh && !t && ANN.zones.find(z => z.id === id);
+  const center = sh ? { x: sh.x + .5, y: sh.y + 2 } : t ? { x: t.x, y: t.y } : z ? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 } : { x: P.x, y: P.y };   // unknown id: never throw
   const homes = blds.filter(b => b.role === 'house' || b.role === 'cottage');
   const hallB = blds.find(b => /_hall$|_inn$/.test(b.role));
   const G = { id, blds, homes, center, hall: hallB ? { x: hallB.cx, y: hallB.cy, b: hallB, r: Math.max(1.2, Math.min(hallB.w, hallB.h) / 2 - .9) } : { x: center.x, y: center.y + 3, r: 3 },
@@ -74,23 +76,25 @@ function lifeSpot(e, c, r, salt) {   // salt: a different spot each call (a stro
 function lifeField(e) {
   const L = e.life, G = lifeTownGeo(L.town);
   if (L.prof === 'fisher') { const cap = ents.find(o => o.kind === 'npc' && o.role === 'boat' && o.town === 'vespar'); const base = cap ? { x: cap.x - 4, y: cap.y } : G.center; return lifeSpot(e, base, 2.5); }
-  const want = L.prof === 'miner' ? T.RK : T.TR, from = L.prof === 'miner' ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
+  const want = lifeMiner(L) ? T.RK : T.TR, from = lifeMiner(L) ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
   const key = L.town + ':' + L.prof, tiles = LIFE.fields[key] || (LIFE.fields[key] = (() => {   // every candidate node once: rock faces in the mine, trees beyond the houses
     const out = []; for (let y = Math.floor(from.y) - 70; y <= from.y + 70; y++) for (let x = Math.floor(from.x) - 70; x <= from.x + 70; x++) {
-      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (L.prof === 'miner' && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
+      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
       for (const [ox, oy] of [[0, 1.6], [1.6, 0], [-.6, .5], [.5, -.6], [0, -.6], [-.6, 0]]) { const sx = x + .5 + ox, sy = y + .5 + oy; if (canStand({ kind: 'npc' }, sx, sy)) { out.push({ x: sx, y: sy, nx: x, ny: y, d: Math.hypot(sx - from.x, sy - from.y) }); break; } } }
-    return out.sort((a, b) => L.prof === 'miner' ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
+    return out.sort((a, b) => lifeMiner(L) ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
   const taken = new Set(LIFE.npcs.filter(o => o !== e && o.life.goal && o.life.goal.nx !== undefined).map(o => o.life.goal.ny * W + o.life.goal.nx));
   let best = null; for (const t of tiles) { if (taken.has(t.ny * W + t.nx)) continue; if (nodeStock(t.nx, t.ny).n <= 0) continue; best = { x: t.x, y: t.y, nx: t.nx, ny: t.ny }; break; }
   return best || lifeSpot(e, G.center, 4);
 }
 function lifeMineMouth(G) { const m = ANN.anchors && ANN.anchors.mine_mouth; if (m) return { x: m.x, y: m.y + 1.5 }; const t = ents.find(o => o.kind === 'npc' && o.role === 'miner' && o.town === 'mynoc'); return t ? { x: t.x + 14, y: t.y - 10 } : G.center; }
 function lifeBuyer(e) {
-  const L = e.life, roles = LIFE_BUYERS[LIFE_ITEM[L.prof]] || ['miner'], b = ents.find(o => o.kind === 'npc' && roles.includes(o.role) && o.town === L.town);
+  const L = e.life, alt = mypBuyer(e); if (alt) return alt;   // Mynoc's miners leave their haul at the mining camp (src/mynoc-people.js)
+  const roles = LIFE_BUYERS[LIFE_ITEM[L.prof]] || ['miner'], b = roles.map(r => ents.find(o => o.kind === 'npc' && o.role === r && o.town === L.town && !o.gone)).find(Boolean);   // in the order listed
   if (!b) return lifeSpot(e, lifeTownGeo(L.town).center, 3); const p = lifeSpot(e, b.life ? b.life.work : b, 1.6); p.near = b; return p;   // trading happens across the counter: within reach of the buyer counts
 }
 function lifePlace(e, place) {
   const L = e.life, G = lifeTownGeo(L.town);
+  if (place && place[0] === '@') return mypPlace(e, place);   // a named building or spot (src/mynoc-people.js)
   switch (place) {
     case 'home': return L.home;
     case 'work': return L.work;
@@ -121,9 +125,10 @@ function lifePopulate(npc) {
     let work = null; if (prof === 'dockhand') { const wh = G.blds.filter(b => b.role === 'warehouse'); work = wh.length ? lifeOutside(wh[0]) : G.center; }
     lifeAdopt(e, prof, town, home, work || { x: G.center.x, y: G.center.y });
   }
+  mypPopulate(npc);   // the people of the rebuilt Mynoc: keepers for its establishments, two mine crews, the ore carter, two more wardens
   // guards of the four Anniabreen towns patrol; the first of each town keeps watch at its post by night
   for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town && ANN.towns.some(t => t.id === e.town)) {
-    const G = lifeTownGeo(e.town); e.life = { prof: 'guard', town: e.town, post: { x: e.x, y: e.y }, watch: !G.guards.length, wp: G.guards.length * 2, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
+    const G = lifeTownGeo(e.town); e.life = { prof: 'guard', town: e.town, post: e.watchPost || { x: e.x, y: e.y }, watch: !G.guards.length || !!e.watchPost, wp: G.guards.length * 2, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
     e.home = { x: e.x, y: e.y }; G.guards.push(e); LIFE.npcs.push(e); }
   // the travelling merchant: Mynoc yard ↔ Vespar market by the cart road
   if (!SHOPS.trader) SHOPS.trader = ['bandage', 'cookedmeat', 'lanternoil', 'arrow', 'bolt', 'cloth', 'vial', 'pine', 'ironbar', 'hatchet', 'pickaxe', 'rod'].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
@@ -188,6 +193,7 @@ function lifeDo(e, dt) {
   const L = e.life, g = L.goal; if (!g) return; const gd = Math.hypot(g.x - e.x, g.y - e.y), there = gd < 1.2 || (gd < 2.6 && e.nav && e.nav.state === 'done') || (g.near && !g.near.gone && dist(e, g.near) < 3.2);   // a journey that ends a step short (behind a counter) still counts as arrived
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
   L.doing = g.act;
+  if (mypDo(e, g, dt)) return;   // Mynoc's routines: the forge, the ore run, deliveries, drill, music (src/mynoc-people.js)
   if (g.act === 'sleep') { if (P && dist(e, P) < 14 && GT > (L.zAt || 0)) { L.zAt = GT + 7; say(e, 'Zzz…'); } return; }
   if (g.act === 'wander' && GT > (L.wAt || 0)) { L.wAt = GT + 12 + (e.id % 9) * 2; const G = lifeTownGeo(L.town), p = lifeSpot(e, G.market, G.market.r, L.wn = (L.wn || 0) + 1); g.x = p.x; g.y = p.y; lifeGo(e, g); return; }
   if (g.act === 'gather') return lifeGather(e, dt);
@@ -204,12 +210,13 @@ function lifeGather(e, dt) {
   if (g.nx === undefined) { const f = lifeField(e); Object.assign(g, f); return lifeGo(e, g); }
   const st = nodeStock(g.nx, g.ny); if (st.n <= 0) { const f = lifeField(e); Object.assign(g, f); g.nx = f.nx; g.ny = f.ny; return lifeGo(e, g); }
   st.n--; if (st.n <= 0) st.t = GT + 300; L.carry++; LIFE.events.strokes++;
-  faceToward(e, g.nx + .5, g.ny + .5); sndAt(L.prof === 'miner' ? 'gather.mine' : 'gather.chop', e, { gain: .4, key: 'npcgather' + e.id });
-  simEmit('ResourceGathered', { actor: aidOf(e), skill: L.prof === 'miner' ? 'mining' : 'lumberjacking', item: LIFE_ITEM[L.prof], qty: 1, node: g.ny * W + g.nx, x: g.nx, y: g.ny });
+  faceToward(e, g.nx + .5, g.ny + .5); sndAt(lifeMiner(L) ? 'gather.mine' : 'gather.chop', e, { gain: .4, key: 'npcgather' + e.id });
+  simEmit('ResourceGathered', { actor: aidOf(e), skill: lifeMiner(L) ? 'mining' : 'lumberjacking', item: LIFE_ITEM[L.prof], qty: 1, node: g.ny * W + g.nx, x: g.nx, y: g.ny });
 }
 function lifeSell(e) {
   const L = e.life, item = LIFE_ITEM[L.prof], q = L.carry, pay = q * (SF.PRICES[item] || 2);
-  L.carry = 0; L.gold += pay; LIFE.stock[L.town][item] = (LIFE.stock[L.town][item] || 0) + q; LIFE.events.trades++;
+  const key = mypStockKey(e, item) || item;   // Mynoc: the haul waits at the mining camp for the carter
+  L.carry = 0; L.gold += pay; LIFE.stock[L.town][key] = (LIFE.stock[L.town][key] || 0) + q; LIFE.events.trades++;
   L.mem.note(GT, 'sold ' + q + ' ' + item, null, null, 0); simEmit('ItemTransferred', { actor: aidOf(e), item, qty: q, detail: { to: L.town + ' stores', gold: pay } });
 }
 function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || o.kind !== 'npc' || o.gone) return; const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .55) moveBy(e, dx / l * .02, dy / l * .02); }); }
@@ -253,6 +260,7 @@ function lifeScanItems(scan) { const t = LIFE.trader; if (t && t.life && t.life.
 function lifeTalk(n) {
   const L = n.life; if (!L || P.ghost) return false;
   if (n.downed) { log(n.name.split(',')[0] + ' lies wounded and cannot talk.', '#b6a68a'); return true; }
+  if (mypTalk(n)) return true;   // Mynoc's clerk, counsellor, builder and shift boss (src/mynoc-people.js)
   if (L.prof === 'trader') { if (L.phase === 'selling') return false; say(n, 'On the road to ' + (L.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return true; }
   if (L.prof === 'guard') return false;
   if (L.doing === 'sleep' && L.goal && L.goal.act === 'sleep') { say(n, 'Zzz…'); log(n.name.split(',')[0] + ' is asleep.', '#b6a68a'); return true; }
@@ -277,7 +285,7 @@ function lifeDev() {
   const by = {}; for (const e of LIFE.npcs) if (!e.gone) { const k = e.life.doing || 'idle'; by[k] = (by[k] || 0) + 1; }
   const t = LIFE.trader && LIFE.trader.life;
   return `town life: ${LIFE.npcs.length} with routines · ${Object.entries(by).map(([k, v]) => k + ' ' + v).join(', ')}<br>
-  trader: ${t ? t.phase + (t.phase === 'travel' ? ' → ' + t.dest : ' at ' + t.town) + ', trips ' + t.legs : '—'} · stores: ${Object.entries(LIFE.stock).map(([k, s]) => k + ' ' + Object.entries(s).map(([i, q]) => q + ' ' + i).join('/')).join(', ')} · frights ${LIFE.events.frights} · strokes ${LIFE.events.strokes} · sales ${LIFE.events.trades}`;
+  trader: ${t ? t.phase + (t.phase === 'travel' ? ' → ' + t.dest : ' at ' + t.town) + ', trips ' + t.legs : '—'} · stores: ${Object.entries(LIFE.stock).map(([k, s]) => k + ' ' + Object.entries(s).map(([i, q]) => q + ' ' + i).join('/')).join(', ')} · frights ${LIFE.events.frights} · strokes ${LIFE.events.strokes} · sales ${LIFE.events.trades}<br>${mypDev()}`;
 }
 
 /* ---------- save: what townsfolk carry with them (needs, memory, haul, purse), the stores, and the trader's road ----------

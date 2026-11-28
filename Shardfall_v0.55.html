@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.43</title>
+<title>Shardfall v0.55</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -2630,6 +2630,7 @@ W.ROLES = {
   beggar:     C({ n: 'Beggar / refugee', pieces: [...BASE.slice(0, 2), ['feet', 'shoes', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['wear']], palettes: [['fadedtan', 'charcoal', 'dirt'], ['charcoal', 'fadedtan', 'grey'], ['fadedtan', 'dirt', 'charcoal']], prop: null }),
   prisoner:   C({ n: 'Prisoner / captive', pieces: [['shirt', 'shirt', null, 'p'], ['trousers', 'trousers', null, 's']], overlays: [['wear']], palettes: [['oatmeal', 'grey', 'grey'], ['grey', 'oatmeal', 'grey'], ['linen', 'grey', 'stone']], prop: null }),
   fence:      C({ n: 'Fence / outlaw camp civilian', pieces: [...BASE.slice(0, 2), ['feet', 'boots', 'regular'], ['chest', 'leather_tunic', 'regular'], ['belt', 'belt', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['pouch'], ['wear']], palettes: [['charcoal', 'brown', 'wine'], ['darkbrown', 'charcoal', 'rust'], ['charcoal', 'fadedtan', 'scarlet']], prop: null }),
+  musician:   C({ n: 'Musician / bard', pieces: [...BASE.slice(0, 2), ['feet', 'boots', 'regular'], ['belt', 'belt', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['vest', 'p']], palettes: [['wine', 'cream', 'goldbrown'], ['mutedblue', 'linen', 'wine'], ['moss', 'cream', 'rust']], prop: null }),
   hireling:   C({ n: 'Hireling (real equipment)', pieces: [], overlays: [], palettes: [['charcoal', 'linen', 'brown']], prop: null, realEquip: true }) };
 const H = o => Object.assign({ kind: 'hostile' }, o);
 // variants: 2–4 garment / condition combinations; weapon: ONE cosmetic held shape per mob type (mobs have no weapon item and
@@ -2661,11 +2662,14 @@ W.HOSTILE = {
 W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', tailor: 'tailor', tinker: 'tinker', provisioner: 'merchant', fishmonger: 'fishmonger',
   innkeeper: 'innkeeper', workshop: 'fletcher', fletcher: 'fletcher', ranger: 'ranger', reagents: 'reagents', mage: 'mage', scholar: 'scholar', banker: 'banker', campbank: 'fence',
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
-  outlaw: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard' };
+  outlaw: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
+  // Mynoc's establishments (src/mynoc-people.js)
+  armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
-W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student' };
+W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
+  crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager' };
 // stable actor id → role, where the name says more than the generic profession (data, reviewable; never changes the NPC's rules)
-W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:ysolde-herb-gatherer': 'herbalist', 'npc:old-tomas': 'elder', 'npc:corin-carter': 'villager',
+W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:ysolde-herb-gatherer': 'herbalist', 'npc:old-tomas': 'elder', 'npc:corin-carter': 'villager', 'npc:old-wenna': 'elder', 'npc:mother-orla-caravan-cook': 'cook', 'npc:foreman-hadley': 'assayer',
   'npc:tollin-mine-stores': 'miner', 'npc:sister-maud-healer': 'priest', 'npc:sister-ewe-healer': 'priest', 'npc:sister-moira-healer': 'priest', 'npc:brother-lune-healer': 'priest', 'npc:wren': 'hireling' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
 W.MOB_ROLE = { bandit: 'bandit_road', smuggler: 'smuggler', captain: 'drowned_captain' };
@@ -2685,7 +2689,13 @@ W.ACTOR_BODY = { 'npc:odile-banker': F, 'npc:harl-smith': M, 'npc:master-vey-tra
   'npc:dorn-stablehand': M, 'npc:sela-college-bank': F, 'npc:magister-orrin': M, 'npc:nettle-reagent-seller': F, 'npc:pell-innkeeper': M, 'npc:astronomer-iska': F,
   'npc:sister-moira-healer': F, 'npc:captain-hollis-vespar-boat': M, 'npc:captain-bram-vespar-packet': M, 'npc:nell-fisherwoman': F, 'npc:garrick-dockhand': M,
   'npc:lise-weaver': F, 'npc:old-tomas': M, 'npc:corin-carter': M, 'npc:durn-miner': M, 'npc:kessa-miner': F, 'npc:fennick-woodcutter': M, 'npc:mabry-cook': F,
-  'npc:ysolde-herb-gatherer': F, 'npc:tibbet-student': M, 'npc:mira-student': F, 'npc:tobin-travelling-merchant': M, 'npc:wren': F };
+  'npc:ysolde-herb-gatherer': F, 'npc:tibbet-student': M, 'npc:mira-student': F, 'npc:tobin-travelling-merchant': M, 'npc:wren': F,
+  // Mynoc (src/mynoc-people.js)
+  'npc:jory-forge-apprentice': M, 'npc:ansel-armourer': M, 'npc:odo-harrow-town-clerk': M, 'npc:pim-courier': M, 'npc:wat-stablehand': M, 'npc:lark-fiddler': F,
+  'npc:hesk-butcher': M, 'npc:dalla-outfitter': F, 'npc:brother-tam-orderly': M, 'npc:counsellor-imre-vane': M, 'npc:veteran-gorm-ashby': M, 'npc:rook-recruit': M,
+  'npc:elsie-recruit': F, 'npc:sabine-coll-weighmaster': F, 'npc:marrok-dunn-shift-boss': M, 'npc:tess-copperpot-tinker': F, 'npc:oswin-marl-master-builder': M,
+  'npc:fen-surveyor': F, 'npc:rurik-tanner': M, 'npc:bess-kettleby-publican': F, 'npc:garth-ore-carter': M, 'npc:brannoc-miner': M, 'npc:ilsa-miner': F, 'npc:cobb-miner': M,
+  'npc:wynn-miner': F, 'npc:foreman-hadley': M, 'npc:mother-orla-caravan-cook': F, 'npc:dace-caravan-hand': M, 'npc:old-wenna': F };
 
 /* ---------------- identity (body, skin, hair, beard): stable per actor, independent of role, wealth or hostility ---------------- */
 W.SKINS = ['fair', 'tan', 'olive', 'brown', 'deep'];
@@ -2731,6 +2741,7 @@ W.regionOf = regionOf;
 /* ---------------- the activity → outfit state (reads the existing town-life state; changes nothing in the simulation) ---------------- */
 // states: work (at the job: apron, work prop), off (home, hall, market: no prop, no work apron), travel (on the road: cloak),
 //         sleep (indoors; no sleeping-clothes art, so it is 'off' + no prop), duty (guards: always armed — no off-duty schedule exists)
+W.WORK_ACTS = {};   // more acts that read as work (filled by the town routines, e.g. src/mynoc-people.js)
 W.outfitState = (a, ctx) => {
   const L = a.life, c = ctx || {};
   if (a.kind === 'mon') return 'duty';
@@ -2739,8 +2750,8 @@ W.outfitState = (a, ctx) => {
   const d = L.doing, g = L.goal && L.goal.act;
   if (L.prof === 'trader') return d === 'walk' ? 'travel' : d === 'sleep' ? 'sleep' : 'work';
   if (d === 'sleep') return 'sleep';
-  if (d === 'work' || d === 'gather' || d === 'study') return 'work';
-  if (d === 'walk' && (g === 'work' || g === 'gather' || g === 'study')) return 'work';
+  if (d === 'work' || d === 'gather' || d === 'study' || W.WORK_ACTS[d]) return 'work';
+  if (d === 'walk' && (g === 'work' || g === 'gather' || g === 'study' || W.WORK_ACTS[g])) return 'work';
   if (d === 'idle' && !L.goal) return 'work';            // freshly placed shopkeepers stand at their counters
   return 'off';
 };
@@ -3397,7 +3408,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned'];   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged'];   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -5081,13 +5092,15 @@ function annMynoc(H) {
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
     const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, b.mat, b.role, { open: b.open });
-    Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' }); ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
+    Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
+    if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
+    ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
     if (b.open) continue; const dx = b.x + (b.w >> 1), st = b.door === 'S' ? 1 : -1, dy = b.door === 'S' ? b.y + b.d : b.y - 1;
     for (let k = 0; k < 3; k++) { const yy = dy + k * st, t = Gt(dx, yy); if (t !== T.G && k) break; if (t === T.G) S(dx, yy, T.DI); }
   }
   // 4. the forge and anvil stations (the player's smithing), the shrine on its old tile, lantern posts at the junctions
-  const fg = [562, 295], an = M.anchors.outdoor_anvil; S(fg[0], fg[1], T.FG); S(Math.floor(an[0]), Math.floor(an[1]), T.AN);
-  STATIONS.push({ k: 'forge', x: fg[0] + AO, y: fg[1], town: 'mynoc' }, { k: 'anvil', x: Math.floor(an[0]) + AO, y: Math.floor(an[1]), town: 'mynoc' });
+  const fg = [562, 295], an = [563, 296]; S(fg[0], fg[1], T.FG); S(an[0], an[1], T.AN);   // the anvil within 2 m of the forge (anvilHasForge)
+  STATIONS.push({ k: 'forge', x: fg[0] + AO, y: fg[1], town: 'mynoc' }, { k: 'anvil', x: an[0] + AO, y: an[1], town: 'mynoc' });
   H.shrine('mynoc', 'Mynoc shrine', M.shrine[0], M.shrine[1]);
   for (const [x, y] of [[533, 314], [558, 314], [534, 301], [556, 301], [541, 330], [574, 298], [588, 301], [549, 289], [533, 289], [509, 306], [585, 313]]) if (Gt(x, y) === T.G || Gt(x, y) === T.DI) { S(x, y, T.LP); LIGHTS.push({ x: x + AO + .5, y: y + .5, r: 3.5 }); }
   // 5. anchors (moved with the town by annStretch; ANN.anchors[k] = {x, y} in world coordinates afterwards)
@@ -5097,7 +5110,7 @@ function annMynoc(H) {
   P2('monument', A.monument[0], A.monument[1], { col: .7 }); P2('well', A.well[0], A.well[1], { col: .55 });
   P2('bench', A.benches[0], A.benches[1], { col: .3 }); P2('bench', A.benches2[0], A.benches2[1], { col: .3 }); P2('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 });
   // the forge yard: chimney over the hearth, outdoor anvil, slack tub, bar rack, cart pull-off with an ore cart
-  P2('chimney', fg[0] + .5, fg[1] - .7, { d: fg[0] + fg[1] + .2 }); P2('bellows', fg[0] - .5, fg[1] + .3); P2('slack_tub', A.slack_tub[0], A.slack_tub[1], { col: .3 });
+  P2('chimney', fg[0] + .5, fg[1] - .7, { d: fg[0] + fg[1] + .2 }); P2('bellows', fg[0] - .5, fg[1] + .3); P2('slack_tub', A.slack_tub[0], A.slack_tub[1], { col: .3 }); P2('anvil', A.outdoor_anvil[0], A.outdoor_anvil[1], { col: .3 });
   P2('rack', 568.5, 296.2); P2('ore_cart', A.cart_pulloff_forge[0], A.cart_pulloff_forge[1], { col: .45 });
   // the weigh house: the covered cart scale in the road's pull-off, bins, the chalk tally
   P2('cart_scale', A.weigh_scale[0], A.weigh_scale[1], { d: A.weigh_scale[0] + A.weigh_scale[1] + .6 }); P2('ore_bin', A.ore_bins[0], A.ore_bins[1], { col: .4 }); P2('ore_bin', 579.2, 293.4); P2('tally', 583.6, 293.2);
@@ -5129,34 +5142,51 @@ function annMynoc(H) {
   // 9. zones, protection, people and names
   const [z0, z1, z2, z3] = M.mineZone, [w0, w1, w2, w3] = M.zone, [p0, p1, p2, p3] = M.prot;
   H.town('mine', null, z0, z1, z2, z3); H.town('mynoc', 'Mynoc', w0, w1, w2, w3, 546, 308); H.prot(p0, p1, p2, p3);
-  npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 563.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
+  npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 564.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
   npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
 /* customer side and work side of each interior (placeholder art keyed by id) */
+/* Interiors: every public building has a WORK side (back wall, behind the counter or round the hearth) and a CUSTOMER side
+   (between the counter and the door: a rug, a bench or a stool, goods on show). The door is at x + (w >> 1) on the south wall,
+   so the column in front of it stays clear. Placeholder props; the art kit replaces them by id. */
 function annMynocFurnish(b, lm) {
-  const { x, y, w, d } = b, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), mid = w / 2;
+  const { x, y, w, d } = b, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), mid = w / 2, dc = (w >> 1) + .5, rug = (fy, len) => F('rug', dc, fy, { extra: { len: len || 1.6 } });
   switch (b.kind === 'home' ? 'home' : b.id) {
-    case 'bank': F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); F('strongbox', w - 1.2, .7); F('shelf', 1.2, .55); F('scales', 2.4, 1.2); break;
-    case 'forge': F('rack', 1.2, .8); F('anvil', 4.6, 2.2); F('quench', 6.6, 2.6); F('coal', 8.6, 1.0); break;
-    case 'inn': F('hearth', mid, .45, { extra: { big: 1 } }); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('casks', 1.0, .7);
-      for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } break;
-    case 'music': F('stage', mid, 1.2, { extra: { len: 4 } }); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 5.5, 8.5]) F('bench', tx, ty); F('cases', w - 1.2, .8); break;
-    case 'charter': F('desk', 2.5, 2.2); F('desk', 6.5, 2.2); F('shelf', 1.2, .55); F('shelf', w - 2.2, .55); F('bench', 4.5, 4.6); break;
-    case 'petition': F('desk', 2.2, 1.6); F('desk', 5.4, 1.6); F('bench', 4.0, 3.2); break;
-    case 'guild': F('board', mid, .5); F('table', 3.5, 2.8, { extra: { long: 1 } }); F('table', 8.5, 2.8, { extra: { long: 1 } }); F('bench', 3.5, 3.6); F('bench', 8.5, 3.6); F('lamps', 1.2, .9); F('map', w - 2, .5); break;
-    case 'weigh': F('counter', 1.0, 1.5, { extra: { len: 3 } }); F('ore_bin', 5.5, 1.5); F('sacks', 6.8, 1.0); break;
-    case 'stable': for (let k = 1; k < w; k += 3) F('stall', k + .5, 1.6); break;
-    case 'tannery': F('vat', 1.6, 1.5); F('vat', 3.4, 1.5); F('hides', 6.0, 1.0); break;
-    case 'architect': F('drafting', 2.6, 2.4); F('truss', 5.6, 1.4); F('shelf', 1.2, .55); break;
-    case 'tinker': F('workbench', 1.8, 1.0); F('gears', 4.2, .9); F('counter', 1.0, 2.6, { extra: { len: 3 } }); break;
-    case 'armourer': F('armour_stand', 1.4, 1.2); F('armour_stand', 4.6, 1.0); F('counter', 1.0, 2.6, { extra: { len: 3 } }); break;
-    case 'ward': for (const tx of [1.5, 3.5, 5.5]) F('bed', tx, 1.0); F('shelf', w - 1.2, .55); break;
-    case 'butcher': F('block', 2.2, 1.6); F('hooks', 3.8, .55); F('counter', 1.0, 2.8, { extra: { len: 3 } }); break;
-    case 'supply': F('counter', 1.0, 2.5, { extra: { len: w - 3 } }); F('shelf', 1.2, .55); F('shelf', 3.4, .55); F('rope', 5.6, .9); F('picks', 6.8, .8); F('lamps', 2.5, 1.3); break;
-    case 'milepost': F('counter', 1.0, 2.4, { extra: { len: 4 } }); F('shelf', 1.2, .55); F('packs', 4.8, .9); F('sacks', 6.6, 1.2); break;
-    case 'oath': F('rack', 1.4, 1.0); F('rack', 3.2, 1.0); F('table', 6.5, 2.0); F('bench', 6.5, 2.7); break;
-    case 'home': { const beds = Math.min(b.home || 2, Math.floor(w / 2)); for (let k = 0; k < beds; k++) F('bed', 1.2 + k * 2, .9); F('table', w - 1.8, d - 1.4); F('hearth', w - 1, .45); break; }
+    case 'bank':   // work: strongbox, ledger shelf, scales behind the counter. customer: rug and a waiting bench
+      F('shelf', 1.2, .55); F('strongbox', w - 1.2, .7); F('strongbox', w - 2.2, .7); F('desk', 3.4, .9); F('scales', 2.4, 1.3);
+      F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); rug(2.9, 2.2); F('bench', 1.6, 3.2); F('bench', w - 1.6, 3.2); break;
+    case 'forge':  // open front. work: rack, coal, quench, grindstone round the forge. customer: a finished-goods rack at the front
+      F('rack', 1.2, .8); F('coal', 8.6, 1.0); F('quench', 6.6, 2.6); F('grindstone', 4.4, 1.2); F('bellows', 1.6, 1.6); F('rack', 8.2, 3.0); F('crates', 9.0, 3.2); break;
+    case 'inn':    // work: bar, casks, hearth with the cook's table. customer: five tables and benches, the miners' long table
+      F('hearth', mid, .45, { extra: { big: 1 } }); F('casks', 1.0, .7); F('casks', 2.2, .7); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('stool', 1.6, 2.3); F('stool', 2.8, 2.3);
+      for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } F('table', mid, 1.5, { extra: { long: 1 } }); break;
+    case 'music':  // work: stage, instrument cases. customer: two rows of benches
+      F('stage', mid, 1.2, { extra: { len: 4 } }); F('cases', w - 1.2, .8); F('cases', 1.2, .8); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 4.5, 8.5, 10.0]) F('bench', tx, ty); break;
+    case 'charter': // work: clerks' desks, record shelves, the charter on the wall. customer: petition bench and rug
+      F('shelf', 1.2, .55); F('shelf', 2.4, .55); F('shelf', w - 2.2, .55); F('map', mid, .5); F('desk', 2.5, 2.2); F('desk', 7.5, 2.2); rug(3.6, 2.4); F('bench', 2.5, 4.6); F('bench', 7.5, 4.6); break;
+    case 'petition': // work: two advisers' desks and a shelf of notices. customer: a waiting bench
+      F('shelf', 1.2, .55); F('map', w - 1.6, .5); F('desk', 2.2, 1.6); F('desk', 5.6, 1.6); rug(2.6); F('bench', 2.0, 3.2); break;
+    case 'guild':  // work: shift board, seam maps, lamps. customer: the long tables where shifts are given out
+      F('board', mid, .5); F('map', w - 2, .5); F('lamps', 1.2, .9); F('desk', 2.2, 1.5); F('table', 3.5, 2.8, { extra: { long: 1 } }); F('table', 8.5, 2.8, { extra: { long: 1 } }); F('bench', 3.5, 3.6); F('bench', 8.5, 3.6); F('picks', w - 1.2, 1.4); break;
+    case 'weigh':  // open front. work: tally board, bins, sacks behind the weighmaster's counter. customer: the cart scale is outside
+      F('tally', 1.2, .5); F('ore_bin', 5.2, 1.0); F('ore_bin', 6.6, 1.0); F('sacks', 3.4, .9); F('counter', 1.0, 2.0, { extra: { len: 3 } }); F('scales', 2.0, 1.4); break;
+    case 'stable': for (let k = 1; k < w; k += 3) F('stall', k + .5, 1.6); F('hay', w - 1.0, .7); F('trough', 1.5, 3.2); break;
+    case 'tannery': F('vat', 1.6, 1.5); F('vat', 3.4, 1.5); F('hide_frame', 5.0, .9); F('hides', 6.4, 1.0); F('counter', 4.6, 2.8, { extra: { len: 2.6 } }); break;
+    case 'architect': // work: drafting table, model truss, plan shelf. customer: a desk with plans laid out, two stools
+      F('shelf', 1.2, .55); F('drafting', 2.6, 1.6); F('truss', 6.2, 1.2); F('desk', 3.4, 3.6); F('stool', 2.6, 4.3); F('stool', 4.2, 4.3); rug(4.6); break;
+    case 'tinker': // work: bench, gears, a half-mended wheel. customer: counter and stool
+      F('workbench', 1.8, .9); F('gears', 4.2, .8); F('cartwheel', 4.8, 1.6); F('counter', 1.0, 2.3, { extra: { len: 3 } }); F('stool', 2.0, 3.2); break;
+    case 'armourer': // work: anvil and stands behind the counter. customer: a stand on show by the door, rug
+      F('armour_stand', 1.4, .9); F('armour_stand', 4.6, .9); F('anvil', 3.0, 1.2); F('counter', 1.0, 2.2, { extra: { len: 3 } }); F('armour_stand', 4.8, 3.0); rug(3.2); break;
+    case 'ward':   // work: beds and the herb table. customer: a bench for the waiting sick
+      for (const tx of [1.5, 3.5, 5.5]) F('bed', tx, .9); F('shelf', w - 1.2, .55); F('herbs', 1.6, 2.4); F('bench', 5.4, 3.0); rug(3.0); break;
+    case 'butcher': F('hooks', 3.8, .55); F('block', 2.2, 1.4); F('casks', 5.0, .8); F('counter', 1.0, 2.4, { extra: { len: 3 } }); rug(3.2); break;
+    case 'supply': F('shelf', 1.2, .55); F('shelf', 3.4, .55); F('rope', 5.6, .9); F('picks', 6.8, .8); F('lamps', 2.5, 1.3); F('counter', 1.0, 2.3, { extra: { len: w - 3 } }); F('crates', w - 1.0, 3.0); rug(3.2); break;
+    case 'milepost': F('shelf', 1.2, .55); F('packs', 4.8, .9); F('sacks', 6.6, 1.2); F('counter', 1.0, 2.3, { extra: { len: 4 } }); F('crates', w - 1.0, 3.0); rug(3.2); break;
+    case 'oath':   // north door onto its yard. work: weapon racks and the dummy. customer: the veterans' table
+      F('rack', 1.4, .9); F('rack', 3.2, .9); F('dummy', 2.4, 2.4); F('table', 7.5, 1.6); F('bench', 7.5, 2.3); F('chest', w - 1.0, 3.0); break;
+    case 'home': { const beds = Math.min(b.home || 2, Math.floor(w / 2)); for (let k = 0; k < beds; k++) F('bed', 1.2 + k * 2, .9); F('hearth', w - 1, .45); F('table', w - 1.8, d - 1.4); F('stool', w - 2.6, d - 1.0); F('chest', .9, d - 1.0); break; }
   }
 }
 
@@ -5225,6 +5255,18 @@ const MYNOC_LMD = {
     g.fillStyle = '#d6c8a6'; for (let k = 0; k < 7; k += 2) g.fillRect(X - 26 + k * 7.5, Y - 44, 7, 10); },
   truss(g, p) { const [X, Y] = mynXY(p); g.strokeStyle = MYC.timberL; g.lineWidth = 3; g.beginPath(); g.moveTo(X - 18, Y - 6); g.lineTo(X, Y - 26); g.lineTo(X + 18, Y - 6); g.closePath(); g.moveTo(X, Y - 26); g.lineTo(X, Y - 6); g.stroke(); },
   stonework(g, p) { mynBox(g, p.x - .35, p.y - .35, .7, .7, 12, MYC.stoneL, MYC.stone, MYC.stoneD); mynBox(g, p.x - .2, p.y - .2, .4, .4, 10, '#bfb8a8', '#a39c8c', '#857e70', 12 / HPX); },
+  scales(g, p) { const [X, Y] = mynXY(p); g.fillStyle = MYC.timberD; g.fillRect(X - 1, Y - 30, 3, 14); g.fillStyle = MYC.copper; g.fillRect(X - 12, Y - 31, 25, 2);
+    for (const ox of [-11, 11]) { g.beginPath(); g.ellipse(X + ox, Y - 22, 5, 2, 0, 0, 7); g.fill(); } },
+  rug(g, p) { const n = p.len || 1.6, c = (ox, oy) => [SX(p.x + ox, p.y + oy), SY(p.x + ox, p.y + oy)];
+    annPoly(g, '#6b3a2e', [c(-n / 2, -.45), c(n / 2, -.45), c(n / 2, .45), c(-n / 2, .45)]); annPoly(g, '#8e5a3a', [c(-n / 2 + .12, -.3), c(n / 2 - .12, -.3), c(n / 2 - .12, .3), c(-n / 2 + .12, .3)]); },
+  stool(g, p) { mynBox(g, p.x - .18, p.y - .18, .36, .36, 8, MYC.timberL, MYC.timber, MYC.timberD); },
+  chest(g, p) { mynBox(g, p.x - .4, p.y - .25, .8, .5, 13, '#6a4c32', MYC.timber, MYC.timberD); const [X, Y] = mynXY(p); g.fillStyle = MYC.iron; g.fillRect(X - 2, Y - 13, 4, 4); },
+  grindstone(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y, 12, 4); g.fillStyle = MYC.timber; g.fillRect(X - 10, Y - 12, 3, 12); g.fillRect(X + 7, Y - 12, 3, 12);
+    g.fillStyle = MYC.stoneL; g.beginPath(); g.ellipse(X, Y - 16, 4, 10, 0, 0, 7); g.fill(); g.fillStyle = MYC.stoneD; g.fillRect(X - 1, Y - 17, 2, 2); },
+  dummy(g, p) { const [X, Y] = mynXY(p); annShadow(g, X, Y, 10, 4); g.fillStyle = MYC.timberD; g.fillRect(X - 1, Y - 44, 3, 44); g.fillRect(X - 13, Y - 34, 27, 3);
+    g.fillStyle = MYC.hay; g.fillRect(X - 7, Y - 40, 15, 22); g.beginPath(); g.arc(X + .5, Y - 46, 6, 0, 7); g.fill(); },
+  herbs(g, p) { mynBox(g, p.x - .6, p.y - .3, 1.2, .6, 13, '#7a5a3a', MYC.timber, MYC.timberD); const [X, Y] = mynXY(p);
+    for (let k = 0; k < 5; k++) { g.fillStyle = ['#6f8f4a', '#9aa86a', '#5d7a3c'][k % 3]; g.fillRect(X - 14 + k * 6, Y - 20, 4, 6); } },
   strongbox(g, p) { mynBox(g, p.x - .35, p.y - .25, .7, .5, 16, MYC.ironL, MYC.iron, '#3e4146'); },
   counter(g, p) { const n = p.len || 3; mynBox(g, p.x, p.y - .2, n, .4, 18, '#8a6a46', MYC.timber, MYC.timberD); },
   shelf(g, p) { const [X, Y] = mynXY(p); g.fillStyle = MYC.timberD; g.fillRect(X - 14, Y - 50, 28, 46); g.fillStyle = MYC.timberL; for (const oy of [-40, -26, -12]) g.fillRect(X - 14, Y + oy, 28, 2);
@@ -6710,6 +6752,7 @@ const LIFE_LINES = {
 const LIFE_COL = { student: '#4a3a6a', fisher: '#3a5a7a', dockhand: '#5a4a3a', townsfolk: '#6a5a4a', miner: '#4a4a52', woodcutter: '#3a5a32', trader: '#7a5a1a', weaver: '#6a3a5a' };
 const LIFE_ITEM = { miner: 'ore', woodcutter: 'pine', fisher: 'fish' };
 const LIFE_CARRY = 8;
+const lifeMiner = L => LIFE_ITEM[L.prof] === 'ore';   // Mynoc's two crews (src/mynoc-people.js) are miners too
 
 /* ---------- town geometry: homes, halls, markets, fields, buyers ---------- */
 const lifeZone = (x, y) => zoneAt(Math.floor(x), Math.floor(y));
@@ -6720,7 +6763,8 @@ function lifeOutside(b) {   // a point just outside a building's door
 function lifeTownGeo(id) {
   if (LIFE.towns[id]) return LIFE.towns[id];
   const blds = KBUILD.filter(b => lifeZone(b.cx, b.cy) === id), sh = SHRINES.find(s => s.id === id), t = ANN.towns.find(t => t.id === id);
-  const center = sh ? { x: sh.x + .5, y: sh.y + 2 } : { x: t.x, y: t.y };
+  const z = !sh && !t && ANN.zones.find(z => z.id === id);
+  const center = sh ? { x: sh.x + .5, y: sh.y + 2 } : t ? { x: t.x, y: t.y } : z ? { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 } : { x: P.x, y: P.y };   // unknown id: never throw
   const homes = blds.filter(b => b.role === 'house' || b.role === 'cottage');
   const hallB = blds.find(b => /_hall$|_inn$/.test(b.role));
   const G = { id, blds, homes, center, hall: hallB ? { x: hallB.cx, y: hallB.cy, b: hallB, r: Math.max(1.2, Math.min(hallB.w, hallB.h) / 2 - .9) } : { x: center.x, y: center.y + 3, r: 3 },
@@ -6742,23 +6786,25 @@ function lifeSpot(e, c, r, salt) {   // salt: a different spot each call (a stro
 function lifeField(e) {
   const L = e.life, G = lifeTownGeo(L.town);
   if (L.prof === 'fisher') { const cap = ents.find(o => o.kind === 'npc' && o.role === 'boat' && o.town === 'vespar'); const base = cap ? { x: cap.x - 4, y: cap.y } : G.center; return lifeSpot(e, base, 2.5); }
-  const want = L.prof === 'miner' ? T.RK : T.TR, from = L.prof === 'miner' ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
+  const want = lifeMiner(L) ? T.RK : T.TR, from = lifeMiner(L) ? (L.mineFrom || (L.mineFrom = lifeMineMouth(G))) : G.center;
   const key = L.town + ':' + L.prof, tiles = LIFE.fields[key] || (LIFE.fields[key] = (() => {   // every candidate node once: rock faces in the mine, trees beyond the houses
     const out = []; for (let y = Math.floor(from.y) - 70; y <= from.y + 70; y++) for (let x = Math.floor(from.x) - 70; x <= from.x + 70; x++) {
-      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (L.prof === 'miner' && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
+      if (tAt(x, y) !== want) continue; if (L.prof === 'woodcutter' && Math.hypot(x - from.x, y - from.y) < 18) continue; if (lifeMiner(L) && lifeZone(x, y) !== 'mine') continue;   // woodcutters leave the trees in the heart of town alone (Skara Bryn stands in its woods)
       for (const [ox, oy] of [[0, 1.6], [1.6, 0], [-.6, .5], [.5, -.6], [0, -.6], [-.6, 0]]) { const sx = x + .5 + ox, sy = y + .5 + oy; if (canStand({ kind: 'npc' }, sx, sy)) { out.push({ x: sx, y: sy, nx: x, ny: y, d: Math.hypot(sx - from.x, sy - from.y) }); break; } } }
-    return out.sort((a, b) => L.prof === 'miner' ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
+    return out.sort((a, b) => lifeMiner(L) ? b.d - a.d : a.d - b.d); })());   // miners work the deep faces first, leaving the ones by the entrance to visitors; woodcutters the nearest trees
   const taken = new Set(LIFE.npcs.filter(o => o !== e && o.life.goal && o.life.goal.nx !== undefined).map(o => o.life.goal.ny * W + o.life.goal.nx));
   let best = null; for (const t of tiles) { if (taken.has(t.ny * W + t.nx)) continue; if (nodeStock(t.nx, t.ny).n <= 0) continue; best = { x: t.x, y: t.y, nx: t.nx, ny: t.ny }; break; }
   return best || lifeSpot(e, G.center, 4);
 }
 function lifeMineMouth(G) { const m = ANN.anchors && ANN.anchors.mine_mouth; if (m) return { x: m.x, y: m.y + 1.5 }; const t = ents.find(o => o.kind === 'npc' && o.role === 'miner' && o.town === 'mynoc'); return t ? { x: t.x + 14, y: t.y - 10 } : G.center; }
 function lifeBuyer(e) {
-  const L = e.life, roles = LIFE_BUYERS[LIFE_ITEM[L.prof]] || ['miner'], b = ents.find(o => o.kind === 'npc' && roles.includes(o.role) && o.town === L.town);
+  const L = e.life, alt = mypBuyer(e); if (alt) return alt;   // Mynoc's miners leave their haul at the mining camp (src/mynoc-people.js)
+  const roles = LIFE_BUYERS[LIFE_ITEM[L.prof]] || ['miner'], b = roles.map(r => ents.find(o => o.kind === 'npc' && o.role === r && o.town === L.town && !o.gone)).find(Boolean);   // in the order listed
   if (!b) return lifeSpot(e, lifeTownGeo(L.town).center, 3); const p = lifeSpot(e, b.life ? b.life.work : b, 1.6); p.near = b; return p;   // trading happens across the counter: within reach of the buyer counts
 }
 function lifePlace(e, place) {
   const L = e.life, G = lifeTownGeo(L.town);
+  if (place && place[0] === '@') return mypPlace(e, place);   // a named building or spot (src/mynoc-people.js)
   switch (place) {
     case 'home': return L.home;
     case 'work': return L.work;
@@ -6789,9 +6835,10 @@ function lifePopulate(npc) {
     let work = null; if (prof === 'dockhand') { const wh = G.blds.filter(b => b.role === 'warehouse'); work = wh.length ? lifeOutside(wh[0]) : G.center; }
     lifeAdopt(e, prof, town, home, work || { x: G.center.x, y: G.center.y });
   }
+  mypPopulate(npc);   // the people of the rebuilt Mynoc: keepers for its establishments, two mine crews, the ore carter, two more wardens
   // guards of the four Anniabreen towns patrol; the first of each town keeps watch at its post by night
   for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town && ANN.towns.some(t => t.id === e.town)) {
-    const G = lifeTownGeo(e.town); e.life = { prof: 'guard', town: e.town, post: { x: e.x, y: e.y }, watch: !G.guards.length, wp: G.guards.length * 2, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
+    const G = lifeTownGeo(e.town); e.life = { prof: 'guard', town: e.town, post: e.watchPost || { x: e.x, y: e.y }, watch: !G.guards.length || !!e.watchPost, wp: G.guards.length * 2, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
     e.home = { x: e.x, y: e.y }; G.guards.push(e); LIFE.npcs.push(e); }
   // the travelling merchant: Mynoc yard ↔ Vespar market by the cart road
   if (!SHOPS.trader) SHOPS.trader = ['bandage', 'cookedmeat', 'lanternoil', 'arrow', 'bolt', 'cloth', 'vial', 'pine', 'ironbar', 'hatchet', 'pickaxe', 'rod'].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
@@ -6856,6 +6903,7 @@ function lifeDo(e, dt) {
   const L = e.life, g = L.goal; if (!g) return; const gd = Math.hypot(g.x - e.x, g.y - e.y), there = gd < 1.2 || (gd < 2.6 && e.nav && e.nav.state === 'done') || (g.near && !g.near.gone && dist(e, g.near) < 3.2);   // a journey that ends a step short (behind a counter) still counts as arrived
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
   L.doing = g.act;
+  if (mypDo(e, g, dt)) return;   // Mynoc's routines: the forge, the ore run, deliveries, drill, music (src/mynoc-people.js)
   if (g.act === 'sleep') { if (P && dist(e, P) < 14 && GT > (L.zAt || 0)) { L.zAt = GT + 7; say(e, 'Zzz…'); } return; }
   if (g.act === 'wander' && GT > (L.wAt || 0)) { L.wAt = GT + 12 + (e.id % 9) * 2; const G = lifeTownGeo(L.town), p = lifeSpot(e, G.market, G.market.r, L.wn = (L.wn || 0) + 1); g.x = p.x; g.y = p.y; lifeGo(e, g); return; }
   if (g.act === 'gather') return lifeGather(e, dt);
@@ -6872,12 +6920,13 @@ function lifeGather(e, dt) {
   if (g.nx === undefined) { const f = lifeField(e); Object.assign(g, f); return lifeGo(e, g); }
   const st = nodeStock(g.nx, g.ny); if (st.n <= 0) { const f = lifeField(e); Object.assign(g, f); g.nx = f.nx; g.ny = f.ny; return lifeGo(e, g); }
   st.n--; if (st.n <= 0) st.t = GT + 300; L.carry++; LIFE.events.strokes++;
-  faceToward(e, g.nx + .5, g.ny + .5); sndAt(L.prof === 'miner' ? 'gather.mine' : 'gather.chop', e, { gain: .4, key: 'npcgather' + e.id });
-  simEmit('ResourceGathered', { actor: aidOf(e), skill: L.prof === 'miner' ? 'mining' : 'lumberjacking', item: LIFE_ITEM[L.prof], qty: 1, node: g.ny * W + g.nx, x: g.nx, y: g.ny });
+  faceToward(e, g.nx + .5, g.ny + .5); sndAt(lifeMiner(L) ? 'gather.mine' : 'gather.chop', e, { gain: .4, key: 'npcgather' + e.id });
+  simEmit('ResourceGathered', { actor: aidOf(e), skill: lifeMiner(L) ? 'mining' : 'lumberjacking', item: LIFE_ITEM[L.prof], qty: 1, node: g.ny * W + g.nx, x: g.nx, y: g.ny });
 }
 function lifeSell(e) {
   const L = e.life, item = LIFE_ITEM[L.prof], q = L.carry, pay = q * (SF.PRICES[item] || 2);
-  L.carry = 0; L.gold += pay; LIFE.stock[L.town][item] = (LIFE.stock[L.town][item] || 0) + q; LIFE.events.trades++;
+  const key = mypStockKey(e, item) || item;   // Mynoc: the haul waits at the mining camp for the carter
+  L.carry = 0; L.gold += pay; LIFE.stock[L.town][key] = (LIFE.stock[L.town][key] || 0) + q; LIFE.events.trades++;
   L.mem.note(GT, 'sold ' + q + ' ' + item, null, null, 0); simEmit('ItemTransferred', { actor: aidOf(e), item, qty: q, detail: { to: L.town + ' stores', gold: pay } });
 }
 function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || o.kind !== 'npc' || o.gone) return; const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .55) moveBy(e, dx / l * .02, dy / l * .02); }); }
@@ -6921,6 +6970,7 @@ function lifeScanItems(scan) { const t = LIFE.trader; if (t && t.life && t.life.
 function lifeTalk(n) {
   const L = n.life; if (!L || P.ghost) return false;
   if (n.downed) { log(n.name.split(',')[0] + ' lies wounded and cannot talk.', '#b6a68a'); return true; }
+  if (mypTalk(n)) return true;   // Mynoc's clerk, counsellor, builder and shift boss (src/mynoc-people.js)
   if (L.prof === 'trader') { if (L.phase === 'selling') return false; say(n, 'On the road to ' + (L.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return true; }
   if (L.prof === 'guard') return false;
   if (L.doing === 'sleep' && L.goal && L.goal.act === 'sleep') { say(n, 'Zzz…'); log(n.name.split(',')[0] + ' is asleep.', '#b6a68a'); return true; }
@@ -6945,7 +6995,7 @@ function lifeDev() {
   const by = {}; for (const e of LIFE.npcs) if (!e.gone) { const k = e.life.doing || 'idle'; by[k] = (by[k] || 0) + 1; }
   const t = LIFE.trader && LIFE.trader.life;
   return `town life: ${LIFE.npcs.length} with routines · ${Object.entries(by).map(([k, v]) => k + ' ' + v).join(', ')}<br>
-  trader: ${t ? t.phase + (t.phase === 'travel' ? ' → ' + t.dest : ' at ' + t.town) + ', trips ' + t.legs : '—'} · stores: ${Object.entries(LIFE.stock).map(([k, s]) => k + ' ' + Object.entries(s).map(([i, q]) => q + ' ' + i).join('/')).join(', ')} · frights ${LIFE.events.frights} · strokes ${LIFE.events.strokes} · sales ${LIFE.events.trades}`;
+  trader: ${t ? t.phase + (t.phase === 'travel' ? ' → ' + t.dest : ' at ' + t.town) + ', trips ' + t.legs : '—'} · stores: ${Object.entries(LIFE.stock).map(([k, s]) => k + ' ' + Object.entries(s).map(([i, q]) => q + ' ' + i).join('/')).join(', ')} · frights ${LIFE.events.frights} · strokes ${LIFE.events.strokes} · sales ${LIFE.events.trades}<br>${mypDev()}`;
 }
 
 /* ---------- save: what townsfolk carry with them (needs, memory, haul, purse), the stores, and the trader's road ----------
@@ -6962,6 +7012,325 @@ function lifeLoad(saved) {
   if (saved.stock) for (const k in saved.stock) LIFE.stock[k] = Object.assign(LIFE.stock[k] || {}, saved.stock[k]);
   const t = LIFE.trader; if (t && saved.trader && LIFE.towns[saved.trader.town]) { const L = t.life, G = LIFE.towns[saved.trader.town], p = lifeSpot(t, G.market, 5); L.town = t.town = saved.trader.town; L.legs = saved.trader.legs || 0; L.gold = saved.trader.gold ?? L.gold; L.phase = 'selling'; L.until = 0; lifeTeleport(t, p); t.home = { x: p.x, y: p.y }; }
   if (t && saved.trader && Array.isArray(saved.trader.cargo)) t.life.cargo = saved.trader.cargo.filter(it => it && SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid));   // v0.43
+}
+/* ================= MYNOC PEOPLE (the mining town rebuild: residents, routines and services) =================
+   The people of Mynoc, the Minoc-style mining town: one resident or keeper for each of its eighteen establishments, two mine
+   crews, an ore carter, the caravan camp and a night watch on the ore road. This file only adds people and routines on top
+   of town life (src/townlife.js): the same schedules, needs, navigator, tiers, death and save.
+     · Positions bind to building roles (KBUILD role 'mynoc_weigh' …) and named anchors (ANN.anchors.well …) from the town
+       layout. A role or anchor the map does not have falls back to an existing building or the town centre, so the town
+       never breaks while its buildings are still being built.
+     · Existing Mynoc people keep their names: actor ids are made from names and the save keys townsfolk by id. New people
+       are additive, so an old save has no record for them and they start the day fresh. No save format change.
+     · Places in a schedule: '@b:<role>' inside a building, '@d:<role>' just outside its door, '@a:<anchor>' a named spot.
+     · ?mynocpeople=off leaves every new person out (for comparison and the performance check). */
+
+const MYP = { on: typeof location === 'undefined' || !/[?&#]mynocpeople=off\b/.test(location.search + location.hash),
+  people: [], events: { muster: 0, handovers: 0, loads: 0, weighed: 0, forged: 0, deliveries: 0, sets: 0, drills: 0, surveys: 0, repairs: 0, notices: 0 }, notices: [] };
+
+/* ---------- the roster: [name, npc role, profession (schedule), home place, work place] ----------
+   npc role: a shop or service role (its own shop, lessons or dialogue) or 'resident'. Home and work are schedule places. */
+const MYP_ROSTER = [
+  ['Jory, forge apprentice',      'resident',    'apprentice', '@b:mynoc_smith',    '@b:mynoc_smith'],
+  ['Ansel, armourer',             'armourer',    'shop',       '@b:mynoc_armourer', '@b:mynoc_armourer'],
+  ['Odo Harrow, town clerk',      'clerk',       'clerk',      '@b:mynoc_charter',  '@b:mynoc_charter'],
+  ['Pim, courier',                'resident',    'courier',    '@b:cottage',        '@b:mynoc_bank'],
+  ['Wat, stablehand',             'stable',      'stablehand', '@b:mynoc_stable',   '@a:stable_yard'],
+  ['Lark, fiddler',               'musician',    'musician',   '@b:mynoc_music',    '@b:mynoc_music'],
+  ['Hesk, butcher',               'butcher',     'butcher',    '@b:mynoc_butcher',  '@b:mynoc_butcher'],
+  ['Dalla, outfitter',            'outfitter',   'outfitter',  '@b:mynoc_milepost', '@b:mynoc_milepost'],
+  ['Brother Tam, orderly',        'resident',    'orderly',    '@b:mynoc_ward',     '@b:mynoc_ward'],
+  ['Counsellor Imre Vane',        'counsellor',  'shop',       '@b:mynoc_petition', '@b:mynoc_petition'],
+  ['Veteran Gorm Ashby',          'trainer',     'veteran',    '@b:mynoc_oath',     '@a:practice_yard'],
+  ['Rook, recruit',               'resident',    'recruit',    '@b:mynoc_oath',     '@a:practice_yard'],
+  ['Elsie, recruit',              'resident',    'recruit',    '@b:mynoc_oath',     '@a:practice_yard'],
+  ['Sabine Coll, weighmaster',    'weighmaster', 'shop',       '@b:mynoc_weigh',    '@b:mynoc_weigh'],
+  ['Marrok Dunn, shift boss',     'shiftboss',   'shiftboss',  '@b:mynoc_foreman',  '@b:mynoc_guild'],
+  ['Tess Copperpot, tinker',      'tinker',      'tinker',     '@b:mynoc_tinker',   '@b:mynoc_tinker'],
+  ['Oswin Marl, master builder',  'architect',   'shop',       '@b:mynoc_architect','@b:mynoc_architect'],
+  ['Fen, surveyor',               'resident',    'surveyor',   '@b:cottage',        '@b:mynoc_architect'],
+  ['Rurik, tanner',               'tanner',      'shop',       '@b:mynoc_tannery',  '@b:mynoc_tannery'],
+  ['Bess Kettleby, publican',     'innkeeper',   'innkeeper',  '@b:mynoc_inn',      '@b:mynoc_inn'],
+  ['Garth, ore carter',           'resident',    'carter',     '@b:cottage',        '@a:mining_camp'],
+  ['Brannoc, miner',              'resident',    'crewA',      '@b:mynoc_bunkhouse','field'],
+  ['Ilsa, miner',                 'resident',    'crewB',      '@b:mynoc_bunkhouse','field'],
+  ['Cobb, miner',                 'resident',    'crewB',      '@b:mynoc_bunkhouse','field'],
+  ['Wynn, miner',                 'resident',    'crewA',      '@b:mynoc_bunkhouse','field'],
+  ['Foreman Hadley',              'resident',    'foreman',    '@b:mynoc_foreman',  '@b:mynoc_guild'],
+  ['Mother Orla, caravan cook',   'resident',    'caravaner',  '@a:caravan_camp',   '@a:caravan_camp'],
+  ['Dace, caravan hand',          'resident',    'caravaner',  '@a:caravan_camp',   '@a:caravan_camp'],
+  ['Old Wenna',                   'resident',    'washer',     '@b:cottage',        '@a:monument']];
+/* existing Mynoc people: same names (same ids and saves), new places and, for some, a new day */
+const MYP_MOVE = {
+  'Brega, forgemistress':  { work: '@a:outdoor_anvil', home: '@b:mynoc_smith', prof: 'forgemistress' },
+  'Tollin, mine stores':   { home: '@b:mynoc_supply' },   // the layout moves the posts of Hobb, Tollin, Sister Ewe and the wardens (src/anniabreen.js genMynoc)
+  'Durn, miner':           { prof: 'crewA', home: '@b:mynoc_bunkhouse' },
+  'Kessa, miner':          { prof: 'crewB', home: '@b:mynoc_bunkhouse' },
+  'Mabry, cook':           { prof: 'cook', home: '@b:mynoc_inn', work: '@a:inn_kitchen_door' },
+  'Fennick, woodcutter':   { home: '@b:cottage' } };
+/* two more wardens: one keeps the night watch at the south gate, one patrols; the warden posted on the ore road watches it by night too
+   (the first Mynoc warden keeps the night watch at its own post, as in every town) */
+const MYP_GUARDS = [['@a:gate_south', true], ['@a:monument', false]];
+/* where an anchor falls back to while the layout has no such spot: [building role, 'door' | 'in', dx, dy] or a town spot */
+const MYP_ANCHOR_FALLBACK = {
+  monument: 'center', well: 'center', benches: 'center', noticeboard: ['mynoc_charter', 'door', 1.5, .5], caravan_camp: ['south', 0, 0], mining_camp: 'mine',
+  mine_mouth: 'mine', cart_pulloff_mine: 'mine', cart_pulloff_forge: ['mynoc_smith', 'door', 3, 1.5], outdoor_anvil: 'anvil', slack_tub: ['mynoc_smith', 'door', -2, 1],
+  practice_yard: ['mynoc_oath', 'door', 0, 3], stable_yard: ['mynoc_stable', 'door', 0, 2.5], stable_loading: ['mynoc_stable', 'door', 3, 2.5],
+  butcher_yard: ['mynoc_butcher', 'door', 0, 1.5], gate_south: ['south', 0, -3], post_mine_road: 'mine',
+  survey_1: ['mynoc_architect', 'door', 6, 3], survey_2: ['mynoc_architect', 'door', -6, 5], survey_3: ['mynoc_architect', 'door', 2, 9] };
+/* a building role the layout does not have yet: the nearest existing stand-in */
+const MYP_BLD_FALLBACK = { mynoc_armourer: 'mynoc_smith', mynoc_tinker: 'mynoc_smith', mynoc_weigh: 'mynoc_supply', mynoc_guild: 'mynoc_supply', mynoc_bunkhouse: 'cottage',
+  mynoc_foreman: 'cottage', mynoc_inn: 'hall', mynoc_ward: 'center', mynoc_charter: 'mynoc_bank', mynoc_petition: 'mynoc_bank' };
+
+/* ---------- schedules: [from, to, act, place] (src/world.js SIM.scheduleAt) ---------- */
+Object.assign(LIFE_SCHED, {
+  // two crews: A goes up at dawn, B at the 14:00 handover; both muster at the guild hall and sell their hauls to the weighmaster
+  crewA:      [[21, 5, 'sleep', 'home'], [5, 5.5, 'home', 'home'], [5.5, 6, 'muster', '@b:mynoc_guild'], [6, 13.25, 'gather', 'field'], [13.25, 14.25, 'handover', '@a:mine_mouth'],
+               [14.25, 15, 'trade', 'buyer'], [15, 19.5, 'social', '@b:mynoc_inn'], [19.5, 21, 'home', 'home']],
+  crewB:      [[23.25, 8, 'sleep', 'home'], [8, 11, 'wander', 'market'], [11, 12.5, 'eat', 'hall'], [12.5, 13, 'home', 'home'], [13, 13.5, 'muster', '@b:mynoc_guild'],
+               [13.5, 14.25, 'handover', '@a:mine_mouth'], [14.25, 21.5, 'gather', 'field'], [21.5, 22, 'trade', 'buyer'], [22, 23.25, 'social', '@b:mynoc_inn']],   // the town is quiet by 23:30
+  shiftboss:  [[21.5, 4.75, 'sleep', 'home'], [4.75, 5.25, 'home', 'home'], [5.25, 6.25, 'muster', 'work'], [6.25, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 14.5, 'muster', 'work'],
+               [14.5, 17.5, 'work', 'work'], [17.5, 20, 'social', 'hall'], [20, 21.5, 'home', 'home']],
+  foreman:    [[22, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 9.25, 'work', 'work'], [9.25, 10, 'notice', '@a:noticeboard'], [10, 12, 'inspect', '@a:mine_mouth'],
+               [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
+  // the ore run: camp → weigh house → forge yard, three times a day; the cart waits at the pull-offs between runs
+  carter:     [[21, 5.5, 'sleep', 'home'], [5.5, 6, 'home', 'home'], [6, 7, 'cartload', 'work'], [7, 7.75, 'cartweigh', '@d:mynoc_weigh'], [7.75, 8.5, 'cartforge', '@a:cart_pulloff_forge'],
+               [8.5, 10, 'cartwait', '@a:cart_pulloff_mine'], [10, 11, 'cartload', 'work'], [11, 11.75, 'cartweigh', '@d:mynoc_weigh'], [11.75, 12.5, 'cartforge', '@a:cart_pulloff_forge'],
+               [12.5, 13.5, 'eat', 'hall'], [13.5, 15, 'cartwait', '@a:cart_pulloff_mine'], [15, 15.5, 'cartload', 'work'], [15.5, 16.25, 'cartweigh', '@d:mynoc_weigh'],
+               [16.25, 17, 'cartforge', '@a:cart_pulloff_forge'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
+  courier:    [[22, 6, 'sleep', 'home'], [6, 7.25, 'home', 'home'], [7.25, 8, 'wait', '@d:mynoc_weigh'], [8, 8.5, 'deliver', 'work'], [8.5, 11, 'wander', 'market'],
+               [11, 12, 'deliver', '@b:mynoc_charter'], [12, 13, 'eat', 'hall'], [13, 15.5, 'wander', 'market'], [15.5, 16.25, 'wait', '@d:mynoc_weigh'], [16.25, 16.75, 'deliver', 'work'],
+               [16.75, 19.5, 'social', 'hall'], [19.5, 22, 'home', 'home']],
+  forgemistress: [[22, 5.5, 'sleep', 'home'], [5.5, 6, 'home', 'home'], [6, 12, 'forge', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'forge', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+  apprentice: [[22, 5, 'sleep', 'home'], [5, 5.75, 'home', 'home'], [5.75, 8.25, 'fetch', 'work'], [8.25, 9, 'unload', '@a:cart_pulloff_forge'], [9, 12, 'fetch', 'work'],
+               [12, 13, 'eat', 'hall'], [13, 17.5, 'fetch', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+  tinker:     [[22, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 12, 'work', 'work'], [12, 13, 'eat', 'hall'], [13, 14, 'work', 'work'], [14, 14.5, 'parts', '@a:outdoor_anvil'],
+               [14.5, 18, 'work', 'work'], [18, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
+  butcher:    [[21, 4.5, 'sleep', 'home'], [4.5, 5, 'home', 'home'], [5, 9.75, 'work', 'work'], [9.75, 10.5, 'deliver', '@a:inn_kitchen_door'], [10.5, 12, 'work', 'work'],
+               [12, 13, 'eat', 'hall'], [13, 16, 'work', 'work'], [16, 17, 'work', '@a:butcher_yard'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
+  cook:       [[22.5, 6, 'sleep', 'home'], [6, 9.75, 'work', 'work'], [9.75, 10.5, 'receive', 'work'], [10.5, 14, 'work', 'work'], [14, 15.5, 'social', 'hall'], [15.5, 21.5, 'work', 'work'], [21.5, 22.5, 'home', 'home']],
+  clerk:      [[22, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 9, 'work', 'work'], [9, 9.25, 'notice', '@a:noticeboard'], [9.25, 12, 'work', 'work'], [12, 13, 'eat', 'hall'],
+               [13, 16.5, 'work', 'work'], [16.5, 16.75, 'notice', '@a:noticeboard'], [16.75, 18, 'work', 'work'], [18, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
+  outfitter:  [[23, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12.5, 'work', 'work'], [12.5, 13.25, 'eat', 'work'], [13.25, 20, 'work', 'work'], [20, 22, 'social', 'hall'], [22, 23, 'home', 'home']],
+  stablehand: [[21, 5, 'sleep', 'home'], [5, 6, 'feed', 'work'], [6, 7.75, 'work', 'work'], [7.75, 8.5, 'lead', '@a:stable_loading'], [8.5, 12, 'work', 'work'], [12, 13, 'eat', 'hall'],
+               [13, 17, 'work', 'work'], [17, 18, 'feed', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
+  musician:   [[23.25, 8.5, 'sleep', 'home'], [8.5, 9.5, 'home', 'home'], [9.5, 12, 'wander', 'market'], [12, 13, 'eat', 'hall'], [13, 16, 'rehearse', 'work'], [16, 18.5, 'social', 'hall'],
+               [18.5, 19, 'eat', 'hall'], [19, 22.5, 'perform', 'work'], [22.5, 23.25, 'social', 'hall']],
+  veteran:    [[22, 5, 'sleep', 'home'], [5, 6, 'home', 'home'], [6, 8, 'work', '@b:mynoc_oath'], [8, 12, 'drill', 'work'], [12, 13, 'eat', 'hall'], [13, 15, 'work', '@b:mynoc_oath'],
+               [15, 17.5, 'drill', 'work'], [17.5, 20.5, 'social', 'hall'], [20.5, 22, 'home', 'home']],
+  recruit:    [[22, 5.5, 'sleep', 'home'], [5.5, 7.75, 'home', 'home'], [7.75, 12, 'drill', 'work'], [12, 13, 'eat', 'hall'], [13, 15, 'wander', 'market'], [15, 17.5, 'drill', 'work'],
+               [17.5, 21, 'social', 'hall'], [21, 22, 'home', 'home']],
+  surveyor:   [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 10, 'work', 'work'], [10, 10.6, 'survey', '@a:survey_1'], [10.6, 11.2, 'survey', '@a:survey_2'], [11.2, 12, 'survey', '@a:survey_3'],
+               [12, 13, 'eat', 'hall'], [13, 17, 'work', 'work'], [17, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+  orderly:    [[23, 7, 'sleep', 'home'], [7, 12, 'work', 'work'], [12, 13, 'eat', 'work'], [13, 15, 'tend', '@d:mynoc_ward'], [15, 19, 'work', 'work'], [19, 21, 'social', 'hall'], [21, 23, 'home', 'home']],
+  washer:     [[21.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'wash', '@a:well'], [10, 12, 'social', '@a:benches'], [12, 13, 'eat', 'hall'], [13, 15, 'wash', '@a:well'],
+               [15, 18, 'social', '@a:monument'], [18, 21.5, 'home', 'home']],
+  caravaner:  [[23, 6, 'sleep', 'home'], [6, 9, 'work', 'work'], [9, 12, 'wander', 'market'], [12, 13, 'eat', 'work'], [13, 18, 'work', 'work'], [18, 23, 'campfire', 'work']] });
+
+/* acts that read as being at work (the wardrobe's work outfit and props) and their idle chatter */
+const MYP_WORK_ACTS = { muster: 1, handover: 1, cartload: 1, cartweigh: 1, cartforge: 1, cartwait: 1, deliver: 1, forge: 1, fetch: 1, unload: 1, parts: 1, receive: 1, notice: 1,
+  inspect: 1, feed: 1, lead: 1, rehearse: 1, perform: 1, drill: 1, survey: 1, tend: 1, campfire: 1, wait: 1, wash: 1 };
+Object.assign(LIFE_LINES, {
+  muster: ['Which face today, boss?', 'Crew\'s all here.'], handover: ['Your shift. The east face is wet.', 'Mind the third prop, it creaks.'], cartload: ['Steady… steady.', 'Full load today.'],
+  cartweigh: ['Put her on the scale.', 'Weigh it fair, Sabine.'], cartforge: ['Ore for the forge!'], cartwait: ['Waiting on the next load.'], deliver: ['Delivery!', 'Signed for, mind.'],
+  forge: ['Hot iron waits for no one.'], fetch: ['More stock, right away.'], unload: ['Bars off the cart.'], parts: ['Brought you the pins, Brega.'], receive: ['That\'ll be the butcher.'],
+  notice: ['New notice up.'], inspect: ['Props look sound.'], feed: ['Easy, girl.'], lead: ['Come on, then.'], rehearse: ['From the top…'], perform: ['This one\'s for the night crew.'],
+  drill: ['Guard up!', 'Again!'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'] });
+Object.assign(LIFE_COL, { apprentice: '#6a4a2a', courier: '#5a6a4a', carter: '#4a4a52', crewA: '#4a4a52', crewB: '#4a4a52', foreman: '#5a5a4a', recruit: '#6a3a2a', surveyor: '#5a5a6a',
+  orderly: '#d8d0c0', caravaner: '#7a5a1a' });
+LIFE_ITEM.crewA = LIFE_ITEM.crewB = 'ore';
+Object.assign(LIFE_SHOP_ROLES, { armourer: 1, butcher: 1, outfitter: 1, tanner: 1, musician: 1, weighmaster: 1 });
+
+/* ---------- shops, lessons and buying rates ---------- */
+Object.assign(ANN_SHOPS, {
+  armourer:    ['ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms',
+                'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield', 'repairkit'],
+  butcher:     ['meat', 'cookedmeat', 'knife'],
+  outfitter:   ['bedroll', 'kindling', 'blankmap', 'cloak', 'boots', 'shoes', 'knife', 'rod', 'hatchet', 'bandage', 'cookedmeat', 'cookedfish', 'lanternoil', 'vial'],
+  tanner:      ['hide', 'strap', 'leather_cap', 'leather_gorget', 'leather_tunic', 'leather_sleeves', 'leather_gloves', 'leather_leggings', 'knife'],
+  musician:    ['lute'],
+  weighmaster: ['ironbar', 'tongs'] });
+const MYP_SHOPS = ['armourer', 'butcher', 'outfitter', 'tanner', 'musician', 'weighmaster'];
+/* what a keeper pays above the usual 40 %: the weigh house wants ore and bars, the tanner hides, the butcher meat */
+const MYP_BUYS = { weighmaster: { ore: .6, ironbar: .55 }, tanner: { hide: .55, sinew: .5 }, butcher: { meat: .55 } };
+function mypSellRate(role, id) { const r = MYP_BUYS[role]; return r && r[id] ? r[id] : .4; }
+Object.assign(SF.SK.TRAINERS, { armourer: ['blacksmithy', 'armslore'], musician: ['musicianship', 'peacemaking', 'provocation', 'enticement'], weighmaster: ['mining', 'itemidentification'],
+  butcher: ['cooking'], tanner: ['tailoring'] });   // the shift boss gives no lessons: talking to him opens the shift board
+
+/* ---------- places ---------- */
+const mypZone = (x, y) => { const z = lifeZone(x, y); return z === 'mynoc' || z === 'mine'; };
+function mypBld(role, k) {
+  const all = KBUILD.filter(b => b.role === role && mypZone(b.cx, b.cy)); if (all.length) return all[(k || 0) % all.length];
+  const fb = MYP_BLD_FALLBACK[role]; if (fb === 'hall') { const G = lifeTownGeo('mynoc'); return G.hall.b || null; } if (fb && fb !== 'center') return mypBld(fb, k);
+  return null;
+}
+function mypAnchor(key) {
+  const A = ANN.anchors && ANN.anchors[key]; if (A) return { x: A.x, y: A.y };
+  const G = lifeTownGeo('mynoc'), fb = MYP_ANCHOR_FALLBACK[key] || 'center';
+  if (fb === 'center') return { x: G.center.x, y: G.center.y };
+  if (fb === 'mine') { const m = lifeMineMouth(G); return key === 'mining_camp' ? { x: m.x - 3, y: m.y + 4 } : key === 'post_mine_road' ? { x: m.x - 6, y: m.y + 7 } : m; }
+  if (fb === 'anvil') { const s = STATIONS.find(s => s.k === 'anvil' && s.town === 'mynoc'); return s ? { x: s.x + .5, y: s.y + 1.4 } : { x: G.center.x, y: G.center.y }; }
+  if (fb[0] === 'south') { const z = ANN.zones.find(z => z.id === 'mynoc'); return z ? { x: (z.x0 + z.x1) / 2 + fb[1], y: z.y1 - 4 + fb[2] } : { x: G.center.x, y: G.center.y }; }
+  const b = mypBld(fb[0]); if (!b) return { x: G.center.x, y: G.center.y }; const o = lifeOutside(b); return { x: o.x + fb[2], y: o.y + fb[3] };
+}
+/* a schedule place of the '@' kind for this person (a free standable spot near it, so crowds spread out) */
+function mypPlace(e, place) {
+  const [kind, role, sub] = place.slice(1).split(':'), G = lifeTownGeo(e.life.town);
+  let c, r = 1.6, bld = null;
+  if (kind === 'a') { c = mypAnchor(role); r = role === 'practice_yard' || role === 'caravan_camp' || role === 'mining_camp' ? 2.6 : 1.4; }
+  else { const b = bld = role === 'cottage' ? mypHomeBld(e) : mypBld(role); if (!b) c = role === 'mynoc_ward' ? { x: G.center.x + 1, y: G.center.y + 2 } : { x: G.center.x, y: G.center.y };
+    else if (kind === 'd') { c = lifeOutside(b); if (sub === 'kitchen') c = { x: c.x + Math.min(3, b.w / 2 - .5), y: c.y }; r = 1; }
+    else { const t = mypFreeTile(b, e); if (t) { c = t; r = .35; } else { c = { x: b.cx, y: b.cy }; r = Math.max(1, Math.min(b.w, b.h) / 2 - .9); } } }
+  const p = lifeSpot(e, c, r); if (bld && kind === 'b') p.b = bld; return p;   // .b: the building (homes are checked against it)
+}
+/* a floor tile inside the building that is wholly clear of beds, counters and walls (never a pocket behind the furniture),
+   spread by person: the clear tiles nearest the middle, taken in turn */
+function mypFreeTile(b, e) {
+  const free = b._free || (b._free = (() => { const out = []; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+    let ok = true; for (const [ox, oy] of [[.2, .2], [.8, .2], [.2, .8], [.8, .8], [.5, .5]]) if (!canStand({ kind: 'npc' }, x + ox, y + oy)) { ok = false; break; }
+    if (ok) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!canStand({ kind: 'npc' }, x + .5 + dx * .7, y + .5 + dy * .7)) continue; ok = 2; break; }   // and open to at least one side
+    if (ok === 2) out.push({ x: x + .5, y: y + .5, d: Math.hypot(x + .5 - b.cx, y + .5 - b.cy) }); }
+    return out.sort((p, q) => p.d - q.d); })());
+  if (!free.length) return null; return free[(e.id * 7) % Math.min(free.length, 8)];
+}
+/* each person who lives in "a cottage" gets one, shared out in turn */
+function mypHomeBld(e) {
+  if (e.life && e.life.homeB) return e.life.homeB; const cs = KBUILD.filter(b => b.role === 'cottage' && mypZone(b.cx, b.cy)); if (!cs.length) return null;
+  MYP.cot = (MYP.cot || 0) + 1; const b = cs[MYP.cot % cs.length]; if (e.life) e.life.homeB = b; return b;
+}
+
+/* ---------- population ---------- */
+function mypPopulate(npc) {
+  MYP.people.length = 0; MYP.cot = 0; if (!MYP.on || !LIFE.towns.mynoc) return;
+  for (const r of MYP_SHOPS) if (SHOPS[r]) SHOPS[r] = SHOPS[r].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);   // only goods the rules know
+  const tmp = { id: 0, life: { town: 'mynoc' } };
+  for (const [name, role, prof, homeP, workP] of MYP_ROSTER) {
+    tmp.id++; tmp.life.homeB = null; const home = homeP[0] === '@' ? mypPlace(tmp, homeP) : lifeTownGeo('mynoc').center;
+    const e = npc(role, name, home.x, home.y); e.town = 'mynoc'; e.life = { town: 'mynoc', homeB: tmp.life.homeB };
+    const work = workP === 'field' ? { x: home.x, y: home.y } : workP[0] === '@' ? mypPlace(e, workP) : home;
+    const hb = e.life.homeB; lifeAdopt(e, prof, 'mynoc', home, work); e.life.homeB = hb;
+    if (!e.life.sched) e.life.sched = LIFE_SCHED.shop; MYP.people.push(e);
+    if (prof === 'carter') Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } });   // the renderer draws the ore cart behind him (heaped while life.cart > 0)
+  }
+  for (const e of LIFE.npcs) { const m = e.town === 'mynoc' || (e.life && e.life.town === 'mynoc') ? MYP_MOVE[e.name] : null; if (!m || !e.life) continue; mypMove(e, m); }
+  const road = ANN.anchors && ANN.anchors.post_mine_road; if (road) for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town === 'mynoc' && Math.hypot(e.x - road.x, e.y - road.y) < 2) e.watchPost = { x: e.x, y: e.y };
+  for (const [postP, night] of MYP_GUARDS) { const p = mypAnchor(postP.slice(3)), e = npc('guard', 'Mynoc warden', p.x, p.y); e.town = 'mynoc'; if (night) e.watchPost = { x: p.x, y: p.y }; }
+  if (mypBld('mynoc_weigh') && ents.some(o => o.role === 'weighmaster')) LIFE_BUYERS.ore = ['weighmaster', 'miner'];
+}
+const mypReal = place => { const [k, r] = place.slice(1).split(':'); return k === 'a' ? !!(ANN.anchors && ANN.anchors[r]) || MYP_ANCHOR_FALLBACK[r] === 'anvil' : KBUILD.some(b => b.role === r && mypZone(b.cx, b.cy)); };
+function mypMove(e, m) {   // only into places the map really has: until the new layout is in, everyone stays where they were
+  const L = e.life; if (m.prof && LIFE_SCHED[m.prof]) { L.prof = m.prof; L.sched = LIFE_SCHED[m.prof]; }
+  if (m.home && mypReal(m.home)) { const p = mypPlace(e, m.home); L.home = p; e.home = { x: p.x, y: p.y }; }
+  if (m.work && mypReal(m.work)) { const p = mypPlace(e, m.work); L.work = p; }
+}
+
+/* ---------- the miners' haul: in Mynoc it goes to the mining camp, and the carter takes it on to the weigh house ---------- */
+function mypBuyer(e) {
+  const L = e.life; if (L.town !== 'mynoc' || LIFE_ITEM[L.prof] !== 'ore' || !mypHasCamp()) return null;
+  const p = mypPlace(e, '@a:mining_camp'); return p;
+}
+const mypHasCamp = () => !!(ANN.anchors && ANN.anchors.mining_camp) && ents.some(o => o.life && o.life.prof === 'carter' && !o.gone && !o.npcDead);
+function mypStockKey(e, item) { return item === 'ore' && e.life.town === 'mynoc' && mypHasCamp() ? 'camp' : null; }
+
+/* ---------- doing the routine's acts once there (called from lifeDo; true = handled) ---------- */
+function mypDo(e, g, dt) {
+  const L = e.life, S = LIFE.stock.mynoc || (LIFE.stock.mynoc = {}), near = P && dist(e, P) < 16;
+  switch (g.act) {
+    case 'forge': {   // heat at the hearth, hammer at the anvil, quench at the tub: a loop the player can watch and stay to talk through
+      if (GT < (L.stepAt || 0)) return true; L.cyc = ((L.cyc || 0) + 1) % 3; L.stepAt = GT + 7 + (L.cyc === 1 ? 5 : 0);
+      const s = STATIONS.find(s => s.town === 'mynoc' && s.k === (L.cyc === 0 ? 'forge' : 'anvil')), p = L.cyc === 2 ? mypAnchor('slack_tub') : s ? { x: s.x + .5, y: s.y + 1.4 } : L.work;
+      if (p && canStand(e, p.x, p.y) && Math.hypot(p.x - L.work.x, p.y - L.work.y) < 6) { g.x = p.x; g.y = p.y; lifeGo(e, g); }
+      if (L.cyc === 1) { e.lunge = .001; sndAt('craft.smith', e, { gain: .45, key: 'mypforge' + e.id }); } else if (L.cyc === 0) sndAt('craft.smelt', e, { gain: .3, key: 'mypforge' + e.id });
+      return true; }
+    case 'fetch': {   // the apprentice carries stock between the rack (the forge's door) and the hearth
+      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 10 + (e.id % 4); L.leg = !L.leg; const b = mypBld('mynoc_smith'), s = STATIONS.find(s => s.town === 'mynoc' && s.k === 'forge');
+      const p = L.leg && s ? { x: s.x + 1.2, y: s.y + 1.2 } : b ? lifeOutside(b) : null; if (p && canStand(e, p.x, p.y)) { g.x = p.x; g.y = p.y; lifeGo(e, g); } return true; }
+    case 'drill': {   // the veteran calls the drill; recruits swing at the targets
+      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 4 + (e.id % 3); e.lunge = .001; MYP.events.drills++;
+      if (near && L.prof === 'veteran' && GT > (L.sayAt || 0)) { L.sayAt = GT + 18; say(e, pick(LIFE_LINES.drill)); } else if (near && L.prof === 'recruit' && (e.id + Math.floor(GT)) % 9 === 0) sndAt('swing.hammer', e, { gain: .3 }); return true; }
+    case 'perform': case 'rehearse': {
+      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 20; MYP.events.sets++;
+      if (near) { const aud = LIFE.npcs.filter(o => o !== e && !o.gone && o.life.doing === 'social' && dist(o, e) < 8).length; say(e, g.act === 'perform' ? (aud ? pick(['♪ The Deep Seam Reel ♪', '♪ Lamps Along the Ridge ♪', '♪ Copper and Coal ♪']) : '♪ …to an empty hall ♪') : pick(['♪ …no, again. ♪', '♪ From the top. ♪'])); }
+      return true; }
+    case 'muster': {
+      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 30;
+      if (L.prof === 'shiftboss') { const crew = LIFE.npcs.filter(o => !o.gone && o.life.doing === 'muster' && o !== e && dist(o, e) < 8); if (crew.length) { MYP.events.muster++; if (near) say(e, pick(['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'])); } }
+      return true; }
+    case 'handover': { if (!L.handed || L.handed < GT - 600) { L.handed = GT; MYP.events.handovers++; simEmit('ShiftChanged', { actor: aidOf(e), crew: L.prof, x: e.x, y: e.y }); if (near) say(e, pick(LIFE_LINES.handover)); } return true; }
+    case 'cartload': {   // the carter loads what the crews left at the camp
+      const n = Math.min(S.camp || 0, 24); if (n > 0) { S.camp -= n; L.cart = (L.cart || 0) + n; MYP.events.loads++; } return true; }
+    case 'cartweigh': {   // at the weigh house the load is recorded: the town's ore stores and a tally line
+      if (!L.cart) return true; const n = L.cart; L.cart = 0; S.ore = (S.ore || 0) + n; MYP.events.weighed += n; mypNotice('Weigh House: ' + n + ' ore weighed in (' + SIM.fmtHour(hourOfDay()) + ').');
+      simEmit('ItemTransferred', { actor: aidOf(e), item: 'ore', qty: n, detail: { to: 'mynoc weigh house' } }); const w = ents.find(o => o.role === 'weighmaster' && !o.gone); if (w && near) say(w, n + ' on the scale. Chalked.'); return true; }
+    case 'cartforge': {   // and some of the weighed ore goes on to the forge yard
+      if (L.forgedAt && GT - L.forgedAt < 600) return true; L.forgedAt = GT; const n = Math.min(S.ore || 0, 10); if (n > 0) { S.ore -= n; S.forge = (S.forge || 0) + n; MYP.events.forged += n; } return true; }
+    case 'deliver': case 'receive': case 'parts': case 'notice': case 'lead': case 'feed': case 'survey': case 'tend': case 'inspect': case 'unload': case 'campfire': case 'wait': case 'cartwait': case 'wash': {
+      if (L.didAct === g.key) return true; L.didAct = g.key; if (g.act === 'deliver' && L.prof === 'butcher') { MYP.events.deliveries++; simEmit('ItemTransferred', { actor: aidOf(e), item: 'meat', qty: 1, detail: { to: 'the Copper Kettle kitchen' } }); }
+      if (g.act === 'notice' && L.prof === 'clerk') mypNotice(mypNews());
+      if (g.act === 'survey') MYP.events.surveys++; if (near) say(e, pick(LIFE_LINES[g.act])); return true; }
+  }
+  return false;
+}
+
+/* ---------- the noticeboard: live lines from what happened in the world ---------- */
+function mypNotice(t) { if (!t) return; MYP.notices.unshift({ t, at: GT }); MYP.notices.length = Math.min(MYP.notices.length, 6); MYP.events.notices++; }
+function mypNews() {
+  const S = LIFE.stock.mynoc || {}, lines = ['Ore stores at the Weigh House: ' + (S.ore || 0) + '.', 'Wanted: miners for the night crew. Ask the shift boss at Deepdelvers\' Hall.'];
+  if (typeof AMB !== 'undefined' && AMB.raids) lines.push('Warning: raiders on the cart road. Travel with the merchant\'s guard.');
+  const dead = typeof NPCD !== 'undefined' && NPCD.dead ? Object.keys(NPCD.dead).length : 0; if (dead) lines.push('Mourning: ' + dead + ' townsfolk lost this week.');
+  return lines[(MYP.events.notices + Math.floor(GT / 600)) % lines.length];
+}
+
+/* ---------- talking: the clerk, the counsellor, the builder and the shift boss have something to say (true = handled) ---------- */
+const MYP_DIRS = [['the bank', 'mynoc_bank', 'banker'], ['the healer', 'mynoc_ward', 'healer'], ['the forge', 'mynoc_smith', 'smith'], ['the Weigh House', 'mynoc_weigh', 'weighmaster'],
+  ['mining supplies', 'mynoc_supply', 'miner'], ['the tavern', 'mynoc_inn', 'innkeeper'], ['the armourer', 'mynoc_armourer', 'armourer'], ['the miners\' guild', 'mynoc_guild', 'shiftboss'],
+  ['the outfitter', 'mynoc_milepost', 'outfitter'], ['the stable', 'mynoc_stable', 'stable']];
+function mypDirection(dx, dy) {   // compass from the world grid: north is -y on the map (the isometric view turns it, so use the map's north)
+  const a = Math.atan2(-dy, dx) * 180 / Math.PI, k = Math.round(((a + 360) % 360) / 45) % 8; return ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'][k];
+}
+function mypWhere(label, role, npcRole) {
+  const b = mypBld(role), o = b ? lifeOutside(b) : null, n = !o && npcRole ? ents.find(x => x.kind === 'npc' && x.role === npcRole && x.town === 'mynoc') : null, t = o || n;
+  if (!t) return null; const d = Math.hypot(t.x - P.x, t.y - P.y); return d < 4 ? `${label} is right here` : `${label} is ${Math.round(d)} paces ${mypDirection(t.x - P.x, t.y - P.y)}`;
+}
+function mypTalk(n) {
+  if (!n.life || n.life.town !== 'mynoc' || P.ghost) return false; const L = n.life, atWork = L.work && Math.hypot(n.x - L.work.x, n.y - L.work.y) < 3.5;
+  if (L.doing === 'sleep') return false;
+  switch (n.role) {
+    case 'counsellor': {
+      const seen = L.mem.knows('talked with', aidOf(P)); L.mem.note(GT, 'talked with', aidOf(P), null, 600);
+      if (!seen) say(n, 'Welcome to Mynoc. Ask me anything: where to sleep, where to sell, where the work is.');
+      const lines = MYP_DIRS.map(d => mypWhere(...d)).filter(Boolean); log('Counsellor Imre Vane: ' + lines.slice(0, 5).join('; ') + '.', '#ffe08a'); if (lines.length > 5) log(lines.slice(5).join('; ') + '.', '#ffe08a');
+      log(sv('mining') < 30 ? '“The shift boss at Deepdelvers\' Hall takes on anyone with a pick. Tollin sells them.”' : '“The Weigh House pays best for ore. Sabine chalks every load.”', '#ffe08a'); return true; }
+    case 'clerk': { say(n, atWork ? 'Notices are on the board outside.' : 'Charter Hall business is for the hall.'); const ns = MYP.notices.length ? MYP.notices : [{ t: mypNews() }]; for (const x of ns.slice(0, 3)) log('Notice: ' + x.t, '#d8c89a'); return true; }
+    case 'architect': say(n, pick(['Mynoc stone is slate and granite. Lime mortar, mind, the frost eats anything else.', 'Every roof here carries snow off the ridge. Steep pitch, heavy truss.', 'The old hall on the ore road? Built on bedrock. It will outlast us all.'])); return true;
+    case 'shiftboss': { if (!atWork) return false; const S = LIFE.stock.mynoc || {}, crews = LIFE.npcs.filter(o => !o.gone && o.life.town === 'mynoc' && LIFE_ITEM[o.life.prof] === 'ore');
+      const up = crews.filter(o => o.life.doing === 'gather').length; say(n, 'Deepdelvers\' Hall. ' + up + ' of ' + crews.length + ' on the faces right now.');
+      log('Shift board: crew A 06:00–14:00, crew B 14:00–21:30. Ore weighed in town: ' + (S.ore || 0) + ', at the camp: ' + (S.camp || 0) + ', at the forge: ' + (S.forge || 0) + '.', '#d8c89a');
+      const g = typeof gq === 'function' ? gq('M1') : null; log(g && g.s === 'done' ? '“You passed Dena\'s test at the Quay. Good. Work any face you like.”' : '“The guild\'s first test is set by Dena, the assaymaster at Saltmarsh Quay. Pass it and come back.”', '#ffe08a'); return true; }
+  }
+  return false;
+}
+
+/* ---------- paid repairs at the armourer (no repair skill needed; the armourer is a master) ---------- */
+const MYP_REPAIR_SKILL = 95;
+function mypRepairCost(it) { const lost = (it.maxc || 100) - (it.cond ?? 100); return Math.max(2, Math.ceil(lost * Math.max(.05, (SF.PRICES[it.id] || 20) / 400))); }
+function mypRepairable() { const out = []; const add = it => { if (it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) && SF.repairSkill(it.id) === 'blacksmithy') out.push(it); };
+  for (const s of SF.EQ.SLOT_IDS) add(P.equip[s]); for (const it of P.pack.items) add(it); return out; }
+function mypRepairRows() {
+  const list = mypRepairable(); if (!list.length) return '<p class="note">Nothing of yours needs a smith\'s hand.</p>';
+  return list.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">${it.cond}/${it.maxc || 100}</span></span><span class="v">${mypRepairCost(it)} gp</span>${btn('nrepair', 'Repair', { u: it.uid })}</div>`).join('');
+}
+function mypRepair(d) {
+  const n = P.talkTo; if (!n || n.role !== 'armourer' || dist(n, P) > 4) return; const it = mypRepairable().find(x => x.uid === +d.u); if (!it) return;
+  const cost = mypRepairCost(it); if (SF.count(P.pack, 'gold') < cost) return log('You cannot afford that repair.', '#ffb070');
+  const r = SF.EQ.repairItem(P, { uid: it.uid, skill: MYP_REPAIR_SKILL, rng: R }); if (!r.ok) return log(r.why || 'That cannot be repaired.', '#ffb070');
+  SF.removeQty(P.pack, 'gold', cost); MYP.events.repairs++; snd('craft.smith'); log(`${n.name.split(',')[0]} repairs it to ${r.maxc}/${r.maxc} for ${cost} gold.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ''), '#7ee08a'); save();
+}
+
+/* ---------- developer panel line and inspection ---------- */
+function mypDev() {
+  const S = LIFE.stock.mynoc || {}, E = MYP.events;
+  return `mynoc people: ${MYP.people.filter(e => !e.gone).length} · ore camp ${S.camp || 0} / weighed ${S.ore || 0} / forge ${S.forge || 0} · loads ${E.loads}, handovers ${E.handovers}, deliveries ${E.deliveries}, sets ${E.sets}, repairs ${E.repairs}`;
 }
 /* ================= NPC COMBAT (Living World phase 5, step 1, v0.30; master spec §18) =================
    Townsfolk, the travelling merchant and the town guards become real combatants:
@@ -7436,7 +7805,7 @@ function advThink(e) {
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
-  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
+  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5 && Object.keys(LIFE_TOWNS).some(k => k !== A.town && !(A.dry && A.dry[k] > GT))) {   // v0.55: never move on when every other town is still 'dry' (to was undefined: soak crash in lifeTownGeo)
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
     A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; }
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
@@ -10498,10 +10867,11 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || []; const tab = PTAB || 'buy'; let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>`;
+  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || []; const tab = PTAB || 'buy'; let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>`;
     if (tab === 'learn') h += trainerRows(n);
+    else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
     else if (tab === 'buy') for (const id of stock) { const p = SF.PRICES[id]; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}</span><span class="v">${p} gp</span>${btn('buy', 'Buy', { id, n: 1 })}${st ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * .4)); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * mypSellRate(n.role, it.id))); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -10550,7 +10920,8 @@ const ACT = {
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
   buy: d => { const p = SF.PRICES[d.id] * +d.n; if (SF.count(P.pack, 'gold') < p) return log('Not enough gold.', '#ffb070'); const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); const r = SF.addItem(P.pack, it, cap()); if (!r.ok) return log(r.reason, '#ffb070'); SF.removeQty(P.pack, 'gold', p); snd('loot.coin'); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * .4 * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1))) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
+  nrepair: d => { mypRepair(d); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * mypSellRate(P.talkTo && P.talkTo.role, it.id) * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1))) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free); if (!q.ok) return log(q.reason, '#ffb070');
     if (q.price) SF.removeQty(P.pack, 'gold', q.price); else P.freeLessons--;
@@ -11231,6 +11602,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { MYNOC_PLAN, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
+Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
