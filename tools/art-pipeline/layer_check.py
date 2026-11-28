@@ -14,8 +14,10 @@ Needs Pillow and numpy. Measures, against the "_combined" render (every layer in
               nearest layer by depth, confirmed against the combined render's own depth). Pure ordering, no shading.
   shading     colour error of the depth composite vs the combined render (% of pixels off by more than --tol, default
               24/255). Not ordering: what one pass sees and separate passes cannot, i.e. shadows cast between pieces.
-  sync        the nearest layer depth must equal the combined render's depth (within 1 cm) wherever both are opaque; a
-              layer that lags the armature by a sub-frame shows up here
+  sync        the nearest layer depth must equal the combined render's depth (within 1 cm) on interior pixels (the same
+              layer on top in the whole 3x3 block, fully covering the pixel); a layer that lags the armature by a sub-frame
+              shows up here. Pixels where two layers meet are left out: the filtered depth pass blends their depths in the
+              combined render (about 10 % of pixels on the TEST outfit). The rate including them is reported for information
   anchor      centre of the ground-marker disc (world origin) in every direction, vs the config anchor; plus where the
               lowest body pixel sits per frame (information: in a 30 deg view a stepping foot reaches below the anchor)
   masks       mask alpha == colour alpha; opaque mask pixels are pure R, G or B
@@ -100,7 +102,7 @@ def main():
         order, conflicts = solve_order(layers, [{L: deps[L][i] for L in layers} for i in range(len(frames))],
                                        [{L: cols[L][i][..., 3] for L in layers} for i in range(len(frames))], z)
         rep['z_by_dir'][d] = order; rep['conflicts'][d] = conflicts
-        e = {'z_order': [], 'dir_order': [], 'depth': []}; shade = []; sync = []
+        e = {'z_order': [], 'dir_order': [], 'depth': []}; shade = []; sync = []; sync_all = []
         cdep = [unpm(load_depth(os.path.join(dd, f + '.depth.png')), ref[i]) for i, f in enumerate(frames)]
         for i, f in enumerate(frames):
             h, w = ref[i].shape[:2]
@@ -125,13 +127,24 @@ def main():
                 bad = fig & (t != truth); e[name].append(float(bad.sum()) / max(int(fig.sum()), 1))
                 if i == 2 and name == 'z_order': bz = bad
                 if i == 2 and name == 'dir_order': bd = bad
-            both = fig & A_.any(0); near = Dn.max(0)
-            sync.append(float((both & (np.abs(near - cdep[i]) > 0.01 / 5.0)).sum()) / max(int(both.sum()), 1))
+            both = fig & A_.any(0); near = Dn.max(0); off = np.abs(near - cdep[i]) > 0.01 / 5.0
+            # The depth pass goes through the pixel filter like colour does, so where two layers meet inside one pixel the
+            # combined render stores a blend of both depths while the layered stack has the exact depth of one of them.
+            # That is not drift: count sync only on interior pixels (the same layer is on top in the whole 3x3 block and
+            # fully covers the pixel). A layer that lags the armature still shows up there, on its whole area.
+            same = np.ones((h, w), bool); tp = np.pad(truth, 1, mode='edge')
+            for dy in (0, 1, 2):
+                for dx in (0, 1, 2): same &= tp[dy:dy + h, dx:dx + w] == truth
+            ta = np.take_along_axis(np.stack([cols[L][i][..., 3] for L in layers]), np.maximum(truth, 0)[None], 0)[0]
+            inner = both & same & (ta > 0.99)
+            sync.append(float((inner & off).sum()) / max(int(inner.sum()), 1))
+            sync_all.append(float((both & off).sum()) / max(int(both.sum()), 1))
             shade.append(err(cp, ref[i], o.tol, ra)[0])
             if i == 2: sheet_rows.append((d, ref[i], cz, bz, cd, bd, cp))
         rep['occlusion'][d] = {n: {'mean_pct': round(100 * float(np.mean(v)), 3), 'max_pct': round(100 * float(np.max(v)), 3)} for n, v in e.items()}
         rep['occlusion'][d]['shading_pct'] = {'mean_pct': round(100 * float(np.mean(shade)), 3), 'max_pct': round(100 * float(np.max(shade)), 3)}
         rep['occlusion'][d]['sync_mismatch_pct'] = round(100 * float(np.max(sync)), 3)
+        rep['occlusion'][d]['sync_mismatch_incl_layer_edges_pct'] = round(100 * float(np.max(sync_all)), 3)   # information
         if np.max(e['depth']) > o.max_depth_error:
             rep['failures'].append('%s: depth composite puts the wrong layer on top on %.2f%% of pixels' % (d, 100 * np.max(e['depth'])))
         if np.max(sync) > 0.005:

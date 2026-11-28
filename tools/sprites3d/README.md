@@ -49,7 +49,7 @@ python3 tools/sprites3d/sf_pack.py render_out
 This needs Python with Pillow. Or skip it: **zip `render_out` and give it to Claude**, who packs it, checks it and wires it into the game.
 
 `sf_pack` scales the frames to 128×128, adds the 1 px dark outline of the painted style, packs one sheet per layer and action with matching mask sheets, writes `manifest.json`, `preview.png` and `Shardfall_Human3D_v<version>.zip`, and checks:
-- the feet sit on the anchor row;
+- the feet sit on the anchor row: the lowest pixel may be up to 2 px above it, or up to `foot_reach_px` below it, because seen from 30° above a foot stepping towards the camera is drawn under the world origin. `foot_reach_px` comes from `foot_reach_m` (default 0.45 m) and the camera scale (11 px for the 72 px figure), or set it directly. In idle and walk the feet must also return to the anchor row (±2 px) at least once per direction;
 - the figure height stays steady and matches `figure_px`;
 - no frames are missing;
 - every armour pixel has a material weight.
