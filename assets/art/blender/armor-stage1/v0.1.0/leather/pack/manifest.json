@@ -1,0 +1,420 @@
+{
+ "pack": "Shardfall_Armor_leather",
+ "version": "1.0.0",
+ "pipeline": "1.0.0",
+ "contract": {
+  "cell": [
+   128,
+   128
+  ],
+  "anchor": [
+   64,
+   106
+  ],
+  "rows": [
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE",
+   "E",
+   "SE"
+  ],
+  "masks": "R primary, G secondary, B fixed, A = the layer alpha"
+ },
+ "layers": {
+  "body": {
+   "slot": null,
+   "items": [],
+   "z": 0,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "body/Walk.png"
+    }
+   }
+  },
+  "shirt": {
+   "slot": "shirt",
+   "items": [
+    "common_clothes.shirt"
+   ],
+   "z": 1,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "shirt/Walk.png",
+     "mask": "shirt/Walk.mask.png"
+    }
+   }
+  },
+  "trousers": {
+   "slot": "trousers",
+   "items": [
+    "common_clothes.trousers"
+   ],
+   "z": 2,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "trousers/Walk.png",
+     "mask": "trousers/Walk.mask.png"
+    }
+   }
+  },
+  "legs": {
+   "slot": "legs",
+   "items": [
+    "leather.leather_leggings"
+   ],
+   "z": 3,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "legs/Walk.png",
+     "mask": "legs/Walk.mask.png"
+    }
+   }
+  },
+  "feet": {
+   "slot": "feet",
+   "items": [
+    "leather.boots"
+   ],
+   "z": 4,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "feet/Walk.png",
+     "mask": "feet/Walk.mask.png"
+    }
+   }
+  },
+  "chest": {
+   "slot": "chest",
+   "items": [
+    "leather.leather_tunic"
+   ],
+   "z": 5,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "chest/Walk.png",
+     "mask": "chest/Walk.mask.png"
+    }
+   }
+  },
+  "arms": {
+   "slot": "arms",
+   "items": [
+    "leather.leather_sleeves"
+   ],
+   "z": 7,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "arms/Walk.png",
+     "mask": "arms/Walk.mask.png"
+    }
+   }
+  },
+  "hands": {
+   "slot": "hands",
+   "items": [
+    "leather.leather_gloves"
+   ],
+   "z": 8,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "hands/Walk.png",
+     "mask": "hands/Walk.mask.png"
+    }
+   }
+  },
+  "head": {
+   "slot": "head",
+   "items": [
+    "leather.leather_cap"
+   ],
+   "z": 14,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "head/Walk.png",
+     "mask": "head/Walk.mask.png"
+    }
+   }
+  }
+ },
+ "checks": {
+  "ok": false,
+  "problems": [
+   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
+   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
+  ],
+  "count": 2
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "trousers",
+   "head",
+   "feet",
+   "hands",
+   "legs",
+   "shirt",
+   "chest",
+   "arms"
+  ],
+  "SW": [
+   "body",
+   "trousers",
+   "feet",
+   "legs",
+   "head",
+   "shirt",
+   "hands",
+   "chest",
+   "arms"
+  ],
+  "W": [
+   "body",
+   "trousers",
+   "feet",
+   "legs",
+   "hands",
+   "head",
+   "shirt",
+   "chest",
+   "arms"
+  ],
+  "NW": [
+   "body",
+   "trousers",
+   "feet",
+   "head",
+   "legs",
+   "hands",
+   "shirt",
+   "arms",
+   "chest"
+  ],
+  "N": [
+   "body",
+   "trousers",
+   "hands",
+   "head",
+   "feet",
+   "legs",
+   "arms",
+   "shirt",
+   "chest"
+  ],
+  "NE": [
+   "body",
+   "trousers",
+   "feet",
+   "head",
+   "legs",
+   "hands",
+   "shirt",
+   "chest",
+   "arms"
+  ],
+  "E": [
+   "body",
+   "trousers",
+   "feet",
+   "legs",
+   "head",
+   "shirt",
+   "hands",
+   "chest",
+   "arms"
+  ],
+  "SE": [
+   "body",
+   "trousers",
+   "feet",
+   "head",
+   "hands",
+   "shirt",
+   "legs",
+   "arms",
+   "chest"
+  ]
+ },
+ "pieces": [
+  {
+   "ref": "common_clothes.shirt",
+   "slot": "shirt",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_shirt",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "shirt"
+   ],
+   "vertices": 11947,
+   "pruned_influences": 19046,
+   "faces_per_part": [
+    19402,
+    100
+   ]
+  },
+  {
+   "ref": "common_clothes.trousers",
+   "slot": "trousers",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_trousers",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "trousers"
+   ],
+   "vertices": 13303,
+   "pruned_influences": 29811,
+   "faces_per_part": [
+    20793,
+    693
+   ]
+  },
+  {
+   "ref": "leather.leather_tunic",
+   "slot": "chest",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_tunic",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_tunic"
+   ],
+   "vertices": 10149,
+   "pruned_influences": 15259,
+   "faces_per_part": [
+    15611,
+    245,
+    649
+   ]
+  },
+  {
+   "ref": "leather.leather_sleeves",
+   "slot": "arms",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_sleeves",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_sleeves"
+   ],
+   "vertices": 1777,
+   "pruned_influences": 3745,
+   "faces_per_part": [
+    0,
+    2794
+   ]
+  },
+  {
+   "ref": "leather.leather_gloves",
+   "slot": "hands",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_gloves",
+   "channels": {
+    "primary": "leather"
+   },
+   "game_items": [
+    "leather_gloves"
+   ],
+   "vertices": 2810,
+   "pruned_influences": 3686,
+   "faces_per_part": [
+    3846
+   ]
+  },
+  {
+   "ref": "leather.leather_leggings",
+   "slot": "legs",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_leggings",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_leggings"
+   ],
+   "vertices": 11682,
+   "pruned_influences": 25976,
+   "faces_per_part": [
+    18111,
+    558
+   ]
+  },
+  {
+   "ref": "leather.boots",
+   "slot": "feet",
+   "kind": "skinned",
+   "object": "ARM_leather_boots",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "boots"
+   ],
+   "vertices": 4116,
+   "pruned_influences": 8533,
+   "faces_per_part": [
+    6341,
+    191
+   ]
+  },
+  {
+   "ref": "leather.leather_cap",
+   "slot": "head",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_cap",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_cap"
+   ],
+   "vertices": 572,
+   "pruned_influences": 1411,
+   "faces_per_part": [
+    830,
+    33
+   ]
+  }
+ ]
+}

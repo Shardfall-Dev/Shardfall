@@ -1,0 +1,776 @@
+{
+ "render_dir": "C:\\Users\\pitre\\Projects\\Shardfall-armor\\work\\armor\\render_out\\common_clothes",
+ "action": "Walk",
+ "tolerance": 0.0941,
+ "occlusion": {
+  "S": {
+   "z_order": {
+    "mean_pct": 13.993,
+    "max_pct": 14.707
+   },
+   "dir_order": {
+    "mean_pct": 4.319,
+    "max_pct": 5.107
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.372,
+    "max_pct": 1.584
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 4.945
+  },
+  "SW": {
+   "z_order": {
+    "mean_pct": 11.531,
+    "max_pct": 12.675
+   },
+   "dir_order": {
+    "mean_pct": 5.388,
+    "max_pct": 5.975
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.216,
+    "max_pct": 1.545
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.354
+  },
+  "W": {
+   "z_order": {
+    "mean_pct": 4.475,
+    "max_pct": 5.836
+   },
+   "dir_order": {
+    "mean_pct": 1.841,
+    "max_pct": 2.595
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 0.741,
+    "max_pct": 0.901
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 4.017
+  },
+  "NW": {
+   "z_order": {
+    "mean_pct": 0.881,
+    "max_pct": 1.204
+   },
+   "dir_order": {
+    "mean_pct": 0.719,
+    "max_pct": 1.138
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 0.702,
+    "max_pct": 0.852
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 4.306
+  },
+  "N": {
+   "z_order": {
+    "mean_pct": 1.165,
+    "max_pct": 1.416
+   },
+   "dir_order": {
+    "mean_pct": 0.833,
+    "max_pct": 1.03
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 0.628,
+    "max_pct": 0.753
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.383
+  },
+  "NE": {
+   "z_order": {
+    "mean_pct": 1.148,
+    "max_pct": 1.583
+   },
+   "dir_order": {
+    "mean_pct": 0.983,
+    "max_pct": 1.366
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 0.525,
+    "max_pct": 0.636
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 4.444
+  },
+  "E": {
+   "z_order": {
+    "mean_pct": 5.719,
+    "max_pct": 8.422
+   },
+   "dir_order": {
+    "mean_pct": 2.899,
+    "max_pct": 4.262
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.09,
+    "max_pct": 1.501
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.478
+  },
+  "SE": {
+   "z_order": {
+    "mean_pct": 12.605,
+    "max_pct": 13.849
+   },
+   "dir_order": {
+    "mean_pct": 5.974,
+    "max_pct": 6.877
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.572,
+    "max_pct": 1.672
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.313
+  }
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "cloak",
+   "shirt"
+  ],
+  "SW": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "W": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "NW": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "N": [
+   "body",
+   "feet",
+   "hands",
+   "trousers",
+   "shirt",
+   "cloak"
+  ],
+  "NE": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "E": [
+   "body",
+   "feet",
+   "trousers",
+   "shirt",
+   "hands",
+   "cloak"
+  ],
+  "SE": [
+   "body",
+   "feet",
+   "trousers",
+   "shirt",
+   "hands",
+   "cloak"
+  ]
+ },
+ "conflicts": {
+  "S": [
+   [
+    "shirt",
+    "cloak",
+    2767,
+    764
+   ],
+   [
+    "trousers",
+    "cloak",
+    1799,
+    1845
+   ]
+  ],
+  "SW": [
+   [
+    "shirt",
+    "hands",
+    158,
+    19
+   ],
+   [
+    "shirt",
+    "cloak",
+    1460,
+    1599
+   ],
+   [
+    "trousers",
+    "hands",
+    49,
+    138
+   ],
+   [
+    "trousers",
+    "cloak",
+    1243,
+    3552
+   ],
+   [
+    "hands",
+    "cloak",
+    209,
+    266
+   ]
+  ],
+  "W": [
+   [
+    "shirt",
+    "hands",
+    193,
+    21
+   ],
+   [
+    "trousers",
+    "hands",
+    84,
+    313
+   ],
+   [
+    "hands",
+    "cloak",
+    136,
+    460
+   ]
+  ],
+  "NW": [
+   [
+    "trousers",
+    "hands",
+    20,
+    96
+   ]
+  ],
+  "N": [
+   [
+    "trousers",
+    "feet",
+    114,
+    40
+   ],
+   [
+    "feet",
+    "cloak",
+    43,
+    286
+   ],
+   [
+    "hands",
+    "cloak",
+    99,
+    642
+   ]
+  ],
+  "NE": [
+   [
+    "trousers",
+    "hands",
+    50,
+    156
+   ],
+   [
+    "hands",
+    "cloak",
+    145,
+    735
+   ]
+  ],
+  "E": [
+   [
+    "shirt",
+    "hands",
+    112,
+    27
+   ],
+   [
+    "trousers",
+    "hands",
+    56,
+    280
+   ]
+  ],
+  "SE": [
+   [
+    "shirt",
+    "cloak",
+    1600,
+    1646
+   ],
+   [
+    "trousers",
+    "cloak",
+    1378,
+    3291
+   ],
+   [
+    "hands",
+    "cloak",
+    221,
+    122
+   ]
+  ]
+ },
+ "anchor": {
+  "lowest_body_row": {
+   "S": [
+    109.0,
+    111.0,
+    113.5,
+    114.5,
+    110.0,
+    107.0,
+    113.0,
+    113.0
+   ],
+   "SW": [
+    108.0,
+    110.5,
+    111.0,
+    112.5,
+    109.5,
+    105.5,
+    109.0,
+    111.0
+   ],
+   "W": [
+    106.0,
+    107.5,
+    106.0,
+    107.5,
+    107.5,
+    107.0,
+    107.0,
+    106.5
+   ],
+   "NW": [
+    107.0,
+    108.0,
+    110.5,
+    110.0,
+    106.5,
+    109.0,
+    111.5,
+    110.0
+   ],
+   "N": [
+    108.0,
+    109.5,
+    113.0,
+    113.0,
+    109.0,
+    109.5,
+    112.5,
+    112.5
+   ],
+   "NE": [
+    106.0,
+    108.5,
+    111.5,
+    109.5,
+    106.5,
+    107.0,
+    109.0,
+    109.5
+   ],
+   "E": [
+    107.5,
+    107.0,
+    107.0,
+    105.0,
+    105.0,
+    107.5,
+    105.0,
+    107.0
+   ],
+   "SE": [
+    108.5,
+    108.0,
+    109.5,
+    111.5,
+    108.0,
+    108.0,
+    111.0,
+    111.5
+   ]
+  },
+  "ground_origin_px": {
+   "S": [
+    63.987,
+    106.003
+   ],
+   "SW": [
+    63.987,
+    106.003
+   ],
+   "W": [
+    63.987,
+    106.003
+   ],
+   "NW": [
+    63.987,
+    106.003
+   ],
+   "N": [
+    63.987,
+    106.003
+   ],
+   "NE": [
+    63.987,
+    106.003
+   ],
+   "E": [
+    63.987,
+    106.003
+   ],
+   "SE": [
+    63.987,
+    106.003
+   ]
+  }
+ },
+ "masks": {
+  "S": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 1048,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:B",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "SW": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 949,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:B",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "W": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 1030,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:B",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "NW": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 973,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "N": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 1048,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "NE": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 905,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "E": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 976,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:B",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  },
+  "SE": {
+   "frames": 40,
+   "alpha_mismatch_px": 0,
+   "impure_px": 1052,
+   "channels": [
+    "cloak:G",
+    "cloak:R",
+    "feet:R",
+    "hands:R",
+    "shirt:B",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R"
+   ]
+  }
+ },
+ "failures": [
+  "S: masks: 0 px alpha mismatch, 1048 px not pure R/G/B",
+  "SW: masks: 0 px alpha mismatch, 949 px not pure R/G/B",
+  "W: masks: 0 px alpha mismatch, 1030 px not pure R/G/B",
+  "NW: masks: 0 px alpha mismatch, 973 px not pure R/G/B",
+  "N: masks: 0 px alpha mismatch, 1048 px not pure R/G/B",
+  "NE: masks: 0 px alpha mismatch, 905 px not pure R/G/B",
+  "E: masks: 0 px alpha mismatch, 976 px not pure R/G/B",
+  "SE: masks: 0 px alpha mismatch, 1052 px not pure R/G/B"
+ ],
+ "sync_debug": {
+  "S": {
+   "interior_px": 1641,
+   "figure_px": 8129,
+   "off_interior_px": 11,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0146,
+    0.0146,
+    0.0195
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 8,
+    "trousers": 3,
+    "feet": 0,
+    "hands": 0,
+    "cloak": 0
+   }
+  },
+  "SW": {
+   "interior_px": 1395,
+   "figure_px": 6799,
+   "off_interior_px": 2,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0146,
+    0.0146,
+    0.0146
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 1,
+    "trousers": 1,
+    "feet": 0,
+    "hands": 0,
+    "cloak": 0
+   }
+  },
+  "W": {
+   "interior_px": 1534,
+   "figure_px": 6481,
+   "off_interior_px": 6,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0134,
+    0.0188,
+    0.022
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 1,
+    "trousers": 2,
+    "feet": 2,
+    "hands": 0,
+    "cloak": 1
+   }
+  },
+  "NW": {
+   "interior_px": 2272,
+   "figure_px": 7720,
+   "off_interior_px": 4,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0122,
+    0.0122,
+    0.0122
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 1,
+    "trousers": 1,
+    "feet": 1,
+    "hands": 0,
+    "cloak": 1
+   }
+  },
+  "N": {
+   "interior_px": 2559,
+   "figure_px": 8676,
+   "off_interior_px": 0,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 0,
+    "feet": 0,
+    "hands": 0,
+    "cloak": 0
+   }
+  },
+  "NE": {
+   "interior_px": 2244,
+   "figure_px": 7337,
+   "off_interior_px": 2,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0142,
+    0.0165,
+    0.0171
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 1,
+    "feet": 1,
+    "hands": 0,
+    "cloak": 0
+   }
+  },
+  "E": {
+   "interior_px": 1941,
+   "figure_px": 6508,
+   "off_interior_px": 0,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 0,
+    "feet": 0,
+    "hands": 0,
+    "cloak": 0
+   }
+  },
+  "SE": {
+   "interior_px": 1615,
+   "figure_px": 7300,
+   "off_interior_px": 2,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0122,
+    0.0122,
+    0.0122
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 1,
+    "trousers": 0,
+    "feet": 1,
+    "hands": 0,
+    "cloak": 0
+   }
+  }
+ },
+ "occlusion_mean_pct": {
+  "z_order": 6.44,
+  "dir_order": 2.87,
+  "depth": 0.0,
+  "shading_pct": 0.981
+ }
+}

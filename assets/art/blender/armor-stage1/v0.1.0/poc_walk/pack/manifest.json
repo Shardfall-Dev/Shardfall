@@ -1,0 +1,276 @@
+{
+ "pack": "Shardfall_Armor_poc_walk",
+ "version": "1.0.0",
+ "pipeline": "1.0.0",
+ "contract": {
+  "cell": [
+   128,
+   128
+  ],
+  "anchor": [
+   64,
+   106
+  ],
+  "rows": [
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE",
+   "E",
+   "SE"
+  ],
+  "masks": "R primary, G secondary, B fixed, A = the layer alpha"
+ },
+ "layers": {
+  "body": {
+   "slot": null,
+   "items": [],
+   "z": 0,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "body/Walk.png"
+    }
+   }
+  },
+  "chest": {
+   "slot": "chest",
+   "items": [
+    "leather.leather_tunic"
+   ],
+   "z": 5,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "chest/Walk.png",
+     "mask": "chest/Walk.mask.png"
+    }
+   }
+  },
+  "head": {
+   "slot": "head",
+   "items": [
+    "ludo.plate_helm"
+   ],
+   "z": 14,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "head/Walk.png",
+     "mask": "head/Walk.mask.png"
+    }
+   }
+  },
+  "weapon": {
+   "slot": "weapon",
+   "items": [
+    "ludo.longsword"
+   ],
+   "z": 16,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "weapon/Walk.png",
+     "mask": "weapon/Walk.mask.png"
+    }
+   }
+  },
+  "shield": {
+   "slot": "shield",
+   "items": [
+    "ludo.heater_shield"
+   ],
+   "z": 17,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "shield/Walk.png",
+     "mask": "shield/Walk.mask.png"
+    }
+   }
+  }
+ },
+ "checks": {
+  "ok": false,
+  "problems": [
+   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
+   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
+  ],
+  "count": 2
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "weapon",
+   "shield",
+   "chest",
+   "head"
+  ],
+  "SW": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "W": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "NW": [
+   "body",
+   "head",
+   "weapon",
+   "shield",
+   "chest"
+  ],
+  "N": [
+   "body",
+   "head",
+   "weapon",
+   "chest",
+   "shield"
+  ],
+  "NE": [
+   "body",
+   "shield",
+   "head",
+   "weapon",
+   "chest"
+  ],
+  "E": [
+   "body",
+   "shield",
+   "chest",
+   "weapon",
+   "head"
+  ],
+  "SE": [
+   "body",
+   "shield",
+   "chest",
+   "weapon",
+   "head"
+  ]
+ },
+ "pieces": [
+  {
+   "ref": "leather.leather_tunic",
+   "slot": "chest",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_tunic",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_tunic"
+   ],
+   "vertices": 10149,
+   "pruned_influences": 15259,
+   "faces_per_part": [
+    15611,
+    245,
+    649
+   ]
+  },
+  {
+   "ref": "ludo.plate_helm",
+   "slot": "head",
+   "kind": "rigid",
+   "object": "ARM_ludo_plate_helm",
+   "channels": {
+    "primary": "metal"
+   },
+   "game_items": [
+    "great_helm",
+    "plate_helm"
+   ],
+   "scale": 0.2998,
+   "head_bbox_m": [
+    0.197,
+    0.242,
+    0.266
+   ],
+   "sf_bone": "Head",
+   "faces_per_class": [
+    10150
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/plate_helm.glb"
+  },
+  {
+   "ref": "ludo.longsword",
+   "slot": "weapon",
+   "kind": "rigid",
+   "object": "ARM_ludo_longsword",
+   "channels": {
+    "primary": "metal",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "longsword",
+    "broadsword"
+   ],
+   "hand": [
+    -0.534,
+    -0.049,
+    1.107
+   ],
+   "blade_dir": [
+    -0.166,
+    -0.97,
+    -0.18
+   ],
+   "sf_bone": "R_Wrist",
+   "faces_per_class": [
+    7685,
+    2111
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/longsword.glb"
+  },
+  {
+   "ref": "ludo.heater_shield",
+   "slot": "shield",
+   "kind": "rigid",
+   "object": "ARM_ludo_heater_shield",
+   "channels": {
+    "secondary": "metal",
+    "primary": "wood"
+   },
+   "game_items": [
+    "heater_shield"
+   ],
+   "centre": [
+    0.504,
+    0.022,
+    1.174
+   ],
+   "up": [
+    -0.635,
+    0.356,
+    0.686
+   ],
+   "sf_bone": "L_Elbow",
+   "faces_per_class": [
+    2752,
+    7180
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb"
+  }
+ ]
+}

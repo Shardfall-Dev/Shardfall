@@ -1,0 +1,288 @@
+{
+ "pack": "Shardfall_Armor_common_clothes",
+ "version": "1.0.0",
+ "pipeline": "1.0.0",
+ "contract": {
+  "cell": [
+   128,
+   128
+  ],
+  "anchor": [
+   64,
+   106
+  ],
+  "rows": [
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE",
+   "E",
+   "SE"
+  ],
+  "masks": "R primary, G secondary, B fixed, A = the layer alpha"
+ },
+ "layers": {
+  "body": {
+   "slot": null,
+   "items": [],
+   "z": 0,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "body/Walk.png"
+    }
+   }
+  },
+  "shirt": {
+   "slot": "shirt",
+   "items": [
+    "common_clothes.shirt"
+   ],
+   "z": 1,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "shirt/Walk.png",
+     "mask": "shirt/Walk.mask.png"
+    }
+   }
+  },
+  "trousers": {
+   "slot": "trousers",
+   "items": [
+    "common_clothes.trousers"
+   ],
+   "z": 2,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "trousers/Walk.png",
+     "mask": "trousers/Walk.mask.png"
+    }
+   }
+  },
+  "feet": {
+   "slot": "feet",
+   "items": [
+    "common_clothes.shoes"
+   ],
+   "z": 4,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "feet/Walk.png",
+     "mask": "feet/Walk.mask.png"
+    }
+   }
+  },
+  "hands": {
+   "slot": "hands",
+   "items": [
+    "common_clothes.cloth_gloves"
+   ],
+   "z": 8,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "hands/Walk.png",
+     "mask": "hands/Walk.mask.png"
+    }
+   }
+  },
+  "cloak": {
+   "slot": "cloak",
+   "items": [
+    "common_clothes.cloak"
+   ],
+   "z": 15,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "cloak/Walk.png",
+     "mask": "cloak/Walk.mask.png"
+    }
+   }
+  }
+ },
+ "checks": {
+  "ok": false,
+  "problems": [
+   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
+   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
+  ],
+  "count": 2
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "cloak",
+   "shirt"
+  ],
+  "SW": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "W": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "NW": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "N": [
+   "body",
+   "feet",
+   "hands",
+   "trousers",
+   "shirt",
+   "cloak"
+  ],
+  "NE": [
+   "body",
+   "feet",
+   "trousers",
+   "hands",
+   "shirt",
+   "cloak"
+  ],
+  "E": [
+   "body",
+   "feet",
+   "trousers",
+   "shirt",
+   "hands",
+   "cloak"
+  ],
+  "SE": [
+   "body",
+   "feet",
+   "trousers",
+   "shirt",
+   "hands",
+   "cloak"
+  ]
+ },
+ "pieces": [
+  {
+   "ref": "common_clothes.shirt",
+   "slot": "shirt",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_shirt",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "shirt"
+   ],
+   "vertices": 11947,
+   "pruned_influences": 19046,
+   "faces_per_part": [
+    19402,
+    100
+   ]
+  },
+  {
+   "ref": "common_clothes.trousers",
+   "slot": "trousers",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_trousers",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "trousers"
+   ],
+   "vertices": 13303,
+   "pruned_influences": 29811,
+   "faces_per_part": [
+    20793,
+    693
+   ]
+  },
+  {
+   "ref": "common_clothes.shoes",
+   "slot": "feet",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_shoes",
+   "channels": {
+    "primary": "leather"
+   },
+   "game_items": [
+    "shoes"
+   ],
+   "vertices": 2464,
+   "pruned_influences": 4646,
+   "faces_per_part": [
+    3754
+   ]
+  },
+  {
+   "ref": "common_clothes.cloth_gloves",
+   "slot": "hands",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_cloth_gloves",
+   "channels": {
+    "primary": "cloth"
+   },
+   "game_items": [
+    "cloth_gloves"
+   ],
+   "vertices": 2810,
+   "pruned_influences": 3686,
+   "faces_per_part": [
+    3846
+   ]
+  },
+  {
+   "ref": "common_clothes.cloak",
+   "slot": "cloak",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_cloak",
+   "channels": {
+    "primary": "cloth",
+    "secondary": "cloth"
+   },
+   "game_items": [
+    "cloak"
+   ],
+   "vertices": 8685,
+   "pruned_influences": 18016,
+   "faces_per_part": [
+    13096,
+    566
+   ]
+  }
+ ]
+}

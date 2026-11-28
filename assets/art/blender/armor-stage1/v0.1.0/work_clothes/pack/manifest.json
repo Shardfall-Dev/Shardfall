@@ -1,0 +1,329 @@
+{
+ "pack": "Shardfall_Armor_work_clothes",
+ "version": "1.0.0",
+ "pipeline": "1.0.0",
+ "contract": {
+  "cell": [
+   128,
+   128
+  ],
+  "anchor": [
+   64,
+   106
+  ],
+  "rows": [
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE",
+   "E",
+   "SE"
+  ],
+  "masks": "R primary, G secondary, B fixed, A = the layer alpha"
+ },
+ "layers": {
+  "body": {
+   "slot": null,
+   "items": [],
+   "z": 0,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "body/Walk.png"
+    }
+   }
+  },
+  "shirt": {
+   "slot": "shirt",
+   "items": [
+    "work_clothes.work_shirt"
+   ],
+   "z": 1,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "shirt/Walk.png",
+     "mask": "shirt/Walk.mask.png"
+    }
+   }
+  },
+  "trousers": {
+   "slot": "trousers",
+   "items": [
+    "work_clothes.trousers"
+   ],
+   "z": 2,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "trousers/Walk.png",
+     "mask": "trousers/Walk.mask.png"
+    }
+   }
+  },
+  "feet": {
+   "slot": "feet",
+   "items": [
+    "work_clothes.boots"
+   ],
+   "z": 4,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "feet/Walk.png",
+     "mask": "feet/Walk.mask.png"
+    }
+   }
+  },
+  "hands": {
+   "slot": "hands",
+   "items": [
+    "work_clothes.work_gloves"
+   ],
+   "z": 8,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "hands/Walk.png",
+     "mask": "hands/Walk.mask.png"
+    }
+   }
+  },
+  "tunic": {
+   "slot": "tunic",
+   "items": [
+    "work_clothes.apron"
+   ],
+   "z": 10,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "tunic/Walk.png",
+     "mask": "tunic/Walk.mask.png"
+    }
+   }
+  },
+  "belt": {
+   "slot": "belt",
+   "items": [
+    "work_clothes.belt"
+   ],
+   "z": 11,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "belt/Walk.png",
+     "mask": "belt/Walk.mask.png"
+    }
+   }
+  }
+ },
+ "checks": {
+  "ok": false,
+  "problems": [
+   "body/Walk/S: top of the figure moves 4 px (rows 33\u201337)",
+   "body/Walk/SE: top of the figure moves 4 px (rows 32\u201336)"
+  ],
+  "count": 2
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "trousers",
+   "feet",
+   "hands",
+   "shirt",
+   "belt",
+   "tunic"
+  ],
+  "SW": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ],
+  "W": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ],
+  "NW": [
+   "body",
+   "trousers",
+   "feet",
+   "hands",
+   "shirt",
+   "tunic",
+   "belt"
+  ],
+  "N": [
+   "body",
+   "hands",
+   "trousers",
+   "feet",
+   "tunic",
+   "shirt",
+   "belt"
+  ],
+  "NE": [
+   "body",
+   "trousers",
+   "feet",
+   "hands",
+   "shirt",
+   "tunic",
+   "belt"
+  ],
+  "E": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ],
+  "SE": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ]
+ },
+ "pieces": [
+  {
+   "ref": "work_clothes.work_shirt",
+   "slot": "shirt",
+   "kind": "skinned",
+   "object": "ARM_work_clothes_work_shirt",
+   "channels": {
+    "primary": "cloth"
+   },
+   "game_items": [
+    "work_shirt"
+   ],
+   "vertices": 11947,
+   "pruned_influences": 19046,
+   "faces_per_part": [
+    19502
+   ]
+  },
+  {
+   "ref": "work_clothes.trousers",
+   "slot": "trousers",
+   "kind": "skinned",
+   "object": "ARM_work_clothes_trousers",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "trousers"
+   ],
+   "vertices": 13303,
+   "pruned_influences": 29811,
+   "faces_per_part": [
+    20793,
+    693
+   ]
+  },
+  {
+   "ref": "work_clothes.boots",
+   "slot": "feet",
+   "kind": "skinned",
+   "object": "ARM_work_clothes_boots",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "boots"
+   ],
+   "vertices": 4116,
+   "pruned_influences": 8533,
+   "faces_per_part": [
+    6341,
+    191
+   ]
+  },
+  {
+   "ref": "work_clothes.work_gloves",
+   "slot": "hands",
+   "kind": "skinned",
+   "object": "ARM_work_clothes_work_gloves",
+   "channels": {
+    "primary": "leather"
+   },
+   "game_items": [
+    "work_gloves"
+   ],
+   "vertices": 2810,
+   "pruned_influences": 3686,
+   "faces_per_part": [
+    3846
+   ]
+  },
+  {
+   "ref": "work_clothes.belt",
+   "slot": "belt",
+   "kind": "skinned",
+   "object": "ARM_work_clothes_belt",
+   "channels": {
+    "primary": "leather",
+    "secondary": "metal"
+   },
+   "game_items": [
+    "belt"
+   ],
+   "vertices": 673,
+   "pruned_influences": 1065,
+   "faces_per_part": [
+    833,
+    56
+   ]
+  },
+  {
+   "ref": "work_clothes.apron",
+   "slot": "tunic",
+   "kind": "skinned",
+   "object": "ARM_work_clothes_apron",
+   "channels": {
+    "primary": "leather"
+   },
+   "game_items": [
+    "apron"
+   ],
+   "vertices": 5207,
+   "pruned_influences": 10350,
+   "faces_per_part": [
+    8107
+   ]
+  }
+ ]
+}

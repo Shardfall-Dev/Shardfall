@@ -1,0 +1,133 @@
+Blender: Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+== poc_walk
+ok    build (3 s)
+ok    layered render --depth --combined (90 s)
+FAIL  layer_check
+        NE z_order   2.57% (max   4.49)  dir_order   0.91% (max   1.29)  depth 0.000%  shading  0.46%  sync 0.000%  order: body < shield < head < weapon < chest  CONFLICTS [['chest', 'head'], ['chest', 'shield']]
+        E  z_order   5.39% (max   7.27)  dir_order   0.68% (max   0.97)  depth 0.000%  shading  0.40%  sync 0.000%  order: body < shield < chest < weapon < head  CONFLICTS [['chest', 'head']]
+        SE z_order   2.23% (max   2.46)  dir_order   0.25% (max   0.33)  depth 0.000%  shading  1.06%  sync 0.000%  order: body < shield < chest < weapon < head
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (32, 0, 1675), 'SW': (32, 0, 1385), 'W': (32, 0, 770), 'NW': (32, 0, 731), 'N': (32, 0, 796), 'NE': (32, 0, 651), 'E': (32, 0, 775), 'SE': (32, 0, 1566)}
+        FAIL S: masks: 0 px alpha mismatch, 1675 px not pure R/G/B
+        FAIL SW: masks: 0 px alpha mismatch, 1385 px not pure R/G/B
+        FAIL W: masks: 0 px alpha mismatch, 770 px not pure R/G/B
+        FAIL NW: masks: 0 px alpha mismatch, 731 px not pure R/G/B
+        FAIL N: masks: 0 px alpha mismatch, 796 px not pure R/G/B
+        FAIL NE: masks: 0 px alpha mismatch, 651 px not pure R/G/B
+        FAIL E: masks: 0 px alpha mismatch, 775 px not pure R/G/B
+        FAIL SE: masks: 0 px alpha mismatch, 1566 px not pure R/G/B
+      layer_check: 8 failure(s)
+FAIL  sf_pack
+      sf_pack: 5 layer(s), 1 action(s); 2 problem(s), first: body/Walk/S: top of the figure moves 4 px (rows 33–37)
+ok    previews: poc_walk_walk_layered.gif, poc_walk_exploded.png, poc_walk_masks.png, poc_walk_recolour.png
+
+== common_clothes
+ok    build (2 s)
+ok    layered render --depth --combined (132 s)
+FAIL  layer_check
+        NE z_order   1.15% (max   1.58)  dir_order   0.98% (max   1.37)  depth 0.000%  shading  0.53%  sync 0.000%  order: body < feet < trousers < hands < shirt < cloak  CONFLICTS [['trousers', 'hands'], ['hands', 'cloak']]
+        E  z_order   5.72% (max   8.42)  dir_order   2.90% (max   4.26)  depth 0.000%  shading  1.09%  sync 0.000%  order: body < feet < trousers < shirt < hands < cloak  CONFLICTS [['shirt', 'hands'], ['trousers', 'hands']]
+        SE z_order  12.61% (max  13.85)  dir_order   5.97% (max   6.88)  depth 0.000%  shading  1.57%  sync 0.000%  order: body < feet < trousers < shirt < hands < cloak  CONFLICTS [['shirt', 'cloak'], ['trousers', 'cloak'], ['hands', 'cloak']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (40, 0, 1048), 'SW': (40, 0, 949), 'W': (40, 0, 1030), 'NW': (40, 0, 973), 'N': (40, 0, 1048), 'NE': (40, 0, 905), 'E': (40, 0, 976), 'SE': (40, 0, 1052)}
+        FAIL S: masks: 0 px alpha mismatch, 1048 px not pure R/G/B
+        FAIL SW: masks: 0 px alpha mismatch, 949 px not pure R/G/B
+        FAIL W: masks: 0 px alpha mismatch, 1030 px not pure R/G/B
+        FAIL NW: masks: 0 px alpha mismatch, 973 px not pure R/G/B
+        FAIL N: masks: 0 px alpha mismatch, 1048 px not pure R/G/B
+        FAIL NE: masks: 0 px alpha mismatch, 905 px not pure R/G/B
+        FAIL E: masks: 0 px alpha mismatch, 976 px not pure R/G/B
+        FAIL SE: masks: 0 px alpha mismatch, 1052 px not pure R/G/B
+      layer_check: 8 failure(s)
+FAIL  sf_pack
+      sf_pack: 6 layer(s), 1 action(s); 2 problem(s), first: body/Walk/S: top of the figure moves 4 px (rows 33–37)
+ok    previews: common_clothes_walk_layered.gif, common_clothes_exploded.png, common_clothes_masks.png
+
+== work_clothes
+ok    build (2 s)
+ok    layered render --depth --combined (133 s)
+FAIL  layer_check
+        NE z_order  14.33% (max  15.07)  dir_order   3.94% (max   4.70)  depth 0.000%  shading  1.16%  sync 0.000%  order: body < trousers < feet < hands < shirt < tunic < belt  CONFLICTS [['shirt', 'belt'], ['trousers', 'hands'], ['trousers', 'tunic']]
+        E  z_order   9.92% (max  12.71)  dir_order   3.49% (max   4.53)  depth 0.000%  shading  1.39%  sync 0.000%  order: body < trousers < feet < shirt < hands < belt < tunic  CONFLICTS [['shirt', 'hands'], ['shirt', 'tunic'], ['shirt', 'belt'], ['trousers', 'hands'], ['trousers', 'tunic'], ['hands', 'tunic']]
+        SE z_order   7.40% (max   8.11)  dir_order   3.09% (max   4.31)  depth 0.000%  shading  1.48%  sync 0.000%  order: body < trousers < feet < shirt < hands < belt < tunic  CONFLICTS [['shirt', 'belt'], ['trousers', 'feet'], ['trousers', 'tunic']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (48, 0, 991), 'SW': (48, 0, 948), 'W': (48, 0, 793), 'NW': (48, 0, 730), 'N': (48, 0, 810), 'NE': (48, 0, 730), 'E': (48, 0, 829), 'SE': (48, 0, 990)}
+        FAIL S: masks: 0 px alpha mismatch, 991 px not pure R/G/B
+        FAIL SW: masks: 0 px alpha mismatch, 948 px not pure R/G/B
+        FAIL W: masks: 0 px alpha mismatch, 793 px not pure R/G/B
+        FAIL NW: masks: 0 px alpha mismatch, 730 px not pure R/G/B
+        FAIL N: masks: 0 px alpha mismatch, 810 px not pure R/G/B
+        FAIL NE: masks: 0 px alpha mismatch, 730 px not pure R/G/B
+        FAIL E: masks: 0 px alpha mismatch, 829 px not pure R/G/B
+        FAIL SE: masks: 0 px alpha mismatch, 990 px not pure R/G/B
+      layer_check: 8 failure(s)
+FAIL  sf_pack
+      sf_pack: 7 layer(s), 1 action(s); 2 problem(s), first: body/Walk/S: top of the figure moves 4 px (rows 33–37)
+ok    previews: work_clothes_walk_layered.gif, work_clothes_exploded.png, work_clothes_masks.png
+
+== leather
+ok    build (2 s)
+ok    layered render --depth --combined (172 s)
+FAIL  layer_check
+        NE z_order   2.88% (max   3.94)  dir_order   1.88% (max   2.80)  depth 0.000%  shading  1.33%  sync 0.000%  order: body < trousers < feet < head < legs < hands < shirt < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'arms'], ['shirt', 'hands'], ['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        E  z_order   2.32% (max   3.92)  dir_order   1.75% (max   2.95)  depth 0.000%  shading  1.29%  sync 0.000%  order: body < trousers < feet < legs < head < shirt < hands < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'hands'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        SE z_order   3.53% (max   4.35)  dir_order   1.96% (max   2.83)  depth 0.000%  shading  1.87%  sync 0.000%  order: body < trousers < feet < head < hands < shirt < legs < arms < chest  CONFLICTS [['shirt', 'legs'], ['trousers', 'feet'], ['legs', 'hands'], ['chest', 'arms']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (64, 0, 3447), 'SW': (64, 0, 2915), 'W': (64, 0, 1962), 'NW': (64, 0, 1934), 'N': (64, 0, 2147), 'NE': (64, 0, 1798), 'E': (64, 0, 2141), 'SE': (64, 0, 3274)}
+        FAIL S: masks: 0 px alpha mismatch, 3447 px not pure R/G/B
+        FAIL SW: masks: 0 px alpha mismatch, 2915 px not pure R/G/B
+        FAIL W: masks: 0 px alpha mismatch, 1962 px not pure R/G/B
+        FAIL NW: masks: 0 px alpha mismatch, 1934 px not pure R/G/B
+        FAIL N: masks: 0 px alpha mismatch, 2147 px not pure R/G/B
+        FAIL NE: masks: 0 px alpha mismatch, 1798 px not pure R/G/B
+        FAIL E: masks: 0 px alpha mismatch, 2141 px not pure R/G/B
+        FAIL SE: masks: 0 px alpha mismatch, 3274 px not pure R/G/B
+      layer_check: 8 failure(s)
+FAIL  sf_pack
+      sf_pack: 9 layer(s), 1 action(s); 2 problem(s), first: body/Walk/S: top of the figure moves 4 px (rows 33–37)
+ok    previews: leather_walk_layered.gif, leather_exploded.png, leather_masks.png
+
+== chainmail
+ok    build (3 s)
+ok    layered render --depth --combined (170 s)
+FAIL  layer_check
+        NE z_order   4.51% (max   5.46)  dir_order   4.67% (max   6.46)  depth 0.000%  shading  2.01%  sync 0.000%  order: body < shield < trousers < legs < feet < head < weapon < hands < chest  CONFLICTS [['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['chest', 'head'], ['chest', 'weapon'], ['chest', 'shield']]
+        E  z_order   6.14% (max   6.88)  dir_order   3.15% (max   3.80)  depth 0.000%  shading  1.91%  sync 0.000%  order: body < shield < trousers < legs < feet < head < chest < hands < weapon  CONFLICTS [['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['chest', 'head']]
+        SE z_order   5.81% (max   6.99)  dir_order   5.70% (max   7.67)  depth 0.000%  shading  1.94%  sync 0.000%  order: body < shield < trousers < feet < head < legs < hands < chest < weapon  CONFLICTS [['trousers', 'feet'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['chest', 'weapon']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (64, 0, 1480), 'SW': (64, 0, 1414), 'W': (64, 0, 1147), 'NW': (64, 0, 1150), 'N': (64, 0, 1317), 'NE': (64, 0, 1149), 'E': (64, 0, 1130), 'SE': (64, 0, 1395)}
+        FAIL S: masks: 0 px alpha mismatch, 1480 px not pure R/G/B
+        FAIL SW: masks: 0 px alpha mismatch, 1414 px not pure R/G/B
+        FAIL W: masks: 0 px alpha mismatch, 1147 px not pure R/G/B
+        FAIL NW: masks: 0 px alpha mismatch, 1150 px not pure R/G/B
+        FAIL N: masks: 0 px alpha mismatch, 1317 px not pure R/G/B
+        FAIL NE: masks: 0 px alpha mismatch, 1149 px not pure R/G/B
+        FAIL E: masks: 0 px alpha mismatch, 1130 px not pure R/G/B
+        FAIL SE: masks: 0 px alpha mismatch, 1395 px not pure R/G/B
+      layer_check: 8 failure(s)
+FAIL  sf_pack
+      sf_pack: 9 layer(s), 1 action(s); 2 problem(s), first: body/Walk/S: top of the figure moves 4 px (rows 33–37)
+ok    previews: chainmail_walk_layered.gif, chainmail_exploded.png, chainmail_masks.png
+
+== plate
+ok    build (4 s)
+ok    layered render --depth --combined (199 s)
+FAIL  layer_check
+        NE z_order  15.04% (max  17.18)  dir_order   5.67% (max   6.35)  depth 0.000%  shading  1.46%  sync 0.000%  order: body < trousers < feet < shield < head < shirt < legs < hands < arms < weapon < chest  CONFLICTS [['shirt', 'legs'], ['shirt', 'arms'], ['shirt', 'hands'], ['shirt', 'head'], ['shirt', 'shield'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['chest', 'head'], ['chest', 'shield'], ['arms', 'weapon'], ['arms', 'shield']]
+        E  z_order  17.69% (max  19.36)  dir_order   4.08% (max   5.47)  depth 0.000%  shading  1.25%  sync 0.000%  order: body < shield < trousers < feet < shirt < legs < hands < head < chest < arms < weapon  CONFLICTS [['shirt', 'legs'], ['shirt', 'chest'], ['shirt', 'hands'], ['shirt', 'head'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['chest', 'head'], ['arms', 'weapon']]
+        SE z_order  12.75% (max  13.94)  dir_order   6.10% (max   7.02)  depth 0.000%  shading  1.53%  sync 0.000%  order: body < shield < trousers < feet < shirt < hands < head < legs < chest < arms < weapon  CONFLICTS [['shirt', 'legs'], ['shirt', 'arms'], ['shirt', 'weapon'], ['trousers', 'feet'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['arms', 'weapon']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (80, 0, 3304), 'SW': (80, 0, 2608), 'W': (80, 0, 1797), 'NW': (80, 0, 1664), 'N': (80, 0, 1783), 'NE': (80, 0, 1475), 'E': (80, 0, 2082), 'SE': (80, 0, 2984)}
+        FAIL S: masks: 0 px alpha mismatch, 3304 px not pure R/G/B
+        FAIL SW: masks: 0 px alpha mismatch, 2608 px not pure R/G/B
+        FAIL W: masks: 0 px alpha mismatch, 1797 px not pure R/G/B
+        FAIL NW: masks: 0 px alpha mismatch, 1664 px not pure R/G/B
+        FAIL N: masks: 0 px alpha mismatch, 1783 px not pure R/G/B
+        FAIL NE: masks: 0 px alpha mismatch, 1475 px not pure R/G/B
+        FAIL E: masks: 0 px alpha mismatch, 2082 px not pure R/G/B
+        FAIL SE: masks: 0 px alpha mismatch, 2984 px not pure R/G/B
+      layer_check: 8 failure(s)
+FAIL  sf_pack
+      sf_pack: 11 layer(s), 1 action(s); 2 problem(s), first: body/Walk/S: top of the figure moves 4 px (rows 33–37)
+ok    previews: plate_walk_layered.gif, plate_exploded.png, plate_masks.png

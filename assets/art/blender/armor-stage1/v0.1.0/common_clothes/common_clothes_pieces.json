@@ -1,0 +1,107 @@
+{
+ "outfit": "common_clothes",
+ "sets_version": "1.0.0",
+ "levels_m": {
+  "neck": 1.524,
+  "chest": 1.339,
+  "waist": 1.079,
+  "hip": 0.871,
+  "thigh": 0.676,
+  "knee": 0.482,
+  "calf": 0.377,
+  "ankle": 0.144
+ },
+ "pieces": [
+  {
+   "ref": "common_clothes.shirt",
+   "slot": "shirt",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_shirt",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "shirt"
+   ],
+   "vertices": 11947,
+   "pruned_influences": 19046,
+   "faces_per_part": [
+    19402,
+    100
+   ]
+  },
+  {
+   "ref": "common_clothes.trousers",
+   "slot": "trousers",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_trousers",
+   "channels": {
+    "primary": "cloth",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "trousers"
+   ],
+   "vertices": 13303,
+   "pruned_influences": 29811,
+   "faces_per_part": [
+    20793,
+    693
+   ]
+  },
+  {
+   "ref": "common_clothes.shoes",
+   "slot": "feet",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_shoes",
+   "channels": {
+    "primary": "leather"
+   },
+   "game_items": [
+    "shoes"
+   ],
+   "vertices": 2464,
+   "pruned_influences": 4646,
+   "faces_per_part": [
+    3754
+   ]
+  },
+  {
+   "ref": "common_clothes.cloth_gloves",
+   "slot": "hands",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_cloth_gloves",
+   "channels": {
+    "primary": "cloth"
+   },
+   "game_items": [
+    "cloth_gloves"
+   ],
+   "vertices": 2810,
+   "pruned_influences": 3686,
+   "faces_per_part": [
+    3846
+   ]
+  },
+  {
+   "ref": "common_clothes.cloak",
+   "slot": "cloak",
+   "kind": "skinned",
+   "object": "ARM_common_clothes_cloak",
+   "channels": {
+    "primary": "cloth",
+    "secondary": "cloth"
+   },
+   "game_items": [
+    "cloak"
+   ],
+   "vertices": 8685,
+   "pruned_influences": 18016,
+   "faces_per_part": [
+    13096,
+    566
+   ]
+  }
+ ]
+}
