@@ -329,6 +329,10 @@ def main():
                     table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg']))
                     for fi, t in enumerate(times):
                         sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
+                        # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
+                        # half way: a 3 m corpse lying towards the camera had only the 23 px below the pivot (orc run 6)
+                        u = min(1.0, fi / max(1, (len(times) - 1) * 0.5)); u = u * u * (3 - 2 * u)
+                        table.location = (0.0, A.get('drift_back_m', 0.0) * u, 0.0)
                         base = os.path.join(c['out'], L['id'], A['name'], d, '%02d' % fi)
                         if warm:   # EEVEE's first render after a layer switch can use half-built shaders: the first mask came
                             warm = False   # out with R/G blends on material seams (Blender 5.3). Render once and throw it away.
@@ -346,7 +350,7 @@ def main():
                             finally: restore(saved)
                 print('sf_render: %s / %s done' % (L['id'], A['name']), flush=True)
     finally:
-        table.rotation_euler = (0.0, 0.0, 0.0); bpy.context.view_layer.update()
+        table.rotation_euler = (0.0, 0.0, 0.0); table.location = (0.0, 0.0, 0.0); bpy.context.view_layer.update()
         arm.parent = par0; arm.matrix_world = mw0; bpy.data.objects.remove(table, do_unlink=True); arm.data.pose_position = 'POSE'
         if o['marker']: bpy.data.collections.remove(gcol)
         if arm.animation_data: arm.animation_data.action = act0
