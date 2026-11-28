@@ -34,7 +34,7 @@ The walk is the GLB's own walk_loop_quaternius, which came free with the model. 
 ## Files here
 
 - `orc_preview.gif`: every animation in every direction at native scale.
-- `orc_ingame_v054.gif`, `orc_ingame_v054.png`, `orc_ingame_v054_corpse.png`: the game build.
+- `orc_ingame_v045.gif`, `orc_ingame_v045.png`, `orc_ingame_v045_corpse.png`: the game build.
 - `rows_check.png`: idle, walk, contact and corpse for all 8 rows, with the pivot cross.
 - `bestiary_pack_fails.txt`: the pack's checks ("all checks pass").
 - `master_info.json`, `masks.json`, `walk0.json`, `walk_ludo.json`, `attack_bboxes.json`: the measurements behind the choices above.
