@@ -180,6 +180,7 @@ function advThink(e) {
   if (d.act === 'flee') { if (A.mode !== 'flee') { ADV.stats.flees++; A.safeAt = GT; e.nav = null; advSay(e, ['Fall back!', 'Too many of them!', 'I need to get out of here!'], 4); } e.foe = null; advSet(e, 'flee', d.why); return; }
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
+  if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.43.3: see advGiveUp
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
   if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
@@ -307,6 +308,14 @@ function advPickGround(e) {
   const c = cands[Math.floor(R() * Math.min(5, cands.length))].m, sn = navSnap(Math.floor(c.x), Math.floor(c.y), 4);
   return sn ? { x: sn[0] + .5, y: sn[1] + .5, near: c.type } : null;
 }
+/* v0.43.3: giving up the hunt while still at home (every hunting ground failed to path, or an outlaw's camp has no game) rests in
+   town for five minutes. Before, 'return' found it already home, 'town' at once, and the next thought sent it hunting again: it
+   stood in the same spot for game hours, flipping between hunt, return and town, where the stuck watchdog (town resets it) and
+   the travel fallback (only for failed journeys) never looked. */
+function advGiveUp(e, why) {
+  const A = e.adv; if (!advInTown(e)) { advSet(e, 'return', [why]); return; }
+  A.huntAt = GT + 300; A.spot = null; e.nav = null; A.ground = null; A.thinkAt = GT + 1; advSet(e, 'town', [why + ': resting in town']);
+}
 function advTravel(e, dt) {
   const A = e.adv, C = ADV.cfg;
   if (e.nav && e.nav.state === 'moving') { navStep(e, dt); return; }
@@ -321,8 +330,8 @@ function advTravel(e, dt) {
       if (A.failN > 12) { A.failN = 0; A.retryAt = GT + 20; } }
     const G = advTownGeo(e); advGo(e, G.center.x, G.center.y + 2, 'home to ' + ADV_TOWN_N[A.town]); return; }
   // hunt
-  if (!A.ground) { if (A.grounds >= C.grounds) { advSet(e, 'return', ['no luck hunting']); return; } A.ground = advPickGround(e); A.groundAt = 0;
-    if (!A.ground && A.crim) { A.grounds = C.grounds; advSet(e, 'return', ['no game near the camp']); return; }   // outlaws stay by their camp
+  if (!A.ground) { if (A.grounds >= C.grounds) { advGiveUp(e, 'no luck hunting'); return; } A.ground = advPickGround(e); A.groundAt = 0;
+    if (!A.ground && A.crim) { A.grounds = C.grounds; advGiveUp(e, 'no game near the camp'); return; }   // outlaws stay by their camp
     if (!A.ground) { const was = A.town; A.grounds = C.grounds;
       if (A.noGameAt === undefined || GT - A.noGameAt > 600) { A.noGameAt = GT; advSet(e, 'return', ['no game near ' + ADV_TOWN_N[was]]); return; }
       (A.dry || (A.dry = {}))[was] = GT + 3600; const others = Object.keys(LIFE_TOWNS).filter(k => k !== was && !(A.dry[k] > GT)), to = others.length ? others[Math.floor(R() * others.length)] : Object.keys(LIFE_TOWNS).find(k => k !== was); A.town = to; e.town = to; A.spot = null; e.nav = null; A.noGameAt = undefined; ADV.stats.moves++;   // twice in ten minutes: move on (§8: travelling between cities)

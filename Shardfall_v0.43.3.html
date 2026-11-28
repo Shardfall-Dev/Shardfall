@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.43.2</title>
+<title>Shardfall v0.43.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -5682,6 +5682,11 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
 function navTick() {
   let left = NAV.budget; NAV.spent = 0;
   const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length) {
+    /* v0.43.2: a search nobody waits for any more is dropped, not finished. Its walker gave up (timeout), was given a new path or
+       goal, or is gone. These used to run on to their node limit (400,000 for an adventurer's long walk): one such search held the
+       background lane for half a minute, every other search queued behind it timed out at 8 s, was asked again and left behind
+       another orphan. Adventurers then stood still for hours and camp patrols never left camp (the flaky soak and patrol checks). */
+    if (Q[0].e && (Q[0].e.gone || Q[0].e.nav !== Q[0].nav || Q[0].nav.job !== Q[0] || Q[0].nav.state !== 'moving')) { const z = Q.shift(); z.status = 'cancelled'; z.search = null; NAV.dropped = (NAV.dropped || 0) + 1; continue; }
     const j = Q[0], before = j.search.expanded, st = j.search.step(room); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
     if (st === 'running') continue;
     Q.shift(); j.status = st;
@@ -5757,7 +5762,7 @@ function navStep(e, dt) {
   const leg = n.legs[n.li]; if (!leg) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); return; }
   if (leg.kind === 'travel') { e.x = leg.x; e.y = leg.y; if (leg.via !== 'stairs') { for (const [ox, oy] of [[0, 2.7], [2.7, 0], [-2.7, 0], [0, -2.7]]) if (canStand(e, leg.x + ox, leg.y + oy)) { e.x = leg.x + ox; e.y = leg.y + oy; break; } } n.li++; n.wp = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; return; }
   if (!n.wp) {
-    if (!n.job) n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.o, n.retries > 0);
+    if (!n.job) { n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.o, n.retries > 0); n.job.e = e; n.job.nav = n; }   // its owner: dropped from the queue once nobody waits for it (navTick)
     if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > 8) return navFail(e, 'timeout'); return; }
     if (n.job.status === 'failed') { if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
@@ -7086,6 +7091,7 @@ function advThink(e) {
   if (d.act === 'flee') { if (A.mode !== 'flee') { ADV.stats.flees++; A.safeAt = GT; e.nav = null; advSay(e, ['Fall back!', 'Too many of them!', 'I need to get out of here!'], 4); } e.foe = null; advSet(e, 'flee', d.why); return; }
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
+  if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.43.3: see advGiveUp
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
   if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
@@ -7213,6 +7219,14 @@ function advPickGround(e) {
   const c = cands[Math.floor(R() * Math.min(5, cands.length))].m, sn = navSnap(Math.floor(c.x), Math.floor(c.y), 4);
   return sn ? { x: sn[0] + .5, y: sn[1] + .5, near: c.type } : null;
 }
+/* v0.43.3: giving up the hunt while still at home (every hunting ground failed to path, or an outlaw's camp has no game) rests in
+   town for five minutes. Before, 'return' found it already home, 'town' at once, and the next thought sent it hunting again: it
+   stood in the same spot for game hours, flipping between hunt, return and town, where the stuck watchdog (town resets it) and
+   the travel fallback (only for failed journeys) never looked. */
+function advGiveUp(e, why) {
+  const A = e.adv; if (!advInTown(e)) { advSet(e, 'return', [why]); return; }
+  A.huntAt = GT + 300; A.spot = null; e.nav = null; A.ground = null; A.thinkAt = GT + 1; advSet(e, 'town', [why + ': resting in town']);
+}
 function advTravel(e, dt) {
   const A = e.adv, C = ADV.cfg;
   if (e.nav && e.nav.state === 'moving') { navStep(e, dt); return; }
@@ -7227,8 +7241,8 @@ function advTravel(e, dt) {
       if (A.failN > 12) { A.failN = 0; A.retryAt = GT + 20; } }
     const G = advTownGeo(e); advGo(e, G.center.x, G.center.y + 2, 'home to ' + ADV_TOWN_N[A.town]); return; }
   // hunt
-  if (!A.ground) { if (A.grounds >= C.grounds) { advSet(e, 'return', ['no luck hunting']); return; } A.ground = advPickGround(e); A.groundAt = 0;
-    if (!A.ground && A.crim) { A.grounds = C.grounds; advSet(e, 'return', ['no game near the camp']); return; }   // outlaws stay by their camp
+  if (!A.ground) { if (A.grounds >= C.grounds) { advGiveUp(e, 'no luck hunting'); return; } A.ground = advPickGround(e); A.groundAt = 0;
+    if (!A.ground && A.crim) { A.grounds = C.grounds; advGiveUp(e, 'no game near the camp'); return; }   // outlaws stay by their camp
     if (!A.ground) { const was = A.town; A.grounds = C.grounds;
       if (A.noGameAt === undefined || GT - A.noGameAt > 600) { A.noGameAt = GT; advSet(e, 'return', ['no game near ' + ADV_TOWN_N[was]]); return; }
       (A.dry || (A.dry = {}))[was] = GT + 3600; const others = Object.keys(LIFE_TOWNS).filter(k => k !== was && !(A.dry[k] > GT)), to = others.length ? others[Math.floor(R() * others.length)] : Object.keys(LIFE_TOWNS).find(k => k !== was); A.town = to; e.town = to; A.spot = null; e.nav = null; A.noGameAt = undefined; ADV.stats.moves++;   // twice in ten minutes: move on (§8: travelling between cities)

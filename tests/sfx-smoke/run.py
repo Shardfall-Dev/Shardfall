@@ -147,11 +147,11 @@ with sync_playwright() as pw:
     tele = J(page, "window.__tries.filter(e => /attack|warn/.test(e))")
     check('rat telegraph plays its attack cue (distinct from the strike)', 'rat.attack' in pl, tele)
     J(page, "__SF.setRng(() => 0); __SF.P.skills.swordsmanship.v = 1000"); page.wait_for_timeout(1500); clear(page)
-    J(page, f"(() => {{ const m = {R}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); page.wait_for_timeout(1000); J(page, "__SF.P.armed = false")
+    J(page, f"(() => {{ const m = {R}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); page.wait_for_function(f"(() => {{ const m = {R}; return !m || m.dead || m.gone; }})()", timeout=8000); page.wait_for_timeout(300); J(page, "__SF.P.armed = false")
     pl = played(page)
     check('killing a rat: swing, flesh impact, species death', 'swing.sword' in pl and 'hit.flesh' in pl and 'rat.death' in pl and 'hit.bone' not in pl, pl)
     # loot that rat
-    clear(page); J(page, "(() => { const c = __SF.ents.find(e => e.kind === 'corpse' && e.mon === 'rat'); __SF.P.x = c.x + .5; __SF.P.y = c.y; __SF.openCorpse(c); })()"); page.wait_for_timeout(700)
+    clear(page); J(page, "(() => { const c = __SF.ents.find(e => e.kind === 'corpse' && e.mon === 'rat'); __SF.P.x = c.x + .5; __SF.P.y = c.y; __SF.openCorpse(c); })()"); page.wait_for_function('__SF.P.lootOpen', timeout=5000); page.wait_for_timeout(100)   # the panel opens 0.35 game seconds after the tap: on a slow runner 700 ms of wall time was not always enough, and Take All then found nothing open
     J(page, "__SF.ACT.takeall()"); page.wait_for_timeout(150)
     pl = played(page)
     check('opening the corpse rummages; Take All gives one coin cue', pl.count('loot.rummage') == 1 and pl.count('loot.coin') == 1, pl)
@@ -159,7 +159,7 @@ with sync_playwright() as pw:
     # skeleton
     purge(); sid = spawn('skeleton', 301.6, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); S_ = f"__SF.ents.find(e => e.id === {sid})"
     tp(page, 300.5, 296.5); page.wait_for_timeout(300); clear(page)
-    J(page, f"(() => {{ const m = {S_}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); purge(sid); page.wait_for_timeout(1000); J(page, "__SF.P.armed = false")
+    J(page, f"(() => {{ const m = {S_}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); purge(sid); page.wait_for_function(f"(() => {{ const m = {S_}; return !m || m.dead || m.gone; }})()", timeout=8000); page.wait_for_timeout(300); J(page, "__SF.P.armed = false")   # until the kill, not a fixed second: a slow runner may not have swung yet
     pl = played(page)
     check('striking a skeleton: hit.bone and skeleton.death (not flesh)', 'hit.bone' in pl and 'skeleton.death' in pl and 'hit.flesh' not in pl, pl)
     # ranged
