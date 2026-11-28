@@ -1,0 +1,13 @@
+{
+ "source": "Ludo getPricing (free lookup) and the Directional Sprites docs, read 2026-11-28. Prices change: refresh this file from getPricing before trusting an estimate.",
+ "plan": "Pro: 1000 credits / month, API + MCP + CLI access, every API generation is charged (web-app 'unlimited' does not apply to the API)",
+ "free": ["getAccount", "listGenerations", "listMyAnimations", "listAnimationPresets", "listDirectionalSpriteStyles", "previewDirectionalSprites", "fitDirectionalAccessory", "attachDirectionalAccessories", "export3DModel", "searchDocs", "getDocs", "getPricing", "getApiJob", "listApiJobs"],
+ "unit_credits": {
+  "create3DModelImage": 0.5,
+  "create3DModel:prop": 4, "create3DModel:hero": 15, "create3DModel:low-poly": 10, "rig": 1,
+  "rigModel": 1,
+  "animate3DModelPreset": 0.5, "animate3DModel": 0.5, "createAnimation": 0.5,
+  "createDirectionalSprites": 1, "createDirectionalStills": 0.5, "normalMap:sheet": 0.5,
+  "createImage": 0.5, "editImage": 0.5, "editImage:mask": 1, "removeBackground": 0.5, "upscaleImage": 0.5, "generateWithStyle": 0.5
+ }
+}

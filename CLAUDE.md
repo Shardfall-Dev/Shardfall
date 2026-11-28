@@ -11,6 +11,7 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - For implementation work, use a feature branch, run the relevant checks, and open a pull request. Leave merging to the owner unless they ask you to merge.
 - Keep game code, assets and documentation in their existing folders. Generated art (for example from Ludo) goes under assets/art/, following the conventions in docs/art/.
 - If you can't reach the repo or a tool you need, say what access is missing.
+- Blender master .blend files are build products: rebuild them with tools/art-pipeline/blender/import_ludo_base.py and keep them in work/ (gitignored). Commit the inputs (GLB, configs, scripts). Only hand-made Blender work that no script can rebuild goes under assets/art/blender/<asset>/<version>/.
 
 ## Builds and versions
 
@@ -27,6 +28,7 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - The Living World expansion (`docs/WORLD_SIMULATION_MASTER.md`) is built one phase at a time. Stop after each phase is tested, and track progress in `docs/WORLD_SIMULATION_PROGRESS.md`.
 - Server Foundation (`server/`, `docs/server/`): Node/TypeScript/Fastify, WebSocket, PostgreSQL, Supabase Auth. Play Offline and Play Online both exist, and offline saves are never authoritative online. Don't call the game fully multiplayer until gameplay is server-authoritative. Hosting decisions are deferred until the owner says otherwise.
 - Human and armour sprites are rendered from 3D models (`tools/sprites3d/`). The layered equipment renderer is `SF.GEAR` (`src/gear.js`, `src/gear-render.js`).
+- Human clothing and armour follow `docs/art/ARMOR_BIBLE.md`: one master silhouette per family, fitted to both shared bodies, with materials and colours from R/G/B recolour masks, not new meshes. Slots are the game's `EQ.SLOTS` ids. Which NPC wears what is in `docs/art/NPC_COSTUME_MATRIX.md` and `docs/art/NPC_LOOK_ASSIGNMENTS.md`.
 
 ## Ludo (art and audio generation)
 
