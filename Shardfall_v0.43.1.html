@@ -292,8 +292,20 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .scr{position:fixed;inset:0;z-index:40;background:rgba(6,10,20,.97);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 10px)}
 .scr[hidden]{display:none}
 .scrbar{display:flex;gap:10px;align-items:center;margin-bottom:8px}.scrbar b{font:700 16px var(--px);color:#ffe08a;margin-right:auto}.scrbar .note{font-size:11px;color:var(--dim)}
-.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:620px;margin:auto;width:100%}
-.mgrid button{height:64px;border-radius:10px;background:linear-gradient(#1c2a48,#0e1628);border:1px solid var(--edge);font:600 14px var(--px)}
+/* Brass-bound field menu and character sheet */
+#menuScr,#eqwin,#panel{background:linear-gradient(135deg,#25302e,#182220 54%,#111917);border:1px solid #94825e;border-radius:6px;color:#f1eadb;box-shadow:inset 0 0 0 3px #18201e,inset 0 0 0 4px #524e3f,0 8px 24px #0009}
+#menuScr{position:fixed;inset:auto max(12px,env(safe-area-inset-right)) auto auto;top:max(12px,env(safe-area-inset-top));margin:0;width:min(336px,calc(100vw - 24px));max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overflow:auto;padding:12px}
+#menuScr::backdrop{background:rgba(4,10,9,.16)}
+#menuScr .scrbar,.eqh,#panel .ph{border-bottom:1px solid #75694f}
+#menuScr .scrbar{padding:0 2px 5px;margin-bottom:6px}
+#menuScr .scrbar b,.eqh b,#panel .ph b{font:600 18px Georgia,serif;color:#f0dfb1}
+#menuScr .x,.eqh .x{width:44px;height:44px;flex:none;font-size:24px}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.mgrid button{min-height:46px;display:flex;align-items:center;gap:7px;padding:5px 8px;text-align:left;background:#ffffff06;border:1px solid #ffffff15;border-radius:3px;font:600 15px "Alegreya Sans",system-ui,sans-serif}
+.mgrid button:hover,.mgrid button:focus-visible{background:#bda67124;border-color:#af9968}
+#eqwin .eqh{padding-left:12px}
+#eqwin .eqfig{border-radius:40% 40% 4px 4px;background:radial-gradient(ellipse at 50% 45%,#465049,#1c2824 72%);border-color:#776d52}
+#eqwin .eqstat{border-top:1px solid #615b48;padding:8px 4px;font:13px/1.4 "Alegreya Sans",system-ui,sans-serif}
 #mapc{flex:1;width:100%;min-height:0;border-radius:10px;touch-action:none;border:1px solid var(--edge)}
 body.scr-open #act,body.scr-open #b-run,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
 body.pan-open #act,body.pan-open #b-run,body.pan-open #obj{display:none}
@@ -375,7 +387,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <div id="chips"></div>
 </div>
 <div id="tgt" class="panel" hidden></div>
-<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
+<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
 <button id="obj" data-a="journal" hidden><i>!</i><span></span></button>
 <div id="log"></div>
 <div id="act">
@@ -388,8 +400,19 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
 </div>
 <button class="round" id="b-run" data-a="sprint">Sprint</button>
-<div id="menuScr" class="scr" hidden><div class="scrbar"><b>Menu <small style="opacity:.6;font-size:11px">v0.17 · sound v1.0.0</small></b><button class="btn" data-a="scrclose">✕ Close</button></div>
- <div class="mgrid"><button data-a="mgo" data-p="bag">Pack</button><button data-a="mgo" data-p="gear">Gear</button><button data-a="mgo" data-p="eqwin">Equip</button><button data-a="mgo" data-p="skills">Skills</button><button data-a="mgo" data-p="spells">Spells</button><button data-a="mgo" data-p="journal">Journal</button><button data-a="map">Map</button><button data-a="mgo" data-p="logp">Log</button><button data-a="mgo" data-p="menu">Options</button></div></div>
+<dialog id="menuScr" aria-labelledby="menuTitle">
+ <div class="scrbar"><b id="menuTitle">Game menu</b><button class="x" data-a="scrclose" aria-label="Close menu">×</button></div>
+ <div class="mgrid">
+  <button data-a="mgo" data-p="eqwin" data-icon="plate">Character</button>
+  <button data-a="mgo" data-p="bag" data-icon="gold">Backpack</button>
+  <button data-a="mgo" data-p="skills" data-icon="hammer">Skills</button>
+  <button data-a="mgo" data-p="spells" data-icon="spellbook">Spellbook</button>
+  <button data-a="map" data-icon="rune">World map</button>
+  <button data-a="mgo" data-p="journal" data-icon="journal">Journal</button>
+  <button data-a="mgo" data-p="logp" data-icon="bellshard">Event log</button>
+  <button data-a="mgo" data-p="menu" data-icon="repairkit">Options</button>
+ </div>
+</dialog>
 <div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
 <div id="ghost" class="panel" hidden><b>You are a ghost</b><p></p><button class="btn ac" data-a="ghostret"></button><button class="btn" data-a="report" hidden></button></div>
 <div id="panel" class="panel" hidden></div>
@@ -9471,10 +9494,24 @@ function journalPanel() {
 let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; resetInput();
-  document.body.classList.add('scr-open'); $('#menuScr').hidden = k !== 'menu'; $('#mapScr').hidden = k !== 'map';
+  const menu = $('#menuScr');
+  if (k === 'menu') {
+    if (!menu.open) menu.showModal();
+  } else if (menu.open) menu.close();
+  document.body.classList.toggle('scr-open', k === 'map'); $('#mapScr').hidden = k !== 'map';
   if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
 }
-function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#menuScr').hidden = true; $('#mapScr').hidden = true; }
+function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); if ($('#menuScr').open) $('#menuScr').close(); $('#mapScr').hidden = true; }
+const fieldMenu = $('#menuScr');
+for (const button of fieldMenu.querySelectorAll('[data-icon]')) {
+  button.insertAdjacentHTML('afterbegin', bagIcon({ id: button.dataset.icon }, 30));
+}
+fieldMenu.addEventListener('cancel', e => { e.preventDefault(); closeScreen(); });
+fieldMenu.addEventListener('click', e => {
+  if (e.target !== fieldMenu) return;
+  const r = fieldMenu.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeScreen();
+});
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
 function buildMapImgs() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
@@ -9972,7 +10009,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 let PANEL = null, PTAB = null, ASSIGN = null;
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
-function openPanel(k, tab) { resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }
+function openPanel(k, tab) { if (k === 'gear') { toggleEqWin(true); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
@@ -10087,9 +10124,6 @@ function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.S
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
     return `<span title="${esc(tip)}">${SF.STATS.NAME[k]}</span><span><button class="lk lk-${L[k]}" data-a="statlock" data-k="${k}" aria-label="${SF.STATS.NAME[k]} lock: ${L[k]} (tap to change)" title="${L[k]}">${sym[L[k]]}</button> ${b[k]}${eff !== b[k] ? ` <span class="note">(${eff} now)</span>` : ''}</span>`; }).join(''); }
 const PANELS = {
-  gear: () => { let h = `<div class="kv"><span>Title</span><span>${esc(SF.CREATION.title(P))}</span>${statRowsHtml()}<span>Attribute total</span><span>${SF.STATS.total(P)} / ${SF.STAT_CAP}</span><span>Health</span><span>${Math.floor(P.hp)} / ${SF.maxHp(P)}</span><span>Stamina</span><span>${Math.floor(P.stam)} / ${SF.maxStam(P)}</span><span>Mana</span><span>${Math.floor(P.mana)} / ${SF.maxMana(P)}</span><span>Armor rating</span><span>${armorVal()}</span><span>Carried</span><span>${fmtWt(carryWt())} / ${fmtWt(SF.carryCap(P))} · ${encumb().n}</span><span>Weapon</span><span>${wDef().fam} · ${wDef().dmg.join('–')} · reach ${wDef().reach} m · swing every ${SF.swingDelay(P.stam, wDef().speed).toFixed(2)} s</span><span>Bound shrine</span><span>${SHRINES.find(s => s.id === P.bound).n}</span><span>Skills</span><span>${f1(SF.totalSkill(P))} / 700.0</span></div><div class="sec">Equipped ${btn('eqwin', 'Paper doll (C)', {}, 'ac')}</div>`;
-    for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (!it && !['weapon', 'shield', 'chest'].includes(s)) continue; h += `<div class="row"><span class="v" style="width:5.5em">${SF.EQ.SLOT[s].n}</span>${it ? rowIcon(it) : ''}<span class="nm">${it ? esc(iname(it)) : '<span class="note">empty</span>'}</span>${it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) ? btn('repair', 'Repair', { u: it.uid }) : ''}${it && SF.ITEMS[it.id].trade ? btn('uneq', 'Remove', { s }) : ''}</div>`; }
-    return ['Character', h + '<p class="note">Attributes grow as you use your skills (up to 100 each, 225 together). ▲ raise · ■ hold · ▼ lower: only a Raise attribute grows, and at 225 a gain takes a point from an attribute set to Lower.</p>']; },
   skills: () => skillsPanel(),
   spells: () => spellbookPanel(),
   abilities: () => ['Abilities', `<p class="note">Use now or put an action on a hotbar slot. Every skill with a use is here; the Skills page has the same Use buttons.</p>` + ABIL_LIST.filter(([id]) => ABIL[id] || ['hide', 'track', 'meditate'].includes(id)).map(([id, n]) => `<div class="row"><span class="nm">${n}${cdLeft(id) > 0 ? ` <span class="note">${Math.ceil(cdLeft(id))} s</span>` : ''}</span>${btn('abil', 'Use', { id })}${btn('assign', 'Slot', { k: 'act', id })}</div>`).join('')],
@@ -10137,7 +10171,7 @@ const ACT = {
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
   hudmenu: () => { openScreen('menu'); snd('ui.open'); }, map: () => { openScreen('map'); snd('ui.open'); }, scrclose: () => { closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
-  mgo: d => { closeScreen(); ACT[d.p](); },
+  mgo: d => { closeScreen(); if (d.p === 'eqwin') toggleEqWin(true); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; Q().beacon = 1; snd('quest.accept'); SF.addItem(P.pack, SF.newItem('wick', 1)); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; SF.addItem(P.pack, SF.newItem('wick', 1)); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
   qturn: () => { if (Q().beacon !== 2) return; Q().beacon = 3; snd('quest.complete'); SF.addItem(P.pack, SF.newItem('bandage', 5)); SF.addItem(P.pack, SF.newItem('gold', 40)); log('Quest complete: A Light for the Quay. +5 bandages, +40 gold.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); closePanel(); save(); },
@@ -10980,7 +11014,9 @@ function eqSlotHtml(s) {
 function eqStatsHtml() {
   const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc);
   const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`;
-  return `<div class="eqstat">${kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`)}${kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`)}${kv('Attack speed', SF.swingDelay(P.stam, w.speed).toFixed(2) + ' s per swing')}`
+  return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}${kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`)}${kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`)}${kv('Attack speed', SF.swingDelay(P.stam, w.speed).toFixed(2) + ' s per swing')}`
+    + kv('Weapon reach', w.reach + ' m') + kv('Base damage', w.dmg.join('–')) + kv('Weapon family', w.fam)
+    + kv('Bound shrine', SHRINES.find(s => s.id === P.bound)?.n || 'Unbound') + kv('Skills', f1(SF.totalSkill(P)) + ' / 700.0')
     + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '') + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '')
     + statRowsHtml() + kv('Attribute total', `${SF.STATS.total(P)} / ${SF.STAT_CAP}`) + (e.dexMod ? kv('Dexterity now', `${e.dex} <span class="note">(${P.dex} ${e.dexMod})</span>`, 'warn') : '')
     + kv('Dexterity penalty', e.dexMod ? String(e.dexMod) : 'none') + kv('Meditation', e.med ? `−${Math.round(e.med * 100)}% mana regeneration` : 'unhindered', e.med ? 'warn' : '')
@@ -11029,7 +11065,7 @@ function placeEqWin() {
 addEventListener('resize', () => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); });
 addEventListener('orientationchange', () => setTimeout(() => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); }, 250));
 /* called after every equipment change and from the HUD refresh: transient effective stats, the appearance-change hook, the window */
-function eqChanged() { renderEqWin(true); if (PANEL === 'bag' || PANEL === 'gear') renderPanel(); }
+function eqChanged() { renderEqWin(true); if (PANEL === 'bag') renderPanel(); }
 function eqTick() {
   EQ.refresh(P); const sig = EQ.signature(P);
   if (sig !== EQW.sig) { const first = !EQW.sig; EQW.sig = sig; if (!first) { const look = EQ.appearance(P); simEmit('AppearanceChanged', { actor: aidOf(P), layers: look.map(l => l.asset) }); try { dispatchEvent(new CustomEvent('sf:appearance', { detail: { actor: aidOf(P), layers: look } })); } catch (_) { } } }

@@ -1798,10 +1798,24 @@ function journalPanel() {
 let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; resetInput();
-  document.body.classList.add('scr-open'); $('#menuScr').hidden = k !== 'menu'; $('#mapScr').hidden = k !== 'map';
+  const menu = $('#menuScr');
+  if (k === 'menu') {
+    if (!menu.open) menu.showModal();
+  } else if (menu.open) menu.close();
+  document.body.classList.toggle('scr-open', k === 'map'); $('#mapScr').hidden = k !== 'map';
   if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
 }
-function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#menuScr').hidden = true; $('#mapScr').hidden = true; }
+function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); if ($('#menuScr').open) $('#menuScr').close(); $('#mapScr').hidden = true; }
+const fieldMenu = $('#menuScr');
+for (const button of fieldMenu.querySelectorAll('[data-icon]')) {
+  button.insertAdjacentHTML('afterbegin', bagIcon({ id: button.dataset.icon }, 30));
+}
+fieldMenu.addEventListener('cancel', e => { e.preventDefault(); closeScreen(); });
+fieldMenu.addEventListener('click', e => {
+  if (e.target !== fieldMenu) return;
+  const r = fieldMenu.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeScreen();
+});
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
 function buildMapImgs() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
@@ -2299,7 +2313,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 let PANEL = null, PTAB = null, ASSIGN = null;
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
-function openPanel(k, tab) { resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }
+function openPanel(k, tab) { if (k === 'gear') { toggleEqWin(true); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
@@ -2414,9 +2428,6 @@ function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.S
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
     return `<span title="${esc(tip)}">${SF.STATS.NAME[k]}</span><span><button class="lk lk-${L[k]}" data-a="statlock" data-k="${k}" aria-label="${SF.STATS.NAME[k]} lock: ${L[k]} (tap to change)" title="${L[k]}">${sym[L[k]]}</button> ${b[k]}${eff !== b[k] ? ` <span class="note">(${eff} now)</span>` : ''}</span>`; }).join(''); }
 const PANELS = {
-  gear: () => { let h = `<div class="kv"><span>Title</span><span>${esc(SF.CREATION.title(P))}</span>${statRowsHtml()}<span>Attribute total</span><span>${SF.STATS.total(P)} / ${SF.STAT_CAP}</span><span>Health</span><span>${Math.floor(P.hp)} / ${SF.maxHp(P)}</span><span>Stamina</span><span>${Math.floor(P.stam)} / ${SF.maxStam(P)}</span><span>Mana</span><span>${Math.floor(P.mana)} / ${SF.maxMana(P)}</span><span>Armor rating</span><span>${armorVal()}</span><span>Carried</span><span>${fmtWt(carryWt())} / ${fmtWt(SF.carryCap(P))} · ${encumb().n}</span><span>Weapon</span><span>${wDef().fam} · ${wDef().dmg.join('–')} · reach ${wDef().reach} m · swing every ${SF.swingDelay(P.stam, wDef().speed).toFixed(2)} s</span><span>Bound shrine</span><span>${SHRINES.find(s => s.id === P.bound).n}</span><span>Skills</span><span>${f1(SF.totalSkill(P))} / 700.0</span></div><div class="sec">Equipped ${btn('eqwin', 'Paper doll (C)', {}, 'ac')}</div>`;
-    for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (!it && !['weapon', 'shield', 'chest'].includes(s)) continue; h += `<div class="row"><span class="v" style="width:5.5em">${SF.EQ.SLOT[s].n}</span>${it ? rowIcon(it) : ''}<span class="nm">${it ? esc(iname(it)) : '<span class="note">empty</span>'}</span>${it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) ? btn('repair', 'Repair', { u: it.uid }) : ''}${it && SF.ITEMS[it.id].trade ? btn('uneq', 'Remove', { s }) : ''}</div>`; }
-    return ['Character', h + '<p class="note">Attributes grow as you use your skills (up to 100 each, 225 together). ▲ raise · ■ hold · ▼ lower: only a Raise attribute grows, and at 225 a gain takes a point from an attribute set to Lower.</p>']; },
   skills: () => skillsPanel(),
   spells: () => spellbookPanel(),
   abilities: () => ['Abilities', `<p class="note">Use now or put an action on a hotbar slot. Every skill with a use is here; the Skills page has the same Use buttons.</p>` + ABIL_LIST.filter(([id]) => ABIL[id] || ['hide', 'track', 'meditate'].includes(id)).map(([id, n]) => `<div class="row"><span class="nm">${n}${cdLeft(id) > 0 ? ` <span class="note">${Math.ceil(cdLeft(id))} s</span>` : ''}</span>${btn('abil', 'Use', { id })}${btn('assign', 'Slot', { k: 'act', id })}</div>`).join('')],
@@ -2464,7 +2475,7 @@ const ACT = {
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
   hudmenu: () => { openScreen('menu'); snd('ui.open'); }, map: () => { openScreen('map'); snd('ui.open'); }, scrclose: () => { closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
-  mgo: d => { closeScreen(); ACT[d.p](); },
+  mgo: d => { closeScreen(); if (d.p === 'eqwin') toggleEqWin(true); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; Q().beacon = 1; snd('quest.accept'); SF.addItem(P.pack, SF.newItem('wick', 1)); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; SF.addItem(P.pack, SF.newItem('wick', 1)); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
   qturn: () => { if (Q().beacon !== 2) return; Q().beacon = 3; snd('quest.complete'); SF.addItem(P.pack, SF.newItem('bandage', 5)); SF.addItem(P.pack, SF.newItem('gold', 40)); log('Quest complete: A Light for the Quay. +5 bandages, +40 gold.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); closePanel(); save(); },

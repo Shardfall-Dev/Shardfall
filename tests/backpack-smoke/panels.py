@@ -72,11 +72,13 @@ def run(pg, tag, phone):
         pg.evaluate(FILL, [id])
         r = pg.evaluate("""id => { const S = __SF, P = S.P, SF = S.SF, it = P.pack.items[0]; S.ACT.equip({ u: it.uid });
           const w = SF.WEAPONS[SF.ITEMS[id].wpn], cur = S.W; S.openPanel('gear');
-          const i = document.querySelector('#panel .row > .bagico[data-icon="' + id + '"]');
+          const i = document.querySelector('#eqwin [data-s=weapon] .bagico[data-icon="' + id + '"]');
           return { eq: P.equip.weapon && P.equip.weapon.id, same: cur === w, n: w && w.n, icon: !!i, w: i && Math.round(i.getBoundingClientRect().width) }; }""", id)
-        check(r['eq'] == id and r['same'] and r['icon'] and r['w'] == 28, f'{tag} equipment: {id} equips with its own weapon profile and shows its icon', r)
+        check(r['eq'] == id and r['same'] and r['icon'] and r['w'] == 36, f'{tag} equipment: {id} equips with its own weapon profile and shows its icon', r)
         if id == 'heavycrossbow': pg.screenshot(path=f'{shots}/{tag}-equipment.png')
     pg.evaluate("() => { const S = __SF; if (S.P.equip.weapon) S.ACT.uneq({ s: 'weapon' }); }")
+
+    pg.evaluate('__SF.toggleEqWin(false)')
 
     # ---------- vendors: Harl (smith) and the workshop sell the weapons; selling shows the icon too ----------
     for role, ids in [('smith', ['kryss', 'spear', 'battleaxe', 'mace', 'waraxe']), ('workshop', ['heavycrossbow'])]:

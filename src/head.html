@@ -292,8 +292,20 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .scr{position:fixed;inset:0;z-index:40;background:rgba(6,10,20,.97);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 10px)}
 .scr[hidden]{display:none}
 .scrbar{display:flex;gap:10px;align-items:center;margin-bottom:8px}.scrbar b{font:700 16px var(--px);color:#ffe08a;margin-right:auto}.scrbar .note{font-size:11px;color:var(--dim)}
-.mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:620px;margin:auto;width:100%}
-.mgrid button{height:64px;border-radius:10px;background:linear-gradient(#1c2a48,#0e1628);border:1px solid var(--edge);font:600 14px var(--px)}
+/* Brass-bound field menu and character sheet */
+#menuScr,#eqwin,#panel{background:linear-gradient(135deg,#25302e,#182220 54%,#111917);border:1px solid #94825e;border-radius:6px;color:#f1eadb;box-shadow:inset 0 0 0 3px #18201e,inset 0 0 0 4px #524e3f,0 8px 24px #0009}
+#menuScr{position:fixed;inset:auto max(12px,env(safe-area-inset-right)) auto auto;top:max(12px,env(safe-area-inset-top));margin:0;width:min(336px,calc(100vw - 24px));max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overflow:auto;padding:12px}
+#menuScr::backdrop{background:rgba(4,10,9,.16)}
+#menuScr .scrbar,.eqh,#panel .ph{border-bottom:1px solid #75694f}
+#menuScr .scrbar{padding:0 2px 5px;margin-bottom:6px}
+#menuScr .scrbar b,.eqh b,#panel .ph b{font:600 18px Georgia,serif;color:#f0dfb1}
+#menuScr .x,.eqh .x{width:44px;height:44px;flex:none;font-size:24px}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.mgrid button{min-height:46px;display:flex;align-items:center;gap:7px;padding:5px 8px;text-align:left;background:#ffffff06;border:1px solid #ffffff15;border-radius:3px;font:600 15px "Alegreya Sans",system-ui,sans-serif}
+.mgrid button:hover,.mgrid button:focus-visible{background:#bda67124;border-color:#af9968}
+#eqwin .eqh{padding-left:12px}
+#eqwin .eqfig{border-radius:40% 40% 4px 4px;background:radial-gradient(ellipse at 50% 45%,#465049,#1c2824 72%);border-color:#776d52}
+#eqwin .eqstat{border-top:1px solid #615b48;padding:8px 4px;font:13px/1.4 "Alegreya Sans",system-ui,sans-serif}
 #mapc{flex:1;width:100%;min-height:0;border-radius:10px;touch-action:none;border:1px solid var(--edge)}
 body.scr-open #act,body.scr-open #b-run,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
 body.pan-open #act,body.pan-open #b-run,body.pan-open #obj{display:none}
@@ -375,7 +387,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <div id="chips"></div>
 </div>
 <div id="tgt" class="panel" hidden></div>
-<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
+<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
 <button id="obj" data-a="journal" hidden><i>!</i><span></span></button>
 <div id="log"></div>
 <div id="act">
@@ -388,8 +400,19 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
 </div>
 <button class="round" id="b-run" data-a="sprint">Sprint</button>
-<div id="menuScr" class="scr" hidden><div class="scrbar"><b>Menu <small style="opacity:.6;font-size:11px">v0.17 · sound v1.0.0</small></b><button class="btn" data-a="scrclose">✕ Close</button></div>
- <div class="mgrid"><button data-a="mgo" data-p="bag">Pack</button><button data-a="mgo" data-p="gear">Gear</button><button data-a="mgo" data-p="eqwin">Equip</button><button data-a="mgo" data-p="skills">Skills</button><button data-a="mgo" data-p="spells">Spells</button><button data-a="mgo" data-p="journal">Journal</button><button data-a="map">Map</button><button data-a="mgo" data-p="logp">Log</button><button data-a="mgo" data-p="menu">Options</button></div></div>
+<dialog id="menuScr" aria-labelledby="menuTitle">
+ <div class="scrbar"><b id="menuTitle">Game menu</b><button class="x" data-a="scrclose" aria-label="Close menu">×</button></div>
+ <div class="mgrid">
+  <button data-a="mgo" data-p="eqwin" data-icon="plate">Character</button>
+  <button data-a="mgo" data-p="bag" data-icon="gold">Backpack</button>
+  <button data-a="mgo" data-p="skills" data-icon="hammer">Skills</button>
+  <button data-a="mgo" data-p="spells" data-icon="spellbook">Spellbook</button>
+  <button data-a="map" data-icon="rune">World map</button>
+  <button data-a="mgo" data-p="journal" data-icon="journal">Journal</button>
+  <button data-a="mgo" data-p="logp" data-icon="bellshard">Event log</button>
+  <button data-a="mgo" data-p="menu" data-icon="repairkit">Options</button>
+ </div>
+</dialog>
 <div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
 <div id="ghost" class="panel" hidden><b>You are a ghost</b><p></p><button class="btn ac" data-a="ghostret"></button><button class="btn" data-a="report" hidden></button></div>
 <div id="panel" class="panel" hidden></div>
