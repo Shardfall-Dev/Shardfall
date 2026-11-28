@@ -16,7 +16,7 @@ What it does:
   * renames the GLB's own animation(s) to the game action names given with --anim (default Walk=walk_loop_quaternius) and
     gives every action a fake user so it survives saving
   * --anim-glb NAME=FILE imports an extra animation made for THIS model (Ludo animate3DModelPreset / animate3DModel glb_url)
-    as a bone action named NAME. Ludo clip GLBs have no skin, so the glTF importer would bring their joints in as empties
+    as a bone action named NAME (NAME=FILE#pin_root keeps the root over its start on the ground: for a death that travels). Ludo clip GLBs have no skin, so the glTF importer would bring their joints in as empties
     with object actions (assigned to the armature they moved the whole orc 1 m down and barely bent a bone: first orc run,
     2026-11-28). Such clips are read straight from the GLB instead: every joint's world motion relative to its rest (glTF
     node TRS) is turned into pose-bone keys on our armature, sampled at the scene fps. The same conversion is run on the
@@ -176,10 +176,17 @@ def bisect(ts, t):
     return lo
 
 
-def clip_to_action(arm, A0, path, name, anim_index=0):
-    """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest"""
+def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False):
+    """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
+    pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
+    160 px cell in the E and W rows; pinned, the body folds down around the pivot)."""
     rest, frames, fps = sample_clip(path, anim_index)
     bones = [b for b in arm.data.bones if b.name in rest]
+    if pin_root:
+        root = next(b.name for b in bones if not b.parent); p0 = frames[0][root].to_translation()
+        for G in frames:
+            d = G[root].to_translation() - p0; T = Matrix.Translation(Vector((d.x, 0.0, d.z)))   # glTF ground plane = x, z
+            for k in G: G[k] = T.inverted() @ G[k]
     missing = [b.name for b in arm.data.bones if b.name not in rest]
     if missing: print('import_ludo_base: WARNING %s has no joint for bone(s) %s (left at rest)' % (path, ', '.join(missing)))
     A0i = A0.inverted(); C, Ci = GL2BL, GL2BL.inverted()
@@ -215,9 +222,11 @@ def clip_to_action(arm, A0, path, name, anim_index=0):
         prefs.keyframe_new_interpolation_type = interp0
     for pb in arm.pose.bones: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
     arm.animation_data.action = prev
-    period = find_cycle(pose_q, [b.name for b in bones])
-    act.use_frame_range = True; act.frame_start = 0; act.frame_end = period or (len(pose_q) - 1)
-    return act, {'frames': len(pose_q), 'fps': fps, 'cycle_frames': period, 'cycles': round((len(pose_q) - 1) / period, 2) if period else 1}
+    names = [b.name for b in bones]; period = find_cycle(pose_q, names); start = 0
+    if period:   # mocap-style clips do not repeat exactly: take the cycle whose end comes back closest to its start
+        start = min(range(0, len(pose_q) - period), key=lambda k: sum(1 - abs(pose_q[k][bn][0].dot(pose_q[k + period][bn][0])) for bn in names))
+    act.use_frame_range = True; act.frame_start = start; act.frame_end = start + period if period else len(pose_q) - 1
+    return act, {'frames': len(pose_q), 'fps': fps, 'cycle_frames': period, 'cycle_start': start, 'cycles': round((len(pose_q) - 1) / period, 2) if period else 1}
 
 
 def find_cycle(pose_q, names):
@@ -233,7 +242,7 @@ def find_cycle(pose_q, names):
     if not E: return None
     med = sorted(E.values())[len(E) // 2]
     for L in sorted(E):
-        if E[L] < 0.1 * med and E[L] <= E.get(L - 1, 9) and E[L] <= E.get(L + 1, 9) and E[L] < 2e-4: return L
+        if E[L] < 0.1 * med and E[L] <= E.get(L - 1, 9) and E[L] <= E.get(L + 1, 9) and E[L] < 1e-3: return L
     return None
 
 
@@ -307,6 +316,7 @@ def main():
         print('import_ludo_base: clip conversion check on %s: %.4f m' % (named[0], check))
         if check > 0.02: raise SystemExit('import_ludo_base: the clip conversion is off by %.3f m on the master\'s own animation' % check)
     for game_name, path in o['anim_glb']:
+        pin = path.endswith('#pin_root'); path = path[:-len('#pin_root')] if pin else path
         g, _ = read_glb(path)
         if not g.get('animations'): print('import_ludo_base: WARNING %s has no animation' % path); continue
         if g.get('skins'):          # a full rigged GLB: the importer makes a real bone action
@@ -315,10 +325,10 @@ def main():
             for x in objs2: bpy.data.objects.remove(x, do_unlink=True)   # keep the action, drop the duplicate rig
             clips[game_name] = {'source': os.path.basename(path), 'mode': 'importer'}
         else:
-            a, ci = clip_to_action(arm, A0, path, game_name); named.append(game_name)
+            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin); named.append(game_name); ci['pin_root'] = pin
             clips[game_name] = dict(ci, source=os.path.basename(path), mode='converted')
             print('import_ludo_base: %s <- %s: %d frames at %g fps, %s' % (game_name, os.path.basename(path), ci['frames'], ci['fps'],
-                  'one cycle = %d frames (%.2f cycles in the clip)' % (ci['cycle_frames'], ci['cycles']) if ci['cycle_frames'] else 'does not repeat'))
+                  'one cycle = frames %d-%d (%.2f cycles in the clip)' % (ci['cycle_start'], ci['cycle_start'] + ci['cycle_frames'], ci['cycles']) if ci['cycle_frames'] else 'does not repeat'))
     if not arm.animation_data: arm.animation_data_create()
     if named: arm.animation_data.action = bpy.data.actions[named[0]]
 
