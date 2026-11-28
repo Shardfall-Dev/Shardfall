@@ -176,7 +176,7 @@ def bisect(ts, t):
     return lo
 
 
-def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False):
+def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0)):
     """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
     pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
     160 px cell in the E and W rows), then slides the body as it drops so the final pose is centred on the pivot."""
@@ -195,7 +195,7 @@ def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False):
         h0, h1 = frames[0][root].to_translation().y, last[root].to_translation().y
         for G in frames:
             u = max(0.0, min(1.0, (h0 - G[root].to_translation().y) / (h0 - h1))) if abs(h0 - h1) > 1e-4 else 1.0
-            u = u * u * (3 - 2 * u); T = Matrix.Translation(Vector((-cx * u, 0.0, -cz * u)))
+            u = u * u * (3 - 2 * u); T = Matrix.Translation(Vector(((extra[0] - cx) * u, 0.0, (extra[1] - cz) * u)))
             for k in G: G[k] = T @ G[k]
     missing = [b.name for b in arm.data.bones if b.name not in rest]
     if missing: print('import_ludo_base: WARNING %s has no joint for bone(s) %s (left at rest)' % (path, ', '.join(missing)))
@@ -237,6 +237,32 @@ def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False):
         start = min(range(0, len(pose_q) - period), key=lambda k: sum(1 - abs(pose_q[k][bn][0].dot(pose_q[k + period][bn][0])) for bn in names))
     act.use_frame_range = True; act.frame_start = start; act.frame_end = start + period if period else len(pose_q) - 1
     return act, {'frames': len(pose_q), 'fps': fps, 'cycle_frames': period, 'cycle_start': start, 'cycles': round((len(pose_q) - 1) / period, 2) if period else 1}
+
+
+def posed_bbox_xy(meshes):
+    """horizontal world bounds of the evaluated (posed) meshes at the current frame"""
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); xs, ys = [], []
+    for o in meshes:
+        oe = o.evaluated_get(dg); me = oe.to_mesh(); mw = oe.matrix_world
+        for v in me.vertices: p = mw @ v.co; xs.append(p.x); ys.append(p.y)
+        oe.to_mesh_clear()
+    return (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys)
+
+
+def centre_corpse(arm, A0, meshes, path, name, act, info):
+    """second pass for a pinned death: the joints leave out the weapon, so centre the whole posed mesh of the last frame
+    (the cleaver in the outstretched hand pushed the corpse out of the cell: orc run 5)"""
+    if not arm.animation_data: arm.animation_data_create()
+    prev = arm.animation_data.action; arm.animation_data.action = act
+    if hasattr(arm.animation_data, 'action_slot') and act.slots: arm.animation_data.action_slot = act.slots[0]
+    bpy.context.scene.frame_set(int(act.frame_range[1])); mx, my, wx, wy = posed_bbox_xy(meshes)
+    arm.animation_data.action = prev
+    # world offset -> glTF ground offset: world = W3 @ A0^-1 @ C @ gl (rotation and scale only)
+    M = arm.matrix_world.to_3x3() @ A0.inverted().to_3x3() @ GL2BL.to_3x3(); t = M.inverted() @ Vector((-mx, -my, 0.0))
+    bpy.data.actions.remove(act)
+    act2, ci = clip_to_action(arm, A0, path, name, pin_root=True, extra=(t.x, t.z))
+    info.update(ci, corpse_shift_m=[round(-mx, 3), round(-my, 3)], corpse_size_m=[round(wx, 3), round(wy, 3)])
+    return act2
 
 
 def find_cycle(pose_q, names):
@@ -335,7 +361,9 @@ def main():
             for x in objs2: bpy.data.objects.remove(x, do_unlink=True)   # keep the action, drop the duplicate rig
             clips[game_name] = {'source': os.path.basename(path), 'mode': 'importer'}
         else:
-            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin); named.append(game_name); ci['pin_root'] = pin
+            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin)
+            if pin: a = centre_corpse(arm, A0, meshes, path, game_name, a, ci)
+            named.append(game_name); ci['pin_root'] = pin
             clips[game_name] = dict(ci, source=os.path.basename(path), mode='converted')
             print('import_ludo_base: %s <- %s: %d frames at %g fps, %s' % (game_name, os.path.basename(path), ci['frames'], ci['fps'],
                   'one cycle = frames %d-%d (%.2f cycles in the clip)' % (ci['cycle_start'], ci['cycle_start'] + ci['cycle_frames'], ci['cycles']) if ci['cycle_frames'] else 'does not repeat'))
