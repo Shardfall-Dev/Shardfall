@@ -167,7 +167,8 @@ def save(img, pid, out, meta):
     img.save(os.path.join(out, pid + '.png')); meta[pid] = {'w': 64, 'h': 33, 'ax': 32, 'ay': 1, 'kind': 'ground'}
 
 KITS = {'mining-v1': {'ground': ['hill', 'packed', 'setts', 'scree'], 'verges': [('packed', 'hill'), ('setts', 'hill'), ('scree', 'hill')],
-                      'ludo': {m: f'mining-v1/ludo/tile_{m}.webp' for m in ('hill', 'packed', 'setts', 'scree')}}}
+                      'ludo': {m: f'mining-v1/ludo/tile_{m}.webp' for m in ('hill', 'packed', 'setts', 'scree')},
+                      'floors': {'floor_earth': 'ground_packed_q11'}}}   # building floors (B.floor) cut from a ground tile
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--out', required=True); a = ap.parse_args()
@@ -178,4 +179,6 @@ if __name__ == '__main__':
         lp = os.path.join(LUDO_DIR, K.get('ludo', {}).get(m, '-'))
         if os.path.exists(lp): LUDO_TEX[m] = ludo_tiles(m, lp, a.out, meta)
     for road_m, grass_m in K['verges']: verges(road_m, grass_m, a.out, meta)
+    for fid, src in K.get('floors', {}).items():
+        save(Image.open(os.path.join(a.out, src + '.png')), fid, a.out, meta)
     json.dump(meta, open(mp, 'w'), indent=1, sort_keys=True); print('ground pieces:', sum(1 for k in meta.values() if k['kind'] == 'ground'))
