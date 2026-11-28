@@ -291,7 +291,7 @@ function onPlayerMoved(m) {
 
 /* ---------- damage & death ---------- */
 function damagePlayer(amt, src, kind, hx) {
-  if (P.ghost || amt <= 0) return; P.lastCombat = GT; P.lastHit = GT;
+  if (P.ghost || amt <= 0 || (typeof gmGod === 'function' && gmGod())) return; P.lastCombat = GT; P.lastHit = GT;   // gmGod: Game Master god mode (src/gm.js)
   if (P.veil && P.veil.until > GT && kind === 'phys') { const a = Math.min(P.veil.left, amt.raw || 0); P.veil.left -= a; }
   P.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(P), source: aidOf(src), amount: amt, kind: kind || 'phys', x: P.x, y: P.y }); floater(P.x, P.y, '-' + amt, '#ff6a5a'); hitSound(P, kind, src, hx, P.hp <= 0);
   if (P.prep) interruptPrep(kind === 'poison' ? 'Poison breaks your concentration.' : 'Your preparation is interrupted!');
