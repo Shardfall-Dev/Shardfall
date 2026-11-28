@@ -105,8 +105,9 @@ function onConnect() {
     if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome') L.joinedAt = Date.now(); }
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
+    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
-    else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. Try again in a moment.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') L.stop = false; }
+    else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. Try again in a moment.', gm_kick: 'A Game Master removed you from the realm.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') L.stop = false; }
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
     onLobbyPaint();
   };
@@ -134,7 +135,7 @@ const onBanner = () => `${ON.msg ? `<p class="onmsg" role="status">${onEsc(ON.ms
 const onAlpha = () => `<p class="onalpha"><b>Alpha.</b> ${onEsc((ON.cfg && ON.cfg.notice) || 'Online play is an early test.')}</p>`;
 function onFrame(title, body, wide) {
   return `<div class="onwrap${wide ? ' wide' : ''}"><header class="ontop"><button type="button" class="ccb sm" data-c="on-home">← Title</button><b class="ccmark">Shardfall</b><span class="onmode">Online</span>
-    ${ON.session && ON.view !== 'reset' ? `<span class="onsp"></span>${ON.view !== 'account' ? ccBtn('on-account', 'Account', {}, 'sm') : ccBtn('on-roster', 'Characters', {}, 'sm')}${ccBtn('on-logout', 'Sign out', {}, 'sm')}` : ''}</header>
+    ${ON.session && ON.view !== 'reset' ? `<span class="onsp"></span>${ON.view !== 'account' ? ccBtn('on-account', 'Account', {}, 'sm') : ccBtn('on-roster', 'Characters', {}, 'sm')}${ON.view !== 'gm' ? ccBtn('on-gm', ON.session.gm ? 'GM tools' : 'Game Master', {}, 'sm') : ''}${ccBtn('on-logout', 'Sign out', {}, 'sm')}` : ''}</header>
     <main class="onpage" id="onpage"><h2>${title}</h2>${onBanner()}${body}</main></div>`;
 }
 function onHtml() {
@@ -156,6 +157,7 @@ function onHtml() {
   if (v === 'roster') return onFrame('Your characters', onRosterHtml(), true);
   if (v === 'account') return onFrame('Account', onAccountHtml(), true);
   if (v === 'lobby') return onFrame('Test lobby', '<div id="onlobby"></div>', true);
+  if (v === 'gm') return onFrame('Game Master', onGmHtml(), true);
   return '';
 }
 function onRosterHtml() {
@@ -173,6 +175,25 @@ function onRosterHtml() {
   return `${onAlpha()}${realmSel}<div class="oncards">${cards}${empty}</div>${gone}`;
 }
 const ON_PURGE = 7;
+/* ---- Game Master (v0.56): the server checks the GM password against its own secret hash; see server/src/gm/ ---- */
+async function onLoadGm() {
+  ON.view = 'gm'; ON.busy = true; ON.gm = ON.gm || { players: null, off: false }; ccRender();
+  try { const st = await onApi('GET', '/api/gm/status'); ON.session.gm = st.gm; ON.gm.until = st.until; ON.gm.off = false;
+    ON.gm.players = st.gm ? (await onApi('GET', '/api/gm/players')).players : null; }
+  catch (e) { if (e.status === 404) ON.gm.off = true; else if (e.status === 403) { ON.session.gm = false; ON.gm.players = null; } else ON.err = e.message; }
+  ON.busy = false; ccRender('#on-gmpw');
+}
+function onGmHtml() {
+  const G = ON.gm || {}; if (ON.busy && !G.players) return '<p class="ccnote">Loading…</p>';
+  if (G.off) return '<p>Game Master is not set up on this server.</p><p class="ccnote">The server owner turns it on with the GM_PASSWORD_HASH secret (docs/server/GAME_MASTER.md).</p>';
+  if (!ON.session.gm) return `<p class="ccnote">Signed in as your account. Enter the Game Master password to unlock GM tools for this session.</p>
+    <form class="onform" data-f="gmlogin" novalidate>${onField('on-gmpw', 'Game Master password', 'password', 'autocomplete="current-password" required maxlength="256"')}<div class="ccmenu"><button class="ccb pri big" type="submit"${ON.busy ? ' disabled' : ''}>Unlock GM tools</button></div></form>`;
+  const ps = (G.players || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+  return `<p class="onmsg">Game Master tools are unlocked${G.until ? ' until ' + onEsc(new Date(G.until).toLocaleTimeString()) : ''}. ${ccBtn('on-gmout', 'Lock GM tools', {}, 'sm')}</p>
+    <div class="ccsec"><div class="cchd"><span>Message everyone online</span></div><form class="onform" data-f="gmsay">${onField('on-gmsay', 'Notice', 'text', 'maxlength="240" autocomplete="off"')}<button class="ccb sm" type="submit">Send</button></form></div>
+    <div class="ccsec"><div class="cchd"><span>Online now (${ps.length})</span> ${ccBtn('on-gm', 'Refresh', {}, 'sm')}</div>${ps.length ? ps.map(p => `<div class="ccgi"><b>${onEsc(p.name)}</b> <span class="ccnote">${onEsc(p.title || '')}${p.connected ? '' : ' · reconnecting'}</span> ${ccBtn('on-gmkick', 'Remove from realm', { id: p.characterId }, 'sm')}</div>`).join('') : '<p class="ccnote">Nobody is online.</p>'}</div>
+    <p class="ccnote">The server does not simulate the world yet, so in-world GM powers (spawning, items, skills) are in the offline GM menu for now; online they arrive with server-side gameplay.</p>`;
+}
 function onAccountHtml() {
   const A = ON.account; if (!A) return ON.busy ? '<p class="ccnote">Loading…</p>' : '';
   const prov = A.providers || {}; const linked = new Set(A.identities.map(i => i.provider));
@@ -193,7 +214,7 @@ function onLobbyPaint() {
   const me = L.character, others = [...L.presence.values()].sort((a, b) => a.name.localeCompare(b.name));
   const st = { connecting: 'Connecting…', reconnecting: 'Reconnecting…', connected: 'Connected', ended: 'Disconnected' }[L.status];
   el.innerHTML = `<p class="onalpha"><b>Alpha test lobby.</b> ${onEsc(L.note || 'You can see who else is online. The world is not simulated on the server yet: no movement, combat or trading here.')}</p>
-    <div class="onstat"><span class="ondot ${L.status}"></span><b>${st}</b>${L.rtt != null ? `<span class="ccnote">${L.rtt} ms</span>` : ''}${L.tick != null ? `<span class="ccnote">tick ${L.tick}</span>` : ''}${ccBtn('on-leave', 'Leave lobby', {}, 'sm')}${L.status === 'ended' && !L.stop ? '' : L.status === 'ended' ? ccBtn('on-play', 'Reconnect', { id: L.id }, 'sm') : ''}</div>
+    ${(L.notices || []).map(t => `<p class="onmsg" role="status"><b>Game Master:</b> ${onEsc(t)}</p>`).join('')}<div class="onstat"><span class="ondot ${L.status}"></span><b>${st}</b>${L.rtt != null ? `<span class="ccnote">${L.rtt} ms</span>` : ''}${L.tick != null ? `<span class="ccnote">tick ${L.tick}</span>` : ''}${ccBtn('on-leave', 'Leave lobby', {}, 'sm')}${L.status === 'ended' && !L.stop ? '' : L.status === 'ended' ? ccBtn('on-play', 'Reconnect', { id: L.id }, 'sm') : ''}</div>
     <div class="onlobby"><section><h3>You</h3>${me ? onPresenceCard({ name: me.name, appearance: me.appearance, town: me.startingTown, title: me.title }, true) + `<p class="ccnote">${me.items ? me.items.length : 0} items held by the server · ${onEsc(me.startingTownName || '')}</p>` : '<p class="ccnote">…</p>'}</section>
       <section><h3>Also here (${others.length})</h3><div class="onpeople" id="onpeople">${others.length ? others.map(p => onPresenceCard(p, false)).join('') : '<p class="ccnote">Nobody else is in the lobby right now.</p>'}</div></section></div>`;
   onDrawPortraits();
@@ -208,6 +229,7 @@ async function onClick(c, d) {
   if (c === 'on-view') { ON.view = d.v; ON.err = ''; ON.msg = ''; ccRender(onFocusFor()); return; }
   if (c === 'on-roster') { ON.err = ''; ON.msg = ''; return onLoadRoster(); }
   if (c === 'on-account') { ON.err = ''; ON.msg = ''; return onLoadAccount(); }
+  if (c === 'on-gm') { ON.err = ''; ON.msg = ''; return onLoadGm(); }
   if (c === 'on-new') return onNewCharacter();
   if (c === 'on-play') return onPlay(d.id);
   if (c === 'on-leave') return onLobbyClose(false);
@@ -216,6 +238,8 @@ async function onClick(c, d) {
   return onAct(async () => {
     if (c === 'on-logout') { onLobbyClose(true); await onApi('POST', '/api/auth/logout', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out.'; ON.roster = null; ON.account = null; return; }
     if (c === 'on-logoutall') { await onApi('POST', '/api/auth/logout-all', {}); ON.session = null; ON.view = 'signin'; ON.msg = 'Signed out on every device.'; return; }
+    if (c === 'on-gmout') { await onApi('POST', '/api/gm/logout', {}); ON.session.gm = false; ON.msg = 'GM tools locked.'; return onLoadGm(); }
+    if (c === 'on-gmkick') { await onApi('POST', '/api/gm/kick', { characterId: d.id }); ON.msg = 'Removed from the realm.'; return onLoadGm(); }
     if (c === 'on-restore') { await onApi('POST', `/api/characters/${d.id}/restore`, {}); ON.msg = 'Character restored.'; return onLoadRoster(); }
     if (c === 'on-link' || c === 'on-reauthp') { const r = await onApi('POST', `/api/auth/oauth/${d.p}/${c === 'on-link' ? 'link' : 'reauth'}`, {}); location.assign(r.url); return; }
     if (c === 'on-unlink') { await onApi('POST', `/api/account/unlink/${d.p}`, {}); ON.msg = 'Sign-in method removed.'; return onLoadAccount(); }
@@ -241,6 +265,8 @@ async function onSubmit(form) {
       const pw = v(f === 'reset' ? 'on-pw' : 'on-npw'); if (pw.length < 10) throw { message: 'The password needs at least 10 characters.' }; if (f === 'reset' && pw !== v('on-pw2')) throw { message: 'The two passwords differ.' };
       await onApi('POST', '/api/auth/password', { password: pw }); await onRefreshSession(); ON.msg = 'Your password has been changed.'; return f === 'reset' ? onLoadRoster() : onLoadAccount();
     }
+    if (f === 'gmlogin') { if (!v('on-gmpw')) throw { message: 'Enter the Game Master password.' }; await onApi('POST', '/api/gm/login', { password: v('on-gmpw') }); ON.session.gm = true; ON.msg = 'Welcome, Game Master.'; return onLoadGm(); }
+    if (f === 'gmsay') { const t = v('on-gmsay').trim(); if (!t) throw { message: 'Write a message first.' }; const r = await onApi('POST', '/api/gm/broadcast', { text: t }); ON.msg = `Sent to ${r.sent} online.`; return onLoadGm(); }
     if (f === 'reauth') { await onApi('POST', '/api/auth/reauth', { password: v('on-repw') }); return onLoadAccount(); }
     if (f === 'profile') { const n = v('on-dname').trim(); await onApi('PATCH', '/api/account', { displayName: n || null }); ON.msg = 'Saved.'; return onLoadAccount(); }
     if (f === 'delete') { await onApi('POST', `/api/characters/${form.dataset.id}/delete`, { confirmName: v('on-delname') }); ON.confirmDel = null; ON.msg = 'Character deleted. You can restore it for ' + ON_PURGE + ' days.'; return onLoadRoster(); }

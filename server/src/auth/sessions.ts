@@ -14,6 +14,7 @@ import { SupabaseAuth, AuthError, type AuthSession, type AuthUser } from './supa
 export interface SessionRow {
   id: string; account_id: string; kind: 'full' | 'recovery'; csrf_token: string; authenticated_at: Date; provider_checked_at: Date;
   created_at: Date; expires_at: Date; last_seen_at: Date; account_status: string; display_name: string | null; auth_subject: string; character_slots: number;
+  gm_at: Date | null;
 }
 export interface ProviderTokens { access_token: string; refresh_token: string; expires_at: number; provider?: string; providers?: string[] }
 
@@ -63,7 +64,7 @@ export class Sessions {
   /* lookup(token) → the live session, or null when unknown, revoked, expired, idle too long or the account is not active */
   async lookup(token: string | undefined): Promise<SessionRow | null> {
     if (!token || token.length < 20 || token.length > 128) return null;
-    const r = await this.db.query(`select s.id, s.account_id, s.kind, s.csrf_token, s.authenticated_at, s.provider_checked_at, s.created_at, s.expires_at, s.last_seen_at,
+    const r = await this.db.query(`select s.id, s.account_id, s.kind, s.csrf_token, s.authenticated_at, s.provider_checked_at, s.created_at, s.expires_at, s.last_seen_at, s.gm_at,
         a.status as account_status, a.display_name, a.auth_subject, a.character_slots
       from game.sessions s join game.accounts a on a.id = s.account_id
       where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now() and s.last_seen_at > now() - ($2 || ' milliseconds')::interval`, [sha256(token), String(this.cfg.sessionIdleMs)]);
@@ -110,6 +111,11 @@ export class Sessions {
   async replaceTokens(sessionId: string, s: AuthSession) { await this.db.query('update game.sessions set provider_tokens = $2, provider_checked_at = now() where id = $1', [sessionId, this.encTokens(s)]); }
   async markAuthenticated(sessionId: string) { await this.db.query('update game.sessions set authenticated_at = now() where id = $1', [sessionId]); }
   recentlyAuthenticated(s: SessionRow) { return Date.now() - new Date(s.authenticated_at).getTime() <= this.cfg.reauthWindowMs; }
+
+  /* Game Master (v0.56): elevate / drop this session's GM rights (the password check happens in gm/routes.ts) */
+  async setGm(sessionId: string, on: boolean) { await this.db.query('update game.sessions set gm_at = ' + (on ? 'now()' : 'null') + ' where id = $1 and revoked_at is null', [sessionId]); }
+  isGm(s: SessionRow) { return !!s.gm_at && !!this.cfg.gm.hash && s.kind === 'full' && Date.now() - new Date(s.gm_at).getTime() <= this.cfg.gm.sessionMs
+    && (!this.cfg.gm.accounts || this.cfg.gm.accounts.has(s.account_id)); }
 
   async revoke(sessionId: string, reason: string) { await this.db.query('update game.sessions set revoked_at = now(), revoked_reason = $2 where id = $1 and revoked_at is null', [sessionId, reason]); }
   async revokeAll(accountId: string, reason: string, except?: string) {
