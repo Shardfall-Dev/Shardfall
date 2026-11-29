@@ -1,6 +1,6 @@
-02:17:36 | INFO: Data are loaded, start creating Blender stuff
-02:17:36 | INFO: Blender create Mesh node geometry_0
-02:17:37 | INFO: glTF import finished in 0.41s
+06:27:16 | INFO: Data are loaded, start creating Blender stuff
+06:27:16 | INFO: Blender create Mesh node geometry_0
+06:27:16 | INFO: glTF import finished in 0.23s
 import_ludo_base: clip conversion check on Walk0: 0.0000 m
 import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/idle_idle_loop_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_24, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43 (left at rest)
 import_ludo_base: Idle <- idle_idle_loop_quaternius.glb: 61 frames at 24 fps, one cycle = frames 16-46 (2.00 cycles in the clip)
