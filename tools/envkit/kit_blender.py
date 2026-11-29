@@ -114,17 +114,31 @@ def mat_uv(name, rough=0.55, bump=0.7, dark=False):
     MATS[key] = m; return m
 WHITE = (1, 1, 1, 1)
 
-def tex_slab(a0, a1, z0, z1, t, along, name, tint=WHITE):
-    if along == 'x': return box(a0, -t / 2, z0, a1, t / 2, z1, tint, mat=mat_tex(name))
-    return box(-t / 2, a0, z0, t / 2, a1, z1, tint, mat=mat_tex(name))
+def tex_slab(a0, a1, z0, z1, t, along, name, tint=WHITE, period=PERIOD):
+    if along == 'x': return box(a0, -t / 2, z0, a1, t / 2, z1, tint, mat=mat_tex(name, period=period))
+    return box(-t / 2, a0, z0, t / 2, a1, z1, tint, mat=mat_tex(name, period=period))
 
-def tex_holed(L, z0, H, t, along, name, opening):
-    if not opening: return tex_slab(0, L, z0, H, t, along, name)
+def tex_holed(L, z0, H, t, along, name, opening, tint=WHITE, period=PERIOD):
+    if not opening: return tex_slab(0, L, z0, H, t, along, name, tint, period)
     o0, o1, zl, zh = opening
-    if o0 > 0.001: tex_slab(0, o0, z0, H, t, along, name)
-    if o1 < L - 0.001: tex_slab(o1, L, z0, H, t, along, name)
-    if zl > z0 + 0.001: tex_slab(o0, o1, z0, zl, t, along, name)
-    if zh < H - 0.001: tex_slab(o0, o1, max(z0, zh), H, t, along, name)
+    if o0 > 0.001: tex_slab(0, o0, z0, H, t, along, name, tint, period)
+    if o1 < L - 0.001: tex_slab(o1, L, z0, H, t, along, name, tint, period)
+    if zl > z0 + 0.001: tex_slab(o0, o1, z0, zl, t, along, name, tint, period)
+    if zh < H - 0.001: tex_slab(o0, o1, max(z0, zh), H, t, along, name, tint, period)
+
+DARK_OAK = (0.42, 0.36, 0.33, 1)   # tint for dark-timber board infill (multiplies the Ludo oak texture)
+def dark_tex(rnd, L, H, t, along, opening, z_plinth=0.42):
+    """dark timber: granite plinth, dark oak boards, lighter oak posts and top plate"""
+    if along == 'x': H = min(H, EAVE_H - 0.08)
+    tex_slab(0, L, 0, z_plinth, t + 0.03, along, 'granite')
+    tex_holed(L, z_plinth, H - 0.01, t * 0.9, along, 'oak', opening, DARK_OAK, 1.0)
+    d = t * .5 + 0.012
+    def B(a0, a1, z0, z1, **kw):
+        if along == 'x': return oak_box(a0, -d, z0, a1, d, z1, **kw)
+        return oak_box(-d, a0, z0, d, a1, z1, **kw)
+    B(0, L, z_plinth, z_plinth + 0.1); B(0, L, H - 0.12, H); B(0, 0.1, z_plinth + 0.1, H - 0.12); B(L - 0.1, L, z_plinth + 0.1, H - 0.12)
+    if not opening:   # board-and-batten: thin battens every quarter metre break the infill into planks
+        for k in (1, 2, 3): B(k * 0.25 - 0.012, k * 0.25 + 0.012, z_plinth + 0.1, H - 0.12)
 
 def oak_box(*a, **kw):
     kw.setdefault('mat', mat_tex('oak', bump=0.3, period=1.0) if has_tex('oak') else None)
@@ -312,6 +326,7 @@ def wall_piece(mat, along, kind, seed):
     if kind == 'door': opening = (0.16, 0.84, 0.0, 2.0)
     if mat == 'granite' and has_tex('granite'): tex_holed(L, 0.0, H, t, along, 'granite', opening)
     elif mat == 'whitewash' and has_tex('limewash'): frame_tex(rnd, L, H, t, along, opening)
+    elif mat == 'darktimber': dark_tex(rnd, L, H, t, along, opening)
     elif mat == 'granite': rubble_run(rnd, L, H, t, along, 0.0, opening)
     else: frame_run(rnd, L, H, t, along, opening)
     if kind == 'window': window_dressing(rnd, along, *opening, t, 'dark')
@@ -321,7 +336,7 @@ def corner_piece(mat, seed):
     rnd = random.Random(seed); s = 0.105
     if mat == 'granite' and has_tex('granite'):
         box(-s - 0.02, -s - 0.02, 0, s + 0.02, s + 0.02, WALL_H + 0.06, WHITE, mat=mat_tex('granite', period=1.0), bevel=0.015); return
-    if mat == 'whitewash' and has_tex('oak'):
+    if mat in ('whitewash', 'darktimber') and has_tex('oak'):
         box(-s - .03, -s - .03, 0, s + .03, s + .03, 0.42, WHITE, mat=mat_tex('granite', period=1.0)); oak_box(-s, -s, 0.42, s, s, WALL_H); return
     if mat == 'granite':
         z = 0.0; i = 0
@@ -436,11 +451,11 @@ def gable_piece(mat, side, seed):
     """the triangle of end wall under one roof panel, on the plane x = 0 (game). far: y 0..1 rising; near: y 0..1 falling."""
     rnd = random.Random(seed); t = WALL_T
     pts = [(0, WALL_H), (1, WALL_H), (1, RIDGE_H)] if side == 'far' else [(0, WALL_H), (1, WALL_H), (0, RIDGE_H)]
-    tn = 'granite' if mat == 'granite' else 'limewash'
+    tn = 'granite' if mat == 'granite' else 'oak' if mat == 'darktimber' else 'limewash'
     if has_tex(tn):
         bm = bmesh.new(); a = [bm.verts.new(G(-t * .45, y, z)) for y, z in pts]; b = [bm.verts.new(G(t * .45, y, z)) for y, z in pts]
         bm.faces.new(a); bm.faces.new(b[::-1]); [bm.faces.new((a[i], a[(i + 1) % 3], b[(i + 1) % 3], b[i])) for i in range(3)]
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'gable', WHITE, mat_tex(tn))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces); _obj(bm, 'gable', DARK_OAK if mat == 'darktimber' else WHITE, mat_tex(tn, period=1.0 if mat == 'darktimber' else PERIOD))
         if mat != 'granite':
             d = t / 2 + 0.012; yk = 1 if side == 'far' else 0
             oak_box(-d, yk - 0.05, WALL_H, d, yk + 0.05, RIDGE_H); oak_box(-d, 0.45, WALL_H, d, 0.55, WALL_H + (RIDGE_H - WALL_H) * 0.5)
@@ -637,7 +652,7 @@ def off(fn, ox=0.0, oy=0.0):
 def kit_mining_v1():
     for n in ('granite', 'slate', 'limewash', 'oak'): TEXTURES[n] = os.path.join(TEXDIR, 'mining-v1', 'ludo', f'tex_{n}.webp')
     K = {}
-    for mat in ('granite', 'whitewash'):
+    for mat in ('granite', 'whitewash', 'darktimber'):
         for kind in ('plain', 'window', 'door'):
             suf = '' if kind == 'plain' else ('_window' if kind == 'window' else '_doorframe')
             K[f'wall_{mat}{suf}_x'] = (lambda m=mat, k=kind: wall_piece(m, 'x', k, hash((m, k, 'x')) & 0xffff), 64, 140, 12, 118, 'wall')

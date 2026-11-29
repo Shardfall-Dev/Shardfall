@@ -8,11 +8,17 @@ action (columns = frames, rows = S SW W NW N NE E SE), checks them, and writes a
 
 Checks (failures are listed in the manifest and the exit code is 1):
   * every frame exists, has the cell size and real transparency;
-  * body: the feet sit on the anchor row (±2 px) and near the anchor column, the figure height is steady in each action
-    (±3 px) and matches figure_px (±10 %);
+  * body: the lowest pixel sits between foot_lift_px above the anchor row (default 4: a stylised walk clip lifts both
+    feet a few cm at mid-stride) and foot_reach_px below it. In a view from above
+    (elevation_deg, 30 by default) a foot stepping towards the camera is drawn below the world origin, so a walk's front
+    foot legitimately reaches under the anchor. foot_reach_px = foot_reach_m (config, default 0.45 m) × sin(elevation) ×
+    pixels per metre. In idle and walk the feet also come back to the anchor row (±2 px) at least once per direction
+    (the passing pose). The figure stays near the anchor column, the top of the head is steady in each action and
+    direction (±3 px; directions are not pooled, because at 30° the figure is drawn a few px taller from some sides) and
+    the figure matches figure_px (±10 %) in idle;
   * layers: every action and direction has some pixels (a piece can hide in single frames, not in a whole direction);
   * masks: every opaque pixel of a layer has a material weight."""
-import json, os, sys, zipfile
+import json, math, os, sys, zipfile
 from PIL import Image, ImageFilter, ImageChops
 
 DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
@@ -59,6 +65,14 @@ def outline(im, colour):
     return out
 
 
+def foot_reach_px(c):
+    """how far below the anchor row a stepping foot may be drawn: the ground distance foot_reach_m towards the camera,
+    seen from elevation_deg, at the renderer's scale (sf_render.py: px_per_m = figure_px / (figure_height_m × cos e))"""
+    if 'foot_reach_px' in c: return int(c['foot_reach_px'])
+    e = math.radians(c.get('elevation_deg', 30.0)); px_per_m = c['figure_px'] / (c.get('figure_height_m', 1.8) * math.cos(e))
+    return int(math.ceil(c.get('foot_reach_m', 0.45) * math.sin(e) * px_per_m))
+
+
 def bbox_alpha(im, cut=128):
     return im.getchannel('A').point(lambda v: 255 if v >= cut else 0).getbbox()
 
@@ -71,6 +85,7 @@ def main():
     cell = tuple(c['cell']); ax, ay = c['anchor']; fig = c['figure_px']
     name = c.get('pack_name', 'Shardfall_Human3D'); ver = c.get('version', '0.1.0')
     oc = c.get('outline', '#1c140e'); cut = c.get('alpha_cut', 0)
+    reach_px = foot_reach_px(c); lift_px = int(c.get('foot_lift_px', 4))
     os.makedirs(out, exist_ok=True); problems = []; man = {'pack': name, 'version': ver, 'pipeline': '1.0.0', 'contract': {'cell': list(cell), 'anchor': [ax, ay], 'rows': DIRS,
         'masks': 'R primary, G secondary, B fixed, A = the layer alpha'}, 'layers': {}}
     for L in c['layers']:
@@ -80,7 +95,7 @@ def main():
             sheet = Image.new('RGBA', (cell[0] * n, cell[1] * 8)); msheet = Image.new('RGBA', sheet.size); has_mask = False
             heights = []
             for r, d in enumerate(DIRS):
-                any_px = False
+                any_px = False; lowest = []; tops = []
                 for f in range(n):
                     p = os.path.join(src, lid, an, d, '%02d.png' % f)
                     if not os.path.exists(p): problems.append(f'{lid}/{an}/{d}/{f:02d}: missing'); continue
@@ -94,7 +109,9 @@ def main():
                     if lid == 'body' and bb:
                         feet, top = bb[3] - 1 - (1 if oc else 0), bb[1] + (1 if oc else 0)
                         heights.append(feet - top + 1)
-                        if abs(feet - ay) > 2: problems.append(f'body/{an}/{d}/{f:02d}: feet on row {feet}, anchor row is {ay}')
+                        lowest.append(feet); tops.append(top)
+                        if feet < ay - lift_px or feet > ay + reach_px:
+                            problems.append(f'body/{an}/{d}/{f:02d}: feet on row {feet}, allowed rows {ay - lift_px}..{ay + reach_px} (anchor {ay})')
                         cx = (bb[0] + bb[2]) / 2
                         if abs(cx - ax) > cell[0] * .2: problems.append(f'body/{an}/{d}/{f:02d}: figure centre x {cx:.0f}, anchor x is {ax}')
                     mp = p[:-4] + '.mask.png'
@@ -107,8 +124,11 @@ def main():
                         if bad > cell[0] * cell[1] * .01: problems.append(f'{lid}/{an}/{d}/{f:02d}: {bad} opaque pixels have no material weight')
                         msheet.alpha_composite(m, (f * cell[0], r * cell[1]))
                 if not any_px: problems.append(f'{lid}/{an}/{d}: empty in every frame')
+                if lid == 'body' and lowest and an.lower() in ('idle', 'walk') and min(lowest) > ay + 2:
+                    problems.append(f'body/{an}/{d}: feet never come back to the anchor row {ay} (highest lowest pixel {min(lowest)})')
+                if lid == 'body' and tops and max(tops) - min(tops) > 3 + (2 if an.lower() not in ('idle', 'walk') else 0):
+                    problems.append(f'body/{an}/{d}: top of the figure moves {max(tops) - min(tops)} px (rows {min(tops)}–{max(tops)})')
             if lid == 'body' and heights:
-                if max(heights) - min(heights) > 3 + (2 if an.lower() not in ('idle', 'walk') else 0): problems.append(f'body/{an}: figure height varies {min(heights)}–{max(heights)} px')
                 if an.lower() == 'idle' and abs(sum(heights) / len(heights) - fig) > fig * .1: problems.append(f'body/{an}: figure {sum(heights) / len(heights):.0f} px tall, figure_px is {fig}')
             os.makedirs(os.path.join(out, lid), exist_ok=True)
             sp = f'{lid}/{an}.png'; sheet.save(os.path.join(out, sp))

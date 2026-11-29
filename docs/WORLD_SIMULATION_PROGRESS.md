@@ -451,6 +451,22 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
+## Fix — Adventurers and outlaws stuck in the wild (v0.43.2) — **Tested**
+
+The §27 long-run check "no adventurer is stuck" failed intermittently on CI. An adventurer could keep picking creatures it could see but not reach. Each pick restarted the 10 s give-up rule in `advFight` and cancelled the path search to its hunting ground, so it never moved again. `advStuck` (`src/adventurers.js`) is a watchdog: away from town, if an adventurer has not moved 1.5 m or traded a blow for 60 s, it disengages, ignores the creatures in sight for 120 s, marks the ground bad and returns home. After a second stuck minute it is moved to its town market, only when that happens out of the player's sight. The counters are `ADV.stats.unstuck` and `sentHome`. Test: `tests/world-smoke/phase5_adv.py` §14. The soak now prints each stuck actor's state when the check fails. Also fixed: `advTown` treated being within 1.5 m of its spot as arrived, so at night an adventurer could wait in the one door of Vespar's hall and block everyone inside. A failed or short walk also made the stopping point its spot. Now it steps onto the spot, and a missed walk retries, then picks a new spot after five misses. Moving on with every other town marked dry left `A.town` undefined, so `lifeTownGeo` threw. A camp sortie whose path search timed out in a busy queue counted that as arrival (`ecoSortieStep`); it now retries up to four times, and a leg with no progress for 20 s re-plans, all within the 150 s leg limit. `phase3.py` prints the leader's trace when the check fails.
+
+## Fix — creatures going home after a chase (v0.43.1) — **Tested**
+
+Reported in play: a marsh hound outside Mynoc could not be killed. Changes to the `return` state of `aiMon` (`src/game.js`) and `ecoApply` (`src/ecology.js`):
+
+- Any attack, hit or miss (`monProvoked`, called from `damageMon` and `missFx`), turns a returning creature to fight with its pursuit anchor moved to where it stands. Before, the stale anchor sent it straight back home.
+- `ecoApply` no longer turns a returning creature that is still near its pursuit limit back into a chase just because it sees an enemy (that flipped the state every think, about every 0.45 s).
+- Healing on the way home only when calm (`monCalm`: 10 s with no attack and no enemy player within 12 m), at 5 % of maximum health a second; full health on arrival only when calm. Before: 15 % a second after 4 s without a hit.
+- Return speed 75 % of the species speed (a hound: about 4.9 m/s against the player's 6.15 m/s walk); a creature fleeing because it is badly wounded runs at 70 % (was 85 %). Timid prey unchanged.
+- Stuck recovery: no ground gained for 1.5 s switches the walk home to the navigator (also within 20 m of home); about 12 s without progress, calm and out of the player's sight, the creature is put back at home (`ECOS.stuckHomes` counts it).
+
+Tests: `tests/world-smoke/leash.py`.
+
 ## Phase 6, step 2 — Remains and cargo through a reload, phone drawing, the long-run checks (v0.43) — **Tested**
 
 Branch `feature/living-world-phase6b`, on main at v0.39. This finishes phase 6.

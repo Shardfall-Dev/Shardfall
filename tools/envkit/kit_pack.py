@@ -21,7 +21,7 @@ def colliders(pid):
         base = pid[:-2] if pid.endswith('_b') else pid          # _b texture variants collide like their base piece
         if '_doorframe_' in base: return DX if base.endswith('_x') else DZ
         return WX if base.endswith('_x') else WZ
-    C = {'corner_granite': [[-0.105, -0.105, 0.105, 0.105]], 'corner_whitewash': [[-0.105, -0.105, 0.105, 0.105]],
+    C = {'corner_granite': [[-0.105, -0.105, 0.105, 0.105]], 'corner_whitewash': [[-0.105, -0.105, 0.105, 0.105]], 'corner_darktimber': [[-0.105, -0.105, 0.105, 0.105]],
          'post_timber': [[-0.1, -0.1, 0.1, 0.1]], 'forge_hearth': [[-0.8, -0.45, 0.8, 0.45], [0.8, -0.3, 1.32, 0.25]],
          'anvil_stump': [[-0.26, -0.26, 0.26, 0.26]], 'slack_tub': [[-0.32, -0.32, 0.32, 0.32]], 'stock_rack': [[-0.5, -0.25, 0.5, 0.25]],
          'coal_heap': [[-0.42, -0.36, 0.42, 0.36]], 'bench_oak': [[-0.6, -0.15, 0.6, 0.15]], 'tree_ridge_larch': [[-0.16, -0.16, 0.16, 0.16]],

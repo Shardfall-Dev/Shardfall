@@ -137,6 +137,8 @@ function ecoApply(m, pick) {
   const c = pick.c;
   if (pick.kind === 'flee') { if (m.state === 'tele' || m.state === 'strike') return; if (m.state !== 'flee') ECOS.flees++; m.state = 'flee'; m.threat = c; m.fleeUntil = GT + 5 + R() * 3; m.target = null; if (pick.force) m.fleeDone = true; ecoCall(m, c, true); return; }
   if (m.target === c && m.state !== 'idle' && m.state !== 'return') return;
+  if (m.state === 'return') {   // v0.43.1: a creature walking home after a long chase does not turn back the moment it sees you (that flipped it between chase and home every half second); attacked within 10 s, it fights from where it stands
+    const a = m.anchor || m.home; if (GT - (m.aggroT ?? -99) < 10) m.anchor = { x: m.x, y: m.y }; else if (Math.hypot(m.x - a.x, m.y - a.y) > (ecoP(m.type).pur || MON[m.type].leash) * .9) return; }
   if (m.state === 'tele' || m.state === 'strike' || m.state === 'rec') return;
   const fresh = m.target !== c; m.target = c; m.chaseKind = pick.kind; m.provoked = 0; m.state = 'chase'; if (m.nav) m.nav = null; m.feed = null; m.anchor = m.anchor || { x: m.x, y: m.y };
   if (fresh) { if (pick.kind === 'hunt') ECOS.hunts++; else if (c.kind === 'mon') ECOS.mvm++; simEmit('CombatStarted', { actor: aidOf(m), target: aidOf(c), reason: pick.kind, x: m.x, y: m.y }); ecoAlertSound(m, c); ecoCall(m, c, false, pick.kind); }
@@ -199,10 +201,16 @@ function ecoSortieStep(m, dt) {
   if (s.t0 === undefined || s.tp !== s.phase) { s.t0 = GT; s.tp = s.phase; }
   if ((s.phase === 'out' && GT - s.t0 > 150) || (s.phase === 'back' && GT - s.t0 > 200)) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + (s.wait || 8); m.nav = null; return; } ecoSortieEnd(m); m.state = 'return'; return; }   // a leg that cannot be finished never strands the patrol
   if (s.phase === 'out' || s.phase === 'back') {
+    /* v0.43.2: a leg that gains no ground for 20 s starts its path again (a patrol sometimes stood at its camp for the whole 150 s
+       leg with a path that never came: the flaky "orc patrol leaves Kragmaw" check) */
+    const lg = s.phase === 'out' ? Math.hypot(m.x - s.gx, m.y - s.gy) : Math.hypot(m.x - m.home.x, m.y - m.home.y);
+    if (!s.prog || s.prog.ph !== s.phase || lg < s.prog.d - 1) s.prog = { ph: s.phase, t: GT, d: lg };
+    else if (GT - s.prog.t > 20) { s.prog = { ph: s.phase, t: GT, d: lg }; s.resets = (s.resets || 0) + 1; m.nav = null; }
     if (!m.nav || m.nav.goal.name !== s.phase) ecoNav(m, s.phase === 'out' ? s.gx : m.home.x, s.phase === 'out' ? s.gy : m.home.y, { doors: false, avoidProt: true, speed: d.speed * .55, name: s.phase });
     if (m.nav.state === 'moving') { navStep(m, dt); m.act = s.kind + (s.phase === 'out' ? ' (out)' : ' (home)'); m.anchor = { x: m.x, y: m.y }; return; }
     if (s.phase === 'back' && Math.hypot(m.x - m.home.x, m.y - m.home.y) > 3 && m.nav.state === 'done') { m.nav = null; return; }   // a long way home: the next leg
     if (s.phase === 'out' && Math.hypot(m.x - s.gx, m.y - s.gy) > 3 && m.nav.state === 'done') { m.nav = null; return; }
+    if (s.phase === 'out' && m.nav.state === 'failed' && (s.fails = (s.fails || 0) + 1) <= 4) { m.nav = null; return; }   // v0.43.2: a search that timed out in a busy path queue is asked again, not taken as arrival (the patrol used to "arrive" at its own camp); the 150 s leg limit still ends it
     if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + (s.wait || 8); m.nav = null; if (s.kind === 'scout' && MON[m.type].hideChance) for (const o of ecoFollowers(m).concat([m])) o.hidden = true; return; }
     return ecoSortieEnd(m);
   }

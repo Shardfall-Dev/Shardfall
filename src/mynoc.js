@@ -112,7 +112,7 @@ function annMynoc(H) {
   for (const [x, y] of [[566, 273], [571, 270], [577, 273], [583, 270], [586, 275], [569, 276], [562, 270], [580, 266], [507, 262], [499, 268], [498, 279], [500, 292], [538, 263], [546, 262], [556, 264], [610, 300], [604, 313]]) if (Gt(x, y) === T.G) S(x, y, T.TR);
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
-    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, b.mat, b.role, { open: b.open });
+    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open });
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;

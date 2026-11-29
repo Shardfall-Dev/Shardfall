@@ -1,0 +1,40 @@
+{
+ "tool": "tools/art-pipeline/ludo_sheets_pack.py",
+ "rows": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "columns": 9,
+ "cell": [
+  128,
+  128
+ ],
+ "anchor": [
+  64,
+  106
+ ],
+ "scale": 0.61538,
+ "figure_px_S": 72.0,
+ "mirror_east": false,
+ "sources": {
+  "S": "walk_S.webp",
+  "SW": "walk_SW.webp",
+  "W": "walk_W.webp",
+  "NW": "walk_NW.webp",
+  "N": "walk_N.webp",
+  "NE": "walk_NE.webp",
+  "E": "walk_E.webp",
+  "SE": "walk_SE.webp"
+ },
+ "source_grid": [
+  3,
+  3
+ ],
+ "checks_failed": []
+}
