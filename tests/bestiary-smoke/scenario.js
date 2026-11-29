@@ -14,7 +14,8 @@
     const s = S.MON[id].artScale || 1; dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
     dg.drawImage(S.BSI[id], col * F.width, row * F.height, F.width, F.height, Math.round(F.pivot[0] - F.pivot[0] * s), Math.round(F.pivot[1] - F.pivot[1] * s), F.width * s, F.height * s); };
   for (const id of ids) { let diff = 0, cells = 0;
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 5; c++) { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(S.BSI[id], c * F.width, r * F.height, F.width, F.height, 0, 0, F.width, F.height); drawVia(id, r, c);
+    const nc = ((B.mobs.find(m => m.id === id) || {}).layout || { columns: [0, 1, 2, 3, 4] }).columns.length;
+    for (let r = 0; r < 8; r++) for (let c = 0; c < nc; c++) { sg.clearRect(0, 0, F.width, F.height); sg.drawImage(S.BSI[id], c * F.width, r * F.height, F.width, F.height, 0, 0, F.width, F.height); drawVia(id, r, c);
       const a = sg.getImageData(0, 0, F.width, F.height).data, b = dg.getImageData(0, 0, F.width, F.height).data; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { diff++; } cells++; }
     out.pixelExact[id] = { cells, diffBytes: diff }; }
   // Lich Lord rim: count turquoise-ish and semi-transparent rim pixels in its S neutral cell
