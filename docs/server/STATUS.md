@@ -1,5 +1,24 @@
 # Server status
 
+## Server Living World, step 1 — Foundation (server only, no new build number)
+
+The world is the server's and runs with nobody in it. Design, the ten rules and the build order: [LIVING_WORLD.md](LIVING_WORLD.md).
+
+| Area | State |
+| --- | --- |
+| Always on | Every realm that is not offline is made when the server starts (`World.openRealm`), before any character joins: creatures, keepers, the tick |
+| World pulse | Every 5 s (`PULSE_TICKS`) each living system's `pulse` runs, guarded: the abstract life of everything nobody is near. An empty realm pulses in well under 1 ms |
+| World state | `game.world_state`, one row per system per realm; saved every 60 s and at shutdown, only changed rows, a realm in one transaction, 2 MB a row |
+| Systems | `core` (the actor id counter, the combat and loot dice) and `population` (every creature as the offline save's own row, spawner timers, dice) |
+| Restart | The same creatures come back by id, species, spawner and place; a thinned spawner stays thin and keeps its timer; time the server was down counts (owed respawns, capped); the dice go on instead of replaying |
+| Settling | A creature left chasing, fleeing or hurt with nobody near is home, healed and idle after 30 s, never in anyone's sight |
+| Safety | A row that cannot be restored is kept as `<key>.rejected` and only that system starts fresh; rows that cannot be read stop the boot; one writer per realm by epoch, a replaced process is `fenced` and `/api/health` is 503 |
+| Health | `/api/ready` reports `living`: realms, epoch, seconds away, systems, saves, bytes, pulse cost, restore errors, `fenced` |
+| Tests | 11 unit tests (`tests/server/unit/living.test.ts`), one end-to-end on PostgreSQL with no client at all (`tests/server/living.test.ts`) |
+| Not yet | The market, bodies on the ground, townsfolk, guards and law, camps, adventurers, expeditions (steps 2 to 7), and an always-on host (step 8, the owner's decision) |
+
+---
+
 ## Server Stability v1 (build v0.81)
 
 Launch stability for what is already online. Details: README v0.81.
