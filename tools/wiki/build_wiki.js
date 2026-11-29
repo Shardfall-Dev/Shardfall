@@ -97,8 +97,9 @@ add('controls', 'Controls', `
 <h2>Computer</h2>
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
-  ['<kbd>Shift</kbd>', 'Sprint (uses stamina)'],
-  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it'],
+  ['Hold the right mouse button', 'Walk toward the mouse pointer, as long as you hold it'],
+  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second)`],
+  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],

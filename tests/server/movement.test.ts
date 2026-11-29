@@ -52,7 +52,7 @@ test('a flood of intents cannot make anyone faster than real time', async () => 
   for (let k = 0; k < 12; k++) { w.send('move', { inputs: Array.from({ length: 10 }, () => ({ s: s++, x: 0, y: 1, w: 1, r: true })) }); await sleep(20); }
   await sleep(900); const el = (Date.now() - t0) / 1000;
   const st = lastState(w)!; const d = Math.hypot(st.p.you.x - welcome.p.you.x, st.p.you.y - welcome.p.you.y);
-  const max = 5.3 * 1.5 * (el + 0.15);
+  const max = 5.3 * MV.MOVE_SCALE * (el + 0.15);
   assert.ok(d <= max, `moved ${d.toFixed(2)} tiles in ${el.toFixed(2)} s; at most ${max.toFixed(2)}`);
   w.close();
 });
@@ -74,7 +74,7 @@ test('interest management: a nearby character is announced and its steps arrive;
   await sleep(200); assert.equal(F.w.msgs.some(m => m.type === 'actor.enter' && m.p.kind === 'player'), false, 'the far character sees no other player');
   const r = await walk(A.w, 0, 10, { x: 1, y: 0 });
   await B.w.wait(m => m.type === 'state' && m.p.moves.some((mv: any) => mv[0] === e.p.nid && mv[1] > e.p.x + .5));
-  await walk(A.w, r.last + 1, 60, { x: 1, y: 0 }, true);   // radius 12 + margin: about 3 s of sprinting gets well clear
+  await walk(A.w, r.last + 1, 100, { x: 1, y: 0 }, true);   // radius 12 + margin: about 5 s of sprinting gets well clear
   await B.w.wait(m => m.type === 'actor.leave' && m.p.nid === e.p.nid, 8000);
   A.w.close(); B.w.close(); F.w.close();
 });
