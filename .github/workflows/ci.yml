@@ -123,6 +123,10 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v5
+      - name: Fetch the old builds the save-migration tests load (v0.16, v0.22, v0.28.1)
+        run: |
+          git fetch --depth=1 origin 70c5d60336a9a341b3350ef416d0e77dfec4c78c e59be0201e7a80393453d469ddf46ef0e115241c b362b46b440634b797b49f65d8ec07ca1acbede7
+          git cat-file -e b362b46b440634b797b49f65d8ec07ca1acbede7:Shardfall_v0.28.1.html   # required: the v0.28.1 migration check fails without it
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
