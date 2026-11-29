@@ -1,5 +1,5 @@
-00:01.141  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\zombie.blend"
-creature_masks: geometry_0: fixed 43888 (80%), primary 10808 (20%)
+00:01.000  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\zombie.blend"
+creature_masks: geometry_0: fixed 45993 (84%), primary 8703 (16%)
 Info: Saved as "zombie_masked.blend"
 creature_masks: saved C:\Users\pitre\Projects\Shardfall-blender\work\zombie_masked.blend
 Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
