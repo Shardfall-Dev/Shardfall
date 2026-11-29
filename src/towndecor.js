@@ -63,10 +63,14 @@ function tdFree(x, y, id, o) {
   for (const p of TD.pts) if (Math.abs(p[0] - x) < p[2] + r + .35 && Math.abs(p[1] - y) < p[2] + r + .35) return tdNo('near');
   return true;
 }
+/* outdoors only the big pieces block (fountains, wells, statues, stalls, wagons, pens, trees, gallows ...); the small clutter
+   (barrels, crates, benches, lanterns, shrubs, pots) is walk-through, so townsfolk, travellers, raiders and ghosts keep the
+   same routes the living world was tuned on. Shop interiors and hand-placed set pieces keep their colliders. */
+const TD_SOLID = /fountain|well|statue|obelisk|gallows|stocks|scaffold|stall_|flower_cart|hay_wagon|pig_pen|chicken_coop|tree_|hedge|beehives/;
 function tdPut(id, x, y, o) {
   if (!tdHas(id)) return null; o = o || {};
   if (!o.force && !tdFree(x, y, id, o)) return null;
-  const po = { col: !o.nocol && !!ENV_COL[id] }; if (o.d !== undefined) po.d = o.d; const p = kitProp(id, x, y, po); if (!p) return null;
+  const po = { col: !o.nocol && !!ENV_COL[id] && (!!o.inside || o.force || TD_SOLID.test(id)) }; if (o.d !== undefined) po.d = o.d; const p = kitProp(id, x, y, po); if (!p) return null;
   TD.pts.push([x, y, /statue|stall|well|fountain|obelisk|wagon|gallows|banner/.test(id) ? Math.max(tdRad(id), 1.7) : (tdRad(id) || .2)]); TD.n++; if (o.town) TD.towns[o.town] = (TD.towns[o.town] || 0) + 1;
   if (/lantern|brazier|torch/.test(id)) LIGHTS.push({ x, y, r: id === 'td_brazier' ? 5 : 4.5 });
   return p;
@@ -125,6 +129,11 @@ function tdPlazas(z, dens) {
 }
 function tdNearRoad(x, y, d) { for (let yy = Math.floor(y - d); yy <= Math.floor(y + d); yy++) for (let xx = Math.floor(x - d); xx <= Math.floor(x + d); xx++) { const t = tAt(xx, yy); if (t === T.RD || t === T.DI || t === T.BR || t === T.SBR) return true; } return false; }
 function tdKind(B) { const s = (B.role || '') + ' ' + (B.kind || '') + ' ' + (B.id || ''); if (/home|house|cottage/.test(s)) return 'home'; if (/smith|forge|joinery|tann|tinker|ship|mine|stable|mews|ware/.test(s)) return 'work'; return 'shop'; }
+function tdAlley(B, x, y, dx, dy) {   // another building within 5 tiles straight out from this wall
+  for (let d = .5; d <= 5; d += .5) { const px = x + dx * d, py = y + dy * d;
+    for (const O of KBUILD) if (O !== B && px >= O.x - .2 && px <= O.x + O.w + .2 && py >= O.y - .2 && py <= O.y + O.h + .2) return true; }
+  return false;
+}
 function tdWalls(z, dens) {
   for (const B of KBUILD) {
     if (B.cx < z.x0 || B.cx > z.x1 || B.cy < z.y0 || B.cy > z.y1) continue;
@@ -132,12 +141,14 @@ function tdWalls(z, dens) {
     // spots just outside the walls, on the two faces the camera sees (south +y and east +x; the door is skipped by tdFree),
     // then the west end; the back (north) is hidden behind the roof, so only yards go there
     const spots = [];
-    for (let i = .7; i < B.w - .5; i += 1.3) spots.push([B.x + i, B.y + B.h + .55]);
-    for (let j = .7; j < B.h - .5; j += 1.3) spots.push([B.x + B.w + .55, B.y + j]);
-    for (let j = .7; j < B.h - .5; j += 1.3) spots.push([B.x - .55, B.y + j]);
+    for (let i = .7; i < B.w - .5; i += 1.3) spots.push([B.x + i, B.y + B.h + .55, 0, 1]);
+    for (let j = .7; j < B.h - .5; j += 1.3) spots.push([B.x + B.w + .55, B.y + j, 1, 0]);
+    for (let j = .7; j < B.h - .5; j += 1.3) spots.push([B.x - .55, B.y + j, -1, 0]);
     let n = 0; const want = Math.round((2.5 + (h0 % 3)) * dens + .4);
     for (let k = 0; k < spots.length && n < want; k++) { const [x, y] = spots[(k * 5 + h0) % spots.length], h = hash(Math.round(x * 10), Math.round(y * 10));
-      if (tdPut(tdPick(list, h), x, y, { town: z.id, wall: true, tight: true, nocol: tdNearRoad(x, y, 2) })) n++; }
+      // beside a road or in a narrow alley between two buildings the prop is walk-through, so no lane closes
+      const [, , dx, dy] = spots[(k * 5 + h0) % spots.length];
+      if (tdPut(tdPick(list, h), x, y, { town: z.id, wall: true, tight: true, nocol: tdNearRoad(x, y, 2) || tdAlley(B, x, y, dx, dy) })) n++; }
     if (kind === 'home' && (h0 >>> 3) % 3 !== 0) {   // the back yard
       const by = side === 'S' ? B.y - 2.4 : B.y + B.h + 2.4, id = tdPick(TD_YARD, h0 >>> 5);
       tdPut(id, B.x + B.w / 2 + ((h0 >>> 7) % 3 - 1), by, { town: z.id }); }
