@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "../shared/*.d.ts", "../tests/server/**/*.ts"]
+  "include": ["src/**/*.ts", "../shared/*.d.ts", "../tests/server/**/*.ts", "../tools/gm_hash.ts"]
 }

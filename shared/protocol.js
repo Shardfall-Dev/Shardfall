@@ -7,26 +7,59 @@
      id    client request id (1–64 chars), echoed on the reply
      seq   server → client: a per-connection sequence number, +1 per message, so the client can detect a gap and resync
      p     payload object
-   This phase is a presence lobby: the server owns the character snapshot, the client only says hello, pings and asks for a
-   resync. Messages that would make the client authoritative (movement, combat, items, gold, skills, stats) are reserved and
-   refused with 'not_authoritative' until the server simulates them. */
+   v2 (Server Movement v1): the server simulates walking. The client sends movement *intents* (move: a direction, how far the
+   stick is pushed, sprint) for each 50 ms step; the server applies at most one per tick per character with the game's own
+   speeds and collision (shared/movement.js, shared/collision.js) and answers with authoritative positions (state) for the
+   characters near you (interest management: actor.enter / actor.leave). Messages that would make the client authoritative over
+   anything else (combat, items, gold, skills, stats) are still refused with 'not_authoritative'.
+   v3 (Server Creatures v1): creatures live on the server and share the interest grid. actor.enter carries kind: 'player'
+   (a character, as in v2) or 'creature' ({ nid, type, name, x, y, sect, speed, hp, max }); creatures move in state like
+   characters and leave with actor.leave. welcome carries the world clock ({ hour, dayMinutes, period }). Clients still send
+   only hello, ping, resync and move.
+   v4 (Server Combat v1): fights are the server's. A client may arm on a creature (target { nid }) or stand down (target
+   { nid: null }), and as a ghost ask to be restored (resurrect { at: 'shrine' | 'bound' }); it never sends a swing, a hit or
+   damage. The server swings when the timer, reach and sight allow and tells everyone in view what happened (combat
+   { k: 'tele' | 'hit' | 'miss' | 'parry' | 'whiff' | 'death' | 'res' | 'refused', a, t, dmg, hp, … }); you learn what you
+   learned (gain { skill, value, stat?, statValue? }); state.you carries hp, hpMax, ghost and armed.
+   v5 (Server Items v1): items are the server's. A client names an item by its server id (a UUID) in one command,
+   item { op: 'equip' | 'unequip' | 'drop' | 'take' | 'takeall' | 'split' | 'merge' | 'mergeall', item?, into?, slot?, qty?, from? }
+   (from: the nid of remains); refusals come back as combat { k: 'refused', what: 'item', reason } with the request id. The server
+   answers with your inventory (inv { pack, equip, bank }), announces remains (actor.enter kind 'remains' with their items),
+   updates them (remains { nid, items }), and tells those in view about a changed look (combat { k: 'look', t, equip }), a broken
+   piece (k: 'broke') and arrows (k: 'shot' | 'wide' | 'blocked').
+   v6 (Server Economy v1): banks and shops are the server's. The offline game's bankers and shopkeepers arrive as
+   actor.enter kind 'npc' ({ nid, x, y, role, name, counter: 'bank' | 'shop', town }). Beside one (4 tiles) a client sends
+   counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
+   (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
+   withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
+   gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank) and inv; refusals come back as
+   combat { k: 'refused', what: 'counter', reason } with the request id.
+   v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
+   role teaches gives lessons: counter { op: 'train', at, skill } (skill: one of that role's skills). The server decides how far
+   the purse goes and takes the gold; the counter view carries lessons [{ skill, value, to?, price?, reason? }], and the new value
+   arrives as gain { skill, value, lesson: { from, price, full, keeper } }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const P = {};
-  P.PROTOCOL_VERSION = 1;
+  P.PROTOCOL_VERSION = 7;
   P.MAX_MESSAGE_BYTES = 16 * 1024;     // a single frame, client → server
   P.TICK_MS = 50;                      // the server tick: the same 50 ms fixed step as the game's world simulation (src/world.js)
   P.HEARTBEAT_MS = 15000;              // the server pings; a connection that misses two heartbeats is closed
   P.RECONNECT_GRACE_MS = 10000;        // a dropped character stays present this long, so a quick reconnect is not a leave + join
+  P.MAX_INPUTS = 10;                   // movement intents per move message (0.5 s of 50 ms steps)
+  P.INPUT_QUEUE = 10;                  // intents the server holds per character; older ones are dropped beyond that
+  P.VIEW_RADIUS = 40;                  // tiles: characters closer than this are sent to you
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, SESSION_ENDED: 4010 };
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'say'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'say'];
-  P.RESERVED = ['move', 'stop', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'resurrect', 'item', 'counter', 'say'];
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall'];
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say'];   // notice: a Game Master message to everyone online (v0.44)
+  P.RESERVED = ['teleport', 'position', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -40,6 +73,42 @@
       : has(p, 'lastSeq') && !(Number.isSafeInteger(p.lastSeq) && p.lastSeq >= 0) ? 'lastSeq must be a whole number' : null,
     ping: p => !onlyKeys(p, ['t']) ? 'unexpected field' : has(p, 't') && !(typeof p.t === 'number' && Number.isFinite(p.t)) ? 't must be a number' : null,
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
+    target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
+    item: p => {
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
+      if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [] }[p.op];
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      return null;
+    },
+    counter: p => {
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
+      if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'] }[p.op];
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      return null;
+    },
+    resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound') ? "at must be 'shrine' or 'bound'" : null,
+    move: p => {
+      if (!onlyKeys(p, ['inputs']) || !Array.isArray(p.inputs)) return 'inputs must be an array';
+      if (p.inputs.length < 1 || p.inputs.length > P.MAX_INPUTS) return 'between 1 and ' + P.MAX_INPUTS + ' inputs';
+      for (const i of p.inputs) {
+        if (!isObj(i) || !onlyKeys(i, ['s', 'x', 'y', 'w', 'r'])) return 'bad input';
+        if (!(Number.isSafeInteger(i.s) && i.s >= 0 && i.s < 2 ** 31)) return 'input s must be a sequence number';
+        for (const k of ['x', 'y']) if (!(typeof i[k] === 'number' && Number.isFinite(i[k]) && Math.abs(i[k]) <= 1.5)) return 'input ' + k + ' must be a direction component';
+        if (!(typeof i.w === 'number' && i.w >= 0 && i.w <= 1)) return 'input w must be 0–1';
+        if (has(i, 'r') && typeof i.r !== 'boolean') return 'input r must be a boolean';
+      }
+      return null;
+    },
     // overhead chat (v0.59): the text is only a line to show; the server cleans, limits and places it (shared/chat.js)
     say: p => !onlyKeys(p, ['t']) ? 'unexpected field' : typeof p.t !== 'string' ? 't must be text' : p.t.length > 400 ? 't is too long' : null };
 

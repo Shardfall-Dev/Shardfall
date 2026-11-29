@@ -87,7 +87,8 @@ with sync_playwright() as p:
   # 4. Magery: a mage casts at a creature with the book chance, mana and one of each reagent; damage to the caster interrupts it
   r = J(pg, """() => { const S = __SF, T = __T, MG = SF.MAGERY, e = T.stage(T.A('Elsbeth'), T.wild(S.lifeTownGeo('moonglen').center.x + 60, S.lifeTownGeo('moonglen').center.y));
     e.mana = e.int; for (const k of Object.keys(MG.REAGENTS)) advGive(e, k, 10); const regs = () => Object.keys(MG.REAGENTS).reduce((a, k) => a + SF.count(e.pack, k), 0), r0 = regs(), s0 = T.seq(); const m = T.mon('hound', e, 6); m.target = e; m.state = 'chase'; m.chaseKind = 'attack';
-    T.run(25, () => T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell').length >= 2);
+    const hx = m.x, hy = m.y;   // the hound is held at 6 m: a bite interrupts the cast, and how often it bites depends on the world's dice (the interruption is checked below)
+    T.run(25, () => { if (!m.gone) { m.x = m._px = hx; m.y = m._py = hy; } return T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell').length >= 2; });
     const casts = T.ev('SpellCast', s0, x => x.actor === e.actorId), hits = T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell');
     if (!m.gone) S.rmEnt(m); e.foe = null; e.adv.prep = null; T.run(2);
     const m2 = T.mon('hound', e, 6); e.mana = e.int; e.adv.castReady = 0; const before = { mana: e.mana, regs: regs() };
@@ -134,10 +135,10 @@ with sync_playwright() as p:
   check(r['same'] and r['kept'] == [], 'every tradeable item it carried is on the body, none left on the ghost', r)
   r = J(pg, """() => { const S = __SF, T = __T, e = T.A('Aldric'), s0 = T.seq(), r0 = S.ADV.stats.rises; let how = null; const off = S.WS.bus.on('ActorResurrected', x => { if (x.actor === e.actorId) how = x.detail.how; }); const t = T.run(480, () => !e.ghost && !S.ents.some(c => c.advBody === e.actorId && !c.gone));   // it may fight on the way back; done when the body is reclaimed
     const body = S.ents.filter(c => c.advBody === e.actorId && !c.gone).length, now = T.uids(e);
-    const before = Object.keys(__ids).map(Number).filter(u => __ids[u] !== 'garment' && __ids[u] !== 'journal'), missing = before.filter(u => !now.includes(u)).map(u => __ids[u]), extra = now.filter(u => !before.includes(u));
+    const before = Object.keys(__ids).map(Number).filter(u => __ids[u] !== 'garment' && __ids[u] !== 'journal'), missing = before.filter(u => !now.includes(u)).map(u => __ids[u]), extra = now.filter(u => !before.includes(u)).map(u => [...Object.values(e.equip).filter(Boolean), ...e.pack.items].find(it => it.uid === u).id);   /* v0.45.1: by id; supplies it bought back while resting in town are fine */
     return { t, ghost: e.ghost, mode: e.adv.mode, hpF: e.hp / e.max, rose: S.ADV.stats.rises > r0 ? [how || T.ev('ActorResurrected', s0, x => x.actor === e.actorId).map(x => x.detail.how)[0] || 'by ?'] : [], body, missing, extra, dup: now.length !== new Set(now).size, weapon: e.equip.weapon && e.equip.weapon.id, reclaimed: S.ADV.stats.reclaimed } }""")
   check(not r['ghost'] and bool(r['rose']) and r['rose'][0].startswith('by '), f"the ghost finds a healer and comes back ({r['rose']}, after {r['t']:.0f} s)", r)
-  check(r['body'] == 0 and not r['extra'] and all(m in ('draught', 'bandage') for m in r['missing']) and not r['dup'] and r['weapon'] == 'sword', f"it walks back to its body and takes everything back: the same items, nothing duplicated (used up since: {r['missing']})", {k: r[k] for k in ('body', 'dup', 'weapon', 'mode', 'missing', 'extra')})
+  check(r['body'] == 0 and all(x in ('draught', 'bandage') for x in r['extra']) and all(m in ('draught', 'bandage') for m in r['missing']) and not r['dup'] and r['weapon'] == 'sword', f"it walks back to its body and takes everything back: the same items, nothing duplicated (used up since: {r['missing']})", {k: r[k] for k in ('body', 'dup', 'weapon', 'mode', 'missing', 'extra')})
 
   # 9. a body that is gone: the gear is lost and it buys a new kit from the bank
   r = J(pg, """() => { const S = __SF, T = __T, e = T.stage(T.A('Brenna'), T.wild(S.lifeTownGeo('mynoc').center.x + 60, S.lifeTownGeo('mynoc').center.y)); e.adv.bank = 2000;

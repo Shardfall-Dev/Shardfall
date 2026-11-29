@@ -1,4 +1,5 @@
-/* The realtime gateway — authenticated WebSocket connections and the alpha presence lobby.
+/* The realtime gateway — authenticated WebSocket connections, the realm presence list and the bridge to the world loop
+   (server-authoritative movement, server/src/world/world.ts).
    Upgrade: same-origin cookie session (no token in the URL), Origin must be allowed, the session must be a full one.
    Policy:
    - one live connection per character: a second connection for the same character takes over and the first is closed (4004);
@@ -7,7 +8,9 @@
    - sign-out, password change, account or character deletion close the affected connections at once (4010);
    - heartbeat every HEARTBEAT_MS; per-connection rate limit, payload limit (MAX_MESSAGE_BYTES) and bounded send queue;
    - outgoing events are batched and flushed on the world tick (50 ms);
-   - nothing the client sends can change game state: movement, combat, items, gold, skills and stats are refused. */
+   - movement: the client sends intents (move); the world applies them and the positions it computes are the only ones sent;
+     positions are saved every 30 s, when a character leaves the world and when the server stops;
+   - nothing else the client sends can change game state: combat, items, gold, skills and stats are refused. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -16,7 +19,9 @@ import CHAT = require('../../../shared/chat');
 import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import type { World } from '../world/world';
+import type { World, Actor } from '../world/world';
+import { rowsOf } from '../world/items';
+import MV = require('../../../shared/movement');
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null;
@@ -25,8 +30,10 @@ interface Conn {
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
 
-const BUCKET = 20, REFILL_PER_S = 10, MAX_OUTBOX = 256, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000;
-const NOTICE = 'You can see who else is online. Movement, combat and the world are not simulated on the server yet.';
+/* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
+const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of ch.items || []) if (i.container === 'equip' && i.slot) o[i.slot] = Object.assign({}, i.props, { id: i.itemDef }); return o; };
+const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX = 512, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000;
+const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.';
 
 export class Gateway {
   private conns = new Set<Conn>();
@@ -34,10 +41,33 @@ export class Gateway {
   private nextId = 1;
   private heartbeat: NodeJS.Timeout | null = null;
   private sessionCheck: NodeJS.Timeout | null = null;
+  private saver: NodeJS.Timeout | null = null;
+  private stopping = false;
   counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0 };
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any) {
     world.onFlush(() => this.flush());
+    world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
+    world.onInventory = (a: Actor) => { void this.saveItems(a); };
+    world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
+  }
+  /* save a character's items (Server Items v1). The rows are taken now, and every save in the server runs in one queue, in the
+     order the changes happened: an item handed from one character to another (a body looted by its owner, a pile picked up) is
+     always written to its latest holder last. A failed save is retried with the next change or the next periodic save. */
+  private itemQueue: Promise<void> = Promise.resolve();
+  private saveItems(a: Actor) {
+    if (!a.ch || this.stopping) return this.itemQueue;
+    const id = a.characterId, rows = rowsOf(a.ch);
+    this.itemQueue = this.itemQueue.then(() => this.chars.saveInventory(id, rows)).then(() => undefined, e => { a.invDirty = true; this.log.error({ err: (e as Error).message, character: id }, 'saving items failed'); });
+    return this.itemQueue;
+  }
+  /* save positions (never blocks the tick; failures are logged and retried at the next save) */
+  private persist(list: Actor[]) {
+    if (!list.length || this.stopping) return Promise.resolve();
+    for (const a of list) if (a.invDirty) { a.invDirty = false; void this.saveItems(a); }
+    return this.chars.savePositions(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam,
+      combat: a.ch ? { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: a.ch.str, dex: a.ch.dex, int: a.ch.int } : undefined })))
+      .then(() => undefined, e => { for (const a of list) a.dirty = true; this.log.error({ err: (e as Error).message }, 'saving positions failed'); });
   }
 
   register(app: FastifyInstance) {
@@ -52,6 +82,7 @@ export class Gateway {
     } as any, (socket: WebSocket, req: FastifyRequest) => this.open(socket, req));
     this.heartbeat = setInterval(() => this.beat(), P.HEARTBEAT_MS);
     this.sessionCheck = setInterval(() => { this.checkSessions().catch(e => this.log.error({ err: e.message }, 'session check failed')); }, SESSION_CHECK_MS);
+    this.saver = setInterval(() => { for (const a of this.world.takeInvDirty()) void this.saveItems(a); void this.persist(this.world.takeDirty()); }, SAVE_MS);
   }
 
   private open(socket: WebSocket, req: FastifyRequest) {
@@ -83,6 +114,12 @@ export class Gateway {
     if (m.type === 'hello') return this.hello(c, m.p.characterId, m.id);
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
+    if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
+    if (m.type === 'target' || m.type === 'resurrect' || m.type === 'item' || m.type === 'counter') {
+      const why = m.type === 'target' ? this.world.target(c.characterId, m.p.nid as number | null) : m.type === 'item' ? this.world.item(c.characterId, m.p as any) : m.type === 'counter' ? this.world.counter(c.characterId, m.p as any) : this.world.resurrect(c.characterId, m.p.at as 'shrine' | 'bound');
+      if (why) this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true);
+      return;
+    }
     if (m.type === 'resync') { const ch = await this.chars.snapshot(c.accountId, c.characterId); if (!ch) return this.close(c, P.CLOSE.FORBIDDEN, 'character gone', true); return this.send(c, 'snapshot', { tick: this.world.tick, character: ch, presence: this.others(c) }, m.id); }
   }
 
@@ -108,7 +145,15 @@ export class Gateway {
       this.broadcast(ch.realmId, 'presence.join', { character: info }, characterId);
     }
     c.characterId = characterId; c.realmId = ch.realmId;
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, notice: NOTICE, resumed, character: ch, presence: this.others(c) }, reqId, true);
+    const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
+    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam,
+      ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine,
+      position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
+    const t = this.world.terrain!;
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn }, clock: this.world.clockInfo(),
+      notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
+      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor) }, reqId, true);
+    this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     c.log.info({ character: characterId, resumed }, 'joined lobby');
     this.chars.markPlayed(characterId).catch(() => {});
   }
@@ -123,7 +168,8 @@ export class Gateway {
     if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
     const line = { characterId: e.characterId, name: e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
     this.send(c, 'say', line);
-    for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(e.pos, o.pos)) this.send(o.conn, 'say', line);
+    const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
+    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o))) this.send(o.conn, 'say', line);
   }
   /* called by the movement system when a character moves (tiles) */
   setPosition(characterId: string, x: number, y: number) { const e = this.presence.get(characterId); if (e) e.pos = { x, y }; }
@@ -138,6 +184,7 @@ export class Gateway {
     if (!e || e.conn !== c) return;                        // taken over, or never joined
     e.conn = null;
     if (c.noGrace) return this.removeEntry(e);
+    this.world.detach(e.characterId);
     e.graceTimer = setTimeout(() => { e.graceTimer = null; if (!e.conn) this.removeEntry(e); }, P.RECONNECT_GRACE_MS);
   }
 
@@ -145,6 +192,7 @@ export class Gateway {
     if (e.graceTimer) clearTimeout(e.graceTimer);
     if (this.presence.get(e.characterId) !== e) return;
     this.presence.delete(e.characterId);
+    const a = this.world.remove(e.characterId); if (a) { if (a.ch) void this.saveItems(a); void this.persist([a]); }
     this.broadcast(e.realmId, 'presence.leave', { characterId: e.characterId }, e.characterId);
   }
 
@@ -186,9 +234,20 @@ export class Gateway {
     for (const c of [...this.conns]) if (c.characterId === characterId) this.endConn(c, 'character_deleted');
     const e = this.presence.get(characterId); if (e && !e.conn) this.removeEntry(e);
   }
-  stats() { return { connections: this.conns.size, present: this.presence.size, tick: this.world.tick, ...this.counters }; }
-  shutdown() {
-    if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck);
+  /* Game Master (v0.44, gm/routes.ts) */
+  gmPlayers() { return [...this.presence.values()].map(e => ({ characterId: e.characterId, name: e.info.name, title: e.info.title, town: e.info.town, realmId: e.realmId, connected: !!e.conn })); }
+  gmNotice(text: string) { let n = 0; for (const e of this.presence.values()) if (e.conn) { this.send(e.conn, 'notice', { from: 'gm', text }); n++; } return n; }
+  gmKick(characterId: string) {
+    const e = this.presence.get(characterId); if (!e) return false;
+    if (e.conn) { const c = e.conn; c.noGrace = true; this.send(c, 'kicked', { reason: 'gm_kick' }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, 'gm_kick', true); }
+    this.removeEntry(e); return true;
+  }
+  stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
+  /* stop: tell everyone, close every connection, and save where every character stands */
+  async shutdown() {
+    if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck); if (this.saver) clearInterval(this.saver);
+    for (const a of this.world.actors.values()) if (a.ch) void this.saveItems(a);
+    await this.persist([...this.world.actors.values()]); await this.itemQueue; this.stopping = true;   // everything is saved; late socket closes save nothing more
     for (const e of this.presence.values()) if (e.graceTimer) clearTimeout(e.graceTimer);
     for (const c of [...this.conns]) { c.noGrace = true; this.send(c, 'kicked', { reason: 'server_restart' }, undefined, true); try { c.socket.close(P.CLOSE.GOING_AWAY, 'server restart'); } catch { /* */ } }
   }

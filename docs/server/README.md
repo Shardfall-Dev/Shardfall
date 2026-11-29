@@ -3,13 +3,28 @@
 The first step from the single-player browser game towards a persistent MMORPG: real accounts, an online character roster kept on
 the server, and authenticated realtime connections. The specification is [SERVER_FOUNDATION_V1.md](SERVER_FOUNDATION_V1.md).
 
-**What this is not yet:** the world is not simulated on the server. Online play today is account → roster → character creation →
-an *alpha test lobby* where connected players see each other. Movement, combat, NPCs, crafting, trading, PvP and loot still run
+**Update — Server Movement v1 (v0.47):** online characters now walk in the real world together and the server decides where
+everyone is; see [MOVEMENT.md](MOVEMENT.md). The rest of this page describes the foundation (accounts, sessions, roster,
+gateway), which is unchanged.
+
+**Update — Server Creatures v1 (v0.48):** the wildlife and monsters are simulated on the server too (no combat yet); see
+[CREATURES.md](CREATURES.md).
+
+**Update — Server Combat v1 (v0.49):** characters and creatures fight, and the server decides every blow; see [COMBAT.md](COMBAT.md).
+
+**Update — Server Items v1 (v0.50):** items are the server's: loot, bodies, piles, wear and arrows; see [ITEMS.md](ITEMS.md).
+
+**Update — Server Economy v1 (v0.51):** banks and shops are the server's: the game's bankers and shopkeepers at their posts, buying and selling at the build's prices, the bank; see [ECONOMY.md](ECONOMY.md).
+
+**Update — Server Trainers v1 (v0.52):** the townsfolk who teach keep their posts too, and every lesson is decided by the server with the game's rules; see [TRAINERS.md](TRAINERS.md).
+
+**What this is not yet:** apart from walking, creatures, combat, items, banks, shops and lessons, the world is not simulated on the server. Crafting, magic, the townsfolk's lives, trading between players and PvP still run
 only in the offline game. The UI says so on every online screen; nothing here should be described as "multiplayer" until the
 gameplay itself is server-authoritative.
 
 - Local setup: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md)
 - Hosting, Google / Apple sign-in, backups, rollback: [DEPLOYMENT.md](DEPLOYMENT.md)
+- Game Master accounts and the GM password secret: [GAME_MASTER.md](GAME_MASTER.md)
 - What was built against the specification, test results and blockers: [STATUS.md](STATUS.md)
 
 ## Architecture

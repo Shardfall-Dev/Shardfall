@@ -764,6 +764,99 @@ SIM.crimBody = (cands, cfg) => {
   return best;
 };
 
+/* ---------------- Merchant ambushes (§22 "caravan attack"; Living World phase 7, step 1) ----------------
+   The bandits of Brigand's Rest, a camp in the rocks above the cart road, watch the road. When the travelling merchant sets out
+   with a full cart, the camp may send a raiding party down to the road ahead of him: they lie in wait, rise when he comes into
+   sight, and go for the cargo. Tobin runs (a merchant prefers escape to combat), and when he is badly hurt he abandons the cart
+   to save his life. His escort fights; adventurers near enough hear the cry; the player may join, ignore it or pick over the
+   aftermath. Whatever the raiders carry off is real (the same items, saved with them) and lies in their remains if they fall.
+   The game side is src/ambush.js; these are the data and pure decisions. */
+SIM.AMB_VERSION = 1;
+SIM.AMB_CFG = {
+  gap: [900, 1500],     // seconds between raids from one camp (a fresh roll after each)
+  first: [300, 600],    // the first raid of a session waits this long
+  size: 3, minSize: 2,  // raiding party: up to `size` healthy members, never fewer than `minSize`
+  shock: 1.5,           // seconds the merchant stands frozen as they burst from cover
+  sight: 6,             // lying in wait: they rise when the merchant is this close (and in sight): right on top of them
+  wait: 600,            // seconds they lie in wait before giving up
+  reach: 40,            // the merchant is safe once he is this far from the ambush point (or on protected ground)
+  drop: .45,            // the merchant abandons the cart when hurt below this fraction while raiders are on him
+  clear: 80,            // the ambush point is at least this far from any town's centre (outside the guards' jurisdiction)
+  escortR: 24,          // the escort defends this far around the merchant (his jurisdiction travels with the cart)
+  escortWait: 150,      // the merchant waits this long for his escort before setting out without him
+  help: 45,             // adventurers this close hear the merchant's cry and come
+  recover: 40,          // the merchant goes back for his abandoned goods within this distance once the raiders are gone
+  hurt: .5 };           // a raider below this fraction of health counts as out of the fight when the party weighs a withdrawal
+/* the ambush point: the point of the merchant's road nearest the camp that is at least cfg.clear from every town centre.
+   road: [[x, y], …] in travel order; camp: { x, y }; towns: [{ x, y }]. Returns { x, y, i } or null */
+SIM.ambushSpot = (road, camp, towns, cfg) => {
+  cfg = cfg || SIM.AMB_CFG; let best = null, bd = Infinity;
+  (Array.isArray(road) ? road : []).forEach((p, i) => {
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return;
+    if ((towns || []).some(t => Math.hypot(p[0] - t.x, p[1] - t.y) < cfg.clear)) return;
+    const d = Math.hypot(p[0] - camp.x, p[1] - camp.y); if (d < bd) { bd = d; best = { x: p[0], y: p[1], i }; }
+  });
+  return best;
+};
+/* does the camp send a raid now? s: { now, at (next raid allowed), members (healthy idle), cargo (value on the cart), leaving (the
+   merchant has just set out), escortNear, cleared } → { go, why } */
+SIM.raidReady = (s, cfg) => {
+  cfg = cfg || SIM.AMB_CFG;
+  if (s.cleared) return { go: false, why: 'the camp is cleared' };
+  if (!(s.now >= s.at)) return { go: false, why: 'not yet (' + Math.ceil(s.at - s.now) + ' s)' };
+  if (!s.leaving) return { go: false, why: 'no cart on the road' };
+  if (!(s.cargo > 0)) return { go: false, why: 'an empty cart is not worth it' };
+  if (!(s.members >= cfg.minSize)) return { go: false, why: 'too few at the camp (' + (s.members | 0) + ')' };
+  return { go: true, why: 'a full cart on the road (' + Math.round(s.cargo) + ' gold of goods)' + (s.escortNear ? ', escort and all' : ', and no escort') };
+};
+/* should the party call it off? s: { phase, start, alive, fit (alive and above cfg.hurt), waited, merchantDist (from the ambush
+   point; Infinity when he is dead or gone), merchantSafe (on protected ground), plunder (loot left to take), carrying } → reason or null */
+SIM.raidWithdraw = (s, cfg) => {
+  cfg = cfg || SIM.AMB_CFG;
+  if (!(s.alive > 0)) return 'all fallen';
+  if (s.phase === 'wait') return s.fit * 2 < s.start ? 'too many down' : s.waited > cfg.wait ? 'he never came' : null;   // lost half the party before he came: no ambush
+  if (s.phase === 'strike' || s.phase === 'plunder') {
+    if (s.fit * 2 < s.start) return 'too many down';
+    if (s.phase === 'plunder') return s.plunder > 0 ? null : s.carrying ? 'away with the goods' : 'nothing left to take';
+    if (s.plunder > 0) return null;   // the cart was dropped: go for it (the caller moves the party to 'plunder')
+    if (s.merchantSafe || s.merchantDist > cfg.reach) return 'he got away';
+  }
+  return null;
+};
+/* does the merchant abandon his cart? hpF: his health fraction; cargo: value aboard; raiders: how many are on him */
+SIM.cargoDrop = (hpF, cargo, raiders, cfg) => { cfg = cfg || SIM.AMB_CFG; return cargo > 0 && raiders > 0 && hpF < cfg.drop; };
+/* how the plunder is shared out: items [{ uid, … }] over n carriers, dearest first, round robin. Returns n arrays (no item twice) */
+SIM.shareLoot = (items, n, price) => {
+  const out = Array.from({ length: Math.max(1, n | 0) }, () => []);
+  (Array.isArray(items) ? items : []).slice().sort((a, b) => ((price && price(b)) || 0) * (b.qty || 1) - ((price && price(a)) || 0) * (a.qty || 1) || (a.uid || 0) - (b.uid || 0))
+    .forEach((it, i) => out[i % out.length].push(it));
+  return out;
+};
+/* saved raid state: { v, in (seconds until the next raid), stats, raid: { phase, members: [{ id, hx, hy }] } | null, carry: [{ id, items }] }.
+   validMember(id) → is that creature alive in the world; validItem(it) → a real item. Returns { inSec, stats, members, carry, dropped } */
+SIM.ambushRows = (s, o) => {
+  const dropped = {}; const drop = k => { dropped[k] = (dropped[k] || 0) + 1; };
+  const res = { inSec: null, stats: {}, members: [], carry: [], dropped };
+  if (!s || typeof s !== 'object' || s.v !== SIM.AMB_VERSION) return res;
+  if (Number.isFinite(s.in)) res.inSec = Math.max(0, s.in);
+  if (s.stats && typeof s.stats === 'object') for (const k in s.stats) if (Number.isFinite(s.stats[k])) res.stats[k] = s.stats[k];
+  const seen = new Set();
+  for (const m of (s.raid && Array.isArray(s.raid.members)) ? s.raid.members : []) {
+    if (!m || typeof m.id !== 'string' || !o.validMember(m.id)) { drop('member'); continue; }
+    if (seen.has(m.id)) { drop('duplicate'); continue; } if (![m.hx, m.hy].every(Number.isFinite)) { drop('number'); continue; }
+    seen.add(m.id); res.members.push({ id: m.id, hx: m.hx, hy: m.hy });
+  }
+  const held = new Set(), uids = new Set();
+  for (const c of Array.isArray(s.carry) ? s.carry : []) {
+    if (!c || typeof c.id !== 'string' || !Array.isArray(c.items)) { drop('shape'); continue; }
+    if (held.has(c.id)) { drop('duplicate'); continue; } held.add(c.id);
+    const items = c.items.filter(it => { if (!it || !o.validItem(it) || uids.has(it.uid)) { drop('item'); return false; } uids.add(it.uid); return true; });
+    if (!o.validMember(c.id)) { res.carry.push({ id: null, items }); drop('carrier'); continue; }   // the carrier is gone: the goods are kept, the caller puts them down at the camp
+    res.carry.push({ id: c.id, items });
+  }
+  return res;
+};
+
 if (typeof module !== 'undefined' && module.exports) module.exports = SIM; else root.SIM = SIM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
