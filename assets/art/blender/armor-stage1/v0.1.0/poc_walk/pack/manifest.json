@@ -1,0 +1,1151 @@
+{
+ "pack": "Shardfall_Armor_poc_walk",
+ "version": "1.0.0",
+ "pipeline": "1.0.0",
+ "contract": {
+  "cell": [
+   128,
+   128
+  ],
+  "anchor": [
+   64,
+   106
+  ],
+  "rows": [
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE",
+   "E",
+   "SE"
+  ],
+  "masks": "R primary, G secondary, B fixed, A = the layer alpha"
+ },
+ "layers": {
+  "body": {
+   "slot": null,
+   "items": [],
+   "z": 0,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "body/Walk.png",
+     "depth": "body/Walk.depth.png"
+    },
+    "Idle": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "body/Idle.png",
+     "depth": "body/Idle.depth.png"
+    },
+    "Run": {
+     "frames": 8,
+     "loop": true,
+     "fps": 12,
+     "sheet": "body/Run.png",
+     "depth": "body/Run.depth.png"
+    },
+    "Ready": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "body/Ready.png",
+     "depth": "body/Ready.depth.png"
+    },
+    "Slash1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 12,
+     "sheet": "body/Slash1h.png",
+     "depth": "body/Slash1h.depth.png"
+    },
+    "Cast1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "body/Cast1h.png",
+     "depth": "body/Cast1h.depth.png"
+    },
+    "Hit": {
+     "frames": 4,
+     "loop": false,
+     "fps": 10,
+     "sheet": "body/Hit.png",
+     "depth": "body/Hit.depth.png"
+    },
+    "Death": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "body/Death.png",
+     "depth": "body/Death.depth.png"
+    }
+   }
+  },
+  "chest": {
+   "slot": "chest",
+   "items": [
+    "leather.leather_tunic"
+   ],
+   "z": 5,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "chest/Walk.png",
+     "mask": "chest/Walk.mask.png",
+     "depth": "chest/Walk.depth.png"
+    },
+    "Idle": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "chest/Idle.png",
+     "mask": "chest/Idle.mask.png",
+     "depth": "chest/Idle.depth.png"
+    },
+    "Run": {
+     "frames": 8,
+     "loop": true,
+     "fps": 12,
+     "sheet": "chest/Run.png",
+     "mask": "chest/Run.mask.png",
+     "depth": "chest/Run.depth.png"
+    },
+    "Ready": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "chest/Ready.png",
+     "mask": "chest/Ready.mask.png",
+     "depth": "chest/Ready.depth.png"
+    },
+    "Slash1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 12,
+     "sheet": "chest/Slash1h.png",
+     "mask": "chest/Slash1h.mask.png",
+     "depth": "chest/Slash1h.depth.png"
+    },
+    "Cast1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "chest/Cast1h.png",
+     "mask": "chest/Cast1h.mask.png",
+     "depth": "chest/Cast1h.depth.png"
+    },
+    "Hit": {
+     "frames": 4,
+     "loop": false,
+     "fps": 10,
+     "sheet": "chest/Hit.png",
+     "mask": "chest/Hit.mask.png",
+     "depth": "chest/Hit.depth.png"
+    },
+    "Death": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "chest/Death.png",
+     "mask": "chest/Death.mask.png",
+     "depth": "chest/Death.depth.png"
+    }
+   }
+  },
+  "head": {
+   "slot": "head",
+   "items": [
+    "ludo.plate_helm"
+   ],
+   "z": 14,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "head/Walk.png",
+     "mask": "head/Walk.mask.png",
+     "depth": "head/Walk.depth.png"
+    },
+    "Idle": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "head/Idle.png",
+     "mask": "head/Idle.mask.png",
+     "depth": "head/Idle.depth.png"
+    },
+    "Run": {
+     "frames": 8,
+     "loop": true,
+     "fps": 12,
+     "sheet": "head/Run.png",
+     "mask": "head/Run.mask.png",
+     "depth": "head/Run.depth.png"
+    },
+    "Ready": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "head/Ready.png",
+     "mask": "head/Ready.mask.png",
+     "depth": "head/Ready.depth.png"
+    },
+    "Slash1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 12,
+     "sheet": "head/Slash1h.png",
+     "mask": "head/Slash1h.mask.png",
+     "depth": "head/Slash1h.depth.png"
+    },
+    "Cast1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "head/Cast1h.png",
+     "mask": "head/Cast1h.mask.png",
+     "depth": "head/Cast1h.depth.png"
+    },
+    "Hit": {
+     "frames": 4,
+     "loop": false,
+     "fps": 10,
+     "sheet": "head/Hit.png",
+     "mask": "head/Hit.mask.png",
+     "depth": "head/Hit.depth.png"
+    },
+    "Death": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "head/Death.png",
+     "mask": "head/Death.mask.png",
+     "depth": "head/Death.depth.png"
+    }
+   }
+  },
+  "weapon": {
+   "slot": "weapon",
+   "items": [
+    "ludo.longsword"
+   ],
+   "z": 16,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "weapon/Walk.png",
+     "mask": "weapon/Walk.mask.png",
+     "depth": "weapon/Walk.depth.png"
+    },
+    "Idle": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "weapon/Idle.png",
+     "mask": "weapon/Idle.mask.png",
+     "depth": "weapon/Idle.depth.png"
+    },
+    "Run": {
+     "frames": 8,
+     "loop": true,
+     "fps": 12,
+     "sheet": "weapon/Run.png",
+     "mask": "weapon/Run.mask.png",
+     "depth": "weapon/Run.depth.png"
+    },
+    "Ready": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "weapon/Ready.png",
+     "mask": "weapon/Ready.mask.png",
+     "depth": "weapon/Ready.depth.png"
+    },
+    "Slash1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 12,
+     "sheet": "weapon/Slash1h.png",
+     "mask": "weapon/Slash1h.mask.png",
+     "depth": "weapon/Slash1h.depth.png"
+    },
+    "Cast1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "weapon/Cast1h.png",
+     "mask": "weapon/Cast1h.mask.png",
+     "depth": "weapon/Cast1h.depth.png"
+    },
+    "Hit": {
+     "frames": 4,
+     "loop": false,
+     "fps": 10,
+     "sheet": "weapon/Hit.png",
+     "mask": "weapon/Hit.mask.png",
+     "depth": "weapon/Hit.depth.png"
+    },
+    "Death": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "weapon/Death.png",
+     "mask": "weapon/Death.mask.png",
+     "depth": "weapon/Death.depth.png"
+    }
+   }
+  },
+  "shield": {
+   "slot": "shield",
+   "items": [
+    "ludo.heater_shield"
+   ],
+   "z": 17,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "shield/Walk.png",
+     "mask": "shield/Walk.mask.png",
+     "depth": "shield/Walk.depth.png"
+    },
+    "Idle": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "shield/Idle.png",
+     "mask": "shield/Idle.mask.png",
+     "depth": "shield/Idle.depth.png"
+    },
+    "Run": {
+     "frames": 8,
+     "loop": true,
+     "fps": 12,
+     "sheet": "shield/Run.png",
+     "mask": "shield/Run.mask.png",
+     "depth": "shield/Run.depth.png"
+    },
+    "Ready": {
+     "frames": 4,
+     "loop": true,
+     "fps": 4,
+     "sheet": "shield/Ready.png",
+     "mask": "shield/Ready.mask.png",
+     "depth": "shield/Ready.depth.png"
+    },
+    "Slash1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 12,
+     "sheet": "shield/Slash1h.png",
+     "mask": "shield/Slash1h.mask.png",
+     "depth": "shield/Slash1h.depth.png"
+    },
+    "Cast1h": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "shield/Cast1h.png",
+     "mask": "shield/Cast1h.mask.png",
+     "depth": "shield/Cast1h.depth.png"
+    },
+    "Hit": {
+     "frames": 4,
+     "loop": false,
+     "fps": 10,
+     "sheet": "shield/Hit.png",
+     "mask": "shield/Hit.mask.png",
+     "depth": "shield/Hit.depth.png"
+    },
+    "Death": {
+     "frames": 8,
+     "loop": false,
+     "fps": 10,
+     "sheet": "shield/Death.png",
+     "mask": "shield/Death.mask.png",
+     "depth": "shield/Death.depth.png"
+    }
+   }
+  }
+ },
+ "checks": {
+  "ok": false,
+  "problems": [
+   "body/Idle/S: feet never come back to the anchor row 106 (highest lowest pixel 113)",
+   "body/Idle/SW: feet never come back to the anchor row 106 (highest lowest pixel 115)",
+   "body/Idle/W: feet never come back to the anchor row 106 (highest lowest pixel 112)",
+   "body/Idle/N: feet never come back to the anchor row 106 (highest lowest pixel 111)",
+   "body/Idle/NE: feet never come back to the anchor row 106 (highest lowest pixel 113)",
+   "body/Idle/E: feet never come back to the anchor row 106 (highest lowest pixel 113)",
+   "body/Slash1h/S: top of the figure moves 21 px (rows 22\u201343)",
+   "body/Slash1h/SW: top of the figure moves 24 px (rows 17\u201341)",
+   "body/Slash1h/W: top of the figure moves 22 px (rows 13\u201335)",
+   "body/Slash1h/NW: top of the figure moves 22 px (rows 13\u201335)",
+   "body/Slash1h/N: top of the figure moves 19 px (rows 16\u201335)",
+   "body/Slash1h/NE: top of the figure moves 13 px (rows 21\u201334)",
+   "body/Slash1h/E: top of the figure moves 15 px (rows 25\u201340)",
+   "body/Slash1h/SE: top of the figure moves 17 px (rows 25\u201342)",
+   "body/Cast1h/S/06: feet on row 100, allowed rows 102..117 (anchor 106)",
+   "body/Cast1h/S/07: feet on row 100, allowed rows 102..117 (anchor 106)",
+   "body/Cast1h/S: top of the figure moves 13 px (rows 25\u201338)",
+   "body/Cast1h/SW: top of the figure moves 11 px (rows 28\u201339)",
+   "body/Cast1h/NW: top of the figure moves 9 px (rows 31\u201340)",
+   "body/Cast1h/N: top of the figure moves 16 px (rows 26\u201342)",
+   "body/Cast1h/NE: top of the figure moves 9 px (rows 31\u201340)",
+   "body/Cast1h/E: top of the figure moves 6 px (rows 32\u201338)",
+   "body/Cast1h/SE: top of the figure moves 9 px (rows 27\u201336)",
+   "body/Hit/S/01: feet on row 92, allowed rows 102..117 (anchor 106)",
+   "body/Hit/S/02: feet on row 80, allowed rows 102..117 (anchor 106)",
+   "body/Hit/S/03: feet on row 80, allowed rows 102..117 (anchor 106)",
+   "body/Hit/S: top of the figure moves 28 px (rows 5\u201333)",
+   "body/Hit/SW/01: feet on row 96, allowed rows 102..117 (anchor 106)",
+   "body/Hit/SW/02: feet on row 90, allowed rows 102..117 (anchor 106)",
+   "body/Hit/SW/03: feet on row 89, allowed rows 102..117 (anchor 106)",
+   "body/Hit/SW/03: figure centre x 100, anchor x is 64",
+   "body/Hit/SW: top of the figure moves 21 px (rows 12\u201333)",
+   "body/Hit/W/01: figure centre x 96, anchor x is 64",
+   "body/Hit/W/02: figure centre x 112, anchor x is 64",
+   "body/Hit/W/03: figure centre x 119, anchor x is 64",
+   "body/Hit/W: top of the figure moves 7 px (rows 31\u201338)",
+   "body/Hit/NW/01: feet on row 123, allowed rows 102..117 (anchor 106)",
+   "body/Hit/NW/02: feet on row 121, allowed rows 102..117 (anchor 106)",
+   "body/Hit/NW/02: figure centre x 95, anchor x is 64",
+   "body/Hit/NW/03: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Hit/NW/03: figure centre x 108, anchor x is 64",
+   "body/Hit/NW: top of the figure moves 21 px (rows 32\u201353)",
+   "body/Hit/N/01: feet on row 125, allowed rows 102..117 (anchor 106)",
+   "body/Hit/N/02: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Hit/N/03: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Hit/N: top of the figure moves 30 px (rows 33\u201363)",
+   "body/Hit/NE/01: feet on row 122, allowed rows 102..117 (anchor 106)",
+   "body/Hit/NE/02: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Hit/NE/03: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Hit/NE/03: figure centre x 28, anchor x is 64",
+   "body/Hit/NE: top of the figure moves 26 px (rows 34\u201360)",
+   "body/Hit/E/01: figure centre x 32, anchor x is 64",
+   "body/Hit/E/02: figure centre x 16, anchor x is 64",
+   "body/Hit/E/03: figure centre x 9, anchor x is 64",
+   "body/Hit/E: top of the figure moves 8 px (rows 34\u201342)",
+   "body/Hit/SE/02: feet on row 94, allowed rows 102..117 (anchor 106)",
+   "body/Hit/SE/02: figure centre x 33, anchor x is 64",
+   "body/Hit/SE/03: feet on row 93, allowed rows 102..117 (anchor 106)",
+   "body/Hit/SE/03: figure centre x 20, anchor x is 64",
+   "body/Hit/SE: top of the figure moves 19 px (rows 14\u201333)",
+   "body/Death/S/05: feet on row 78, allowed rows 102..117 (anchor 106)",
+   "body/Death/S/06: feet on row 97, allowed rows 102..117 (anchor 106)",
+   "body/Death/S/07: feet on row 97, allowed rows 102..117 (anchor 106)",
+   "body/Death/S: top of the figure moves 22 px (rows 33\u201355)",
+   "body/Death/SW/05: feet on row 99, allowed rows 102..117 (anchor 106)",
+   "body/Death/SW/05: figure centre x 98, anchor x is 64",
+   "body/Death/SW/06: feet on row 101, allowed rows 102..117 (anchor 106)",
+   "body/Death/SW: top of the figure moves 33 px (rows 32\u201365)",
+   "body/Death/W/05: feet on row 122, allowed rows 102..117 (anchor 106)",
+   "body/Death/W/05: figure centre x 101, anchor x is 64",
+   "body/Death/W/06: figure centre x 94, anchor x is 64",
+   "body/Death/W/07: figure centre x 94, anchor x is 64",
+   "body/Death/W: top of the figure moves 47 px (rows 32\u201379)",
+   "body/Death/NW/05: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/NW/05: figure centre x 93, anchor x is 64",
+   "body/Death/NW/06: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/NW/07: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/NW: top of the figure moves 50 px (rows 33\u201383)",
+   "body/Death/N/05: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/N/06: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/N/07: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/N: top of the figure moves 57 px (rows 33\u201390)",
+   "body/Death/NE/05: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/NE/05: figure centre x 30, anchor x is 64",
+   "body/Death/NE/06: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/NE/07: feet on row 126, allowed rows 102..117 (anchor 106)",
+   "body/Death/NE: top of the figure moves 51 px (rows 34\u201385)",
+   "body/Death/E/05: figure centre x 27, anchor x is 64",
+   "body/Death/E/06: feet on row 121, allowed rows 102..117 (anchor 106)",
+   "body/Death/E/06: figure centre x 34, anchor x is 64",
+   "body/Death/E/07: feet on row 123, allowed rows 102..117 (anchor 106)",
+   "body/Death/E/07: figure centre x 34, anchor x is 64",
+   "body/Death/E: top of the figure moves 48 px (rows 34\u201382)",
+   "body/Death/SE/05: feet on row 86, allowed rows 102..117 (anchor 106)",
+   "body/Death/SE/05: figure centre x 36, anchor x is 64",
+   "body/Death/SE: top of the figure moves 34 px (rows 33\u201367)"
+  ],
+  "count": 96
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "weapon",
+   "shield",
+   "chest",
+   "head"
+  ],
+  "SW": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "W": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "NW": [
+   "body",
+   "head",
+   "weapon",
+   "shield",
+   "chest"
+  ],
+  "N": [
+   "body",
+   "head",
+   "weapon",
+   "chest",
+   "shield"
+  ],
+  "NE": [
+   "body",
+   "shield",
+   "head",
+   "weapon",
+   "chest"
+  ],
+  "E": [
+   "body",
+   "shield",
+   "chest",
+   "weapon",
+   "head"
+  ],
+  "SE": [
+   "body",
+   "shield",
+   "chest",
+   "weapon",
+   "head"
+  ]
+ },
+ "z_by_frame": {
+  "S": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "SW": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "W": [
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ]
+  ],
+  "NW": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "N": [
+   [
+    "body",
+    "shield",
+    "head",
+    "chest",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "NE": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "head",
+    "chest",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "head",
+    "chest",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "shield",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ]
+ },
+ "order_error_pct": {
+  "S": {
+   "dir_order_pct": 3.82,
+   "frame_order_pct": 3.87
+  },
+  "SW": {
+   "dir_order_pct": 3.84,
+   "frame_order_pct": 4.05
+  },
+  "W": {
+   "dir_order_pct": 2.41,
+   "frame_order_pct": 2.47
+  },
+  "NW": {
+   "dir_order_pct": 13.37,
+   "frame_order_pct": 4.97
+  },
+  "N": {
+   "dir_order_pct": 6.72,
+   "frame_order_pct": 6.68
+  },
+  "NE": {
+   "dir_order_pct": 5.68,
+   "frame_order_pct": 5.37
+  },
+  "E": {
+   "dir_order_pct": 3.72,
+   "frame_order_pct": 3.72
+  },
+  "SE": {
+   "dir_order_pct": 3.76,
+   "frame_order_pct": 3.85
+  }
+ },
+ "pieces": [
+  {
+   "ref": "leather.leather_tunic",
+   "slot": "chest",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_tunic",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_tunic"
+   ],
+   "vertices": 8491,
+   "pruned_influences": 12568,
+   "faces_per_part": [
+    12955,
+    245,
+    649
+   ]
+  },
+  {
+   "ref": "ludo.plate_helm",
+   "slot": "head",
+   "kind": "rigid",
+   "object": "ARM_ludo_plate_helm",
+   "channels": {
+    "primary": "metal"
+   },
+   "game_items": [
+    "great_helm",
+    "plate_helm"
+   ],
+   "scale": 0.2998,
+   "head_bbox_m": [
+    0.197,
+    0.242,
+    0.266
+   ],
+   "sf_bone": "Head",
+   "faces_per_class": [
+    10150
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/plate_helm.glb"
+  },
+  {
+   "ref": "ludo.longsword",
+   "slot": "weapon",
+   "kind": "rigid",
+   "object": "ARM_ludo_longsword",
+   "channels": {
+    "primary": "metal",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "longsword",
+    "broadsword"
+   ],
+   "hand": [
+    -0.569,
+    -0.077,
+    0.983
+   ],
+   "blade_dir": [
+    -0.166,
+    -0.97,
+    -0.18
+   ],
+   "sf_bone": "R_Wrist",
+   "faces_per_class": [
+    7685,
+    2111
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/longsword.glb"
+  },
+  {
+   "ref": "ludo.heater_shield",
+   "slot": "shield",
+   "kind": "rigid",
+   "object": "ARM_ludo_heater_shield",
+   "channels": {
+    "secondary": "metal",
+    "primary": "wood"
+   },
+   "game_items": [
+    "heater_shield"
+   ],
+   "centre": [
+    0.504,
+    0.022,
+    1.174
+   ],
+   "up": [
+    -0.635,
+    0.356,
+    0.686
+   ],
+   "sf_bone": "L_Elbow",
+   "faces_per_class": [
+    2752,
+    7180
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb"
+  }
+ ],
+ "base": "male",
+ "occlusion": "depth",
+ "depth": "16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away (sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference)."
+}

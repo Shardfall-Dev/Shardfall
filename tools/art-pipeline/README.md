@@ -56,6 +56,11 @@ All Python tools use the standard library only (Pillow for the image ones), so t
 | `ludo_cost.py` + `ludo_prices_*.json` | Dry-run price of a plan. `--budget` (default **0**) makes it exit 2 when the plan costs more. | 0 |
 | `plans/stage2_proposal.json` | The Stage 2 proposal, priced by `ludo_cost.py`. Not authorised. | — |
 | `test_art_pipeline.py` | Checks the tools against the committed assets (no network, no Blender). | 0 |
+| `configs/armor_sets_v1.json` | Armor stage 1: the five master families (common clothes, work clothes, leather, chainmail, plate), their pieces, neutral materials, mask parts and test outfits. Follows `docs/art/ARMOR_BIBLE.md`. | — |
+| `blender/make_armor_set.py` | Builds one outfit on a copy of the master .blend: skinned pieces cut from the body (its own weights), rigid Ludo items fitted to bones with colour-split masks; writes the sf_render config. | 0 |
+| `armor_stage1.py` | Armor stage 1 end to end: master (walk_forward as Walk), every outfit, layered renders with depth, layer_check, sf_pack, mask snap, per-frame order, previews and recolour demo, published to `assets/art/blender/armor-stage1/`. Report: `docs/art/ARMOR_PRODUCTION_STAGE1.md`. | 0 |
+| `configs/armor_render_template.json` | Shared render settings for the armor outfits (no shadows, matte). | — |
+| `test_armor_sets.py` | Checks `armor_sets_v1.json` (references, slots, at most two recolourable channels, reference colours) and the published results. | 0 |
 
 ## Running it
 
