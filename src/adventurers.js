@@ -95,7 +95,7 @@ function advTick(e, dt) {
   if (!fight && !e.poison) e.hp = Math.min(e.max, e.hp + (rest ? e.max * .012 : .1) * dt);   // a night's rest in town; slow on the road, like you
   e.mana = Math.min(e.int, e.mana + SF.SK.manaRegen(e.int, skOf(e, 'meditation'), 0, rest) * dt);
   if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; advDamaged(e, SF.POISON[e.poison.tier], 'poison', null); if (e.poison && --e.poison.ticks <= 0) e.poison = null; if (e.ghost) return; }
-  SF.swingTick(e.sw, GT, e.stam, weaponOfActor(e));
+  SF.swingTick(e.sw, GT, e.stam, weaponOfActor(e), dexOf(e), maxStamOf(e));
   advTendTick(e); advPrepTick(e); if (e.ghost) return;
   advReflex(e);
   if (advStuck(e)) return;

@@ -8,7 +8,7 @@
   "metal and hide pieces: paint a neutral base (steel grey, plain tan). The game marks the material with a colour chip on the icon; per-material recolouring of painted tiles is a later step (iron steel grey, copper reddish bronze, golden yellow, shadow iron dark charcoal, verite muted green, valorite blue-grey, mithril pale silver-blue)",
   "one item per icon, centred, about 6 px margin, light from the top left"
  ],
- "count": 67,
+ "count": 101,
  "items": [
   {
    "id": "cloth_cap",
@@ -858,6 +858,448 @@
    "family": "Crafting materials",
    "interim": "category glyph",
    "description": "Dragon scale: single large crimson scale, rare."
+  },
+  {
+   "id": "broadsword",
+   "file": "icons_64/broadsword.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the sword tile",
+   "description": "Broadsword (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "vikingsword",
+   "file": "icons_64/vikingsword.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the sword tile",
+   "description": "Viking Sword (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "katana",
+   "file": "icons_64/katana.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the sword tile",
+   "description": "Katana (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "scimitar",
+   "file": "icons_64/scimitar.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the sword tile",
+   "description": "Scimitar (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "cutlass",
+   "file": "icons_64/cutlass.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the sword tile",
+   "description": "Cutlass (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "boneharvester",
+   "file": "icons_64/boneharvester.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the sword tile",
+   "description": "Bone Harvester (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "crescentblade",
+   "file": "icons_64/crescentblade.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the glaive tile",
+   "description": "Crescent Blade (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "axe",
+   "file": "icons_64/axe.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the battleaxe tile",
+   "description": "Axe (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "doubleaxe",
+   "file": "icons_64/doubleaxe.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the battleaxe tile",
+   "description": "Double Axe (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "executionersaxe",
+   "file": "icons_64/executionersaxe.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the battleaxe tile",
+   "description": "Executioner's Axe (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "largebattleaxe",
+   "file": "icons_64/largebattleaxe.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the battleaxe tile",
+   "description": "Large Battle Axe (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "twohandedaxe",
+   "file": "icons_64/twohandedaxe.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the battleaxe tile",
+   "description": "Two-Handed Axe (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "bardiche",
+   "file": "icons_64/bardiche.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the glaive tile",
+   "description": "Bardiche (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "scythe",
+   "file": "icons_64/scythe.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the glaive tile",
+   "description": "Scythe (two-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "warfork",
+   "file": "icons_64/warfork.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the spear tile",
+   "description": "War Fork (one-handed Fencing weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "shortspear",
+   "file": "icons_64/shortspear.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the spear tile",
+   "description": "Short Spear (two-handed Fencing weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "pike",
+   "file": "icons_64/pike.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the spear tile",
+   "description": "Pike (two-handed Fencing weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "lance",
+   "file": "icons_64/lance.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the spear tile",
+   "description": "Lance (one-handed Fencing weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "doublestaff",
+   "file": "icons_64/doublestaff.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the spear tile",
+   "description": "Double Bladed Staff (two-handed Fencing weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "sai",
+   "file": "icons_64/sai.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the dagger tile",
+   "description": "Sai (one-handed Fencing weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "club",
+   "file": "icons_64/club.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the mace tile",
+   "description": "Club (one-handed Mace Fighting weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
+  },
+  {
+   "id": "maul",
+   "file": "icons_64/maul.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the hammer tile",
+   "description": "Maul (one-handed Mace Fighting weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "warmace",
+   "file": "icons_64/warmace.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the mace tile",
+   "description": "War Mace (one-handed Mace Fighting weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "hammerpick",
+   "file": "icons_64/hammerpick.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the hammer tile",
+   "description": "Hammer Pick (one-handed Mace Fighting weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "scepter",
+   "file": "icons_64/scepter.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the mace tile",
+   "description": "Scepter (one-handed Mace Fighting weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "blackstaff",
+   "file": "icons_64/blackstaff.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the spear tile",
+   "description": "Black Staff (two-handed Mace Fighting weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
+  },
+  {
+   "id": "gnarledstaff",
+   "file": "icons_64/gnarledstaff.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the spear tile",
+   "description": "Gnarled Staff (two-handed Mace Fighting weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
+  },
+  {
+   "id": "quarterstaff",
+   "file": "icons_64/quarterstaff.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the spear tile",
+   "description": "Quarter Staff (two-handed Mace Fighting weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
+  },
+  {
+   "id": "tetsubo",
+   "file": "icons_64/tetsubo.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the hammer tile",
+   "description": "Tetsubo (two-handed Mace Fighting weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "compositebow",
+   "file": "icons_64/compositebow.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the shortbow tile",
+   "description": "Composite Bow (two-handed Archery weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
+  },
+  {
+   "id": "repeatingcrossbow",
+   "file": "icons_64/repeatingcrossbow.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the crossbow tile",
+   "description": "Repeating Crossbow (two-handed Archery weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
+  },
+  {
+   "id": "cleaver",
+   "file": "icons_64/cleaver.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the hatchet tile",
+   "description": "Cleaver (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "butcherknife",
+   "file": "icons_64/butcherknife.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": true,
+   "interim": "reuses the knife tile",
+   "description": "Butcher Knife (one-handed Swordsmanship weapon, Weapon System V1.1): neutral steel-grey blade/head so the game can tint per metal. Original art only."
+  },
+  {
+   "id": "crook",
+   "file": "icons_64/crook.png",
+   "size": [
+    64,
+    64
+   ],
+   "family": "Weapon",
+   "slot": "weapon",
+   "tintable": false,
+   "interim": "reuses the spear tile",
+   "description": "Shepherd's Crook (two-handed Mace Fighting weapon, Weapon System V1.1): plain wood and leather grip. Original art only."
   }
  ]
 }
