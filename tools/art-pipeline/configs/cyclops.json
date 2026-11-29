@@ -13,8 +13,8 @@
  ],
  "supersample": 2,
  "elevation_deg": 30,
- "figure_height_m": 2.2,
- "figure_px": 88,
+ "figure_height_m": 1.9,
+ "figure_px": 76,
  "facing_offset_deg": 0,
  "outline": "#1c140e",
  "alpha_cut": 0,
@@ -168,10 +168,10 @@
   ],
   "weapon_drop_px": 14
  },
- "scale_note": "2.2 m (88 px) at 40 px per metre. Batch 2: check the attack and death rows for cell-edge problems in bestiary_pack output.",
+ "scale_note": "1.9 m (76 px); 2.2 m touched the top of the cell in the attack row.",
  "pipeline": {
   "glb": "assets/art/ludo/cyclops/v1.0.0/model/cyclops_rigged.glb",
-  "height_m": 2.2,
+  "height_m": 1.9,
   "centre": "root",
   "anims": [
    "Walk0=walk_loop_quaternius"
