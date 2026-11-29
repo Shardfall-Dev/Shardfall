@@ -98,10 +98,11 @@ add('controls', 'Controls', `
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
   ['<kbd>Shift</kbd>', 'Sprint (uses stamina)'],
-  ['Click a person, creature or object', 'Select, talk, attack or use it'],
+  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
-  ['<kbd>Space</kbd>', 'Ready or lower your weapon'],
-  ['<kbd>Tab</kbd>', 'Cycle through nearby targets'],
+  ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
+  ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
+  ['<kbd>Q</kbd>', 'Cycle through nearby targets'],
   ['<kbd>B</kbd>', 'Apply a bandage to yourself'],
   ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
   ['<kbd>C</kbd>', 'Open your paper doll and backpack'],
@@ -110,12 +111,14 @@ ${table(['Input', 'Action'], [
 <h2>Phone and tablet</h2>
 ${table(['Input', 'Action'], [
   ['Drag on the ground', 'A virtual joystick: walk in that direction'],
-  ['Tap a person, creature or object', 'Select, talk, attack or use it'],
+  ['Tap a person, creature or object', 'Select, talk or use it; in war mode, tap a selected creature again to attack it'],
+  ['<b>Peace / War</b> button', 'Switch between peace mode and war mode (also on the paper doll)'],
+  ['<b>Attack</b> button', 'Attack your target (takes war mode first)'],
   ['Tap the bones of a fallen creature', 'Loot it'],
   ['Menu button', 'Skills, spellbook, backpack, options'],
 ])}
 <h2>Shortcuts being added</h2>
-<p>${soon('A war mode toggle on <kbd>Tab</kbd> (attack only from war mode), a next-target key, and single-key shortcuts for the main windows are built and waiting for the next release. Until then the controls above are what the game uses.')}</p>`);
+<p>${soon('Single-key shortcuts for the main windows are built and waiting for the next release. Until then the controls above are what the game uses.')}</p>`);
 
 /* ---------------- combat ---------------- */
 const armorRows = Object.entries(SF.ARMOR_AR).filter(([k]) => k !== 'none').map(([k, v]) => [cap(k), v]);
@@ -253,7 +256,7 @@ add('world', 'Anniabreen', wd);
 add('coming-soon', 'Coming soon', `
 <p>This wiki documents only what is in the current game. These things are being built or tuned and may change.</p>
 <ul>
-<li><b>War mode</b> on <kbd>Tab</kbd>, a next-target key and single-key window shortcuts.</li>
+<li>Single-key window shortcuts.</li>
 <li><b>Longer precasting:</b> hold a prepared spell for 30 seconds.</li>
 <li><b>Weapon rework:</b> 49 weapons, each with an innate property and an automatic special effect.</li>
 <li><b>Bestiary 2.0:</b> a larger catalogue of creatures with new art.</li>
