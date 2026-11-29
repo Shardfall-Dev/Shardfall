@@ -1,5 +1,5 @@
 /* The built game against the real server World, without the database or Supabase: a developer harness for checking online
-   gameplay in a real browser (desktop and phone), used for Server Economy v1.
+   gameplay in a real browser (desktop and phone), used for Server Economy v1 and Server Trainers v1.
    The page's WebSocket is replaced by a bridge to this process (Playwright exposeBinding), where the real World runs with
    the real terrain, creatures, rules and counters; the welcome is built like the gateway builds it. REST calls the online
    screens make (/api/config, /api/session) are answered with a signed-out stub, then the harness opens the lobby itself.
@@ -136,7 +136,20 @@ async function run(page: any, w: World, me: () => Actor, shots: string | null, p
   // walking away closes the counter
   a.s.x += 9; (w as any).place(a); await page.evaluate(() => { const W = (window as any).__ONLINE.world; W.ps.x += 9; }); await wait(600);
   check(await page.evaluate(() => document.querySelector('#panel')!.hasAttribute('hidden')), 'walking away from the counter closes it');
-  return { gold: SF.count(a.ch.pack, 'gold'), bank: a.ch.bank.items.map((i: any) => i.id + '×' + i.qty) };
+  // a lesson from Master Vey (Server Trainers v1)
+  const vey = [...w.keepers.values()].find(k => k.post.name === 'Master Vey, trainer')!; check(vey && vey.post.kind === 'trainer', 'Master Vey keeps his post as a teacher');
+  const s2 = COL.nearestStand(T.world, vey.s.x, vey.s.y + 1.2, 6)!; a.s.x = s2.x; a.s.y = s2.y; a.changed = true; a.inputs = []; (w as any).place(a);
+  await page.evaluate((p: any) => { const W = (window as any).__ONLINE.world; W.ps.x = p.x; W.ps.y = p.y; W.pending = []; }, s2); await wait(1200);
+  await page.evaluate(() => { const O = (window as any).__ONLINE; const e = [...O.world.remotes.values()].find((x: any) => x.kind === 'npc' && x.name === 'Master Vey, trainer'); O.openCounter(e); }); await wait(400);
+  check(await page.evaluate(() => !!document.querySelector('#panel:not([hidden]) [data-a=train][data-k=parrying]')), 'tapping the trainer opens the game’s lesson panel with Learn buttons');
+  await shot('5-lessons');
+  const p0 = a.ch.skills.parrying.v, gl = SF.count(a.ch.pack, 'gold'), want = Math.min(SF.SK.TRAIN_CAP - p0, gl);
+  await page.click('#panel [data-a=train][data-k=parrying]'); await wait(400);
+  check(a.ch.skills.parrying.v === p0 + want && SF.count(a.ch.pack, 'gold') === gl - want, `Learn Parrying with the real button: the server taught ${want / 10} points for ${want} gold`);
+  check(await page.evaluate((v: number) => (window as any).__ONLINE.player.skills.parrying.v === v, a.ch.skills.parrying.v), 'the client’s skill follows the server');
+  check(await page.evaluate(() => /teaches you Parrying/.test(document.querySelector('#log')?.textContent || document.body.textContent || '')), 'the lesson is told in the journal');
+  await shot('6-lesson-done');
+  return { lesson: { parrying: a.ch.skills.parrying.v }, gold: SF.count(a.ch.pack, 'gold'), bank: a.ch.bank.items.map((i: any) => i.id + '×' + i.qty) };
 }
 
 main().catch(e => { console.error(e); process.exit(1); });

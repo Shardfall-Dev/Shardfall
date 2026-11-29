@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.51",
+ "build": "0.52",
  "world": "33ddfee3",
  "posts": [
   {
@@ -71,8 +71,8 @@
    "role": "fishmonger",
    "kind": "shop",
    "name": "Old Cray, fishmonger",
-   "x": 1910.8,
-   "y": 748.4,
+   "x": 1912.5,
+   "y": 775.4,
    "town": "vespar"
   },
   {
@@ -80,17 +80,71 @@
    "role": "fletcher",
    "kind": "shop",
    "name": "Ash, fletcher",
-   "x": 845.3,
-   "y": 877.4,
+   "x": 846.5,
+   "y": 877.6,
    "town": "skara"
+  },
+  {
+   "key": "healer|Brother Lune, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Brother Lune, healer",
+   "x": 1877.5,
+   "y": 811.5,
+   "town": "vespar"
+  },
+  {
+   "key": "healer|Old Fenna, camp healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Old Fenna, camp healer",
+   "x": 474.5,
+   "y": 291.5,
+   "town": null
+  },
+  {
+   "key": "healer|Old Rowan, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Old Rowan, healer",
+   "x": 831.5,
+   "y": 872.5,
+   "town": "skara"
+  },
+  {
+   "key": "healer|Sister Ewe, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Sister Ewe, healer",
+   "x": 1391.5,
+   "y": 395.5,
+   "town": "mynoc"
+  },
+  {
+   "key": "healer|Sister Maud, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Sister Maud, healer",
+   "x": 94.5,
+   "y": 302.5,
+   "town": null
+  },
+  {
+   "key": "healer|Sister Moira, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Sister Moira, healer",
+   "x": 2341.5,
+   "y": 853.5,
+   "town": "moonglen"
   },
   {
    "key": "innkeeper|Maeve, innkeeper",
    "role": "innkeeper",
    "kind": "shop",
    "name": "Maeve, innkeeper",
-   "x": 845.8,
-   "y": 849.4,
+   "x": 847.5,
+   "y": 850.4,
    "town": "skara"
   },
   {
@@ -98,8 +152,8 @@
    "role": "innkeeper",
    "kind": "shop",
    "name": "Pell, innkeeper",
-   "x": 2358.8,
-   "y": 908.4,
+   "x": 2360.5,
+   "y": 909.4,
    "town": "moonglen"
   },
   {
@@ -107,8 +161,8 @@
    "role": "mage",
    "kind": "shop",
    "name": "Magister Orrin",
-   "x": 2370.3,
-   "y": 834.4,
+   "x": 2371.5,
+   "y": 834.6,
    "town": "moonglen"
   },
   {
@@ -116,8 +170,8 @@
    "role": "miner",
    "kind": "shop",
    "name": "Tollin, mine stores",
-   "x": 1356.8,
-   "y": 379.4,
+   "x": 1414.5,
+   "y": 374.4,
    "town": "mynoc"
   },
   {
@@ -134,8 +188,8 @@
    "role": "provisioner",
    "kind": "shop",
    "name": "Adda, supplies",
-   "x": 1943.8,
-   "y": 732.4,
+   "x": 1886.5,
+   "y": 735.4,
    "town": "vespar"
   },
   {
@@ -161,8 +215,26 @@
    "role": "reagents",
    "kind": "shop",
    "name": "Nettle, reagent seller",
-   "x": 2328.3,
-   "y": 922.4,
+   "x": 2329.5,
+   "y": 923.4,
+   "town": "moonglen"
+  },
+  {
+   "key": "scholar|Archivist Venn",
+   "role": "scholar",
+   "kind": "trainer",
+   "name": "Archivist Venn",
+   "x": 2327.5,
+   "y": 745.4,
+   "town": "moonglen"
+  },
+  {
+   "key": "scholar|Astronomer Iska",
+   "role": "scholar",
+   "kind": "trainer",
+   "name": "Astronomer Iska",
+   "x": 2347.5,
+   "y": 651.4,
    "town": "moonglen"
   },
   {
@@ -170,8 +242,8 @@
    "role": "smith",
    "kind": "shop",
    "name": "Brega, forgemistress",
-   "x": 1367.8,
-   "y": 391.4,
+   "x": 1401.5,
+   "y": 382.5,
    "town": "mynoc"
   },
   {
@@ -184,12 +256,21 @@
    "town": null
   },
   {
+   "key": "stable|Dorn, stablehand",
+   "role": "stable",
+   "kind": "trainer",
+   "name": "Dorn, stablehand",
+   "x": 905.5,
+   "y": 877.6,
+   "town": "skaraland"
+  },
+  {
    "key": "tailor|Merrin, tailor",
    "role": "tailor",
    "kind": "shop",
    "name": "Merrin, tailor",
-   "x": 1917.8,
-   "y": 732.4,
+   "x": 1849.5,
+   "y": 735.4,
    "town": "vespar"
   },
   {
@@ -197,17 +278,26 @@
    "role": "tinker",
    "kind": "shop",
    "name": "Pip, tinker",
-   "x": 1929.8,
-   "y": 732.4,
+   "x": 1861.5,
+   "y": 735.4,
    "town": "vespar"
+  },
+  {
+   "key": "trainer|Master Vey, trainer",
+   "role": "trainer",
+   "kind": "trainer",
+   "name": "Master Vey, trainer",
+   "x": 102,
+   "y": 274,
+   "town": null
   },
   {
    "key": "workshop|Fen, bowyer",
    "role": "workshop",
    "kind": "shop",
    "name": "Fen, bowyer",
-   "x": 824.3,
-   "y": 877.4,
+   "x": 825.5,
+   "y": 877.6,
    "town": "skara"
   },
   {
@@ -762,6 +852,108 @@
   "vial": 3,
   "waraxe": 75,
   "wooden_shield": 35
+ },
+ "trainers": {
+  "apothecary": [
+   "alchemy",
+   "tasteidentification"
+  ],
+  "fishmonger": [
+   "fishing"
+  ],
+  "fletcher": [
+   "bowcraft"
+  ],
+  "healer": [
+   "anatomy",
+   "healing",
+   "forensicevaluation",
+   "spiritspeak"
+  ],
+  "innkeeper": [
+   "cooking",
+   "musicianship",
+   "peacemaking",
+   "provocation",
+   "enticement"
+  ],
+  "mage": [
+   "magery",
+   "meditation",
+   "inscription",
+   "evaluatingintelligence",
+   "resistingspells"
+  ],
+  "miner": [
+   "mining"
+  ],
+  "outlaw": [
+   "hiding",
+   "stealth",
+   "stealing",
+   "snooping",
+   "lockpicking",
+   "poisoning",
+   "removetrap",
+   "detectinghidden",
+   "begging",
+   "fencing"
+  ],
+  "provisioner": [
+   "camping",
+   "cooking"
+  ],
+  "ranger": [
+   "archery",
+   "camping",
+   "tracking",
+   "detectinghidden",
+   "tactics"
+  ],
+  "reagents": [
+   "alchemy",
+   "tasteidentification"
+  ],
+  "scholar": [
+   "cartography",
+   "itemidentification",
+   "inscription"
+  ],
+  "smith": [
+   "blacksmithy",
+   "armslore",
+   "mining"
+  ],
+  "stable": [
+   "animaltaming",
+   "animallore",
+   "veterinary",
+   "herding"
+  ],
+  "tailor": [
+   "tailoring"
+  ],
+  "tinker": [
+   "tinkering"
+  ],
+  "trainer": [
+   "swordsmanship",
+   "macefighting",
+   "fencing",
+   "wrestling",
+   "tactics",
+   "parrying",
+   "archery"
+  ],
+  "workshop": [
+   "bowcraft",
+   "carpentry",
+   "lumberjacking"
+  ]
+ },
+ "train": {
+  "cap": 300,
+  "price": 1
  },
  "reach": 4,
  "note": "Generated by tools/export-world.py from the game build. Do not edit by hand."

@@ -1,5 +1,20 @@
 # Server status
 
+## Phase 7 — Server Trainers v1 (build v0.52)
+
+The townsfolk who teach keep their posts online, and every lesson is the game's own rule on the server. Details: [TRAINERS.md](TRAINERS.md).
+
+| Area | State |
+| --- | --- |
+| Teachers | Exported from the build as `trainer` posts (`server/data/economy.json`, checked by `--check`): Master Vey, six healers, two scholars, the stablehand; shopkeepers who teach offer lessons too. Townsfolk keep their post at their workplace |
+| Command | `counter` op `train` with a skill: `SK.trainQuote` / `game.js ACT.train` (30.0 cap, 1 gold per tenth, purse-limited, 700 total, locks, requirements) |
+| Safety | No price, length or gold from clients; the skill must be the keeper's; reach, realm and ghost re-checked; refusals change nothing; gold saved at once, skill at the next save; logged |
+| Protocol | v7: `counter` op `train`; `lessons` in the counter view; `gain` with `lesson` |
+| Client | The game's own trainer panel and the shop's Lessons tab |
+| Not yet | Repairs, crafting, player trading, using items, magic; free lessons (none online) |
+
+---
+
 ## Phase 6 — Server Economy v1 (branch `feature/server-economy-v1`, build v0.51)
 
 Banks and shops are the server's: the build's 24 bankers and shopkeepers at their posts, buying and selling at the build's
