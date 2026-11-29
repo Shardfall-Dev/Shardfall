@@ -214,7 +214,7 @@ function wdAppearance(e) {
   if (e._wdA !== undefined && e._wdSig === sig) return e._wdA;
   const D = SF.WARDROBE.resolve(e, c); e._wdSig = sig; e._wdD = D;
   if (!D || D.source === 'equip') return e._wdA = null;
-  const look = wdLook(D), equip = wdEquip(D); return e._wdA = { R: GEAR.resolve(equip, look), rl: rigLook(look), preset: true, equip, look, wardrobe: D.role + (D.rank ? '/' + D.rank : '') + (D.region ? '@' + D.region : '') };
+  const look = wdLook(D), equip = wdEquip(D); return e._wdA = { R: GEAR.resolve(equip, look), rl: rigLook(look), preset: true, equip, look, act: D.act || null, wardrobe: D.role + (D.rank ? '/' + D.rank : '') + (D.region ? '@' + D.region : '') };
 }
 function gearOfActor(e) {
   const ghost = !!((e === P && P.ghost) || (e.kind === 'ally' && e.ghost) || (e.adv && e.ghost));
@@ -229,6 +229,13 @@ function gearOfActor(e) {
     const look = GEAR.npcLook(e.aid || e.sid || e.name || e.id, role === 'guard' ? { cloth: 'navy' } : null), equip = pre(); e._gA = { R: GEAR.resolve(equip, look), rl: rigLook(look), preset: true, equip, look }; }
   return Object.assign(e._gA, { ghost });
 }
+/* a working prop only animates where the work is: the smith within reach of an anvil or forge, a miner beside rock */
+function workSpot(e, act) {
+  if (e._wsT !== undefined && GT - e._wsT < 1) return e._ws; e._wsT = GT;
+  if (act === 'smith') return e._ws = STATIONS.some(s => (s.k === 'anvil' || s.k === 'forge') && Math.hypot(s.x + .5 - e.x, s.y + .5 - e.y) < 1.8);
+  if (act === 'mine') { const x = Math.floor(e.x), y = Math.floor(e.y); return e._ws = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tAt(x + dx, y + dy) === T.RK); }
+  return e._ws = false;
+}
 /* the simulation's state → rig animation and frame (visual only: timings stay with combat, casting and gathering) */
 function gearPose(e, A) {
   const wid = GEAR.wpnId(A.R.slots.weapon ? { id: A.R.slots.weapon.id } : null) || 'unarmed', atk = GEAR.attackAnim(wid), seed = (e.id || 0) * .37;
@@ -240,8 +247,9 @@ function gearPose(e, A) {
   }
   if (e.kind === 'mon') { if (e.state === 'tele') return [atk, 2]; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return [atk, 5]; if (e.hitT && GT - e.hitT < .16) return ['hit', 1]; }
   if (e.lunge) return [atk, Math.min(7, Math.floor(e.lunge * 8))];
-  if (e.speed > .3) { const a = e.speed > 5.6 ? 'run' : 'walk'; return [a, Math.floor(GT * 12 + seed * 8) % 8]; }
-  if (e.foe || (e.kind === 'mon' && e.target)) return ['ready', 0];
+  if (e.speed > .3) { const a = (e.foe || (e.kind === 'mon' && e.target)) ? GEAR.stanceWalk(null, e.speed > 5.6) : e.speed > 5.6 ? 'run' : 'walk'; return [a, Math.floor(GT * 12 + seed * 8) % 8]; }
+  if (e.foe || (e.kind === 'mon' && e.target)) return [GEAR.stanceAnim(), 0];   // engaged: the combat stance (war mode)
+  if (A.act && e.kind === 'npc' && workSpot(e, A.act)) return [A.act, Math.floor(GT * 7 + seed * 8) % 8];   // a worker at a station works (smith at an anvil or forge)
   return ['idle', Math.floor(GT * 2 + seed) % 4];
 }
 function grDraw(g, strip, f, x, y, ox, oy) { const S = GR.S, W = RIG.CELL.width, H = RIG.CELL.height; g.imageSmoothingEnabled = false; g.drawImage(strip, f * W, 0, W, H, Math.round(x - RIG.CELL.anchorX * S + (ox || 0)), Math.round(y - RIG.CELL.anchorY * S + (oy || 0)), Math.round(W * S), Math.round(H * S)); }

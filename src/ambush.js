@@ -118,7 +118,7 @@ function ambPhase(Rd, ph, why) { if (Rd.phase === ph) return; Rd.phase = ph; Rd.
 /* ---------- each raider, while idle (src/ecology.js ecoIdle asks this): walk out, plunder, walk home ---------- */
 function ambRaidStep(m, dt, step) {
   const Rd = m.raid, d = MON[m.type];
-  if (Rd.phase === 'wait') { if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 2) return ambWalk(m, dt, m.raidAt, 'raid'); m.hidden = true; m.act = 'lying in wait'; return; }
+  if (Rd.phase === 'wait') { if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 2.5) return ambWalk(m, dt, m.raidAt, 'raid'); m.hidden = true; m.act = 'lying in wait'; return; }
   if (Rd.phase === 'out' || Rd.phase === 'strike') { m.act = Rd.phase === 'out' ? 'raid (out)' : 'raid'; if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 1.6) return ambWalk(m, dt, m.raidAt, 'raid'); m.nav = null; return; }
   if (Rd.phase === 'plunder') { const c = Rd.loot; m.act = 'plundering';
     if (!c || c.gone || m.raidTook) { m.act = 'guarding the haul'; return; }
@@ -180,11 +180,11 @@ function ambTick() {
   const tUp = !!t && !t.npcDead && !t.gone, tDist = tUp ? Math.hypot(t.x - sp.x, t.y - sp.y) : Infinity;
   if (Rd.phase === 'home') { for (const m of Rd.members.slice()) if (Math.hypot(m.raidHome.x - m.x, m.raidHome.y - m.y) < 4 && (m.state === 'idle' || m.state === 'return')) ambDone(m); if (!Rd.members.length) ambEnd(Rd, 'all home'); return; }
   if (Rd.phase === 'out') {
-    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) ambPhase(Rd, 'wait', 'in position');
+    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) { ambPhase(Rd, 'wait', 'in position'); for (const m of Rd.members) if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) { m.hidden = true; m.act = 'lying in wait'; } }   // v0.47.2: those in place hide now, not on their next idle turn (tier B steps one in four: a raider could be seen standing at the spot)
     else if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && fit * 2 >= Rd.start) ambStrike(Rd, t);   // he got there first: go for him anyway
     return; }
   if (Rd.phase === 'wait') {
-    if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);
+    if (tUp && t.life.phase === 'travel' && (tDist < AMB.cfg.sight || Rd.members.some(m => Math.hypot(t.x - m.x, t.y - m.y) < AMB.cfg.sight)) && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);   // v0.57.1: in sight of the spot or of any raider lying in wait (his path can pass a few metres off the spot)
     const why = SIM.raidWithdraw({ phase: 'wait', start: Rd.start, alive, fit, waited: GT - Rd.phaseAt }, AMB.cfg); if (why) { AMB.stats.fruitless++; ambHome(Rd, why); } return; }
   if (Rd.phase === 'strike' && !Rd.loot && t && t.npcDead) { const body = ents.find(c => c.kind === 'corpse' && c.npcBody === t.actorId && !c.gone && c.cont && c.cont.items.length && Math.hypot(c.x - sp.x, c.y - sp.y) < AMB.cfg.reach + 10); if (body) { Rd.loot = body; AMB.stats.kills++; } }
   const plunder = Rd.loot && !Rd.loot.gone ? Rd.loot.cont.items.length : 0, carrying = Rd.members.some(m => m.raidTook && m.carryN > 0);

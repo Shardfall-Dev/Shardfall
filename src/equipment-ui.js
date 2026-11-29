@@ -34,7 +34,11 @@ bagIcon = function (it, size) {
 /* ---------- item tooltips: one builder for the backpack, paper doll, crafting, vendor and loot windows ---------- */
 const f1w = v => (Math.round(v * 10) / 10).toFixed(1);
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f1w(Math.abs(v)).replace(/\.0$/, '');
-const dmgRange = (w, sc) => { const lo = w.dice[0] + (w.dice[2] || 0), hi = w.dice[0] * w.dice[1] + (w.dice[2] || 0); return sc ? [Math.floor(lo * sc), Math.floor(hi * sc)] : [lo, hi]; };
+const dmgRange = (w, sc) => { const lo = w.dmg[0], hi = w.dmg[1]; return sc ? [Math.floor(lo * sc), Math.floor(hi * sc)] : [lo, hi]; };
+/* the compact V1.1 weapon lines: skill and hands, damage and its types, speed, reach, the innate property and the automatic proc.
+   No cooldowns are shown (they are internal), and there is nothing to press. */
+const typeText = w => Object.entries(w.types).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + (v < 1 ? ' ' + Math.round(v * 100) + '%' : '')).join(', ');
+const youDelay = w => typeof swingDelayOf === 'function' && P ? swingDelayOf(P, w) : SF.swingDelay(100, w, 100, 100);
 function tipLines(it) {
   const d = SF.ITEMS[it.id]; if (!d) return [['', '']]; const L = [];
   const w = SF.weaponOf(it), m = SF.matOf(it);
@@ -44,7 +48,13 @@ function tipLines(it) {
     if (d.fixedMat || m) L.push(['Material', EQ.matLabel(d.fixedMat || m) + (it.sec ? ' · studs ' + EQ.matLabel(it.sec) : '')]);
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
     else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it)) + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
-  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const [a, b] = dmgRange(w); L.push(['Damage', a + '–' + b + (it.quality === 'exceptional' ? ' (+4)' : '')]); L.push(['Speed', w.speed + ' · ' + SF.swingDelay(P ? P.stam : 100, w.speed).toFixed(2) + ' s']); if (w.ammo) L.push(['Ammunition', w.ammo + 's']); }
+  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const [a, b] = dmgRange(w), mb = (m && SF.METAL_DMG[m]) || 0;
+    L.push(['Damage', a + '–' + b + (it.quality === 'exceptional' ? ' (+4)' : '') + (mb ? ` (+${mb} ${SF.matName(m)})` : '') + ' · ' + typeText(w)]);
+    L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
+    L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
+    if (m && !d.fam) L.push(['Material', SF.matName(m)]);
+    if (w.innText) L.push(['Innate', w.innText]);
+    if (w.proc) L.push(['Automatic', SF.PROC.describe(w)]); if (w.poison) L.push(['Venom', 'can carry poison']); }
   else if (d.legacy) L.push(['Old suit', 'Converted to pieces when your save loads']);
   else L.push(['Type', cap1(d.cat || 'item') + (it.qty > 1 ? ' · ' + it.qty : '')]);
   L.push(['Weight', f1w(SF.itemWt(it)) + (it.qty > 1 ? ' (' + f1w(SF.itemWt(it) / it.qty) + ' each)' : '')]);
@@ -66,7 +76,7 @@ function compareLines(it) {
   const cur = P.equip[d.slot]; if (cur === it) return '';
   const row = (k, dv, goodUp) => { if (Math.abs(dv) < .05) return ''; const good = goodUp ? dv > 0 : dv < 0; return `<span class="${good ? 'up' : 'dn'}">${k} ${sgn(dv)}</span>`; };
   let h = '';
-  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const av = x => { const r = dmgRange(x); return (r[0] + r[1]) / 2; }; h += row('avg damage', av(a) - av(b), true) + row('speed', a.speed - b.speed, true); } }
+  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const av = x => { const r = dmgRange(x); return (r[0] + r[1]) / 2; }; h += row('avg damage', av(a) - av(b), true) + row('swing s', a.int - b.int, false); } }
   else if (d.cat === 'shield') h += row('shield AR', EQ.shieldAR(it) - (cur ? EQ.shieldAR(cur) : 0), true);
   else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it) - (cur ? EQ.protection(cur) : 0), true);
   h += row('weight', SF.itemWt(it) - (cur ? SF.itemWt(cur) : 0), false);
@@ -126,7 +136,7 @@ function eqSlotHtml(s) {
 function eqStatsHtml() {
   const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc);
   const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`;
-  return `<div class="eqstat">${kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`)}${kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`)}${kv('Attack speed', SF.swingDelay(P.stam, w.speed).toFixed(2) + ' s per swing')}`
+  return `<div class="eqstat">${kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`)}${kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`)}${kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing')}${w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : ''}`
     + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '') + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '')
     + statRowsHtml() + kv('Attribute total', `${SF.STATS.total(P)} / ${SF.STAT_CAP}`) + (e.dexMod ? kv('Dexterity now', `${e.dex} <span class="note">(${P.dex} ${e.dexMod})</span>`, 'warn') : '')
     + kv('Dexterity penalty', e.dexMod ? String(e.dexMod) : 'none') + kv('Meditation', e.med ? `−${Math.round(e.med * 100)}% mana regeneration` : 'unhindered', e.med ? 'warn' : '')
@@ -140,7 +150,7 @@ function renderEqWin(force) {
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
   if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; } return; }
   const e = EQ.effective(P);
-  let h = `<div class="eqh" data-eqmove><b>${esc(P.name)}</b><span class="note">AR ${f1w(e.ar)} · ${f1w(encumb().wt)}/${f1w(SF.carryCap(P))}</span><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close equipment">×</button></div><div class="eqb">`;
+  let h = `<div class="eqh" data-eqmove><b>${esc(P.name)}</b><span class="note">AR ${f1w(e.ar)} · ${f1w(encumb().wt)}/${f1w(SF.carryCap(P))}</span><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close equipment">×</button></div><div class="eqb">`;
   h += `<div class="eqdoll"><div class="eqcol">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol">${EQ_RIGHT.map(eqSlotHtml).join('')}</div></div>`;
   h += `<div class="eqrow">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>`;
   const sel = EQW.sel && P.equip[EQW.sel];

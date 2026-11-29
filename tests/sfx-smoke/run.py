@@ -139,7 +139,7 @@ with sync_playwright() as pw:
     page.wait_for_timeout(1200)
     J(page, "__SF.setRng(() => .999); __SF.P.skills.swordsmanship.v = 500")   # T2A hit chance caps at 100 %: at 100.0 vs a rat every swing lands, so whiff at 50.0
     R = f"__SF.ents.find(e => e.id === {rid})"
-    J(page, f"(() => {{ __SF.P.sel = {R}; __SF.toggleArm(); }})()"); page.wait_for_timeout(900); J(page, "__SF.P.armed = false")
+    J(page, f"(() => {{ __SF.P.sel = {R}; __SF.toggleArm(); }})()"); page.wait_for_timeout(900); J(page, "__SF.P.armed = false; __SF.setWar(false, 'quiet')")
     pl = played(page)
     check('rat alerts on aggro', 'rat.alert' in pl, pl)
     # the rooted rat may still strike the player in this window: its blow plays hit.* with player.hurt, which is not an impact of our swing
@@ -147,25 +147,25 @@ with sync_playwright() as pw:
     tele = J(page, "window.__tries.filter(e => /attack|warn/.test(e))")
     check('rat telegraph plays its attack cue (distinct from the strike)', 'rat.attack' in pl, tele)
     J(page, "__SF.setRng(() => 0); __SF.P.skills.swordsmanship.v = 1000"); page.wait_for_timeout(1500); clear(page)
-    J(page, f"(() => {{ const m = {R}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); page.wait_for_timeout(1000); J(page, "__SF.P.armed = false")
+    J(page, f"(() => {{ const m = {R}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); page.wait_for_function(f"(() => {{ const m = {R}; return !m || m.dead || m.gone; }})()", timeout=8000); page.wait_for_timeout(300); J(page, "__SF.P.armed = false; __SF.setWar(false, 'quiet')")
     pl = played(page)
     check('killing a rat: swing, flesh impact, species death', 'swing.sword' in pl and 'hit.flesh' in pl and 'rat.death' in pl and 'hit.bone' not in pl, pl)
     # loot that rat
-    clear(page); J(page, "(() => { const c = __SF.ents.find(e => e.kind === 'corpse' && e.mon === 'rat'); __SF.P.x = c.x + .5; __SF.P.y = c.y; __SF.openCorpse(c); })()"); page.wait_for_timeout(700)
+    clear(page); J(page, "(() => { const c = __SF.ents.find(e => e.kind === 'corpse' && e.mon === 'rat'); __SF.P.x = c.x + .5; __SF.P.y = c.y; __SF.openCorpse(c); })()"); page.wait_for_function('__SF.P.lootOpen', timeout=5000); page.wait_for_timeout(100)   # the panel opens 0.35 game seconds after the tap: on a slow runner 700 ms of wall time was not always enough, and Take All then found nothing open
     J(page, "__SF.ACT.takeall()"); page.wait_for_timeout(150)
     pl = played(page)
     check('opening the corpse rummages; Take All gives one coin cue', pl.count('loot.rummage') == 1 and pl.count('loot.coin') == 1, pl)
     J(page, "__SF.ACT.close()")
-    # skeleton
+    # skeleton (Weapon System V1.1: the swing interval now scales with DEX, so the swing is made ready instead of waiting out the rat kill)
     purge(); sid = spawn('skeleton', 301.6, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); S_ = f"__SF.ents.find(e => e.id === {sid})"
     tp(page, 300.5, 296.5); page.wait_for_timeout(300); clear(page)
-    J(page, f"(() => {{ const m = {S_}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); purge(sid); page.wait_for_timeout(1000); J(page, "__SF.P.armed = false")
+    J(page, f"(() => {{ const m = {S_}; m.hp = 1; __SF.P.sw.ready = true; __SF.P.sel = m; __SF.toggleArm(); }})()"); purge(sid); page.wait_for_function(f"(() => {{ const m = {S_}; return !m || m.dead || m.gone; }})()", timeout=8000); page.wait_for_timeout(300); J(page, "__SF.P.armed = false; __SF.setWar(false, 'quiet')")   # until the kill, not a fixed second: a slow runner may not have swung yet
     pl = played(page)
     check('striking a skeleton: hit.bone and skeleton.death (not flesh)', 'hit.bone' in pl and 'skeleton.death' in pl and 'hit.flesh' not in pl, pl)
     # ranged
     purge(); bid = spawn('boar', 306.5, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); clear(page)
     J(page, f"""(() => {{ const S = __SF, P = S.P, SF = S.SF; P.equip.weapon = SF.newItem('shortbow', 1); SF.addItem(P.pack, SF.newItem('arrow', 20)); P.skills.archery.v = 1000; P.drawn = false; S.weaponChanged(); P.sw.ready = true; P.movedAt = -99; const m = S.ents.find(e => e.id === {bid}); m.hp = 999; P.sel = m; S.toggleArm(); }})()""")   # T2A archery: a ready swing, standing still, the arrow lands 1 s after release
-    page.wait_for_timeout(1750); J(page, "__SF.P.armed = false"); page.wait_for_timeout(300)
+    page.wait_for_timeout(1750); J(page, "__SF.P.armed = false; __SF.setWar(false, 'quiet')"); page.wait_for_timeout(300)
     pl = played(page)
     check('shooting from range: bow.release at the shot, flesh impact on arrival', 'bow.release' in pl and 'hit.flesh' in pl and pl.index('bow.release') < pl.index('hit.flesh') and not [e for e in pl if e.startswith('swing')], pl)
     # spell kill
@@ -228,6 +228,8 @@ with sync_playwright() as pw:
 
     # ---------- mute, background ----------
     clear(page); J(page, "__SF.ACT.mute()"); page.wait_for_timeout(250)
+    try: page.wait_for_function("SFXA.stats.voices === 0", timeout=3000)   # mute fades out, then stops every voice on a 120 ms timer: a busy runner fires it late (CI saw 6 voices at 250 ms)
+    except Exception: pass
     m1 = J(page, "[SFXA.muted, JSON.parse(localStorage.getItem('shardfall.settings')).muted, SFXA.play('ui.open') === null, SFXA.stats.voices]")
     check('mute: persisted, silent, voices stopped', m1 == [True, True, True, 0], m1)
     J(page, "__SF.ACT.mute()"); page.wait_for_timeout(100)

@@ -1,0 +1,188 @@
+{
+ "note": "Ludo.ai jobs for the world terrain kit (world-v1). The owner approved up to 25 credits on 2026-11-28. Ground tiles: createTile diamond, n=2 (1 credit per call); cliff texture: createTile square; trees: editImage paint-overs of the Blender renders in inputs/ (box positions in inputs/boxes.json).",
+ "jobs": [
+  {
+   "id": "7547119a-49e2-4e42-a855-2749fe9fed87",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-meadow",
+   "credits": 1,
+   "result": "variant 2 -> tile_meadow.webp (variant 1 had holes)"
+  },
+  {
+   "id": "52cab0ab-4e5c-4ac9-a415-0c3756f7a0da",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-forest",
+   "credits": 1,
+   "result": "variant 1 -> tile_forest.webp"
+  },
+  {
+   "id": "8bb4ef29-210f-49d7-851d-fd9ed3a8f2cf",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-marsh",
+   "credits": 1,
+   "result": "variant 2 -> tile_marsh.webp (variant 1 had holes)"
+  },
+  {
+   "id": "c3eb09e3-e315-4947-8042-d9a1b32721d9",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-dirt",
+   "credits": 1,
+   "result": "discarded: both variants left transparent holes"
+  },
+  {
+   "id": "634c6f56-794a-4d32-a473-e93e5b675190",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-road",
+   "credits": 1,
+   "result": "variant 1 -> tile_road.webp"
+  },
+  {
+   "id": "9d79f1c4-693d-48f9-bf8f-0f9805645516",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-sand",
+   "credits": 1,
+   "result": "variant 2 -> tile_sand.webp"
+  },
+  {
+   "id": "e95794e2-c979-4d8d-b588-5339709a8a2d",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-shallow",
+   "credits": 1,
+   "result": "variant 1 -> tile_shallow.webp (also darkened for deep water)"
+  },
+  {
+   "id": "90f3fe41-a817-4ca3-bff0-79709eaec8cb",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-deep",
+   "credits": 1,
+   "result": "discarded: holes in both variants"
+  },
+  {
+   "id": "7dca2536-ff42-4bf2-b8bd-8bdbca4fe1d8",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-rock",
+   "credits": 1,
+   "result": "variant 2 -> tile_rock.webp"
+  },
+  {
+   "id": "617b5c16-a352-4602-a7bf-81df33ebd36a",
+   "tool": "createTile",
+   "request_id": "world-v1-tex-cliff",
+   "credits": 1,
+   "result": "discarded: read as masonry"
+  },
+  {
+   "id": "9f4815c2-3d2b-410b-a5be-ae2db711479f",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-cave",
+   "credits": 1,
+   "result": "variant 2 -> tile_cave.webp"
+  },
+  {
+   "id": "4c000f69-fb4d-410e-a188-5786f3f26563",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-dirt-v2",
+   "credits": 1,
+   "result": "variant 2 -> tile_dirt.webp"
+  },
+  {
+   "id": "965ae54f-bc85-496f-9262-430e0c7c7c72",
+   "tool": "createTile",
+   "request_id": "world-v1-tile-deep-v2",
+   "credits": 1,
+   "result": "discarded: holes again; deep water = darkened shallow"
+  },
+  {
+   "id": "534c16fb-6ae9-42f5-9dd8-f42c8023d8fc",
+   "tool": "createTile",
+   "request_id": "world-v1-tex-cliff-v2",
+   "credits": 1,
+   "result": "variant 1 -> tex_cliff.webp (Blender cliff material)"
+  },
+  {
+   "id": "41961cd3-7770-4639-b5bf-1733f18e61c1",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-oak-a",
+   "credits": 1,
+   "result": "discarded: the rowan reference added berries"
+  },
+  {
+   "id": "10156668-9a11-4b3e-8359-2dd97d1d25c1",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-oak-a-v2",
+   "credits": 0.5,
+   "result": "-> tree_woak_a.webp"
+  },
+  {
+   "id": "d3dd5ee5-edb4-4bfa-937e-8c2f45f6ca2a",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-oak-b",
+   "credits": 0.5,
+   "result": "-> tree_woak_b.webp"
+  },
+  {
+   "id": "06e08146-dc8c-4e7c-b443-12234ccbbef1",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-pine-a",
+   "credits": 0.5,
+   "result": "-> tree_wpine_a.webp"
+  },
+  {
+   "id": "9f4dc976-70e0-4dec-bb88-f005d843eeca",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-pine-b",
+   "credits": 0.5,
+   "result": "-> tree_wpine_b.webp"
+  },
+  {
+   "id": "b08e6b22-f981-43bb-81af-d9ac9d5fd8d6",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-birch-a",
+   "credits": 0.5,
+   "result": "-> tree_wbirch_a.webp"
+  },
+  {
+   "id": "e869a7c4-cbdc-4752-9fbd-dd6ef5264a49",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-birch-b",
+   "credits": 0.5,
+   "result": "-> tree_wbirch_b.webp"
+  },
+  {
+   "id": "2610b212-f6bc-445e-b28d-77b95f0d0382",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-beech",
+   "credits": 0.5,
+   "result": "-> tree_wbeech.webp"
+  },
+  {
+   "id": "c12673e9-910b-4a5e-aba8-6bbadae9fd94",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-spruce",
+   "credits": 0.5,
+   "result": "-> tree_wspruce.webp"
+  },
+  {
+   "id": "115bb680-db15-4f63-b400-1dcade5304ac",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-willow",
+   "credits": 0.5,
+   "result": "-> tree_wwillow.webp"
+  },
+  {
+   "id": "664193c6-ec44-409b-81f6-f6b39da39e5b",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-alder",
+   "credits": 0.5,
+   "result": "-> tree_walder.webp"
+  },
+  {
+   "id": "51b4c7a0-353d-4437-a18a-1b066359d1ba",
+   "tool": "editImage",
+   "request_id": "world-v1-paint-snag",
+   "credits": 0.5,
+   "result": "-> tree_wsnag.webp"
+  }
+ ],
+ "total_credits": 20.5
+}
