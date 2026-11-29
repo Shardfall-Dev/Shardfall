@@ -38,6 +38,10 @@ HELP = """() => { const S = __SF; window.__T = {
     L.town = t.town = 'mynoc'; L.phase = 'selling'; L.until = 1e12; t.x = G.market.x; t.y = G.market.y; for (let k = 0; k < 30 && !S.canStand(t, t.x, t.y); k++) t.x += .5; t._px = t.x; t._py = t.y; t.hp = t.max;
     if (h && !h.npcDead) { h.x = t.x + 1; h.y = t.y + .5; if (!S.canStand(h, h.x, h.y)) { h.x = t.x; h.y = t.y; } h._px = h.x; h._py = h.y; h.nav = null; h.foe = null; h.life.goal = null; h.hp = h.max; }
     const c = this.camp(); for (const m of this.band()) { m.raid = null; m.target = null; m.state = 'idle'; m.hp = m.max; m.nav = null; m.hidden = false; if (m.raidHome) m.home = m.raidHome; if (Math.hypot(m.x - c.x, m.y - c.y) > 20) { m.x = m.home.x; m.y = m.home.y; m._px = m.x; m._py = m.y; } } },
+  /* a camp an earlier scene cut down to the last bandit (scene 6) is cleared and would raid no more: bring it back to strength, as its
+     recovery would in time, so a later scene does not depend on how many bandits the dice sent on the last raid */
+  refill() { const c = this.camp(); if (!c.cleared && this.band().length >= 2) return; for (let k = 0; k < 40 && this.band().length < Math.min(3, c.cap); k++) { c.clearedAt = S.GT - c.recover - 1; c.nextAt = 0; for (const sp of S.SPAWNS) if (sp.camp === c) sp.next = 0; S.update(.05); }
+    for (const m of this.band()) { m.pacified = 0; m.state = 'idle'; } },
   raidNow() { S.AMB.at = S.GT - 1; },
   /* wildlife calmed (on) or back to normal (off). Since v0.43.1 a creature that is struck fights back instead of walking home, so a wolf or a
      rat on the road turns scenes 2-6 into wildlife fights (Hale held up, a raider busy with a wolf); those scenes test the raid, not the ecosystem */
@@ -131,14 +135,14 @@ with sync_playwright() as p:
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy }; const cargo = T.uids(L.cargo);
     T.run(300, () => Rd.loot || !S.AMB.raid); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
     for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
-    const tr = T.run(120, () => S.AMB.stats.recovered > 0); return { cargo, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
+    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
   check(r.get('tr', -1) > 0 and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
   r = J(pg, "() => { const L = __T.t().life; const t = __T.run(200, () => L.phase === 'selling'); return { t, town: L.town } }")
   check(r['t'] > 0, f"and carries on to {r['town']}", r)
 
   # 7. adventurers hear the cry
   J(pg, '(' + (SEED % 13) + ')(__SF)')
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), L = t.life, h = T.hale(); T.reset(); if (!h.npcDead) S.npcDies(h, null);
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), L = t.life, h = T.hale(); T.reset(); T.refill(); T.reset(); if (!h.npcDead) S.npcDies(h, null);
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy };
     T.run(200, () => Rd.phase === 'strike'); for (const m of S.ents) if (m.kind === 'mon' && !(m.sp && m.sp.camp === T.camp())) m.pacified = 1e12;   // the wildlife lulled: this checks the cry, not a stray wolf
     const a = S.ADV.list.find(e => !e.adv.crim && !e.ghost); a.adv.thinkAt = 1e12; a.foe = null;   // held where it is placed until the cry (it would otherwise wander off after its own game)

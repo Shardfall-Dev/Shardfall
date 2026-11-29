@@ -164,7 +164,7 @@ with sync_playwright() as p:
     r = J(pg, """(() => { const S = __SF, P = S.P, SF = S.SF; const step = (sec) => { for (let i = 0; i < Math.round(sec / .05); i++) S.update(.05); };
       for (let k = 0; k < 200; k++) { const x = 120 + (k % 20) * 2, y = 280 + Math.floor(k / 20) * 2; if (!S.BLK[S.tAt(Math.floor(x), Math.floor(y))] && !S.protAt(x, y)) { P.x = x + .5; P.y = y + .5; break; } }
       const rat = S.spawnMon('rat', 1.2, 0); P.sel = rat; P.armed = true; let t = 0; while (!rat.dead && t < 60) { step(.5); t += .5; P.sel = rat; P.armed = true; }
-      P.armed = false; P.hp = Math.max(1, SF.maxHp(P) - 20); const hp0 = P.hp; S.setRng(() => .01); S.firstAid(P); step(9); S.setRng(null);   /* a Healing 20 bandage can fail by chance: fix the roll */ return { killed: !!rat.dead, t, healed: P.hp > hp0, band: SF.count(P.pack, 'bandage') }; })()""")
+      P.armed = false; P.hp = Math.max(1, SF.maxHp(P) - 20); const hp0 = P.hp, n0 = S.LOG.length; S.setRng(() => .01); S.firstAid(P); step(16); S.setRng(null);   /* a Healing 20 bandage can fail by chance: fix the roll. A self-bandage takes 15 s: wait it out (at 9 s only the slow natural regen showed, so a stray hit made this fail) */ const heal = S.LOG.slice(n0).find(l => /You heal yourself/.test(l.t)); return { killed: !!rat.dead, t, healed: !!heal && P.hp >= hp0 + 3, gain: Math.round(P.hp - hp0), band: SF.count(P.pack, 'bandage') }; })()""")
     check(r['killed'] and r['healed'] and r['band'] == 9, 'a new Swordsman kills a rat and bandages himself', r)
     # a natural attribute gain from a real swing (src/skills.js SK.statGain): with the roll forced low the next skill gain also raises a stat
     r = J(pg, """(() => { const S = __SF, P = S.P, SF = S.SF; const step = (sec) => { for (let i = 0; i < Math.round(sec / .05); i++) S.update(.05); };
@@ -187,7 +187,7 @@ with sync_playwright() as p:
     # ================= play: a smith mines, smelts and forges in Mynoc =================
     ctx, pg, errs = page(b); quick(pg, {'name': 'Tess', 'template': 'blacksmith', 'town': 'mynoc'})
     r = J(pg, """(() => { const S = __SF, P = S.P, SF = S.SF; const step = (sec) => { for (let i = 0; i < Math.round(sec / .05); i++) S.update(.05); }; S.setRng(() => .1);
-      const FG = S.annWarp(556.5, 291.9); let face = null, fd = 1e9; for (let y = S.ANN.mine.y0 - 1; y <= S.ANN.mine.y1 + 1; y++) for (let x = S.ANN.mine.x0 - 1; x <= S.ANN.mine.x1 + 1; x++) if (S.tAt(x, y) === S.T.RK) { let spot = null; for (const [dx, dy] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) if (S.canStand(P, x + .5 + dx, y + .5 + dy)) { spot = [x + .5 + dx, y + .5 + dy]; break; } if (spot) { const d = Math.hypot(x - FG[0], y - FG[1]); if (d < fd) { fd = d; face = { x, y, spot }; } } }
+      const FG = S.annWarp(562.5, 296.9); let face = null, fd = 1e9; for (let y = S.ANN.mine.y0 - 1; y <= S.ANN.mine.y1 + 1; y++) for (let x = S.ANN.mine.x0 - 1; x <= S.ANN.mine.x1 + 1; x++) if (S.tAt(x, y) === S.T.RK) { let spot = null; for (const [dx, dy] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) if (S.canStand(P, x + .5 + dx, y + .5 + dy)) { spot = [x + .5 + dx, y + .5 + dy]; break; } if (spot) { const d = Math.hypot(x - FG[0], y - FG[1]); if (d < fd) { fd = d; face = { x, y, spot }; } } }
       P.x = face.spot[0]; P.y = face.spot[1]; const node = { kind: 'node', x: face.x, y: face.y, t: S.T.RK, skill: 'mining', name: 'rock face' }; P.sel = node;
       for (let k = 0; k < 40 && SF.count(P.pack, 'ore') < 6; k++) { if (!P.task) S.startGather(node); step(2.2); }
       const ore = SF.count(P.pack, 'ore'); P.x = FG[0]; P.y = FG[1]; P.sel = null;
@@ -209,7 +209,7 @@ with sync_playwright() as p:
     check(r['base'] == {'str': 60, 'dex': 50, 'int': 40} and r['eff'] == [60, 50, 40], 'old 150-point stats kept, not clamped to creation limits', r)
     check(r['sk'] == 873 and r['tl'] == 'lower' and r['gold'] == 4321 and r['w'] == 'sword', 'skills, locks, gold and gear kept; no kit regranted', r)
     check(r['look']['cloak'] == 'crimson' and r['look']['body'] == 'male' and r['sl'] == {'str': 'raise', 'dex': 'raise', 'int': 'raise'} and r['id'] and r['prev'], 'v7 → v9: skills reformed, look normalized (cloak colour → id), locks added, id given, backup kept', r)
-    J(pg, "__SF.save()"); v = J(pg, "JSON.parse(localStorage.getItem('shardfall.save.v1')).v"); check(v == 9, 'saved as v9', v)
+    J(pg, "__SF.save()"); v = J(pg, "JSON.parse(localStorage.getItem('shardfall.save.v1')).v"); check(v == 10, 'saved as v10', v)
     pg.reload(); pg.wait_for_selector('[data-c=cont]'); pg.click('[data-c=cont]'); pg.wait_for_function('window.__SF && __SF.P')
     check(P(pg, "[P.base.str, P.skills.swordsmanship.v, SF.count(P.pack, 'gold')]") == [60, 873, 4321], 'migration idempotent across a second load')
     J(pg, "__SF.P.talkTo = { name: 'Master Vey', x: __SF.P.x, y: __SF.P.y, role: 'trainer' }; window.PTAB = 'stats'");

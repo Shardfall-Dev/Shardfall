@@ -8,7 +8,11 @@ _site/
 .env.*
 !.env.example
 server/dist/
+!assets/art/**/*.png
 
 # art pipeline scratch (rebuilt from committed sources)
 work/
 render_out/
+
+__pycache__/
+*.pyc

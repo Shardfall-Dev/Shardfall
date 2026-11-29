@@ -2,13 +2,13 @@
    Windows and actions have default keys; any spell, skill ability or action can be given a key of your choice in
    Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>), never in the
    save: { v: 1, b: { actionId: key | null } } holds only what you changed (null = unbound). Keys never fire while typing in
-   a field or on a full screen, and never with Ctrl, Cmd or Alt held. Movement (W A S D, arrows), Shift, Space, Tab, Escape and
+   a field or on a full screen, and never with Ctrl, Cmd or Alt held. Movement (W A S D, arrows), Shift, Space, Tab (war / peace), Enter (chat), Escape and
    the digits 1-3 (hotbar) stay fixed and cannot be assigned. */
 const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
 const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
 const KB_RESERVED = new Set(['w', 'a', 's', 'd', ' ', 'tab', 'escape', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', '1', '2', '3', 'enter']);
 const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
-const KB_ACT = [['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f']];
+const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f']];
 const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
 function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function kbLoad() {
@@ -46,6 +46,7 @@ function kbRun(id) {
     return;
   }
   if (SCREEN) return;
+  if (kind === 'act' && what === 'cycle') return ACT.cycle();
   if (kind === 'act' && what === 'interact') return interact();
   if (kind === 'act' && what === 'firstaid') return firstAid(P);
   if (kind === 'spell') return castSlot(what);

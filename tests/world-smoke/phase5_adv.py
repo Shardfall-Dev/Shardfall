@@ -61,8 +61,9 @@ with sync_playwright() as p:
 
   # 2. left alone they hunt: fights through the shared resolver, kills, lawful looting of their own kills, learning from use
   s0 = J(pg, '() => __T.seq()')
-  r = J(pg, """() => { const S = __SF, s0 = __T.seq(); __T.run(150); const ids = new Set(S.ADV.list.map(e => e.actorId));
-    const dmg = __T.ev('ActorDamaged', s0, e => ids.has(e.source)), took = __T.ev('ActorDamaged', s0, e => ids.has(e.actor)), loot = __T.ev('CorpseLooted', s0, e => ids.has(e.actor));
+  r = J(pg, """() => { const S = __SF, seen = [], off = S.WS.bus.on('*', ev => { if (ev.type === 'ActorDamaged' || ev.type === 'CorpseLooted') seen.push(ev); });   // every event of the run: the bus keeps only the last 256, and a busy world (Mynoc's 40 residents, v0.55) pushes the early blows out
+    __T.run(150); off(); const ids = new Set(S.ADV.list.map(e => e.actorId));
+    const dmg = seen.filter(e => e.type === 'ActorDamaged' && ids.has(e.source)), took = seen.filter(e => e.type === 'ActorDamaged' && ids.has(e.actor)), loot = seen.filter(e => e.type === 'CorpseLooted' && ids.has(e.actor));
     return { modes: S.ADV.list.map(e => e.adv.mode), kills: S.ADV.list.map(e => e.adv.rec.kills), dmg: dmg.length, took: took.length, loot: loot.length, lawful: loot.every(e => e.detail.lawful), gains: S.ADV.stats.gains,
       out: S.ADV.list.filter(e => Math.hypot(e.x - S.lifeTownGeo(e.adv.town).center.x, e.y - S.lifeTownGeo(e.adv.town).center.y) > 30).length } }""")
   check(r['out'] >= 3 and sum(1 for k in r['kills'] if k > 0) >= 3, f"they go out hunting: kills {r['kills']}, modes {r['modes']}", r)
@@ -84,6 +85,7 @@ with sync_playwright() as p:
   check(r['healed'] >= 1, 'the bandage heals when its delay is done', r)
   check(r['drank'] == 1 and r['d'] == 1 and r['cd'] > 10, 'below 40 % it drinks a healing draught, then waits out the cooldown', r)
 
+  pg.evaluate('(' + (SEED % 7) + ')(__SF)')   # v0.54: a fixed draw for the mage's spell choice too; the sections above consume a different number of draws once the world holds more creatures (Bestiary 2.0), and some draws pick a non-damage spell first
   # 4. Magery: a mage casts at a creature with the book chance, mana and one of each reagent; damage to the caster interrupts it
   r = J(pg, """() => { const S = __SF, T = __T, MG = SF.MAGERY, e = T.stage(T.A('Elsbeth'), T.wild(S.lifeTownGeo('moonglen').center.x + 60, S.lifeTownGeo('moonglen').center.y));
     e.mana = e.int; for (const k of Object.keys(MG.REAGENTS)) advGive(e, k, 10); const regs = () => Object.keys(MG.REAGENTS).reduce((a, k) => a + SF.count(e.pack, k), 0), r0 = regs(), s0 = T.seq(); const m = T.mon('hound', e, 6); m.target = e; m.state = 'chase'; m.chaseKind = 'attack';
@@ -135,10 +137,10 @@ with sync_playwright() as p:
   check(r['same'] and r['kept'] == [], 'every tradeable item it carried is on the body, none left on the ghost', r)
   r = J(pg, """() => { const S = __SF, T = __T, e = T.A('Aldric'), s0 = T.seq(), r0 = S.ADV.stats.rises; let how = null; const off = S.WS.bus.on('ActorResurrected', x => { if (x.actor === e.actorId) how = x.detail.how; }); const t = T.run(480, () => !e.ghost && !S.ents.some(c => c.advBody === e.actorId && !c.gone));   // it may fight on the way back; done when the body is reclaimed
     const body = S.ents.filter(c => c.advBody === e.actorId && !c.gone).length, now = T.uids(e);
-    const before = Object.keys(__ids).map(Number).filter(u => __ids[u] !== 'garment' && __ids[u] !== 'journal'), missing = before.filter(u => !now.includes(u)).map(u => __ids[u]), extra = now.filter(u => !before.includes(u));
+    const before = Object.keys(__ids).map(Number).filter(u => __ids[u] !== 'garment' && __ids[u] !== 'journal'), missing = before.filter(u => !now.includes(u)).map(u => __ids[u]), extra = now.filter(u => !before.includes(u)).map(u => [...Object.values(e.equip).filter(Boolean), ...e.pack.items].find(it => it.uid === u).id);   /* v0.45.1: by id; supplies it bought back while resting in town are fine */
     return { t, ghost: e.ghost, mode: e.adv.mode, hpF: e.hp / e.max, rose: S.ADV.stats.rises > r0 ? [how || T.ev('ActorResurrected', s0, x => x.actor === e.actorId).map(x => x.detail.how)[0] || 'by ?'] : [], body, missing, extra, dup: now.length !== new Set(now).size, weapon: e.equip.weapon && e.equip.weapon.id, reclaimed: S.ADV.stats.reclaimed } }""")
   check(not r['ghost'] and bool(r['rose']) and r['rose'][0].startswith('by '), f"the ghost finds a healer and comes back ({r['rose']}, after {r['t']:.0f} s)", r)
-  check(r['body'] == 0 and not r['extra'] and all(m in ('draught', 'bandage') for m in r['missing']) and not r['dup'] and r['weapon'] == 'sword', f"it walks back to its body and takes everything back: the same items, nothing duplicated (used up since: {r['missing']})", {k: r[k] for k in ('body', 'dup', 'weapon', 'mode', 'missing', 'extra')})
+  check(r['body'] == 0 and all(x in ('draught', 'bandage') for x in r['extra']) and all(m in ('draught', 'bandage') for m in r['missing']) and not r['dup'] and r['weapon'] == 'sword', f"it walks back to its body and takes everything back: the same items, nothing duplicated (used up since: {r['missing']})", {k: r[k] for k in ('body', 'dup', 'weapon', 'mode', 'missing', 'extra')})
 
   # 9. a body that is gone: the gear is lost and it buys a new kit from the bank
   r = J(pg, """() => { const S = __SF, T = __T, e = T.stage(T.A('Brenna'), T.wild(S.lifeTownGeo('mynoc').center.x + 60, S.lifeTownGeo('mynoc').center.y)); e.adv.bank = 2000;

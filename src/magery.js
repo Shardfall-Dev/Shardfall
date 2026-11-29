@@ -55,7 +55,8 @@ MG.bookChance = (sp, M) => {
 };
 MG.scrollChance = (sp, M) => clamp(0, 1, .025 * (M - MG.scrollGate(sp)));
 MG.chance = (sp, M, fromScroll) => fromScroll ? MG.scrollChance(sp, M) : MG.bookChance(sp, M);
-MG.HOLD = 3; MG.RECOVERY = .35; MG.DRIFT = .3; MG.TICK = .05;
+MG.HOLD = 30;   // v0.60: classic precasting: a prepared spell stays held about 30 s (weapon swings, movement and blows leave it alone) before it fades
+ MG.RECOVERY = .35; MG.DRIFT = .3; MG.TICK = .05;
 MG.interruptCost = mp => Math.ceil(mp / 2);
 MG.ceilTick = s => Math.ceil(s / MG.TICK - 1e-9) * MG.TICK;          // durations round up to 50 ms ticks
 

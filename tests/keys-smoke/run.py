@@ -72,6 +72,15 @@ with sync_playwright() as p:
     cont = pg.locator('[data-a=continue],#cc-continue,button:has-text("Continue")').first
     if cont.count(): cont.click(); pg.wait_for_timeout(900)
     check(ev("() => __SF.P && __SF.kbKeyOf('ui:bag', 'b')") == 'h', 'bindings survive a reload')
+    # war mode / chat keys stay theirs: Tab is war/peace, Q is next target, Enter is chat; none can be taken over silently
+    check(ev("() => __SF.kbKeyOf('act:cycle', 'q')") == 'q', 'Q is the default key for next target')
+    ev("() => __SF.openPanel('keys')"); pg.wait_for_timeout(150)
+    row = '#panel [data-a=kbset][data-id="ui:spells"]'
+    pg.locator(row).click(); key('Tab')
+    check(ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'Tab (war / peace) cannot be assigned')
+    key('Enter'); check(ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'Enter (chat) cannot be assigned')
+    key('q'); check('already opens' in pg.locator('#panel [role=alert]').inner_text() and ev("() => __SF.kbKeyOf('ui:spells', 'p')") == 'p', 'taking Q from next target needs a second press')
+    key('Escape'); key('Escape')
     # reset
     ev("() => __SF.openPanel('keys')"); pg.wait_for_timeout(150); pg.locator('#panel [data-a=kbreset]').click(); pg.wait_for_timeout(100)
     check(ev("() => __SF.kbKeyOf('ui:bag', 'b')") == 'b', 'reset restores the default keys')

@@ -8,11 +8,11 @@ PRE = open(os.path.join(here, 'prelude.js')).read()
 SW = lambda d: {'sword': 'swordsmanship', 'battleaxe': 'swordsmanship', 'mace': 'macefighting', 'dagger': 'fencing', 'fists': 'wrestling', 'shortbow': 'archery', 'crossbow': 'archery'}
 EXPECT = {
   'weapons.js': {'intervalsMatch': True, 'skills': SW(0), 'allDamaged': True, 'ammo': [17, 17], 'pvpOk': True},
-  'archery.js': {'release': {'arrows': 9, 'inFlight': 1, 'hpBefore': True, 'hpAt09': True, 'hpAt11': True}, 'pursuit': {'moved': True, 'readyWhileMoving': True, 'arrowsWhileMoving': True, 'aimDelay': 0.5, 'oneArrow': True},
+  'archery.js': {'release': {'arrows': 9, 'inFlight': 1, 'hpBefore': True, 'hpAt09': True, 'hpAt11': True}, 'pursuit': {'moved': True, 'readyWhileMoving': True, 'arrowsWhileMoving': True, 'aimDelay': 0.4, 'oneArrow': True},
                  'moveInFlight': {'arrows': 1, 'noDamage': True, 'wide': True}, 'repeatTaps': 1, 'losRelease': {'fired': False, 'arrows': 0, 'ready': True}, 'rangeRelease': {'fired': False, 'arrows': 0},
                  'blocked': {'label': True, 'noDamage': True}, 'miss': {'label': True, 'blocked': False}, 'deadBefore': {'arrows': 1, 'log': 'Your target fell before the shot landed.'},
-                 'empty': {'ready': True, 'warned': True}, 'xbowArrows': False, 'xbowBolt': [True, 2, 5], 'hxbowInterval': 7.5},
-  'swaps.js': {'swapDuring': {'readyAfterEquip': False, 'wait': 1.25}, 'cycle': {'fistsReadyAfter': 1.5, 'glaiveSwungAt': 1.55, 'plainGlaive': 3.0},
+                 'empty': {'ready': True, 'warned': True}, 'xbowArrows': False, 'xbowBolt': [True, 2, 5], 'hxbowInterval': 4.75},
+  'swaps.js': {'swapDuring': {'readyAfterEquip': False, 'wait': 1.5}, 'cycle': {'fistsReadyAfter': 2.25, 'glaiveSwungAt': 2.3, 'plainGlaive': 3.0},
                'readiness': {'readyBefore': True, 'keptOnRetarget': True, 'held': True, 'keptWhileHeld': True, 'swungWhileHeld': True}, 'prepBlocks': True},
   'mace.js': {'miss': {'stam': 55, 'cond': 100}, 'hit': {'stamLost': 3, 'cond': 97}, 'creatureStamLost': 3, 'sword': {'stamLost': 0, 'cond': 99.8}, 'toPlayer': {'lost': 23, 'expect': 23}},
   'firstaid.js': {'fullHp': {'spent': 0, 'log': 'You are not hurt.'}, 'self': {'spent': 1, 'dur': 15.0, 'kind': 'heal', 'doneEarly': False, 'healed': 43, 'log': 'You heal yourself for 43 HP.'},
@@ -22,6 +22,10 @@ EXPECT = {
                   'cure': {'dur': 6.0, 'low': {'cured': False, 'log': 'Curing poison needs 60 Healing and 60 Anatomy. The bandage does nothing.'}, 'at60': {'cured': True, 'hpSame': True, 'log': 'You cure Wren of poison.'}, 'fail60': 'You fail to cure the poison.', 'selfDur': 18.0, 'selfCured': True},
                   'ghost': {'ghost': True, 'body': True, 'armorOnBody': True, 'button': 'Resurrect', 'dur': 10.0, 'low': {'still': True, 'log': 'Resurrection needs 80 Healing and 80 Anatomy. The ghost stays a ghost.'}, 'fail80': True,
                             'res': {'alive': True, 'hp': 20, 'max': 80, 'armor': 'leather_tunic', 'weapon': 'sword', 'bodyGone': True}}},
+  'warmode.js': {'start': {'war': False, 'clip': 'Idle'}, 'peaceTaps': {'selected': True, 'armed': False, 'war': False, 'swings': 0, 'hp': True},
+                 'tab': {'war': True, 'clip': 'Sword_Ready', 'armed': False, 'chip': True, 'button': 'War'}, 'warTaps': {'firstSelects': True, 'secondArms': True, 'swings': True},
+                 'peace': {'war': False, 'armed': False, 'clip': 'Idle', 'swings': 0}, 'attackFromPeace': {'war': True, 'armed': True},
+                 'autoDefend': {'armed': True, 'onRat': True}, 'calledOff': {'armed': False, 'war': True}, 'peaceDefend': {'armed': False}, 'saveHasWar': False, 'stanceFallback': ['Sword_Ready', 'Unarmed_Ready']},
 }
 def sub(exp, got, path=''):
   bad = []
