@@ -52,7 +52,8 @@ const AB_PLAN = {
     { id: 'east', n: 'East Abeerdoom', rect: [498, 866, 636, 1080] },
     { id: 'docks', n: 'Royal Docks', rect: [300, 1080, 590, 1124] },
     { id: 'gates', n: 'West Gate', rect: [268, 1086, 308, 1124] },
-    { id: 'mine', n: 'The King’s Mine', rect: [540, 786, 640, 864] } ],
+    { id: 'mine', n: 'The King’s Mine', rect: [540, 786, 640, 864] },
+    { id: 'grave', n: 'Abeerdoom Cemetery', rect: [292, 808, 356, 872] } ],
   buildings: [
     // royal precinct (inside the castle)
     { id: 'hall', role: 'ab_hall', n: 'Great Hall of Abeerdoom', x: 298, y: 946, w: 30, d: 18, door: 'S', mat: 'stone', district: 'royal', kind: 'throne' },
@@ -107,6 +108,9 @@ const AB_PLAN = {
     { id: 'ware4', role: 'ab_ware4', n: 'Spice Warehouse', x: 552, y: 1096, w: 16, d: 10, door: 'S', mat: 'stone', district: 'east', kind: 'works' },
     { id: 'harbour', role: 'ab_harbour', n: 'Harbourmaster’s House', x: 572, y: 1098, w: 10, d: 8, door: 'S', mat: 'stone', district: 'east', kind: 'hall', svc: 'harbour' },
     // the King's Mine (owner, 2026-11-29): the armour and weapon shop below the mountain
+    // the cemetery (unguarded zone 'abgrave'): the royal tombs and the chapel where the dead are blessed
+    { id: 'mausoleum', role: 'ab_mausoleum', n: 'The Royal Mausoleum', x: 300, y: 815, w: 14, d: 10, door: 'S', mat: 'stone', district: 'grave', kind: 'tomb' },
+    { id: 'chapel', role: 'ab_chapel', n: 'Chapel of Rest', x: 300, y: 847, w: 12, d: 8, door: 'N', mat: 'stone', district: 'grave', kind: 'chapel' },
     { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', district: 'mine', kind: 'shop' } ],
   /* homes: [x, y, w, d, door] — plaster-and-timber houses between the stone civic buildings */
   homes: [[436, 874, 8, 6, 'N'], [448, 874, 8, 6, 'N'], [460, 874, 8, 6, 'N'], [434, 916, 8, 6, 'N'], [446, 916, 8, 6, 'N'], [458, 916, 8, 6, 'N'], [448, 930, 8, 6, 'S'], [460, 930, 8, 6, 'S'],
@@ -180,7 +184,7 @@ const AB_PLAN = {
     { id: 'king', n: 'West Bank → Castle Lane → Crown Green → drawbridge → courtyard → throne', pts: [[400.5, 1033.5], [389.5, 1033.5], [388.5, 1004], [388.5, 990.5], [381.5, 990.5], [372, 990.5], [340.5, 990.5], [313.5, 980], [313.5, 967], [313.5, 958], [313.5, 952.5]] },
     { id: 'cargo', n: 'Dock → Customs House → King’s Warehouse → Exchange Square market', pts: [[393.5, 1121.5], [393.5, 1112.5], [395.5, 1112.5], [395.5, 1108.5], [395.5, 1112.5], [334.5, 1112.5], [334.5, 1108.5], [334.5, 1112.5], [416.5, 1112.5], [416.5, 1055.5], [436.5, 1055.5]] } ]
 };
-const AB = { built: false, mask: null, b: {}, anchors: {}, homes: [], spawns: [], mine: null };   // mine: 1 = mountain face, 2 = mine floor (AB_PLAN.mine.rect)
+const AB = { built: false, mask: null, b: {}, anchors: {}, homes: [], spawns: [], mine: null, cem: null };   // mine: 1 = mountain face, 2 = mine floor (AB_PLAN.mine.rect)
 Object.assign(ANN_ZONE_NAME, { abeerdoom: 'Abeerdoom · protected', abgrave: 'Abeerdoom Cemetery · unguarded', crownlands: 'The Crownlands · wilderness' });
 Object.assign(ANN_ZONE_MUSIC, { abeerdoom: '02-lanterns-on-the-quay', abgrave: '04-the-empty-watch', crownlands: '05-beyond-the-tidegate' });
 Object.assign(ANN_SHOPS, {
@@ -247,8 +251,9 @@ function genAbeerdoom(carve, disc) {
   curtain(C.wall, 2, [C.gate]); fill(C.court, T.RD); fill(C.gardens, T.HB); fill(C.yard, T.DI); fill(C.lane, T.DI); fill(C.rose, T.G);
   fill([C.court[0] + 46, 1017, C.court[0] + 54, 1021], T.DI);   // a cart way from the court to the stores
   const Hd = M.hold; fill(Hd.wall, T.G); curtain(Hd.wall, 1, [Hd.gate]); fill(Hd.court, T.RD); fill([Hd.gate[0], Hd.court[3], Hd.gate[2], Hd.gate[3] - 1], T.RD);
-  // the cemetery: a low stone wall, graves in rows, the crypt, the gate to the north road
-  { const [x0, y0, x1, y1] = M.grave; for (let y = y0 + 4; y <= y1 - 4; y++) for (let x = x0 + 4; x <= x1 - 4; x++) { const e = x === x0 + 4 || x === x1 - 4 || y === y0 + 4 || y === y1 - 4; if (e) { if (x === x1 - 4 && y >= 838 && y <= 841) S(x, y, T.DI); else S(x, y, T.WL); } else S(x, y, (x % 3 === 0 && y % 3 === 1 && !(x > x0 + 6 && x < x0 + 22 && y < y0 + 18)) ? T.GV : T.G); } }
+  // the cemetery (owner, 2026-11-29: "fence, buildings inside, grave pits"): an iron fence with the gate on the north road, a cross of
+  // dirt aisles, the Royal Mausoleum and the Chapel of Rest, the crypt, a dead oak, rows of headstones over turned earth, open graves
+  abCemetery(S, Gt);
   // 4. squares, yards, then streets on top, then the bridges (their decks replace water; parapets stand on the water edges)
   for (const a of M.areas) fill(a.rect, T[a.t], land);
   for (const st of M.streets) annAlong(st.pts, st.w, (x, y) => { const t = Gt(x, y); if (t === T.WA || t === T.SH || t === T.CW || t === T.WL || t === T.FL) return; S(x, y, T[st.t]); mark(x, y); });
@@ -301,7 +306,7 @@ function genAbeerdoom(carve, disc) {
     for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 5.5, 1135, { extra: { big: 1, o: 'z' } }); }
   for (const [x, y] of [[360, 1118], [378, 1117], [410, 1118], [446, 1118], [510, 1118], [530, 1117], [566, 1118]]) { place('crate_shipping', x + .5, y + .5, { col: true }); place('barrel_dock', x + 1.6, y + .3, { col: true }); }
   for (const [x, y] of [[396, 1122], [436, 1122], [524, 1122], [560, 1122]]) place('bollards_rope', x + .5, y + .4, { col: true });
-  lm('ab_watchtower', 468.5, 1119.5, { col: 1 }); lm('ab_crypt', 308.5, 818.5, { col: 1.6 }); lm('bigtree', 342.5, 826.5, { col: .35 });
+  lm('ab_watchtower', 468.5, 1119.5, { col: 1 }); abCemeteryDress(lm);
   lm('ab_gazebo', M.anchors.gazebo[0], M.anchors.gazebo[1], { col: .8 }); for (const [x, y] of [[562.5, 906], [596, 936], [560, 936], [598, 904]]) lm('bigtree', x, y, { col: .35 });
   for (const [x, y] of [[390, 918], [406, 932], [398, 928]]) lm('bigtree', x + .5, y + .5, { col: .35 }); lm('ab_bandstand', 398.5, 924.5, { col: .9 });
   for (const [x, y] of [[346, 1030], [366, 1028], [350, 1052], [370, 1054], [266, 930], [300, 934], [340, 932], [370, 930]]) lm('bigtree', x + .5, y + .5, { col: .35 });
@@ -334,9 +339,10 @@ function genAbeerdoom(carve, disc) {
   abPeople();
   // 13. the cemetery's dead: easy first loot and training (owner's rule: every city keeps one, as the classic towns did)
   const [gx0, gy0, gx1, gy1] = M.grave, gcx = (gx0 + gx1) / 2 + 2, gcy = (gy0 + gy1) / 2 + 2;
-  for (const s of [{ type: 'skeleton', max: 4, r: 18 }, { type: 'zombie', max: 2, r: 16 }, { type: 'ghoul', max: 2, r: 16 }, { type: 'skeletal_knight', max: 1, r: 14 }, { type: 'lich', max: 1, r: 6, delay: 1800, rare: 1 }]) {
+  // by day a few easy dead; at night more rise, with a skeletal knight, and now and then the lich (both sink at dawn)
+  for (const s of [{ type: 'skeleton', max: 3, night: 6, r: 22 }, { type: 'zombie', max: 2, night: 3, r: 20 }, { type: 'ghoul', max: 1, night: 2, r: 20 }, { type: 'skeletal_knight', max: 0, night: 1, r: 16 }, { type: 'lich', max: 0, night: 1, r: 8, delay: 1800, rare: 1 }]) {
     if (!MON[s.type] && !(typeof B2 !== 'undefined' && B2[s.type])) continue;
-    const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1 }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
+    const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1, nightMax: s.night }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
   // the King's Mine: the portal at the adit, spoil, ore cart and rails, lanterns inside, the forge yard's chimney and tub
   { const A = M.anchors, mx = A.mine_mouth[0], my = A.mine_mouth[1];
     lm('portal', mx, my - 1.6, { d: Math.floor(mx) + Math.floor(my) }); lm('spoil', mx + 7, my + .4, { col: .8 }); lm('ore_cart', mx + 4.2, my + 2.2, { col: .45 }); lm('timber', mx - 5.6, my + 1.2, { col: .4 });
@@ -411,6 +417,8 @@ function abFurnish(b, lm) {
     for (const ty of [7, 9.5, 12]) { F('bench', 4, ty); F('bench', w - 4, ty); } F('table', 5.5, 3, { extra: { long: 1 } }); F('table', w - 5.5, 3, { extra: { long: 1 } }); F('hearth', 2, .45, { extra: { big: 1 } }); F('hearth', w - 2, .45, { extra: { big: 1 } }); return; }
   if (b.kind === 'barracks') { for (let k = 0; k < 6; k++) F('bed', 1.6 + k * 2.2, .9); F('rack', w - 1.4, .9); F('rack', w - 3.2, .9); F('chest', w - 1.2, d - 1.2); F('table', mid + 3, d - 3, { extra: { long: 1 } }); F('bench', mid + 3, d - 2.3); return; }
   if (b.kind === 'temple') { F('stage', mid, 1.2, { extra: { len: 6 } }); for (const ty of [6, 8.5, 11, 13.5]) for (const tx of [4, 7.5, w - 7.5, w - 4]) F('bench', tx, ty); F('lamps', 2, .9); F('lamps', w - 2, .9); return; }
+  if (b.kind === 'tomb') { for (const tx of [3, 7, w - 3]) { F('chest', tx, 2.2); F('chest', tx, 5.2); } F('stage', mid, .9, { extra: { len: 4 } }); F('lamps', 1.4, .9); F('lamps', w - 1.4, .9); return; }   // stone coffins in two rows, the altar of the royal dead
+  if (b.kind === 'chapel') { F('stage', mid, d - 1.2, { extra: { len: 4 } }); for (const ty of [1.8, 3.6]) for (const tx of [2.5, 4.5, w - 4.5, w - 2.5]) F('bench', tx, ty); F('lamps', 1.4, d - 1); return; }
   if (b.kind === 'hold') { F('hearth', mid, .45, { extra: { big: 1 } }); F('table', mid, 3.5, { extra: { long: 1 } }); F('bench', mid, 4.3); F('rack', 1.4, .9); F('shelf', w - 1.6, .55); return; }
   if (b.kind === 'mage') { F('shelf', 1.2, .55); F('shelf', 2.4, .55); F('desk', 3.4, 2.2); F('counter', 1.0, 3.2, { extra: { len: 4 } }); F('lamps', w - 1.4, .9); return; }
   const k = map[b.id] || like[b.kind]; if (k) annMynocFurnish({ x, y, w, d, id: k, kind: b.kind === 'home' ? 'home' : 'shop' }, lm);
@@ -422,23 +430,23 @@ const AB_ICON = { inn: 'inn', tavern: 'inn', music: 'music', bowyer: 'tinker', c
 /* ---------------- the people: keepers at their counters, the court, the guard (v1: posts; routines are the next phase) ---------------- */
 const AB_PEOPLE = [
   // [role, name, building id | null, fx, fy (inside the building from its corner) | global x, y]
-  ['banker', 'Aldous Penwright, West Bank banker', 'westbank', 6.5, 2.6], ['banker', 'Tamsin Reed, West Bank clerk', 'westbank', 10.5, 2.6],
-  ['banker', 'Corvin Marsh, East Bank banker', 'eastbank', 4.5, 2.6], ['banker', 'Ysabel Fenn, East Bank clerk', 'eastbank', 8.5, 2.6],
-  ['smith', 'Garrick Stoneharrow, royal smith', 'forge', 4.6, 3.4], ['armourer', 'Hester Vane, armourer', 'armoury', 3.0, 1.6],
-  ['carpenter', 'Odo Hartwood, joiner', 'joinery', 4.5, 1.6], ['tanner', 'Brisk Morrow, tanner', 'tannery', 4.5, 2.2],
-  ['tailor', 'Lisbet Thorne, clothier', 'clothier', 3.0, 1.6], ['fletcher', 'Ansel Yarrow, bowyer', 'bowyer', 3.0, 1.6],
+  ['banker', 'Aldous Penwright, West Bank banker', 'westbank', 6.5, 2.6], ['banker', 'Wynne Reed, West Bank clerk', 'westbank', 10.5, 2.6],
+  ['banker', 'Ambrose Marsh, East Bank banker', 'eastbank', 4.5, 2.6], ['banker', 'Ysabel Fenn, East Bank clerk', 'eastbank', 8.5, 2.6],
+  ['smith', 'Bertram Stoneharrow, royal smith', 'forge', 4.6, 3.4], ['armourer', 'Hester Vane, armourer', 'armoury', 3.0, 1.6],
+  ['carpenter', 'Edwin Hartwood, joiner', 'joinery', 4.5, 1.6], ['tanner', 'Brisk Morrow, tanner', 'tannery', 4.5, 2.2],
+  ['tailor', 'Lisbet Thorne, clothier', 'clothier', 3.0, 1.6], ['fletcher', 'Ewart Yarrow, bowyer', 'bowyer', 3.0, 1.6],
   ['jeweller', 'Mireille Dask, jeweller', 'jeweller', 3.0, 1.6], ['provisioner', 'Hal Brightwater, provisioner', 'provisions', 3.5, 1.6],
   ['outfitter', 'Wendel Crane, outfitter', 'exchangehall', 4.5, 1.6], ['innkeeper', 'Maud Ashgrove, innkeeper', 'kingsrest', 2.2, 1.6],
-  ['innkeeper', 'Pim Laurel, innkeeper', 'lute', 2.2, 1.6], ['innkeeper', 'Rook Danner, tavern keeper', 'drawbridge', 2.2, 1.6], ['innkeeper', 'Salt Hanna, tavern keeper', 'gull', 2.2, 1.6],
+  ['innkeeper', 'Hugh Laurel, innkeeper', 'lute', 2.2, 1.6], ['innkeeper', 'Godric Danner, tavern keeper', 'drawbridge', 2.2, 1.6], ['innkeeper', 'Salt Hanna, tavern keeper', 'gull', 2.2, 1.6],
   ['innkeeper', 'Edda Lumen, innkeeper', 'lantern', 2.2, 1.6], ['healer', 'Brother Cael, healer', 'healer_w', 4.5, 2.6], ['healer', 'Sister Ilse, healer', 'mercy', 5.5, 2.6],
   ['mage', 'Magister Vell Arrant', 'spire', 3.5, 3.0], ['reagents', 'Nim Halloway, reagent seller', 'mortar', 3.0, 1.6], ['tailor', 'Corisande Gale, tailor', 'needle', 3.0, 1.6],
-  ['provisioner', 'Jory Saltrope, chandler', 'chandlery', 3.0, 1.6], ['fishmonger', 'Old Brine Tess, fishmonger', 'fish_w', 3.0, 1.6], ['fishmonger', 'Dunstan Reel, fishmonger', 'fishhall', 3.0, 1.6],
+  ['provisioner', 'Silas Saltrope, chandler', 'chandlery', 3.0, 1.6], ['fishmonger', 'Old Brine Tess, fishmonger', 'fish_w', 3.0, 1.6], ['fishmonger', 'Dunstan Reel, fishmonger', 'fishhall', 3.0, 1.6],
   ['provisioner', 'Ottilie March, trader', 'tradehouse', 4.0, 1.6], ['musician', 'Maestra Lirien Vale, conservatory', 'conservatory', 8.0, 2.4], ['scholar', 'Archivist Benedek Rhee', 'council', 6.0, 2.2],
-  ['scholar', 'Quill Ambry, scribe', 'scribe', 3.0, 1.6], ['priest', 'Mother Anselm, Hall of Lanterns', 'temple', 11.0, 2.6], ['stable', 'Rolf Tanager, stablemaster', 'mews', 4.5, 2.6],
+  ['scholar', 'Linus Ambry, scribe', 'scribe', 3.0, 1.6], ['priest', 'Mother Hildreth, Hall of Lanterns', 'temple', 11.0, 2.6], ['stable', 'Rolf Tanager, stablemaster', 'mews', 4.5, 2.6],
   ['shipwright', 'Bram Keelson, shipwright', 'shipwright', 6.0, 3.0], ['customs', 'Customs-reeve Helga Marr', 'customs', 7.0, 3.0], ['harbour', 'Harbourmaster Teague Dunmore', 'harbour', 5.0, 2.6],
-  ['royalboat', 'Captain Orla Wavecrest, royal packet', null, 393.5, 1123.2], ['clerk', 'Pell Ashby, Crown Office clerk', 'office', 10.0, 2.6], ['trainer', 'Sergeant-at-arms Roderic Hale', 'barracks', 18.0, 5.0],
+  ['royalboat', 'Captain Orla Wavecrest, royal packet', null, 393.5, 1123.2], ['clerk', 'Osric Ashby, Crown Office clerk', 'office', 10.0, 2.6], ['trainer', 'Sergeant-at-arms Roderic Hale', 'barracks', 18.0, 5.0],
   ['smith', 'Tobias Ironhand, mine-forge smith', null, 567.5, 856.8], ['miner', 'Greta Delve, mine foreman', null, 595.5, 849.6],
-  ['armourer', 'Edric Mailwright, armourer', 'arms', 3.5, 2.6], ['weaponsmith', 'Sabine Edge, weaponsmith', 'arms', 10.5, 2.6],
+  ['armourer', 'Edric Mailwright, armourer', 'arms', 3.5, 2.6], ['weaponsmith', 'Rosalind Edge, weaponsmith', 'arms', 10.5, 2.6],
   ['herald', 'Herald Wyn Colbert', null, 441.5, 1036.6], ['chamberlain', 'Chamberlain Aldric Vane', null, 310.2, 951.2], ['king', 'Lord Scottish', null, 313.5, 948.9] ];
 const AB_GUARD_POSTS = ['post_draw_n', 'post_draw_s', 'post_gate_n', 'post_gate_s', 'post_hall_w', 'post_hall_e', 'post_square', 'post_exchange_br', 'post_crown_br', 'post_north_br', 'post_dock', 'post_west_n', 'post_west_s', 'post_east_n', 'post_east_s', 'post_hold', 'post_grave'];
 function abPeople() {
@@ -517,6 +525,60 @@ function abEcoGenerate() {
 
 /* ---------------- castle walls (tile T.CW) and the capital's landmark art (procedural, classic grey stone; Ludo art replaces by id) ---------------- */
 const ABC = { stone: '#a7a59f', stoneL: '#c2c0b9', stoneD: '#7b7a75', stoneDD: '#5f5e5a', mortar: 'rgba(40,38,36,.35)', burg: '#6a1f2b', burgL: '#8e2c3a', gold: '#c9a646', wood: '#5a3e26', woodL: '#7a5634', iron: '#3c3f44', water: '#2e4f73' };
+/* ---- the cemetery (zone 'abgrave', unguarded). Fence = T.FN, headstones = T.GV, turned earth and aisles = T.DI, so the shared
+   collision and the server see it as they see any fence or grave. Art: the cemetery kit (assets/art/envkit/cemetery-v1, the same
+   kit the other towns' cemeteries use); without it the generic fence and the procedural headstone draw. ---- */
+const AB_CEM = { gate: [839, 840], aisleY: [839, 840], aisleX: [323, 324], crypt: [346.5, 818.5], tree: [337, 831] };
+function abCemFree(x, y) {   // ground the graves may take: clear of aisles, buildings, the crypt and the tree
+  const C = AB_CEM, M = AB_PLAN, g = M.grave;
+  if (x <= g[0] + 5 || x >= g[2] - 5 || y <= g[1] + 5 || y >= g[3] - 5) return false;
+  if (y >= C.aisleY[0] - 1 && y <= C.aisleY[1] + 1) return false;
+  if (x >= C.aisleX[0] - 1 && x <= C.aisleX[1] + 1) return false;
+  for (const b of M.buildings) if (b.district === 'grave' && x >= b.x - 2 && x <= b.x + b.w + 1 && y >= b.y - 2 && y <= b.y + b.d + 1) return false;
+  if (Math.abs(x + .5 - C.crypt[0]) <= 3 && Math.abs(y + .5 - C.crypt[1]) <= 3) return false;
+  if (Math.abs(x - C.tree[0]) <= 1 && Math.abs(y - C.tree[1]) <= 2) return false;
+  return true;
+}
+function abCemetery(S, Gt) {
+  const [X0, Y0, X1, Y1] = AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4, C = AB_CEM;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const e = x === x0 || x === x1 || y === y0 || y === y1;
+    if (e) S(x, y, x === x1 && y >= C.gate[0] && y <= C.gate[1] ? T.DI : T.FN); else S(x, y, T.G);
+  }
+  for (let x = x0 + 1; x < x1; x++) for (const y of C.aisleY) S(x, y, T.DI);
+  for (let y = y0 + 1; y < y1; y++) for (const x of C.aisleX) S(x, y, T.DI);
+  for (const b of AB_PLAN.buildings) if (b.district === 'grave') {   // a walk from each door to the cross aisle
+    const dx = b.x + (b.w >> 1); if (b.door === 'S') for (let y = b.y + b.d; y < C.aisleY[0]; y++) S(dx, y, T.DI); else for (let y = b.y - 1; y > C.aisleY[1]; y--) S(dx, y, T.DI); }
+  // graves in rows: the headstone at the head, two tiles of turned earth below with a mound, an open pit or scattered bones; a walk every fourth row
+  let graves = 0, pits = 0;
+  for (let gy = y0 + 2; gy + 2 < y1; gy += 4) for (let gx = x0 + 2; gx < x1 - 1; gx += 2) {
+    if (![0, 1, 2].every(k => abCemFree(gx, gy + k))) continue;
+    const h = hash(gx * 3 + 1, gy * 5 + 2); if (h % 11 === 0) continue;   // gaps in the rows
+    S(gx, gy, T.GV); S(gx, gy + 1, T.DI); S(gx, gy + 2, T.DI); graves++;
+    const open = h % 9 === 0; if (open) pits++;
+    const p = place(open ? 'grave_open_z' : h % 5 === 0 ? 'grave_bones_z' : 'grave_mound_z', gx + .5, gy + 2, { d: gx + gy + 1.2 }); if (typeof ENV_SPR === 'undefined' || !ENV_SPR[p.id]) p.draw = () => {};
+  }
+  AB.cem = { graves, pits };
+}
+function abCemeteryDress(lm) {   // after the ground and buildings: the crypt, the dead oak, the gate arch, bones on the grass
+  const C = AB_CEM, kit = typeof ENV_SPR !== 'undefined' && ENV_SPR.crypt_stone, [X0, Y0, X1, Y1] = AB_PLAN.grave;
+  if (kit) { kitProp('crypt_stone', C.crypt[0], C.crypt[1]); kitProp('tree_dead_oak', C.tree[0] + .5, C.tree[1] + .5); place('gate_iron_z', X1 - 4 + .5, C.gate[0], { d: X1 - 4 + C.gate[0] + 1.6 }); }
+  else { lm('ab_crypt', C.crypt[0], C.crypt[1], { col: 1.6 }); lm('bigtree', C.tree[0] + .5, C.tree[1] + .5, { col: .35 }); }
+  if (!kit) return;
+  for (let y = Y0 + 5; y < Y1 - 4; y++) for (let x = X0 + 5; x < X1 - 4; x++) { const h = hash(x * 7 + 3, y * 11 + 5); if (tAt(x, y) !== T.G || h % 23 || !abCemFree(x, y)) continue;
+    place(['bones_1', 'bones_2', 'bones_skulls', 'bones_1', 'bones_skeleton'][(h >> 5) % 5], x + .5, y + .5); }
+}
+/* the cemetery's fence and headstones draw with the kit (called from envTall) */
+function abTall(g, t, x, y) {
+  if (t !== T.FN && t !== T.GV) return false;
+  if (!abIn(AB_PLAN.grave, x, y) || typeof ENV_SPR === 'undefined' || !ENV_SPR.fence_iron_x) return false;
+  if (t === T.GV) { envDraw(g, 'grave_stone_' + (1 + hash(x, y) % 8), x + .5, y + .5); return true; }
+  const l = tAt(x - 1, y) === T.FN, r = tAt(x + 1, y) === T.FN, u = tAt(x, y - 1) === T.FN, d = tAt(x, y + 1) === T.FN, cx = x + .5, cy = y + .5;
+  if (r) envDraw(g, 'fence_iron_x', cx, cy);
+  if (d) envDraw(g, 'fence_iron_z', cx, cy);
+  if ((l || r) && (u || d) || (l + r + u + d) < 2 || hash(x, y) % 4 === 0) envDraw(g, 'fence_iron_post', cx, cy);
+  return true;
+}
 function abWallTile(g, x, y) {
   { const w = (a, b) => tAt(a, b) === T.CW, m = (w(x, y - 1) ? 0 : 1) | (w(x + 1, y) ? 0 : 2) | (w(x, y + 1) ? 0 : 4) | (w(x - 1, y) ? 0 : 8);
     if (abSpr(g, 'cw_m' + m + '_v' + (hash(x, y) % 3 === 0 ? 1 : 0), x, y)) return; }   // the weathered stone set; the drawing below is the fallback

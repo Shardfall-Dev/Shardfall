@@ -1,7 +1,7 @@
 {
  "format": 1,
  "build": "0.77",
- "world": "1d660db2",
+ "world": "2125fde8",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -49,10 +49,10 @@
    "town": "abeerdoom"
   },
   {
-   "key": "banker|Corvin Marsh, East Bank banker",
+   "key": "banker|Ambrose Marsh, East Bank banker",
    "role": "banker",
    "kind": "bank",
-   "name": "Corvin Marsh, East Bank banker",
+   "name": "Ambrose Marsh, East Bank banker",
    "x": 560.5,
    "y": 1036.6,
    "town": "abeerdoom"
@@ -103,10 +103,10 @@
    "town": "moonglen"
   },
   {
-   "key": "banker|Tamsin Reed, West Bank clerk",
+   "key": "banker|Wynne Reed, West Bank clerk",
    "role": "banker",
    "kind": "bank",
-   "name": "Tamsin Reed, West Bank clerk",
+   "name": "Wynne Reed, West Bank clerk",
    "x": 402.5,
    "y": 1023.6,
    "town": "abeerdoom"
@@ -139,10 +139,10 @@
    "town": null
   },
   {
-   "key": "carpenter|Odo Hartwood, joiner",
+   "key": "carpenter|Edwin Hartwood, joiner",
    "role": "carpenter",
    "kind": "shop",
-   "name": "Odo Hartwood, joiner",
+   "name": "Edwin Hartwood, joiner",
    "x": 424.5,
    "y": 929.6,
    "town": "abeerdoom"
@@ -175,15 +175,6 @@
    "town": "vespar"
   },
   {
-   "key": "fletcher|Ansel Yarrow, bowyer",
-   "role": "fletcher",
-   "kind": "shop",
-   "name": "Ansel Yarrow, bowyer",
-   "x": 423,
-   "y": 899.6,
-   "town": "abeerdoom"
-  },
-  {
    "key": "fletcher|Ash, fletcher",
    "role": "fletcher",
    "kind": "shop",
@@ -191,6 +182,15 @@
    "x": 846.5,
    "y": 877.6,
    "town": "skara"
+  },
+  {
+   "key": "fletcher|Ewart Yarrow, bowyer",
+   "role": "fletcher",
+   "kind": "shop",
+   "name": "Ewart Yarrow, bowyer",
+   "x": 423,
+   "y": 899.6,
+   "town": "abeerdoom"
   },
   {
    "key": "healer|Brother Cael, healer",
@@ -283,6 +283,24 @@
    "town": "abeerdoom"
   },
   {
+   "key": "innkeeper|Godric Danner, tavern keeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Godric Danner, tavern keeper",
+   "x": 448.2,
+   "y": 975.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "innkeeper|Hugh Laurel, innkeeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Hugh Laurel, innkeeper",
+   "x": 422.2,
+   "y": 875.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "innkeeper|Maeve, innkeeper",
    "role": "innkeeper",
    "kind": "shop",
@@ -308,24 +326,6 @@
    "x": 2360.5,
    "y": 909.4,
    "town": "moonglen"
-  },
-  {
-   "key": "innkeeper|Pim Laurel, innkeeper",
-   "role": "innkeeper",
-   "kind": "shop",
-   "name": "Pim Laurel, innkeeper",
-   "x": 422.2,
-   "y": 875.6,
-   "town": "abeerdoom"
-  },
-  {
-   "key": "innkeeper|Rook Danner, tavern keeper",
-   "role": "innkeeper",
-   "kind": "shop",
-   "name": "Rook Danner, tavern keeper",
-   "x": 448.2,
-   "y": 975.6,
-   "town": "abeerdoom"
   },
   {
    "key": "innkeeper|Salt Hanna, tavern keeper",
@@ -454,21 +454,21 @@
    "town": "abeerdoom"
   },
   {
-   "key": "provisioner|Jory Saltrope, chandler",
-   "role": "provisioner",
-   "kind": "shop",
-   "name": "Jory Saltrope, chandler",
-   "x": 443,
-   "y": 1099.6,
-   "town": "abeerdoom"
-  },
-  {
    "key": "provisioner|Ottilie March, trader",
    "role": "provisioner",
    "kind": "shop",
    "name": "Ottilie March, trader",
    "x": 510,
    "y": 1035.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "provisioner|Silas Saltrope, chandler",
+   "role": "provisioner",
+   "kind": "shop",
+   "name": "Silas Saltrope, chandler",
+   "x": 443,
+   "y": 1099.6,
    "town": "abeerdoom"
   },
   {
@@ -526,12 +526,21 @@
    "town": "moonglen"
   },
   {
-   "key": "scholar|Quill Ambry, scribe",
+   "key": "scholar|Linus Ambry, scribe",
    "role": "scholar",
    "kind": "trainer",
-   "name": "Quill Ambry, scribe",
+   "name": "Linus Ambry, scribe",
    "x": 575,
    "y": 1037.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "smith|Bertram Stoneharrow, royal smith",
+   "role": "smith",
+   "kind": "shop",
+   "name": "Bertram Stoneharrow, royal smith",
+   "x": 424.6,
+   "y": 947.4,
    "town": "abeerdoom"
   },
   {
@@ -542,15 +551,6 @@
    "x": 1408.34,
    "y": 389.81,
    "town": "mynoc"
-  },
-  {
-   "key": "smith|Garrick Stoneharrow, royal smith",
-   "role": "smith",
-   "kind": "shop",
-   "name": "Garrick Stoneharrow, royal smith",
-   "x": 424.6,
-   "y": 947.4,
-   "town": "abeerdoom"
   },
   {
    "key": "smith|Harl, smith",
@@ -688,10 +688,10 @@
    "town": "mynoc"
   },
   {
-   "key": "weaponsmith|Sabine Edge, weaponsmith",
+   "key": "weaponsmith|Rosalind Edge, weaponsmith",
    "role": "weaponsmith",
    "kind": "shop",
-   "name": "Sabine Edge, weaponsmith",
+   "name": "Rosalind Edge, weaponsmith",
    "x": 612.5,
    "y": 852.6,
    "town": "abeerdoom"

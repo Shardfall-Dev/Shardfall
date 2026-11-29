@@ -34,7 +34,7 @@ with sync_playwright() as p:
   # 1. the plan was built: every building where the plan puts it, inside the capital, a clear tile apart
   r = run(pg, """const M = S.AB_PLAN, B = S.AB.b, bad = []; let n = 0;
     for (const b of M.buildings) { const kb = B[b.id]; if (!kb) { bad.push('missing ' + b.id); continue; } n++; if (kb.w !== b.w || kb.h !== b.d || kb.x !== b.x || kb.y !== b.y) bad.push(b.id + ' size');
-      const z = S.zoneAt(Math.floor(kb.cx), Math.floor(kb.cy)); if (z !== 'abeerdoom') bad.push(b.id + ' zone ' + z); }
+      const z = S.zoneAt(Math.floor(kb.cx), Math.floor(kb.cy)); if (z !== (b.district === 'grave' ? 'abgrave' : 'abeerdoom')) bad.push(b.id + ' zone ' + z); }
     const LB = Object.values(B); for (let i = 0; i < LB.length; i++) for (let j = i + 1; j < LB.length; j++) { const a = LB[i], c = LB[j]; if (a.x < c.x + c.w + 1 && c.x < a.x + a.w + 1 && a.y < c.y + c.h + 1 && c.y < a.y + a.h + 1) bad.push(a.id + ' touches ' + c.id); }
     out.plan = M.buildings.map(b => b.id); out.n = n; out.homes = S.AB.homes.length; out.bad = bad; out.town = S.ANN.towns.find(t => t.id === 'abeerdoom'); out.shrine = S.SHRINES.find(s => s.id === 'abeerdoom');
     out.labels = ['West Bank', 'East Bank', 'Royal Castle', 'Royal Docks'].filter(l => S.ANN.labels.some(x => x.n === l));""")
@@ -79,7 +79,7 @@ with sync_playwright() as p:
     out.inBank = P.bank.items.filter(i => i.mark === 'abeerdoom-test').length; out.inPack = P.pack.items.filter(i => i.mark === 'abeerdoom-test').length;""")
   check(r['panel1'] == 'bank' and r['inBank'] == 1 and r['inPack'] == 0, 'the West Bank banker opens the bank and takes the marked ring', r)
   pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(1200)
-  r = run(pg, """const eb = npcNamed('Corvin'); tp(eb.x, eb.y + 1.4); talkTo('Corvin'); out.panel = S.PANEL_K; const it = P.bank.items.find(i => i.mark === 'abeerdoom-test'); if (it) S.ACT.wd({ u: it.uid }); S.closePanel();
+  r = run(pg, """const eb = npcNamed('Ambrose'); tp(eb.x, eb.y + 1.4); talkTo('Ambrose'); out.panel = S.PANEL_K; const it = P.bank.items.find(i => i.mark === 'abeerdoom-test'); if (it) S.ACT.wd({ u: it.uid }); S.closePanel();
     out.inBank = P.bank.items.filter(i => i.mark === 'abeerdoom-test').length; out.inPack = P.pack.items.filter(i => i.mark === 'abeerdoom-test').length; out.where = S.zoneAt(Math.floor(P.x), Math.floor(P.y));""")
   check(r['panel'] == 'bank' and r['inBank'] == 0 and r['inPack'] == 1, 'after a reload, East Bank pays out the same ring: exactly one copy, now in the pack', r)
   # 7. the court: Lord Scottish on his throne in the Great Hall, an audience by day, closed at night; the chamberlain and herald know the hours
@@ -106,10 +106,18 @@ with sync_playwright() as p:
       if (nm === 'face') { outer: for (let y = 846; y > 790; y--) for (let x = 560; x < 630; x++) if (S.abMineAt(x, y) === 1 && S.canStand(P, x + .5, y + 1.5) && S.abMineAt(x, y + 1) === 0) { X = x; Y = y; break outer; } }
       tp(X + .5, Y + 1.5); const n = S.nodeAt(X, Y), o0 = ore(); let k = 0; while (ore() === o0 && k++ < 40) { S.startGather(n); step(5); }
       out.dig[nm] = { at: [X, Y], name: n && n.name, got: ore() - o0, tries: k }; }
-    out.foreman = !!npcNamed('Greta Delve'); out.smith = !!npcNamed('Tobias Ironhand'); out.arms = ['Edric Mailwright', 'Sabine Edge'].filter(n => !npcNamed(n));""")
+    out.foreman = !!npcNamed('Greta Delve'); out.smith = !!npcNamed('Tobias Ironhand'); out.arms = ['Edric Mailwright', 'Rosalind Edge'].filter(n => !npcNamed(n));""")
   check(r['cliff'] > 200 and r['floor'] > 300, f"the King's Mine: {r['cliff']} mountain tiles and {r['floor']} floor tiles can be mined", r)
   check(all(v['got'] > 0 for v in r['dig'].values()), 'a pickaxe brings ore out of the mine floor and out of the mountain face', r['dig'])
   check(r['foreman'] and r['smith'] and not r['arms'], 'the mine foreman, the mine-forge smith, the armourer and the weaponsmith are at their posts', r)
+  # 8c. the cemetery: an iron fence closed but for the gate, the mausoleum and the chapel, rows of graves with open pits (cemetery kit)
+  r = run(pg, """const [X0, Y0, X1, Y1] = S.AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4; let fence = 0, gaps = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) { if (S.tAt(x, y) === S.T.FN) fence++; else gaps.push([x, y]); }
+    let gv = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (S.tAt(x, y) === S.T.GV) gv++;
+    out.fence = fence; out.gaps = gaps; out.gv = gv; out.cem = S.AB.cem;
+    out.bld = ['mausoleum', 'chapel'].filter(k => !S.AB.b[k]);""")
+  check(not r['bld'] and r['cem']['graves'] >= 80 and r['gv'] == r['cem']['graves'] and r['cem']['pits'] >= 3 and len(r['gaps']) == 2 and r['fence'] > 200,
+        f"the cemetery: an iron fence ({r['fence']} tiles, one gate), the Royal Mausoleum and the Chapel of Rest, {r['cem']['graves']} graves, {r['cem']['pits']} open pits", r)
   # 9. an old save (a character standing in Vespar and one on the Quay) keeps its exact place
   for town, spot in [('vespar', None), ('quay', None)]:
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("t => __CC.quick({ name: 'Old', template: 'swordsman', town: t })", town); pg.wait_for_timeout(900)

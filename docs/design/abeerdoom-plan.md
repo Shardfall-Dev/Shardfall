@@ -92,18 +92,18 @@ Quarter (north), East Abeerdoom (East Bank, temple, mage, healers), the Royal Do
 | 6 | Greymantle Hold | Lute Quarter | 452, 812, 18×8 | S | stone | walled estate | — |
 | 7 | The Lute & Laurel | Lute Quarter | 420, 874, 12×6 | N | timber | inn: rest, food, rumours | — |
 | 8 | Abeerdoom Conservatory | Lute Quarter | 394, 896, 16×10 | S | stone | music conservatory | — |
-| 9 | Yew & Fletch | Lute Quarter | 420, 898, 10×8 | S | timber | shop | Ansel Yarrow, bowyer |
+| 9 | Yew & Fletch | Lute Quarter | 420, 898, 10×8 | S | timber | shop | Ewart Yarrow, bowyer |
 | 10 | Weft & Warp | Lute Quarter | 434, 898, 10×8 | S | timber | shop | Lisbet Thorne, clothier |
 | 11 | Hall of the Free Guilds | Lute Quarter | 448, 896, 16×10 | S | stone | guildhall | — |
 | 12 | House of the White Hand | Lute Quarter | 420, 916, 10×6 | N | stone | healer: resurrection and healing | Brother Cael, healer |
-| 13 | Oakheart Joinery | Guild Street | 420, 928, 10×8 | S | timber | workshop / storehouse | Odo Hartwood, joiner |
+| 13 | Oakheart Joinery | Guild Street | 420, 928, 10×8 | S | timber | workshop / storehouse | Edwin Hartwood, joiner |
 | 14 | Hidewater Tannery | Guild Street | 434, 928, 10×8 | S, open front | timber | workshop / storehouse | Brisk Morrow, tanner |
-| 15 | The Crown Office | Guild Street | 390, 948, 20×10 | S | stone | civic hall | Pell Ashby, Crown Office clerk |
+| 15 | The Crown Office | Guild Street | 390, 948, 20×10 | S | stone | civic hall | Osric Ashby, Crown Office clerk |
 | 16 | Kingsforge | Guild Street | 420, 944, 12×6 | N, open front | stone | forge and anvil (crafting station) | — |
 | 17 | Steelward Armoury | Guild Street | 436, 944, 8×6 | N | stone | shop | — |
 | 18 | The Drawbridge | Guild Street | 446, 974, 16×10 | S | timber | inn: rest, food, rumours | — |
 | 19 | Royal Mint | Guild Street | 446, 996, 14×8 | N | stone | civic hall | — |
-| 20 | West Bank | Exchange Square | 392, 1021, 16×10 | S | stone | shared bank (one ledger for the realm) | Aldous Penwright, West Bank banker; Tamsin Reed, West Bank clerk |
+| 20 | West Bank | Exchange Square | 392, 1021, 16×10 | S | stone | shared bank (one ledger for the realm) | Aldous Penwright, West Bank banker; Wynne Reed, West Bank clerk |
 | 21 | The Silver Stag | Exchange Square | 422, 1023, 8×8 | S | stone | shop | Mireille Dask, jeweller |
 | 22 | Brightwater Provisions | Exchange Square | 434, 1023, 10×8 | S | timber | shop | Hal Brightwater, provisioner |
 | 23 | The King’s Rest | Exchange Square | 390, 1066, 14×8 | N | timber | inn: rest, food, rumours | — |
@@ -113,23 +113,26 @@ Quarter (north), East Abeerdoom (East Bank, temple, mage, healers), the Royal Do
 | 27 | Customs Warehouse | Royal Docks | 366, 1096, 14×10 | S | stone | workshop / storehouse | — |
 | 28 | Customs House | Royal Docks | 388, 1094, 14×12 | S | stone | civic hall | Customs-reeve Helga Marr |
 | 29 | The Gull & Anchor | Royal Docks | 422, 1096, 14×10 | S | timber | inn: rest, food, rumours | — |
-| 30 | Saltrope Chandlery | Royal Docks | 440, 1098, 10×8 | S | timber | shop | Jory Saltrope, chandler |
+| 30 | Saltrope Chandlery | Royal Docks | 440, 1098, 10×8 | S | timber | shop | Silas Saltrope, chandler |
 | 31 | The Silver Net | Royal Docks | 454, 1100, 10×6 | S | timber | shop | Old Brine Tess, fishmonger |
 | 32 | The King’s Mews | West Gate | 284, 1094, 14×6 | S, open front | timber | stable | Rolf Tanager, stablemaster |
 | 33 | The Lantern Gate | East Abeerdoom | 556, 872, 14×8 | N | timber | inn: rest, food, rumours | — |
 | 34 | The Gilded Needle | East Abeerdoom | 506, 978, 10×8 | S | timber | shop | Corisande Gale, tailor |
-| 35 | Hall of Lanterns | East Abeerdoom | 556, 966, 22×20 | S | stone | temple | Mother Anselm, Hall of Lanterns |
+| 35 | Hall of Lanterns | East Abeerdoom | 556, 966, 22×20 | S | stone | temple | Mother Hildreth, Hall of Lanterns |
 | 36 | The Azure Spire | East Abeerdoom | 506, 994, 10×8 | N | stone | mage: spells, scrolls | Magister Vell Arrant |
 | 37 | Mortar & Moon | East Abeerdoom | 520, 994, 8×6 | N | timber | shop | Nim Halloway, reagent seller |
 | 38 | Mercy House | East Abeerdoom | 532, 994, 12×8 | N | stone | healer: resurrection and healing | Sister Ilse, healer |
 | 39 | Eastward Watch House | East Abeerdoom | 556, 994, 14×8 | N | stone | civic hall | — |
 | 40 | Rivergate Trading House | East Abeerdoom | 506, 1034, 14×10 | S | stone | shop | Ottilie March, trader |
-| 41 | East Bank | East Abeerdoom | 556, 1034, 12×10 | S | stone | shared bank (one ledger for the realm) | Corvin Marsh, East Bank banker; Ysabel Fenn, East Bank clerk |
-| 42 | Inkwell & Quill | East Abeerdoom | 572, 1036, 10×8 | S | stone | shop | Quill Ambry, scribe |
+| 41 | East Bank | East Abeerdoom | 556, 1034, 12×10 | S | stone | shared bank (one ledger for the realm) | Ambrose Marsh, East Bank banker; Ysabel Fenn, East Bank clerk |
+| 42 | Inkwell & Quill | East Abeerdoom | 572, 1036, 10×8 | S | stone | shop | Linus Ambry, scribe |
 | 43 | Netmenders’ Fish Hall | East Abeerdoom | 504, 1098, 12×8 | S | timber | shop | Dunstan Reel, fishmonger |
 | 44 | East Quay Warehouse | East Abeerdoom | 520, 1096, 16×10 | S | stone | workshop / storehouse | — |
 | 45 | Spice Warehouse | East Abeerdoom | 552, 1096, 16×10 | S | stone | workshop / storehouse | — |
 | 46 | Harbourmaster’s House | East Abeerdoom | 572, 1098, 10×8 | S | stone | civic hall | Harbourmaster Teague Dunmore |
+| 47 | Hammer & Mail | The King’s Mine | 602, 850, 14×8 | S | stone | armour and weapon shop | Edric Mailwright, armourer; Rosalind Edge, weaponsmith |
+| 48 | The Royal Mausoleum | Cemetery | 300, 815, 14×10 | S | stone | tomb (stone coffins, altar) | — |
+| 49 | Chapel of Rest | Cemetery | 300, 847, 12×8 | N | stone | chapel | — |
 
 Outside: Captain Orla Wavecrest, royal packet; Herald Wyn Colbert. Guards: 17 (6 royal guards, the rest the Abeerdoom watch).
 
@@ -147,14 +150,36 @@ Outside: Captain Orla Wavecrest, royal packet; Herald Wyn Colbert. Guards: 17 (6
 
 ## The cemetery
 
-Every city keeps a cemetery (owner's rule, 2026-11-29). Abeerdoom's lies outside the north-west corner, behind a low wall
-with one gate on the cemetery path. It is its own zone (`abgrave`), unguarded and not protected. It spawns skeletons,
-zombies, a skeletal knight, ghouls (once the cemetery work adds them) and, rarely, a lich. The cemetery system for every
-town is being built in its own thread; when it lands, Abeerdoom joins it as one more row.
+Every city keeps a cemetery (owner's rule, 2026-11-29). Abeerdoom's lies outside the north-west corner (`AB_PLAN.grave`),
+its own zone (`abgrave`), unguarded and not protected. Owner's ask (09:50): "fence, buildings inside, grave pits".
+
+- A wrought-iron fence (`T.FN`, drawn with the cemetery kit `cemetery-v1`) with one two-tile gate and arch on the east side,
+  where the cemetery path comes in from the North Road; the Abeerdoom watch post stands outside the gate.
+- A cross of dirt aisles; the Royal Mausoleum (NW) and the Chapel of Rest (SW), both enterable stone buildings; the stone
+  crypt (NE) and a dead oak.
+- About 200 graves in rows: a headstone (`T.GV`, eight kit headstones) over two tiles of turned earth with a grave mound,
+  scattered bones or an open pit; a walk every fourth row; bones and skulls on the grass. `abCemetery`, `abCemeteryDress`.
+- Spawns (`graves:abeerdoom`): by day 3 skeletons, 2 zombies and a ghoul; at night up to 6, 3 and 2, plus a skeletal knight
+  and, now and then, a lich (at most one, 1800 s between risings). Night extras sink at dawn.
+- Checked by `tests/abeerdoom-smoke/run.py` (fence closed but for the gate, both buildings, graves and open pits).
+
+## The King’s Mine
+
+Owner's ask (09:45): a mine in the empty ground north-east of the city, mountain around it, an entrance, mining the mountain
+itself and everything inside, a smith with forge, anvil and trainer outside, and an armour and weapon shop.
+
+- `AB_PLAN.mine`: a mountain (`T.CL`) around a cave floor (`T.CF`) reached by a timbered adit from Mine Road.
+- UO-style mining, scoped to this mine by the `AB.mine` mask: every mountain-face tile and every floor tile is ore
+  (`abMineNode`). Tiers (`abMineTier`): the face and the front of the cave give tier 0 to 1, the back of the cave 1 to 2.
+- The forge yard: smelting forge and anvil (stations), Tobias Ironhand (smith, trains blacksmithy, arms lore, mining),
+  Greta Delve (mine foreman, trains mining). Hammer & Mail: Edric Mailwright (armourer) and Rosalind Edge (weaponsmith,
+  new `weaponsmith` shop and trainer).
 
 ## Art
 
-Phase 1 uses the game's existing kit buildings (`kitBuilding`, stone, timber, granite and whitewash) and simple procedural
+Castle walls, towers, gate towers and bridge parapets now draw weathered grey-stone sprites (`src/abeerdoom-art.js`,
+generated by `tools/abeerdoom/stone_pack.py`; `docs/art/ABEERDOOM_STONE_V1.md`), with the procedural drawing as fallback.
+Phase 1 used the game's existing kit buildings (`kitBuilding`, stone, timber, granite and whitewash) and simple procedural
 pieces for the castle: curtain-wall blocks with courses, merlons and arrow slits, towers, gatehouse, portcullis, drawbridge,
 throne, canopy and banners. No Ludo credits were spent. Phase 2 starts with a priced Ludo calibration set (grey stone wall,
 outside corner, archway, one bridge segment) shown beside a Shardfall human, a Mynoc door and a street before anything else
