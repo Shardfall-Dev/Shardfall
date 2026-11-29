@@ -139,8 +139,7 @@ const MYP_SHOPS = ['armourer', 'butcher', 'outfitter', 'tanner', 'musician', 'we
 /* what a keeper pays above the usual 40 %: the weigh house wants ore and bars, the tanner hides, the butcher meat */
 const MYP_BUYS = { weighmaster: { ore: .6, ironbar: .55 }, tanner: { hide: .55, sinew: .5 }, butcher: { meat: .55 } };
 function mypSellRate(role, id) { const r = MYP_BUYS[role]; return r && r[id] ? r[id] : .4; }
-Object.assign(SF.SK.TRAINERS, { armourer: ['blacksmithy', 'armslore'], musician: ['musicianship', 'peacemaking', 'provocation', 'enticement'], weighmaster: ['mining', 'itemidentification'],
-  butcher: ['cooking'], tanner: ['tailoring'] });   // the shift boss gives no lessons: talking to him opens the shift board
+// Mynoc's trainer roles (armourer, musician, weighmaster, butcher, tanner) live in the rules' table, SK.TRAINERS in src/skills.js, so the server teaches the same; the shift boss gives no lessons: talking to him opens the shift board
 
 /* ---------- places ---------- */
 const mypZone = (x, y) => { const z = lifeZone(x, y); return z === 'mynoc' || z === 'mine'; };
