@@ -78,3 +78,12 @@ function kitProof() {
   kitProp('shrub_heather', X + 11.4, Y + 6.2); kitProp('shrub_heather', X - 4.5, Y + 9.7); kitProp('boulder_granite', X + 10.5, Y - 3.2); kitProp('shrub_heather', X + 1.5, Y - 4.5);
   return { x: X, y: Y, forge: f };
 }
+
+/* Mynoc interiors: kit sprites (tools/envkit, int_* ids) replace the canvas stand-ins; anything without a sprite keeps its canvas art.
+   Each sprite is anchored on the prop's own footprint centre. A counter is a run of one-tile pieces from its left end. */
+function kitSwapProps(LMD) {
+  const one = { stool: 'stool', chest: 'chest', strongbox: 'strongbox', grindstone: 'grindstone', dummy: 'dummy', herbs: 'herbs', desk: 'desk', bed: 'bed', workbench: 'workbench', shelf: 'shelf' };
+  for (const k in one) if (ENV_SPR['int_' + one[k]]) LMD[k] = (g, p) => envDraw(g, 'int_' + one[k], p.x, p.y);
+  if (ENV_SPR.int_table) LMD.table = (g, p) => envDraw(g, p.long ? 'int_table_long' : 'int_table', p.x, p.y);
+  if (ENV_SPR.int_counter) LMD.counter = (g, p) => { const n = p.len || 3; for (let i = 0; i < n; i++) envDraw(g, 'int_counter', p.x + i, p.y); };
+}

@@ -598,6 +598,72 @@ def bench(seed):
     box(-0.6, -0.15, 0.4, 0.6, 0.15, 0.46, ok, bevel=0.01)
     for x in (-0.48, 0.48): box(x - .05, -0.12, 0, x + .05, 0.12, 0.4, hexcol(PAL['oak']))
 
+
+# ---------------------------------------------------------------- interior props (drawn in place of the canvas art)
+def _oak(): return hexcol(PAL['oak2'])
+def _top(): return hexcol('#8c5a30')
+def i_stool(seed):
+    cyl(0, 0, 0.3, 0.36, 0.2, _top(), seg=10)
+    for a in (0.5, 2.6, 4.7): cyl(math.cos(a) * 0.12, math.sin(a) * 0.12, 0, 0.3, 0.03, _oak(), seg=5)
+def i_chest(seed):
+    box(-0.4, -0.25, 0, 0.4, 0.25, 0.3, hexcol('#6a4c32'), bevel=0.015); box(-0.41, -0.26, 0.3, 0.41, 0.26, 0.4, hexcol('#5b412c'), bevel=0.03)
+    for x in (-0.28, 0.28): box(x - .03, -0.27, 0, x + .03, 0.27, 0.4, hexcol(PAL['iron']))
+    box(-0.04, -0.27, 0.22, 0.04, -0.24, 0.34, hexcol(PAL['ironl']))
+def i_strongbox(seed):
+    box(-0.35, -0.25, 0, 0.35, 0.25, 0.5, hexcol('#4b4e54'), mat=mat_color(rough=.4), bevel=0.02)
+    for z in (0.12, 0.38): box(-0.36, -0.26, z, 0.36, 0.26, z + .03, hexcol(PAL['iron']))
+    cyl(0.0, -0.26, 0.25, 0.26, 0.05, hexcol('#b08a3a'), axis='y')
+def i_grindstone(seed):
+    for x in (-0.38, 0.38): box(x - .05, -0.22, 0, x + .05, 0.22, 0.55, _oak()); 
+    box(-0.4, -0.04, 0.0, 0.4, 0.04, 0.06, _oak())
+    cyl(-0.18, 0, 0.5, 0.36, 0.3, hexcol('#8f8a80'), axis='x', seg=16)
+    box(-0.5, -0.02, 0.48, 0.5, 0.02, 0.52, hexcol(PAL['iron'])); box(0.4, -0.02, 0.5, 0.6, 0.02, 0.62, hexcol(PAL['oak']), ry=-35)
+def i_dummy(seed):
+    box(-0.06, -0.06, 0, 0.06, 0.06, 1.5, _oak()); box(-0.45, -0.045, 1.0, 0.45, 0.045, 1.08, _oak())
+    box(-0.2, -0.16, 0.7, 0.2, 0.16, 1.25, hexcol('#c9a95a'), bevel=0.06); blob(0, 0, 1.45, 0.17, hexcol('#c9b27a'), sub=1)
+    box(-0.3, -0.3, 0, 0.3, 0.3, 0.05, hexcol(PAL['oakd']), bevel=0.01)
+    box(-0.21, -0.17, 0.95, 0.21, 0.17, 1.0, hexcol(PAL['rope']))
+def i_herbs(seed):
+    rnd = random.Random(seed); box(-0.6, -0.3, 0, 0.6, 0.3, 0.45, hexcol('#7a5a3a'), bevel=0.02); box(-0.54, -0.24, 0.4, 0.54, 0.24, 0.5, hexcol('#3a2c20'))
+    for i in range(16):
+        x, y = rnd.uniform(-0.5, 0.5), rnd.uniform(-0.2, 0.2); blob(x, y, 0.55, rnd.uniform(0.07, 0.12), hexcol(rnd.choice(['#6f8f4a', '#9aa86a', '#5d7a3c', '#8c4a6a']), 0.06, rnd), rnd=rnd, sub=1, squash=0.9)
+def i_desk(seed):
+    box(-0.6, -0.3, 0.68, 0.6, 0.3, 0.76, _top(), bevel=0.012)
+    for x in (-0.54, 0.54):
+        for y in (-0.24, 0.24): box(x - .03, y - .03, 0, x + .03, y + .03, 0.68, _oak())
+    box(0.3, -0.25, 0.3, 0.57, 0.25, 0.68, hexcol('#5b412c'), bevel=0.01)
+    box(-0.4, -0.15, 0.76, -0.1, 0.1, 0.775, hexcol('#efe7cf'), rz=8); box(-0.05, -0.05, 0.76, 0.12, 0.12, 0.8, hexcol('#9a2e22'))
+def i_table(seed, long=False):
+    L = 1.2 if long else 0.5; ok = _oak()
+    box(-L, -0.35, 0.68, L, 0.35, 0.76, _top(), bevel=0.012)
+    for x in (-L + 0.07, L - 0.07):
+        for y in (-0.28, 0.28): box(x - .035, y - .035, 0, x + .035, y + .035, 0.68, ok)
+def i_table_long(seed): i_table(seed, True)
+def i_bed(seed):
+    ok = _oak(); box(-0.45, -0.65, 0.12, 0.45, 0.65, 0.22, ok, bevel=0.01)
+    for x in (-0.44, 0.44): box(x - .03, -0.66, 0, x + .03, -0.6, 0.45, ok); box(x - .03, 0.6, 0, x + .03, 0.66, 0.34, ok)
+    box(-0.41, -0.6, 0.22, 0.41, 0.6, 0.32, hexcol('#d8d0bc'), bevel=0.04); box(-0.34, -0.58, 0.32, 0.34, -0.25, 0.4, hexcol('#efe9dc'), bevel=0.04)
+    box(-0.42, -0.1, 0.32, 0.42, 0.6, 0.37, hexcol('#7a4a3a'), bevel=0.03)
+def i_workbench(seed):
+    ok = _oak(); box(-0.7, -0.3, 0.8, 0.7, 0.3, 0.88, _top(), bevel=0.012)
+    for x in (-0.64, 0.64):
+        for y in (-0.24, 0.24): box(x - .04, y - .04, 0, x + .04, y + .04, 0.8, ok)
+    box(-0.6, -0.26, 0.28, 0.6, 0.26, 0.32, ok)
+    box(0.3, -0.1, 0.88, 0.58, 0.12, 0.98, hexcol(PAL['iron'])); box(-0.5, -0.08, 0.88, -0.2, 0.0, 0.9, hexcol(PAL['ironl']), rz=20)
+def i_shelf(seed):
+    rnd = random.Random(seed); ok = _oak()
+    box(-0.5, 0.0, 0, 0.5, 0.05, 1.7, hexcol(PAL['oakd']))
+    for x in (-0.5, 0.47): box(x, 0.0, 0, x + 0.03, 0.4, 1.7, ok)
+    for z in (0.05, 0.5, 0.95, 1.4, 1.68): box(-0.5, -0.02, z, 0.5, 0.4, z + 0.04, ok)
+    for z0 in (0.09, 0.54, 0.99, 1.44):
+        x = -0.44
+        while x < 0.4:
+            w = rnd.uniform(0.07, 0.15); h = rnd.uniform(0.22, 0.4); box(x, 0.06, z0, x + w, 0.3, z0 + h, hexcol(rnd.choice(['#a07a4a', '#7a8a6a', '#b98a5a', '#6a6a7a', '#8a3a2a', '#c9b78a']), 0.06, rnd), bevel=0.01); x += w + rnd.uniform(0.01, 0.05)
+def i_counter(seed):
+    ok = _oak(); box(0, -0.2, 0, 1.0, 0.2, 0.82, hexcol('#5c3a20'), bevel=0.01); box(-0.005, -0.24, 0.82, 1.005, 0.24, 0.9, hexcol('#8c5a30'), bevel=0.012)
+    for x in (0.0, 0.5): box(x + 0.03, -0.205, 0.07, x + 0.47, -0.19, 0.76, hexcol('#7c4e2c'), bevel=0.008)   # two panels per tile
+    box(0, -0.22, 0.0, 1.0, -0.2, 0.07, hexcol(PAL['oakd'])); box(0, -0.22, 0.76, 1.0, -0.2, 0.82, hexcol(PAL['oakd']))
+
 # ---------------------------------------------------------------- trees
 def tree_larch(seed):
     """a ridge larch: straight tapering trunk, tiers of drooping clumps, yellow-green, a few dead twigs"""
@@ -683,6 +749,12 @@ def kit_mining_v1():
     K['tree_ridge_larch'] = (lambda: tree_larch(61), 160, 260, 80, 236, 'tree')
     K['tree_rowan'] = (lambda: tree_rowan(62), 180, 210, 90, 186, 'tree')
     K['shrub_heather'] = (lambda: shrub_heather(63), 64, 48, 32, 34, 'tree')
+    for nm, fn, W, H, ax, ay in (('stool', i_stool, 48, 56, 24, 40), ('chest', i_chest, 64, 64, 32, 46), ('strongbox', i_strongbox, 64, 72, 32, 52),
+                                 ('grindstone', i_grindstone, 72, 76, 36, 56), ('dummy', i_dummy, 72, 104, 36, 84), ('herbs', i_herbs, 80, 80, 40, 58),
+                                 ('desk', i_desk, 80, 84, 40, 62), ('table', i_table, 72, 76, 36, 56), ('table_long', i_table_long, 120, 100, 60, 66),
+                                 ('bed', i_bed, 96, 84, 48, 60), ('workbench', i_workbench, 88, 92, 44, 68), ('shelf', i_shelf, 72, 108, 36, 84),
+                                 ('counter', i_counter, 56, 66, 14, 44)):
+        K['int_' + nm] = ((lambda f=fn, n=nm: f(hash(n) & 0xffff)), W, H, ax, ay, 'prop')
     K['boulder_granite'] = (lambda: boulder_granite(64), 80, 64, 40, 44, 'prop')
     return K
 

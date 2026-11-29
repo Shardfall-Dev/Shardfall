@@ -338,6 +338,8 @@ const MYNOC_ICON = {
   tannery(g, x, y) { annPoly(g, '#9a6a40', [[x - 5, y - 5], [x + 5, y - 5], [x + 3, y], [x + 5, y + 5], [x - 5, y + 5], [x - 3, y]]); },
   inn(g, x, y) { g.fillStyle = '#a86a38'; g.fillRect(x - 5, y - 2, 9, 7); g.fillRect(x - 6, y - 4, 11, 2); g.fillRect(x + 4, y - 1, 3, 4); g.fillStyle = '#c98a4a'; g.fillRect(x - 4, y - 1, 2, 5); } };
 
+if (typeof kitSwapProps === 'function') kitSwapProps(MYNOC_LMD);
+
 /* ---------------- towed carts (the ore carter, src/mynoc-people.js: e.towing === 'orecart', e.life.cart = ore aboard) ----------------
    The cart trails 1.15 tiles behind on a rope: it keeps its distance and turns to follow. Drawn behind or in front of the
    puller by depth. Cosmetic only: it has no collider and never blocks a path. */
