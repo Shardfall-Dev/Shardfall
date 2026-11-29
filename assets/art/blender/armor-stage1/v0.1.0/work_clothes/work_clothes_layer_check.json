@@ -1,0 +1,858 @@
+{
+ "render_dir": "C:\\Users\\pitre\\Projects\\Shardfall-armor\\work\\armor\\render_out\\work_clothes",
+ "action": "Walk",
+ "tolerance": 0.0941,
+ "occlusion": {
+  "S": {
+   "z_order": {
+    "mean_pct": 5.733,
+    "max_pct": 6.224
+   },
+   "dir_order": {
+    "mean_pct": 2.764,
+    "max_pct": 3.241
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.411,
+    "max_pct": 1.621
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 4.094
+  },
+  "SW": {
+   "z_order": {
+    "mean_pct": 7.663,
+    "max_pct": 9.17
+   },
+   "dir_order": {
+    "mean_pct": 3.591,
+    "max_pct": 4.931
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.302,
+    "max_pct": 1.567
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.088
+  },
+  "W": {
+   "z_order": {
+    "mean_pct": 11.035,
+    "max_pct": 14.102
+   },
+   "dir_order": {
+    "mean_pct": 3.699,
+    "max_pct": 4.908
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.517,
+    "max_pct": 2.013
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.056
+  },
+  "NW": {
+   "z_order": {
+    "mean_pct": 14.08,
+    "max_pct": 15.358
+   },
+   "dir_order": {
+    "mean_pct": 3.777,
+    "max_pct": 5.044
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.449,
+    "max_pct": 1.639
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.058
+  },
+  "N": {
+   "z_order": {
+    "mean_pct": 15.855,
+    "max_pct": 16.542
+   },
+   "dir_order": {
+    "mean_pct": 5.447,
+    "max_pct": 5.978
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.465,
+    "max_pct": 1.734
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.506
+  },
+  "NE": {
+   "z_order": {
+    "mean_pct": 14.106,
+    "max_pct": 15.496
+   },
+   "dir_order": {
+    "mean_pct": 3.221,
+    "max_pct": 3.96
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.45,
+    "max_pct": 1.909
+   },
+   "sync_mismatch_pct": 0.273,
+   "sync_mismatch_incl_layer_edges_pct": 6.252
+  },
+  "E": {
+   "z_order": {
+    "mean_pct": 9.831,
+    "max_pct": 13.741
+   },
+   "dir_order": {
+    "mean_pct": 3.436,
+    "max_pct": 4.642
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.518,
+    "max_pct": 1.862
+   },
+   "sync_mismatch_pct": 0.097,
+   "sync_mismatch_incl_layer_edges_pct": 5.745
+  },
+  "SE": {
+   "z_order": {
+    "mean_pct": 7.413,
+    "max_pct": 8.563
+   },
+   "dir_order": {
+    "mean_pct": 3.013,
+    "max_pct": 3.353
+   },
+   "depth": {
+    "mean_pct": 0.0,
+    "max_pct": 0.0
+   },
+   "shading_pct": {
+    "mean_pct": 1.503,
+    "max_pct": 1.922
+   },
+   "sync_mismatch_pct": 0.0,
+   "sync_mismatch_incl_layer_edges_pct": 5.141
+  }
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "trousers",
+   "shirt",
+   "feet",
+   "hands",
+   "belt",
+   "tunic"
+  ],
+  "SW": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ],
+  "W": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ],
+  "NW": [
+   "body",
+   "trousers",
+   "feet",
+   "hands",
+   "shirt",
+   "tunic",
+   "belt"
+  ],
+  "N": [
+   "body",
+   "hands",
+   "trousers",
+   "feet",
+   "shirt",
+   "tunic",
+   "belt"
+  ],
+  "NE": [
+   "body",
+   "trousers",
+   "feet",
+   "hands",
+   "tunic",
+   "shirt",
+   "belt"
+  ],
+  "E": [
+   "body",
+   "trousers",
+   "feet",
+   "hands",
+   "shirt",
+   "belt",
+   "tunic"
+  ],
+  "SE": [
+   "body",
+   "trousers",
+   "feet",
+   "shirt",
+   "hands",
+   "belt",
+   "tunic"
+  ]
+ },
+ "conflicts": {
+  "S": [
+   [
+    "trousers",
+    "feet",
+    382,
+    1776
+   ]
+  ],
+  "SW": [
+   [
+    "shirt",
+    "hands",
+    128,
+    54
+   ],
+   [
+    "trousers",
+    "feet",
+    251,
+    2478
+   ],
+   [
+    "trousers",
+    "hands",
+    43,
+    228
+   ],
+   [
+    "trousers",
+    "tunic",
+    861,
+    7564
+   ],
+   [
+    "hands",
+    "tunic",
+    93,
+    413
+   ]
+  ],
+  "W": [
+   [
+    "shirt",
+    "hands",
+    173,
+    59
+   ],
+   [
+    "shirt",
+    "tunic",
+    356,
+    1694
+   ],
+   [
+    "shirt",
+    "belt",
+    200,
+    720
+   ],
+   [
+    "trousers",
+    "hands",
+    71,
+    384
+   ],
+   [
+    "trousers",
+    "tunic",
+    485,
+    2685
+   ],
+   [
+    "hands",
+    "tunic",
+    119,
+    37
+   ]
+  ],
+  "NW": [
+   [
+    "shirt",
+    "tunic",
+    426,
+    68
+   ],
+   [
+    "shirt",
+    "belt",
+    199,
+    1022
+   ],
+   [
+    "trousers",
+    "tunic",
+    763,
+    904
+   ],
+   [
+    "tunic",
+    "belt",
+    97,
+    52
+   ]
+  ],
+  "N": [
+   [
+    "shirt",
+    "belt",
+    207,
+    1071
+   ],
+   [
+    "trousers",
+    "tunic",
+    1416,
+    1022
+   ],
+   [
+    "tunic",
+    "belt",
+    50,
+    385
+   ]
+  ],
+  "NE": [
+   [
+    "shirt",
+    "hands",
+    89,
+    21
+   ],
+   [
+    "shirt",
+    "belt",
+    197,
+    924
+   ],
+   [
+    "trousers",
+    "hands",
+    49,
+    239
+   ],
+   [
+    "trousers",
+    "tunic",
+    733,
+    720
+   ]
+  ],
+  "E": [
+   [
+    "shirt",
+    "hands",
+    75,
+    43
+   ],
+   [
+    "shirt",
+    "tunic",
+    304,
+    2155
+   ],
+   [
+    "shirt",
+    "belt",
+    191,
+    477
+   ],
+   [
+    "trousers",
+    "hands",
+    36,
+    323
+   ],
+   [
+    "trousers",
+    "tunic",
+    495,
+    2526
+   ],
+   [
+    "hands",
+    "tunic",
+    57,
+    251
+   ]
+  ],
+  "SE": [
+   [
+    "shirt",
+    "belt",
+    98,
+    869
+   ],
+   [
+    "trousers",
+    "feet",
+    271,
+    2404
+   ],
+   [
+    "trousers",
+    "tunic",
+    829,
+    7300
+   ]
+  ]
+ },
+ "anchor": {
+  "lowest_body_row": {
+   "S": [
+    112.5,
+    113.5,
+    110.5,
+    106.0,
+    112.0,
+    114.5,
+    112.0,
+    107.0
+   ],
+   "SW": [
+    108.5,
+    110.5,
+    109.0,
+    105.5,
+    110.5,
+    112.5,
+    111.0,
+    107.5
+   ],
+   "W": [
+    108.0,
+    106.5,
+    105.5,
+    106.5,
+    106.5,
+    107.5,
+    108.5,
+    108.0
+   ],
+   "NW": [
+    111.0,
+    112.5,
+    109.5,
+    107.5,
+    109.5,
+    111.5,
+    108.0,
+    108.0
+   ],
+   "N": [
+    112.0,
+    113.5,
+    111.5,
+    108.5,
+    112.0,
+    114.5,
+    111.0,
+    108.0
+   ],
+   "NE": [
+    108.5,
+    109.5,
+    108.0,
+    108.0,
+    111.0,
+    112.5,
+    107.5,
+    107.5
+   ],
+   "E": [
+    107.0,
+    107.5,
+    108.0,
+    107.5,
+    107.5,
+    105.5,
+    104.5,
+    105.0
+   ],
+   "SE": [
+    111.5,
+    112.5,
+    110.0,
+    106.5,
+    108.0,
+    110.5,
+    109.0,
+    105.5
+   ]
+  },
+  "ground_origin_px": {
+   "S": [
+    63.987,
+    106.003
+   ],
+   "SW": [
+    63.987,
+    106.003
+   ],
+   "W": [
+    63.987,
+    106.003
+   ],
+   "NW": [
+    63.987,
+    106.003
+   ],
+   "N": [
+    63.987,
+    106.003
+   ],
+   "NE": [
+    63.987,
+    106.003
+   ],
+   "E": [
+    63.987,
+    106.003
+   ],
+   "SE": [
+    63.987,
+    106.003
+   ]
+  }
+ },
+ "masks": {
+  "S": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:G",
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "SW": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:G",
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "W": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:G",
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "NW": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:G",
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "N": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "NE": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "E": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:G",
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  },
+  "SE": {
+   "frames": 48,
+   "alpha_mismatch_px": 0,
+   "impure_px": 0,
+   "channels": [
+    "belt:G",
+    "belt:R",
+    "feet:B",
+    "feet:R",
+    "hands:R",
+    "shirt:R",
+    "trousers:B",
+    "trousers:R",
+    "tunic:R"
+   ]
+  }
+ },
+ "failures": [],
+ "sync_debug": {
+  "S": {
+   "interior_px": 1497,
+   "figure_px": 5877,
+   "off_interior_px": 4,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0115,
+    0.0122,
+    0.0122
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 2,
+    "trousers": 1,
+    "feet": 0,
+    "hands": 1,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "SW": {
+   "interior_px": 1489,
+   "figure_px": 5909,
+   "off_interior_px": 3,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0146,
+    0.0186,
+    0.0195
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 1,
+    "trousers": 0,
+    "feet": 2,
+    "hands": 0,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "W": {
+   "interior_px": 1185,
+   "figure_px": 4960,
+   "off_interior_px": 3,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0122,
+    0.0181,
+    0.0195
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 0,
+    "feet": 2,
+    "hands": 1,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "NW": {
+   "interior_px": 1333,
+   "figure_px": 5571,
+   "off_interior_px": 5,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0122,
+    0.0146,
+    0.0146
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 3,
+    "trousers": 0,
+    "feet": 2,
+    "hands": 0,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "N": {
+   "interior_px": 1169,
+   "figure_px": 6021,
+   "off_interior_px": 5,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0146,
+    0.0176,
+    0.0195
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 5,
+    "trousers": 0,
+    "feet": 0,
+    "hands": 0,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "NE": {
+   "interior_px": 1077,
+   "figure_px": 5753,
+   "off_interior_px": 6,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0195,
+    0.0256,
+    0.0293
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 2,
+    "trousers": 0,
+    "feet": 4,
+    "hands": 0,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "E": {
+   "interior_px": 1026,
+   "figure_px": 4874,
+   "off_interior_px": 5,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0146,
+    0.021,
+    0.022
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 1,
+    "trousers": 0,
+    "feet": 4,
+    "hands": 0,
+    "tunic": 0,
+    "belt": 0
+   }
+  },
+  "SE": {
+   "interior_px": 1043,
+   "figure_px": 5614,
+   "off_interior_px": 3,
+   "off_interior_abs_m_p50_p90_max": [
+    0.0122,
+    0.0239,
+    0.0269
+   ],
+   "off_interior_by_layer": {
+    "body": 0,
+    "shirt": 0,
+    "trousers": 0,
+    "feet": 1,
+    "hands": 0,
+    "tunic": 2,
+    "belt": 0
+   }
+  }
+ },
+ "occlusion_mean_pct": {
+  "z_order": 10.715,
+  "dir_order": 3.619,
+  "depth": 0.0,
+  "shading_pct": 1.452
+ }
+}

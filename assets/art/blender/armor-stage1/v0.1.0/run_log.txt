@@ -1,0 +1,143 @@
+Blender: Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+ok    master .blend (3 s): {"height_m": 1.8, "feet_z": 0.0, "actions": ["Ref", "Walk", "Idle", "Run", "Ready", "Slash1h", "Cast1h", "Hit", "Death"], "clip_convert_check_m": 0.0}
+
+== poc_walk
+ok    build (3 s)
+ok    layered render --depth --combined (620 s)
+ok    masks snapped to their dominant channel: 84977 px
+ok    layer_check
+      layer_check: wrong layer on top (mean of directions): z_order 1.99%, dir_order 2.02%, depth 0.000%; shading (cross-layer shadows) 0.58%
+        S  z_order   0.23% (max   0.38)  dir_order   0.17% (max   0.26)  depth 0.000%  shading  0.86%  sync 0.182%  order: body < weapon < shield < chest < head  CONFLICTS [['chest', 'shield']]
+        SW z_order   1.06% (max   1.50)  dir_order   0.79% (max   1.04)  depth 0.000%  shading  0.47%  sync 0.189%  order: body < weapon < chest < head < shield  CONFLICTS [['chest', 'shield']]
+        W  z_order   1.68% (max   2.11)  dir_order   1.60% (max   1.94)  depth 0.000%  shading  0.22%  sync 0.000%  order: body < weapon < chest < head < shield  CONFLICTS [['body', 'weapon'], ['chest', 'head']]
+        NW z_order   1.82% (max   2.45)  dir_order  10.30% (max  12.43)  depth 0.000%  shading  0.43%  sync 0.000%  order: body < head < weapon < shield < chest  CONFLICTS [['chest', 'head']]
+        N  z_order   1.29% (max   1.54)  dir_order   1.08% (max   1.25)  depth 0.000%  shading  0.46%  sync 0.000%  order: body < head < weapon < chest < shield  CONFLICTS [['chest', 'head'], ['chest', 'shield']]
+        NE z_order   2.74% (max   4.87)  dir_order   1.17% (max   1.55)  depth 0.000%  shading  0.59%  sync 0.000%  order: body < shield < head < weapon < chest  CONFLICTS [['chest', 'head']]
+        E  z_order   5.48% (max   7.16)  dir_order   0.82% (max   1.06)  depth 0.000%  shading  0.54%  sync 0.000%  order: body < shield < chest < weapon < head  CONFLICTS [['chest', 'head']]
+        SE z_order   1.63% (max   2.04)  dir_order   0.27% (max   0.38)  depth 0.000%  shading  1.03%  sync 0.000%  order: body < shield < chest < weapon < head
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (32, 0, 0), 'SW': (32, 0, 0), 'W': (32, 0, 0), 'NW': (32, 0, 0), 'N': (32, 0, 0), 'NE': (32, 0, 0), 'E': (32, 0, 0), 'SE': (32, 0, 0)}
+      layer_check: 0 failure(s)
+FAIL  sf_pack
+      sf_pack: 5 layer(s), 8 action(s); 96 problem(s), first: body/Idle/S: feet never come back to the anchor row 106 (highest lowest pixel 113)
+ok    depth sheets: 40 (one per layer and action)
+ok    draw order per frame, wrong layer on top (%): S 3.82->3.87, SW 3.84->4.05, W 2.41->2.47, NW 13.37->4.97, N 6.72->6.68, NE 5.68->5.37, E 3.72->3.72, SE 3.76->3.85
+ok    previews: poc_walk_walk_layered.gif, poc_walk_exploded.png, poc_walk_masks.png, poc_walk_recolour.png, poc_walk_actions.png
+
+Blender: Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+== common_clothes
+ok    build (2 s)
+ok    layered render --depth --combined (128 s)
+ok    masks snapped to their dominant channel: 18962 px
+ok    layer_check
+      layer_check: wrong layer on top (mean of directions): z_order 6.59%, dir_order 3.02%, depth 0.000%; shading (cross-layer shadows) 1.00%
+        S  z_order  13.60% (max  14.40)  dir_order   4.47% (max   5.10)  depth 0.000%  shading  1.34%  sync 0.000%  order: body < feet < trousers < hands < cloak < shirt  CONFLICTS [['shirt', 'cloak'], ['trousers', 'cloak'], ['hands', 'cloak']]
+        SW z_order  11.89% (max  13.57)  dir_order   5.53% (max   6.18)  depth 0.000%  shading  1.16%  sync 0.000%  order: body < feet < trousers < hands < shirt < cloak  CONFLICTS [['shirt', 'hands'], ['shirt', 'cloak'], ['trousers', 'hands'], ['trousers', 'cloak'], ['hands', 'cloak']]
+        W  z_order   4.50% (max   5.69)  dir_order   1.91% (max   2.69)  depth 0.000%  shading  0.81%  sync 0.000%  order: body < feet < trousers < hands < shirt < cloak  CONFLICTS [['shirt', 'hands'], ['trousers', 'hands'], ['hands', 'cloak']]
+        NW z_order   1.18% (max   1.64)  dir_order   0.96% (max   1.46)  depth 0.000%  shading  0.74%  sync 0.000%  order: body < feet < trousers < hands < shirt < cloak
+        N  z_order   1.43% (max   1.74)  dir_order   1.04% (max   1.30)  depth 0.000%  shading  0.66%  sync 0.000%  order: body < feet < hands < trousers < shirt < cloak  CONFLICTS [['trousers', 'feet'], ['hands', 'cloak']]
+        NE z_order   1.52% (max   2.00)  dir_order   1.36% (max   2.00)  depth 0.000%  shading  0.61%  sync 0.000%  order: body < feet < trousers < hands < shirt < cloak  CONFLICTS [['trousers', 'hands'], ['hands', 'cloak']]
+        E  z_order   6.17% (max   8.35)  dir_order   3.21% (max   4.49)  depth 0.000%  shading  1.09%  sync 0.000%  order: body < feet < trousers < shirt < hands < cloak  CONFLICTS [['shirt', 'hands'], ['shirt', 'cloak'], ['trousers', 'hands']]
+        SE z_order  12.46% (max  13.57)  dir_order   5.72% (max   6.54)  depth 0.000%  shading  1.57%  sync 0.000%  order: body < feet < trousers < shirt < hands < cloak  CONFLICTS [['shirt', 'cloak'], ['trousers', 'cloak'], ['hands', 'cloak']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (40, 0, 0), 'SW': (40, 0, 0), 'W': (40, 0, 0), 'NW': (40, 0, 0), 'N': (40, 0, 0), 'NE': (40, 0, 0), 'E': (40, 0, 0), 'SE': (40, 0, 0)}
+      layer_check: 0 failure(s)
+ok    sf_pack
+      sf_pack: 6 layer(s), 1 action(s); all checks pass
+ok    depth sheets: 6 (one per layer and action)
+ok    draw order per frame, wrong layer on top (%): S 10.47->10.71, SW 9.12->8.98, W 5.90->5.92, NW 5.56->5.58, N 6.10->6.13, NE 5.28->5.27, E 8.14->8.05, SE 10.96->10.78
+ok    previews: common_clothes_walk_layered.gif, common_clothes_exploded.png, common_clothes_masks.png
+
+== work_clothes
+ok    build (2 s)
+ok    layered render --depth --combined (145 s)
+ok    masks snapped to their dominant channel: 16740 px
+ok    layer_check
+      layer_check: wrong layer on top (mean of directions): z_order 10.71%, dir_order 3.62%, depth 0.000%; shading (cross-layer shadows) 1.45%
+        S  z_order   5.73% (max   6.22)  dir_order   2.76% (max   3.24)  depth 0.000%  shading  1.41%  sync 0.000%  order: body < trousers < shirt < feet < hands < belt < tunic  CONFLICTS [['trousers', 'feet']]
+        SW z_order   7.66% (max   9.17)  dir_order   3.59% (max   4.93)  depth 0.000%  shading  1.30%  sync 0.000%  order: body < trousers < feet < shirt < hands < belt < tunic  CONFLICTS [['shirt', 'hands'], ['trousers', 'feet'], ['trousers', 'hands'], ['trousers', 'tunic'], ['hands', 'tunic']]
+        W  z_order  11.04% (max  14.10)  dir_order   3.70% (max   4.91)  depth 0.000%  shading  1.52%  sync 0.000%  order: body < trousers < feet < shirt < hands < belt < tunic  CONFLICTS [['shirt', 'hands'], ['shirt', 'tunic'], ['shirt', 'belt'], ['trousers', 'hands'], ['trousers', 'tunic'], ['hands', 'tunic']]
+        NW z_order  14.08% (max  15.36)  dir_order   3.78% (max   5.04)  depth 0.000%  shading  1.45%  sync 0.000%  order: body < trousers < feet < hands < shirt < tunic < belt  CONFLICTS [['shirt', 'tunic'], ['shirt', 'belt'], ['trousers', 'tunic'], ['tunic', 'belt']]
+        N  z_order  15.86% (max  16.54)  dir_order   5.45% (max   5.98)  depth 0.000%  shading  1.47%  sync 0.000%  order: body < hands < trousers < feet < shirt < tunic < belt  CONFLICTS [['shirt', 'belt'], ['trousers', 'tunic'], ['tunic', 'belt']]
+        NE z_order  14.11% (max  15.50)  dir_order   3.22% (max   3.96)  depth 0.000%  shading  1.45%  sync 0.273%  order: body < trousers < feet < hands < tunic < shirt < belt  CONFLICTS [['shirt', 'hands'], ['shirt', 'belt'], ['trousers', 'hands'], ['trousers', 'tunic']]
+        E  z_order   9.83% (max  13.74)  dir_order   3.44% (max   4.64)  depth 0.000%  shading  1.52%  sync 0.097%  order: body < trousers < feet < hands < shirt < belt < tunic  CONFLICTS [['shirt', 'hands'], ['shirt', 'tunic'], ['shirt', 'belt'], ['trousers', 'hands'], ['trousers', 'tunic'], ['hands', 'tunic']]
+        SE z_order   7.41% (max   8.56)  dir_order   3.01% (max   3.35)  depth 0.000%  shading  1.50%  sync 0.000%  order: body < trousers < feet < shirt < hands < belt < tunic  CONFLICTS [['shirt', 'belt'], ['trousers', 'feet'], ['trousers', 'tunic']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (48, 0, 0), 'SW': (48, 0, 0), 'W': (48, 0, 0), 'NW': (48, 0, 0), 'N': (48, 0, 0), 'NE': (48, 0, 0), 'E': (48, 0, 0), 'SE': (48, 0, 0)}
+      layer_check: 0 failure(s)
+ok    sf_pack
+      sf_pack: 7 layer(s), 1 action(s); all checks pass
+ok    depth sheets: 7 (one per layer and action)
+ok    draw order per frame, wrong layer on top (%): S 9.61->9.60, SW 8.95->9.00, W 8.92->8.96, NW 12.27->11.69, N 15.57->14.20, NE 11.93->11.89, E 9.69->9.62, SE 9.74->9.74
+ok    previews: work_clothes_walk_layered.gif, work_clothes_exploded.png, work_clothes_masks.png
+
+== leather
+ok    build (2 s)
+ok    layered render --depth --combined (186 s)
+ok    masks snapped to their dominant channel: 40592 px
+ok    layer_check
+      layer_check: wrong layer on top (mean of directions): z_order 3.74%, dir_order 3.45%, depth 0.000%; shading (cross-layer shadows) 1.60%
+        S  z_order   3.76% (max   4.56)  dir_order   1.78% (max   2.70)  depth 0.000%  shading  1.82%  sync 0.000%  order: body < trousers < head < feet < hands < legs < shirt < arms < chest  CONFLICTS [['shirt', 'legs'], ['trousers', 'feet'], ['chest', 'arms']]
+        SW z_order   4.27% (max   5.36)  dir_order   2.97% (max   3.56)  depth 0.000%  shading  1.36%  sync 0.000%  order: body < trousers < feet < legs < head < shirt < hands < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'hands'], ['trousers', 'feet'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        W  z_order   3.35% (max   5.02)  dir_order   2.22% (max   2.67)  depth 0.000%  shading  1.20%  sync 0.000%  order: body < trousers < feet < legs < hands < head < shirt < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'chest'], ['shirt', 'hands'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        NW z_order   3.77% (max   4.71)  dir_order   2.54% (max   3.57)  depth 0.000%  shading  1.74%  sync 0.000%  order: body < trousers < feet < legs < hands < head < shirt < chest < arms  CONFLICTS [['shirt', 'legs'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        N  z_order   3.41% (max   3.84)  dir_order  10.59% (max  11.46)  depth 0.000%  shading  1.94%  sync 0.000%  order: body < trousers < hands < head < feet < legs < arms < shirt < chest  CONFLICTS [['shirt', 'legs'], ['legs', 'feet'], ['chest', 'arms']]
+        NE z_order   3.83% (max   5.36)  dir_order   2.60% (max   3.30)  depth 0.000%  shading  1.45%  sync 0.000%  order: body < trousers < feet < head < legs < hands < shirt < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'hands'], ['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        E  z_order   3.20% (max   5.76)  dir_order   2.48% (max   4.53)  depth 0.000%  shading  1.51%  sync 0.092%  order: body < trousers < feet < legs < hands < head < shirt < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'chest'], ['shirt', 'hands'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands']]
+        SE z_order   4.33% (max   5.78)  dir_order   2.41% (max   3.73)  depth 0.000%  shading  1.82%  sync 0.000%  order: body < trousers < feet < head < hands < shirt < legs < arms < chest  CONFLICTS [['shirt', 'legs'], ['trousers', 'feet'], ['chest', 'arms'], ['chest', 'hands']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (64, 0, 0), 'SW': (64, 0, 0), 'W': (64, 0, 0), 'NW': (64, 0, 0), 'N': (64, 0, 0), 'NE': (64, 0, 0), 'E': (64, 0, 0), 'SE': (64, 0, 0)}
+      layer_check: 0 failure(s)
+ok    sf_pack
+      sf_pack: 9 layer(s), 1 action(s); all checks pass
+ok    depth sheets: 9 (one per layer and action)
+ok    draw order per frame, wrong layer on top (%): S 10.49->11.46, SW 9.50->9.78, W 8.62->8.79, NW 12.19->12.42, N 20.38->13.29, NE 11.97->12.04, E 9.96->10.05, SE 10.14->10.70
+ok    previews: leather_walk_layered.gif, leather_exploded.png, leather_masks.png
+
+== chainmail
+ok    build (6 s)
+ok    layered render --depth --combined (188 s)
+ok    masks snapped to their dominant channel: 24810 px
+ok    layer_check
+      layer_check: wrong layer on top (mean of directions): z_order 4.76%, dir_order 5.38%, depth 0.000%; shading (cross-layer shadows) 1.60%
+        S  z_order   4.38% (max   5.82)  dir_order   3.46% (max   4.42)  depth 0.000%  shading  1.48%  sync 0.212%  order: body < trousers < shield < legs < hands < head < weapon < feet < chest  CONFLICTS [['trousers', 'feet'], ['legs', 'feet'], ['chest', 'hands'], ['chest', 'shield'], ['hands', 'weapon']]
+        SW z_order   4.10% (max   4.97)  dir_order   4.17% (max   4.82)  depth 0.000%  shading  1.21%  sync 0.066%  order: body < trousers < head < weapon < legs < feet < hands < chest < shield  CONFLICTS [['trousers', 'feet'], ['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['hands', 'weapon']]
+        W  z_order   4.11% (max   5.30)  dir_order   4.26% (max   5.56)  depth 0.000%  shading  1.56%  sync 0.000%  order: body < weapon < trousers < head < legs < feet < hands < chest < shield  CONFLICTS [['body', 'weapon'], ['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['hands', 'weapon']]
+        NW z_order   4.42% (max   5.45)  dir_order  17.10% (max  19.91)  depth 0.000%  shading  1.74%  sync 0.102%  order: body < trousers < head < weapon < legs < feet < hands < shield < chest  CONFLICTS [['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['chest', 'weapon'], ['chest', 'shield'], ['hands', 'weapon']]
+        N  z_order   3.47% (max   4.30)  dir_order   3.44% (max   4.24)  depth 0.000%  shading  1.73%  sync 0.000%  order: body < trousers < hands < legs < head < feet < weapon < chest < shield  CONFLICTS [['legs', 'feet'], ['chest', 'shield'], ['hands', 'weapon']]
+        NE z_order   5.17% (max   6.18)  dir_order   4.36% (max   5.32)  depth 0.000%  shading  1.82%  sync 0.063%  order: body < shield < trousers < legs < feet < head < weapon < hands < chest  CONFLICTS [['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['chest', 'head'], ['chest', 'shield'], ['hands', 'weapon']]
+        E  z_order   6.43% (max   7.53)  dir_order   3.45% (max   4.34)  depth 0.000%  shading  1.77%  sync 0.079%  order: body < shield < trousers < legs < feet < head < chest < hands < weapon  CONFLICTS [['trousers', 'hands'], ['legs', 'feet'], ['legs', 'hands'], ['chest', 'hands'], ['chest', 'head'], ['hands', 'weapon']]
+        SE z_order   5.97% (max   6.80)  dir_order   2.77% (max   3.67)  depth 0.000%  shading  1.52%  sync 0.228%  order: body < shield < trousers < legs < feet < head < hands < weapon < chest  CONFLICTS [['trousers', 'feet'], ['legs', 'feet'], ['chest', 'hands'], ['chest', 'weapon'], ['hands', 'weapon']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (64, 0, 0), 'SW': (64, 0, 0), 'W': (64, 0, 0), 'NW': (64, 0, 0), 'N': (64, 0, 0), 'NE': (64, 0, 0), 'E': (64, 0, 0), 'SE': (64, 0, 0)}
+      layer_check: 0 failure(s)
+ok    sf_pack
+      sf_pack: 9 layer(s), 1 action(s); all checks pass
+ok    depth sheets: 9 (one per layer and action)
+ok    draw order per frame, wrong layer on top (%): S 9.62->9.48, SW 8.15->8.59, W 7.21->7.18, NW 21.71->9.25, N 10.60->10.64, NE 10.81->9.91, E 9.45->8.89, SE 9.15->8.85
+ok    previews: chainmail_walk_layered.gif, chainmail_exploded.png, chainmail_masks.png
+
+== plate
+ok    build (4 s)
+ok    layered render --depth --combined (233 s)
+ok    masks snapped to their dominant channel: 35973 px
+ok    layer_check
+      layer_check: wrong layer on top (mean of directions): z_order 14.48%, dir_order 7.58%, depth 0.000%; shading (cross-layer shadows) 0.89%
+        S  z_order  11.57% (max  12.58)  dir_order   8.07% (max   8.78)  depth 0.000%  shading  1.09%  sync 0.050%  order: body < trousers < shield < feet < weapon < head < shirt < legs < hands < chest < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'hands'], ['shirt', 'shield'], ['trousers', 'feet'], ['chest', 'arms'], ['arms', 'shield'], ['hands', 'weapon']]
+        SW z_order  13.62% (max  14.93)  dir_order   9.01% (max  10.61)  depth 0.000%  shading  0.56%  sync 0.000%  order: body < weapon < trousers < feet < shirt < head < legs < chest < hands < arms < shield  CONFLICTS [['shirt', 'legs'], ['shirt', 'arms'], ['shirt', 'hands'], ['trousers', 'feet'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['arms', 'shield'], ['hands', 'weapon']]
+        W  z_order  14.85% (max  16.20)  dir_order   5.91% (max   7.39)  depth 0.000%  shading  0.71%  sync 0.000%  order: body < weapon < trousers < feet < shirt < head < legs < hands < chest < arms < shield  CONFLICTS [['body', 'weapon'], ['shirt', 'legs'], ['shirt', 'chest'], ['shirt', 'hands'], ['shirt', 'head'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['chest', 'head'], ['arms', 'head'], ['arms', 'weapon'], ['arms', 'shield'], ['hands', 'weapon']]
+        NW z_order  15.19% (max  17.01)  dir_order  13.68% (max  16.70)  depth 0.000%  shading  1.04%  sync 0.000%  order: body < head < trousers < feet < weapon < shirt < hands < legs < arms < shield < chest  CONFLICTS [['shirt', 'arms'], ['shirt', 'hands'], ['shirt', 'head'], ['shirt', 'weapon'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['chest', 'head'], ['arms', 'weapon'], ['arms', 'shield'], ['hands', 'weapon']]
+        N  z_order  13.18% (max  13.88)  dir_order   4.72% (max   5.41)  depth 0.000%  shading  1.04%  sync 0.000%  order: body < trousers < feet < head < shirt < hands < arms < weapon < legs < chest < shield  CONFLICTS [['shirt', 'arms'], ['shirt', 'hands'], ['shirt', 'head'], ['chest', 'arms'], ['chest', 'head'], ['arms', 'shield'], ['hands', 'weapon']]
+        NE z_order  16.13% (max  16.96)  dir_order   7.20% (max   7.97)  depth 0.000%  shading  0.94%  sync 0.069%  order: body < shield < trousers < feet < head < shirt < legs < arms < hands < weapon < chest  CONFLICTS [['shirt', 'legs'], ['shirt', 'arms'], ['shirt', 'hands'], ['shirt', 'head'], ['shirt', 'shield'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['chest', 'head'], ['arms', 'shield'], ['hands', 'weapon'], ['hands', 'shield']]
+        E  z_order  17.09% (max  19.08)  dir_order   3.62% (max   6.18)  depth 0.000%  shading  0.73%  sync 0.085%  order: body < shield < trousers < feet < shirt < legs < chest < head < weapon < hands < arms  CONFLICTS [['shirt', 'legs'], ['shirt', 'chest'], ['shirt', 'hands'], ['shirt', 'head'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['chest', 'head'], ['arms', 'shield'], ['hands', 'weapon']]
+        SE z_order  14.21% (max  15.44)  dir_order   8.41% (max  10.01)  depth 0.000%  shading  1.03%  sync 0.210%  order: body < shield < trousers < feet < shirt < legs < head < weapon < chest < arms < hands  CONFLICTS [['shirt', 'legs'], ['shirt', 'hands'], ['trousers', 'feet'], ['trousers', 'hands'], ['legs', 'hands'], ['chest', 'arms'], ['chest', 'hands'], ['hands', 'weapon']]
+        ground origin per direction: {'S': [63.987, 106.003], 'SW': [63.987, 106.003], 'W': [63.987, 106.003], 'NW': [63.987, 106.003], 'N': [63.987, 106.003], 'NE': [63.987, 106.003], 'E': [63.987, 106.003], 'SE': [63.987, 106.003]}
+        masks: {'S': (80, 0, 0), 'SW': (80, 0, 0), 'W': (80, 0, 0), 'NW': (80, 0, 0), 'N': (80, 0, 0), 'NE': (80, 0, 0), 'E': (80, 0, 0), 'SE': (80, 0, 0)}
+      layer_check: 0 failure(s)
+ok    sf_pack
+      sf_pack: 11 layer(s), 1 action(s); all checks pass
+ok    depth sheets: 11 (one per layer and action)
+ok    draw order per frame, wrong layer on top (%): S 14.02->14.91, SW 12.54->12.94, W 9.16->16.68, NW 18.51->18.19, N 12.76->17.07, NE 14.39->18.07, E 9.77->11.32, SE 13.46->11.30
+ok    previews: plate_walk_layered.gif, plate_exploded.png, plate_masks.png
+

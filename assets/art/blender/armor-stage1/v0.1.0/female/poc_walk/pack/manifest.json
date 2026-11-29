@@ -1,0 +1,783 @@
+{
+ "pack": "Shardfall_Armor_poc_walk",
+ "version": "1.0.0",
+ "pipeline": "1.0.0",
+ "contract": {
+  "cell": [
+   128,
+   128
+  ],
+  "anchor": [
+   64,
+   106
+  ],
+  "rows": [
+   "S",
+   "SW",
+   "W",
+   "NW",
+   "N",
+   "NE",
+   "E",
+   "SE"
+  ],
+  "masks": "R primary, G secondary, B fixed, A = the layer alpha"
+ },
+ "layers": {
+  "body": {
+   "slot": null,
+   "items": [],
+   "z": 0,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "body/Walk.png",
+     "depth": "body/Walk.depth.png"
+    }
+   }
+  },
+  "chest": {
+   "slot": "chest",
+   "items": [
+    "leather.leather_tunic"
+   ],
+   "z": 5,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "chest/Walk.png",
+     "mask": "chest/Walk.mask.png",
+     "depth": "chest/Walk.depth.png"
+    }
+   }
+  },
+  "head": {
+   "slot": "head",
+   "items": [
+    "ludo.plate_helm"
+   ],
+   "z": 14,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "head/Walk.png",
+     "mask": "head/Walk.mask.png",
+     "depth": "head/Walk.depth.png"
+    }
+   }
+  },
+  "weapon": {
+   "slot": "weapon",
+   "items": [
+    "ludo.longsword"
+   ],
+   "z": 16,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "weapon/Walk.png",
+     "mask": "weapon/Walk.mask.png",
+     "depth": "weapon/Walk.depth.png"
+    }
+   }
+  },
+  "shield": {
+   "slot": "shield",
+   "items": [
+    "ludo.heater_shield"
+   ],
+   "z": 17,
+   "actions": {
+    "Walk": {
+     "frames": 8,
+     "loop": true,
+     "fps": 10,
+     "sheet": "shield/Walk.png",
+     "mask": "shield/Walk.mask.png",
+     "depth": "shield/Walk.depth.png"
+    }
+   }
+  }
+ },
+ "checks": {
+  "ok": false,
+  "problems": [
+   "body/Walk/W: top of the figure moves 4 px (rows 32\u201336)"
+  ],
+  "count": 1
+ },
+ "z_by_dir": {
+  "S": [
+   "body",
+   "weapon",
+   "shield",
+   "chest",
+   "head"
+  ],
+  "SW": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "W": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "NW": [
+   "body",
+   "weapon",
+   "chest",
+   "head",
+   "shield"
+  ],
+  "N": [
+   "body",
+   "chest",
+   "head",
+   "weapon",
+   "shield"
+  ],
+  "NE": [
+   "body",
+   "shield",
+   "chest",
+   "weapon",
+   "head"
+  ],
+  "E": [
+   "body",
+   "shield",
+   "chest",
+   "weapon",
+   "head"
+  ],
+  "SE": [
+   "body",
+   "shield",
+   "weapon",
+   "chest",
+   "head"
+  ]
+ },
+ "z_by_frame": {
+  "S": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "shield",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "shield",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "SW": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "weapon",
+    "chest",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "W": [
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "weapon",
+    "head",
+    "shield"
+   ]
+  ],
+  "NW": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "N": [
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ]
+  ],
+  "NE": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "shield",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "head",
+    "weapon",
+    "shield"
+   ],
+   [
+    "body",
+    "chest",
+    "shield",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "E": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "chest",
+    "shield",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ],
+  "SE": [
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ],
+   [
+    "body",
+    "shield",
+    "chest",
+    "head",
+    "weapon"
+   ]
+  ]
+ },
+ "order_error_pct": {
+  "S": {
+   "dir_order_pct": 3.18,
+   "frame_order_pct": 3.73
+  },
+  "SW": {
+   "dir_order_pct": 3.2,
+   "frame_order_pct": 3.37
+  },
+  "W": {
+   "dir_order_pct": 2.46,
+   "frame_order_pct": 2.57
+  },
+  "NW": {
+   "dir_order_pct": 2.89,
+   "frame_order_pct": 3.04
+  },
+  "N": {
+   "dir_order_pct": 4.42,
+   "frame_order_pct": 4.42
+  },
+  "NE": {
+   "dir_order_pct": 4.57,
+   "frame_order_pct": 4.74
+  },
+  "E": {
+   "dir_order_pct": 3.72,
+   "frame_order_pct": 3.76
+  },
+  "SE": {
+   "dir_order_pct": 3.36,
+   "frame_order_pct": 3.36
+  }
+ },
+ "pieces": [
+  {
+   "ref": "leather.leather_tunic",
+   "slot": "chest",
+   "kind": "skinned",
+   "object": "ARM_leather_leather_tunic",
+   "channels": {
+    "primary": "leather",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "leather_tunic"
+   ],
+   "vertices": 9345,
+   "pruned_influences": 14350,
+   "faces_per_part": [
+    14283,
+    261,
+    546
+   ]
+  },
+  {
+   "ref": "ludo.plate_helm",
+   "slot": "head",
+   "kind": "rigid",
+   "object": "ARM_ludo_plate_helm",
+   "channels": {
+    "primary": "metal"
+   },
+   "game_items": [
+    "great_helm",
+    "plate_helm"
+   ],
+   "scale": 0.3457,
+   "head_bbox_m": [
+    0.21,
+    0.31,
+    0.264
+   ],
+   "sf_bone": "Head",
+   "faces_per_class": [
+    10150
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/plate_helm.glb"
+  },
+  {
+   "ref": "ludo.longsword",
+   "slot": "weapon",
+   "kind": "rigid",
+   "object": "ARM_ludo_longsword",
+   "channels": {
+    "primary": "metal",
+    "fixed": "fixed"
+   },
+   "game_items": [
+    "longsword",
+    "broadsword"
+   ],
+   "hand": [
+    -0.579,
+    -0.081,
+    1.002
+   ],
+   "blade_dir": [
+    -0.203,
+    -0.96,
+    -0.194
+   ],
+   "sf_bone": "R_Wrist",
+   "faces_per_class": [
+    7685,
+    2111
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/longsword.glb"
+  },
+  {
+   "ref": "ludo.heater_shield",
+   "slot": "shield",
+   "kind": "rigid",
+   "object": "ARM_ludo_heater_shield",
+   "channels": {
+    "secondary": "metal",
+    "primary": "wood"
+   },
+   "game_items": [
+    "heater_shield"
+   ],
+   "centre": [
+    0.487,
+    0.001,
+    1.188
+   ],
+   "up": [
+    -0.677,
+    0.335,
+    0.655
+   ],
+   "sf_bone": "L_Elbow",
+   "faces_per_class": [
+    2752,
+    7180
+   ],
+   "source": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb"
+  }
+ ],
+ "base": "female",
+ "occlusion": "depth",
+ "depth": "16-bit greyscale PNG, same grid as the colour sheet; 65535 = 2.5 m towards the camera from the feet, 0 = 2.5 m away (sf_render DEPTH_RANGE), read only where the colour sheet is opaque. Compositing: per pixel, the opaque layer with the largest depth value is in front (depth_composite in tools/art-pipeline/armor_stage1.py is the reference)."
+}
