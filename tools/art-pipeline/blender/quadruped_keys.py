@@ -13,6 +13,10 @@ cannot make a gait (Ludo docs, "Animating with Prompts"). So the walk and the de
          LH 0, LF .25, RH .5, RF .75). The body bobs twice per cycle, the spine and tail sway, the head counters.
          The IK result is baked into plain quaternion keys and the constraints and targets are removed. In place: the
          game moves the creature, and strideTiles (written to the report) locks the cycle to the distance moved.
+         "gait": "hop" (the hare): the front pair and the hind pair each step in sync (the legs' phases: LH = RH,
+         LF = RF), the body rises "hop_m" over the "air" window of the cycle (and a third as high over "gather") and
+         pitches "pitch_deg" nose-up at take-off, nose-down at landing. A hop covers more ground than the paws slide:
+         "cycle_m" is the distance per cycle that strideTiles locks to (default stride_m / duty).
   death  the whole body rolls onto its side about the line of its feet (like a table tipping over), legs tuck, head
          and tail droop, with a small settle at the end. The last frame is the corpse.
 
@@ -120,6 +124,10 @@ def main():
     stride = WK.get('stride_m', 0.5 * height) * s_arm; lift = WK.get('lift_m', 0.12 * height) * s_arm
     bob = WK.get('bob_m', 0.03 * height) * s_arm; sway = math.radians(WK.get('sway_deg', 3)); tail_sway = math.radians(WK.get('tail_deg', 10))
     nod = math.radians(WK.get('nod_deg', 3))
+    hop = WK.get('gait') == 'hop'; hop_h = WK.get('hop_m', 0.25 * height) * s_arm; pitch = math.radians(WK.get('pitch_deg', 14))
+    air = WK.get('air', [0.35, 0.65]); gather = WK.get('gather', [0.85, 1.0])
+    def arc(t, w):                                                  # 0..1..0 over the window w of the cycle
+        return math.sin(math.pi * (t - w[0]) / (w[1] - w[0])) if w[0] < t < w[1] else 0.0
     empties = {}; cons = []
     for key, L in legs.items():
         last = L['chain'][-1]; b = arm.data.bones[last]
@@ -132,7 +140,9 @@ def main():
         t0 = f / N; reset_pose(arm)
         pb = arm.pose.bones[root]; br = arm.data.bones[root]
         dz = -bob * (0.5 - 0.5 * math.cos(4 * math.pi * t0))
+        if hop: dz = hop_h * (arc(t0, air) + arc(t0, gather) / 3)
         pb.location = br.matrix_local.to_3x3().inverted() @ (up * dz)
+        if hop: set_rel_rot(arm, root, lat, pitch * math.sin(2 * math.pi * (t0 - (air[0] + air[1]) / 2 + 0.5)))
         for i, n in enumerate(Q.get('spine', [])): set_rel_rot(arm, n, up, sway * math.sin(2 * math.pi * t0 - 0.4 * i))
         set_rel_rot(arm, Q['head'], up, -sway * 1.5 * math.sin(2 * math.pi * t0)); set_rel_rot(arm, Q['head'], lat, nod * math.sin(4 * math.pi * t0))
         for i, n in enumerate(Q.get('tail', [])): set_rel_rot(arm, n, up, tail_sway * math.sin(2 * math.pi * t0 - 0.6 * (i + 1)) / (1 + 0.3 * i))
@@ -153,7 +163,7 @@ def main():
     walk_mats = walk_mats[:N] + [walk_mats[0]]                         # the loop closes exactly
     act = bpy.data.actions.new(Q.get('walk_action', 'Walk')); act.use_fake_user = True
     key_from_matrices(arm, act, walk_mats, root); act.use_frame_range = True; act.frame_start = 0; act.frame_end = N
-    stride_m = stride / s_arm; px_per_m = cfg['figure_px'] / cfg['figure_height_m']
+    stride_m = WK.get('cycle_m', stride / s_arm / duty) if hop else stride / s_arm; px_per_m = cfg['figure_px'] / cfg['figure_height_m']
     report['walk'] = {'action': act.name, 'frames': N, 'duty': duty, 'stride_m': round(stride_m, 3), 'lift_m': round(lift / s_arm, 3),
                       'stride_px': round(stride_m * px_per_m, 1), 'stride_tiles': round(stride_m * px_per_m / TILE_PX, 3),
                       'phases': {k: L.get('phase', 0.0) for k, L in legs.items()}}
