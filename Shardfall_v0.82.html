@@ -7351,7 +7351,8 @@ function genAbeerdoom(carve, disc) {
   abCemetery(S, Gt);
   // 4. squares, yards, then streets on top, then the bridges (their decks replace water; parapets stand on the water edges)
   for (const a of M.areas) fill(a.rect, T[a.t], land);
-  for (const st of M.streets) annAlong(st.pts, st.w, (x, y) => { const t = Gt(x, y); if (t === T.WA || t === T.SH || t === T.CW || t === T.WL || t === T.FL) return; S(x, y, T[st.t]); mark(x, y); });
+  const keepTown = ANN.zones.filter(z => z.id === 'skaraland');   // the East Road stops at the landing's edge: old towns stay tile-for-tile as they were
+  for (const st of M.streets) annAlong(st.pts, st.w, (x, y) => { const t = Gt(x, y); if (keepTown.some(z => x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1)) return; if (t === T.WA || t === T.SH || t === T.CW || t === T.WL || t === T.FL) return; S(x, y, T[st.t]); mark(x, y); });
   for (const b of M.bridges) { const [x0, y0, x1, y1] = b.rect, t = T[b.t];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = Gt(x, y); S(x, y, k === T.WA || k === T.SH || k === T.BR || k === T.SBR ? t : T.RD); }
     if (b.t === 'SBR') for (const yy of [y0 - 1, y1 + 1]) { const ey = yy + (yy === y0 - 1 ? 1 : 0); let run = 0;
