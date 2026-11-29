@@ -46,7 +46,7 @@ with sync_playwright() as p:
     pg = br.new_page(viewport={'width': 1280, 'height': 800}); errs = []; start(pg, errs)
     ls = pg.evaluate(LABELS)
     check(pg.evaluate("() => __SF.P.sel") is None, 'nothing is selected at the start')
-    drawn = pg.evaluate("() => __SF.ents.filter(e => !e.gone && e.kind !== 'corpse' && e._npF === __SF.NPM.frame).map(e => String(e.actorId || e.aid || e.name))")
+    drawn = pg.evaluate("() => __SF.ents.filter(e => !e.gone && e.kind !== 'corpse' && e._npF === __SF.NPM.frame && !(__SF.insideBuild(e.x, e.y) && __SF.insideBuild(e.x, e.y) !== __SF.insideBuild(__SF.P.x, __SF.P.y))).map(e => String(e.actorId || e.aid || e.name))")
     named = {l['id'] for l in ls if l['t']}
     check(len(drawn) >= 4 and all(d in named for d in drawn), 'every actor drawn at the quay has a name without selection or hover', [d for d in drawn if d not in named])
     me = by(ls, lambda l: l['k'] == 'player')
@@ -100,9 +100,13 @@ with sync_playwright() as p:
     bad = [(i, j) for i in range(len(cr)) for j in range(i) if overlaps(cr[i], cr[j])]
     check(len(cr) == 6 and not bad, 'six overlapping rats: six names, none on top of another', bad)
     # heights settle over a few frames (rise fast, settle slowly), so let them settle before comparing two layouts
-    a = pg.evaluate("() => { for (let i = 0; i < 60; i++) __SF.render(); return __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); }")
-    b = pg.evaluate("() => { __SF.ents.reverse(); __SF.render(); const r = __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); __SF.ents.reverse(); return r; }")
-    check(all(abs(int(x) - int(y)) <= 1 for x, y in zip(sorted(map(int, a.split(','))), sorted(map(int, b.split(','))))), 'the layout does not depend on the order actors are stored in', [a, b])
+    # lay out the same frame's labels twice, in opposite storage orders (re-rendering would compare two animation frames:
+    # the v0.62 creatures breathe, so their measured tops move a pixel or two between frames)
+    a, b = pg.evaluate("""() => { for (let i = 0; i < 60; i++) __SF.render();
+      const src = __SF.NPM.pool.map(l => ({ x: l.x, y: l.y, w: l.w, h: l.h, pri: l.pri, d: l.d, key: l.key, c: __crowd.includes(l.e) }));
+      const run = arr => __SF.NPL.layout(arr.map(l => Object.assign({}, l)), { gap: 1 }).filter(l => l.c).sort((p, q) => p.key < q.key ? -1 : 1).map(l => Math.round(l.oy)).join(',');
+      return [run(src), run(src.slice().reverse())]; }""")
+    check(a == b and len(a.split(',')) == 6, 'the layout does not depend on the order actors are stored in', [a, b])
     pg.screenshot(path=os.path.join(shots, 'desktop_crowd.png'))
 
     # selection: the selected rat gets the first, unmoved place
@@ -141,6 +145,15 @@ with sync_playwright() as p:
       r.monOn = S.NPM.pool.filter(l => l.e.kind === 'mon' && l.text).length; return r; }""")
     check(off['t0'] == 'Names: on' and off['mon'] == 0 and off['monOn'] > 0, 'Menu → Names toggles them (on by default)', off)
 
+    # roofs (v0.58.1): someone inside a building is named only to a player inside the same building, as in UO
+    rf = pg.evaluate("""() => { const S = __SF, P = S.P; const e = S.ents.find(e => e.kind === 'npc' && !e.gone && !e.hidden && S.insideBuild(e.x, e.y)); if (!e) return null; const b = S.insideBuild(e.x, e.y);
+      const look = () => { for (let i = 0; i < 4; i++) S.render(); return S.NPM.pool.some(l => l.e === e && l.text); };
+      const keep = e.life ? e.life.thinkAt : 0; if (e.life) e.life.thinkAt = S.GT + 1e9; e.nav = null;
+      let ox = null; for (let r = 1; r < 8 && !ox; r++) for (let k = 0; k < 16 && !ox; k++) { const a = k / 16 * Math.PI * 2, x = b.x - r * Math.cos(a) - .5, y = b.y + b.h / 2 + r * Math.sin(a); if (!S.insideBuild(x, y) && S.canStand(P, x, y)) ox = [x, y]; }
+      if (!ox) return { noOutside: true };
+      P.x = ox[0]; P.y = ox[1]; const outside = look(); P.x = e.x + .3; P.y = e.y; const sameIn = S.insideBuild(P.x, P.y) === b && look();
+      return { who: e.name, outside, sameIn }; }""")
+    check(rf is None or (rf.get('outside') is False and rf.get('sameIn') is True), 'an NPC under a roof is not named from outside, and is named from inside the same building', rf)
     # a ghost sees only its own name
     gh = pg.evaluate("() => { const S = __SF; S.damagePlayer(9999, null); S.update(.05); S.render(); return S.NPM.pool.map(l => l.e === S.P ? 'me' : l.e.kind); }")
     check(gh == ['me'] or gh == [], 'a ghost sees no names but its own', gh)

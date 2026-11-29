@@ -935,8 +935,8 @@ function meditate() {
   if (SF.EQ.effective(P).med >= SF.SK.MED.armorBlocks) return log('Regenerative forces cannot penetrate your armor.', '#ffb070');
   P.meditating = { t0: GT, gained: 0 }; log('You enter a meditative trance. Moving or acting stops it.', '#9fd0ff');
 }
-function useSlot(i) {
-  const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; }
+function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
+function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'spell') return castSlot(s.id);
   if (s.k === 'act' && ABIL[s.id]) return ABIL[s.id].fn();
   if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Shardfall has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
@@ -1985,10 +1985,10 @@ function journalPanel() {
 let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; resetInput();
-  document.body.classList.add('scr-open'); $('#menuScr').hidden = k !== 'menu'; $('#mapScr').hidden = k !== 'map';
+  if (typeof closeMenu === 'function') closeMenu(true); document.body.classList.add('scr-open'); $('#mapScr').hidden = k !== 'map';
   if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
 }
-function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#menuScr').hidden = true; $('#mapScr').hidden = true; }
+function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#mapScr').hidden = true; }
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
 function buildMapImgs() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
@@ -2319,9 +2319,23 @@ function drawSheet(g, type, row, col, x, y) { const im = MSI[type], m = MON_SHEE
 /* ---- Bestiary sheets, v1.0.0 + v1.1.0 + v1.2.0 merged (src/bestiary-art.js): 160 px cells, rows S..SE, cols stepA, neutral, stepB, wind-up, impact; pivot from the manifest.
    Poses follow the simulation: 'tele' shows wind-up, the strike event (impactT) starts the impact → recover timing, movement plays the walk cycle.
    Facing is latched for the whole attack. Drawn unprocessed (no outline, tint or alpha threshold) so baked rims and glints survive. ---- */
-const BSI = {}, BSM = {}, BSV = {}, BMOB = {}; for (const m of BESTIARY.mobs) BMOB[m.id] = m;
-for (const k in BESTIARY.src) { const im = new Image(); im.onload = () => { BSI[k] = im; }; im.onerror = () => console.warn('bestiary sheet failed to load:', k); im.src = BESTIARY.src[k]; }
-for (const k in (BESTIARY.mask || {})) { const im = new Image(); im.onload = () => { BSM[k] = im; }; im.onerror = () => console.warn('bestiary mask failed to load:', k); im.src = BESTIARY.mask[k]; }
+const BSI = {}, BSM = {}, BMOB = {}; for (const m of BESTIARY.mobs) BMOB[m.id] = m;
+/* Sheets of the first three packs are small and decode at start. A creature with its own layout (v1.2.0 on: 30-odd columns, 20+ MB once decoded)
+   is decoded the first time it is on screen, so the phone holds only the species it is looking at; until then the older art is drawn. */
+const BSL = {}, BSR = {};
+/* A wide sheet drawn from directly makes the browser thrash when several are on screen (24 creatures of two 5600 px sheets: 3.3 ms against 0.2 ms at 4x
+   slowdown). So each sheet is also cut into one canvas per facing row (5600 x 160); drawing from those stays fast whatever the mix of species. */
+function bsRows(src) {
+  const F = BESTIARY.frame, n = Math.round(src.height / F.height || src.naturalHeight / F.height), W = src.naturalWidth || src.width, rows = [];
+  for (let r = 0; r < n; r++) { const c = document.createElement('canvas'); c.width = W; c.height = F.height; c.getContext('2d').drawImage(src, 0, r * F.height, W, F.height, 0, 0, W, F.height); rows.push(c); }
+  return rows;
+}
+function bsLoad(k) {
+  if (BSL[k] || !BESTIARY.src[k]) return; BSL[k] = 1;
+  const im = new Image(); im.onload = () => { BSR[k] = bsRows(im); BSI[k] = im; }; im.onerror = () => console.warn('bestiary sheet failed to load:', k); im.src = BESTIARY.src[k];
+  if (BESTIARY.mask && BESTIARY.mask[k]) { const mk = new Image(); mk.onload = () => { BSM[k] = mk; }; mk.onerror = () => console.warn('bestiary mask failed to load:', k); mk.src = BESTIARY.mask[k]; }
+}
+for (const k in BESTIARY.src) if (!(BMOB[k] && BMOB[k].layout)) bsLoad(k);
 const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + b, 0);
 /* creatures from bestiary v1.2.0 on (Ludo model + clips, rendered in Blender) carry their own layout: more frames per animation, a hit
    reaction and a death whose last frame is the corpse. Their walk advances with the distance actually moved (walk.strideTiles = tiles per
@@ -2332,16 +2346,30 @@ function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kin
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
 function bsVariantOf(e) { const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
-function bsSheet(type, v) {
-  const im = BSI[type]; if (!v || !im) return im; const mob = BMOB[type], vr = mob.variants && mob.variants[v]; if (!vr || !vr.primary || !BSM[type]) return im;
-  const key = type + '#' + v; if (BSV[key]) return BSV[key];
-  const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(BSM[type], 0, 0); const M = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, w, h), A = d.data;
+/* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
+   costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species. */
+const BSC = new Map(), BSREF = {};
+function bsRef(type) {
+  if (BSREF[type] != null) return BSREF[type];
+  const im = BSI[type], w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(BSM[type], 0, 0); const M = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); g.drawImage(im, 0, 0); const A = g.getImageData(0, 0, w, h).data;
   let ls = 0, lw = 0; for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255; ls += (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) * wp; lw += wp; }
-  const ref = lw ? ls / lw : 128, Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
+  c.width = c.height = 1; return (BSREF[type] = lw ? ls / lw : 128);
+}
+function bsCell(type, v, row, col) {
+  const key = type + '#' + v + '#' + row + '#' + col; let c = BSC.get(key); if (c) { BSC.delete(key); BSC.set(key, c); return c; }
+  const F = BESTIARY.frame, W = F.width, H = F.height, vr = BMOB[type].variants[v], ref = bsRef(type), Pc = [1, 3, 5].map(j => parseInt(vr.primary.slice(j, j + 2), 16));
+  c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(BSM[type], col * W, row * H, W, H, 0, 0, W, H); const M = g.getImageData(0, 0, W, H).data; g.clearRect(0, 0, W, H);
+  g.drawImage(BSR[type][row], col * W, 0, W, H, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), A = d.data;
   for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255, t = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / ref;
     for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], t) * wp; }
-  g.putImageData(d, 0, 0); return (BSV[key] = c);
+  g.putImageData(d, 0, 0); BSC.set(key, c); if (BSC.size > 500) BSC.delete(BSC.keys().next().value); return c;
+}
+function bsBlit(g, type, v, row, col, dx, dy, dw, dh) {   // one cell of a species' sheet, recoloured by the variant when it has one
+  const F = BESTIARY.frame, vr = v && BMOB[type].variants && BMOB[type].variants[v];
+  if (vr && vr.primary && BSM[type] && BSI[type]) g.drawImage(bsCell(type, v, row, col), 0, 0, F.width, F.height, dx, dy, dw, dh);
+  else g.drawImage(BSR[type][row], col * F.width, 0, F.width, F.height, dx, dy, dw, dh);
 }
 function bsTimed(an, ms, hold) { let f = 0; for (; f < an.frames.length - 1; f++) { if (ms < an.durationMs[f]) break; ms -= an.durationMs[f]; } return hold || ms < an.durationMs[f] ? an.frames[f] : null; }
 function bsLayoutPose(e, L) {
@@ -2368,17 +2396,18 @@ function bestiaryPose(e) {
   return { row, col: BA.idle.frames[0], ph: 'idle' };
 }
 function drawBestiary(g, e, x, y) {
-  const im = bsSheet(e.type, bsVariantOf(e)); if (!im) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
+  if (!BSR[e.type]) return false; const F = BESTIARY.frame, s = MON[e.type].artScale || 1;
   const p = bestiaryPose(e); e.pose = p;
-  g.imageSmoothingEnabled = false; g.drawImage(im, p.col * F.width, p.row * F.height, F.width, F.height, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  g.imageSmoothingEnabled = false; bsBlit(g, e.type, bsVariantOf(e), p.row, p.col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); }
   return true;
 }
 /* a layout creature's remains: its death animation from the moment it fell, then the settled last frame (the corpse) */
 function drawBestiaryCorpse(g, e, x, y) {
-  const L = bsLayout(e.mon), D = L && L.animations.death; if (!D || !BSI[e.mon]) return false; const im = bsSheet(e.mon, bsVariantOf(e)), F = BESTIARY.frame, s = MON[e.mon].artScale || 1;
+  bsLoad(e.mon);
+  const L = bsLayout(e.mon), D = L && L.animations.death; if (!D || !BSR[e.mon]) return false; const F = BESTIARY.frame, s = MON[e.mon].artScale || 1;
   const col = bsTimed(D, (GT - (e.t0 || 0)) * 1000, true); g.imageSmoothingEnabled = false;
-  g.drawImage(im, col * F.width, (e.sect || 0) * F.height, F.width, F.height, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
+  bsBlit(g, e.mon, bsVariantOf(e), e.sect || 0, col, Math.round(x - F.pivot[0] * s), Math.round(y - F.pivot[1] * s), Math.round(F.width * s), Math.round(F.height * s));
   if (e.cont && e.cont.items.length) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
   return true;
 }
@@ -2411,7 +2440,7 @@ function drawEnt0(e) {
   else if (e.kind === 'npc') drawScout(g, e, x, y, NPC_COL[e.role] || (e.life && LIFE_COL[e.life.prof]) || '#5a5a5a');
   // creature art, best first: a decoded bestiary sheet, a legacy MON_SHEETS sheet, the scout tint, then procedural art.
   // A sheet that is still decoding (or failed to load) falls through, so a creature is never drawn invisible.
-  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && BSI[e.type] && drawBestiary(g, e, x, y)) { }
+  else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && (BSL[e.type] || bsLoad(e.type), BSI[e.type]) && drawBestiary(g, e, x, y)) { }
   else if ((e.kind === 'mon' || (e.kind === 'pet' && e.type)) && MSI[e.type]) { drawSheet(g, e.type, e.sect, sheetFrame(e), x, y); }
   else if (e.kind === 'mon' && MON[e.type].scout) drawScout(g, e, x, y, MON[e.type].scout);
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
@@ -2487,10 +2516,12 @@ function npName(e) { const n = e === P ? P.name : e.name || (e.type && MON[e.typ
 function npW(font, t) { const k = font + '|' + t; let w = NPM.w.get(k); if (w === undefined) { if (NPM.w.size > 3000) NPM.w.clear(); w = mctx.measureText(t).width; NPM.w.set(k, w); } return w; }
 function npOverlay(g, S) {
   const L = NPM.pool, all = SETTINGS.names !== false, fs = Math.min(VW, VH) < 600 ? 12 : 13, font = `600 ${fs}px ${PXF}`; let n = 0; g.font = font;
+  const pIn = insideBuild(P.x, P.y);   // v0.58.1: an actor under a roof is named only to someone inside the same building (the roof fades only then), as in UO
   for (const e of ents) {
     if (e.gone) continue; const isC = e.kind === 'corpse', self = e === P;
     if (isC) { if (P.ghost || !(e === P.sel || e.mine || e.allyBody)) continue; }             // remains keep their own interaction rule
     else if (!NPL.visible({ self, gone: e.gone, dead: !!e.dead, hidden: !!e.hidden, invisible: e.invisUntil > GT, drawn: e._npF === NPM.frame, viewerGhost: !!P.ghost })) continue;
+    if (!self) { const ib = insideBuild(e.x, e.y); if (ib && ib !== pIn) continue; }
     const [x, fy] = S(e.x, e.y), hh = isC ? 18 : (e._nh || (e.type && MON[e.type] ? MON[e.type].h : 74)), top = fy - hh / CAM.f - 2;
     if (x < -150 || x > VW + 150 || top < -60 || top > VH + 80) continue;
     const sel = e === P.sel, near = (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7;
@@ -2607,15 +2638,16 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 let PANEL = null, PTAB = null, ASSIGN = null;
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
-function openPanel(k, tab) { resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }
+function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
 function renderPanel(top) {
   if (!PANEL || !P) return; const el = $('#panel'); let r = null; try { r = PANELS[PANEL] && PANELS[PANEL](); } catch (e) { console.error(e); }   // a panel that fails to build closes cleanly instead of leaving the HUD hidden
   if (!r) { closePanel(); return; }
-  const html = `<div class="ph"><b>${esc(r[0])}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="pb">${r[1]}</div>`; if (!top && el._h === html && !el.hidden) return;
-  const sb = el.querySelector('.pb'); const st = sb && !top ? sb.scrollTop : 0; el.innerHTML = html; el._h = html; el.hidden = false; el.querySelector('.pb').scrollTop = st;
+  const html = `<div class="ph sfh"><b>${esc(r[0])}</b>${r[2] || ''}<button class="x" data-a="close" aria-label="Close ${esc(r[0])}">×</button></div><div class="pb">${r[1]}</div>`; if (!top && el._h === html && !el.hidden) return;
+  const sb = el.querySelector('.pb'); const st = sb && !top ? sb.scrollTop : 0, kind = PANEL, fresh = el.hidden || el.dataset.kind !== kind; el.dataset.kind = kind; el.innerHTML = html; el._h = html; el.hidden = false; el.querySelector('.pb').scrollTop = st;
+  if (typeof placePanel === 'function') placePanel(fresh);
 }
 let bagSort = 'Category', bagUid = null;
 const bagSymbols = { weapon:'⚔', shield:'⛨', armor:'♜', coin:'◉', ore:'◆', metal:'▰', timber:'▥', reagent:'✧', potion:'⚗', tool:'⚒', food:'❧', medic:'✚', ammo:'➶', cloth:'▧' };
@@ -2722,11 +2754,9 @@ function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.S
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
     return `<span title="${esc(tip)}">${SF.STATS.NAME[k]}</span><span><button class="lk lk-${L[k]}" data-a="statlock" data-k="${k}" aria-label="${SF.STATS.NAME[k]} lock: ${L[k]} (tap to change)" title="${L[k]}">${sym[L[k]]}</button> ${b[k]}${eff !== b[k] ? ` <span class="note">(${eff} now)</span>` : ''}</span>`; }).join(''); }
 const PANELS = {
-  gear: () => { let h = `<div class="kv"><span>Title</span><span>${esc(SF.CREATION.title(P))}</span>${statRowsHtml()}<span>Attribute total</span><span>${SF.STATS.total(P)} / ${SF.STAT_CAP}</span><span>Health</span><span>${Math.floor(P.hp)} / ${SF.maxHp(P)}</span><span>Stamina</span><span>${Math.floor(P.stam)} / ${SF.maxStam(P)}</span><span>Mana</span><span>${Math.floor(P.mana)} / ${SF.maxMana(P)}</span><span>Armor rating</span><span>${armorVal()}</span><span>Carried</span><span>${fmtWt(carryWt())} / ${fmtWt(SF.carryCap(P))} · ${encumb().n}</span><span>Weapon</span><span>${wDef().fam} · ${wDef().dmg.join('–')} · reach ${wDef().reach} m · swing every ${swingDelayOf(P).toFixed(2)} s</span><span>Bound shrine</span><span>${SHRINES.find(s => s.id === P.bound).n}</span><span>Skills</span><span>${f1(SF.totalSkill(P))} / 700.0</span></div><div class="sec">Equipped ${btn('eqwin', 'Paper doll (C)', {}, 'ac')}</div>`;
-    for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (!it && !['weapon', 'shield', 'chest'].includes(s)) continue; h += `<div class="row"><span class="v" style="width:5.5em">${SF.EQ.SLOT[s].n}</span>${it ? rowIcon(it) : ''}<span class="nm">${it ? esc(iname(it)) : '<span class="note">empty</span>'}</span>${it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) ? btn('repair', 'Repair', { u: it.uid }) : ''}${it && SF.ITEMS[it.id].trade ? btn('uneq', 'Remove', { s }) : ''}</div>`; }
-    return ['Character', h + '<p class="note">Attributes grow as you use your skills (up to 100 each, 225 together). ▲ raise · ■ hold · ▼ lower: only a Raise attribute grows, and at 225 a gain takes a point from an attribute set to Lower.</p>']; },
   skills: () => skillsPanel(),
   spells: () => spellbookPanel(),
+  keys: () => keysPanel(),
   abilities: () => ['Abilities', `<p class="note">Use now or put an action on a hotbar slot. Every skill with a use is here; the Skills page has the same Use buttons.</p>` + ABIL_LIST.filter(([id]) => ABIL[id] || ['hide', 'track', 'meditate'].includes(id)).map(([id, n]) => `<div class="row"><span class="nm">${n}${cdLeft(id) > 0 ? ` <span class="note">${Math.ceil(cdLeft(id))} s</span>` : ''}</span>${btn('abil', 'Use', { id })}${btn('assign', 'Slot', { k: 'act', id })}</div>`).join('')],
   snoop: () => { const e = SNOOP; if (!e || e.gone || dist(e, P) > SF.SK.STEAL.range + .5) { SNOOP = null; return null; } const pack = npcPack(e);
     return [`${cap1(e.name || (MON[e.type] || {}).n)}'s pack`, '<p class="note">You peek inside. Stealing an item takes a moment, and you may be noticed.</p>' + (pack.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${(SF.itemKg({ id: it.id, qty: 1 }) * SF.WU).toFixed(1)} wt</span>${SF.ITEMS[it.id].trade ? btn('stealit', 'Steal', { u: it.uid }) : ''}</div>`).join('') || '<p class="note">Empty.</p>')]; },
@@ -2760,9 +2790,26 @@ const PANELS = {
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
-  menu: () => ['Menu', `<div class="grid2">${btn('open', 'Abilities', { p: 'abilities' })}${btn('open', 'Log', { p: 'log' })}${btn('zoom', 'Zoom ×' + ZOOM)}${btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on')}${btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout')}${btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)')}${btn('mute', muted ? 'Sound off' : 'Sound on')}${btn('music', SFXA.musicOn ? 'Music on' : 'Music off')}${btn('savenow', 'Save now')}${btn('open', 'How to play', { p: 'help' })}</div><p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`],
+  menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, E interact, B bandage self, 1–3 current bar slots, Tab target, Esc cancel.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+/* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
+function optionsPanel() {
+  const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
+  const row = (label, ctl, note) => `<div class="optrow"><span class="nm">${label}${note ? `<br><span class="note">${note}</span>` : ''}</span>${ctl}</div>`;
+  const onoff = (a, on) => btn(a, on ? 'On' : 'Off', {}, on ? 'ac' : '');
+  let h = '<div class="sec">Interface</div>';
+  h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid', [['grid', 'Grid'], ['classic', 'Classic']]), 'Grid: tidy tiles. Classic: a leather bag where items lie where you put them. Switching never changes what you carry.');
+  h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large']]));
+  h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
+  h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
+  h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
+  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>';
+  h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
+  h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
+  return ['Options', h];
+}
 let PICK = [];
 function uiOpen(k) { openPanel(k); snd('ui.open'); }   // deliberate panel changes only, never on re-render
 
@@ -2772,8 +2819,8 @@ const ACT = {
   bagsort: d => { bagSort = d.s; renderPanel(); },
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
-  hudmenu: () => { openScreen('menu'); snd('ui.open'); }, map: () => { openScreen('map'); snd('ui.open'); }, scrclose: () => { closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
-  mgo: d => { closeScreen(); ACT[d.p](); },
+  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
+  mgo: d => { closeMenu(true); closeScreen(); if (d.p === 'eqwin') openCharacter(); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; Q().beacon = 1; snd('quest.accept'); SF.addItem(P.pack, SF.newItem('wick', 1)); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; SF.addItem(P.pack, SF.newItem('wick', 1)); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
   qturn: () => { if (Q().beacon !== 2) return; Q().beacon = 3; snd('quest.complete'); SF.addItem(P.pack, SF.newItem('bandage', 5)); SF.addItem(P.pack, SF.newItem('gold', 40)); log('Quest complete: A Light for the Quay. +5 bandages, +40 gold.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); closePanel(); save(); },
@@ -3326,13 +3373,13 @@ function chatHear(l) {
 document.addEventListener('submit', e => { if (e.target.id !== 'chatbox') return; e.preventDefault(); const v = $('#chatin').value; chatClose(); chatSay(v); });
 addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); chatClose(); }, true);
 $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && document.activeElement !== $('#chatin') && !$('#chatbox').matches(':hover')) chatClose(); }, 150));
-addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea')) return;
+addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
-  if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey && !SCREEN) { e.preventDefault(); toggleEqWin(); refreshHud(); return; }
+  if (keyDispatch(e)) { refreshHud(); return; }   // v0.64: C, B, L, P, K, M, O, Q, E, F and every key you bound (src/keys.js)
   if (SCREEN || PANEL) {
     if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); }
     return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (e.key === 'q' || e.key === 'Q') ACT.cycle(); if (e.key === 'e' || e.key === 'E') interact(); if (e.key === 'b' || e.key === 'B') firstAid(P); if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } if (P && VH > VW && !ROTOK) $('#rot').hidden = false; else $('#rot').hidden = true; });
 
@@ -3563,7 +3610,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip };
+window.__SF = { bsLoad, drawBestiary, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)

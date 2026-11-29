@@ -37,7 +37,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `assets/music/v1.0.0/` — the Saltmarsh soundtrack: five MIDI sources, MP3 renders and `soundtrack.json`.
 - `src/assets.js` — embedded sprite sheets and art (data URIs; large, not meant for hand-editing).
 - `src/magery-art.js` — the 64 spell signs as one embedded atlas.
-- `src/bestiary-art.js` — the 17 bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
+- `src/bestiary-art.js` — the bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/v1.3.0/` (Bestiary 2.0 creatures),  `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
 - `assets/bestiary/v1.2.0/` — bestiary v1.2.0: creatures rendered in Blender from Ludo models (the orc), each with its own layout, R mask and colour variants; made by `tools/art-pipeline/bestiary_pack.py` (see `docs/art/orc-pilot/`).
 - `assets/bestiary/v1.1.0/` — bestiary v1.1.0 draft01: boar, marsh hound, mud snapper, mire spider, red deer and brown hare, with `manifest.json`, `validation.json` and `README.txt`; extracted from `assets/bestiary/Shardfall_Bestiary_v1.1.0_draft01.zip`.
 - `src/magic.js` — casting in the world: prepare → hold → release, targets, effects, fields, runes, summons, spellbook panel, hotbar signs.
@@ -75,13 +75,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `server/` — the game server (Node 22, TypeScript, Fastify, WebSocket, PostgreSQL, Supabase Auth): `server/src` (auth, accounts, characters, realtime, world tick, db), `server/dev` (docker compose: PostgreSQL + Supabase Auth + Mailpit), `server/Dockerfile`. `package.json` holds its scripts (`npm run dev`, `migrate`, `typecheck`, `test`). Docs: `docs/server/`.
 - `supabase/migrations/` — the online database schema (schema `game`), applied by the Supabase CLI or `npm run migrate`.
 - `src/tail.html` — closes the game script block and the page.
-- `build.sh` — joins the parts into the game: `./build.sh 0.67` → `Shardfall_v0.67.html` (web build, about 11 MB); `./build.sh 0.67 --offline` → `Shardfall_v0.60_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
+- `build.sh` — joins the parts into the game: `./build.sh 0.67` → `Shardfall_v0.67.html` (web build, about 11 MB); `./build.sh 0.67 --offline` → `Shardfall_v0.67_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
 - `Shardfall_v0.67.html` — the current built game.
 - `src/gear.js` — equipment appearance (`SF.GEAR`, pure, no DOM): one description of what a character looks like in its equipment, shared by the paper doll, the world sprite, NPCs and corpses: each piece's material channels (metal, wood, hide, cloth) from `SF.matOf` and `EQ.matColor`, stud metal, blade and handle, the occlusion rules (helmets and hair, two-handed weapons and the off hand), a stable appearance key, corpse snapshots, NPC presets and the clip → rig animation map.
 - `src/human-rig.js` — the layered human rig (`HUMAN_RIG`, pure): the classic-humans-v2 body with the layered-armor-v1 armor painter, 112×100 cells, 8 directions, 29 animations, both bodies; builds draw lists that `src/gear-render.js` paints.
 - `src/equipment-art.js` — Medieval Equipment Art v1 pieces and material masks, embedded (generated: `python3 tools/embed_equipment_art.py > src/equipment-art.js` reads `asset-packs/medieval-equipment-art-v1/Shardfall_Medieval_Equipment_Art_v1.zip`; needs Pillow).
 - `src/gear-render.js` — the layered equipment renderer: the fitted paper doll with the painted pieces, per-channel recolouring through the masks, world strips from the rig, NPCs, corpses, caches, and the "New art" switch (off by default; `?gear=new` / `?gear=old`).
 - `src/painted-art.js` — Painted Human Candidates v0.1, accepted cells only (generated: `python3 tools/painted_candidates.py --embed`; `--check` verifies it, `qa.json` and `missing.json` are current).
+- `src/ui-shell.js` — the v0.64 window shell: one window order and focus, placement and per-window position memory, UI scale, the compact menu, Escape order, the Character window entry points. `src/keys.js` — desktop key bindings (C B L P K M O E F and your own keys for spells and abilities, stored per character on this device).
 - `src/painted.js` — `SF.PAINTED` (pure): which human, state and direction has a validated painted frame. `src/painted-render.js` draws it before the layered renderer, developer flag only.
 - `assets/humans/painted-candidates-v0.1/` — `review.json` (manual QA verdicts), `qa.json` (every frame, metrics, accepted/rejected and why), `missing.json` (art still needed). `docs/humans/PAINTED_CANDIDATES.md` explains them.
 - `tools/sprites3d/` — the 3D → sprite pipeline (v1.0.0): `sf_render.py` renders a rigged Blender character and each armour piece as separate layers with material masks, in 8 directions; `sf_pack.py` packs and checks them into the 128×128 / anchor (64, 106) contract. How-to: `tools/sprites3d/README.md`; tests: `python3 tools/sprites3d/test_pack.py`.
@@ -147,10 +148,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/e2e/online_flow.py` — two accounts in Chrome (desktop and an iPhone-sized touch browser): register, confirm by email, create with the creator, meet in the lobby, sign out; the offline save is byte-identical afterwards: `python3 tests/e2e/online_flow.py`
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.67.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
-- `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.59.html`
+- `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.67.html`
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
-- `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.59.html [chrome] [screenshot-dir]`
-- `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.59.html [chrome] [--shots DIR]`
+- `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.67.html [chrome] [screenshot-dir]`
+- `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.67.html [chrome] [--shots DIR]`
 
 ## v0.67 — War mode online, and the wiki's controls
 
@@ -159,6 +160,29 @@ A small follow-up to v0.61's war mode.
 - **Online world** (`src/online.js`): Tab and the Peace/War button now work online too. Attack raises the weapon before it asks the server to engage, and going back to peace stands the server down (the target is cleared), so online you also attack only from war mode. The server itself still holds no war flag; adding one, and refusing a target from a character in peace mode, is the follow-up.
 - **Player wiki:** the Controls page lists Tab as war / peace, Space as Attack, Q as next target, and the phone's Peace/War and Attack buttons. War mode is no longer listed under "Coming soon".
 - Nothing else changes: no gameplay, balance or save changes.
+
+## v0.66 — Camp patrol fixes after the terrain update (fix)
+
+- **Distant fights no longer settle twice.** When a fight between creatures far from you ended in a draw, the one that broke away is moved off out of reach. On the new terrain it sometimes found nowhere to go, and the same pair was settled again a second later. A pair that has just been settled is now left alone for 15 seconds, and the one breaking away tries more places to go.
+- **A patrol at the end of its road says it is looking around** (developer panel) from the moment it arrives.
+- **Patrol smoke:** the near-player fight check fights until a blow lands (up to 8 s): four blows in a row can all miss.
+- Numbered v0.66 because the open PRs hold up to v0.65. No save-format change. Tests: `tests/world-smoke/phase7b.py`.
+
+## v0.65 — Names stay under the roof (fix)
+
+Names of people and creatures inside a building no longer show through its roof. As in Ultima Online, an actor under a roof is named only to someone inside the same building, which is exactly when the roof fades away; step inside and the shopkeeper's name is there, step out and it goes with the roof. Your own name always shows, and actors outside are named as before.
+
+Not changed: save format, gameplay, art. `tests/nameplate-smoke/run.py` checks an NPC indoors from outside (no name) and from inside the same building (named).
+
+## v0.64 — Menu, Character window, Backpack views and key bindings
+
+- **Menu:** a small pop-out beside the menu button (Character, Backpack, Skills, Spellbook, Journal, Map; Options and Event log in a footer). On a phone it is three tiles across, about 236 px wide. Escape, close and an outside press dismiss it, and the dismissing press never moves, targets or attacks.
+- **Character:** Gear, Equip and the paper doll are one window with all 18 slots around the figure. Armor, damage and carried weight are on the main view; the rest, including attribute locks, is under Details. Compare, equip, remove and repair update the numbers at once.
+- **Backpack:** Grid and Classic views of the same inventory. Classic lets you place items freely and remembers positions per character on this device (`shardfall.bagpos.v1.<character>`, not in the save). Nothing is duplicated or lost when switching views, equipping or reloading.
+- **Windows:** one family of title bars, close buttons and frames, a carved-wood gump look drawn in CSS. Options gained window size, movable windows, remembered positions and a layout reset.
+- **Keys (desktop):** C character, B backpack, L journal, P spellbook, K skills, M map, O options, E interact, F bandage yourself (was B). Options > Key bindings gives any spell or ability its own key, warns on conflicts, never fires while typing, and saves per character on this device.
+- **Art:** painted Ludo textures (parchment paperdoll backdrop, wood window surface, leather bag, stone item wells) in `assets/art/ui/`, inlined as small WebP tiles. 8 Ludo credits, logged in the UI ledger in the project files; the CSS gradients remain as the fallback.
+- **No save-format change.**
 
 ## v0.61.3 — Eight save and gameplay fixes
 
@@ -315,6 +339,7 @@ Numbered v0.55 because the numbers below it were taken or reserved when it was c
 - `tests/wardrobe.test.js` — the NPC wardrobe (data validation, determinism, regional uniforms, real equipment untouched, every piece resolves in SF.GEAR): `node tests/wardrobe.test.js Shardfall_v0.67.html`
 - `tests/server/` — server suites (`npm run test:unit` needs nothing; `npm run test:server` needs `server/dev/docker-compose.yml`): protocol, rules adapter and crypto units; accounts and sessions (register, email verification, login, logout, reset, expired / revoked sessions, CSRF, origins, rate limits, Google/Apple plumbing, export, deletion); characters (server-side validation, starter kit, forged values, names and slots under concurrency, ownership, delete / restore / purge); realtime (authenticated upgrade, two accounts' presence, takeover, reconnect, limits, refusing client-authoritative messages).
 - `tests/e2e/online_flow.py` — two accounts in Chrome (desktop and an iPhone-sized touch browser): register, confirm by email, create with the creator, meet in the lobby, sign out; the offline save is byte-identical afterwards: `python3 tests/e2e/online_flow.py`
+- `tests/ui-shell-smoke/run.py` — menu, Character, Grid and Classic backpack, equip flow, mouse and touch, old saves, scale, Escape order; `tests/keys-smoke/run.py` — default keys, your own bindings, conflicts, reserved keys, no firing while typing: `python3 tests/<dir>/run.py Shardfall_v0.67.html`.
 - `tests/e2e/live_world.ts` — the built game against the real server `World` in Chrome (no database): keepers in view, the shop and bank panels with the real buttons, desktop and phone (`--phone`, `--shots DIR`). A developer harness, not in CI; needs Node Playwright: `NODE_PATH=… tsx tests/e2e/live_world.ts`
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.67.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
@@ -346,6 +371,19 @@ Built on v0.46 (merchant ambushes, #66). Numbered v0.53 because the open server 
 - **Test timing.** The sound smoke waits for the loot panel and for each kill instead of fixed pauses, so "opening the corpse rummages; Take All gives one coin cue" no longer races a slow runner (`tests/sfx-smoke/run.py`) Its mute check also waits for the voices to stop, rather than a fixed 250 ms. The creation smoke's "a new Swordsman kills a rat and bandages himself" now waits out the whole 15 s self-bandage and looks for the heal; at 9 s it only saw the slow natural regen, so one stray hit failed it (`tests/creation-smoke/run.py`). The soak's printout adds each one's town and rest timer.
 
 Tests: check-build, all 15 rules suites, sound smoke (48/48), creation smoke, the adventurer, death, law, phase 5 and 6 and leash world smokes, and 1-day soaks pass (the last one on the final v0.46.1 build, after merging v0.46's merchant ambushes; the ambush rules suite and world smoke pass too). The adventurer smoke's body check now accepts bandages or draughts bought back while resting in town.
+
+## v0.62 — Bestiary 2.0 art: Ludo creatures, rendered in Blender (pack v1.3.0)
+
+Owner decision (2026-11-28): Ludo creatures replace the bestiary v1 art. This build embeds the first batches, made with the orc pipeline (`tools/art-pipeline/make_creature.py`, one command per creature).
+
+- **Pack v1.3.0** (`assets/bestiary/v1.3.0/`): one sheet and one greyscale R mask per creature, each with its own layout (idle, walk, attack, hit, death in 8 directions) and colour variants. Creatures get no armour.
+  - Replace the old art under the same ids: dire_wolf, lizardman, troll, ettin, lich_lord, deer, boar.
+  - New sheets (ids ready for gameplay to wire up): rat, skeleton, bear, zombie, ratman, ogre, cougar, horse, cow, sheep, mummy, wraith, headless_one, cyclops, daemon, goat (the boar attack was re-rolled with Ludo's "Forward Gore" clip).
+- **Quadrupeds** have no walk or death in Ludo's library, so `tools/art-pipeline/blender/quadruped_keys.py` keys a lateral-sequence walk and a tip-over death in Blender from the rig map found by `tools/art-pipeline/quadruped_rig_map.py`.
+- **Humanoids** reuse the orc's Ludo clips by bone name (no new clips bought).
+- `tools/embed_bestiary.py` now merges v1.3.0 too; deer and boar take over the v1.1.0-draft01 ones through `replaces`.
+- Ledger of every Ludo job and credit: `docs/art/bestiary2/ludo_ledger.tsv`; per-creature render reports: `docs/art/bestiary2/runs/<id>/SUMMARY.txt`. Source GLBs and clips are under `assets/art/ludo/<creature>/v1.0.0/`.
+- The hare (six-legged rig, needs a hop gait), winged creatures, spiders and serpents are not done yet.
 
 ## v0.52 — Server Trainers v1: lessons from the townsfolk, on the server (alpha)
 

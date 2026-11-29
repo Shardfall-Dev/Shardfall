@@ -1,0 +1,22 @@
+make_creature: ratman (ratman) with C:\Program Files\Blender Foundation\Blender 5.3\blender.exe
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b -P tools/art-pipeline/blender/import_ludo_base.py -- --glb ...
+    import_ludo_base: clip conversion check on Walk0: 0.0000 m
+    import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/idle_idle_loop_quaternius.glb has no joint for bone(s) bone_6, bone_7, bone_8, bone_9, bone_18, bone_24, bone_25, bone_26, bone_27, bone_28, bone_29, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43, bone_44, bone_45, bone_46, bone_50, bone_52, bone_53, bone_54, bone_55, bone_59 (left at rest)
+    import_ludo_base: Idle <- idle_idle_loop_quaternius.glb: 61 frames at 24 fps, one cycle = frames 16-46 (2.00 cycles in the clip)
+    import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/attack_1h_slash_diagonal.glb has no joint for bone(s) bone_6, bone_7, bone_8, bone_9, bone_18, bone_24, bone_25, bone_26, bone_27, bone_28, bone_29, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43, bone_44, bone_45, bone_46, bone_50, bone_52, bone_53, bone_54, bone_55, bone_59 (left at rest)
+    import_ludo_base: Attack <- attack_1h_slash_diagonal.glb: 84 frames at 24 fps, does not repeat
+    import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/hit_hit_chest_quaternius.glb has no joint for bone(s) bone_6, bone_7, bone_8, bone_9, bone_18, bone_24, bone_25, bone_26, bone_27, bone_28, bone_29, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43, bone_44, bone_45, bone_46, bone_50, bone_52, bone_53, bone_54, bone_55, bone_59 (left at rest)
+    import_ludo_base: Hit <- hit_hit_chest_quaternius.glb: 9 frames at 24 fps, does not repeat
+    import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/death_death01_quaternius.glb has no joint for bone(s) bone_6, bone_7, bone_8, bone_9, bone_18, bone_24, bone_25, bone_26, bone_27, bone_28, bone_29, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43, bone_44, bone_45, bone_46, bone_50, bone_52, bone_53, bone_54, bone_55, bone_59 (left at rest)
+    import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/death_death01_quaternius.glb has no joint for bone(s) bone_6, bone_7, bone_8, bone_9, bone_18, bone_24, bone_25, bone_26, bone_27, bone_28, bone_29, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43, bone_44, bone_45, bone_46, bone_50, bone_52, bone_53, bone_54, bone_55, bone_59 (left at rest)
+    import_ludo_base: Death <- death_death01_quaternius.glb: 59 frames at 24 fps, does not repeat
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\ratman.blend -P tools/art-pipeline/blender/creature_masks.py -- ...
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\ratman_masked.blend -P tools/sprites3d/sf_render.py -- --config C:\Users\pitre\Projects\Shardfall-blender\work\ratman_render.json
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\ratman_masked.blend -P tools/art-pipeline/blender/walk_check.py -- --action Walk0 --report C:\Users\pitre\Projects\Shardfall-blender\work\ratman_walk.json
+  strideTiles from walk_check: 1.008
+bestiary_pack: ratman, 32 columns x 8 rows (5120x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
+bestiary_pack: all checks pass
+ 
+bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\ratman_preview.gif
+
+make_creature: ratman done

@@ -24,7 +24,7 @@ document.addEventListener('pointerdown', e => {
   if (!UIPOP.stack.length) return;
   const keep = e.target.closest('#ipop,#ctxm,#itip');
   if (keep) return;
-  const onTile = e.target.closest('[data-a=baginspect]');            // another backpack tile switches the popup on its click
+  const onTile = e.target.closest('[data-a=baginspect],[data-a=eqsel]');   // another backpack tile or paper doll slot switches the popup on its click
   if (!onTile) for (const p of UIPOP.stack.slice()) if (p.id === 'ipop') popClose('ipop');
   if (e.target === cv || e.target.closest('#c')) { e.stopPropagation(); e.preventDefault(); CLICK_SWALLOW = performance.now() + 400; }
 }, true);
@@ -60,6 +60,29 @@ const IPOP = { key: null, cmp: false, confirm: null, sig: '', html: '', at: null
 const FINE = matchMedia('(hover: hover) and (pointer: fine)');
 const DROP_CONFIRM_GOLD = 25;   // an item (or stack) worth this much, or anything exceptional, rare, magical or marked, asks before it drops
 function ipopItem(key) { if (!key || !P) return null; const i = key.indexOf(':'), k = key.slice(0, i), v = key.slice(i + 1); return k === 'pack' ? findU(P.pack, v) : k === 'eq' ? P.equip[v] : null; }
+/* a paper doll slot (v0.64): what is worn there and every backpack piece that fits, each compared with it, one tap to equip */
+const SLOT_POP_MAX = 8;
+function slotCandidates(s) { const cur = P.equip[s]; return P.pack.items.filter(it => { const d = SF.ITEMS[it.id]; return d && d.slot === s && it !== cur; })
+  .sort((a, b) => (s === 'weapon' ? 0 : EQ.protection(b) - EQ.protection(a)) || SF.itemName(a).localeCompare(SF.itemName(b)) || a.uid - b.uid); }
+function slotPopHtml(s) {
+  const S = EQ.SLOT[s], cur = P.equip[s], two = s === 'shield' && !cur && EQ.twoHanded(P.equip.weapon);
+  let h = `<button class="x ipx" data-a="ipclose" aria-label="Close slot">×</button><div class="ipslot">${esc(S.n)}</div>`;
+  if (cur) {   // tall screens show the worn piece in full; short ones a one-line summary that opens on demand, so the swap list stays in view
+    const full = IPOP.more || VH >= 600, d = SF.ITEMS[cur.id], key = d.cat === 'shield' ? 'Shield AR ' + f1w(EQ.shieldAR(cur)) : d.slot === 'weapon' ? (() => { const w = SF.weaponOf(cur), r = w && dmgRange(w); return r ? 'Damage ' + r[0] + '–' + r[1] : ''; })() : d.fam && d.cat !== 'jewelry' ? 'Protection ' + f1w(EQ.protection(cur)) : '';
+    if (full) { h += itemTip(cur, { compare: false, icon: 44 }); const desc = itemDesc(cur); if (desc) h += `<p class="ipdesc">${esc(desc)}</p>`; }
+    else h += `<div class="ipworn">${bagIcon(cur, 36)}<span class="ipcn"><b>${esc(d.fam ? EQ.fullName(cur) : SF.itemName(cur))}</b><span class="note">${esc([key, cur.cond !== undefined && SF.WEARABLE(cur.id) ? 'durability ' + Math.max(0, Math.round(cur.cond)) + '/' + (cur.maxc || 100) : ''].filter(Boolean).join(' · '))}</span></span></div>`;
+    h += `<div class="acts ipacts">${ipopActions(cur, 'eq:' + s)}${VH < 600 ? btn('ipmore', full ? 'Less' : 'Stats', {}, full ? 'on' : '') : ''}</div>`; }
+  else h += `<p class="note ipempty">${two ? 'Both hands hold your ' + esc(SF.itemName(P.equip.weapon)) + '.' : 'Nothing worn here.'}</p>`;
+  const list = slotCandidates(s);
+  if (list.length) {
+    h += `<div class="ipcands"><div class="ipcl">${cur ? 'Swap with' : 'From your backpack'}</div>`;
+    for (const it of list.slice(0, SLOT_POP_MAX)) { const cmp = compareLines(it).replace(/<span class="note">vs [^<]*<\/span>/, '');
+      h += `<div class="ipcand">${bagIcon(it, 32)}<span class="ipcn"><b data-tip="pack:${it.uid}">${esc((it.qty > 1 ? it.qty + ' × ' : '') + (SF.ITEMS[it.id].fam ? EQ.fullName(it) : SF.itemName(it)))}</b>${cmp || '<span class="note">no change</span>'}</span>${btn('equip', 'Equip', { u: it.uid, slot: s }, 'ac')}</div>`; }
+    if (list.length > SLOT_POP_MAX) h += `<p class="note">${list.length - SLOT_POP_MAX} more in the backpack.</p>`;
+    h += '</div>';
+  } else if (!cur) h += `<p class="note">Nothing in your backpack fits here.</p>`;
+  return h;
+}
 function itemWorth(it) { const d = SF.ITEMS[it.id]; if (!d) return 0; if (it.id === 'gold') return it.qty || 1; return d.fam ? EQ.value(it) : (SF.PRICES[it.id] || 0) * (it.qty || 1); }
 function isValuable(it, q) {
   const d = SF.ITEMS[it.id]; if (!d) return false; const part = q && it.qty > 1 ? Math.min(1, q / it.qty) : 1;   // dropping part of a stack: that part's worth
@@ -82,7 +105,7 @@ function ipopActions(it, key) {
   if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
   a = bagActions2(it);
   if (d.stack && it.qty > 1) a = a.replace(/(<button[^>]*data-a="split"[^>]*>Split half<\/button>)/, '$1' + btn('split', 'Split 1', { u: it.uid, q: 1 }));
-  if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Inspect', {}, IPOP.cmp ? 'on' : '');
+  if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Compare', {}, IPOP.cmp ? 'on' : '');
   return a;
 }
 function ipopHtml(it, key) {
@@ -99,17 +122,21 @@ function ipopHtml(it, key) {
 }
 function placeIpop() {
   const el = $('#ipop'); if (el.hidden) return; const w = el.offsetWidth, h = el.offsetHeight;
-  const cell = IPOP.key && IPOP.key.startsWith('pack:') ? document.querySelector(`#panel .bagcell[data-u="${IPOP.key.slice(5)}"]`) : null;
+  const k = IPOP.key || '', slot = k.startsWith('eq:') || k.startsWith('slot:') ? k.slice(k.indexOf(':') + 1) : null;
+  const cell = k.startsWith('pack:') ? document.querySelector(`#panel .bagcell[data-u="${k.slice(5)}"],#panel .bagitem[data-u="${k.slice(5)}"]`) : slot ? document.querySelector(`#eqwin .eqs[data-s="${slot}"]`) : null;
   const r = cell ? cell.getBoundingClientRect() : IPOP.at; if (cell) IPOP.at = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
   let L, T;
-  if (r) { L = r.right + 8; if (L + w > VW - 6) L = r.left - w - 8; if (L < 6) L = cl((r.left + r.right) / 2 - w / 2, 6, Math.max(6, VW - w - 6)); T = cl(r.top, 6, Math.max(6, VH - h - 6)); }
+  // beside the window that holds the item (the paper doll or the backpack) when there is room, so the doll and the other tiles stay visible and clickable
+  const win = cell && cell.closest('#eqwin,#panel') ? cell.closest('#eqwin,#panel').getBoundingClientRect() : null;
+  if (win && (win.right + 8 + w <= VW - 6 || win.left - 8 - w >= 6)) { L = win.right + 8 + w <= VW - 6 ? win.right + 8 : win.left - w - 8; T = cl(r.top - 10, 6, Math.max(6, VH - h - 6)); }
+  else if (r) { L = r.right + 8; if (L + w > VW - 6) L = r.left - w - 8; if (L < 6) L = cl((r.left + r.right) / 2 - w / 2, 6, Math.max(6, VW - w - 6)); T = cl(r.top, 6, Math.max(6, VH - h - 6)); }
   else { L = (VW - w) / 2; T = (VH - h) / 2; }
   el.style.left = Math.round(L) + 'px'; el.style.top = Math.round(T) + 'px';
 }
 function openItemPop(key) {
-  const it = ipopItem(key); if (!it) return closeItemPop();
+  const it = key && key.startsWith('slot:') ? EQ.SLOT[key.slice(5)] : ipopItem(key); if (!it) return closeItemPop();
   tipCancel(); hideTip(); hideCtx(); popClose('ctxm');
-  const fresh = IPOP.key !== key; IPOP.key = key; if (fresh) { IPOP.cmp = false; IPOP.confirm = null; IPOP.at = null; }
+  const fresh = IPOP.key !== key; IPOP.key = key; if (fresh) { IPOP.cmp = false; IPOP.confirm = null; IPOP.at = null; IPOP.more = false; }
   IPOP.sig = ''; refreshItemPop(true); const el = $('#ipop'); if (fresh) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
   popOpen('ipop', () => closeItemPop(true));
 }
@@ -117,15 +144,22 @@ function closeItemPop(fromStack) {
   const el = $('#ipop'); if (!IPOP.key && el.hidden) return; IPOP.key = null; IPOP.cmp = false; IPOP.confirm = null; IPOP.sig = ''; IPOP.html = ''; el.hidden = true; el.innerHTML = '';
   if (!fromStack) popDrop('ipop');
   if (bagUid !== null && PANEL === 'bag') { bagUid = null; renderPanel(); }
+  if (EQW.sel) { EQW.sel = null; renderEqWin(true); }
 }
 /* cheap signature first: the popup is rebuilt only when the item (or what it is compared with) actually changed */
 function refreshItemPop(force) {
-  if (!IPOP.key) return; const it = ipopItem(IPOP.key);
+  if (!IPOP.key) return;
+  if (IPOP.key.startsWith('slot:')) {   // the slot view lives while the Character window is open
+    const s = IPOP.key.slice(5); if (!P || P.ghost || !EQ.SLOT[s] || $('#eqwin').hidden) return closeItemPop();
+    const cur = P.equip[s], sig = ['slot', s, cur && cur.uid, cur && cur.cond, P.pack.ver, P.pack.items.length, P.equip.weapon && P.equip.weapon.uid, Math.round(P.str), IPOP.more, VH < 600].join('|');
+    if (!force && sig === IPOP.sig) return; IPOP.sig = sig; const el = $('#ipop'), html = slotPopHtml(s); if (html !== IPOP.html) { el.innerHTML = html; IPOP.html = html; } el.hidden = false; el.classList.toggle('touch', !FINE.matches); el.classList.add('slotpop'); placeIpop(); return;
+  }
+  const it = ipopItem(IPOP.key);
   if (!it || !P || P.ghost || (IPOP.key.startsWith('pack:') && PANEL !== 'bag')) return closeItemPop();
   const d = SF.ITEMS[it.id], cur = d.slot ? P.equip[d.slot] : null;
   const sig = [it.uid, it.qty, it.cond, it.uses, it.quality, cur && cur.uid, cur && cur.cond, IPOP.cmp, IPOP.confirm && IPOP.confirm.u, Math.round(P.str), Math.round(P.stam / 10)].join('|');
   if (!force && sig === IPOP.sig) return; IPOP.sig = sig;
-  const el = $('#ipop'), html = ipopHtml(it, IPOP.key); if (html !== IPOP.html) { el.innerHTML = html; IPOP.html = html; } el.hidden = false; el.classList.toggle('touch', !FINE.matches); placeIpop();
+  const el = $('#ipop'), html = ipopHtml(it, IPOP.key); if (html !== IPOP.html) { el.innerHTML = html; IPOP.html = html; } el.hidden = false; el.classList.toggle('touch', !FINE.matches); el.classList.remove('slotpop'); placeIpop();
 }
 /* every way an item can be dropped (popup, context menu, paper doll) asks first when it is valuable */
 { const baseDrop = ACT.drop; ACT.drop = (d, b) => {
@@ -137,7 +171,8 @@ Object.assign(ACT, {
   baginspect: d => { const key = 'pack:' + d.u; if (IPOP.key === key) { closeItemPop(); return; } bagUid = +d.u; renderPanel(); openItemPop(key); },
   ipclose: () => { closeItemPop(); snd('ui.close'); },
   ipcmp: () => { IPOP.cmp = !IPOP.cmp; refreshItemPop(true); },
-  ipnodrop: () => { IPOP.confirm = null; refreshItemPop(true); } });
+  ipnodrop: () => { IPOP.confirm = null; refreshItemPop(true); },
+  ipmore: () => { IPOP.more = !IPOP.more; refreshItemPop(true); } });
 { const base = openCtx; openCtx = function (src, x, y) { closeItemPop(); base(src, x, y); if (!$('#ctxm').hidden) popOpen('ctxm', () => hideCtx()); }; }
 { const base = hideCtx; hideCtx = function () { base(); popDrop('ctxm'); }; }
 { const base = closePanel; closePanel = function () { base(); if (IPOP.key) closeItemPop(); }; }
