@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.82</title>
+<title>Shardfall v0.87</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -5357,6 +5357,10 @@ function kitSwapProps(LMD) {
   for (const k in one) if (ENV_SPR['int_' + one[k]]) LMD[k] = (g, p) => envDraw(g, 'int_' + one[k], p.x, p.y);
   if (ENV_SPR.int_signpost) LMD.sign = (g, p) => envDraw(g, 'int_signpost', p.x, p.y);
   if (ENV_SPR.int_table) LMD.table = (g, p) => envDraw(g, p.long ? 'int_table_long' : 'int_table', p.x, p.y);
+  // market stalls, crate stacks and benches were flat placeholder boxes (red/white bar on two sticks, tan cubes, a brown plank);
+  // draw them with the Saltmarsh and mining kit sprites that Vespar's market already uses (Mynoc, Abeerdoom and every town that borrows these)
+  const kit = { awning: 'awning_market', crates: 'crate_shipping', bench: 'bench_oak' };
+  for (const k in kit) if (ENV_SPR[kit[k]]) LMD[k] = (g, p) => envDraw(g, kit[k], p.x, p.y);
   if (ENV_SPR.int_counter) LMD.counter = (g, p) => { const n = p.len || 3; for (let i = 0; i < n; i++) envDraw(g, 'int_counter', p.x + i, p.y); };
 }
 /* ================= WORLD TERRAIN (kit world-v1): ground materials and blended transitions for the whole map =================

@@ -86,5 +86,9 @@ function kitSwapProps(LMD) {
   for (const k in one) if (ENV_SPR['int_' + one[k]]) LMD[k] = (g, p) => envDraw(g, 'int_' + one[k], p.x, p.y);
   if (ENV_SPR.int_signpost) LMD.sign = (g, p) => envDraw(g, 'int_signpost', p.x, p.y);
   if (ENV_SPR.int_table) LMD.table = (g, p) => envDraw(g, p.long ? 'int_table_long' : 'int_table', p.x, p.y);
+  // market stalls, crate stacks and benches were flat placeholder boxes (red/white bar on two sticks, tan cubes, a brown plank);
+  // draw them with the Saltmarsh and mining kit sprites that Vespar's market already uses (Mynoc, Abeerdoom and every town that borrows these)
+  const kit = { awning: 'awning_market', crates: 'crate_shipping', bench: 'bench_oak' };
+  for (const k in kit) if (ENV_SPR[kit[k]]) LMD[k] = (g, p) => envDraw(g, kit[k], p.x, p.y);
   if (ENV_SPR.int_counter) LMD.counter = (g, p) => { const n = p.len || 3; for (let i = 0; i < n; i++) envDraw(g, 'int_counter', p.x + i, p.y); };
 }
