@@ -2,7 +2,7 @@
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
    AO tiles east of the origin. Coordinates in this file are local (x − AO) unless a name says global.
-   Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE ≈ 6.15 tiles/s at full stick). Since v0.23 the
+   Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE: 6.15 tiles/s at full stick when it was drawn, 4.1 since v0.82). Since v0.23 the
    wilderness between the towns is stretched ×1.35 (annStretch): forge → first ore face ≈ 19 s (unchanged, inside Mynoc),
    Mynoc → Vespar by cart road ≈ 104 s, Skara landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
    Moonglen harbor → college ≈ 24 s (unchanged) — measured in tests/anniabreen-smoke. */

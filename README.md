@@ -151,6 +151,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.83.html`
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.83.html [chrome] [screenshot-dir]`
+- `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.83.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.83.html [chrome] [--shots DIR]`
 
 ## v0.83 — Alligators and giant serpents in the world
@@ -160,6 +161,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Spawns stay out of guard zones:** the wild homes use the same rule as every Bestiary 2.0 wild spawner (not next to protected town ground, not in the starter slice); the camp and dungeon homes are far outside every town.
 - `B2` in `src/bestiary2.js` gains `drop` (loot or carving keys a creature should not inherit from its base). The catalogue marks both as `art1`; `server/data/` is re-exported (`tools/export-world.py`), so the online world spawns them too.
 - **No save format change.** Sounds are stand-ins (boar for the alligator, mire spider for the serpent) until they get takes of their own.
+
+## v0.82 — Slower movement, UO mouse walking and a red outline on your attack target
+
+- **Everything moves slower, together.** Walk speed drops from 6.15 to 4.1 tiles a second and running from 7.95 to 5.3 (UO's on-foot run is about 5). One constant does it: `SF.MOVE_SCALE` in `src/rules.js` (was 1.5, now 1.0). You, townsfolk, guards, the merchant, adventurers, raiders, pets, summons and every creature already moved at their speed × this number, offline and on the server (`shared/movement.js` keeps the same value; a unit test checks the two agree), so chases and fights keep their old balance: a hound still outpaces your walk and still loses to your run. When the towns are rebuilt, this is the one number to tune.
+- **Running costs less stamina:** 5 a second instead of 7 (`SF.SPRINT_DRAIN`). Weapon swing stamina is unchanged (it belongs to the weapon registry and its balance sim).
+- **UO-style mouse movement on computers.** Hold the right mouse button over the world and your character walks toward the pointer for as long as you hold it; hold Shift as well to run. The browser's right-click menu no longer opens over the world. WASD/arrows, Shift, the left-side drag stick and every touch control work as before; online play uses the same input.
+- **Red outline on the creature or person you are attacking.** A target you only selected keeps the ring at its feet; once you attack it (armed in war mode), its sprite is outlined in red as well. Works for bestiary creatures, layered humans and every other renderer, offline and online, and overhead names still sit at the right height.
+- In-game help and the player wiki's Controls page describe the new controls. No save format change: old saves load as before.
 
 ## v0.81 — Server Stability v1: a world that keeps ticking, and war mode on the server
 
