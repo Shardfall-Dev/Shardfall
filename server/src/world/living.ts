@@ -8,9 +8,14 @@
      · save(): every SAVE_MS and at shutdown each system's snapshot is written if it changed, a realm's rows in one
        transaction, under the realm's epoch. A process that has been replaced by a newer one is fenced: it stops saving and
        /api/health turns 503.
+   Since step 3 the world's writes and the characters' item writes go through one ordered queue (opts.queue, the gateway's item
+   queue), and capture() hands a system's row to a character's item transaction (rule 7: what passes between a character and
+   the ground is written at once, together, or not at all). So the database only ever moves from one consistent moment to a
+   later one, whatever is written first.
    A living system is a WorldSystem. The rules stay in src/world.js (SIM) and the shared modules; a system here only holds
    state, asks the rules and answers restore / pulse / snapshot. Every call into a system runs through World.guard. */
-import type { World } from './world';
+import type { World, WorldRows } from './world';
+import { groundSystem } from './ground';
 import type { WorldStore, SaveRow } from './store';
 import type { PopulationSave } from './creatures';
 
@@ -52,20 +57,24 @@ export function populationSystem(world: World, realmId: string, note: (what: str
     pulse(dt) { p.settle(dt); },
     snapshot: () => p.pack() };
 }
-export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void): WorldSystem[] => [coreSystem(world, realmId), populationSystem(world, realmId, note)];
+export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
+  [coreSystem(world, realmId), populationSystem(world, realmId, note), groundSystem(world, realmId, now, note)];
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();
-  stats = { realms: 0, pulses: 0, pulseMs: 0, maxPulseMs: 0, saves: 0, rowsSaved: 0, bytesSaved: 0, lastSaveAt: 0, saveErrors: 0, restoreErrors: 0, skippedRows: 0, fenced: false };
+  stats = { realms: 0, pulses: 0, pulseMs: 0, maxPulseMs: 0, saves: 0, rowsSaved: 0, bytesSaved: 0, lastSaveAt: 0, saveErrors: 0, restoreErrors: 0, skippedRows: 0, fenced: false,
+    atOnce: 0, atOnceSkipped: 0 };   // step 3: world rows written inside a character's item transaction, and the times that could not be done
   private timer: NodeJS.Timeout | null = null;
   private saving: Promise<void> | null = null;
   private now: () => number; private log: Log;
-  constructor(private world: World, private store: WorldStore, opts: { now?: () => number; log?: Log } = {}) {
-    this.now = opts.now || Date.now; this.log = opts.log || ((level, msg, extra) => { if (level !== 'info') console.error('living world: ' + msg, extra || ''); });
+  /* every write waits its turn behind the ones asked for before it (the gateway's item queue; alone, it runs at once) */
+  private queue: (job: () => Promise<void>) => Promise<void>;
+  constructor(private world: World, private store: WorldStore, opts: { now?: () => number; log?: Log; queue?: (job: () => Promise<void>) => Promise<void> } = {}) {
+    this.now = opts.now || Date.now; this.queue = opts.queue || (job => job()); this.log = opts.log || ((level, msg, extra) => { if (level !== 'info') console.error('living world: ' + msg, extra || ''); });
   }
 
   /* make and restore the realms. Throws if a realm's rows cannot be read: the caller must not start the world. */
-  async boot(realmIds: string[], make: (realmId: string) => WorldSystem[] = id => defaultSystems(this.world, id, (what, extra) => this.log('info', what, extra))) {
+  async boot(realmIds: string[], make: (realmId: string) => WorldSystem[] = id => defaultSystems(this.world, id, (what, extra) => this.log('info', what, extra), this.now)) {
     for (const realmId of realmIds) {
       if (this.realms.has(realmId)) continue;
       const claim = await this.store.claim(realmId), rows = await this.store.load(realmId);
@@ -99,37 +108,67 @@ export class Living {
     const ms = performance.now() - t0; this.stats.pulses++; this.stats.pulseMs += ms; if (ms > this.stats.maxPulseMs) this.stats.maxPulseMs = ms;
   }
 
-  /* write what changed. Snapshots are taken together, before the first write, so a realm's systems agree with each other.
-     A failed write is counted and tried again at the next save; nothing here ever throws into the caller. */
+  /* write what changed. Snapshots are taken together, now, so a realm's systems agree with each other; the write itself waits
+     its turn in the queue. life.last is what was last handed to the queue for each row (forgotten again if that write fails),
+     so an unchanged row is not written twice. A failed write is counted and tried again at the next save; nothing here ever
+     throws into the caller. */
   save(): Promise<void> {
     if (!this.saving) this.saving = this.saveNow().catch(e => { this.stats.saveErrors++; this.log('error', 'saving the world failed', { err: (e as Error).message }); }).finally(() => { this.saving = null; });
     return this.saving;
   }
+  /* one system's snapshot as JSON; null if it failed or is over the row limit (the row in the database stays as it was) */
+  private take(life: RealmLife, s: WorldSystem): string | null {
+    const out: { json?: string } = {};
+    this.world.guard('snapshot:' + s.key, () => { out.json = JSON.stringify(s.snapshot()); });
+    if (out.json === undefined) return null;
+    if (Buffer.byteLength(out.json) > LIVING.maxRowBytes) { this.stats.skippedRows++; this.log('error', 'a world system snapshot is over the row limit and was not saved', { realm: life.realmId, system: s.key, bytes: Buffer.byteLength(out.json) }); return null; }
+    return out.json;
+  }
+  private forget(life: RealmLife, rows: Map<string, string>) { for (const [k, j] of rows) if (life.last.get(k) === j) life.last.delete(k); }
+  private fence(life: RealmLife) {
+    if (this.stats.fenced) return; this.stats.fenced = true;
+    this.log('fatal', 'another server process has taken this realm (a newer epoch): this one stops saving the world and must be stopped', { realm: life.realmId, epoch: life.epoch });
+  }
   private async saveNow() {
     if (this.stats.fenced) return;
-    const jobs: { life: RealmLife; rows: SaveRow[]; snap: Map<string, string> }[] = [];
+    const waits: Promise<void>[] = [];
     for (const life of this.realms.values()) {
-      const rows: SaveRow[] = life.pending.slice(), snap = new Map<string, string>();
+      const pend = life.pending.splice(0, life.pending.length), rows: SaveRow[] = pend.slice(), mine = new Map<string, string>();
       for (const s of life.systems) {
-        const out: { json?: string } = {};
-        this.world.guard('snapshot:' + s.key, () => { out.json = JSON.stringify(s.snapshot()); });
-        if (out.json === undefined) continue;   // the snapshot failed: the row in the database stays as it was
-        if (Buffer.byteLength(out.json) > LIVING.maxRowBytes) { this.stats.skippedRows++; this.log('error', 'a world system snapshot is over the row limit and was not saved', { realm: life.realmId, system: s.key, bytes: Buffer.byteLength(out.json) }); continue; }
-        if (life.last.get(s.key) === out.json) continue;
-        rows.push({ key: s.key, version: s.version, json: out.json }); snap.set(s.key, out.json);
+        const json = this.take(life, s);
+        if (json === null || life.last.get(s.key) === json) continue;
+        rows.push({ key: s.key, version: s.version, json }); mine.set(s.key, json); life.last.set(s.key, json);
       }
-      jobs.push({ life, rows, snap });
+      waits.push(this.queue(async () => {
+        if (this.stats.fenced) return;
+        const at = this.now();
+        let ok: boolean;
+        try { ok = await this.store.save(life.realmId, life.epoch, rows, at); }
+        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
+        if (!ok) { this.fence(life); return; }
+        this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
+      }));
     }
-    for (const { life, rows, snap } of jobs) {
-      const at = this.now();
-      let ok: boolean;
-      try { ok = await this.store.save(life.realmId, life.epoch, rows, at); }
-      catch (e) { this.stats.saveErrors++; this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); continue; }
-      if (!ok) { this.stats.fenced = true; this.log('fatal', 'another server process has taken this realm (a newer epoch): this one stops saving the world and must be stopped', { realm: life.realmId, epoch: life.epoch }); return; }
-      life.pending.splice(0, life.pending.length);
-      for (const [k, j] of snap) life.last.set(k, j);
-      this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
+    await Promise.all(waits);
+  }
+  /* rule 7 (step 3): the rows of these systems as they are this instant, to be written inside a character's item transaction
+     (Characters.saveInventory). write() runs in that transaction under the realm's epoch and throws if this process has been
+     replaced, so the items are not written either; done() and failed() report how the transaction ended. null: there is
+     nothing to write with (no such realm, or the snapshot failed), and the caller saves the items alone. */
+  capture(realmId: string, keys: string[]): WorldRows | null {
+    const life = this.realms.get(realmId); if (!life) return null;
+    const rows: SaveRow[] = [], mine = new Map<string, string>();
+    for (const key of keys) {
+      const s = life.systems.find(x => x.key === key); if (!s) continue;
+      const json = this.take(life, s); if (json === null) { this.stats.atOnceSkipped++; return null; }
+      rows.push({ key, version: s.version, json }); mine.set(key, json);
     }
+    if (!rows.length) return null;
+    for (const [k, j] of mine) life.last.set(k, j);
+    return {
+      write: async c => { if (this.stats.fenced || !(await this.store.saveIn(c, realmId, life.epoch, rows, this.now()))) { this.fence(life); throw new Error('this server process no longer owns the realm ' + realmId); } },
+      done: () => { this.stats.atOnce++; this.stats.rowsSaved += rows.length; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json); },
+      failed: () => this.forget(life, mine) };
   }
   /* the last save of a process (shutdown): after any save already on its way, so the final state is the one written */
   async flush() { if (this.saving) await this.saving; await this.save(); }

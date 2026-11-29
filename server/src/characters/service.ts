@@ -139,9 +139,12 @@ export class Characters {
     return r.rowCount || 0;
   }
   /* save a character's items exactly as the world holds them (Server Items v1): in one transaction its rows are replaced by the
-     current list; an item that arrived from someone else (a looted body, a pile) moves to this character by its id */
-  async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[]) {
+     current list; an item that arrived from someone else (a looted body, a pile) moves to this character by its id.
+     also (Server Living World step 3, rule 7): more to write in the same transaction, the ground an item came from or went to.
+     If it throws, nothing is written. */
+  async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[], also?: (c: Tx) => Promise<void>) {
     await tx(this.db, async c => {
+      if (also) await also(c);
       await c.query('delete from game.items where character_id = $1', [characterId]);
       if (!rows.length) return;
       await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)

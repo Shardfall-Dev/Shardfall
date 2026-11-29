@@ -48,17 +48,29 @@ export class Gateway {
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any) {
     world.onFlush(() => this.flush());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
-    world.onInventory = (a: Actor) => { void this.saveItems(a); };
+    world.onInventory = (a: Actor, ground?: boolean) => { void this.saveItems(a, !!ground); };
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
   /* save a character's items (Server Items v1). The rows are taken now, and every save in the server runs in one queue, in the
      order the changes happened: an item handed from one character to another (a body looted by its owner, a pile picked up) is
      always written to its latest holder last. A failed save is retried with the next change or the next periodic save. */
   private itemQueue: Promise<void> = Promise.resolve();
-  private saveItems(a: Actor) {
+  /* Server Living World step 3: the world's own saves wait in the same queue (Living's opts.queue), so the ground and the
+     characters' items are always written in the order things happened. A job that fails never stops the queue. */
+  enqueue(job: () => Promise<void>): Promise<void> {
+    this.itemQueue = this.itemQueue.then(job).then(() => undefined, e => { this.log.error({ err: (e as Error).message }, 'a queued save failed'); });
+    return this.itemQueue;
+  }
+  /* characters whose last save with the ground failed: their next save takes the ground with it again */
+  private groundRetry = new Set<string>();
+  /* ground (rule 7): something passed between this character and the ground (a drop, a take, a death). The ground row as it
+     is this instant is written in the same transaction as the items: both or neither, so nothing is duplicated or lost. */
+  private saveItems(a: Actor, ground = false) {
     if (!a.ch || this.stopping) return this.itemQueue;
-    const id = a.characterId, rows = rowsOf(a.ch);
-    this.itemQueue = this.itemQueue.then(() => this.chars.saveInventory(id, rows)).then(() => undefined, e => { a.invDirty = true; this.log.error({ err: (e as Error).message, character: id }, 'saving items failed'); });
+    const id = a.characterId, rows = rowsOf(a.ch), retry = this.groundRetry.delete(id), living = this.world.living;
+    const g = (ground || retry) && living && living.capture ? living.capture(a.realmId, ['core', 'ground']) : null;
+    this.itemQueue = this.itemQueue.then(() => this.chars.saveInventory(id, rows, g ? c => g.write(c) : undefined)).then(() => { if (g) g.done(); },
+      e => { a.invDirty = true; if (g) { g.failed(); this.groundRetry.add(id); } this.log.error({ err: (e as Error).message, character: id }, 'saving items failed'); });
     return this.itemQueue;
   }
   /* save positions (never blocks the tick; failures are logged and retried at the next save) */

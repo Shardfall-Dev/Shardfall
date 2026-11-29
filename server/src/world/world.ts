@@ -62,6 +62,8 @@ export interface Trade { characterId: string; op: string; keeper: string; itemDe
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
 const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
+/* Server Living World step 3 (rule 7): world rows that must be written in the same transaction as a character's items */
+export interface WorldRows { write(c: unknown): Promise<void>; done(): void; failed(): void }
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
 /* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
 export interface RealmCore { ids: SimIds }
@@ -82,19 +84,20 @@ export class World {
   private keeperRealms = new Set<string>();
   private eco: EconomyData | null = null;
   onTrade: (t: Trade) => void = () => {};
-  /* called when a character's items changed and must be saved now (the gateway writes them) */
-  onInventory: (a: Actor) => void = () => {};
+  /* called when a character's items changed and must be saved now (the gateway writes them). ground: something passed between
+     the character and the ground, so the ground is written in the same transaction (Server Living World step 3, rule 7) */
+  onInventory: (a: Actor, ground?: boolean) => void = () => {};
   private creatureOpts: CreatureOpts | null;
   private host: CreatureHost;
   private SF: any = null;
   private crng: (() => number) | SimRng = () => .5;
   private cores = new Map<string, RealmCore>();
   /* Server Living World: the abstract life of everything nobody is near, run every PULSE_TICKS (set by Living) */
-  living: { pulse(dt: number): void } | null = null;
+  living: { pulse(dt: number): void; capture?(realmId: string, keys: string[]): WorldRows | null } | null = null;
   private nextNid = 1;
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0 };
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, groundUnsaved: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -378,7 +381,7 @@ export class World {
     if (!(pop && pop.prot(a.s.x, a.s.y))) {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
       this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
-      this.inventoryChanged(a, true);
+      this.inventoryChanged(a, true, false, true);   // the body and what the character still holds: one transaction (rule 7)
     }
   }
   /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
@@ -407,9 +410,10 @@ export class World {
     if (stat) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }
   }
   /* ---------- items (Server Items v1) ---------- */
-  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null }) {
+  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string }) {
     stamp(this.SF, o.items);
-    const r: Remains = { kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1,
+    const id = o.id || this.coreOf(realmId).ids.seq(o.pile ? 'pile' : 'corpse');
+    const r: Remains = { id, until: 0, untilOf: NaN, kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1,
       cont: { cid: 'r' + this.nextNid, kind: o.pile ? 'pile' : 'corpse', items: o.items, ver: 0 }, name: o.name, mon: o.mon ?? null, owner: o.owner ?? null, ownerName: o.ownerName ?? null,
       expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null };
     this.remains.set(r.nid, r); this.place(r); return r;
@@ -418,7 +422,18 @@ export class World {
     const items = rollLoot(this.SF, d, this.crng);
     this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
   }
-  private removeRemains(r: Remains) { this.remains.delete(r.nid); this.unplace(r); }
+  private removeRemains(r: Remains) { this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id); }
+  /* Server Living World step 3 (server/src/world/ground.ts): the ground of a realm for its saved row, and back from it */
+  clearRemains(realmId: string) { for (const r of [...this.remains.values()]) if (r.realmId === realmId) this.removeRemains(r); }
+  /* one saved remains back on the ground under its own id; null if that id is already in the world */
+  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null }): Remains | null {
+    if (!this.SF) throw new Error('no item rules: the ground cannot be restored');
+    return this.coreOf(realmId).ids.claim(o.id) ? this.addRemains(realmId, o) : null;
+  }
+  knownSpecies(type: string) { return !!(this.creatureOpts && Object.prototype.hasOwnProperty.call(this.creatureOpts.data.species, type)); }
+  /* a boot check (ground.ts auditGround): items on the ground that a character also holds are taken off the ground */
+  groundSids(): string[] { const out: string[] = []; for (const r of this.remains.values()) for (const it of r.cont.items) out.push(it.sid); return out; }
+  forgetGroundItems(sids: Set<string>) { let n = 0; for (const r of this.remains.values()) { const k = r.cont.items.length; r.cont.items = r.cont.items.filter((it: any) => !sids.has(it.sid)); if (r.cont.items.length !== k) { n += k - r.cont.items.length; r.cont.ver++; } } return n; }
   private decayStep() { const now = this.now; for (const r of [...this.remains.values()]) if (now >= r.expires || (r.pile && !r.cont.items.length)) this.removeRemains(r); }
   /* the remains' contents changed: everyone in view gets the new list; an emptied pile goes */
   private remainsChanged(r: Remains) {
@@ -429,12 +444,12 @@ export class World {
   }
   /* after any change to a character's items: identities fixed, movement follows the weight, the owner gets the new inventory,
      others see the new look if a worn piece changed, and the items are saved (now, or with the next save for wear and arrows) */
-  inventoryChanged(a: Actor, now: boolean, lookChanged = false) {
+  inventoryChanged(a: Actor, now: boolean, lookChanged = false, ground = false) {
     stamp(this.SF, allItems(a.ch));
     const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); a.s.stam = Math.min(a.s.stam, a.ctx.stamMax);
     this.sink(a, 'inv', inventoryOf(a.ch));
     if (lookChanged) { a.info = Object.assign({}, a.info, { equip: wornOf(a.ch) }); this.event(a.realmId, a.s.x, a.s.y, { k: 'look', t: a.nid, equip: a.info.equip }); }
-    if (now) { a.invDirty = false; this.onInventory(a); } else a.invDirty = true;
+    if (now) { a.invDirty = false; this.onInventory(a, ground); } else a.invDirty = true;
   }
   private wornOut(a: Actor, worn: boolean, broke: any[]) {
     if (!worn) return; a.invDirty = true;
@@ -466,8 +481,9 @@ export class World {
       }
       case 'drop': {
         const it = own(cmd.item); if (!it) return 'That item is gone.'; const worn = Object.values(ch.equip).includes(it);
-        let pile: Remains | null = null;
-        for (const r of this.remains.values()) if (r.pile && r.realmId === a.realmId && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) < ITEMS.pileJoin) { pile = r; break; }
+        let pile: Remains | null = null, lying = 0;
+        for (const r of this.remains.values()) if (r.pile && r.realmId === a.realmId) { lying += r.cont.items.length; if (!pile && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) < ITEMS.pileJoin) pile = r; }
+        if (lying >= ITEMS.maxPileItems) return 'There is no room left on the ground.';
         const res = EQ.dropItem(ch, { uid: it.uid, qty: cmd.qty }, (out: any) => {
           if (pile) { pile.cont.items.push(out); pile.expires = this.now + ITEMS.pileLife; }
           else pile = this.addRemains(a.realmId, { name: 'dropped items', items: [out], x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true });
@@ -475,7 +491,7 @@ export class World {
         });
         if (!res.ok) return cap1(res);
         stamp(this.SF, pile!.cont.items, new Set(allItems(ch).map((i: any) => i.sid)));   // a split-off stack gets its own id
-        this.inventoryChanged(a, true, worn); this.remainsChanged(pile!); return null;
+        this.inventoryChanged(a, true, worn, true); this.remainsChanged(pile!); return null;
       }
       case 'take': case 'takeall': {
         const n = remainsNear(); if (n.err) return n.err; const r = n.r!;
@@ -486,7 +502,7 @@ export class World {
           const q = cmd.op === 'take' && cmd.qty !== undefined ? cmd.qty : it.qty;
           const res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
         }
-        if (took) { this.inventoryChanged(a, true); this.remainsChanged(r); }
+        if (took) { this.inventoryChanged(a, true, false, true); this.remainsChanged(r); }
         return took ? (why && cmd.op === 'takeall' ? 'Stopped: ' + why : null) : why || 'Not possible.';
       }
       case 'split': {
