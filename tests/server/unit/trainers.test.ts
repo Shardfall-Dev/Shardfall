@@ -62,7 +62,7 @@ test('the exported teachers are the build’s: Master Vey, the healers, the scho
     if (SF.SK.TRAINERS[r]) assert.equal(JSON.stringify(ECO.trainers[r]), JSON.stringify(SF.SK.TRAINERS[r]), 'what ' + r + ' teaches is the rules’ table');
     else assert.ok(ECO.trainers[r].length > 0 && ECO.trainers[r].every((k: string) => SF.SKILL[k]), r + ' is a Mynoc shopkeeper (src/mynoc-people.js adds its lessons to the table at load): its lessons are real skills');
   }
-  assert.equal(ECO.posts.filter(p => p.kind === 'bank').length, 6, 'the banks are unchanged');
+  assert.equal(ECO.posts.filter(p => p.kind === 'bank').length, 10, 'the banks are unchanged (six, plus Abeerdoom’s four from v0.74)');
 });
 
 test('a teacher: open shows the lessons by the rules; a lesson costs one gold per tenth, is saved and told as a gain', () => {

@@ -27,6 +27,8 @@ with sync_playwright() as p:
     def: (typeof CR !== 'undefined' ? null : null) }; }""")
   pg.wait_for_timeout(1200)
   check(r['zone'] == 'abeerdoom' and abs(r['x'] - 414.5) < 3 and abs(r['y'] - 1051.7) < 3, f"a character created for Abeerdoom starts on Exchange Square ({r['x']:.1f}, {r['y']:.1f}, zone {r['zone']})", r)
+  r = pg.evaluate("() => { const o = __SF.questObjective(); return o ? o.t : null; }")
+  check(r and 'Lord Scottish' in r, f'a new Abeerdoom character is first sent to court ({r})', r)
   r = pg.evaluate("() => { const c = __SF.SF.CREATION; return { first: c.TOWNS[0].id, tpl: c.TEMPLATES.map(t => t.town) }; }")
   check(r['first'] == 'abeerdoom' and all(t == 'abeerdoom' for t in r['tpl']), 'Abeerdoom is the first starting town and every template suggests it', r)
   # 1. the plan was built: every building where the plan puts it, inside the capital, a clear tile apart
@@ -82,11 +84,14 @@ with sync_playwright() as p:
   check(r['panel'] == 'bank' and r['inBank'] == 0 and r['inPack'] == 1, 'after a reload, East Bank pays out the same ring: exactly one copy, now in the pack', r)
   # 7. the court: Lord Scottish on his throne in the Great Hall, an audience by day, closed at night; the chamberlain and herald know the hours
   r = run(pg, """const k = npcNamed('Lord Scottish'); out.king = k && { x: k.x, y: k.y, inside: (S.insideBuild(k.x, k.y) || {}).id, role: k.role }; const said = [];
-    const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0;
+    const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0; out.objAfter = S.questObjective();
+    out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
     out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom').length;
     out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
   check(r['king'] and r['king']['inside'] == 'ab_hall' and r['king']['role'] == 'king', 'Lord Scottish stands at his throne inside the Great Hall', r['king'])
   check((not r['open']) or r['aud'] >= 1, f"speaking to Lord Scottish during court hours opens an audience (court open: {r['open']}, audiences: {r['aud']})", r)
+  check(r['objAfter'] is None, 'after the audience the capital sets no further errand (no arrow to the far Saltmarsh Quay)', r['objAfter'])
+  check(not r['offPost'], 'every Abeerdoom guard stays at the post the plan gives it', r['offPost'])
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs
   r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")

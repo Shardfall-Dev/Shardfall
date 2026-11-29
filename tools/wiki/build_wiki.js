@@ -238,10 +238,15 @@ ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');
 const npcs = [...annSrc.matchAll(/npc\('([a-z_]+)', '([^']*)', [\d.]+, [\d.]+, '([a-z]+)'\)/g)].map(m => ({ role: m[1], name: m[2], town: m[3] }));
+// Abeerdoom (v0.74, src/abeerdoom.js): the capital's keepers from AB_PEOPLE, its guards from AB_GUARD_POSTS
+const abSrc = fs.readFileSync(path.join(ROOT, 'src/abeerdoom.js'), 'utf8'), abPeople = abSrc.slice(abSrc.indexOf('const AB_PEOPLE'), abSrc.indexOf('];', abSrc.indexOf('const AB_PEOPLE')));
+for (const m of abPeople.matchAll(/\['([a-z_]+)', '([^']*)'/g)) npcs.push({ role: m[1], name: m[2], town: 'abeerdoom' });
+const abGuards = abSrc.slice(abSrc.indexOf('const AB_GUARD_POSTS'), abSrc.indexOf('];', abSrc.indexOf('const AB_GUARD_POSTS')));
+for (const _ of abGuards.matchAll(/'post_[a-z_0-9]+'/g)) npcs.push({ role: 'guard', name: 'guard', town: 'abeerdoom' });
 const ROLE = { banker: 'Banker', boat: 'Boat captain', ferry: 'Ferry', fishmonger: 'Fishmonger', fletcher: 'Fletcher', guard: 'Guard', healer: 'Healer', innkeeper: 'Innkeeper', mage: 'Mage', miner: 'Mine stores', packet: 'Packet boat', provisioner: 'Provisions', ranger: 'Ranger', reagents: 'Reagents', scholar: 'Scholar', smith: 'Smith', stable: 'Stables', tailor: 'Tailor', tinker: 'Tinker', workshop: 'Bowyer / workshop' };
-const TOWN = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland: 'Skara Bryn landing', moonglen: 'Moonglen' };
+const TOWN = { abeerdoom: 'Abeerdoom', vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland: 'Skara Bryn landing', moonglen: 'Moonglen' };
 const townNames = Object.assign({}, TOWN);
-let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>
+let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>\n<p><b>Abeerdoom</b> is the royal capital and the town new characters start in. It stands in the Crownlands, west of the old mainland, on both banks of the River Abbe: West Bank on Exchange Square beside the moated Royal Castle, East Bank across the water (both banks share one ledger), five bridges, the Royal Docks with a packet to Vespar, and a moongate outside the East Gate. Lord Scottish, King of Abeerdoom, holds court in the Great Hall from 9 to 18. The cemetery beyond the north-west corner is unguarded: its dead are easy first loot.</p>
 <h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
 <h2>Townsfolk</h2><p>Named townsfolk keep homes, work and daily routines. The ones below are in the current game.</p>`;
 for (const t of Object.keys(townNames)) {

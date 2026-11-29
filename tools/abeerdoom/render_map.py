@@ -27,7 +27,7 @@ COL = {'G': (138, 168, 104), 'TR': (78, 118, 66), 'WA': (64, 104, 170), 'SH': (1
        'WL': (120, 112, 104), 'CW': (96, 94, 92), 'DI': (176, 150, 112), 'FG': (240, 110, 40), 'AN': (60, 60, 70), 'BR': (150, 112, 70), 'SBR': (150, 150, 150), 'AK': (220, 120, 220), 'CL': (104, 96, 90),
        'MR': (110, 138, 92), 'FN': (130, 98, 56), 'HB': (150, 170, 100), 'CP': (110, 150, 70), 'GV': (110, 110, 118), 'LP': (250, 220, 120), 'BN': (120, 80, 50)}
 S = 3 if wide else 4; Mg = 70
-Wd = len(D['rows'][0]) * S + Mg * 2 + (0 if wide else 300); Ht = len(D['rows']) * S + Mg + 40
+Wd = len(D['rows'][0]) * S + Mg * 2 + (0 if wide else 390); Ht = len(D['rows']) * S + Mg + 40
 im = Image.new('RGB', (Wd, Ht), (248, 246, 240)); g = ImageDraw.Draw(im)
 def font(sz, bold=False):
   try: return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf' % ('-Bold' if bold else ''), sz)
@@ -51,7 +51,7 @@ if not wide:
     x0, y0, x1, y1 = br['rect']; a = px(x0, y0); c = px(x1 + 1, y1 + 1); g.rectangle([a[0], a[1], c[0], c[1]], outline=(30, 30, 30), width=2)
   for n, x, y, minor in M['labels']:
     x0, y0 = px(x, y)
-    if Mg <= x0 <= Wd - 300 - Mg and Mg <= y0 <= Ht - 40: text(x0, y0, n, F if minor else FD, fill=(90, 20, 30) if not minor else (30, 30, 60))
+    if Mg <= x0 <= Wd - 390 - Mg and Mg <= y0 <= Ht - 40: text(x0, y0, n, F if minor else FD, fill=(90, 20, 30) if not minor else (30, 30, 60))
   for dd in M['districts']:
     x0, y0, x1, y1 = dd['rect']; a = px(x0, y0); c = px(x1, y1); g.rectangle([a[0], a[1], c[0], c[1]], outline=(160, 60, 160), width=1); g.text((a[0] + 3, a[1] + 2), dd['n'], font=FS, fill=(140, 40, 140))
   for x, y, role, name in D['npcs']:
@@ -60,7 +60,7 @@ if not wide:
   for (x0, y0), (x1, y1) in zip(M['river'][1:-1], M['river'][2:]):
     a = px(x0, y0); c = px(x1, y1); g.line([a, c], fill=(230, 240, 255), width=1); g.polygon([(c[0], c[1]), (c[0] - 4, c[1] - 7), (c[0] + 4, c[1] - 7)], fill=(230, 240, 255))
   # legend
-  lx = Wd - 290; ly = Mg
+  lx = Wd - 380; ly = Mg
   text(lx + 130, ly - 30, 'ABEERDOOM', FT, fill=(90, 20, 30))
   rows = [('West Bank / East Bank', 'banks on both sides of the river (one shared ledger)'), ('Royal Castle', 'moat → drawbridge → gatehouse → courtyard → great hall → throne'),
           ('River Abbe', 'flows north → south into the Royal Docks harbour'), ('Bridges (outlined)', 'North, Crown, Exchange (principal), Dock, West; two drawbridges'),

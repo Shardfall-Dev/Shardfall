@@ -384,6 +384,13 @@ const AB_SAY = {
   musician: ['The conservatory plays on the bandstand in the Lyre Garden in the evenings.', 'Scales first, then the songs. Every student learns them in that order.'] };
 const abCourtOpen = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() : 12; return h >= AB_COURT.open && h < AB_COURT.close; };
 /* Lord Scottish's audience: a short conversation that changes with the hour and with what the player has done */
+/* the first objective of a character who starts in Abeerdoom: present yourself at court. After the audience the capital sets no
+   errand (the Saltmarsh beacon errand stays in the journal for those who travel there); undefined = not an Abeerdoom start */
+function abObjective() {
+  if (!P || !P.created || P.created.town !== 'abeerdoom' || Q().beacon) return undefined;
+  if (((P.cx || {}).abAud || {}).n) return null;
+  return { t: 'Present yourself at court: speak to Lord Scottish', at: ents.find(e => e.kind === 'npc' && e.role === 'king' && e.town === 'abeerdoom') || { x: 313, y: 948 } };
+}
 function abAudience(n) {
   if (P.ghost) return say(n, 'Even the departed find the throne’s mercy. Seek a healer, and return to us whole.');
   if (!abCourtOpen()) return say(n, 'The court has risen. Return at nine bells, traveller, and you shall have our ear.');

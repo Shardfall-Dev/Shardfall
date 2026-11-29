@@ -127,7 +127,7 @@ function lifePopulate(npc) {
   }
   mypPopulate(npc);   // the people of the rebuilt Mynoc: keepers for its establishments, two mine crews, the ore carter, two more wardens
   // guards of the four Anniabreen towns patrol; the first of each town keeps watch at its post by night
-  for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town && ANN.towns.some(t => t.id === e.town)) {
+  for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town && e.town !== 'abeerdoom' && ANN.towns.some(t => t.id === e.town)) {   // Abeerdoom's guards hold their posts (src/abeerdoom.js; the guard change is phase 3)
     const G = lifeTownGeo(e.town); e.life = { prof: 'guard', town: e.town, post: e.watchPost || { x: e.x, y: e.y }, watch: !G.guards.length || !!e.watchPost, wp: G.guards.length * 2, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
     e.home = { x: e.x, y: e.y }; G.guards.push(e); LIFE.npcs.push(e); }
   // the travelling merchant: Mynoc yard ↔ Vespar market by the cart road
