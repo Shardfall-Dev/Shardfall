@@ -46,6 +46,7 @@ def args():
          'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.01, 'max_span': 0.09, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None, 'tuck_body': 0.0, 'mask_body': 0.0}
     for i in range(0, len(a), 2):
         k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin', 'max_span', 'tuck_body', 'mask_body') else a[i + 1]
+    if o['mask_body'] > 0 and '--skin' not in a: o['skin'] = 0.0   # the dressed figure keeps its own skin when the body is hidden
     if not (o['glb'] and o['name'] and o['out']): raise SystemExit('fit_ludo_outfit: --glb, --name and --out are required')
     return o
 
