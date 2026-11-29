@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.62</title>
+<title>Shardfall v0.64</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -201,6 +201,18 @@ a.ccb{display:flex;align-items:center;justify-content:center;text-decoration:non
 #cc .cckv .ccbadge{color:#f3e6c8;font:700 11px var(--px);padding:1px 8px;vertical-align:middle}
 @media (max-width:620px){.onpage{margin:6px;padding:12px}.onlobby{grid-template-columns:1fr}.ontop{gap:6px;padding:6px 8px}.ontop .ccmark{display:none}}
 @media (max-height:500px){.onpage{margin:6px}.oncard{min-height:110px}.onport{width:48px;height:96px}}
+/* ---- the online world (src/online.js): only walking is live; actions that would change the world are hidden ---- */
+body.online:not(.online-fight) #b-atk, body.online .slot, body.online #b-page, body.online #b-int, body.online #b-cancel, body.online #b-menu, body.online #obj { display: none !important; }
+#owbar{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--brass);border-radius:8px;
+  background:linear-gradient(rgba(58,40,24,.94),rgba(23,13,7,.94));color:#f3e6c8;font:13px var(--px);box-shadow:0 4px 14px rgba(0,0,0,.5);white-space:nowrap}
+body.online #tgt,body.online #ghost{top:calc(env(safe-area-inset-top) + 56px)}   /* below the online bar */
+body.online #panel{top:calc(50% + 26px);max-height:min(88vh,calc(100vh - 76px))}   /* panels (backpack, loot) clear the online bar */
+#owbar .owghost{padding:1px 6px;border-radius:4px;background:#3a4a5a;color:#dfefff;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#owbar .owalpha{padding:1px 6px;border-radius:4px;background:#4a2e12;color:#f0c94a;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+#owend{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(5,4,2,.6)}
+#owend .owendbox{max-width:420px;margin:16px;padding:18px 20px;border:2px solid #6a4a26;border-radius:8px;color:var(--inkp);background:linear-gradient(var(--parch),var(--parch2));text-align:center}
+#owend h2{margin:0 0 8px;font:700 22px var(--gothic);color:#4a2e12}
+@media (max-width:620px){#owbar{top:auto;bottom:max(14px,env(safe-area-inset-bottom));left:auto;right:10px;transform:none;gap:6px;font-size:12px;padding:4px 6px 4px 8px}#owbar .owalpha{display:none}}
 /* attribute lock buttons (Character page and paper doll) */
 .lk{min-width:30px;min-height:30px;padding:0 4px;border-radius:5px;border:1px solid var(--edge);background:#14203a;color:var(--ink);font:12px var(--px);vertical-align:middle;cursor:pointer}
 .lk-hold{color:#f0c040}.lk-lower{color:#ff8a6a}
@@ -365,7 +377,7 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 
-/* ===== v0.62 shared window style: dark leather and wood, restrained aged brass, warm ivory text =====
+/* ===== v0.64 shared window style: dark leather and wood, restrained aged brass, warm ivory text =====
    One family for Character, Backpack, Skills, Spellbook, Journal, Options and the item popups. Titles use Cinzel (serif),
    controls and numbers Alegreya Sans. The bag backdrop of the Classic view is drawn in CSS (no painted bag art exists yet). */
 :root{--uis:1;--wsel:#e6c77e;--wserif:Cinzel,Georgia,"Times New Roman",serif;--wsans:"Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -498,7 +510,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 #panel .seg{display:inline-flex;flex:none}#panel .seg .btn{border-radius:0;margin-left:-1px}#panel .seg .btn:first-child{border-radius:5px 0 0 5px;margin-left:0}#panel .seg .btn:last-child{border-radius:0 5px 5px 0}
 @media (pointer:coarse){#menuScr kbd{display:none}#panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{width:44px;height:44px;min-width:44px;min-height:44px}#panel .vt{width:40px;height:40px}#panel .bagchips .btn{min-height:32px}}
 @media (max-height:500px){#panel .ph,#eqwin .eqh,#menuScr .mh{min-height:36px}#menuScr .mgrid button{min-height:44px}#menuScr .mgrid{padding:6px;gap:4px}}
-/* phone menu (v0.62): a small pop-out under the button, three tiles across, icon over label; the world stays visible */
+/* phone menu (v0.64): a small pop-out under the button, three tiles across, icon over label; the world stays visible */
 @media (max-height:500px){
 #menuScr{width:236px}
 #menuScr .mh{min-height:28px;padding-left:10px}#menuScr .mh b{font-size:12px}#menuScr .mh .x{width:44px;height:30px;min-width:44px;min-height:30px;font-size:19px}
@@ -508,7 +520,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 #menuScr .mfoot{margin:0 5px;padding-top:3px}#menuScr .mfoot button{min-height:34px;font-size:12px}
 }
 
-/* v0.62 gump pass: windows read as carved wood gumps (Ultima Online style): a beveled double frame with brass corner studs, sunken stone item wells, a parchment portrait panel and a banner title bar. CSS only, no new art. */
+/* v0.64 gump pass: windows read as carved wood gumps (Ultima Online style): a beveled double frame with brass corner studs, sunken stone item wells, a parchment portrait panel and a banner title bar. CSS only, no new art. */
 #panel,#eqwin,#menuScr{border:2px solid #1c120a;border-radius:3px;box-shadow:inset 0 0 0 1px #b08d48,inset 0 0 0 4px #3b2918,inset 0 0 0 5px #70552b,inset 0 0 16px rgba(0,0,0,.65),0 10px 26px rgba(0,0,0,.65)}
 #panel::before,#eqwin::before,#menuScr::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;border-radius:3px;
   background:radial-gradient(circle at 7px 7px,#f1d58c 0 1.6px,#a67f35 2.4px,transparent 3.2px) no-repeat 0 0/14px 14px,
@@ -526,12 +538,12 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 #eqwin .cstat{border-radius:2px;border:1px solid #130c06;background:linear-gradient(#34261a,#1f160e);box-shadow:inset 0 1px 0 rgba(255,225,160,.14),0 0 0 1px #5c4524}
 #panel .sec,#eqwin .sec{border-bottom:1px solid #5c4524;box-shadow:0 1px 0 rgba(0,0,0,.6)}
 
-/* v0.62 painted textures (Ludo, 3 candidates picked, see assets/art/ui/): wood windows, leather bag, stone item wells; the dark gradients on top keep the text readable */
+/* v0.64 painted textures (Ludo, 3 candidates picked, see assets/art/ui/): wood windows, leather bag, stone item wells; the dark gradients on top keep the text readable */
 #panel,#eqwin,#menuScr{background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.7)),url(data:image/webp;base64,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) 0 0/192px 192px,#251a11}
 #panel .bagarea{background:radial-gradient(ellipse 58% 15% at 50% 5%,rgba(10,5,2,.7),transparent 72%),radial-gradient(ellipse at 50% 46%,rgba(60,35,15,.0),rgba(25,14,6,.55) 90%),url(data:image/webp;base64,UklGRtICAABXRUJQVlA4IMYCAACQFQCdASrAAMAAPpFIm0ylpCYoIElxABIJaW4qCOEQtvQQPaQjgNXjPxG6gAvf31H+9uq190AT0vWeC/EnjkoTGrXh4v7yBQgSRMlvD/bboYCFOe6hdU9ufoX5wgf/E95ms7OwYW1J6KNOqRF1Uzu7xDtids86qpGecrmt42fgHq3ynEoRZQIATGN6MkLmIMIAKOxkjSN9DZ7Y5wmHyzLxhL9wImCWmjrqYG7+z5MV4zE/OY7AAP7r4jpl4f182XZ4P+okuY/7VDnAvidvXbSoq56DHka3AmcZ4COrL2li6FyLEMKy5OIPrVjEbP5CPK4mDVwHHFwltYjNJDEkHw8I7twPciUTq/wDzPbcBj/O9j5AE2r4PjnC2WITgRB8T7zL/pUm/Q26mDE8XSISRaGanvMeRUDCjf74HYCsACu2c58wTnPhBy0ucz3VyMOpynI4ZkThuxcZic76blq0e2AuJyHRq1DtgtAXyF5KBSVQg82WGqddTd1j8YBXTblyidkfHH9rTnKAdPE+3xtD8pYswrifj4uBOz4XJmsdtXArieL/rvNmSzk7mUtDIjKbNSYncKJ6uB08RO0avDrPFQ/vnjjIicCZNBmL4uxDSACSLqrLEaUIoj3y8T9nyEkmIDWeEYVykBDKtV+ZCcR6xWGdYnezdkUFuQZ8MLvPdQ4UCEEKNjrP5KcQHcmm7jAAgEVcutw7BRq8tkKAV86E6dOFeZHGfWjjEscBYOA2BTZIA2Vrq9+fR/dxPcMYX7MNr0Byz15HP5rf9zsMLzPPDKZTGjqP8VPvcoTOSnjVaUcOoLy4kscXgj0+mBPHfkYXvNP4ZFabY5V0APz2G0o/rQCbT15XrJTwskHwVMUD5PVFJ/90zGdxSs04V13bYColWWAYhbhg6vP002fMWx50MC2RtCruazG1OF6nZDpHRKgRL/uDAWAAAA==) 0 0/192px 192px,#523720}
 #eqwin .eqs,#panel .bagcell{background:linear-gradient(rgba(20,12,6,.5),rgba(10,6,3,.62)),url(data:image/webp;base64,UklGRrIEAABXRUJQVlA4IKYEAAAQJwCdASrAAMAAPpFCnEsro6YlJBR7eXASCWls0zBngNcOWBCedX5p/VAte8cArI1oxC5liU0catLkqUnDMpzGp2J8lE4YJ17qCjZE+cgAN4JYLOprmIyT8rC4TeITo18iD7f+XsPSmt71or1iXSPVGy/V5VtsdPy6y8fenxv0OGbQWT2mZSgBujmzlHnDOPzlab3wC6DYBLqYoQ2nfl51GifRX6PAikxxZlWN+FgJfT/8dIb7l6UFU4RwYAMSn2vZ2YTeEIpzpul2vS3FM21oN7VfzrYTe5ikgz2mIHB+6RJaUoQUfjhgORw4SS8QiIxifkaXwX2zBDkRn3fSQorm8+xlqdSdOjRecCQ7fmUrl4dy0V35wNg1KzKHnvbO8CI2ht+NymeqTHN3Xs9Fm2kjlOmG7mQ81hxRQhf+j3okKhAA/vBctlIV6vtgYXIN+IX+tPACfnPSeO7DB1GUTYvYB6F+Rp9cdCC+oBkvjlQLiIzJncNGU1g7FL9DRu4GclfWbk+nz6v1CForHXU/6yKecwSvH46CUOzddu7GsPdpML8dTI28b0Jiw7LgRu7YeDeN97ySnuWOzlTm2h/VqsfNMlocXWUOi6YdKwL0if2IHeBTn8/aFiw9YdaEl6qhUzwV25cEpoL7UQjA8G58+ZVmz1s4eC+cOafiPK2VzjH4Mup2kmF/tZF7VMyk/OY0RmSH0l0t9+AGe/CISPYORsa9m3i2svtVdcpsY7ZHyMQxAluvvr6Lkl1BQvxoJk+Qknz2RD/EnIlKVjT8glNJs3tmpdrMJO4CYPH8LDFZAsHAJO5Sz5WBhkxvYxwKR+d+4w6jArQUuEaxBdZHzjasgO24ukI500euZ3UfgJiX+ReYNhYpDNgy4pJhcYp3o2D9RI8jArdCruYdxeMtNj/MN8jgkVIi+NRhvJB6k4I/nCYOtn4zQiZPsN8Z/qhEnBA7AItcHUtlcap75wyCKT45AMKfcu0JnkqwNhyeqvcnlBhgAVvNpg30dAKtUx1XGWjKnz1WQ/Mg+SwvYTr8NAiTixUb2E4M/fjs7gx11Ji2SSqggQ6VwYJn/PeRTe5oPqJL0EU/eudvbF4nJpzNpMTvARkU2MBjFcaTVUUVeOINXS/Jn+x1VgIp6CXmi2WCESKtaaGNs69D04H9HqTpe2BvkUG/Jx44SGoIjrhelab5sP33KDQVwFWiHmcjI4kZetkHkHbH6/oq6Tuwcjg/oKRHD5tzGmITA0zPVU+Hj8nAlmKnhJPx01dg13OzkBExspSZrMkiF6o+F9WXzkEVEnaeSGKmA+NiAotH1NtobOD84mOB6v2RgnjwOrCxJGHAPEGA6Gic1CBP1Uxvog1SCBo1xiQyD8dHvA5abQ8N0YrGlEoC2HyD3fd/s/twgrUXGgloNkTij9di3ENq120TdCG9IkuDLJOHs+G72c4xMHf6NxQAyM3O1Brybb66LaGeV9cWe7oYY1W1bRDZvgCz7mNTZeNb+j1ByBFXRaP3RdorBr79peRzDrvK9j2P7idJ2Plrcv2EcDEz708D6+3FNSkRA7IJ2hTl1bPhPYArsxUaqxwaulUBlV4AAA==) 0 0/96px 96px,#1c140d}
 
-/* v0.62 painted window frame (Ludo, see assets/art/ui/frame-v1): a 9-slice border-image replaces the CSS studs */
+/* v0.64 painted window frame (Ludo, see assets/art/ui/frame-v1): a 9-slice border-image replaces the CSS studs */
 #panel,#eqwin,#menuScr{padding:6px}
 #panel::before,#eqwin::before,#menuScr::before{box-sizing:border-box;border:12px solid transparent;border-image:url(data:image/webp;base64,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) 59 stretch;background:none;border-radius:0}
 #panel .ph,#eqwin .eqh,#menuScr .mh{margin-top:2px}
@@ -8285,6 +8297,7 @@ const SPAWNS = [
   { type: 'hound', x: 420, y: 330, r: 34, max: 7, pack: 2 }, { type: 'hound', x: 440, y: 250, r: 34, max: 7, pack: 2 }, { type: 'hound', x: 520, y: 320, r: 30, max: 5, pack: 3 }];
 for (const s of SPAWNS) { s.n = 0; s.next = 0; }
 const $ = s => document.querySelector(s);
+let ONW = null;   /* online world session (src/online.js): set while playing online; the offline game never sets it */
 let R = Math.random; const rnd = (a, b) => a + Math.floor(R() * (b - a + 1)), pick = a => a[Math.floor(R() * a.length)];
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8498,11 +8511,15 @@ function canStand(e, x, y) { const r = .26; if (colBlocked(x, y, r)) return fals
   if (e.kind === 'mon' && !e.quest && protAt(x, y)) return false; return true; }
 function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.x += dx; moved += Math.abs(dx); } if (canStand(e, e.x, e.y + dy)) { e.y += dy; moved += Math.abs(dy); } return moved; }
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; } return true; }
-function playerMove(dt) {
+function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
-  let sprint = JOY.sprint && want > 0 && !P.ghost;
+  return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
+}
+function playerMove(dt) {
+  const mi = moveIntent(), vx = mi.vx, vy = mi.vy, want = mi.want;
+  let sprint = mi.sprint;
   const enc = encumb(); if (sprint && (P.stam <= 0 || !enc.run || P.prep)) sprint = false;
   if (enc.speed <= 0 && want > 0 && GT - (P.immobileMsg || -99) > 4) { P.immobileMsg = GT; log('You carry too much to move. Drop something.', '#ffb070'); }
   if (P.hidden && sprint) reveal('You sprint and are revealed.');
@@ -9142,6 +9159,7 @@ SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/
 /* ---------- main tick ---------- */
 let spawnT = 0, saveT = 0;
 function update(dt) {
+  if (ONW) return onlineStep(dt);
   GT += dt;
   for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if (f.at && GT >= f.at) { f.at = 0; try { f.fn && f.fn(); } catch (e) { console.error(e); } if (f.k !== 'flask') { EFX.splice(i, 1); continue; } } if (f.until && GT > f.until) EFX.splice(i, 1); else if (f.k === 'proj' && GT > f.t1 + .05) EFX.splice(i, 1); }
@@ -10423,6 +10441,7 @@ function drawEnt(e) {
   if (e.kind === 'player' && drawForm(g, e, x, y)) { }
   else if (drawPaintedActor(g, e, x, y)) { }                                         // Painted Human Candidates v0.1, developer flag only (src/painted-render.js)
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
+  else if (e.kind === 'remote') drawRemote(g, e, x, y);                              // another player, online (src/online.js)
   else if (e.kind === 'player') drawScout(g, e, x, y, P.ghost ? 'ghost' : P.look);
   else if (e.kind === 'ally') { if (e.ghost) g.globalAlpha = .75; drawScout(g, e, x, y, e.ghost ? 'ghost' : '#2f7a46'); }
   else if (e.kind === 'npc' && e.downed) { g.save(); g.globalAlpha = .85; g.translate(x, y - 4); g.rotate(-1.4); g.translate(-x, -y); drawScout(g, e, x, y, NPC_COL[e.role] || (e.life && LIFE_COL[e.life.prof]) || '#5a5a5a'); g.restore(); }   // knocked down (phase 5)
@@ -10506,7 +10525,7 @@ function drawOverlay(camX, camY) {
     if (e.gone || e === P || e.hidden) continue; const isC = e.kind === 'corpse';
     const hgt = isC ? 18 : e.type && MON[e.type] ? MON[e.type].h : 74; const [x, top] = S(e.x, e.y); const yy = top - hgt / CAM.f * 1 - 6;
     if (x < -150 || x > VW + 150 || yy < -40 || yy > VH + 40) continue;
-    const show = e === P.sel || (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7 || (isC && (e.mine || e.allyBody));
+    const show = e === P.sel || (e.kind === 'npc' || e.kind === 'ally') && Math.hypot(e.x - P.x, e.y - P.y) < 7 || (isC && (e.mine || e.allyBody)) || e.kind === 'remote';
     if ((e.kind === 'mon' || e.kind === 'pet' || (e.kind === 'ally' && !e.ghost)) && e.hp < e.max) { const w = 34, f = cl(e.hp / e.max, 0, 1); g.fillStyle = '#000'; g.fillRect(x - w / 2 - 1, yy - 1, w + 2, 6); g.fillStyle = f > .5 ? '#5fd068' : f > .25 ? '#f0c040' : '#f04848'; g.fillRect(x - w / 2, yy, w * f, 4); }
     if (e.kind === 'mon' && e.state === 'tele') { g.font = `bold 18px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText('!', x, yy - 8); g.fillStyle = '#ff5040'; g.fillText('!', x, yy - 8); }
     if (show) { g.font = `13px ${PXF}`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,10,.9)'; const nm = e.name; g.strokeText(nm, x, yy - (e.kind === 'mon' && e.state === 'tele' ? 26 : 6)); g.fillStyle = isC ? '#d8d0c0' : relColor(e); g.fillText(nm, x, yy - (e.kind === 'mon' && e.state === 'tele' ? 26 : 6)); }
@@ -10596,7 +10615,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 let PANEL = null, PTAB = null, ASSIGN = null;
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
-function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.62: Gear, Equip and the paper doll are one Character window
+function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
@@ -10750,7 +10769,7 @@ const PANELS = {
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
   help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, E interact, F bandage self, 1–3 current bar slots, Tab target, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
-/* Options (v0.62): grouped settings; every earlier switch is still here with the same action */
+/* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
   const row = (label, ctl, note) => `<div class="optrow"><span class="nm">${label}${note ? `<br><span class="note">${note}</span>` : ''}</span>${ctl}</div>`;
@@ -11245,9 +11264,11 @@ function petCommand(c) {
     const min = p.type ? tameMin(p.type) : null, ch = min === null ? 1 : SF.SK.controlChance(sv('animaltaming'), sv('animallore'), min, p.loyal);   // 80% Taming + 20% Animal Lore against the creature (src/skills.js)
     if (R() > ch) { log(`${cap1(p.name)} looks at you and winces.`); continue; } p.order = c; p.tgt = tgt; }
   say(P, c === 'attack' ? 'Attack!' : c === 'follow' ? 'Heel.' : 'Stay.'); }
-function unequipTo(s) { const r = SF.EQ.unequipItem(P, { slot: s }); if (!r.ok) return false; snd('item.equip'); if (s === 'weapon') weaponChanged(); eqChanged(); return true; }
+function unequipTo(s) { if (ONW && ONW.items) return owUnequip(s);   // online: the server holds the items (src/online.js)
+  const r = SF.EQ.unequipItem(P, { slot: s }); if (!r.ok) return false; snd('item.equip'); if (s === 'weapon') weaponChanged(); eqChanged(); return true; }
 /* the one equip path for every control (button, double-click, drag, context menu): a validated, atomic command */
 function equipUid(u, slot) {
+  if (ONW && ONW.items) return owEquip(u, slot);   // online: the server holds the items (src/online.js)
   if (P.ghost) return log('Ghosts cannot handle equipment.', '#ffb070');
   const r = SF.EQ.equipItem(P, { uid: u, slot: slot || undefined });
   if (!r.ok) { log(cap1(r.reason) + '.', '#ffb070'); return false; }
@@ -11260,6 +11281,7 @@ function screenToWorld(sx, sy) { const wx = sx * CAM.f + CAM.x, wy = sy * CAM.f 
 function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
+  if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)
   if (!P) return; const w = screenToWorld(sx, sy);
   if (AIM) { const pt = { x: w.x, y: w.y }; if (Math.hypot(pt.x - P.x, pt.y - P.y) > AIM.range) return log('Out of range.', '#ffb070'); return AIM.fn(pt); }
   if (P.ghost) return;
@@ -11285,7 +11307,7 @@ cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () 
 cv.addEventListener('mousemove', e => { if (AIM && !PT) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r' };
 addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
-  if (keyDispatch(e)) { refreshHud(); return; }   // v0.62: C, B, L, P, K, M, E, F and every key you bound (src/keys.js)
+  if (keyDispatch(e)) { refreshHud(); return; }   // v0.64: C, B, L, P, K, M, E, F and every key you bound (src/keys.js)
   if (SCREEN || PANEL) {
     if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); }
     return;
@@ -11306,7 +11328,7 @@ const SAVEKEY = 'shardfall.save.v1', SAVE_VERSION = 9, TAB_ID = Math.random().to
    character that was deleted or replaced. SAVE.unsaved: the last write failed (storage full or blocked), shown by #unsaved. */
 const SAVE = { expect: undefined, unsaved: false };
 function save() {
-  if (!P || deletingSave || saveLocked) return false; try {
+  if (!P || deletingSave || saveLocked || ONW) return false; try {
     let cur; try { cur = localStorage.getItem(SAVEKEY); } catch (x) { cur = undefined; }   // storage unreadable: the write below fails and says so
     if (cur !== undefined && SAVE.expect !== undefined && cur !== SAVE.expect) { saveLock(cur === null ? 'deleted' : 'replaced'); return false; }
     const raw = JSON.stringify(saveData()); localStorage.setItem(SAVEKEY, raw); SAVE.expect = raw;
@@ -11602,7 +11624,7 @@ document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' &&
 // touch: tapping an item name (data-tip without an action) pins its tooltip; the next tap anywhere closes it
 document.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); if (t && !t.closest('[data-a]') && !t.closest('.bagcell')) { const r = t.getBoundingClientRect(); if (ITIP.key === t.dataset.tip && ITIP.pin) hideTip(); else showTip(t.dataset.tip, r.left, r.bottom, true); return; } if (ITIP.pin && !e.target.closest('#itip')) hideTip(); }, true);
 
-/* ---------- the Character window (v0.62): paper doll, all 18 slots in anatomical groups, key numbers, Details ----------
+/* ---------- the Character window (v0.64): paper doll, all 18 slots in anatomical groups, key numbers, Details ----------
    Gear, Equip and the old Character page are one window. The menu, the C key and every old entry point open it. */
 const EQW = { sel: null, sig: '', html: '' };
 // left: armour from head to feet; right: what is worn over and under it, neck to legs; below: the hands and the small pieces
@@ -11742,8 +11764,9 @@ function performDrop(src, dst, at) {
   else if (sk === 'eq' && dk === 'pack') { const it = P.equip[sv0], u = it && it.uid; if (unequipTo(sv0) && classic && u) { bagLayoutSync(); bagDropAt(u, at.x, at.y); } }
   else if (sk === 'eq' && dk === 'eq' && dv !== sv0 && dv !== 'auto') log('That piece belongs in its own slot.', '#ffb070');
   else if (sk === 'pack' && dk === 'pack') { const a = findU(P.pack, sv0), b = dv && dv !== sv0 ? findU(P.pack, dv) : null;
-    if (a && b && SF.canStack(a, b)) { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); }
-    else if (a && classic) bagDropAt(a.uid, at.x, at.y); }
+    if (a && b && SF.canStack(a, b)) { if (ONW && ONW.items) owMerge(a.uid, b.uid);   // online: the server merges
+      else { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); } }
+    else if (a && classic) bagDropAt(a.uid, at.x, at.y); }   // Classic view: a move inside the bag is presentation only
   renderPanel(); renderEqWin(true);
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
@@ -11806,7 +11829,7 @@ function bagCell(it, selected) {   // v0.29: the tile carries its tooltip key; t
   return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}">${bagIcon(it, 34)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
 }
 
-/* ---------- Classic view (v0.62): the same backpack, items placed freely on a leather bag ----------
+/* ---------- Classic view (v0.64): the same backpack, items placed freely on a leather bag ----------
    Positions are presentation only. They live on this device, per character (localStorage 'shardfall.bagpos.v1.<character>'),
    never in the save or in an item, so switching views, equipping or reloading cannot change what is carried. A position is
    [x, y, z]: x and y run 0..1 across the free room of the bag (its size minus one item), so every item stays inside the bag
@@ -12078,7 +12101,7 @@ const IPOP = { key: null, cmp: false, confirm: null, sig: '', html: '', at: null
 const FINE = matchMedia('(hover: hover) and (pointer: fine)');
 const DROP_CONFIRM_GOLD = 25;   // an item (or stack) worth this much, or anything exceptional, rare, magical or marked, asks before it drops
 function ipopItem(key) { if (!key || !P) return null; const i = key.indexOf(':'), k = key.slice(0, i), v = key.slice(i + 1); return k === 'pack' ? findU(P.pack, v) : k === 'eq' ? P.equip[v] : null; }
-/* a paper doll slot (v0.62): what is worn there and every backpack piece that fits, each compared with it, one tap to equip */
+/* a paper doll slot (v0.64): what is worn there and every backpack piece that fits, each compared with it, one tap to equip */
 const SLOT_POP_MAX = 8;
 function slotCandidates(s) { const cur = P.equip[s]; return P.pack.items.filter(it => { const d = SF.ITEMS[it.id]; return d && d.slot === s && it !== cur; })
   .sort((a, b) => (s === 'weapon' ? 0 : EQ.protection(b) - EQ.protection(a)) || SF.itemName(a).localeCompare(SF.itemName(b)) || a.uid - b.uid); }
@@ -12512,9 +12535,9 @@ function wdAppearance(e) {
 }
 function gearOfActor(e) {
   const ghost = !!((e === P && P.ghost) || (e.kind === 'ally' && e.ghost) || (e.adv && e.ghost));
-  if (e.kind === 'player' || (e.kind === 'ally' && e.equip) || (e.adv && e.equip)) {   // NPC adventurers wear their real equipment (v0.36)
+  if (e.kind === 'player' || e.kind === 'remote' || (e.kind === 'ally' && e.equip) || (e.adv && e.equip)) {   // NPC adventurers wear their real equipment (v0.36)
     if (e.kind === 'ally' && !e._gLook) e._gLook = GEAR.npcLook(e.aid || e.name, { body: 'female', cloth: 'forest' });
-    const look = e.kind === 'player' ? e.look : e._gLook, sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
+    const look = e.kind === 'player' || e.kind === 'remote' ? e.look : e._gLook, sig = EQ.signature(e) + '|' + (SF.CREATION ? SF.CREATION.lookKey(look) : '');
     if (e._gSig !== sig) { e._gSig = sig; e._gA = { R: GEAR.resolve(e.equip, look), rl: rigLook(look) }; }
     return Object.assign(e._gA, { ghost });
   }
@@ -12542,7 +12565,7 @@ function grDraw(g, strip, f, x, y, ox, oy) { const S = GR.S, W = RIG.CELL.width,
 /* draw a human actor with the layered renderer; false → the caller draws the previous sprite (flag off, or the strip is not ready) */
 function drawGearActor(g, e, x, y) {
   if (!gearOn() || !RIG) return false;
-  if (!(e.kind === 'player' || e.kind === 'ally' || e.kind === 'npc' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
+  if (!(e.kind === 'player' || e.kind === 'remote' || e.kind === 'ally' || e.kind === 'npc' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
   const A = gearOfActor(e), [act, f] = gearPose(e, A), dir = e.sect || 0;
   let strip = grStrip(A, act, dir, A.ghost, e === P), fr = f;
   if (!strip) { strip = GR.strips.get(A.R.key + '#idle#' + dir + (A.ghost ? '#g' : '')); fr = 0; }
@@ -12649,7 +12672,7 @@ function paintedAtlas(k) {
 if (DEV.on) { const t = setInterval(() => { if (document.body) { paintedPanel(); clearInterval(t); } }, 200); }
 globalThis.__PAINTED = { state: PNT, why: paintedWhy, set: setPaintedMode, atlas: paintedAtlas, panel: paintedPanel };
 
-/* ================= UI SHELL (v0.62): the compact menu, the window manager, interface settings =================
+/* ================= UI SHELL (v0.64): the compact menu, the window manager, interface settings =================
    Presentation only. Nothing here changes items, stats or the save; windows route to the existing panels (#panel), the
    Character window (#eqwin, src/equipment-ui.js) and the map screen. Settings live in SETTINGS (localStorage
    'shardfall.settings'): bagStyle, uiScale, winMove, winRemember, winPos (per window kind), eqPos, charDetails. */
@@ -12796,7 +12819,7 @@ addEventListener('orientationchange', () => setTimeout(() => placeAll(false), 25
 
 /* test hook additions (see tests/ui-shell-smoke) */
 if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
-/* ---------- v0.62 key bindings (desktop) ----------
+/* ---------- v0.64 key bindings (desktop) ----------
    Windows and actions have default keys; any spell, skill ability or action can be given a key of your choice in
    Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>), never in the
    save: { v: 1, b: { actionId: key | null } } holds only what you changed (null = unbound). Keys never fire while typing in
@@ -13193,26 +13216,59 @@ window.__GM = { state: GM, check: gmCheckPassword, open: gmOpen, close: gmClose,
      id    client request id (1–64 chars), echoed on the reply
      seq   server → client: a per-connection sequence number, +1 per message, so the client can detect a gap and resync
      p     payload object
-   This phase is a presence lobby: the server owns the character snapshot, the client only says hello, pings and asks for a
-   resync. Messages that would make the client authoritative (movement, combat, items, gold, skills, stats) are reserved and
-   refused with 'not_authoritative' until the server simulates them. */
+   v2 (Server Movement v1): the server simulates walking. The client sends movement *intents* (move: a direction, how far the
+   stick is pushed, sprint) for each 50 ms step; the server applies at most one per tick per character with the game's own
+   speeds and collision (shared/movement.js, shared/collision.js) and answers with authoritative positions (state) for the
+   characters near you (interest management: actor.enter / actor.leave). Messages that would make the client authoritative over
+   anything else (combat, items, gold, skills, stats) are still refused with 'not_authoritative'.
+   v3 (Server Creatures v1): creatures live on the server and share the interest grid. actor.enter carries kind: 'player'
+   (a character, as in v2) or 'creature' ({ nid, type, name, x, y, sect, speed, hp, max }); creatures move in state like
+   characters and leave with actor.leave. welcome carries the world clock ({ hour, dayMinutes, period }). Clients still send
+   only hello, ping, resync and move.
+   v4 (Server Combat v1): fights are the server's. A client may arm on a creature (target { nid }) or stand down (target
+   { nid: null }), and as a ghost ask to be restored (resurrect { at: 'shrine' | 'bound' }); it never sends a swing, a hit or
+   damage. The server swings when the timer, reach and sight allow and tells everyone in view what happened (combat
+   { k: 'tele' | 'hit' | 'miss' | 'parry' | 'whiff' | 'death' | 'res' | 'refused', a, t, dmg, hp, … }); you learn what you
+   learned (gain { skill, value, stat?, statValue? }); state.you carries hp, hpMax, ghost and armed.
+   v5 (Server Items v1): items are the server's. A client names an item by its server id (a UUID) in one command,
+   item { op: 'equip' | 'unequip' | 'drop' | 'take' | 'takeall' | 'split' | 'merge' | 'mergeall', item?, into?, slot?, qty?, from? }
+   (from: the nid of remains); refusals come back as combat { k: 'refused', what: 'item', reason } with the request id. The server
+   answers with your inventory (inv { pack, equip, bank }), announces remains (actor.enter kind 'remains' with their items),
+   updates them (remains { nid, items }), and tells those in view about a changed look (combat { k: 'look', t, equip }), a broken
+   piece (k: 'broke') and arrows (k: 'shot' | 'wide' | 'blocked').
+   v6 (Server Economy v1): banks and shops are the server's. The offline game's bankers and shopkeepers arrive as
+   actor.enter kind 'npc' ({ nid, x, y, role, name, counter: 'bank' | 'shop', town }). Beside one (4 tiles) a client sends
+   counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
+   (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
+   withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
+   gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank) and inv; refusals come back as
+   combat { k: 'refused', what: 'counter', reason } with the request id.
+   v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
+   role teaches gives lessons: counter { op: 'train', at, skill } (skill: one of that role's skills). The server decides how far
+   the purse goes and takes the gold; the counter view carries lessons [{ skill, value, to?, price?, reason? }], and the new value
+   arrives as gain { skill, value, lesson: { from, price, full, keeper } }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const P = {};
-  P.PROTOCOL_VERSION = 1;
+  P.PROTOCOL_VERSION = 7;
   P.MAX_MESSAGE_BYTES = 16 * 1024;     // a single frame, client → server
   P.TICK_MS = 50;                      // the server tick: the same 50 ms fixed step as the game's world simulation (src/world.js)
   P.HEARTBEAT_MS = 15000;              // the server pings; a connection that misses two heartbeats is closed
   P.RECONNECT_GRACE_MS = 10000;        // a dropped character stays present this long, so a quick reconnect is not a leave + join
+  P.MAX_INPUTS = 10;                   // movement intents per move message (0.5 s of 50 ms steps)
+  P.INPUT_QUEUE = 10;                  // intents the server holds per character; older ones are dropped beyond that
+  P.VIEW_RADIUS = 40;                  // tiles: characters closer than this are sent to you
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, SESSION_ENDED: 4010 };
 
-  P.CLIENT = ['hello', 'ping', 'resync'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'notice'];   // notice: a Game Master message to everyone online (v0.44)
-  P.RESERVED = ['move', 'stop', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot', 'say'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'resurrect', 'item', 'counter'];
+  P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall'];
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice'];   // notice: a Game Master message to everyone online (v0.44)
+  P.RESERVED = ['teleport', 'position', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot', 'say'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -13225,7 +13281,43 @@ window.__GM = { state: GM, check: gmCheckPassword, open: gmOpen, close: gmClose,
     hello: p => !onlyKeys(p, ['characterId', 'lastSeq']) ? 'unexpected field' : !P.isUuid(p.characterId) ? 'characterId must be a UUID'
       : has(p, 'lastSeq') && !(Number.isSafeInteger(p.lastSeq) && p.lastSeq >= 0) ? 'lastSeq must be a whole number' : null,
     ping: p => !onlyKeys(p, ['t']) ? 'unexpected field' : has(p, 't') && !(typeof p.t === 'number' && Number.isFinite(p.t)) ? 't must be a number' : null,
-    resync: p => !onlyKeys(p, []) ? 'unexpected field' : null };
+    resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
+    target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
+    item: p => {
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
+      if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [] }[p.op];
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      return null;
+    },
+    counter: p => {
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
+      if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
+      const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'] }[p.op];
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      return null;
+    },
+    resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound') ? "at must be 'shrine' or 'bound'" : null,
+    move: p => {
+      if (!onlyKeys(p, ['inputs']) || !Array.isArray(p.inputs)) return 'inputs must be an array';
+      if (p.inputs.length < 1 || p.inputs.length > P.MAX_INPUTS) return 'between 1 and ' + P.MAX_INPUTS + ' inputs';
+      for (const i of p.inputs) {
+        if (!isObj(i) || !onlyKeys(i, ['s', 'x', 'y', 'w', 'r'])) return 'bad input';
+        if (!(Number.isSafeInteger(i.s) && i.s >= 0 && i.s < 2 ** 31)) return 'input s must be a sequence number';
+        for (const k of ['x', 'y']) if (!(typeof i[k] === 'number' && Number.isFinite(i[k]) && Math.abs(i[k]) <= 1.5)) return 'input ' + k + ' must be a direction component';
+        if (!(typeof i.w === 'number' && i.w >= 0 && i.w <= 1)) return 'input w must be 0–1';
+        if (has(i, 'r') && typeof i.r !== 'boolean') return 'input r must be a boolean';
+      }
+      return null;
+    } };
 
   /* parseClient(text) → { ok: true, msg } or { ok: false, code, message, id? }. Never throws. */
   P.parseClient = text => {
@@ -13264,6 +13356,166 @@ window.__GM = { state: GM, check: gmCheckPassword, open: gmOpen, close: gmClose,
   /* presence entry: the public face of a connected character (no account id, no email) */
   P.presenceOf = c => ({ characterId: c.id, name: c.name, body: c.body, appearance: c.appearance, town: c.startingTown || c.town, title: c.title || null });
   return P;
+});
+/* Shardfall world collision — the walkable-ground rules of src/game.js canStand / moveBy as a pure module, so the game server
+   and the online client (prediction) move characters by exactly the same rules. UMD: CommonJS in node, SF_COLLISION in the
+   browser (build.sh puts it into the game). No DOM, no timers, no randomness.
+   The world it works on is the game's own: the server loads it from server/data/world-*.bin, which tools/export-world.py
+   exports from the built game; the online client builds it from the live map. tools/export-world.py also checks, on many
+   thousands of points, that canStand here answers exactly as the game's canStand does (with every door open).
+   Rules (game.js v0.36, players): a 0.26-tile body; blocked by wall / prop rectangles (ECOL) the body overlaps; by a blocking
+   tile (BLK) under any body corner unless the tile is "soft" (trees, rock faces, reeds: only their trunk or boulder blocks);
+   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1). */
+(function (root, factory) {
+  const C = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const C = {};
+  C.FORMAT = 1;
+  C.BODY = 0.26;     // the game's player radius (canStand)
+  C.WATER = 2;       // T.WA: outside the map is water (tAt)
+
+  /* makeWorld({ W, H, tiles, blk, soft, rects }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does */
+  C.makeWorld = function (o) {
+    if (!(o.tiles instanceof Uint8Array) || o.tiles.length !== o.W * o.H) throw new Error('tiles must be a Uint8Array of W×H');
+    const blk = new Uint8Array(64), soft = new Float32Array(64);
+    for (let i = 0; i < 64; i++) { blk[i] = o.blk[i] ? 1 : 0; soft[i] = o.soft[i] || 0; }
+    const ecol = new Map(), W = o.W;
+    for (const r of o.rects) {
+      for (let y = Math.floor(r[1] - .5); y <= Math.floor(r[3] + .5); y++) for (let x = Math.floor(r[0] - .5); x <= Math.floor(r[2] + .5); x++) {
+        const k = y * W + x; let a = ecol.get(k); if (!a) ecol.set(k, a = []); a.push(r);
+      }
+    }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, meta: o.meta || {} };
+  };
+
+  C.tileAt = (w, x, y) => (x < 0 || y < 0 || x >= w.W || y >= w.H) ? C.WATER : w.tiles[y * w.W + x];
+
+  function colBlocked(w, x, y, r) {
+    const a = w.ecol.get(Math.floor(y) * w.W + Math.floor(x));
+    if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
+    return false;
+  }
+  /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player', doors open, no fields) */
+  C.canStand = function (w, x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const r = C.BODY; if (colBlocked(w, x, y, r)) return false;
+    for (let i = 0; i < 4; i++) { const ox = i & 1 ? r : -r, oy = i & 2 ? r : -r; const t = C.tileAt(w, Math.floor(x + ox), Math.floor(y + oy)); if (w.blk[t] && !w.soft[t]) return false; }
+    const fx = Math.floor(x), fy = Math.floor(y);
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = w.soft[C.tileAt(w, fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + r && Math.abs(y - fy - dy - .5) < h + r) return false; }
+    return true;
+  };
+  /* moveBy(world, pos, dx, dy) — the game's axis-separated slide: x first, then y. Mutates pos {x, y}; returns the distance moved. */
+  C.moveBy = function (w, pos, dx, dy) {
+    let moved = 0;
+    if (dx && C.canStand(w, pos.x + dx, pos.y)) { pos.x += dx; moved += Math.abs(dx); }
+    if (dy && C.canStand(w, pos.x, pos.y + dy)) { pos.y += dy; moved += Math.abs(dy); }
+    return moved;
+  };
+  /* nearestStand(world, x, y) — the closest standable point on a spiral (the game's own recovery search on load) */
+  C.nearestStand = function (w, x, y, maxR) {
+    if (C.canStand(w, x, y)) return { x, y };
+    for (let r = 1; r <= (maxR || 12); r++) for (let a = 0; a < 16; a++) { const px = x + Math.cos(a / 8 * Math.PI) * r, py = y + Math.sin(a / 8 * Math.PI) * r; if (C.canStand(w, px, py)) return { x: px, y: py }; }
+    return null;
+  };
+
+  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables and the rectangles: the client and server compare it */
+  C.hash = function (w) {
+    let h = 0x811c9dc5 >>> 0;
+    const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
+    mix(w.W & 255); mix(w.W >>> 8); mix(w.H & 255); mix(w.H >>> 8);
+    for (let i = 0; i < w.tiles.length; i++) mix(w.tiles[i]);
+    for (let i = 0; i < 64; i++) { mix(w.blk[i]); mix(Math.round(w.soft[i] * 1000) & 255); }
+    const f = new Float64Array(1), b = new Uint8Array(f.buffer);
+    for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    return ('0000000' + h.toString(16)).slice(-8);
+  };
+
+  /* binary format (before compression): "SFW1" | u32 header length | header JSON | tiles W×H | f64 rects ×4.
+     header: { format, W, H, blk[64], soft[64], rects: count, meta } */
+  C.encode = function (w) {
+    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, meta: w.meta || {} });
+    const hb = new TextEncoder().encode(header);
+    const out = new Uint8Array(8 + hb.length + w.tiles.length + w.rects.length * 32);
+    out.set([83, 70, 87, 49]); new DataView(out.buffer).setUint32(4, hb.length, true); out.set(hb, 8); out.set(w.tiles, 8 + hb.length);
+    const rv = new DataView(out.buffer, 8 + hb.length + w.tiles.length);
+    w.rects.forEach((r, i) => { for (let j = 0; j < 4; j++) rv.setFloat64((i * 4 + j) * 8, r[j], true); });
+    return out;
+  };
+  C.decode = function (buf) {
+    const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    if (u[0] !== 83 || u[1] !== 70 || u[2] !== 87 || u[3] !== 49) throw new Error('not a Shardfall world file');
+    const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); const hl = dv.getUint32(4, true);
+    const h = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + hl)));
+    if (h.format !== C.FORMAT) throw new Error('world file format ' + h.format + ' is not supported');
+    const tiles = new Uint8Array(u.subarray(8 + hl, 8 + hl + h.W * h.H));
+    const rects = []; const ro = 8 + hl + h.W * h.H;
+    for (let i = 0; i < h.rects; i++) { const r = []; for (let j = 0; j < 4; j++) r.push(dv.getFloat64(ro + (i * 4 + j) * 8, true)); rects.push(r); }
+    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, meta: h.meta });
+  };
+  return C;
+});
+/* Shardfall movement step — what one 50 ms step of a walking player does, as a pure function shared by the game server
+   (authoritative) and the online client (prediction). It is src/game.js playerMove for the online subset: walk and sprint
+   speeds from the rules (SF.WALK, SF.SPRINT × the game's MOVE_SCALE), the slower pace below a quarter stick, armour speed
+   and encumbrance (SF.EQ), shallows slowing to 80 %, the axis-separated slide on shared/collision.js, sprint stamina drain and
+   regeneration, and the game's 8-way facing with its hysteresis. UMD: CommonJS in node, SF_MOVEMENT in the browser.
+   What the client may send is only an intent — a direction, how far the stick is pushed, sprint on or off. Where the character
+   ends up, how fast it went and what it cost is computed here, on the server, from the server's own state. */
+(function (root, factory) {
+  const M = factory(root);
+  if (typeof module !== 'undefined' && module.exports) module.exports = M; else root.SF_MOVEMENT = M;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  'use strict';
+  const M = {};
+  M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
+  M.MOVE_SCALE = 1.5;         // src/game.js MOVE_SCALE: rules speeds (m/s) onto the tile scale
+  M.SHALLOWS = 9;             // T.SH
+  M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
+  const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+
+  /* input normalisation: anything a client sends becomes a legal intent (a unit direction or none, want 0–1, a boolean) */
+  M.cleanInput = function (i) {
+    const num = v => v === undefined || v === null ? 0 : typeof v === 'number' ? v : NaN;
+    let x = num(i && i.x), y = num(i && i.y), want = num(i && i.want);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(want)) return { x: 0, y: 0, want: 0, sprint: false };
+    const l = Math.hypot(x, y); if (l < 1e-6 || want <= 0) return { x: 0, y: 0, want: 0, sprint: false };
+    return { x: x / l, y: y / l, want: Math.min(1, want), sprint: !!(i && i.sprint) };
+  };
+
+  /* facing (game.js updateFacing): the 8-way sector for a velocity, kept while within 27.5° of the current one */
+  M.facing = function (sect, vx, vy) {
+    if (Math.hypot(vx, vy) < .35) return sect;
+    const sx = vx - vy, sy = (vx + vy) * .5; let ang = Math.atan2(sy, sx) * 180 / Math.PI; if (ang < 0) ang += 360;
+    if (sect !== undefined && sect !== null && angDiff(ang, M.SECT_ANG[sect]) <= 27.5) return sect;
+    return ((Math.round((ang - 90) / 45) % 8) + 8) % 8;
+  };
+
+  /* step(world, s, input, ctx, COL) → { moved, speed, sprinting }. Mutates s = { x, y, stam, lastDrain, sect, t }.
+     ctx (from the rules, computed by the caller from the character): { walk, sprint, drain, regen, delay, stamMax, armourSpd, enc: { speed, stam, run }, ghost }
+     COL: shared/collision.js. dt is always M.STEP. */
+  M.step = function (world, s, input, ctx, COL) {
+    const dt = M.STEP; s.t = (s.t || 0) + dt;
+    const i = M.cleanInput(input);
+    let sprint = i.sprint && i.want > 0 && !ctx.ghost && s.stam > 0 && ctx.enc.run;
+    let sp = (sprint ? ctx.sprint : ctx.walk) * (i.want > .25 ? 1 : .6) * M.MOVE_SCALE;
+    sp *= (1 - (ctx.armourSpd || 0)) * ctx.enc.speed;
+    if (COL.tileAt(world, Math.floor(s.x), Math.floor(s.y)) === M.SHALLOWS) sp *= .8;
+    const dx = i.x * sp * dt, dy = i.y * sp * dt;
+    const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
+    s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
+    if (sprint && moved > 0) { s.stam = Math.max(0, s.stam - ctx.drain * ctx.enc.stam * dt); s.lastDrain = s.t; }
+    else if (s.t - (s.lastDrain ?? -99) > ctx.delay) s.stam = Math.min(ctx.stamMax, s.stam + ctx.regen * dt);
+    return { moved, speed: moved / dt, sprinting: sprint && moved > 0 };
+  };
+
+  /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
+  M.ctxFor = function (SF, ch) {
+    return { walk: SF.WALK, sprint: SF.SPRINT, drain: SF.SPRINT_DRAIN, regen: SF.STAM_REGEN, delay: SF.STAM_DELAY, stamMax: SF.maxStam(ch),
+      armourSpd: SF.EQ.effective(ch).spd || 0, enc: SF.EQ.encumbrance(ch), ghost: !!ch.ghost };
+  };
+  return M;
 });
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
@@ -13369,20 +13621,23 @@ function onConnect() {
   ws.onmessage = ev => {
     if (ON.lobby !== L) return; const r = ONP.parseServer(ev.data); if (!r.ok) return; const m = r.msg;
     if (typeof m.seq === 'number') { if (L.seq && m.seq !== L.seq + 1 && L.character) ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'resync', p: {} })); L.seq = m.seq; }
-    if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome') L.joinedAt = Date.now(); }
+    if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome') { L.joinedAt = Date.now(); if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } } }
+    else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter') { if (ONW) owMessage(m); return; }
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
-    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); }
+    else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log('Game Master: ' + m.p.text, '#ffd27a'); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. Try again in a moment.', gm_kick: 'A Game Master removed you from the realm.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') L.stop = false; }
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
+    if (ONW) { if (L.status === 'ended') owEnded(L.note); else owBar(); return; }
     onLobbyPaint();
   };
   ws.onclose = ev => {
     if (ON.lobby !== L) return; L.ws = null;
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL].includes(ev.code)) L.stop = true;
-    if (L.stop) { L.status = 'ended'; onLobbyPaint(); return; }
+    if (L.stop) { L.status = 'ended'; if (ONW) owEnded(L.note || 'Disconnected.'); else onLobbyPaint(); return; }
+    if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
     onRetry();
   };
   clearInterval(L.pingT); L.pingT = setInterval(() => { if (L.ws && L.ws.readyState === 1 && L.character) L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: performance.now() } })); }, 5000);
@@ -13435,7 +13690,7 @@ function onRosterHtml() {
     return `<article class="oncard"><canvas class="onport" width="60" height="120" data-look="${onEsc(JSON.stringify(c.appearance))}" role="img" aria-label="Portrait of ${onEsc(c.name)}"></canvas>
       <div class="oninfo"><b>${onEsc(c.name)}</b><span class="ccnote">${onEsc(c.title)} · ${onEsc(c.startingTownName)}</span><span class="cctk">STR ${c.stats.str} · DEX ${c.stats.dex} · INT ${c.stats.int}</span>
       ${del ? `<form class="ondel" data-f="delete" data-id="${c.id}"><label class="cclab" for="on-delname">Type <b>${onEsc(c.name)}</b> to delete. It can be restored for ${ON_PURGE} days.</label><input id="on-delname" autocomplete="off" maxlength="40"><div class="ccrow"><button class="ccb sm" type="submit">Delete</button>${ccBtn('on-delno', 'Keep', {}, 'sm')}</div></form>`
-        : `<div class="ccrow">${ccBtn('on-play', 'Enter lobby', { id: c.id }, 'pri')}${ccBtn('on-del', 'Delete…', { id: c.id }, 'sm')}</div>`}</div></article>`; }).join('');
+        : `<div class="ccrow">${ccBtn('on-play', 'Play', { id: c.id }, 'pri')}${ccBtn('on-del', 'Delete…', { id: c.id }, 'sm')}</div>`}</div></article>`; }).join('');
   const free = R.slots.max - R.slots.used;
   const empty = free > 0 ? `<button type="button" class="oncard onnew" data-c="on-new"${R.realm.status !== 'open' ? ' disabled' : ''}><b>+ New character</b><span class="ccnote">${free} of ${R.slots.max} slots free</span></button>` : `<p class="ccnote">All ${R.slots.max} slots are in use.</p>`;
   const gone = R.deleted.length ? `<details class="ccguide"><summary>Recently deleted (${R.deleted.length})</summary>${R.deleted.map(c => `<div class="ccgi"><b>${onEsc(c.name)}</b> <span class="ccnote">restorable until ${onEsc(new Date(c.purgeAfter).toLocaleDateString())}</span> ${ccBtn('on-restore', 'Restore', { id: c.id }, 'sm')}</div>`).join('')}</details>` : '';
@@ -13540,8 +13795,357 @@ async function onSubmit(form) {
     if (f === 'delacct') { await onApi('DELETE', '/api/account', { confirm: v('on-delphrase') }); ON.session = null; ON.account = null; ON.roster = null; ON.view = 'signin'; ON.msg = 'Your account has been deleted.'; return; }
   });
 }
-const ONLINE = { open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
-  realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; } };
+/* the live world, for the online client's collision (shared/collision.js) and for tools/export-world.py, which exports it for
+   the server. Doors are opened first: online (v1) every door stands open, on the server and in the client alike. */
+function onWorldSource() {
+  for (const d of DOORS) if (!d.open) setDoor(d, true);
+  const rects = []; const seen = new Set(); for (const a of ECOL.values()) for (const r of a) if (!seen.has(r)) { seen.add(r); rects.push(r); }
+  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, ecol: ECOL, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
+    gameStand: (x, y) => canStand({ kind: 'player' }, x, y),
+    monStand: (x, y) => canStand({ kind: 'mon' }, x, y),
+    population: onPopulationSource,
+    economy: onEconomySource,
+    townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
+}
+/* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
+   game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
+   life at their workplace, everyone else at home; the travelling merchant, who has none, is left out), what each kind of shop
+   sells (game.js SHOPS after every addition) and the price list (SF.PRICES of the build, the very table the offline counters
+   use). Since Server Trainers v1 also every teacher who is not a shopkeeper (game.js teachesHere: a role in SK.TRAINERS; the
+   guards, who patrol, are left out) as a 'trainer' post, and which skills each role teaches (SK.TRAINERS). Keepers in the Sunken
+   Bell levels are left out (not reachable online). */
+const onTeacher = r => !!(SF.SK.TRAINERS[r] && !SHOPS[r] && !MERCHANT_ROLES[r] && r !== 'guard');
+function onEconomySource() {
+  const posts = [], seen = new Set();
+  for (const e of ents) {
+    if (e.kind !== 'npc' || !(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role)) || e.role === 'trader' || e.adv || e.dev) continue;
+    const h = (e.life && e.life.work) || e.home || e; const x = Math.round(h.x * 100) / 100, y = Math.round(h.y * 100) / 100;
+    if (!(x >= 0 && y >= 0 && x < W && y < H)) continue;
+    const key = e.role + '|' + e.name; if (seen.has(key)) continue; seen.add(key);
+    posts.push({ key, role: e.role, kind: MERCHANT_ROLES[e.role] ? 'bank' : SHOPS[e.role] ? 'shop' : 'trainer', name: e.name, x, y, town: e.town || null });
+  }
+  posts.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+  const shops = {}; for (const r of Object.keys(SHOPS).sort()) shops[r] = SHOPS[r].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
+  const prices = {}; for (const id of Object.keys(SF.PRICES).sort()) if (SF.ITEMS[id] && Number.isFinite(SF.PRICES[id])) prices[id] = SF.PRICES[id];
+  const trainers = {}; for (const r of [...new Set(posts.map(p => p.role))].sort()) if (SF.SK.TRAINERS[r]) trainers[r] = SF.SK.TRAINERS[r].slice();
+  return { posts, shops, prices, trainers, train: { cap: SF.SK.TRAIN_CAP, price: SF.SK.TRAIN_PRICE }, reach: 4 };
+}
+/* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
+   temperament (MON + the ecosystem profiles, src/ecology.js), every spawner the offline game builds (Anniabreen, the stretch,
+   frontier camps, the ecosystem's habitat regions) except those inside the Sunken Bell levels (not reachable online yet) and
+   quest spawners, and a per-tile ground mask (one byte per tile): bit 1 protected ground (creatures never step on it, game.js canStand),
+   bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
+function onPopulationSource() {
+  ecoSpecies(); ecoSpawnKeys();
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'ranged', 'keep', 'aoe', 'loot', 'purse'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee'];
+  const spawners = [], types = new Set();
+  for (const s of SPAWNS) {
+    if (s.quest || !MON[s.type] || levelAt(Math.floor(s.x), Math.floor(s.y))) continue;
+    const o = { key: s.key, type: s.type, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: s.r, max: s.max };
+    if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
+    spawners.push(o); types.add(s.type);
+  }
+  const species = {};
+  for (const t of [...types].sort()) {
+    const d = MON[t], pr = ecoP(t), o = {};
+    for (const k of SPEC_MON) if (d[k] !== undefined) o[k] = d[k];
+    for (const k of SPEC_ECO) if (pr[k] !== undefined) o[k] = pr[k];
+    if (d.boss) o.boss = true; species[t] = o;
+  }
+  const noSpawn = new Set([T.WA, T.BR, T.SD, T.SU, T.SH]), mask = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, t = map[i]; let v = PROT[i] === 1 ? 1 : 0;
+    if (BLK[t] || noSpawn.has(t) || zoneAt(x, y) === 'camp') v |= 2;
+    mask[i] = v;
+  }
+  let b64 = ''; for (let i = 0; i < mask.length; i += 0x8000) b64 += String.fromCharCode.apply(null, mask.subarray(i, i + 0x8000));
+  const sightBlock = []; for (let t = 0; t < LOSB.length; t++) if (LOSB[t]) sightBlock.push(t);   // tiles that block a creature's line of sight (game.js los)
+  return { species, spawners, sightBlock, ground: { W, H, mask: btoa(b64) } };   // mask: one byte per tile, row by row
+}
+/* ---------- the online world (Server Movement v1) ----------
+   "Play" connects, and on the server's welcome the game's own world and renderer start with the server's character. Walking
+   is server-authoritative: each 50 ms step the stick or keys become an intent, the client predicts its result with the very
+   rules the server uses (shared/movement.js on shared/collision.js) and sends the intents; the server's state messages carry
+   the authoritative position and the last intent applied, and the client replays the intents not yet applied on top of it
+   (reconciliation). Other players arrive with actor.enter, move with state, leave with actor.leave, and are drawn 120 ms in the
+   past between two server positions (interpolation). Nothing else from the offline game runs: no creatures, NPCs, combat,
+   gathering, crafting or trading, and no local save.
+   Server Economy v1: the bankers and shopkeepers keep their posts (actor.enter kind 'npc'); tapping one beside you opens the
+   game's own bank or shop panel with what the server sent (counter), and every button there becomes a counter command. */
+const OW_INTERP_MS = 120, OW_MAX_PENDING = 40;
+const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape']);
+const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
+const OW_KEYS_FIGHT = new Set([' ', 'Escape']);
+const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper doll, B / I the backpack
+/* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
+const OW_UI = new Set(['bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart']);
+const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge']);
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train']);   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
+function owEnter(L, w) {
+  if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
+  genWorld(); buildTiles(); buildMini(); resize();
+  const world = SF_COLLISION.makeWorld(onWorldSource());
+  if (SF_COLLISION.hash(world) !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
+  const ch = w.character, you = w.you;
+  P = newChar({ name: ch.name, str: ch.stats.str, dex: ch.stats.dex, int: ch.stats.int, skills: {}, look: ch.appearance });
+  P.skills = JSON.parse(JSON.stringify(ch.skills)); P.statLocks = Object.assign({}, ch.statLocks); P.look = Object.assign({}, ch.appearance);
+  P.equip = emptyEquip(); P.pack = SF.newContainer('pack', 'p1'); P.bank = SF.newContainer('bank', 'p1');
+  for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
+  P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0;
+  P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; while (P.hotbar.length < 9) P.hotbar.push(null);
+  WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
+  if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
+  ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
+  ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
+  P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false;
+  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99 }, seq: 0, pending: [], batch: [], wasMoving: false,
+    remotes: new Map(), corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
+  $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset();
+  log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.' : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
+  log(ONW.combat ? 'Left stick or WASD moves; Sprint runs. Tap a creature, then Attack (or Space). Leave from the online bar.' : 'Left stick or WASD moves; Sprint runs. Leave from the online bar.', '#b6a68a');
+  if (ONW.combat) document.body.classList.add('online-fight');
+  if (ONW.items) { for (const it of [...P.pack.items, ...P.bank.items, ...Object.values(P.equip)]) if (it && it.sid) ONW.uidOf.set(it.sid, it.uid); log('Your backpack and equipment are kept by the server: B opens the backpack, C the paper doll. Tap remains beside you to loot them.', '#b6a68a'); }
+  if (ONW.economy) log('Bankers, shopkeepers and teachers keep their posts: tap one beside you to bank, buy, sell or take a lesson. The server keeps every coin.', '#b6a68a');
+  if (P.ghost) log('You are a ghost. Walk to a shrine to be restored, or use Return to shrine.', '#ffe08a');
+  refreshHud(); return true;
+}
+function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
+  const W = ONW; for (const e of W.remotes.values()) rmEnt(e); W.remotes.clear(); W.creatures = 0; W.pending = []; W.batch = []; W.wasMoving = false;
+  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack;
+  owBar();
+}
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); return true; } return false; }
+/* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
+function onlineStep(dt) {
+  GT += dt;
+  for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
+  for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
+  if (!P || !ONW) return; const W = ONW;
+  const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
+  const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING;
+  if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
+  let r;
+  if (moving || (live && W.wasMoving)) {
+    const inp = moving ? { s: W.seq++, x: mi.vx, y: mi.vy, w: mi.want, r: !!mi.sprint } : { s: W.seq++, x: 0, y: 0, w: 0, r: false };
+    W.pending.push(inp); W.batch.push(inp);
+    r = SF_MOVEMENT.step(W.world, W.ps, { x: inp.x, y: inp.y, want: inp.w, sprint: inp.r }, W.ctx, SF_COLLISION);
+  } else r = SF_MOVEMENT.step(W.world, W.ps, { x: 0, y: 0, want: 0 }, W.ctx, SF_COLLISION);
+  W.wasMoving = !!moving;
+  if (W.batch.length >= 2 || (W.batch.length && !moving)) { owSend('move', { inputs: W.batch }); W.batch = []; }
+  P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
+  if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
+  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
+  if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef()); } catch (e) { }
+  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
+}
+function owInterp(e, rt) {
+  const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
+  let a = b[0], c = b[1] || b[0]; if (rt <= a[0] || a === c) c = a;
+  const k = c === a ? 1 : Math.min(1, Math.max(0, (rt - a[0]) / (c[0] - a[0])));
+  e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
+}
+function owMessage(m) {
+  const W = ONW, p = m.p, now = performance.now();
+  if (m.type === 'state') {
+    const y = p.you; W.acked = y.ack;
+    W.pending = W.pending.filter(i => i.s > y.ack);
+    const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld };
+    for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
+    const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
+    W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
+    if (y.hp !== undefined) owVitals(y);
+    for (const mv of p.moves) { const e = W.remotes.get(mv[0]); if (e) e.buf.push([now, mv[1], mv[2], mv[3], mv[4]]); }
+  } else if (m.type === 'actor.enter') {
+    if (W.remotes.has(p.nid)) return;
+    if (p.kind === 'remains') { owRemainsEnter(p, now); return; }
+    if (p.kind === 'npc') {   // a banker or shopkeeper at their post (Server Economy v1), drawn like the offline townsfolk
+      const e = { kind: 'npc', online: true, keeper: true, id: 3e6 + p.nid, nid: p.nid, role: p.role, name: p.name, counter: p.counter, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
+      W.remotes.set(p.nid, e); ents.push(e); return;
+    }
+    if (p.kind === 'creature') {   // a server creature, drawn by the game's own creature art (bestiary sheet, legacy sheet or procedural)
+      if (!MON[p.type]) return;
+      const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
+      W.remotes.set(p.nid, e); ents.push(e); W.creatures = (W.creatures || 0) + 1; owBar(); return;
+    }
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}),
+      x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
+    W.remotes.set(p.nid, e); ents.push(e); owBar();
+  } else if (m.type === 'combat') owCombat(p);
+  else if (m.type === 'inv') owInventory(p);
+  else if (m.type === 'remains') owRemainsItems(p);
+  else if (m.type === 'counter') owCounter(p);
+  else if (m.type === 'gain') owGain(p);
+  else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon') W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; rmEnt(e); owBar(); } }
+}
+/* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
+const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
+function owVitals(y) {
+  const W = ONW, was = P.ghost; P.hp = y.hp; if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed;
+  if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
+  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
+}
+function owCombat(p) {
+  const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
+  if (p.k === 'refused') { log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'tele' && a && a.kind === 'mon') { a.state = 'tele'; a.st = GT; a.atkSt = GT; a.atkRow = a.sect || 0; a.mode = 'melee'; a.recUntil = GT + (p.dur || .6) + 2; return; }
+  if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
+    if (a && a.kind === 'mon') { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
+    else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }
+    else if (a) a.lunge = .001;
+    if (p.k === 'whiff' || !t) return;
+    if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; if (p.k === 'hit') { t.hitT = GT; floater(t.x, t.y, String(p.dmg), '#ffd27a'); } else floater(t.x, t.y, 'miss', '#c8c8c8'); if (mine) t.nameUntil = GT + 3; }
+    else if (me) { P.lastCombat = GT; if (p.k === 'hit' && p.dmg > 0) { P.hp = p.hp; floater(P.x, P.y, '-' + p.dmg, '#ff6a5a'); try { hurtVoice(.8); } catch (e) { } } else floater(P.x, P.y, p.k === 'parry' ? 'parry' : 'dodge', p.k === 'parry' ? '#cfe8ff' : '#c8c8c8'); refreshHud(); }
+    else if (p.k === 'hit') floater(t.x, t.y, '-' + p.dmg, '#ff9a8a');
+    return;
+  }
+  if (p.k === 'death') {
+    if (me) { P.hp = 0; P.ghost = true; P.armed = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. Online your belongings stay with you. Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (p.name || t.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
+    else if (t) log(`${p.name || t.name} has died${p.by ? ' to a ' + p.by : ''}.`, '#ffb070');
+    return;
+  }
+  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { t.equip = Object.assign(emptyEquip(), p.equip || {}); return; }
+  if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
+  if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
+  if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
+  if (p.k === 'res' && t && t !== P) log(`${p.name || t.name} is restored to life.`, '#ffe08a');
+}
+function owGain(p) {
+  const k = p.skill;
+  if (p.lesson && P.skills[k] && Number.isFinite(p.value)) {   // a lesson bought at a counter (Server Trainers v1): told like game.js ACT.train
+    const L = p.lesson, e = P.talkTo; P.skills[k].v = p.value;
+    if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'That is all thy gold will buy.');
+    log(`${String(L.keeper || 'Your teacher').split(',')[0]} teaches you ${SF.SKILL[k].n}: ${f1(L.from)} → ${f1(p.value)} for ${L.price} gold.`, '#7fd4ff'); try { snd('loot.coin'); } catch (x) { }
+    if (PANEL) renderPanel(); return;
+  } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (GT - SND.gainAt > 1.5) { SND.gainAt = GT; try { snd('skill.gain'); } catch (e) { } } } }
+  if (p.stat && Number.isFinite(p.statValue)) { P[p.stat] = p.statValue; log(`Your ${STAT_NAME[p.stat]} rises to ${p.statValue}.`, '#ffe08a', 'skill'); ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud(); }
+}
+/* ---------- online items (Server Items v1): the server holds the items; the client shows them and asks ---------- */
+const owPlayersNear = () => { let n = 0; for (const e of ONW.remotes.values()) if (e.kind === 'remote') n++; return n; };
+/* an item from the server's public form, keeping the same client uid for the same server id (the panels track items by uid) */
+function owItem(o) {
+  const W = ONW; const uid = W.uidOf.get(o.id); const it = Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {}, { sid: o.id });
+  if (uid) it.uid = uid; else W.uidOf.set(o.id, it.uid); return it;
+}
+function owInventory(inv) {
+  const wasWeapon = P.equip.weapon && P.equip.weapon.sid;
+  P.pack.items = (inv.pack || []).map(owItem); P.pack.ver = (P.pack.ver || 0) + 1;
+  const eq = emptyEquip(); for (const s in inv.equip || {}) eq[s] = inv.equip[s] ? owItem(inv.equip[s]) : null; P.equip = eq;
+  ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost });
+  if ((P.equip.weapon && P.equip.weapon.sid) !== wasWeapon) { try { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = false; } catch (e) { } }
+  try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot') renderPanel(); refreshHud();
+}
+function owRemainsEnter(p, now) {
+  const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = (p.items || []).map(owItem);
+  const e = { kind: 'corpse', online: true, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
+    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: true, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
+  W.remotes.set(p.nid, e); ents.unshift(e);
+}
+function owRemainsItems(p) { const e = ONW.remotes.get(p.nid); if (!e || e.kind !== 'corpse') return; e.cont.items = (p.items || []).map(owItem); e.cont.ver = (e.cont.ver || 0) + 1; if (P.lootOpen === e) renderPanel(); }
+function owItemCmd(op, a) { if (!ONW || !ONW.items) return false; owSend('item', Object.assign({ op }, a)); return true; }
+const owSidOf = u => { const it = [...P.pack.items, ...Object.values(P.equip), ...P.bank.items].find(i => i && i.uid === +u); return it && it.sid; };
+/* the game's equip paths (button, double-click, drag, context menu) end here online */
+function owEquip(u, slot) { if (P.ghost) { log('Ghosts cannot handle equipment.', '#ffb070'); return false; } const sid = owSidOf(u); if (!sid) return false; owItemCmd('equip', slot ? { item: sid, slot } : { item: sid }); try { snd('item.equip'); } catch (e) { } return true; }
+function owUnequip(s) { if (P.ghost) return false; owItemCmd('unequip', { slot: s }); try { snd('item.equip'); } catch (e) { } return true; }
+function owMerge(fromU, intoU) { const f = owSidOf(fromU), t = owSidOf(intoU); if (f && t) owItemCmd('merge', { item: f, into: t }); }
+/* routed panel actions: the dataset of the clicked control names the item by its client uid */
+function owItemAct(a, d) {
+  if (a === 'equip') return owEquip(d.u, d.slot);
+  if (a === 'uneq') return owUnequip(d.s);
+  if (a === 'drop') { const sid = owSidOf(d.u); if (sid) { owItemCmd('drop', d.q ? { item: sid, qty: +d.q } : { item: sid }); try { snd('loot.rummage'); } catch (e) { } } return; }
+  if (a === 'split') { const sid = owSidOf(d.u); if (sid && +d.q >= 1) owItemCmd('split', { item: sid, qty: Math.floor(+d.q) }); return; }
+  if (a === 'mergekind' || a === 'bagmerge') return owItemCmd('mergeall', {});
+  const c = P.lootOpen; if (!c || !c.online) return;
+  if (a === 'takeall') { owItemCmd('takeall', { from: c.nid }); try { snd('loot.rummage'); } catch (e) { } return; }
+  if (a === 'take') { const it = c.cont.items.find(i => i.uid === +d.u); if (!it) return; owItemCmd('take', d.half ? { from: c.nid, item: it.sid, qty: Math.ceil(it.qty / 2) } : { from: c.nid, item: it.sid }); try { snd(it.id === 'gold' ? 'loot.coin' : 'loot.rummage'); } catch (e) { } }
+}
+/* tapping remains beside you opens them (the server checks the distance and ownership again when you take) */
+function owOpenRemains(e) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  if (dist(e, P) > 2.2) return log('Walk next to the remains to loot them.');
+  if (e.owner && !e.mine) return log(`That is ${e.name}; only its owner can take from it.`, '#ffb070');
+  P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { }
+}
+/* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
+function owOpenCounter(e) {
+  if (!ONW || !ONW.economy) return log('Banks and shops are not online on this server.', '#ffb070');
+  if (P.ghost) return log('The keeper cannot see you.', '#ffb070');
+  if (dist(e, P) > OW_COUNTER_REACH) return log(`Walk up to ${e.name.split(',')[0]} to ${e.counter === 'bank' ? 'bank' : e.counter === 'trainer' ? 'learn' : 'trade'}.`);
+  P.talkTo = e; PTAB = 'buy'; owSend('counter', { op: 'open', at: e.nid });
+}
+/* what the server shows at the counter: the bank's contents (into P.bank, which the game's bank panel draws), or a shop's prices */
+function owCounter(p) {
+  const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
+  W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold };
+  if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
+  P.talkTo = e; const want = p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : 'shop';   // a teacher's lessons: the game's trainer panel (Server Trainers v1)
+  if (PANEL !== want) { openPanel(want); try { snd('ui.open'); } catch (x) { } } else renderPanel();
+}
+/* the bank and shop buttons: the dataset names an item by its client uid (or a slot, or what to buy); the server checks the rest */
+function owCounterAct(a, d) {
+  const W = ONW, c = W.counter, e = P.talkTo; if (!c || !e || e.nid !== c.nid) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
+  const at = c.nid, send = p => owSend('counter', Object.assign({ at }, p));
+  if (a === 'depgold') { send({ op: 'depositgold' }); try { snd('loot.coin'); } catch (x) { } return; }
+  if (a === 'depeq') { send({ op: 'depositworn', slot: d.s }); return; }
+  if (a === 'dep' || a === 'wd' || a === 'sell') {
+    const sid = owSidOf(d.u); if (!sid) return;
+    if (a === 'sell') { const it = P.pack.items.find(i => i.sid === sid); if (!it) return; send({ op: 'sell', item: sid, qty: d.all ? it.qty : 1 }); try { snd('loot.coin'); } catch (x) { } return; }
+    send({ op: a === 'dep' ? 'deposit' : 'withdraw', item: sid }); return;
+  }
+  if (a === 'train') { if (d.k) send({ op: 'train', skill: d.k }); return; }   // a lesson: the server decides how far the purse goes
+  if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
+}
+/* Attack (or Space): arm on the selected creature, else the nearest one in sight; again to stand down. The server decides the rest. */
+function owToggleArm() {
+  if (!ONW || !ONW.combat) return; if (P.ghost) return log('You cannot fight now.', '#ffb070');
+  if (P.armed) { P.armed = false; owSend('target', { nid: null }); log('Attack disarmed.'); refreshHud(); return; }
+  let t = P.sel && P.sel.kind === 'mon' && P.sel.online && ONW.remotes.get(P.sel.nid) === P.sel ? P.sel : null;
+  if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
+  if (!t) return log('No creature in sight to attack.', '#ffb070');
+  P.sel = t; t.nameUntil = GT + 3; P.armed = true; owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
+}
+/* a tap online: select a creature or person under the finger (the offline tap does much more; online only selection exists) */
+const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
+function owTap(sx, sy) { const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && e.keeper)); if (!hits.length) return false; P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function drawRemote(g, e, x, y) {
+  const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = tinted(animSheet(k), e.look, k);
+  if (!im) { drawScout(g, e, x, y, e.look); return true; }
+  const f = mv ? Math.floor(GT * 12 * Math.min(1.4, Math.max(.7, e.speed / 5))) % 8 : 0;
+  g.imageSmoothingEnabled = false; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true;
+}
+/* the online bar: where you are, who is near, the connection, and the way out */
+function owBar() {
+  if (!ONW) return; let el = $('#owbar');
+  if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+  const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : 'Reconnecting…';
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}` : ''}<button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
+}
+function owEnded(note) {
+  if (!ONW) return; owBar(); let el = $('#owend');
+  if (!el) { el = document.createElement('div'); el.id = 'owend'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="owendbox"><h2>Disconnected</h2><p>${onEsc(note || 'The connection to the server ended.')}</p><button type="button" class="ccb pri big" data-ow="leave">Back to your characters</button></div>`;
+}
+function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=roster'); }
+/* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
+addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
+  if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Escape') { P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
+document.addEventListener('click', e => {
+  if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); return; }
+  const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
+  if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
+  if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
+  if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
+  if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }
+  if (fb && fb.dataset.a === 'ghostret' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owSend('resurrect', { at: 'bound' }); return; }   // the game's ghost panel: the server decides
+  const b = e.target.closest('[data-a]'); if (b && !OW_ACTIONS.has(b.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); if (GT - (ONW.heldMsg || -99) > 3) { ONW.heldMsg = GT; log(ONW.economy ? 'Not available online yet: walking, fighting, items, banks, shops and lessons are live on the server.' : ONW.combat ? 'Not available online yet: walking and fighting are live on the server.' : 'Not available online yet: only walking is live on the server.', '#ffb070'); } }
+}, true);
+
+const ONLINE = { worldSource: onWorldSource, tap: owTap, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
+  realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything
 /* ---------- character creation v2.0 (docs/design/character-creation-v2.md) ----------
    The title screen and the four-step creator: Identity & Appearance → Starting Profession → Stats & Skills → Starting Town &

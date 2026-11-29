@@ -1,5 +1,5 @@
 
-/* ================= UI SHELL (v0.62): the compact menu, the window manager, interface settings =================
+/* ================= UI SHELL (v0.64): the compact menu, the window manager, interface settings =================
    Presentation only. Nothing here changes items, stats or the save; windows route to the existing panels (#panel), the
    Character window (#eqwin, src/equipment-ui.js) and the map screen. Settings live in SETTINGS (localStorage
    'shardfall.settings'): bagStyle, uiScale, winMove, winRemember, winPos (per window kind), eqPos, charDetails. */

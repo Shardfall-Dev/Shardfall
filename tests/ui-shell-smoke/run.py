@@ -1,4 +1,4 @@
-# Browser checks for the v0.62 menu, Character window, two-view backpack and shared window style (Python Playwright + Chrome).
+# Browser checks for the v0.64 menu, Character window, two-view backpack and shared window style (Python Playwright + Chrome).
 # usage: python3 tests/ui-shell-smoke/run.py Shardfall_vX.html [/path/to/chrome] [--shots DIR]
 # The full equipment interaction with a mouse (desktop) and by touch (landscape phone): open Character and Backpack, compare a
 # chestplate with the one worn, equip it, paper doll and armor rating update, back to the world. Also: the menu (anchored, labels,
@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:]]
 shots = os.environ.get('UI_SHELL_SHOTS', '/tmp/ui-shell-shots')
 if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i:i + 2]
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.62.html')
+f = os.path.abspath(args[0] if args else 'Shardfall_v0.64.html')
 chrome = args[1] if len(args) > 1 else '/usr/bin/google-chrome'
 os.makedirs(shots, exist_ok=True)
 fails = []

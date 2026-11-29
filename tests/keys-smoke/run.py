@@ -1,9 +1,9 @@
-# Browser checks for desktop key bindings (v0.62): C, B, L, P, K, M, O defaults, E and F, user bindings for spells and abilities,
+# Browser checks for desktop key bindings (v0.64): C, B, L, P, K, M, O defaults, E and F, user bindings for spells and abilities,
 # conflict handling, per-character storage, no firing while typing or on a full screen, the Options panel, reserved keys.
 # usage: python3 tests/keys-smoke/run.py Shardfall_vX.html [/path/to/chrome]
 import sys, os, json
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.62.html'); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.64.html'); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 fails, errs = [], []
 def check(ok, msg, got=None):
     print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else f'  (got {json.dumps(got)})'))

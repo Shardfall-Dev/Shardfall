@@ -108,7 +108,7 @@ document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' &&
 // touch: tapping an item name (data-tip without an action) pins its tooltip; the next tap anywhere closes it
 document.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); if (t && !t.closest('[data-a]') && !t.closest('.bagcell')) { const r = t.getBoundingClientRect(); if (ITIP.key === t.dataset.tip && ITIP.pin) hideTip(); else showTip(t.dataset.tip, r.left, r.bottom, true); return; } if (ITIP.pin && !e.target.closest('#itip')) hideTip(); }, true);
 
-/* ---------- the Character window (v0.62): paper doll, all 18 slots in anatomical groups, key numbers, Details ----------
+/* ---------- the Character window (v0.64): paper doll, all 18 slots in anatomical groups, key numbers, Details ----------
    Gear, Equip and the old Character page are one window. The menu, the C key and every old entry point open it. */
 const EQW = { sel: null, sig: '', html: '' };
 // left: armour from head to feet; right: what is worn over and under it, neck to legs; below: the hands and the small pieces
@@ -248,8 +248,9 @@ function performDrop(src, dst, at) {
   else if (sk === 'eq' && dk === 'pack') { const it = P.equip[sv0], u = it && it.uid; if (unequipTo(sv0) && classic && u) { bagLayoutSync(); bagDropAt(u, at.x, at.y); } }
   else if (sk === 'eq' && dk === 'eq' && dv !== sv0 && dv !== 'auto') log('That piece belongs in its own slot.', '#ffb070');
   else if (sk === 'pack' && dk === 'pack') { const a = findU(P.pack, sv0), b = dv && dv !== sv0 ? findU(P.pack, dv) : null;
-    if (a && b && SF.canStack(a, b)) { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); }
-    else if (a && classic) bagDropAt(a.uid, at.x, at.y); }
+    if (a && b && SF.canStack(a, b)) { if (ONW && ONW.items) owMerge(a.uid, b.uid);   // online: the server merges
+      else { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); } }
+    else if (a && classic) bagDropAt(a.uid, at.x, at.y); }   // Classic view: a move inside the bag is presentation only
   renderPanel(); renderEqWin(true);
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
@@ -312,7 +313,7 @@ function bagCell(it, selected) {   // v0.29: the tile carries its tooltip key; t
   return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}">${bagIcon(it, 34)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
 }
 
-/* ---------- Classic view (v0.62): the same backpack, items placed freely on a leather bag ----------
+/* ---------- Classic view (v0.64): the same backpack, items placed freely on a leather bag ----------
    Positions are presentation only. They live on this device, per character (localStorage 'shardfall.bagpos.v1.<character>'),
    never in the save or in an item, so switching views, equipping or reloading cannot change what is carried. A position is
    [x, y, z]: x and y run 0..1 across the free room of the bag (its size minus one item), so every item stays inside the bag

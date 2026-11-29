@@ -60,7 +60,7 @@ const IPOP = { key: null, cmp: false, confirm: null, sig: '', html: '', at: null
 const FINE = matchMedia('(hover: hover) and (pointer: fine)');
 const DROP_CONFIRM_GOLD = 25;   // an item (or stack) worth this much, or anything exceptional, rare, magical or marked, asks before it drops
 function ipopItem(key) { if (!key || !P) return null; const i = key.indexOf(':'), k = key.slice(0, i), v = key.slice(i + 1); return k === 'pack' ? findU(P.pack, v) : k === 'eq' ? P.equip[v] : null; }
-/* a paper doll slot (v0.62): what is worn there and every backpack piece that fits, each compared with it, one tap to equip */
+/* a paper doll slot (v0.64): what is worn there and every backpack piece that fits, each compared with it, one tap to equip */
 const SLOT_POP_MAX = 8;
 function slotCandidates(s) { const cur = P.equip[s]; return P.pack.items.filter(it => { const d = SF.ITEMS[it.id]; return d && d.slot === s && it !== cur; })
   .sort((a, b) => (s === 'weapon' ? 0 : EQ.protection(b) - EQ.protection(a)) || SF.itemName(a).localeCompare(SF.itemName(b)) || a.uid - b.uid); }

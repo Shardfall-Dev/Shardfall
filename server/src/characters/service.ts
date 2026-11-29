@@ -7,13 +7,13 @@ import { audit } from '../auth/sessions';
 import { fail } from '../auth/guard';
 import type { RulesApi } from '../../../shared/game-rules-adapter';
 
-export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine,
+export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
   hp, stam, mana, position, hotbar, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
-    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, position: r.position, hotbar: r.hotbar, rulesVersion: r.rules_version, stateVersion: r.state_version,
+    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, rulesVersion: r.rules_version, stateVersion: r.state_version,
     title: rules.title({ skills: r.skills }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
@@ -21,6 +21,7 @@ export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
 
 export class Characters {
   constructor(private db: Db, private rules: RulesApi, private purgeDays: number) {}
+  get SF() { return this.rules.SF; }
 
   async realmFor(realmId: string) {
     const r = await this.db.query('select id, name, status, max_characters_per_account from game.realms where id = $1', [realmId]);
@@ -119,6 +120,42 @@ export class Characters {
       await audit(c, accountId, 'character.restored', { characterId: id });
       return { ok: true };
     });
+  }
+
+  /* save where characters are (the world loop's dirty list): one statement for the batch, live characters only */
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } }[]) {
+    if (!list.length) return 0;
+    const fought = list.filter(a => a.combat);
+    if (fought.length) {   // Server Combat v1: health, mana, death and what the fights taught (one statement for the batch)
+      await this.db.query(`update game.characters c set hp = v.hp, mana = v.mana, ghost = v.ghost, skills = v.skills, str = v.str, dex = v.dex, int = v.int, updated_at = now()
+        from (select unnest($1::uuid[]) as id, unnest($2::int[]) as hp, unnest($3::int[]) as mana, unnest($4::boolean[]) as ghost, unnest($5::jsonb[]) as skills,
+          unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null`,
+        [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => JSON.stringify(a.combat!.skills)),
+          fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int)]);
+    }
+    const r = await this.db.query(`update game.characters c set position = v.position, stam = v.stam, updated_at = now(), state_version = c.state_version + 1
+      from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as position, unnest($3::int[]) as stam) v where c.id = v.id and c.deleted_at is null`,
+      [list.map(a => a.id), list.map(a => JSON.stringify({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect })), list.map(a => Math.max(0, Math.round(a.stam)))]);
+    return r.rowCount || 0;
+  }
+  /* save a character's items exactly as the world holds them (Server Items v1): in one transaction its rows are replaced by the
+     current list; an item that arrived from someone else (a looted body, a pile) moves to this character by its id */
+  async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[]) {
+    await tx(this.db, async c => {
+      await c.query('delete from game.items where character_id = $1', [characterId]);
+      if (!rows.length) return;
+      await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
+        select v.id, $1, v.container, v.slot, v.position, v.item_def, v.qty, v.props from unnest($2::uuid[], $3::text[], $4::text[], $5::smallint[], $6::text[], $7::int[], $8::jsonb[])
+          as v(id, container, slot, position, item_def, qty, props)
+        on conflict (id) do update set character_id = excluded.character_id, container = excluded.container, slot = excluded.slot, position = excluded.position,
+          item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
+        [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
+    });
+  }
+  /* a rules-shaped character from a snapshot (for stamina, carrying weight and armour speed) */
+  rulesCharacter(snap: any) {
+    return this.rules.characterFromRows({ name: snap.name, str: snap.stats.str, dex: snap.stats.dex, int: snap.stats.int, skills: snap.skills, stat_locks: snap.statLocks, appearance: snap.appearance },
+      (snap.items || []).map((i: any) => ({ id: i.id, container: i.container, slot: i.slot, item_def: i.itemDef, qty: i.qty, props: i.props })));
   }
 
   async markPlayed(id: string) { await this.db.query('update game.characters set last_played_at = now() where id = $1', [id]); }

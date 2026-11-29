@@ -1,4 +1,4 @@
-/* ---------- v0.62 key bindings (desktop) ----------
+/* ---------- v0.64 key bindings (desktop) ----------
    Windows and actions have default keys; any spell, skill ability or action can be given a key of your choice in
    Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>), never in the
    save: { v: 1, b: { actionId: key | null } } holds only what you changed (null = unbound). Keys never fire while typing in
