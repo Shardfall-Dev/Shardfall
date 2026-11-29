@@ -1,4 +1,4 @@
-00:04.484  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\horse.blend"
+00:01.032  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\horse.blend"
 Info: Saved as "horse_keyed.blend"
 quadruped_keys: saved C:\Users\pitre\Projects\Shardfall-blender\work\horse_keyed.blend
 {
@@ -6,16 +6,16 @@ quadruped_keys: saved C:\Users\pitre\Projects\Shardfall-blender\work\horse_keyed
   0.0,
   -1.0
  ],
- "height_m": 1.5,
- "width_m": 0.505,
+ "height_m": 1.15,
+ "width_m": 0.388,
  "walk": {
   "action": "Walk",
   "frames": 24,
   "duty": 0.6,
-  "stride_m": 1.4,
+  "stride_m": 1.07,
   "lift_m": 0.12,
-  "stride_px": 56.0,
-  "stride_tiles": 1.237,
+  "stride_px": 42.8,
+  "stride_tiles": 0.945,
   "phases": {
    "LH": 0.0,
    "RH": 0.5,

@@ -1,5 +1,5 @@
-00:04.609  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\horse_keyed.blend"
-creature_masks: geometry_0: fixed 96 (0%), primary 52851 (100%)
+00:01.032  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\horse_keyed.blend"
+creature_masks: geometry_0: fixed 135 (0%), primary 52812 (100%)
 Info: Saved as "horse_masked.blend"
 creature_masks: saved C:\Users\pitre\Projects\Shardfall-blender\work\horse_masked.blend
 Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)

@@ -1,5 +1,5 @@
-SUMMARY horse (bestiary id "horse"), 2026-11-29 01:39
-make_creature: exit 0, 968 s
+SUMMARY horse (bestiary id "horse"), 2026-11-29 05:00
+make_creature: exit 0, 85 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
@@ -10,26 +10,11 @@ clip lines:
   import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
 
 bestiary_pack: horse, 35 columns x 8 rows (5600x1280), with mask -> C:/Users/pitre/AppData/Local/Temp/claude/530bb6e9f750f9c8/32e900f6-8617-440d-b887-1d66f9588c7d/scratchpad\pack_check\horse
-bestiary_pack result: 16 problem(s)
+bestiary_pack result: all checks pass
 FAIL lines (full, from the pack with the 20-line limit lifted; same sheet):
-  FAIL death/S/Death04: touches the cell border (0, 79, 74, 131) (no room)
-  FAIL death/S/Death05: touches the cell border (0, 81, 71, 134) (no room)
-  FAIL death/S/Death06: touches the cell border (0, 81, 71, 135) (no room)
-  FAIL death/S/Death07: touches the cell border (0, 81, 71, 133) (no room)
-  FAIL death/SW/Death04: touches the cell border (0, 66, 102, 124) (no room)
-  FAIL death/SW/Death05: touches the cell border (0, 71, 101, 124) (no room)
-  FAIL death/SW/Death06: touches the cell border (0, 72, 101, 124) (no room)
-  FAIL death/SW/Death07: touches the cell border (0, 70, 101, 124) (no room)
-  FAIL death/N/Death04: touches the cell border (86, 76, 160, 137) (no room)
-  FAIL death/N/Death05: touches the cell border (89, 83, 160, 138) (no room)
-  FAIL death/N/Death06: touches the cell border (89, 85, 160, 138) (no room)
-  FAIL death/N/Death07: touches the cell border (89, 83, 160, 138) (no room)
-  FAIL death/NE/Death04: touches the cell border (58, 95, 160, 141) (no room)
-  FAIL death/NE/Death05: touches the cell border (59, 95, 160, 147) (no room)
-  FAIL death/NE/Death06: touches the cell border (59, 95, 160, 148) (no room)
-  FAIL death/NE/Death07: touches the cell border (59, 95, 160, 146) (no room)
+  none
 
-strideTiles used: strideTiles from the keyed walk: 1.237
+strideTiles used: strideTiles from the keyed walk: 0.945
 render frame count: 288
 preview gif: bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\horse_preview.gif
 
