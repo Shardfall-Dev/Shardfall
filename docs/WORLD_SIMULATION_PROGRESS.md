@@ -502,6 +502,10 @@ Branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66). The spec's camps 
 - NPC healing and recovery; the economy behind the stores; dungeon expeditions (below).
 - Lizardmen (Scalemire) and the other camps have no road trips yet; harpies and trolls keep their territories.
 
+## Fix — Standing about at home; orphaned path searches (v0.52.1) — **Tested**
+
+The soak's stuck check still flaked after v0.43.2. The actors it named were home (Mynoc square, the outlaw camp), cycling hunt → return → town on the spot after every hunting ground failed to path. Giving up the hunt at home now rests in town for five minutes (`advGiveUp`). An adventurer more than 240 m from home (beyond its hunting grounds) heads home first, by the travel graph (`advFar`). A badly hurt adventurer in town rests to 90% before going back for its body, which ends a flee/reclaim loop. A town counts at least as far as its inn (Moonglen's is 51 m out), which ends a shuffle on the 40 m line. The path queue drops searches whose walker no longer waits for them; those orphans starved the queue, so real searches timed out. The sfx smoke waits on conditions instead of fixed pauses, and the creation smoke's bandage check waits out the 15 s self-bandage. Check-build, rules suites, sfx smoke, adventurer world smoke and two 1-day soaks pass.
+
 ## Phase 7, step 1 — Merchant ambushes (v0.46) — **Tested**
 
 Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan attack" (§22), built only from actors that already live in the world: the merchant and his cargo (phase 6), bandits from a persistent camp (phase 3), a guard (phases 4–5), adventurers (phase 5) and the navigator (phase 2).
