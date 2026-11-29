@@ -61,8 +61,9 @@ with sync_playwright() as p:
 
   # 2. left alone they hunt: fights through the shared resolver, kills, lawful looting of their own kills, learning from use
   s0 = J(pg, '() => __T.seq()')
-  r = J(pg, """() => { const S = __SF, s0 = __T.seq(); __T.run(150); const ids = new Set(S.ADV.list.map(e => e.actorId));
-    const dmg = __T.ev('ActorDamaged', s0, e => ids.has(e.source)), took = __T.ev('ActorDamaged', s0, e => ids.has(e.actor)), loot = __T.ev('CorpseLooted', s0, e => ids.has(e.actor));
+  r = J(pg, """() => { const S = __SF, seen = [], off = S.WS.bus.on('*', ev => { if (ev.type === 'ActorDamaged' || ev.type === 'CorpseLooted') seen.push(ev); });   // every event of the run: the bus keeps only the last 256, and a busy world (Mynoc's 40 residents, v0.55) pushes the early blows out
+    __T.run(150); off(); const ids = new Set(S.ADV.list.map(e => e.actorId));
+    const dmg = seen.filter(e => e.type === 'ActorDamaged' && ids.has(e.source)), took = seen.filter(e => e.type === 'ActorDamaged' && ids.has(e.actor)), loot = seen.filter(e => e.type === 'CorpseLooted' && ids.has(e.actor));
     return { modes: S.ADV.list.map(e => e.adv.mode), kills: S.ADV.list.map(e => e.adv.rec.kills), dmg: dmg.length, took: took.length, loot: loot.length, lawful: loot.every(e => e.detail.lawful), gains: S.ADV.stats.gains,
       out: S.ADV.list.filter(e => Math.hypot(e.x - S.lifeTownGeo(e.adv.town).center.x, e.y - S.lifeTownGeo(e.adv.town).center.y) > 30).length } }""")
   check(r['out'] >= 3 and sum(1 for k in r['kills'] if k > 0) >= 3, f"they go out hunting: kills {r['kills']}, modes {r['modes']}", r)

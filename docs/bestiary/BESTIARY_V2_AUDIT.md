@@ -1,6 +1,6 @@
 # Bestiary 2.0 — audit of every creature in the game
 
-Baseline: main at v0.43.2 (0e700e5), audited 2026-11-28 for v0.54. Brief: `docs/art/BESTIARY_V2_PRODUCTION_PLAN.md` (branch `design/bestiary-2-uo-reference`).
+Baseline: main at v0.43.2 (0e700e5), audited 2026-11-28 for v0.57.2. Brief: `docs/art/BESTIARY_V2_PRODUCTION_PLAN.md` (branch `design/bestiary-2-uo-reference`).
 Data: `docs/bestiary/catalogue.json` (206 archetypes, generated), `docs/bestiary/COVERAGE.md`, sources in `docs/bestiary/sources/`.
 
 ## Sources and how they are kept apart
@@ -44,7 +44,7 @@ SF = Shardfall value as the game runs it (damage after the creature-damage doubl
 | hare | brown hare | Rabbit | animal, wildlife, timid | 8 | 2–4 | 20 | 0 | 0 | 4–6 O | 1–1 O | 5.0 | -18.9 | 1.6 | bestiary v1.1.0 (draft01) | none | 152 |
 | bear | brown bear | Brown Bear | animal, wildlife, territorial | 120 | 20–30 | 62 | 18 | 59.1 | 46–60 O | 6–12 O | 50.0 | 41.1 | 2.3 | procedural (new) | boar | 28 |
 
-## The 14 creatures added in v0.54 (batch 1)
+## The 14 creatures added in v0.57.2 (batch 1)
 
 Derived from their base creature by the UO ratios (`src/bestiary2.js`, rules at the top of the file). Each uses its base's sprite, recoloured or resized; Ludo art replaces them in art batch 1 (`ART_MANIFEST.md`).
 

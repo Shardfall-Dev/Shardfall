@@ -195,7 +195,7 @@ function advThink(e) {
   if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.45.1: see advGiveUp
   if (!s.inTown && advFar(e) && !(A.ground && A.groundAt && Math.hypot(A.ground.x - e.x, A.ground.y - e.y) < 60)) { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', ['far from home']); return; }   // v0.45.1: hunting grounds lie within C.hunt.max of home
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
-  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
+  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5 && Object.keys(LIFE_TOWNS).some(k => k !== A.town && !(A.dry && A.dry[k] > GT))) {   // v0.55: never move on when every other town is still 'dry' (to was undefined: soak crash in lifeTownGeo)
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
     if (to) { A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; } }   // v0.43.2: every other town hunted out (dry): it stays (to was undefined and lifeTownGeo threw)
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
