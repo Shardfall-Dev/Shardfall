@@ -21,6 +21,7 @@ function ecoSpecies() {
   MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 64, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
+  b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
 }
 
 /* ---------- species profiles (§9–10). Fields:
@@ -46,7 +47,7 @@ const ECO = {
   giant_spider:{ f: 'arachnids', hab: ['forest', 'caves'], hours: 'night', temper: 'hostile', agg: .7, cour: .7, int: .25, nv: 1, hear: 8, terr: 22, prey: ['deer', 'hare'], social: 'camp', grp: [1, 2], call: 12, sated: 360, resp: 150, art: 'bestiary v1', snd: 'spider', sndNote: 'mire spider takes' },
   wisp:        { f: 'elementals', hab: ['ashfen'], hours: 'night', temper: 'hostile', agg: .6, cour: .9, int: .3, nv: 1, hear: 6, terr: 14, social: 'solo', grp: [1, 1], resp: 80, art: 'procedural', snd: 'wisp' },
   slime:       { f: 'oozes', hab: ['swamp'], hours: 'always', temper: 'hostile', agg: .4, cour: 1, int: 0, nv: 1, hear: 3, terr: 10, social: 'solo', grp: [1, 2], resp: 90, art: 'bestiary v1', snd: null, sndNote: 'no take; silent' },
-  skeleton:    { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', agg: .8, cour: 1, int: .1, nv: 1, hear: 6, terr: 14, social: 'swarm', grp: [1, 2], call: 10, resp: 90, art: 'sheet', snd: 'skeleton', night: true },
+  skeleton:    { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', agg: .8, cour: 1, int: .1, nv: 1, hear: 6, terr: 14, social: 'swarm', grp: [1, 2], call: 10, resp: 90, art: 'sheet', snd: 'skeleton', night: true, sortie: { kind: 'haunt', every: [150, 260], size: 2, night: true, wait: 40 } },   // v0.53: the Ashen Barrows dead walk the road at night (src/patrols.js)
   smuggler:    { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .6, int: .6, nv: .3, hear: 8, terr: 12, social: 'camp', grp: [1, 2], call: 12, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only' },
   bandit:      { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .5, int: .6, nv: .3, hear: 8, terr: 14, social: 'camp', grp: [2, 2], call: 14, flee: .3, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only', sortie: { kind: 'scout', every: [140, 240], size: 2, wait: 45 } },
   orc:         { f: 'orcs', hab: ['camp', 'hills'], hours: 'always', temper: 'hostile', agg: .7, cour: .75, int: .5, nv: .6, hear: 10, terr: 18, prey: ['deer', 'boar', 'hare'], social: 'camp', grp: [2, 2], call: 16, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no orc take yet (backlog)', sortie: { kind: 'patrol', every: [160, 280], size: 2 } },
@@ -120,7 +121,7 @@ function ecoThink(m) {
       if (brave) opts.push({ act: 'attack:' + aidOf(c), c, kind: 'attack', score: .35 + pr.agg * (.5 + .5 * near) + (c === P ? .05 : 0), why: (pr.temper === 'territorial' ? 'defends its ground against ' : 'enemy: ') + (c.name || aidOf(c)) });
       else opts.push({ act: 'flee:' + aidOf(c), c, kind: 'flee', score: .5 + (1 - pr.cour) * .5, why: 'outmatched by ' + (c.name || aidOf(c)) });
     }
-    if (ecoPreys(pr, c) && ecoHungry(m) && ctx.activity !== 'sleep' && !m.sortie && !(m.leader && m.leader.sortie) && Math.hypot(c.x - anchor.x, c.y - anchor.y) < (pr.pur || d.leash) * 1.2)
+    if (ecoPreys(pr, c) && ecoHungry(m) && ctx.activity !== 'sleep' && patMayHunt(m) && Math.hypot(c.x - anchor.x, c.y - anchor.y) < (pr.pur || d.leash) * 1.2)
       opts.push({ act: 'hunt:' + aidOf(c), c, kind: 'hunt', score: .3 + .45 * near * (ctx.activity === 'active' ? 1 : .6), why: 'hunting ' + (c.name || aidOf(c)) });
   });
   // keep chasing what it already fights (last known position) while that is still possible
@@ -185,7 +186,7 @@ function ecoIdle(m, dt, step) {
   if (m.sortie) return ecoSortieStep(m, dt);
   const L = m.leader; if (L && L !== m && !L.gone && !L.dead && L.kind === 'mon') {                          // packs and herds keep together behind their leader
     const ox = ((m.id % 3) - 1) * 1.6, oy = 1.4 + (m.id % 2) * .8, gx = L.x + ox, gy = L.y + oy, dd = Math.hypot(gx - m.x, gy - m.y);
-    if (L.state === 'chase' && L.target && ecoTargetable(m, L.target) && (ecoEnemy(m, L.target) || ecoPreys(pr, L.target))) { m.target = L.target; m.state = 'chase'; m.mind = m.mind || {}; m.mind.kind = m.chaseKind = L.chaseKind || 'attack'; m.mind.act = m.mind.kind + ':' + aidOf(L.target); m.mind.at = GT; m.mind.why = 'with its leader'; return; }
+    if (L.state === 'chase' && L.target && ecoTargetable(m, L.target) && (ecoEnemy(m, L.target) || ecoPreys(pr, L.target))) { m.target = L.target; m.state = 'chase'; if (!m.anchor && Math.hypot(m.x - m.home.x, m.y - m.home.y) > 20) m.anchor = { x: m.x, y: m.y };   /* v0.53: out on a trip, it fights from where it stands */ m.mind = m.mind || {}; m.mind.kind = m.chaseKind = L.chaseKind || 'attack'; m.mind.act = m.mind.kind + ':' + aidOf(L.target); m.mind.at = GT; m.mind.why = 'with its leader'; return; }
     if (dd > 12) { m.nav = null; if (!m.navFollow || GT > m.navFollow) { m.navFollow = GT + 4; ecoNav(m, gx, gy, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'pack' }); } if (m.nav && m.nav.state === 'moving') return navStep(m, dt); }
     if (dd > 1.2) step(gx, gy, d.speed * (dd > 5 ? .75 : .4)); m.act = 'following'; return; }
   if (act === 'sleep') { m.act = 'asleep'; return; }
@@ -201,6 +202,7 @@ function ecoIdle(m, dt, step) {
 /* a sortie leader walks out to its goal on the navigator, waits there a while (bandits lie in ambush), and walks home; the rest follow it */
 function ecoSortieStep(m, dt) {
   const s = m.sortie, d = MON[m.type];
+  if (s.route) return patSortieStep(m, dt);   // v0.53: road patrols, night walks and hunting trips follow waypoints (src/patrols.js)
   if (s.t0 === undefined || s.tp !== s.phase) { s.t0 = GT; s.tp = s.phase; }
   if ((s.phase === 'out' && GT - s.t0 > 150) || (s.phase === 'back' && GT - s.t0 > 200)) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + (s.wait || 8); m.nav = null; return; } ecoSortieEnd(m); m.state = 'return'; return; }   // a leg that cannot be finished never strands the patrol
   if (s.phase === 'out' || s.phase === 'back') {
@@ -220,7 +222,7 @@ function ecoSortieStep(m, dt) {
   if (s.phase === 'wait') { m.act = s.kind === 'scout' ? 'watching the road' : 'looking around'; if (GT > s.until) { s.phase = 'back'; m.nav = null; for (const o of ecoFollowers(m).concat([m])) o.hidden = false; } }
 }
 const ecoFollowers = L => ents.filter(o => o.kind === 'mon' && o.leader === L && o !== L && !o.gone);
-function ecoSortieEnd(m) { const s = m.sortie; if (!s) return; m.sortie = null; m.nav = null; m.anchor = null; for (const o of ecoFollowers(m)) { o.leader = o.ownLeader || null; o.hidden = false; } if (s.camp) s.camp.sortie = null; }
+function ecoSortieEnd(m) { const s = m.sortie; if (!s) return; patEnded(m, s); m.sortie = null; m.nav = null; m.anchor = m.target ? { x: m.x, y: m.y } : null;   /* v0.53: a trip broken off to fight is fought from where it stands (it was measured from the camp, so a patrol out on the road gave up the chase at once) */ for (const o of ecoFollowers(m)) { o.leader = o.ownLeader || null; o.hidden = false; } if (s.camp) s.camp.sortie = null; }
 
 /* ---------- populations (§15–16) ----------
    Regions: every spawner belongs to one, by habitat cell, camp, graveyard or dungeon level. Camps (src/frontier.js sites) are
@@ -277,6 +279,7 @@ function ecoGenerate() {
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
+  b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
@@ -329,6 +332,8 @@ function ecoCampTick() {
     if (!mem.length) { c.sortieAt = GT + 30; continue; } const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
     c.sortieAt = GT + so.every[0] + R() * (so.every[1] - so.every[0]);
     if (so.kind === 'hunt' && ecoActivity(mem[0]) !== 'active') continue;
+    if (so.kind === 'haunt' && !PATROL.on) continue;   // ?patrol=off: the dead stay by their graves, as before v0.53
+    if (patPlan(c, so, mem[0], mem.slice(0, so.size))) continue;   // v0.53: routes along the roads and trips to hunting grounds (src/patrols.js)
     let gx, gy; if (so.kind === 'hunt') { let ok = false; for (let k = 0; k < 8 && !ok; k++) { const a = R() * 6.283, r = 30 + R() * 30; gx = s.x + Math.cos(a) * r; gy = s.y + Math.sin(a) * r; ok = canStand({ kind: 'mon' }, gx, gy) && !protAt(gx, gy); } if (!ok) continue; }
     else { if (!s.join) continue; let jx = s.join[0] + .5, jy = s.join[1] + .5, dj = Math.hypot(jx - s.x, jy - s.y); if (dj < 1) { const a = R() * 6.283; jx = s.x + Math.cos(a); jy = s.y + Math.sin(a); dj = 1; }
       let ok = false; for (let want = so.kind === 'scout' ? Math.min(dj, 50) : 45; want >= 15 && !ok; want -= 5) {   // down the trail toward the road (patrols carry on past it); the nearest valid point if the first is not; short trips only
@@ -346,6 +351,7 @@ function ecoTick() {
   for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); }
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
+  patEncTick();   // v0.53: fights between creatures far from the player are settled, not stepped (src/patrols.js)
 }
 /* push-apart through the index (was every entity against every other) */
 function ecoSeparate(m) { ECOS.grid.query(m.x, m.y, .7, o => { if (o === m || (o.kind !== 'mon' && o.kind !== 'pet') || o.gone) return; const dx = m.x - o.x, dy = m.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .7) moveBy(m, dx / l * .02, dy / l * .02); }); }
@@ -399,7 +405,7 @@ function ecoRestore() {
     const s = byKey.get(c.sp), d = MON[c.type]; let x = c.x, y = c.y;
     if (!canStand({ kind: 'mon' }, x, y)) { const at = ecoSpot(s, true); if (!at) { ECO_POP.dropped++; continue; } [x, y] = at; }   // the ground changed under it: back to its spawner
     const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id });
-    delete m.restoreId; m.fedAt = GT - c.fedAgo; s.n++; ECOS.grid.add(m);
+    delete m.restoreId; m.fedAt = GT - c.fedAgo; s.n++; ECOS.grid.add(m); if (Math.hypot(x - c.hx, y - c.hy) > 25) m.state = 'return';   // saved out on a patrol or a hunt (v0.53): the trip is over, it walks home
     if (s.camp) { s.camp.alive++; s.camp.ever = true; }   // counted back in, not a replenishment (the camp's own record came with the save)
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }
   }

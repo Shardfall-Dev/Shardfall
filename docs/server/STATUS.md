@@ -1,5 +1,36 @@
 # Server status
 
+## Phase 7 — Server Trainers v1 (build v0.52)
+
+The townsfolk who teach keep their posts online, and every lesson is the game's own rule on the server. Details: [TRAINERS.md](TRAINERS.md).
+
+| Area | State |
+| --- | --- |
+| Teachers | Exported from the build as `trainer` posts (`server/data/economy.json`, checked by `--check`): Master Vey, six healers, two scholars, the stablehand; shopkeepers who teach offer lessons too. Townsfolk keep their post at their workplace |
+| Command | `counter` op `train` with a skill: `SK.trainQuote` / `game.js ACT.train` (30.0 cap, 1 gold per tenth, purse-limited, 700 total, locks, requirements) |
+| Safety | No price, length or gold from clients; the skill must be the keeper's; reach, realm and ghost re-checked; refusals change nothing; gold saved at once, skill at the next save; logged |
+| Protocol | v7: `counter` op `train`; `lessons` in the counter view; `gain` with `lesson` |
+| Client | The game's own trainer panel and the shop's Lessons tab |
+| Not yet | Repairs, crafting, player trading, using items, magic; free lessons (none online) |
+
+---
+
+## Phase 6 — Server Economy v1 (branch `feature/server-economy-v1`, build v0.51)
+
+Banks and shops are the server's: the build's 24 bankers and shopkeepers at their posts, buying and selling at the build's
+prices, one bank account at every bank, gold as saved items. Details: [ECONOMY.md](ECONOMY.md).
+
+| Area | State |
+| --- | --- |
+| Keepers | Exported from the build (`server/data/economy.json`, checked by `tools/export-world.py --check`); bodies in the interest grid (`actor.enter` kind `npc`) |
+| Commands | open, buy, sell, deposit, deposit all gold, deposit a worn piece, withdraw — `game.js` counter rules on `SF.addItem` / `SF.removeQty` / `SF.transfer` / `SF.EQ` |
+| Safety | No price or gold from clients; reach, realm, kind of keeper, ghost, stock, quantity, gold and carrying capacity re-checked on every command; saved at once; logged |
+| Protocol | v6: `counter` from clients; `counter` views from the server |
+| Client | The game's own bank and shop panels, opened by tapping a keeper, every button a counter command |
+| Not yet | Player trading, crafting, repairs, trainer lessons, using items, the travelling merchant, keepers' daily lives online |
+
+---
+
 ## Phase 5 — Server Items v1 (branch `feature/server-items-v1`, build v0.50)
 
 Items are the server's: backpack, equipment and bank held and saved by the server, every change through the shared `SF.EQ`
@@ -12,7 +43,7 @@ commands, creature remains with loot, a dead character's body, dropped piles, we
 | Saving | At once after every command, in one ordered queue; wear and arrows with the periodic save; the ground is not saved |
 | Protocol | v5: `item` from clients; `inv`, `remains`, remains in `actor.enter`; look / broke / arrow events |
 | Client | The game's backpack, paper doll and loot panel routed to the server; B / C keys and Bag / Gear in the online bar |
-| Not yet | Banker, vendors, crafting, repair, using items, skinning, trading, looting others' bodies |
+| Not yet | Banker, vendors (since v0.51: [ECONOMY.md](ECONOMY.md)), crafting, repair, using items, skinning, trading, looting others' bodies |
 
 ---
 

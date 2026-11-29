@@ -49,7 +49,7 @@ with sync_playwright() as p:
   J(pg, HEAL_SET); check(stored(pg) is None, 'storage full: nothing was written', stored(pg))
   with pg.expect_download() as dl: pg.click('#unsaved [data-a=saveexport]')
   path = dl.value.path(); exp = json.load(open(path))
-  check(exp.get('char', {}).get('name') == 'Nosave' and exp.get('v') == 9, 'Export gives the unsaved character as a save file', exp.get('char', {}).get('name'))
+  check(exp.get('char', {}).get('name') == 'Nosave' and exp.get('v') == 10, 'Export gives the unsaved character as a save file', exp.get('char', {}).get('name'))
   pg.click('#unsaved [data-a=saveretry]'); pg.wait_for_timeout(100)
   s = stored(pg)
   check(s is not None and json.loads(s)['char']['name'] == 'Nosave' and not unsaved_shown(pg) and J(pg, LOGHAS, 'saved again'), 'Retry once storage works: the character is saved and the notice goes away')

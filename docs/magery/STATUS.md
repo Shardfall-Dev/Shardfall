@@ -13,7 +13,7 @@ Source brief: `Magery_Brief.txt`. Book: `Shardfall_Spellbook.html` / `Spellbook.
 ## Implemented
 
 - All 64 records, eight per circle, stable IDs `magery.01`–`magery.64`, sign art from the atlas in the book and on the hotbar.
-- Book success per the brief (I–VI linear to .99; VII–VIII `.02 + .025 × (M − gate)`), scroll gates and chance, 3 s hold, 350 ms recovery, reserve-at-start ledger (interrupt: half mana rounded up, items back; fizzle: everything spent), 0.3 m drift, 70% walk for Lesser Mend and Arcane Arrow, any positive damage interrupts.
+- Book success per the brief (I–VI linear to .99; VII–VIII `.02 + .025 × (M − gate)`), scroll gates and chance, 30 s hold (3 s until v0.60; classic precasting: weapon swings, movement and blows leave a held spell alone, Esc lets it go), 350 ms recovery, reserve-at-start ledger (interrupt: half mana rounded up, items back; fizzle: everything spent), 0.3 m drift, 70% walk for Lesser Mend and Arcane Arrow, any positive damage interrupts.
 - Cancel cast: a dedicated button (and Esc) during prep or hold. Prep → interruption ledger; hold → let go unused (charge already spent), 350 ms recovery.
 - Target chosen at release, never automatically. A wrong tap keeps the spell and names the required target. Adapters: living, self/friend, ground, ground-or-anchor, adjacent ground, chest, field segment/gate mouth, rune (panel), summon.
 - Resistance with the recipient's Wardcraft, `half_then_focus`, `half_only`, `negates`, `poison_tier`, `duration`, `banish_check`; one roll per actor per impact; impacts deduplicated by event ID; committed hits follow the recipient and die with it or on a level change.

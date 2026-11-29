@@ -1,0 +1,76 @@
+{
+ "source_glb": "assets/art/ludo/ratman/v1.0.0/model/ratman_rigged.glb",
+ "source_glb_sha256": "d695ed59cf057531d671d3714843bd61c63a130c9079f7fc10d2f57c0f3c5f5e",
+ "blender": "5.3.0",
+ "height_m": 1.5,
+ "scale": 1.495863,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 61,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Walk0",
+  "Idle",
+  "Attack",
+  "Hit",
+  "Death"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "root",
+ "clips": {
+  "Idle": {
+   "frames": 61,
+   "fps": 24.0,
+   "cycle_frames": 30,
+   "cycle_start": 16,
+   "cycles": 2.0,
+   "pin_root": false,
+   "source": "idle_idle_loop_quaternius.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 84,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack_1h_slash_diagonal.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 9,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit_hit_chest_quaternius.glb",
+   "mode": "converted"
+  },
+  "Death": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "corpse_shift_m": [
+    -0.003,
+    -0.429
+   ],
+   "corpse_size_m": [
+    2.136,
+    2.053
+   ],
+   "pin_root": true,
+   "source": "death_death01_quaternius.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
+}

@@ -15,6 +15,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
 import P = require('../../../shared/protocol');
+import CHAT = require('../../../shared/chat');
 import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
@@ -26,12 +27,13 @@ interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; closed: boolean; noGrace: boolean; log: any;
 }
-interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null }
+interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
+  pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
 const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of ch.items || []) if (i.container === 'equip' && i.slot) o[i.slot] = Object.assign({}, i.props, { id: i.itemDef }); return o; };
 const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX = 512, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000;
-const NOTICE = 'Walking, creatures, combat and items are server-authoritative: the server decides where everyone is, what the wildlife does, every blow and every item. Trading, crafting, banks and shops are not online yet.';
+const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.';
 
 export class Gateway {
   private conns = new Set<Conn>();
@@ -47,6 +49,7 @@ export class Gateway {
     world.onFlush(() => this.flush());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
     world.onInventory = (a: Actor) => { void this.saveItems(a); };
+    world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
   /* save a character's items (Server Items v1). The rows are taken now, and every save in the server runs in one queue, in the
      order the changes happened: an item handed from one character to another (a body looted by its owner, a pile picked up) is
@@ -110,9 +113,10 @@ export class Gateway {
     if (m.type === 'ping') return this.send(c, 'pong', { t: m.p.t ?? null, tick: this.world.tick, serverTime: Date.now() }, m.id, true);
     if (m.type === 'hello') return this.hello(c, m.p.characterId, m.id);
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
+    if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
-    if (m.type === 'target' || m.type === 'resurrect' || m.type === 'item') {
-      const why = m.type === 'target' ? this.world.target(c.characterId, m.p.nid as number | null) : m.type === 'item' ? this.world.item(c.characterId, m.p as any) : this.world.resurrect(c.characterId, m.p.at as 'shrine' | 'bound');
+    if (m.type === 'target' || m.type === 'resurrect' || m.type === 'item' || m.type === 'counter') {
+      const why = m.type === 'target' ? this.world.target(c.characterId, m.p.nid as number | null) : m.type === 'item' ? this.world.item(c.characterId, m.p as any) : m.type === 'counter' ? this.world.counter(c.characterId, m.p as any) : this.world.resurrect(c.characterId, m.p.at as 'shrine' | 'bound');
       if (why) this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true);
       return;
     }
@@ -136,7 +140,7 @@ export class Gateway {
       if (e.conn && e.conn !== c) { this.counters.takeovers++; const old = e.conn; e.conn = null; this.kick(old, 'taken_over'); resumed = true; }
       e.conn = c; e.info = info;
     } else {
-      e = { characterId, accountId: c.accountId, realmId: ch.realmId, conn: c, info, graceTimer: null };
+      e = { characterId, accountId: c.accountId, realmId: ch.realmId, conn: c, info, graceTimer: null, pos: null, chat: CHAT.limiter() };
       this.presence.set(characterId, e);
       this.broadcast(ch.realmId, 'presence.join', { character: info }, characterId);
     }
@@ -146,13 +150,29 @@ export class Gateway {
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     c.log.info({ character: characterId, resumed }, 'joined lobby');
     this.chars.markPlayed(characterId).catch(() => {});
   }
+
+  /* Overhead chat (v0.59): the server cleans the text, applies the per-character limit and sends the line to the speaker and to
+     everyone in the realm within CHAT.RANGE tiles. Positions come from the movement system (setPosition); until a character
+     has one (the alpha lobby has no world), a line is shown to its speaker only — never broadcast realm-wide. */
+  private say(c: Conn, raw: string, reqId?: string) {
+    const e = c.characterId ? this.presence.get(c.characterId) : null; if (!e) return;
+    const t = CHAT.clean(raw); if (!t) return this.error(c, 'bad_payload', 'Nothing to say.', reqId);
+    const r = e.chat.take(Date.now(), t);
+    if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
+    const line = { characterId: e.characterId, name: e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
+    this.send(c, 'say', line);
+    const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
+    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o))) this.send(o.conn, 'say', line);
+  }
+  /* called by the movement system when a character moves (tiles) */
+  setPosition(characterId: string, x: number, y: number) { const e = this.presence.get(characterId); if (e) e.pos = { x, y }; }
 
   private others(c: Conn) { return [...this.presence.values()].filter(e => e.realmId === c.realmId && e.characterId !== c.characterId).map(e => Object.assign({ connected: !!e.conn }, e.info)); }
 
