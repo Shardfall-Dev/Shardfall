@@ -669,7 +669,7 @@ SF.gateFor = (skill, m) => skill === 'mining' ? SF.METAL[m].mine : SF.WOOD[m].fe
 /* which material a successful stroke yields: the node's specialty only at or above its gate, and then 50% */
 SF.strokeMaterial = (skill, spec, sk, rng) => { const com = SF.commonOf(skill); if (!spec || spec === com || sk < SF.gateFor(skill, spec)) return com; return rng() < .5 ? spec : com; };
 SF.STROKE_YIELD = { mining: 3, lumberjacking: 2 };
-/* dungeon ore (v0.82): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
+/* dungeon ore (v0.83): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
    mining dungeon, sits above the surface tiers and gets better the deeper you go: level 1 is richer than G2, level 2 matches G3 (the Bell's
    seams), level 3 is the best ore in Anniabreen. Valorite stays rare: it is one specialty roll in five even at the bottom, a stroke gives it
    half the time, and only at Mining 99. The mining gates (SF.METAL[m].mine) still apply everywhere. */

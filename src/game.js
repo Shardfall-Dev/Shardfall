@@ -1115,7 +1115,7 @@ const ZONES = {
   bell: { n: 'Sunken Bell', cx: 360, cy: 172, r: 12 },
   homes: { n: 'Homestead Belt (leases in M3)', x0: 230, y0: 80, x1: 420, y1: 128 } };
 /* dungeon levels: sealed 90×90 pockets of the one world map, reached by stairs (no loading screen). dg: which dungeon · zone: its zone id ·
-   grade: the mining grade of its rock faces. The Sunken Bell's three come first; Hollowdeep's are added by src/hollowdeep.js (v0.82). */
+   grade: the mining grade of its rock faces. The Sunken Bell's three come first; Hollowdeep's are added by src/hollowdeep.js (v0.83). */
 const LEVELS = [{ id: 1, x0: 6, y0: 6, dg: 'bell', zone: 'bell1', name: 'Sunken Bell 1' }, { id: 2, x0: 506, y0: 6, dg: 'bell', zone: 'bell2', name: 'Sunken Bell 2' }, { id: 3, x0: 6, y0: 506, dg: 'bell', zone: 'bell3', name: 'Sunken Bell 3' }], LV = 90;
 function levelOf(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV && y >= L.y0 && y < L.y0 + LV) return L; return null; }
 function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
@@ -1223,7 +1223,7 @@ function genWorld() {
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
   genAnniabreen(carve, disc); genFrontier(carve, disc);
-  genHollowdeep();   // v0.82: Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
+  genHollowdeep();   // v0.83: Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
