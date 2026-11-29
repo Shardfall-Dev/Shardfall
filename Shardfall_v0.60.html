@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.59</title>
+<title>Shardfall v0.60</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -1578,7 +1578,8 @@ MG.bookChance = (sp, M) => {
 };
 MG.scrollChance = (sp, M) => clamp(0, 1, .025 * (M - MG.scrollGate(sp)));
 MG.chance = (sp, M, fromScroll) => fromScroll ? MG.scrollChance(sp, M) : MG.bookChance(sp, M);
-MG.HOLD = 3; MG.RECOVERY = .35; MG.DRIFT = .3; MG.TICK = .05;
+MG.HOLD = 30;   // v0.60: classic precasting: a prepared spell stays held about 30 s (weapon swings, movement and blows leave it alone) before it fades
+ MG.RECOVERY = .35; MG.DRIFT = .3; MG.TICK = .05;
 MG.interruptCost = mp => Math.ceil(mp / 2);
 MG.ceilTick = s => Math.ceil(s / MG.TICK - 1e-9) * MG.TICK;          // durations round up to 50 ms ticks
 
@@ -4992,7 +4993,7 @@ function armHeld() {
   if (['ground', 'anchor', 'adjacent', 'container', 'object', 'field'].includes(sp.tgt)) AIM = { kind: 'spell', r: sp.radius || (sp.segments ? .5 : .6), range: sp.range || SF.SPELL_RANGE, fn: pt => releaseHeld(pt) };
   if (sp.tgt === 'rune') openPanel('mrunes');
   if (sp.id === 'magery.56') openPanel('mform');
-  log(`${sp.n} is held for ${MG.HOLD} s. Tap ${TGT_TEXT[sp.tgt] || 'a target'} to release.`, '#ffe08a');
+  log(`${sp.n} is held for ${MG.HOLD} s. Tap ${TGT_TEXT[sp.tgt] || 'a target'} to release; Esc lets it go.`, '#ffe08a');
 }
 // the dedicated Cancel-cast button (and Esc): during prep it is an interruption (half mana, reagents back);
 // a held spell is let go unused — its charge was spent at a successful prep — with the normal recovery
@@ -5004,7 +5005,7 @@ function cancelCast() {
 function castCancelButton() {
   const b = $('#b-mcancel'); if (!b) return; const on = !!(P.prep || P.held) && !P.ghost; b.hidden = !on; if (!on) return;
   const sp = (P.prep || P.held).sp, left = P.prep ? Math.max(0, P.prep.t1 - GT) : Math.max(0, P.held.until - GT);
-  b.querySelector('small').textContent = (P.prep ? 'prep ' : 'held ') + left.toFixed(1) + ' s'; b.title = 'Cancel ' + sp.n; b.classList.toggle('held', !!P.held);
+  b.querySelector('small').textContent = (P.prep ? 'prep ' : 'held ') + left.toFixed(1) + ' s'; b.title = (P.held ? 'Let ' + sp.n + ' go' : 'Cancel ' + sp.n) + ' (Esc)'; b.classList.toggle('held', !!P.held);
 }
 function closeMagicPanel() { if (['mrunes', 'mform', 'mmark'].includes(PANEL)) closePanel(); }
 // second tap on the slot: release at the explicit selection (never an automatic pick)
@@ -5418,7 +5419,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let MDET = null;
 function spellbookPanel() {
   const M = mval(), known = knownSpells(), hasBook = SF.count(P.pack, 'spellbook') > 0; const c = +(PTAB || 1) || 1;
-  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (3 s hold). Drag a sign to the bar, or long-press it.</div>`;
+  let h = `<div class="note">Magery ${f1(P.skills.magery.v)} · Evaluating Intelligence ${f1(P.skills.evaluatingintelligence.v)} · ${hasBook ? known.size + ' / 64 spells in your book' : '<b class="warn">no spellbook in your pack</b>'}. Tap a slot to prepare, then tap a target to release (held ${MG.HOLD} s; you can keep fighting while it is held, Esc or the held button lets it go). Drag a sign to the bar, or long-press it.</div>`;
   h += `<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 8].map(i => btn('mtab', ROMAN[i], { c: i }, i === c ? 'ac' : '')).join('')}</div>`;
   for (const sp of MG.SPELLS.filter(s => s.circle === c)) {
     const k = known.has(sp.id), sc = SF.count(P.pack, sp.scroll), ch = MG.bookChance(sp, M), rg = sp.regs.map(r => `${SF.ITEMS[r].n}${SF.count(P.pack, r) ? '' : ' ✗'}`).join(', ');
@@ -11863,7 +11864,7 @@ function drawOverlay(camX, camY) {
   const bar = (lbl, p, col, row) => { const y = py + 14 + row * 20; g.fillStyle = 'rgba(10,14,30,.88)'; g.fillRect(px - 52, y, 104, 16); g.strokeStyle = '#c8a860'; g.lineWidth = 1; g.strokeRect(px - 51.5, y + .5, 103, 15); g.fillStyle = col; g.fillRect(px - 50, y + 11, 100 * cl(p, 0, 1), 3); g.font = `11px ${PXF}`; g.fillStyle = '#fff'; g.fillText(lbl, px, y + 10); };
   let row = 0;
   if (P.prep) bar((P.prep.sp.legacy ? 'Preparing ' : '“' + P.prep.sp.chant + '” · ') + P.prep.sp.n, (GT - P.prep.t0) / (P.prep.t1 - P.prep.t0), '#b070ff', row++);
-  if (P.held) bar('Holding ' + P.held.sp.n + ' · tap slot to release', 1, '#ffd060', row++);
+  if (P.held) { const left = Math.max(0, P.held.until - GT); bar(`Holding ${P.held.sp.n} · ${Math.ceil(left)} s`, left / MG.HOLD, '#ffd060', row++); }
   if (P.bandage) { const b = P.bandage; bar(`${{ heal: 'Bandaging', cure: 'Curing', res: 'Resurrecting' }[b.kind]} ${b.self ? 'self' : b.e.name} · ${Math.max(0, b.t1 - GT).toFixed(1)} s${b.slips ? ' · slips ' + b.slips : ''}`, (GT - b.t0) / (b.t1 - b.t0), '#7ee08a', row++); }
   { const w = wDef(); if (P.armed && w.ammo && !P.ghost) { const left = SF.swingLeft(P.sw, GT, P.stam, w), still = GT - (P.movedAt || -99); bar(left > 0 ? `Reloading ${left.toFixed(1)} s` : still < SF.ARCHERY.aim ? 'Stop to aim' : 'Aimed', left > 0 ? 1 - left / SF.swingDelay(P.stam, w.speed) : Math.min(1, still / SF.ARCHERY.aim), '#ffb060', row++); } }
   if (P.task) bar(P.task.label, (GT - P.task.t0) / (P.task.t1 - P.task.t0), '#6ec6ff', row++);
@@ -13495,8 +13496,9 @@ renderTarget = function () {
   const appear = el.hidden; TGT.h = h; el.innerHTML = h; el._h = h; el.hidden = false; if (appear) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
 };
 Object.assign(ACT, { desel: () => tgtClear('manual'), tfmore: () => { TGT.more = !TGT.more; } });
-/* Escape with nothing open: cancel what you are doing first (cast, aim, task, armed attack), then clear the target */
+/* Escape with nothing open: a spell being prepared or held goes first (alone), then aim, task and armed attack, then the target */
 function escapeWorld() {
+  if ((P.prep || P.held) && !P.ghost) { cancelCast(); return 'spell'; }   // v0.60 precasting: Esc lets the spell go and nothing else; the armed attack keeps swinging
   if (AIM || P.prep || P.held || P.task || P.batch || P.armed || P.meditating) { ACT.cancel(); return 'cancel'; }
   if (P.sel) { tgtClear('escape'); return 'target'; }
   ACT.cancel(); return 'none';
