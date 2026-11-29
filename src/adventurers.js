@@ -562,11 +562,12 @@ function advLooted(c) { return npcdLooted(c, P); }   // since v0.39 one rule for
 /* ---------- save: everything an adventurer is, by actor id (the save's `adv` block, additive) ---------- */
 function advSave() {
   if (!ADV.on) return null;
-  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, b = ents.find(c => c.advBody === e.actorId && !c.gone);
+  const bodyRow = b => ({ x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 });
+  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.61.3: every unexpired body, not just the first
     return { id: e.actorId, row: A.row, town: A.town, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10, hp: Math.round(e.hp), mana: Math.round(e.mana), stam: Math.round(e.stam), str: e.str, dex: e.dex, int: e.int,
       skills: e.skills, equip: e.equip, pack: e.pack.items, bank: A.bank, rec: A.rec, poison: e.poison ? { tier: e.poison.tier, ticks: e.poison.ticks } : null,
       ghost: !!e.ghost, ghostAgo: e.ghost ? Math.round(GT - A.ghostAt) : 0, mode: A.mode, movedTrip: A.movedTrip || 0,
-      body: b ? { x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 } : null }; });
+      bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.61.3
   return { v: SIM.ADV_VERSION, next: ADV.next, gone: ADV.gone.slice(), waiting: ADV.waiting.map(w => ({ row: w.row, left: Math.max(0, Math.round(w.at - GT)) })), list };
 }
 function advLoad(s) {
@@ -588,13 +589,14 @@ function advLoad(s) {
     e.poison = r.poison && SF.POISON[r.poison.tier] ? { tier: r.poison.tier, ticks: Math.max(1, r.poison.ticks | 0), next: GT + SF.POISON_GAP } : null;
     if (r.ghost) { e.ghost = true; e.hp = 0; A.ghostAt = GT - Math.max(0, r.ghostAgo || 0); advSet(e, 'ghost', ['dead: looking for a healer']); }
     else { if (e.hp <= 0) e.hp = 1; advSet(e, advInTown(e) ? 'town' : r.mode === 'reclaim' ? 'reclaim' : 'return', ['resumed']); }
-    if (r.body && r.body.left > 0 && Array.isArray(r.body.items)) { const cont = SF.newContainer('corpse', e.actorId); cont.items = r.body.items.filter(it => it && SF.ITEMS[it.id]); cont.owner = e.actorId; cont.diedAt = GT - (r.body.diedAgo ?? 999); cont.expires = GT + r.body.left;
-      addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: r.body.x, y: r.body.y, cont, expires: cont.expires, gear: r.body.gear || null, t0: GT - 9, sect: r.body.sect || 0 }); }
+    for (const b of Array.isArray(r.bodies) ? r.bodies : r.body ? [r.body] : []) { if (!b || !(b.left > 0) || !Array.isArray(b.items) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;   // saves before v0.61.3 hold one body
+      const cont = SF.newContainer('corpse', e.actorId); cont.items = b.items.filter(it => it && SF.ITEMS[it.id]); cont.owner = e.actorId; cont.diedAt = GT - (b.diedAgo ?? 999); cont.expires = GT + b.left;
+      addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: b.x, y: b.y, cont, expires: cont.expires, gear: b.gear || null, t0: GT - 9, sect: b.sect || 0 }); }
   }
   for (const e of ADV.list.slice()) if (!seen.has(e.actorId)) { if (ADV.gone.includes(e.actorId)) { rmEnt(e); ADV.list.splice(ADV.list.indexOf(e), 1); } }   // retired for good in that world
 }
 /* item uids the save must count (the save's uid counter, src/game.js save) */
-function advScanItems(s, scan) { if (!s) return; for (const a of s.list) { Object.values(a.equip || {}).forEach(scan); (a.pack || []).forEach(scan); if (a.body) a.body.items.forEach(scan); } }
+function advScanItems(s, scan) { if (!s) return; for (const a of s.list) { Object.values(a.equip || {}).forEach(scan); (a.pack || []).forEach(scan); for (const b of a.bodies || (a.body ? [a.body] : [])) b.items.forEach(scan); } }
 
 /* ---------- developer panel, inspector, target frame ---------- */
 function advStatus(e) { const A = e.adv; if (!A) return ''; if (e.ghost) return 'ghost'; return { hunt: 'hunting', fight: 'fighting', flee: 'fleeing', return: 'heading home', town: advNight() && A.courage < .8 ? 'resting for the night' : 'in town', loot: 'looting', reclaim: 'going back for the body' }[A.mode] || A.mode; }

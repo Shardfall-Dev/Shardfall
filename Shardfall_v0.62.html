@@ -1076,6 +1076,9 @@ SF.repair = (it, opt) => { opt = opt || {}; const p = SF.repairPlan(it); if (!p.
 SF.WORK_TOOLS = { hatchet: 1, pickaxe: 1, rod: 1, tongs: 1, sewkit: 1, knife: 1 };
 SF.TOOL_USES = 100;
 SF.toolUses = it => it.uses === undefined ? SF.TOOL_USES : it.uses;
+/* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
+   a worn work tool in proportion to the uses it has left, never under 1 gold */
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 
@@ -1651,8 +1654,11 @@ SK.detectBeats = (det, hide, rng) => det + Math.floor(rng() * 21) - 10 >= hide +
 /* Tracking: classic range 10 + skill/10 tiles; Shardfall's terrain is drawn at about 2.5 m per classic tile for this purpose */
 SK.trackRange = s => (10 + s / 10) * 2.5;
 SK.TRACK_KINDS = { animals: 'Animals', monsters: 'Monsters', people: 'People' };
-/* Animal Taming (UOSA table where a Shardfall creature matches a classic one; the rest are placed between them) */
-SK.TAME_MIN = { hare: 0, rat: 0, deer: 23.6, hound: 35.1, boar: 35, wreckcrab: 41.1, bear: 59.1, spider: 59.1, giant_spider: 71.1, snapper: 77.1, dire_wolf: 83.1 };
+/* Animal Taming. v0.54 (owner's decision, 2026-11-28: easier taming): creatures with a UO match use the current official uo.com
+   first-owner minimum (docs/bestiary/sources/uo-com_tameable-creatures_2026-11-28.tsv; below 0 counts as 0); Shardfall originals
+   (hound, wreckcrab, spider, snapper) keep their places. The old T2A community table (UOSA) stays as a reference: SK.TAME_MIN_UOSA. */
+SK.TAME_MIN = { hare: 0, rat: 0, deer: 23.1, hound: 35.1, boar: 29.1, wreckcrab: 41.1, bear: 41.1, spider: 59.1, giant_spider: 59.1, snapper: 77.1, dire_wolf: 83.1 };
+SK.TAME_MIN_UOSA = { hare: 0, rat: 0, deer: 23.6, hound: 35.1, boar: 35, wreckcrab: 41.1, bear: 59.1, spider: 59.1, giant_spider: 71.1, snapper: 77.1, dire_wolf: 83.1 };   // reference only, not used
 SK.tameWindow = min => [min - 25, min + 25];      // you need the minimum to try; it teaches up to 25 points past it
 /* control: creatures needing 45 or less obey anyone; harder ones check 80% Taming + 20% Animal Lore against their minimum
    (RunUO's pre-AoS weighting: 70% at par, ±0.6 / 1.4 points per tenth above / below, 20–99%), minus 1% per loyalty step lost */
@@ -5547,7 +5553,7 @@ function chestSpell(sp, pt, M, E) {
   if (sp.effect === 'lock') { log('Arcane Lock seals only a container you own. This chest is not yours.', '#ffb070'); return false; }
   if (sp.effect === 'trap') { if (c.rtrap) { log('That latch already carries a rune trap.'); return true; } c.rtrap = { M, E, by: P.name }; FX.push({ k: 'ring', x: cpos.x, y: cpos.y, c: '#ff8a40', t0: GT, dur: .6 }); log('A spark settles into the latch.', '#ffb070'); return true; }
   if (sp.effect === 'disarm') { if (!c.rtrap) { log('There is no rune trap on that latch.'); return true; } c.rtrap = null; FX.push({ k: 'ring', x: cpos.x, y: cpos.y, c: '#c8c8c8', t0: GT, dur: .6 }); log('You pull the spark from the latch.', '#7ee08a'); return true; }
-  if (sp.effect === 'unlock') { if (c.open && GT <= c.refill) { log('That chest is already open.'); return true; } const need = c.mlock || MLOCK_REQ[c.tier] || 70; if (M < need) { log(`The seal is too strong (Magery ${need}).`, '#ffb070'); return true; } c.open = true; c.refill = GT + 600; c.cont = chestLoot(c.tier); c.mlock = 0; log('The lock gives way. Any trap on it is still armed.', '#ffe08a'); return true; }
+  if (sp.effect === 'unlock') { if (c.open && GT <= c.refill) { log('That chest is already open.'); return true; } const need = c.mlock || MLOCK_REQ[c.tier] || 70; if (M < need) { log(`The seal is too strong (Magery ${need}).`, '#ffb070'); return true; } c.open = true; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); c.mlock = 0; log('The lock gives way. Any trap on it is still armed.', '#ffe08a'); return true; }
   if (sp.effect === 'object_use') { FX.push({ k: 'ring', x: cpos.x, y: cpos.y, c: '#c8e0ff', t0: GT, dur: .6 }); if (c.rtrap) springRuneTrap(c, true); else log('The far hand touches the latch. Nothing happens.'); return true; }
   return true;
 }
@@ -7195,6 +7201,7 @@ function ecoSpecies() {
   MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 64, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
+  b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
 }
 
 /* ---------- species profiles (§9–10). Fields:
@@ -7452,6 +7459,7 @@ function ecoGenerate() {
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
+  b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
@@ -7592,6 +7600,168 @@ function ecoInspect(e) {
     senses: 'sight ' + r.sight.toFixed(1) + ' m, hearing ' + r.hear.toFixed(1) + ' m, perceived ' + (e.seen || 0), hungry: pr.prey ? ecoHungry(e) : null,
     pack: e.packId ? (e.leader === e ? 'leader of ' : 'follows ' + aidOf(e.leader) + ' in ') + 'pack ' + e.packId : null, camp: e.sp && e.sp.camp ? e.sp.camp.name + (e.sortie ? ' · on ' + e.sortie.kind : '') : null,
     region: e.sp ? e.sp.region : null, art: pr.art, sound: (CRE[e.type] || 'none') + (pr.sndNote ? ' — ' + pr.sndNote : '') };
+}
+/* ================= BESTIARY 2.0, BATCH 1: fourteen classic creatures on existing art (docs/bestiary/BESTIARY_V2_AUDIT.md) =================
+   Each creature is a variant of a Shardfall creature that already plays well (same rig, same animation timing) and differs
+   in colour, size and numbers. The numbers are not invented: every variant is derived from its base Shardfall creature by the
+   ratio between the two UO reference values, so Shardfall's own balance stays in charge and the UO references only say
+   "how much stronger or weaker than its base".
+     B2_REF  reference values, copied from docs/bestiary/catalogue.json (tests/bestiary2.test.js fails if they drift):
+             official uo.com values where the tameable table has them (hits, damage, taming), otherwise community (ServUO).
+     B2      the Shardfall side: base creature, look, habitat, behaviour, and the explicit Shardfall adjustments.
+   Derivation (b2Derive): hp ×hits ratio · damage ×damage ratio · attack/defence/difficulty + melee-skill difference (±30) ·
+   natural armour ×physical-resist ratio (0.5–2) · gold ×fame ratio (0.5–4) · hides and meat ×their UO ratios · taming
+   minimum: the official first-owner value, else community. Casters cast through the existing creature-spell path (ranged2,
+   the Lich Lord's bolt) at a circle chosen from their Magery; spell damage follows the circle on the scale the wisp
+   (circle 4) and the Lich Lord (circle 6) already use. Everything the derivation cannot say is marked `sf` (Shardfall tuning). */
+const B2_REF = {   // mids of the reference ranges: hits, melee damage, melee skill (Wrestling or Swords), Magic Resist, Magery, physical resist (AOS, used only as a ratio), fame, hides, meat, taming (1st owner)
+  hind: { hits: 22, dmg: 4, melee: 26, mr: 15, mag: 0, phys: 10, fame: 300, hides: 8, meat: 5, tame: 23.1, src: 'official+community' },
+  great_hart: { hits: 34, dmg: 7, melee: 38.65, mr: 35.65, mag: 0, phys: 22.5, fame: 300, hides: 15, meat: 6, tame: 59.1, src: 'official+community' },
+  brown_bear: { hits: 53, dmg: 9, melee: 50.05, mr: 30.05, mag: 0, phys: 25, fame: 450, hides: 12, meat: 1, tame: 41.1, src: 'official+community' },
+  black_bear: { hits: 53, dmg: 7, melee: 50.05, mr: 30.05, mag: 0, phys: 22.5, fame: 450, hides: 12, meat: 1, tame: 35.1, src: 'official+community' },
+  grizzly_bear: { hits: 84.5, dmg: 10.5, melee: 57.55, mr: 32.55, mag: 0, phys: 30, fame: 1000, hides: 16, meat: 2, tame: 59.1, src: 'official+community' },
+  dire_wolf: { hits: 65, dmg: 14, melee: 70.05, mr: 66.3, mag: 0, phys: 22.5, fame: 2500, hides: 7, meat: 1, tame: 83.1, src: 'official+community' },
+  timber_wolf: { hits: 41, dmg: 7, melee: 50.05, mr: 36.3, mag: 0, phys: 17.5, fame: 450, hides: 5, meat: 1, tame: 23.1, src: 'official+community' },
+  grey_wolf: { hits: 41, dmg: 5, melee: 52.55, mr: 27.55, mag: 0, phys: 17.5, fame: 450, hides: 6, meat: 1, tame: 53.1, src: 'official+community' },
+  giant_spider: { hits: 53, dmg: 9, melee: 57.55, mr: 32.55, mag: 0, phys: 17.5, fame: 600, tame: 59.1, src: 'official+community' },
+  dread_spider: { hits: 125, dmg: 16.5, melee: 67.55, mr: 52.55, mag: 72.55, phys: 45, fame: 5000, tame: 95.1, src: 'official+community' },
+  orc: { hits: 65, dmg: 6, melee: 60.05, mr: 62.55, mag: 0, phys: 27.5, fame: 1500, meat: 1, src: 'community' },
+  orcish_mage: { hits: 80, dmg: 9, melee: 45.05, mr: 67.55, mag: 66.3, phys: 30, fame: 3000, meat: 1, src: 'community' },
+  orcish_lord: { hits: 109, dmg: 9, melee: 72.55, mr: 77.55, mag: 0, phys: 30, fame: 2500, meat: 1, src: 'community' },
+  orc_captain: { hits: 77, dmg: 10, melee: 82.55, mr: 77.55, mag: 0, phys: 32.5, fame: 2500, meat: 1, src: 'community' },
+  skeleton: { hits: 41, dmg: 5, melee: 50.05, mr: 52.55, mag: 0, phys: 17.5, fame: 450, src: 'community' },
+  skeletal_knight: { hits: 134, dmg: 13, melee: 90.05, mr: 72.55, mag: 0, phys: 40, fame: 3000, src: 'community' },
+  skeletal_mage: { hits: 53, dmg: 5, melee: 50.05, mr: 62.55, mag: 65.05, phys: 37.5, fame: 3000, src: 'community' },
+  harpy: { hits: 65, dmg: 6, melee: 75.05, mr: 57.55, mag: 0, phys: 27.5, fame: 2500, meat: 4, src: 'community' },
+  stone_harpy: { hits: 185, dmg: 12, melee: 85.05, mr: 57.55, mag: 0, phys: 50, fame: 4500, meat: 1, src: 'community' },
+  gargoyle: { hits: 96.5, dmg: 10.5, melee: 60.05, mr: 77.55, mag: 77.55, phys: 32.5, fame: 3500, meat: 1, src: 'community' },
+  stone_gargoyle: { hits: 156.5, dmg: 14, melee: 80.05, mr: 92.55, mag: 0, phys: 50, fame: 4000, src: 'community' },
+  lich_lord: { hits: 276.5, dmg: 12, melee: 70.05, mr: 175.25, mag: 95.05, phys: 45, fame: 18000, src: 'community' },
+  lich: { hits: 111.5, dmg: 25, melee: 0, mr: 90.05, mag: 75.05, phys: 50, fame: 8000, src: 'community' } };
+/* the Shardfall side. base: the Shardfall creature it is derived from · ref / baseRef: catalogue ids · art: whose sprite it uses
+   · tint [r, g, b] multipliers and lift for sheet art, or col for procedural art · artScale · eco: overrides on the base profile
+   · cast: spell circle · sf: Shardfall adjustments, each with its reason */
+const B2 = {
+  great_hart:     { base: 'deer', baseRef: 'hind', n: 'great hart', col: '#6a4428', artScale: 1.15, size: 1.2, eco: { grp: [1, 2] } },
+  black_bear:     { base: 'bear', baseRef: 'brown_bear', n: 'black bear', col: '#2c2622', artScale: .95, size: 1.35, eco: { temper: 'passive' }, why: 'UO black bears only fight back (community FightMode.Aggressor)' },
+  grizzly_bear:   { base: 'bear', baseRef: 'brown_bear', n: 'grizzly bear', col: '#6e5640', artScale: 1.2, size: 1.6, eco: { terr: 34, resp: 420 } },
+  timber_wolf:    { base: 'dire_wolf', baseRef: 'dire_wolf', n: 'timber wolf', tint: [1.08, .92, .78, 6], artScale: .86, size: .95, eco: { temper: 'passive', prey: ['hare', 'deer'], grp: [2, 3], resp: 120 }, why: 'UO timber wolves only fight back (community FightMode.Aggressor); they still hunt' },
+  grey_wolf:      { base: 'dire_wolf', baseRef: 'dire_wolf', n: 'grey wolf', tint: [.95, .97, 1.02, 14], artScale: .9, size: 1, eco: { temper: 'passive', prey: ['hare', 'deer'], grp: [2, 3], resp: 120 }, why: 'UO grey wolves only fight back (community FightMode.Aggressor); they still hunt' },
+  dread_spider:   { base: 'giant_spider', baseRef: 'giant_spider', n: 'dread spider', tint: [.82, .62, 1.05, -6], artScale: 1.12, size: 1.3, cast: 5, poison: [4, .4], eco: { grp: [1, 1], resp: 420 }, why: 'Lethal poison (UO) is capped at Deadly, Shardfall\'s top tier' },
+  orcish_mage:    { base: 'orc', n: 'orcish mage', tint: [.86, .9, 1.12, 0], artScale: .98, cast: 4, eco: { grp: [1, 1] }, loot: { black_pearl: [0, 3], nightshade: [0, 3], ginseng: [0, 2] } },
+  orcish_lord:    { base: 'orc', n: 'orcish lord', tint: [.78, .8, .74, -10], artScale: 1.1, size: 1.12, eco: { grp: [1, 1], call: 20 } },
+  orc_captain:    { base: 'orc', n: 'orc captain', tint: [1.12, .84, .78, 0], artScale: 1.05, size: 1.08, eco: { grp: [1, 1], call: 20 }, rare: [['waraxe', .08]] },
+  skeletal_knight:{ base: 'skeleton', n: 'skeletal knight', tint: [.8, .84, .95, -6, .5], armored: 1, eco: { grp: [1, 1], resp: 240 } },
+  skeletal_mage:  { base: 'skeleton', n: 'skeletal mage', tint: [.86, .78, 1.1, 0], cast: 4, eco: { grp: [1, 1], resp: 240 }, loot: { garlic: [0, 3], black_pearl: [0, 2] } },
+  stone_harpy:    { base: 'harpy', n: 'stone harpy', tint: [.9, .92, .94, 10, .2], artScale: 1.08, size: 1.1, armored: 1, eco: { grp: [1, 1], resp: 300 } },
+  stone_gargoyle: { base: 'gargoyle', n: 'stone gargoyle', tint: [.86, .88, .9, 14, .15], artScale: 1.1, size: 1.25, armored: 1, eco: { resp: 420 } },
+  lich:           { base: 'lich_lord', n: 'lich', tint: [.8, .95, .88, -8], artScale: .88, size: 1.15, cast: 5, eco: { resp: 600 }, notBoss: 1, adjust: { dmgK: .7 }, why: 'the base is the named boss: a plain lich is not a boss and drops no boss loot. sf: its UO melee (24-26) is twice the Lich Lord\'s; Shardfall keeps a lich\'s danger in its spells and holds its melee below the boss\'s (×0.7)' } };
+const B2_CAST = { 4: [9, 13], 5: [11, 16], 6: [13, 19] };   // spell damage by circle, before the creature-damage doubling (the wisp is 4, the Lich Lord's bolt 6)
+const B2_LOG = [];   // what the derivation did, for the audit doc and tests (window.__SF.B2_LOG)
+const b2r = (a, b) => (b ? a / b : 1);
+function b2Derive(id) {
+  const v = B2[id], b = MON[v.base], R1 = B2_REF[v.ref || id], R0 = B2_REF[v.baseRef || v.base]; if (!b || !R1 || !R0) throw new Error('bestiary2: missing base or reference for ' + id);
+  const hpK = b2r(R1.hits, R0.hits), dK = (v.adjust && v.adjust.dmgK) || b2r(R1.dmg, R0.dmg), dSk = cl((R1.melee || 0) - (R0.melee || 0), -30, 30), arK = cl(b2r(R1.phys, R0.phys), .5, 2), fK = cl(b2r(R1.fame, R0.fame), .5, 4);
+  const pre = b._x2 ? b.dmg.map(x => x / 2) : b.dmg;   // derive from the undoubled base so the doubling applies exactly once
+  const d = Object.assign({}, b, { n: v.n, art: b.art || v.base, hp: Math.max(4, Math.round(b.hp * hpK)), dmg: pre.map(x => Math.max(1, Math.round(x * dK))),
+    atk: cl(Math.round(b.atk + dSk), 10, 99), def: cl(Math.round(b.def + dSk), 10, 99), diff: cl(Math.round(b.diff + dSk), 10, 99), armor: Math.round(b.armor * arK),
+    size: v.size || b.size, artScale: (b.artScale || 1) * (v.artScale || 1), b2: { base: v.base, ref: v.ref || id, baseRef: v.baseRef || v.base, src: R1.src } });
+  delete d._x2; delete d._t2a; delete d.tame;
+  if (v.col) d.col = v.col; else delete d.col;
+  if (v.tint) d.tint = v.tint;
+  if (b.loot) { d.loot = {}; for (const k in b.loot) d.loot[k] = k === 'gold' ? b.loot[k].map(x => Math.round(x * fK)) : b.loot[k].slice(); }
+  if (v.loot) Object.assign(d.loot, v.loot);
+  if (b.skin) { d.skin = {}; for (const k in b.skin) { const K = k.startsWith('hide') && R1.hides && R0.hides ? cl(R1.hides / R0.hides, .5, 2) : k === 'meat' && R1.meat && R0.meat ? cl(R1.meat / R0.meat, .5, 2) : 1; d.skin[k] = b.skin[k].map(x => Math.max(1, Math.round(x * K))); } }
+  if (v.rare) d.rare = v.rare;
+  if (v.poison) d.poison = v.poison;
+  if (v.notBoss) { delete d.boss; delete d.fallLine; delete d.rare; d.loot = { gold: d.loot.gold, bone: [2, 4], blacksalt: [0, 2] }; }
+  delete d.ranged2; delete d.magic;   // a base's own ranged attack (the Lich Lord's bolt) is not inherited; casters get their circle's spell
+  if (v.cast) { d.ranged2 = { dmg: B2_CAST[v.cast].slice(), range: 9, tele: 1.0, magic: v.cast }; d.boltCol = '#b48cff'; }
+  if (d.resist === undefined && R1.mr) d.resist = cl(Math.round((b.resist !== undefined ? b.resist : cl(b.diff - 15, 0, 100)) + (R1.mr - R0.mr) / 2), 0, 100);
+  d.dmg = d.dmg.map(x => x * 2); if (d.ranged2) d.ranged2.dmg = d.ranged2.dmg.map(x => x * 2); d._x2 = 1;   // the creature-damage doubling every MON entry gets (docs/combat/STATUS.md)
+  B2_LOG.push({ id, base: v.base, hpK: +hpK.toFixed(3), dmgK: +dK.toFixed(3), skill: +dSk.toFixed(2), armorK: +arK.toFixed(3), goldK: +fK.toFixed(3), hp: d.hp, dmg: d.dmg, atk: d.atk, armor: d.armor });
+  return d;
+}
+const B2_SITES = {   // camp and dungeon additions: site id → [type, max, pack]
+  kragmaw: [['orcish_mage', 2, 1], ['orcish_lord', 1, 1], ['orc_captain', 1, 1]],
+  barrows: [['skeletal_knight', 1, 1], ['skeletal_mage', 2, 1]],
+  harpyroost: [['stone_harpy', 1, 1]],
+  wyrmhold: [['stone_gargoyle', 1, 1]],
+  silkwood: [['dread_spider', 1, 1]],
+  sorrowstone: [['lich', 1, 1], ['skeletal_mage', 2, 1], ['skeleton', 2, 2]] };
+const B2_WILD = {   // wild cells only (no town ground, not the starter slice): biome → [type, max, pack, every Nth cell, offset]
+  forest: [['great_hart', 2, 2, 1, 0], ['black_bear', 1, 1, 2, 1], ['timber_wolf', 3, 3, 2, 0]],
+  mountain: [['grizzly_bear', 1, 1, 4, 1], ['grey_wolf', 2, 2, 4, 2]],
+  plains: [['grey_wolf', 2, 2, 7, 3]] };
+function b2Species() {
+  if (MON.great_hart) return;
+  for (const id in B2) MON[id] = b2Derive(id);
+  for (const id in B2) {
+    const v = B2[id], base = v.base;
+    ECO[id] = Object.assign({}, ecoP(base), v.eco || {}, { art: 'variant of ' + base + (B2[id].tint ? ' (recoloured sheet)' : B2[id].col ? ' (procedural, recoloured)' : '') });
+    if (ECO[id].boss) delete ECO[id].boss;
+    if (SPECIES_CLASS[base]) SPECIES_CLASS[id] = SPECIES_CLASS[base];
+    if (CRE[base]) CRE[id] = CRE[base];
+    if (v.armored || ARMORED[base]) ARMORED[id] = 1;
+    const R1 = B2_REF[id];
+    if (SKD.TAME_MIN[base] !== undefined && R1 && R1.tame !== undefined) { SKD.TAME_MIN[id] = R1.tame; if (SKD.DIET[base]) SKD.DIET[id] = SKD.DIET[base]; }
+  }
+  b2Art();
+}
+/* art: a recoloured copy of the base sheet, made once when the base sheet has decoded; procedural art just reads the variant's colour */
+function b2TintSheet(im, t) {
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const D = g.getImageData(0, 0, c.width, c.height), p = D.data, lift = t[3] || 0;
+  const sat = t[4] === undefined ? 1 : t[4];   // t = [r, g, b multipliers, lift, saturation]
+  for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue; const L = .3 * p[i] + .59 * p[i + 1] + .11 * p[i + 2];
+    for (let c = 0; c < 3; c++) p[i + c] = cl((L + (p[i + c] - L) * sat) * t[c] + lift, 0, 255); }
+  g.putImageData(D, 0, 0); return c;
+}
+let b2ArtTimer = 0;
+function b2Art() {
+  let pending = 0;
+  for (const id in B2) {
+    const d = MON[id]; if (!d || !d.tint) continue; const a = d.art;
+    try {
+      if (BESTIARY.src[a]) {
+        if (BMOB[a] && !BMOB[id]) BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: undefined });   // v1.2.0+ creatures carry their own animation layout: a variant shares its base's (no mask variants of its own; the tint is the colour)
+        if (!BSI[id]) { if (BSI[a]) BSI[id] = b2TintSheet(BSI[a], d.tint); else pending++; } }
+      else if (MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (!MSI[id]) { if (MSI[a]) MSI[id] = b2TintSheet(MSI[a], d.tint); else pending++; } }
+    } catch (err) { console.warn('bestiary2: could not recolour', id, err); }
+  }
+  if (pending && !b2ArtTimer) b2ArtTimer = setInterval(() => { b2ArtTimer && clearInterval(b2ArtTimer); b2ArtTimer = 0; b2Art(); }, 400);
+}
+/* populations: camps and dungeon mouths get their new members; wild cells get the new wildlife from a stream of their own,
+   so the existing population (stream 'population') is unchanged */
+function b2Populate() {
+  const rng = SIM.stream(2026, 'bestiary2');
+  for (const s of FRONT.sites) {
+    const add = B2_SITES[s.id]; if (!add) continue;
+    const camp = ECOS.camps.get(s.id), region = camp ? 'camp:' + s.id : 'dungeon:' + s.id, graves = s.camp === 'graves';
+    if (!camp && !ECOS.regions.has(region)) ECOS.regions.set(region, { id: region, kind: 'dungeon mouth', name: s.n, x: s.x, y: s.y });
+    for (const [type, max, pack] of add) {
+      if (!MON[type]) continue;
+      const sp = { type, x: s.x + .5, y: s.y + .5, r: s.k === 'dungeon' ? 7 : 12, max, pack, n: 0, next: 0, site: s.id, region, b2: 1 };
+      if (camp) { sp.camp = camp; camp.cap += max + (graves ? Math.ceil(max / 2) : 0); }
+      if (graves) sp.nightMax = max + Math.ceil(max / 2);
+      SPAWNS.push(sp);
+    }
+  }
+  const C = ECO_CELL, el = {};
+  for (const r of ECOS.regions.values()) {   // eligible wild cells by biome: not the starter slice, not next to town ground
+    if (!r.id.startsWith('wild:') || !B2_WILD[r.kind]) continue;
+    const [cx, cy] = r.id.slice(5).split(',').map(Number); if (cx * C < SW && cy * C < SW) continue;
+    if (!ecoFarFromProt(r.x, r.y, ECO_EDGE_GAP * 1.5)) continue;
+    (el[r.kind] = el[r.kind] || []).push(r);
+  }
+  for (const kind in el) {
+    const E = el[kind].sort((a, b) => a.id < b.id ? -1 : 1);
+    for (const [type, max, pack, every, off] of B2_WILD[kind]) {
+      if (!MON[type]) continue; let picked = E.filter((r, i) => (i + off) % every === 0); if (!picked.length) picked = [E[off % E.length]];   // every species gets at least one home
+      for (const r of picked) { const a = rng() * 6.283, k = 20 + rng() * 25;
+        SPAWNS.push({ type, x: r.x + Math.cos(a) * k, y: r.y + Math.sin(a) * k, r: 30, max, pack, n: 0, next: 0, region: r.id, eco: 1, biome: kind, b2: 1 }); }
+    }
+  }
 }
 /* ================= TOWN LIFE (Living World phase 4, v0.27; master spec §7, §14) =================
    Named townsfolk with homes, workplaces and daily routines on the world clock, guards on patrol, a travelling merchant on
@@ -7839,7 +8009,7 @@ function traderThink(e) {
   if (L.phase === 'selling') { L.doing = lifeNight() ? 'sleep' : h >= 12 && h < 13 ? 'eat' : 'trade';   // overnight at the inn; a midday meal if (!L.until) L.until = GT + WS.clock.secondsPerHour();
     L.mind.why = 'selling at ' + (L.town === 'mynoc' ? 'Mynoc' : 'Vespar') + ' market';
     if (GT > L.until && h >= 6 && h < 17 && !ambWaitEscort(e)) { L.phase = 'travel'; const to = L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(to), p = lifeSpot(e, G.market, 5); L.dest = to; L.goal = { act: 'travel', x: p.x, y: p.y };
-      L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road
+      if (!(L.cargo && L.cargo.length)) L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road. v0.61.3: goods still on the cart (a reload sent him back to the market mid-leg) set out again; only an empty cart is loaded afresh
       L.mem.note(GT, 'set out for ' + to, null, null, 0); lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); say(e, 'On to ' + (to === 'vespar' ? 'Vespar' : 'Mynoc') + '!');
       L.lost = null; ambOnDepart(e); }   // v0.46: the bandits of Brigand's Rest may see the cart set out (src/ambush.js)
     return; }
@@ -7855,6 +8025,19 @@ function traderThink(e) {
 function traderUnload(e) {
   const L = e.life, c = L.cargo || []; if (!c.length) return; const v = c.reduce((a, it) => a + (SF.PRICES[it.id] || 0) * it.qty, 0);
   L.cargo = []; L.gold = Math.min(400, (L.gold || 0) + Math.floor(v * .25)); simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold cargo', value: v } });
+}
+/* v0.61.3: goods the merchant abandoned on the road (src/ambush.js ambMerchantHit) through a reload. The pile itself is a saved pile
+   that keeps its link to him (src/game.js saveData / worldItemsLoad); the trader's row says where it lies and where he was going.
+   A reload still calls off the raid (ambLoad), so on load he is back on the road near his goods, heading for the same market, and
+   goes back for them as he would once the raiders were gone (ambTraderDetour); the goods stay lootable until he gets there. */
+function lifeLostSave(L) { const c = L.lost && L.lost.pile; return c && !c.gone && c.cont.items.length ? { x: c.x, y: c.y, back: L.lost.back || null } : null; }
+function lifeLostLoad(t, s) {
+  const L = t.life, lo = s.lost; if (!lo || !Number.isFinite(lo.x) || !Number.isFinite(lo.y) || t.npcDead || t.gone) return;
+  const pile = ents.filter(c => c.kind === 'corpse' && c.pile && c.cargo === t.actorId && !c.gone && c.cont.items.length).sort((a, b) => Math.hypot(a.x - lo.x, a.y - lo.y) - Math.hypot(b.x - lo.x, b.y - lo.y))[0];
+  if (!pile || Math.hypot(pile.x - lo.x, pile.y - lo.y) > 2) return;
+  const dest = LIFE.towns[s.dest] ? s.dest : L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(dest), m = lifeSpot(t, G.market, 5) || G.market;
+  lifeTeleport(t, lifeSpot(t, pile, 6)); L.phase = 'travel'; L.dest = dest; L.goal = { act: 'travel', x: m.x, y: m.y }; L.until = 0; t.nav = null;
+  L.lost = { pile, back: lo.back && Number.isFinite(lo.back.x) && Number.isFinite(lo.back.y) ? { x: lo.back.x, y: lo.back.y } : { x: m.x, y: m.y } };
 }
 /* item uids the save must count: the merchant's cargo (src/game.js saveData) */
 function lifeScanItems(scan) { const t = LIFE.trader; if (t && t.life && t.life.cargo) t.life.cargo.forEach(scan); ambScanItems(scan); }   // and what raiders carry off (v0.46)
@@ -7896,7 +8079,7 @@ function lifeDev() {
    Positions are not saved: a load places everyone where the clock says (lifeResume). */
 function lifeSave() {
   const npcs = {}; for (const e of LIFE.npcs) { if (!e.actorId || e.gone) continue; const L = e.life; npcs[e.actorId] = { needs: L.needs, mem: L.mem.save(), carry: L.carry || 0, gold: L.gold ?? null }; const f = npcSave(e); if (f) npcs[e.actorId].fight = f; }
-  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [] } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave() };   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
+  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [], phase: t.phase, dest: t.dest || null, lost: lifeLostSave(t) } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave() };   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
 }
 function lifeLoad(saved) {
   lawLoad(saved && saved.law);   // a new character starts with a clean record
@@ -7907,6 +8090,7 @@ function lifeLoad(saved) {
   if (saved.stock) for (const k in saved.stock) LIFE.stock[k] = Object.assign(LIFE.stock[k] || {}, saved.stock[k]);
   const t = LIFE.trader; if (t && saved.trader && LIFE.towns[saved.trader.town]) { const L = t.life, G = LIFE.towns[saved.trader.town], p = lifeSpot(t, G.market, 5); L.town = t.town = saved.trader.town; L.legs = saved.trader.legs || 0; L.gold = saved.trader.gold ?? L.gold; L.phase = 'selling'; L.until = 0; lifeTeleport(t, p); t.home = { x: p.x, y: p.y }; }
   if (t && saved.trader && Array.isArray(saved.trader.cargo)) t.life.cargo = saved.trader.cargo.filter(it => it && SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid));   // v0.43
+  if (t && saved.trader) lifeLostLoad(t, saved.trader);   // v0.61.3: goods he abandoned on the road
 }
 /* ================= MYNOC PEOPLE (the mining town rebuild: residents, routines and services) =================
    The people of Mynoc, the Minoc-style mining town: one resident or keeper for each of its eighteen establishments, two mine
@@ -9134,11 +9318,12 @@ function advLooted(c) { return npcdLooted(c, P); }   // since v0.39 one rule for
 /* ---------- save: everything an adventurer is, by actor id (the save's `adv` block, additive) ---------- */
 function advSave() {
   if (!ADV.on) return null;
-  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, b = ents.find(c => c.advBody === e.actorId && !c.gone);
+  const bodyRow = b => ({ x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 });
+  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.61.3: every unexpired body, not just the first
     return { id: e.actorId, row: A.row, town: A.town, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10, hp: Math.round(e.hp), mana: Math.round(e.mana), stam: Math.round(e.stam), str: e.str, dex: e.dex, int: e.int,
       skills: e.skills, equip: e.equip, pack: e.pack.items, bank: A.bank, rec: A.rec, poison: e.poison ? { tier: e.poison.tier, ticks: e.poison.ticks } : null,
       ghost: !!e.ghost, ghostAgo: e.ghost ? Math.round(GT - A.ghostAt) : 0, mode: A.mode, movedTrip: A.movedTrip || 0,
-      body: b ? { x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 } : null }; });
+      bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.61.3
   return { v: SIM.ADV_VERSION, next: ADV.next, gone: ADV.gone.slice(), waiting: ADV.waiting.map(w => ({ row: w.row, left: Math.max(0, Math.round(w.at - GT)) })), list };
 }
 function advLoad(s) {
@@ -9160,13 +9345,14 @@ function advLoad(s) {
     e.poison = r.poison && SF.POISON[r.poison.tier] ? { tier: r.poison.tier, ticks: Math.max(1, r.poison.ticks | 0), next: GT + SF.POISON_GAP } : null;
     if (r.ghost) { e.ghost = true; e.hp = 0; A.ghostAt = GT - Math.max(0, r.ghostAgo || 0); advSet(e, 'ghost', ['dead: looking for a healer']); }
     else { if (e.hp <= 0) e.hp = 1; advSet(e, advInTown(e) ? 'town' : r.mode === 'reclaim' ? 'reclaim' : 'return', ['resumed']); }
-    if (r.body && r.body.left > 0 && Array.isArray(r.body.items)) { const cont = SF.newContainer('corpse', e.actorId); cont.items = r.body.items.filter(it => it && SF.ITEMS[it.id]); cont.owner = e.actorId; cont.diedAt = GT - (r.body.diedAgo ?? 999); cont.expires = GT + r.body.left;
-      addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: r.body.x, y: r.body.y, cont, expires: cont.expires, gear: r.body.gear || null, t0: GT - 9, sect: r.body.sect || 0 }); }
+    for (const b of Array.isArray(r.bodies) ? r.bodies : r.body ? [r.body] : []) { if (!b || !(b.left > 0) || !Array.isArray(b.items) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;   // saves before v0.61.3 hold one body
+      const cont = SF.newContainer('corpse', e.actorId); cont.items = b.items.filter(it => it && SF.ITEMS[it.id]); cont.owner = e.actorId; cont.diedAt = GT - (b.diedAgo ?? 999); cont.expires = GT + b.left;
+      addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: b.x, y: b.y, cont, expires: cont.expires, gear: b.gear || null, t0: GT - 9, sect: b.sect || 0 }); }
   }
   for (const e of ADV.list.slice()) if (!seen.has(e.actorId)) { if (ADV.gone.includes(e.actorId)) { rmEnt(e); ADV.list.splice(ADV.list.indexOf(e), 1); } }   // retired for good in that world
 }
 /* item uids the save must count (the save's uid counter, src/game.js save) */
-function advScanItems(s, scan) { if (!s) return; for (const a of s.list) { Object.values(a.equip || {}).forEach(scan); (a.pack || []).forEach(scan); if (a.body) a.body.items.forEach(scan); } }
+function advScanItems(s, scan) { if (!s) return; for (const a of s.list) { Object.values(a.equip || {}).forEach(scan); (a.pack || []).forEach(scan); for (const b of a.bodies || (a.body ? [a.body] : [])) b.items.forEach(scan); } }
 
 /* ---------- developer panel, inspector, target frame ---------- */
 function advStatus(e) { const A = e.adv; if (!A) return ''; if (e.ghost) return 'ghost'; return { hunt: 'hunting', fight: 'fighting', flee: 'fleeing', return: 'heading home', town: advNight() && A.courage < .8 ? 'resting for the night' : 'in town', loot: 'looting', reclaim: 'going back for the body' }[A.mode] || A.mode; }
@@ -9521,7 +9707,7 @@ function ambTick() {
     else if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && fit * 2 >= Rd.start) ambStrike(Rd, t);   // he got there first: go for him anyway
     return; }
   if (Rd.phase === 'wait') {
-    if (tUp && t.life.phase === 'travel' && (tDist < AMB.cfg.sight || Rd.members.some(m => Math.hypot(t.x - m.x, t.y - m.y) < AMB.cfg.sight)) && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);   // v0.57.1: in sight of the spot or of any raider lying in wait (his path can pass a few metres off the spot)
+    if (tUp && t.life.phase === 'travel' && (tDist < AMB.cfg.sight || Rd.members.some(m => Math.hypot(t.x - m.x, t.y - m.y) < AMB.cfg.sight)) && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);   // v0.61.3: in sight of the spot or of any raider lying in wait (his path can pass a few metres off the spot)
     const why = SIM.raidWithdraw({ phase: 'wait', start: Rd.start, alive, fit, waited: GT - Rd.phaseAt }, AMB.cfg); if (why) { AMB.stats.fruitless++; ambHome(Rd, why); } return; }
   if (Rd.phase === 'strike' && !Rd.loot && t && t.npcDead) { const body = ents.find(c => c.kind === 'corpse' && c.npcBody === t.actorId && !c.gone && c.cont && c.cont.items.length && Math.hypot(c.x - sp.x, c.y - sp.y) < AMB.cfg.reach + 10); if (body) { Rd.loot = body; AMB.stats.kills++; } }
   const plunder = Rd.loot && !Rd.loot.gone ? Rd.loot.cont.items.length : 0, carrying = Rd.members.some(m => m.raidTook && m.carryN > 0);
@@ -9990,7 +10176,7 @@ function hitSound(t, kind, src, hx, lethal) {
     let ev = 'hit.flesh';
     if (hx.blocked) ev = 'block.shield';
     else if (me) ev = metalTorso(P) ? 'hit.armor' : 'hit.flesh';
-    else if (t.type === 'skeleton') ev = 'hit.bone';
+    else if (t.type === 'skeleton' || (MON[t.type] || {}).art === 'skeleton') ev = 'hit.bone';
     else if (ARMORED[t.type]) ev = 'hit.armor';
     else if (hx.w && (hx.w.fam === 'Hammer' || hx.w.fam === 'Unarmed')) ev = 'hit.blunt';
     if (me) snd(ev, { key: 'impP' }); else sndAt(ev, t, { key: 'imp' + t.id });
@@ -10537,7 +10723,7 @@ function aiMon(m, dt) {
 function monStrike(m, t) {
   const d = MON[m.type]; if (!t || t.gone || t.dead) return;
   if (m.mode === 'aoe') { FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); for (const v of [P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
-  if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
+  if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : d.boltCol || '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
   const dd = dist(m, t); if (dd > d.reach + .35 || !los(m, t)) return;
   strikeOne(m, t, d.dmg);
 }
@@ -10724,7 +10910,7 @@ function throwFlask(pt) {
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
-function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz) return; const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
+function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.61.3); none (the hotbar): clean food first */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
   if (lvl) { applyPoison(P, Math.min(4, lvl)); log('The food tastes strange…', '#7be07b'); } snd('item.eat', { key: 'P' }); P.fed = GT + 300; log('You eat. Out of combat you recover health faster for 5 minutes.', '#7ee08a'); }
 function hide() {
   if (P.ghost || P.hidden) return; if (cdLeft('hide') > 0) return log('You must wait to perform another action (' + Math.ceil(cdLeft('hide')) + ' s).');
@@ -11487,7 +11673,7 @@ const TASKS = {
     else log('You fail to safely remove the trap.', '#ffb070'); },
   lock: t => {
     if (t.chest) { const c = t.chest, diff = SF.CHEST_DIFF[c.tier];
-      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.open = true; c.picked = { by: P.name, at: GT }; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); if (c.treasure && P.cx.tchest) P.cx.tchest.opened = true; log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); if (c.trap) springChestTrap(c); openChest(c, true); }
+      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.open = true; c.picked = { by: P.name, at: GT }; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); if (c.trap) springChestTrap(c); openChest(c, true); }
       else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } return; }
     const b = t.box; if (!b || !findU(P.pack, b.uid)) return;
     if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
@@ -11598,10 +11784,11 @@ function digUse() {
   if (!SF.count(P.pack, 'pickaxe') && !(P.equip.weapon && P.equip.weapon.id === 'pickaxe')) return log('You need a pickaxe to dig.', '#ffb070');
   P.task = { kind: 'dig', map: it, label: 'Digging', t0: GT, t1: GT + 3, still: true, x0: P.x, y0: P.y };
 }
+const TMAP_TRAP = [0, 30, 45, 60, 75, 90];   // a dug chest's trap by map level
 function treasureUp(it) {
   const lvl = it.level || 1, tier = lvl >= 3 ? 2 : 1, x = it.tx, y = it.ty; it.dug = true; P.pack.ver++;
-  const under = tAt(x, y); tSet(x, y, T.CH); const c = { x, y, tier, open: false, refill: 0, treasure: lvl, under, trap: [0, 30, 45, 60, 75, 90][lvl], trapSeen: false };
-  CHESTS.set(y * W + x, c); P.cx.tchest = { x, y, tier, lvl, under };
+  const under = tAt(x, y); tSet(x, y, T.CH); const c = { x, y, tier, open: false, refill: 0, treasure: lvl, under, trap: TMAP_TRAP[lvl], trapSeen: false };
+  CHESTS.set(y * W + x, c);   // saved by treasureSave (v0.61.3: every dug chest, with its trap; was one P.cx.tchest)
   for (const g of SKD.TMAP_GUARDS[lvl]) { const m = spawnMon(g, x - P.x + (R() - .5) * 4, y - P.y + (R() - .5) * 4); if (m) { m.target = P; m.state = 'chase'; } }
   log('You dig up a treasure chest! Its guardians rise to defend it.', '#ffe08a'); sndAt('gather.mine', { x: x + .5, y: y + .5 });
 }
@@ -11662,13 +11849,25 @@ function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, 
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
   if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) c.items.push(newTreasureMap(1 + Math.floor(R() * 2))); }
   return c; }
+/* v0.61.3: dug treasure chests through a reload. Each chest still in the world is kept by its tile: level, tier, the ground under it,
+   its trap and whether the trap was found. An opened chest's contents (their real uids) and relock time travel in the save's
+   `chests` rows like any opened chest; one whose time ran out is gone, as it would have been. Older saves had one P.cx.tchest
+   (unopened only, no trap): it comes back with its level's trap. */
+function treasureSave() { const out = []; for (const c of CHESTS.values()) if (c.treasure) out.push({ x: c.x, y: c.y, tier: c.tier, lvl: c.treasure, under: c.under, trap: c.trap || 0, trapSeen: !!c.trapSeen, opened: !!c.open }); return out; }
+function treasureLoad(cx, rows) {
+  const list = cx && Array.isArray(cx.tchests) ? cx.tchests : cx && cx.tchest && !cx.tchest.opened ? [Object.assign({ trap: TMAP_TRAP[cx.tchest.lvl] || 0 }, cx.tchest)] : [];
+  const live = new Set(); for (const r of rows || []) if (Array.isArray(r) && r[1] > 0) live.add(+r[0]);
+  for (const t of list) { if (!t || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= W || t.y >= H || !(t.lvl >= 1 && t.lvl <= 5)) continue;
+    const k = t.y * W + t.x; if (t.opened && !live.has(k)) continue; const was = CHESTS.get(k); if (was && !was.treasure) continue;
+    tSet(t.x, t.y, T.CH); CHESTS.set(k, { x: t.x, y: t.y, tier: t.tier === 2 ? 2 : 1, open: false, refill: 0, treasure: t.lvl, under: Number.isFinite(t.under) ? t.under : T.G, trap: Math.max(0, +t.trap || 0), trapSeen: !!t.trapSeen }); }
+}
 /* fresh: the lid actually opens; otherwise this only reopens the loot panel of an open chest (UI only) */
 function openChest(c, fresh) { springRuneTrap(c, false); P.lootOpen = { kind: 'chest', x: c.x + .5, y: c.y + .5, cont: c.cont, name: 'chest', expires: c.refill }; openPanel('loot'); if (fresh) sndAt('chest.open', P.lootOpen, { delay: .3 }); else snd('ui.open'); }
 function springOnPlayer() { snd('trap.spring', { key: 'P' }); damagePlayer(SF.TRAP.dmg, null, 'phys', { quiet: 1 }); P.slowUntil = GT + SF.TRAP.slowFor; log('A snare bites your leg! Slowed.', '#ff8a6a'); }
 function interactExtra() {
   // chests
   for (const c of CHESTS.values()) { if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2) continue;
-    if (c.open && GT > c.refill) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); P.cx.tchest = null; continue; } c.open = false; c.cont = null; chestTrapRoll(c); }
+    if (c.open && GT > c.refill) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); continue; } c.open = false; c.cont = null; chestTrapRoll(c); }
     if (!c.open && c.trap && !SF.count(P.pack, 'lockpick') && c.trapSeen) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }
     if (c.open) { openChest(c); return true; }
     if (!SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
@@ -12084,8 +12283,8 @@ function drawScout(g, e, x, y, col) {
 const SPR = new Map();
 function outlined(src, col) { const o = document.createElement('canvas'); o.width = src.width + 2; o.height = src.height + 2; const g = o.getContext('2d'); const s = document.createElement('canvas'); s.width = src.width; s.height = src.height; const sg = s.getContext('2d'); sg.drawImage(src, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = col || 'rgba(20,12,16,.95)'; sg.fillRect(0, 0, s.width, s.height); for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(s, dx, dy); g.drawImage(src, 1, 1); return o; }
 function pixelize(c) { const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (a[i + 3] < 110) { a[i + 3] = 0; continue; } a[i + 3] = 255; for (let k = 0; k < 3; k++) a[i + k] = Math.min(255, Math.round(a[i + k] / 16) * 16); } g.putImageData(d, 0, 0); return c; }
-function beastArt(g, type, fr, atk) {
-  const ph = [0, 1, 0, -1][fr], c = MON[type].col;
+function beastArt(g, type, fr, atk, col) {
+  const ph = [0, 1, 0, -1][fr], c = col || MON[type].col;
   const leg = (x, y, l, o) => { g.strokeStyle = shade(c, -35); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + ph * 2 * o, y + l); g.stroke(); };
   if (type === 'rat') { g.strokeStyle = '#c89a90'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-9, -6); g.quadraticCurveTo(-18, -2, -22, -8 + ph * 2); g.stroke(); leg(-5, -6, 6, 1); leg(5, -6, 6, -1); g.fillStyle = c; g.beginPath(); g.ellipse(0, -9, 11, 6, 0, 0, 7); g.fill(); g.fillStyle = shade(c, 25); g.beginPath(); g.ellipse(-2, -12, 7, 2.5, 0, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.ellipse(12 + atk * 3, -10, 6, 4.5, 0, 0, 7); g.fill(); g.fillStyle = '#e0a0a0'; g.beginPath(); g.arc(10 + atk * 3, -15, 2.5, 0, 7); g.fill(); g.fillStyle = '#111'; g.fillRect(14 + atk * 3, -12, 2, 2); g.fillStyle = '#f0e0d0'; g.fillRect(17 + atk * 3, -8, 2, 2); }
   if (type === 'boar') { leg(-11, -10, 10, 1); leg(-5, -10, 10, -1); leg(6, -10, 10, -1); leg(12, -10, 10, 1); g.fillStyle = c; g.beginPath(); g.ellipse(0, -16, 17, 10, 0, 0, 7); g.fill(); g.fillStyle = shade(c, -25); for (let i = -12; i < 10; i += 3) g.fillRect(i, -27 + Math.abs(i) * .1, 2, 5); g.fillStyle = c; g.beginPath(); g.ellipse(18 + atk * 4, -14 + atk * 2, 9, 7, 0, 0, 7); g.fill(); g.fillStyle = shade(c, -40); g.beginPath(); g.ellipse(25 + atk * 4, -11 + atk * 2, 3.5, 3, 0, 0, 7); g.fill(); g.fillStyle = '#f0ead8'; g.fillRect(22 + atk * 4, -9 + atk * 2, 4, 2); g.fillRect(23 + atk * 4, -11 + atk * 2, 2, 3); g.fillStyle = '#111'; g.fillRect(19 + atk * 4, -17 + atk * 2, 2, 2); g.fillStyle = shade(c, -20); g.beginPath(); g.moveTo(14 + atk * 4, -20); g.lineTo(16 + atk * 4, -26); g.lineTo(19 + atk * 4, -20); g.fill(); }
@@ -12100,8 +12299,8 @@ function beastArt(g, type, fr, atk) {
   if (type === 'hound') { g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(-13, -16); g.quadraticCurveTo(-22, -20, -24, -12 + ph); g.stroke(); leg(-9, -11, 11, 1); leg(-4, -11, 11, -1); leg(6, -11, 11, -1); leg(11, -11, 11, 1); g.fillStyle = c; g.beginPath(); g.ellipse(0, -16, 15, 7, 0, 0, 7); g.fill(); g.fillStyle = shade(c, 30); g.beginPath(); g.ellipse(-2, -20, 10, 3, 0, 0, 7); g.fill(); g.fillStyle = shade(c, -30); for (let i = -10; i < 8; i += 4) g.fillRect(i, -15, 2, 4); g.fillStyle = c; g.beginPath(); g.ellipse(17 + atk * 4, -21 + atk * 3, 7, 5.5, -.2, 0, 7); g.fill(); g.beginPath(); g.ellipse(23 + atk * 4, -19 + atk * 3, 5, 3, 0, 0, 7); g.fill(); g.fillStyle = shade(c, -30); g.beginPath(); g.moveTo(13 + atk * 4, -25); g.lineTo(15 + atk * 4, -32); g.lineTo(18 + atk * 4, -25); g.fill(); g.fillStyle = '#ffd24a'; g.fillRect(19 + atk * 4, -23 + atk * 3, 2, 2); if (atk) { g.fillStyle = '#fff'; g.fillRect(24 + atk * 4, -17 + atk * 3, 3, 2); } }
 }
 /* Living World phase 3 wildlife (src/ecology.js): drawn in code in the kit's palette until sheets exist (asset backlog) */
-function wildArt(g, type, fr, atk) {
-  const ph = [0, 1, 0, -1][fr], c = MON[type].col;
+function wildArt(g, type, fr, atk, col) {
+  const ph = [0, 1, 0, -1][fr], c = col || MON[type].col;
   const leg = (x, y, l, o, w) => { g.strokeStyle = shade(c, -40); g.lineWidth = w || 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x + ph * 2.5 * o, y + l); g.stroke(); };
   if (type === 'deer') { leg(-10, -18, 18, 1); leg(-6, -18, 18, -1); leg(7, -18, 18, -1); leg(11, -18, 18, 1);
     g.fillStyle = c; g.beginPath(); g.ellipse(0, -22, 15, 7.5, 0, 0, 7); g.fill(); g.fillStyle = '#efe2c8'; g.beginPath(); g.ellipse(-14, -23, 3, 3.5, 0, 0, 7); g.fill();
@@ -12123,8 +12322,9 @@ function wildArt(g, type, fr, atk) {
 function beastSprite(e) {
   const mv = e.speed > .3, fr = mv ? Math.floor(GT * 9) % 4 : 0, atk = e.state === 'strike' ? 1 : 0, face = (SECT_ANG[e.sect || 0] > 90 && SECT_ANG[e.sect || 0] < 270) ? -1 : 1;
   const k = e.type + fr + atk + face; let s = SPR.get(k); if (s) return s;
-  const dm = { bellkeeper: [180, 150, 90, 140], sentinel: [100, 100, 50, 92], bear: [100, 84, 46, 72], deer: [80, 84, 40, 76] }[e.type] || [72, 60, 36, 54];
-  const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25, 1.25); if (e.type === 'deer' || e.type === 'hare' || e.type === 'bear') wildArt(g, e.type, fr, atk); else beastArt(g, e.type, fr, atk);
+  const md = MON[e.type], at = md.art || e.type, sc = md.art ? md.artScale || 1 : 1;   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
+  const dm = ({ bellkeeper: [180, 150, 90, 140], sentinel: [100, 100, 50, 92], bear: [100, 84, 46, 72], deer: [80, 84, 40, 76] }[at] || [72, 60, 36, 54]).map(v => Math.round(v * sc));
+  const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, md.col); else beastArt(g, at, fr, atk, md.col);
   s = outlined(pixelize(c)); s.ox = dm[2] + 1; s.oy = dm[3] + 1; SPR.set(k, s); return s;
 }
 const ADV_COL = { navy: '#2a3a6a', wine: '#6a2a32', forest: '#2f5a32', plum: '#5a2a6a', oatmeal: '#8a7a5a', charcoal: '#2e2e30', ochre: '#7a5a22' };   // charcoal, ochre: the outlaws (v0.39)
@@ -12503,7 +12703,7 @@ function bagActions(it) {
   if (d.slot) a += btn('equip', 'Equip', { u: it.uid });
   if (d.use === 'consume') a += btn('useitem', 'Use', { id: it.id });
   if (d.use === 'bandage') a += btn('useitem', 'Bandage self', { id: it.id }) + btn('bandother', 'Bandage other', {});
-  if (d.use === 'eat') a += btn('useitem', 'Eat', { id: it.id });
+  if (d.use === 'eat') a += btn('useitem', 'Eat', { id: it.id, u: it.uid });
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
@@ -12604,7 +12804,7 @@ const PANELS = {
     if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
     else if (tab === 'buy') for (const id of stock) { const p = SF.PRICES[id]; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}</span><span class="v">${p} gp</span>${btn('buy', 'Buy', { id, n: 1 })}${st ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * mypSellRate(n.role, it.id))); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = SF.sellPrice(it, mypSellRate(n.role, it.id)); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -12638,7 +12838,7 @@ const ACT = {
   repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
   desel: () => { if (P.armed) P.calmOn = P.sel; P.sel = null; P.armed = false; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
-  uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id); else useConsumable(d.id); renderPanel(); },
+  uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id); renderPanel(); },   // u: the backpack stack chosen (v0.61.3)
   drop: d => { const r = SF.EQ.dropItem(P, { uid: d.u, qty: d.q ? +d.q : undefined }, it => { dropPile(it); return true; }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (r.from !== 'pack' && r.from === 'weapon') weaponChanged(); snd('loot.rummage'); bagUid = null; eqChanged(); } renderPanel(); },
   assign: d => { ASSIGN = { k: d.k, id: d.id }; openPanel('assign'); }, setslot: d => { P.hotbar[+d.i] = ASSIGN; closePanel(); },
   lock: d => { const s = P.skills[d.k]; s.lock = s.lock === 'raise' ? 'hold' : s.lock === 'hold' ? 'lower' : 'raise'; renderPanel(); },
@@ -12654,7 +12854,7 @@ const ACT = {
   buy: d => { const p = SF.PRICES[d.id] * +d.n; if (SF.count(P.pack, 'gold') < p) return log('Not enough gold.', '#ffb070'); const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); const r = SF.addItem(P.pack, it, cap()); if (!r.ok) return log(r.reason, '#ffb070'); SF.removeQty(P.pack, 'gold', p); snd('loot.coin'); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * mypSellRate(P.talkTo && P.talkTo.role, it.id) * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1))) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = SF.sellPrice(it, mypSellRate(P.talkTo && P.talkTo.role, it.id)) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free); if (!q.ok) return log(q.reason, '#ffb070');
     if (q.price) SF.removeQty(P.pack, 'gold', q.price); else P.freeLessons--;
@@ -12669,18 +12869,22 @@ const ACT = {
   speak: () => chatOpen(),
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
-  wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
+  wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { const why = wipeRefused(); if (why) { closePanel(); return log(why, '#ff6a5a'); } try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
   rotok: () => { $('#rot').hidden = true; ROTOK = true; },
   saveretry: () => { saveFailShown = false; if (!save() && !saveLocked) log('Still not saved: browser storage is full or blocked.', '#ff6a5a'); }, saveexport: () => saveExportNow() };
 let ROTOK = false;
 /* counter actions re-check the live situation, not just that a button was drawn: alive, the right panel still open, the same
    keeper still there and within reach, and for a purchase a whole quantity of something this keeper sells. */
 const COUNTER_ACT = { depgold: 'bank', dep: 'bank', depeq: 'bank', wd: 'bank', buy: 'shop', sell: 'shop', train: 'trainer' };
-function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || PANEL !== kind || n.gone || dist(n, P) > 4) return false;
-  return kind === 'bank' ? !!MERCHANT_ROLES[n.role] : kind === 'trainer' ? n.role === 'trainer' : !!SHOPS[n.role]; }
+/* v0.61.3: a lesson is bought from whoever teaches it (SF.SK.TRAINERS by role): a teacher's own Lessons panel (Master Vey, the
+   guards) or the Lessons tab of a shopkeeper who also teaches (Harl the smith). */
+function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || n.gone || dist(n, P) > 4) return false;
+  if (kind === 'trainer') return !!SF.SK.TRAINERS[trainerRole(n)] && (PANEL === 'trainer' || (PANEL === 'shop' && !!SHOPS[n.role]));
+  return PANEL === kind && (kind === 'bank' ? !!MERCHANT_ROLES[n.role] : !!SHOPS[n.role]); }
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
   if (!atCounter(COUNTER_ACT[k])) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
   if (k === 'buy' && (!SF.validQty(+d.n) || !(SHOPS[P.talkTo.role] || []).includes(d.id))) return log('That is not for sale here.', '#ffb070');
+  if (k === 'train' && !(SF.SK.TRAINERS[trainerRole(P.talkTo)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
   return fn(d); }; }
 
 /* ================= THE QUAY TRADES (crafting guide build step 1): nodes, survey, crafting preview, Dena and Mara ================= */
@@ -13209,17 +13413,28 @@ function saveLock(why) {
     : why === 'replaced' ? 'The saved game was replaced in another tab. This tab has stopped saving so it cannot overwrite it; reload to continue.'
     : 'Shardfall was opened in another tab. This tab has stopped saving; close it or reload it to continue here.', '#ff6a5a');
 }
+/* v0.61.3: Delete character removes the stored save only while it is still this tab's character. The check is made when Yes is
+   pressed, against the stored value itself, so a tab that missed the storage event (or was already locked) never deletes the
+   character another tab created or loaded since. '' when deleting is allowed, else the reason shown to the player. */
+function wipeRefused() {
+  let cur; try { cur = localStorage.getItem(SAVEKEY); } catch (e) { return 'Could not read the saved character, so nothing was deleted.'; }
+  if (cur === null) return '';                                               // nothing stored: deleting changes nothing
+  if (SAVE.expect !== undefined && cur === SAVE.expect && !saveLocked) return '';
+  saveLock(SAVE.expect === undefined ? 'tab' : 'replaced');
+  return 'The saved game now belongs to another tab or character, so nothing was deleted. Reload to continue with it.';
+}
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
     const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report']) c[k] = P[k];
+    c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     c.bandage = bandageSave();
     c.procCd = SF.PROC.cdSave(P.procCd, GT);   // V1.1: proc cooldowns survive a reload (seconds left)
     c.prepEscrow = P.prep ? { id: P.prep.sp.id, items: P.prep.escrow.items.slice(), mana: P.prep.escrow.mana } : null;
     c.poisonState = P.poison ? { tier: P.poison.tier, ticks: P.poison.ticks, in: Math.max(0, Math.round((P.poison.next - GT) * 10) / 10) } : null;
     if (P.base) Object.assign(c, P.base); c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
-    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10 }));
+    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT) }));   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
@@ -13262,7 +13477,8 @@ function exportSave(raw, name) { try { const a = document.createElement('a'); a.
 /* the world-side containers of a save (piles and opened chests) and in-flight spell preparation and poison */
 function worldItemsLoad(saved) {
   for (const pl of saved.piles || []) { if (!pl || !Array.isArray(pl.items) || !pl.items.length || !(pl.left > 0) || !Number.isFinite(pl.x) || !Number.isFinite(pl.y)) continue;
-    const cont = SF.newContainer('pile'); cont.items = pl.items; addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }); }
+    const cont = SF.newContainer('pile'); cont.items = pl.items; const cargo = typeof pl.cargo === 'string' && pl.cargo ? pl.cargo : null; if (cargo) cont.owner = cargo;
+    addEnt(Object.assign({ kind: 'corpse', pile: true, name: cargo ? String(pl.name || 'cargo').slice(0, 40) : 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }, cargo ? { cargo } : {})); }
   for (const row of saved.chests || []) { if (!Array.isArray(row)) continue; const [k, left, items] = row; const ch = CHESTS.get(+k); if (!ch || !(left > 0)) continue;
     ch.open = true; ch.refill = GT + left; ch.cont = SF.newContainer('chest'); ch.cont.items = Array.isArray(items) ? items : []; }
 }
@@ -13283,14 +13499,33 @@ function sanitizeChar() {
 }
 
 /* ---------- boot ---------- (the character creator and the title screen are src/creation-ui.js) */
-const CC = { bootErr: '' };   // why the saved game could not be loaded, shown on the title screen
-/* bootSaved: migrate a copy, validate the result, keep the raw save as the last good one, then boot. Any failure leaves the stored
-   save untouched and returns to the start screen with the reason, instead of booting into half-migrated data. */
+const CC = { bootErr: '', dirty: false };   // bootErr: why the saved game could not be loaded, shown on the title screen
+/* v0.61.3: a failure inside boot itself (world restoration, not just migration) can leave the page half set up: the world generated,
+   some actors placed, a partial player. Such a page is never reused. The reason is carried in session storage, tied to the exact
+   stored save by a checksum, and the page reloads clean into the recovery screen, where Restore, Export and Delete work as usual. */
+const BOOT_ERR_KEY = 'shardfall.booterr';
+function rawSig(raw) { let h = 0x811c9dc5; for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 0x01000193); } return raw.length + ':' + (h >>> 0).toString(36); }
+function bootErrCarried() {
+  try { const v = sessionStorage.getItem(BOOT_ERR_KEY); if (!v) return ''; sessionStorage.removeItem(BOOT_ERR_KEY); const o = JSON.parse(v), raw = localStorage.getItem(SAVEKEY);
+    return o && typeof o.err === 'string' && raw && o.sig === rawSig(raw) ? o.err : ''; } catch (e) { return ''; }
+}
+CC.bootErr = bootErrCarried();
+/* bootSaved: migrate a copy, validate the result, boot, and only once the game runs keep the raw save as the last good one. Any failure,
+   in migration or anywhere in boot, leaves the stored save and the last good backup untouched and returns to the start screen with the
+   reason, instead of running on half-restored data. */
 function bootSaved(rs) {
   let s;
   try { s = migrateSave(JSON.parse(rs.raw), rs.raw); const bad = validateSave(s, true); if (bad) throw new Error(bad); }
   catch (e) { console.error('save could not be loaded', e); try { if (localStorage.getItem(SAVEKEY) !== rs.raw) localStorage.setItem(SAVEKEY, rs.raw); } catch (x) { } CC.bootErr = String(e && e.message || e); showRecovery(); return false; }
-  backupRaw('.lastgood', rs.raw); CC.bootErr = ''; SAVE.expect = rs.raw; boot(s); return true;
+  CC.bootErr = ''; SAVE.expect = rs.raw;
+  try { if (!boot(s)) throw new Error('the game did not start'); }
+  catch (e) { console.error('save could not be loaded', e); bootAbort(rs.raw, 'it could not be restored (' + String(e && e.message || e) + ')'); return false; }
+  backupRaw('.lastgood', rs.raw); return true;
+}
+function bootAbort(raw, why) {
+  P = null; SAVE.expect = undefined; CC.bootErr = why; CC.dirty = true;     // nothing more is saved from this page
+  try { sessionStorage.setItem(BOOT_ERR_KEY, JSON.stringify({ err: why, sig: rawSig(raw) })); location.reload(); return; } catch (e) { }
+  try { $('#cc').hidden = false; } catch (e) { } showRecovery();           // no session storage: the recovery screen here; its buttons reload first
 }
 function showRecovery() { CCD.screen = 'home'; ccRender(); }
 /* where a saved pet appears (v0.33.1). A pet told to stay waits where it was left: the saved x/y, or for saves from before v0.33.1
@@ -13316,7 +13551,7 @@ function boot(saved, fresh) {
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
     for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
-    worldItemsLoad(saved); sanitizeChar();
+    treasureLoad(c.cx, saved.chests); worldItemsLoad(saved); sanitizeChar();   // dug treasure chests first, so an opened one takes its saved contents
     { const extra = ents.filter(e => e.kind === 'corpse' && e.cont && (e.mine || e.pile)).map(e => e.cont).concat([...CHESTS.values()].filter(ch => ch.cont).map(ch => ch.cont));
       const nr = SF.EQ.normalize(P, extra); if (nr.reassigned + nr.fixedQty + nr.removed) console.warn('inventory repaired on load', nr); } }
   else {
@@ -13326,7 +13561,7 @@ function boot(saved, fresh) {
     starterKit(cv0);
   }
   P.cx = Object.assign({ survey: {}, pins: [], track: null, mark: false, doors: {} }, P.cx || {}); P.batch = null; applyDoorState();
-  { const t = P.cx.tchest; if (t && !t.opened) { tSet(t.x, t.y, T.CH); CHESTS.set(t.y * W + t.x, { x: t.x, y: t.y, tier: t.tier, open: false, refill: 0, treasure: t.lvl, under: t.under, trap: 0, trapSeen: false }); } }   // a dug-up treasure chest waits through a reload
+  delete P.cx.tchest; delete P.cx.tchests;   // dug treasure chests were restored with the world (treasureLoad); saveData writes them afresh
   if (saved && !canStand(P, P.x, P.y)) { find: for (let r = 1; r <= 12; r++) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 8 * Math.PI) * r, y = P.y + Math.sin(a / 8 * Math.PI) * r; if (canStand(P, x, y)) { P.x = x; P.y = y; break find; } } }   // never load into a wall or a tree
   WS = SIM.create({ clock: () => GT, saved: saved && saved.sim, onError: e => console.error(e) }); simAdopt(P);   // actor ids continue from the save
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
@@ -13377,7 +13612,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { bsLoad, drawBestiary, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip };
+window.__SF = { bsLoad, drawBestiary, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
@@ -13636,7 +13871,7 @@ function itemDouble(key) {
 document.addEventListener('contextmenu', e => { const t = e.target.closest('[data-drag]'); if (!t || !P) return; e.preventDefault(); openCtx(t.dataset.drag, e.clientX, e.clientY); });
 function openCtx(src, x, y) {
   const [k, v] = src.split(':'); const it = dragItemOf(src); if (!it) return; const d = SF.ITEMS[it.id]; let b = '';
-  if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', { id: it.id });
+  if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', d.use === 'eat' ? { id: it.id, u: it.uid } : { id: it.id });
     if (d.stack && it.qty > 1) b += btn('split', 'Split half', { u: it.uid, q: Math.floor(it.qty / 2) }) + btn('split', 'Split off 1', { u: it.uid, q: 1 });
     if (d.stack && P.pack.items.some(o => o !== it && SF.canStack(o, it))) b += btn('mergekind', 'Merge stacks', { u: it.uid }); }
   else b += btn('uneq', 'Remove', { s: v });
@@ -15856,7 +16091,7 @@ function ccExport() {
 /* commit: the one path from the creator into the game (also __CC.quick for tests). Validates, keeps a copy of a replaced save,
    then boots; boot validates again. A second press while it runs does nothing. */
 function ccCommit() {
-  if (CCD.creating || P) return false; CCD.tried = true; const v = ccValidate();
+  if (CCD.creating || P) return false; if (CC.dirty) { location.reload(); return false; }   /* v0.61.3: never build on a page a failed load left half set up */ CCD.tried = true; const v = ccValidate();
   if (!v.ok) { CCD.err = ''; if (CCD.step !== 3) ccGoStep(3); else ccRenderStep(); const e = $('#ccerrs'); if (e) e.focus(); return false; }
   if (CCD.online) { ONLINE.create(ccPayload()); return true; }
   let old = null; try { old = localStorage.getItem(SAVEKEY); } catch (e) { } if (old && ccSaved() && !CCD.replace) { CCD.err = 'Tick “Replace” to start a new character.'; ccRenderStep(); return false; }
@@ -15867,7 +16102,7 @@ function ccCommit() {
   if (!ok) { CCD.creating = false; if (!P) { CCD.err = 'The character could not be created. Nothing was changed.'; ccRender(); } return false; }
   cancelAnimationFrame(CC_RAF); CC_RAF = 0; return true;
 }
-function ccContinue() { const rs = readSave(); if (P) return; if (rs.save) bootSaved(rs); else ccRender(); }
+function ccContinue() { if (CC.dirty) return location.reload(); const rs = readSave(); if (P) return; if (rs.save) bootSaved(rs); else ccRender(); }
 
 /* ---- events: one delegated listener per kind; typing and dragging never re-render the page ---- */
 $('#cc').addEventListener('click', ev => {
