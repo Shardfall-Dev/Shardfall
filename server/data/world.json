@@ -1,12 +1,12 @@
 {
   "format": 1,
-  "build": "0.47",
-  "hash": "33ddfee3",
+  "build": "0.57",
+  "hash": "a84a2925",
   "W": 2620,
   "H": 1520,
-  "colliders": 1695,
-  "sha256": "4a83c0629cbb2ea3b623ff9e5d2744dffb467f26169e05d1a461bb2a59092ad3",
-  "bytes": 4036982,
+  "colliders": 2315,
+  "sha256": "d14e5d4f718a801d35aeb8dc3d9164ec1b9660b632caa7655b64b06c639a2110",
+  "bytes": 4056822,
   "spawns": {
     "quay": {
       "x": 92.5,
