@@ -38,7 +38,7 @@
    role teaches gives lessons: counter { op: 'train', at, skill } (skill: one of that role's skills). The server decides how far
    the purse goes and takes the gold; the counter view carries lessons [{ skill, value, to?, price?, reason? }], and the new value
    arrives as gain { skill, value, lesson: { from, price, full, keeper } }.
-   v8 (Server Stability v1, build v0.69): war mode is the server's too. war { on: true | false } takes or leaves the combat stance;
+   v8 (Server Stability v1, build v0.74): war mode is the server's too. war { on: true | false } takes or leaves the combat stance;
    arming (target { nid }) takes it as well, leaving it stands the attack down, and nothing is swung from peace. state.you carries
    war. Peace is the default on entering the world and is never saved. */
 (function (root, factory) {

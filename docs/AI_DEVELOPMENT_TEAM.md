@@ -6,16 +6,18 @@ The team takes effect in any Claude Code session that opens this repository (CLI
 
 ## The team
 
+**Model usage plan v2 (owner, 2026-11-29)** supersedes earlier Opus-high defaults: Opus Medium is the default; Opus High only for a precisely stated unresolved discrepancy; Fable High only for contract-setting architecture (MMO authority, DB/accounts, banking/dupes, save-losing migrations, shared-world sim, new armour rig), with Opus High as fallback; Sonnet Medium for UI/art production/docs; Haiku Low for mechanical data. One task per thread: open a new one per task and close it when done. See `CLAUDE.md`.
+
 | Agent | Model | Effort | Tools | Use for |
 |---|---|---|---|---|
-| Director (main conversation) | Opus (recommended) | high | all | Classify, delegate, review, coordinate, commit, PRs, docs, roadmap |
+| Director (main conversation) | Opus (recommended) | medium | all | Classify, delegate, review, coordinate, commit, PRs, docs, roadmap |
 | `shardfall-architect` | `fable` | high | Read, Grep, Glob, Bash, WebFetch, WebSearch (read-only by instruction) | Server/MMO architecture, sync, databases, major refactors, combat math, Living World architecture, skeletal fitting and layering design, deep performance work, bugs others couldn't fix |
 | `shardfall-security` | `fable` | high | same read-only set | Auth, accounts, GM access, banking, trading, dupes, full-loot PvP, server authority, races, disconnect and economy exploits, ownership checks |
-| `shardfall-gameplay` | `opus` | high | all except Ludo | Combat, skills, stats, magic, taming, crafting, economy, NPC/monster AI, quests, loot, factions, reputation |
-| `shardfall-art-engineer` | `opus` | high | all except Ludo | Blender automation, render scripts, skeletons, retargeting, armour/clothing fitting, occlusion, masks, paperdolls, sprite alignment, asset validation |
+| `shardfall-gameplay` | `opus` | medium | all except Ludo | Combat, skills, stats, magic, taming, crafting, economy, NPC/monster AI, quests, loot, factions, reputation |
+| `shardfall-art-engineer` | `opus` | medium | all except Ludo | Blender automation, render scripts, skeletons, retargeting, armour/clothing fitting, occlusion, masks, paperdolls, sprite alignment, asset validation |
 | `shardfall-art-producer` | `sonnet` | medium | all, including Ludo | Ludo generation (after approval), monster art, concepts, buildings, environment, icons, VFX, routine sprites, recolours, batches |
 | `shardfall-ui` | `sonnet` | medium | all except Ludo | Inventory, bank, paperdoll, HUD, names, target frames, mobile controls, accessibility, dialogues, settings, layout |
-| `shardfall-qa` | `opus` | high | all except Ludo | Regression, gameplay, integration, performance, browser and mobile tests, bug repro, save compatibility, asset validation, repo audits |
+| `shardfall-qa` | `opus` | medium | all except Ludo | Regression, gameplay, integration, performance, browser and mobile tests, bug repro, save compatibility, asset validation, repo audits |
 | `shardfall-research` | `sonnet` | medium | Read, Grep, Glob, WebFetch, WebSearch | UO/T2A mechanics, creature stats, skills and spells, comparisons, software docs |
 | `shardfall-data` | `haiku` | low | Read, Grep, Glob, Edit, Write, Bash | File classification, manifests, renames, simple metadata, basic searches, doc formatting |
 

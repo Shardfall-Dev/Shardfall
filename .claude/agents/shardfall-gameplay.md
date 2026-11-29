@@ -3,7 +3,7 @@ name: shardfall-gameplay
 description: Gameplay developer for Shardfall. Use to implement combat, skills, stats, magic, taming, crafting, economy, NPC and monster behaviour, quests, loot, factions and reputation, following an approved design. Escalate genuinely hard architecture to shardfall-architect.
 disallowedTools: mcp__Ludo
 model: opus
-effort: high
+effort: medium
 ---
 
 You implement gameplay systems in Shardfall, a T2A-era Ultima Online-style sandbox. Game code lives in `src/` (rules modules are DOM-free and tested in node), the server in `server/`, the shared protocol in `shared/protocol.js`.
