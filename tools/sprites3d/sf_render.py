@@ -337,12 +337,13 @@ def main():
                         base = os.path.join(c['out'], L['id'], A['name'], d, '%02d' % fi)
                         if warm:   # EEVEE's first render after a layer switch can use half-built shaders: the first mask came
                             warm = False   # out with R/G blends on material seams (Blender 5.3). Render once and throw it away.
-                            tmp = os.path.join(c['out'], '_warmup.png'); render_to(sc, tmp)
+                            tmp = os.path.join(c['out'], '_warmup_%d.png' % os.getpid()); render_to(sc, tmp)   # one per process: parallel runs share the folder
                             if o['masks'] and L.get('masks', L['id'] != 'body'):
                                 saved = swap_to_masks(objs)
                                 try: render_to(sc, tmp)
                                 finally: restore(saved)
-                            os.remove(tmp)
+                            try: os.remove(tmp)
+                            except OSError: pass   # Windows: still held open by the image writer
                         render_to(sc, base + '.png'); total += 1
                         if o['depth'] and L['id'] != '_ground': render_depth(sc, base + '.depth.png')
                         if o['masks'] and L.get('masks', L['id'] != 'body'):
