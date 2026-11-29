@@ -150,7 +150,7 @@ async function run(page: any, w: World, me: () => Actor, shots: string | null, p
   check(await page.evaluate((v: number) => (window as any).__ONLINE.player.skills.parrying.v === v, a.ch.skills.parrying.v), 'the client’s skill follows the server');
   check(await page.evaluate(() => /teaches you Parrying/.test(document.querySelector('#log')?.textContent || document.body.textContent || '')), 'the lesson is told in the journal');
   await shot('6-lesson-done');
-  // v0.74: war mode is the server's. Tab (desktop) or the Peace/War button takes and leaves the stance on the server too
+  // v0.75: war mode is the server's. Tab (desktop) or the Peace/War button takes and leaves the stance on the server too
   await page.evaluate(() => { const b = document.querySelector('[data-a=close]') as HTMLElement | null; if (b) b.click(); }); await wait(300);
   const toggle = async () => { if (phone) await page.evaluate(() => (document.querySelector('[data-a=war]') as HTMLElement).click()); else await page.keyboard.press('Tab'); await wait(400); };
   check(a.war === false, 'peace on entering the world (server)');

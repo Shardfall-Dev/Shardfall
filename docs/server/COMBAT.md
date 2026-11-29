@@ -50,7 +50,7 @@ The creature data the rules need (atk, def, dmg, tele, rec, armour, ward, reach,
 | Client → server | |
 | --- | --- |
 | `target { nid }` / `target { nid: null }` | arm on a creature / stand down; a refusal comes back as `combat { k: 'refused', reason }` with your request id |
-| `war { on: true \| false }` (v8, v0.74) | take or leave the combat stance; leaving it stands the attack down. Arming with `target` takes it too. Nothing is swung from peace; ghosts are always at peace; peace on entering the world, never saved |
+| `war { on: true \| false }` (v8, v0.75) | take or leave the combat stance; leaving it stands the attack down. Arming with `target` takes it too. Nothing is swung from peace; ghosts are always at peace; peace on entering the world, never saved |
 | `resurrect { at: 'shrine' \| 'bound' }` | as a ghost |
 
 | Server → client | |

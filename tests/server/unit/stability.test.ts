@@ -1,4 +1,4 @@
-/* Server Stability v1 (v0.74): the server keeps the combat stance (war mode) and the world tick survives a failing system. */
+/* Server Stability v1 (v0.75): the server keeps the combat stance (war mode) and the world tick survives a failing system. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
