@@ -20,7 +20,7 @@ ok(cat.archetypes.every(e => ['official', 'community', 'shardfall'].every(k => !
 ok(cat.archetypes.every(e => !e.official || /uo\.com/.test(e.official.source)), 'every official block cites uo.com');
 ok(cat.archetypes.every(e => !e.community || /^community:/.test(e.community.source)), 'every community block is labelled community');
 ok(cat.archetypes.every(e => e.era === 'shardfall' || e.eraBasis === 'unverified' || e.eraBasis.startsWith('source:')), 'era tags say whether they are sourced');
-ok(cat.archetypes.filter(e => e.status === 'live' || e.status === 'b1').every(e => e.shardfall.length), 'live and batch-1 archetypes name their Shardfall ids');
+ok(cat.archetypes.filter(e => e.status === 'live' || e.status === 'b1' || e.status === 'art1').every(e => e.shardfall.length), 'live and batch-1 archetypes name their Shardfall ids');
 // reference numbers = catalogue numbers
 const mid = v => Array.isArray(v) ? (v[0] + v[1]) / 2 : v;
 for (const id in REF) {
@@ -34,7 +34,7 @@ for (const id in REF) {
   ok(r.tame === tame, `${id}: taming minimum matches (official first)`, [r.tame, tame]);
   ok(r.src === (e.official ? 'official+community' : 'community'), `${id}: provenance label is right`);
 }
-for (const id in B2) { ok(A[id] && A[id].status === 'b1' && A[id].shardfall.includes(id), `${id}: catalogued as batch 1`); ok(!!REF[id] && !!REF[B2[id].baseRef || B2[id].base], `${id}: has its own and its base's reference`); }
+for (const id in B2) { ok(A[id] && (A[id].status === 'b1' || A[id].status === 'art1') && A[id].shardfall.includes(id), `${id}: catalogued as batch 1`); ok(!!REF[id] && !!REF[B2[id].baseRef || B2[id].base], `${id}: has its own and its base's reference`); }
 // Shardfall ids named by the catalogue exist in the game
 const live = cat.archetypes.flatMap(e => e.shardfall);
 const MONsrc = ['rat', 'boar', 'hound', 'snapper', 'spider', 'smuggler', 'wisp', 'sentinel', 'captain', 'bellkeeper', 'slime', 'dire_wolf', 'giant_spider', 'orc', 'lizardman', 'harpy', 'gargoyle', 'troll', 'ettin', 'earth_elemental', 'lich_lord', 'deer', 'hare', 'bear', 'wreckcrab', 'skeleton', 'bandit'];

@@ -165,6 +165,15 @@ The first launch-stability pass on the online server. No offline gameplay, balan
 - **Load test with fights:** a third of the 150 load-test bots now take war mode and arm on creatures while everyone walks; any world error fails the run. Locally: 3.5 ms average tick, 11.5 ms worst, no overruns, no errors.
 - Tests: `tests/server/unit/stability.test.ts` (protocol v8, the stance rules, a failing system and a failing whole step that the loop survives, the capped error log).
 
+## v0.68 — Bestiary 2.0: eleven creatures with their own Ludo art
+
+- **Variants draw the Ludo sheets again.** The fourteen v0.61.2 variants (great hart, black bear and so on) had fallen back to plain shapes after the layout art system landed. They now share their base creature's layout, sheet and R mask (`BALIAS` in `src/game.js`, `b2Art` in `src/bestiary2.js`) and paint it in their own colour. The sheet still decodes only the first time one is on screen.
+- **New creatures with their own Ludo + Blender sheets:** zombie, mummy, wraith, headless one, ratman, ogre, cyclops, cougar, horse, cow and sheep. Stats are derived from a Shardfall base by the UO reference ratios (zombie and headless one from the skeleton, mummy and ogre from the troll, cyclops from the ettin, ratman from the orc, cougar from the dire wolf, the farm animals from the deer); every extra tuning is a commented `adjust` or `set` with a reason (mummy and cyclops are capped so they stay fair). The wraith casts a circle-4 spell. Ratmen are vermin faction. Official, community and Shardfall values stay labelled apart.
+- **Where they live:** wild cells by biome from their own RNG stream, plus camps and dungeons (`B2_SITES`, `B2_WILD`). Farm animals spawn on plains only; the horse is not rideable yet (mounts are a separate system).
+- **Catalogue:** the eleven ids now have status `art1`. `build_catalogue.py --check` and `tests/bestiary2.test.js` cover them. Server data regenerated.
+- **No save format change.** Old saves load as before.
+- Test: `python3 tests/bestiary2-smoke/run.py Shardfall_v0.69.html` (25 creatures: definition, art, spawner, fight, spell, passive behaviour, corpse; two lineup screenshots).
+
 ## v0.67 — War mode online, and the wiki's controls
 
 A small follow-up to v0.61's war mode.

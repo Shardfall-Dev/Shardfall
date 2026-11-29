@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.61.2",
+ "build": "0.68",
  "world": "a84a2925",
  "groundSha256": "bcbceec21d1b7573fa49ec77b428273f2ad4a1075a994a145cbbdffe37a4498c",
  "sightBlock": [
@@ -195,6 +195,117 @@
    "resp": 60,
    "cour": 0.75,
    "nv": 0.3
+  },
+  "cougar": {
+   "n": "cougar",
+   "size": 0.95,
+   "hp": 44,
+   "speed": 4.8,
+   "aggro": 10,
+   "leash": 26,
+   "reach": 1.3,
+   "atk": 48,
+   "def": 43,
+   "dmg": [
+    8,
+    12
+   ],
+   "tele": 0.45,
+   "rec": 1.1,
+   "armor": 12,
+   "diff": 48,
+   "loot": {
+    "gold": [
+     0,
+     3
+    ]
+   },
+   "f": "predators",
+   "hours": "dusk",
+   "temper": "hostile",
+   "hear": 14,
+   "terr": 40,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 240,
+   "cour": 0.65,
+   "nv": 0.9,
+   "flee": 0.2
+  },
+  "cow": {
+   "n": "cow",
+   "size": 1.35,
+   "hp": 28,
+   "speed": 2.6,
+   "aggro": 12,
+   "leash": 34,
+   "reach": 1.2,
+   "atk": 10,
+   "def": 25,
+   "dmg": [
+    4,
+    6
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 6,
+   "diff": 10,
+   "loot": {},
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "passive",
+   "hear": 12,
+   "terr": 26,
+   "flight": 10,
+   "social": "herd",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 180,
+   "cour": 0.08,
+   "nv": 0.4
+  },
+  "cyclops": {
+   "n": "cyclops",
+   "size": 1.6,
+   "hp": 342,
+   "speed": 3.4,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.7,
+   "atk": 99,
+   "def": 92,
+   "dmg": [
+    38,
+    56
+   ],
+   "tele": 1,
+   "rec": 2,
+   "armor": 33,
+   "diff": 99,
+   "loot": {
+    "gold": [
+     45,
+     105
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 8,
+   "terr": 18,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 600,
+   "cour": 0.95,
+   "nv": 0.6
   },
   "deer": {
    "n": "red deer",
@@ -651,6 +762,87 @@
    "cour": 0.6,
    "nv": 0.4
   },
+  "headless_one": {
+   "n": "headless one",
+   "size": 0.95,
+   "hp": 31,
+   "speed": 3.4,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 41,
+   "def": 33,
+   "dmg": [
+    22,
+    34
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 12,
+   "diff": 38,
+   "loot": {
+    "gold": [
+     4,
+     16
+    ],
+    "bellshard": [
+     0,
+     1
+    ],
+    "bone": [
+     2,
+     5
+    ]
+   },
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 120,
+   "cour": 1,
+   "nv": 1,
+   "night": true
+  },
+  "horse": {
+   "n": "horse",
+   "size": 1.5,
+   "hp": 56,
+   "speed": 5.4,
+   "aggro": 12,
+   "leash": 34,
+   "reach": 1.2,
+   "atk": 41,
+   "def": 56,
+   "dmg": [
+    6,
+    8
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 11,
+   "diff": 41,
+   "loot": {},
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "passive",
+   "hear": 12,
+   "terr": 26,
+   "flight": 10,
+   "social": "herd",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 180,
+   "cour": 0.08,
+   "nv": 0.4
+  },
   "hound": {
    "n": "marsh hound",
    "size": 1,
@@ -777,6 +969,82 @@
    "resp": 150,
    "cour": 0.7,
    "nv": 0.7
+  },
+  "mummy": {
+   "n": "mummy",
+   "size": 1.1,
+   "hp": 208,
+   "speed": 2.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 53,
+   "def": 43,
+   "dmg": [
+    34,
+    48
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 30,
+   "diff": 61,
+   "loot": {
+    "gold": [
+     29,
+     69
+    ]
+   },
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 16,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 420,
+   "cour": 0.9,
+   "nv": 0.6
+  },
+  "ogre": {
+   "n": "ogre",
+   "size": 1.35,
+   "hp": 152,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 85,
+   "def": 75,
+   "dmg": [
+    26,
+    36
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 20,
+   "diff": 93,
+   "loot": {
+    "gold": [
+     21,
+     51
+    ]
+   },
+   "f": "giants",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 8,
+   "terr": 18,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 330,
+   "cour": 0.9,
+   "nv": 0.6
   },
   "orc": {
    "n": "orc",
@@ -995,6 +1263,82 @@
    "resp": 40,
    "cour": 0.3,
    "nv": 0.8
+  },
+  "ratman": {
+   "n": "ratman",
+   "size": 1,
+   "hp": 80,
+   "speed": 4,
+   "aggro": 8,
+   "leash": 22,
+   "reach": 1.4,
+   "atk": 63,
+   "def": 58,
+   "dmg": [
+    14,
+    22
+   ],
+   "tele": 0.6,
+   "rec": 1.3,
+   "armor": 22,
+   "diff": 63,
+   "loot": {
+    "gold": [
+     4,
+     14
+    ],
+    "bandage": [
+     0,
+     2
+    ]
+   },
+   "f": "vermin",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 18,
+   "social": "pack",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 150,
+   "cour": 0.75,
+   "nv": 0.6
+  },
+  "sheep": {
+   "n": "sheep",
+   "size": 0.9,
+   "hp": 19,
+   "speed": 2.8,
+   "aggro": 12,
+   "leash": 34,
+   "reach": 1.2,
+   "atk": 10,
+   "def": 24,
+   "dmg": [
+    2,
+    4
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 5,
+   "diff": 10,
+   "loot": {},
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "passive",
+   "hear": 12,
+   "terr": 26,
+   "flight": 10,
+   "social": "herd",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 150,
+   "cour": 0.08,
+   "nv": 0.4
   },
   "skeletal_knight": {
    "n": "skeletal knight",
@@ -1540,6 +1884,100 @@
    "resp": 80,
    "cour": 0.9,
    "nv": 1
+  },
+  "wraith": {
+   "n": "wraith",
+   "size": 1,
+   "hp": 71,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 58,
+   "def": 50,
+   "dmg": [
+    26,
+    40
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 19,
+   "diff": 55,
+   "loot": {
+    "gold": [
+     16,
+     64
+    ],
+    "bellshard": [
+     0,
+     1
+    ],
+    "bone": [
+     2,
+     5
+    ]
+   },
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 300,
+   "cour": 1,
+   "nv": 1,
+   "night": true
+  },
+  "zombie": {
+   "n": "zombie",
+   "size": 1,
+   "hp": 47,
+   "speed": 2.4,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 51,
+   "def": 43,
+   "dmg": [
+    14,
+    22
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 12,
+   "diff": 48,
+   "loot": {
+    "gold": [
+     5,
+     21
+    ],
+    "bellshard": [
+     0,
+     1
+    ],
+    "bone": [
+     2,
+     5
+    ]
+   },
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 120,
+   "cour": 1,
+   "nv": 1,
+   "night": true
   }
  },
  "spawners": [
@@ -5362,6 +5800,16 @@
    "camp": "silkwood"
   },
   {
+   "key": "ogre@1081,294",
+   "type": "ogre",
+   "x": 1080.5,
+   "y": 293.5,
+   "r": 12,
+   "max": 1,
+   "region": "camp:trollgate",
+   "camp": "trollgate"
+  },
+  {
    "key": "stone_harpy@2488,744",
    "type": "stone_harpy",
    "x": 2487.5,
@@ -5424,6 +5872,39 @@
    "camp": "barrows"
   },
   {
+   "key": "zombie@1351,1416",
+   "type": "zombie",
+   "x": 1350.5,
+   "y": 1415.5,
+   "r": 12,
+   "max": 2,
+   "nightMax": 3,
+   "region": "camp:barrows",
+   "camp": "barrows"
+  },
+  {
+   "key": "wraith@1351,1416",
+   "type": "wraith",
+   "x": 1350.5,
+   "y": 1415.5,
+   "r": 12,
+   "max": 1,
+   "nightMax": 2,
+   "region": "camp:barrows",
+   "camp": "barrows"
+  },
+  {
+   "key": "headless_one@1700,261",
+   "type": "headless_one",
+   "x": 1699.5,
+   "y": 260.5,
+   "r": 7,
+   "max": 2,
+   "pack": 2,
+   "region": "camp:hollowdeep",
+   "camp": "hollowdeep"
+  },
+  {
    "key": "stone_gargoyle@1986,1207",
    "type": "stone_gargoyle",
    "x": 1985.5,
@@ -5432,6 +5913,25 @@
    "max": 1,
    "region": "camp:wyrmhold",
    "camp": "wyrmhold"
+  },
+  {
+   "key": "cyclops@1986,1207",
+   "type": "cyclops",
+   "x": 1985.5,
+   "y": 1206.5,
+   "r": 7,
+   "max": 1,
+   "region": "camp:wyrmhold",
+   "camp": "wyrmhold"
+  },
+  {
+   "key": "mummy@2349,598",
+   "type": "mummy",
+   "x": 2348.5,
+   "y": 597.5,
+   "r": 7,
+   "max": 1,
+   "region": "dungeon:liarskeep"
   },
   {
    "key": "lich@843,1429",
@@ -5459,6 +5959,34 @@
    "r": 7,
    "max": 2,
    "pack": 2,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "mummy@843,1429",
+   "type": "mummy",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 1,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "zombie@843,1429",
+   "type": "zombie",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "wraith@843,1429",
+   "type": "wraith",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 1,
    "region": "dungeon:sorrowstone"
   },
   {
@@ -5538,113 +6066,384 @@
    "region": "wild:8,1"
   },
   {
-   "key": "grey_wolf@1593,1257",
-   "type": "grey_wolf",
+   "key": "cougar@1593,207",
+   "type": "cougar",
    "x": 1592.825,
-   "y": 1256.631,
+   "y": 206.631,
+   "r": 30,
+   "max": 1,
+   "region": "wild:10,1"
+  },
+  {
+   "key": "cougar@1754,1262",
+   "type": "cougar",
+   "x": 1753.82,
+   "y": 1261.558,
+   "r": 30,
+   "max": 1,
+   "region": "wild:11,8"
+  },
+  {
+   "key": "cougar@2026,1240",
+   "type": "cougar",
+   "x": 2025.708,
+   "y": 1239.759,
+   "r": 30,
+   "max": 1,
+   "region": "wild:13,8"
+  },
+  {
+   "key": "cougar@1422,251",
+   "type": "cougar",
+   "x": 1421.94,
+   "y": 251.3,
+   "r": 30,
+   "max": 1,
+   "region": "wild:9,1"
+  },
+  {
+   "key": "ogre@1756,232",
+   "type": "ogre",
+   "x": 1756.443,
+   "y": 232.347,
+   "r": 30,
+   "max": 1,
+   "region": "wild:11,1"
+  },
+  {
+   "key": "ogre@1840,1275",
+   "type": "ogre",
+   "x": 1839.705,
+   "y": 1274.851,
+   "r": 30,
+   "max": 1,
+   "region": "wild:12,8"
+  },
+  {
+   "key": "ogre@1085,240",
+   "type": "ogre",
+   "x": 1084.945,
+   "y": 239.513,
+   "r": 30,
+   "max": 1,
+   "region": "wild:7,1"
+  },
+  {
+   "key": "grey_wolf@1593,1294",
+   "type": "grey_wolf",
+   "x": 1592.972,
+   "y": 1294.1,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:10,8"
   },
   {
-   "key": "grey_wolf@1754,1412",
+   "key": "grey_wolf@1707,1412",
    "type": "grey_wolf",
-   "x": 1753.82,
-   "y": 1411.558,
+   "x": 1707.224,
+   "y": 1412.113,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:11,9"
   },
   {
-   "key": "grey_wolf@2176,790",
+   "key": "grey_wolf@2140,820",
    "type": "grey_wolf",
-   "x": 2175.708,
-   "y": 789.759,
+   "x": 2139.794,
+   "y": 819.656,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:14,5"
   },
   {
-   "key": "grey_wolf@972,551",
+   "key": "grey_wolf@992,507",
    "type": "grey_wolf",
-   "x": 971.94,
-   "y": 551.3,
+   "x": 992.494,
+   "y": 506.978,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:6,3"
   },
   {
-   "key": "grey_wolf@1156,1132",
+   "key": "grey_wolf@1103,1094",
    "type": "grey_wolf",
-   "x": 1156.443,
-   "y": 1132.347,
+   "x": 1103.102,
+   "y": 1093.638,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:7,7"
   },
   {
-   "key": "grey_wolf@1240,975",
+   "key": "grey_wolf@1259,957",
    "type": "grey_wolf",
-   "x": 1239.705,
-   "y": 974.851,
+   "x": 1259.416,
+   "y": 956.656,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:8,6"
   },
   {
-   "key": "grey_wolf@1385,990",
+   "key": "grey_wolf@1387,986",
    "type": "grey_wolf",
-   "x": 1384.945,
-   "y": 989.513,
+   "x": 1387.488,
+   "y": 986.478,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:9,6"
   },
   {
-   "key": "great_hart@993,694",
+   "key": "horse@1715,489",
+   "type": "horse",
+   "x": 1715.168,
+   "y": 488.565,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:11,3"
+  },
+  {
+   "key": "horse@1857,1444",
+   "type": "horse",
+   "x": 1857.295,
+   "y": 1444.465,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:12,9"
+  },
+  {
+   "key": "horse@867,1124",
+   "type": "horse",
+   "x": 867.235,
+   "y": 1124.024,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:5,7"
+  },
+  {
+   "key": "horse@1162,977",
+   "type": "horse",
+   "x": 1162.123,
+   "y": 977.278,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:7,6"
+  },
+  {
+   "key": "horse@1275,1003",
+   "type": "horse",
+   "x": 1275.161,
+   "y": 1002.547,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:8,6"
+  },
+  {
+   "key": "horse@1394,1116",
+   "type": "horse",
+   "x": 1393.754,
+   "y": 1115.914,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:9,7"
+  },
+  {
+   "key": "cow@1581,1456",
+   "type": "cow",
+   "x": 1580.814,
+   "y": 1456.152,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:10,9"
+  },
+  {
+   "key": "cow@1864,992",
+   "type": "cow",
+   "x": 1864.003,
+   "y": 991.871,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:12,6"
+  },
+  {
+   "key": "cow@840,1103",
+   "type": "cow",
+   "x": 840.474,
+   "y": 1103.343,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:5,7"
+  },
+  {
+   "key": "cow@1120,1169",
+   "type": "cow",
+   "x": 1120.361,
+   "y": 1168.689,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:7,7"
+  },
+  {
+   "key": "cow@1235,1264",
+   "type": "cow",
+   "x": 1234.942,
+   "y": 1264.083,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:8,8"
+  },
+  {
+   "key": "sheep@1692,348",
+   "type": "sheep",
+   "x": 1691.915,
+   "y": 348.167,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:11,2"
+  },
+  {
+   "key": "sheep@1876,1006",
+   "type": "sheep",
+   "x": 1875.994,
+   "y": 1005.914,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:12,6"
+  },
+  {
+   "key": "sheep@709,1291",
+   "type": "sheep",
+   "x": 708.573,
+   "y": 1290.822,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:4,8"
+  },
+  {
+   "key": "sheep@1105,856",
+   "type": "sheep",
+   "x": 1105.102,
+   "y": 855.942,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:7,5"
+  },
+  {
+   "key": "sheep@1251,828",
+   "type": "sheep",
+   "x": 1251.189,
+   "y": 827.722,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:8,5"
+  },
+  {
+   "key": "sheep@1395,992",
+   "type": "sheep",
+   "x": 1395.052,
+   "y": 992.246,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:9,6"
+  },
+  {
+   "key": "great_hart@999,700",
    "type": "great_hart",
-   "x": 992.972,
-   "y": 694.1,
+   "x": 998.664,
+   "y": 700.389,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:6,4"
   },
   {
-   "key": "great_hart@957,1112",
+   "key": "great_hart@993,1114",
    "type": "great_hart",
-   "x": 957.224,
-   "y": 1112.113,
+   "x": 992.775,
+   "y": 1114.231,
    "r": 30,
    "max": 2,
    "pack": 2,
    "region": "wild:6,7"
   },
   {
-   "key": "black_bear@940,1120",
+   "key": "black_bear@1011,1122",
    "type": "black_bear",
-   "x": 939.794,
-   "y": 1119.656,
+   "x": 1011.163,
+   "y": 1122.239,
    "r": 30,
    "max": 1,
    "region": "wild:6,7"
   },
   {
-   "key": "timber_wolf@992,657",
+   "key": "timber_wolf@958,645",
    "type": "timber_wolf",
-   "x": 992.494,
-   "y": 656.978,
+   "x": 957.68,
+   "y": 644.937,
    "r": 30,
    "max": 3,
    "pack": 3,
    "region": "wild:6,4"
+  },
+  {
+   "key": "cougar@952,1088",
+   "type": "cougar",
+   "x": 952.475,
+   "y": 1087.502,
+   "r": 30,
+   "max": 1,
+   "region": "wild:6,7"
+  },
+  {
+   "key": "ratman@791,1304",
+   "type": "ratman",
+   "x": 790.72,
+   "y": 1304.048,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:5,8"
+  },
+  {
+   "key": "ratman@987,1251",
+   "type": "ratman",
+   "x": 986.784,
+   "y": 1251.244,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:6,8"
+  },
+  {
+   "key": "headless_one@947,1287",
+   "type": "headless_one",
+   "x": 947.065,
+   "y": 1286.729,
+   "r": 30,
+   "max": 1,
+   "region": "wild:6,8"
   }
  ],
  "note": "Generated by tools/export-world.py from the game build. Do not edit by hand."

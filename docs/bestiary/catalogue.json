@@ -749,8 +749,10 @@
    "anatomy": "quadruped-ungulate",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b3",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "cow"
+   ],
    "official": {
     "hits": [
      18,
@@ -905,8 +907,10 @@
    "anatomy": "quadruped-ungulate",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b3",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "sheep"
+   ],
    "official": {
     "hits": [
      12,
@@ -1443,8 +1447,10 @@
    "anatomy": "quadruped-ungulate",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "gated:mounts",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "horse"
+   ],
    "official": {
     "hits": [
      28,
@@ -2635,8 +2641,10 @@
    "anatomy": "quadruped-feline",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "cougar"
+   ],
    "official": {
     "hits": [
      34,
@@ -4505,8 +4513,10 @@
    "anatomy": "biped-humanoid",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "headless_one"
+   ],
    "community": {
     "str": [
      26,
@@ -6400,8 +6410,10 @@
    "anatomy": "biped-humanoid",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "ratman"
+   ],
    "community": {
     "str": [
      96,
@@ -6862,8 +6874,10 @@
    "anatomy": "biped-large",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "ogre"
+   ],
    "community": {
     "str": [
      166,
@@ -7293,8 +7307,10 @@
    "anatomy": "biped-large",
    "era": "t2a",
    "eraBasis": "unverified",
-   "status": "b3",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "cyclops"
+   ],
    "community": {
     "str": [
      336,
@@ -9986,8 +10002,10 @@
    "anatomy": "biped-humanoid",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "zombie"
+   ],
    "community": {
     "str": [
      46,
@@ -10147,8 +10165,10 @@
    "anatomy": "biped-humanoid",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "mummy"
+   ],
    "community": {
     "str": [
      346,
@@ -10418,8 +10438,10 @@
    "anatomy": "floating",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b3",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "wraith"
+   ],
    "community": {
     "str": [
      76,
