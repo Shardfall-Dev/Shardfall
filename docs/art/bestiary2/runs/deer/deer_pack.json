@@ -13,8 +13,8 @@
  ],
  "supersample": 2,
  "elevation_deg": 30,
- "figure_height_m": 1.1,
- "figure_px": 44,
+ "figure_height_m": 0.95,
+ "figure_px": 38,
  "facing_offset_deg": -0.0,
  "outline": "#1c140e",
  "alpha_cut": 0,
@@ -224,7 +224,7 @@
   "weapon_drop_px": 8,
   "replaces": "1.1.0-draft01"
  },
- "scale_note": "1.1 m (44 px) at 40 px per metre incl. antlers; larger sizes let the lying corpse (antlers, legs) touch the cell edge.",
+ "scale_note": "0.95 m (38 px) at 40 px per metre incl. antlers; larger sizes let the lying corpse (antlers, legs) touch the cell edge.",
  "pipeline": {
   "glb": "assets/art/ludo/deer/v1.0.0/model/deer_rigged.glb",
   "height_m": 1.1,
