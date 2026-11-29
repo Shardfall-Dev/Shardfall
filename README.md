@@ -75,7 +75,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `server/` — the game server (Node 22, TypeScript, Fastify, WebSocket, PostgreSQL, Supabase Auth): `server/src` (auth, accounts, characters, realtime, world tick, db), `server/dev` (docker compose: PostgreSQL + Supabase Auth + Mailpit), `server/Dockerfile`. `package.json` holds its scripts (`npm run dev`, `migrate`, `typecheck`, `test`). Docs: `docs/server/`.
 - `supabase/migrations/` — the online database schema (schema `game`), applied by the Supabase CLI or `npm run migrate`.
 - `src/tail.html` — closes the game script block and the page.
-- `build.sh` — joins the parts into the game: `./build.sh 0.61` → `Shardfall_v0.61.html` (web build, about 11 MB); `./build.sh 0.61 --offline` → `Shardfall_v0.61_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
+- `build.sh` — joins the parts into the game: `./build.sh 0.61` → `Shardfall_v0.61.html` (web build, about 11 MB); `./build.sh 0.61 --offline` → `Shardfall_v0.60_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
 - `Shardfall_v0.61.html` — the current built game.
 - `src/gear.js` — equipment appearance (`SF.GEAR`, pure, no DOM): one description of what a character looks like in its equipment, shared by the paper doll, the world sprite, NPCs and corpses: each piece's material channels (metal, wood, hide, cloth) from `SF.matOf` and `EQ.matColor`, stud metal, blade and handle, the occlusion rules (helmets and hair, two-handed weapons and the off hand), a stable appearance key, corpse snapshots, NPC presets and the clip → rig animation map.
 - `src/human-rig.js` — the layered human rig (`HUMAN_RIG`, pure): the classic-humans-v2 body with the layered-armor-v1 armor painter, 112×100 cells, 8 directions, 29 animations, both bodies; builds draw lists that `src/gear-render.js` paints.
@@ -181,6 +181,12 @@ Owner decision (2026-11-28): you only attack from the combat stance, as in the c
 - **Not changed:** spells, skills, bandages and pet commands work in either mode. Swing timers, damage and the law rules are untouched (attacking an innocent still asks first). War mode is never saved, so the save format is unchanged and old saves load as they did.
 - **Online:** the server is still a presence lobby, so there is nothing to mirror yet. When server combat lands (#60, stacked), the server should keep the war flag per character and refuse swings from peace mode; that is noted as a follow-up.
 - Test: `tests/combat-smoke/warmode.js` (in `tests/combat-smoke/run.py`): peace taps never attack, Tab and the stance clip, the second tap engages in war mode, peace stops the swings, Attack from peace, auto-defend only in war mode, nothing saved, clip fallback.
+
+## v0.60.1 — The Brigand's Rest ambush springs again
+
+- **Fixed:** since the v0.57 terrain and Mynoc rebuild, Tobin's cart takes a line on the Mynoc–Vespar road that passes about 6 m from the ambush point. The bandits only rose when he came within 6 m of the point itself, so they lay hidden while he drove past and never struck (`tests/world-smoke/phase7.py` failed 6 checks). Now they rise when he comes within sight of the point *or* of any raider lying in wait, still only with a clear line of sight (`src/ambush.js`). The spot, the timing, the escort and the loot rules are unchanged.
+- **Tests:** `tests/mynoc-smoke/playtest.py` plays the new-player route through Mynoc (see the test list).
+- No save change.
 
 ## v0.60 — Precast spells stay held (classic precasting)
 

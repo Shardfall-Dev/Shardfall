@@ -11,8 +11,8 @@
   const boar = { kind: 'mon', type: 'boar', name: d.n, x: P.x + 1, y: P.y, hp: 1e6, max: 1e6, state: 'idle', home: { x: P.x + 1, y: P.y }, sect: 0, ward: 0, id: 93001, speed: 0, rooted: 1e9 }; S.ents.push(boar);
   const sword = SF.newItem('sword', 1, { cond: 100, maxc: 100, omax: 100 }); SF.addItem(P.pack, sword); S.ACT.equip({ u: sword.uid });
   P.base.str = P.str = 60; P.base.dex = P.dex = 60; P.stam = 60; P.skills.magery.v = 1000; P.skills.evaluatingintelligence.v = 1000; P.base.int = P.int = 100;
-  S.setRng(() => .3);
-  const swings = []; let lastT = P.sw.t; const watch = () => { if (P.sw.t !== lastT) { lastT = P.sw.t; swings.push(Math.round(S.GT * 100) / 100); } };
+  S.setRng(() => .3);   // Weapon System V1.1: swings cost stamina and stamina sets the interval, so watch() keeps stamina full to isolate the timer
+  const swings = []; let lastT = P.sw.t; const watch = () => { P.stam = 60; if (P.sw.t !== lastT) { lastT = P.sw.t; swings.push(Math.round(S.GT * 100) / 100); } };
   P.sel = boar; P.armed = true;
 
   // precast while armed: no swing during preparation (hands busy), then held
@@ -29,7 +29,7 @@
   // the combo: wait for the next swing, then release the held spell immediately at the same target
   const n0 = swings.length; let i = 0; while (swings.length === n0 && i++ < 200) step(.05, watch);
   const swingAt = S.GT, hp0 = boar.hp; const rel = S.releaseHeld(boar); out.comboRelease = rel === true && !P.held; out.releaseDelay = Math.round((S.GT - swingAt) * 100) / 100;
-  step(2.8, watch); out.spellLanded = hp0 - boar.hp > 0;
+  step(3.4, watch); out.spellLanded = hp0 - boar.hp > 0;
   // the swing timer does not care about the release: the next swing comes on schedule
   const after = swings.filter(t => t > swingAt + .001); out.nextSwingOnSchedule = after.length > 0 && Math.abs((after[0] - swingAt) - (gaps[0] || 0)) < .11;
 
