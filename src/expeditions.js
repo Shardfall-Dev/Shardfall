@@ -43,7 +43,8 @@ function expTick() {
   if (!EXP.on || typeof ADV === 'undefined' || !ADV.on || GT < EXP.at) return; EXP.at = GT + 30;
   if (!EXP.dungeons.size) expRegisterBell();
   for (const D of EXP.dungeons.values()) if (D.party && !expPartyLive(D.party)) expEnd(D.party, 'the party broke up');
-    else if (D.party && GT - D.party.t0 > EXP.cfg.time + EXP.cfg.overrun) expEnd(D.party, 'took too long: each finds the way home');   // a party that cannot get home in time never holds the dungeon (the usual journey home and its fallbacks take over)
+    else if (D.party && GT - D.party.t0 > EXP.cfg.time + EXP.cfg.overrun) expEnd(D.party, 'took too long: each finds the way home');
+    else if (D.party && expStalled(D.party)) expEnd(D.party, 'stuck on the way: each finds the way home');   // v0.92: nobody has moved for two minutes outside a fight (seen in the soak: a leader waiting at the door with no path); the adventurers' own stuck recovery takes over   // a party that cannot get home in time never holds the dungeon (the usual journey home and its fallbacks take over)
   for (const D of EXP.dungeons.values()) {
     if (D.party || GT < D.restUntil || !D.open() || GT < (D.tryAt || 0)) continue; D.tryAt = GT + EXP.cfg.every * (.5 + expR());
     if (expR() > EXP.cfg.chance) continue;
@@ -67,6 +68,14 @@ function expStart(D, a, b, deep) {
 }
 const expPartyLive = p => !!p && EXP.parties.includes(p) && [p.lead, p.mate].some(e => e && !e.gone && e.adv && e.adv.exp && e.adv.exp.party === p);
 /* the expedition is over (home, or broken up): both go back to their normal lives; the dungeon rests */
+/* nobody in the party has moved 4 m in 120 s, and nobody is fighting */
+function expStalled(p) {
+  const ms = [p.lead, p.mate].filter(m => m && !m.ghost && !m.gone && m.adv); if (!ms.length) return false;
+  if (ms.some(m => m.adv.mode === 'fight' || recFight(m))) { p.stall = null; return false; }
+  const at = ms.map(m => ({ x: m.x, y: m.y }));
+  if (!p.stall || at.some((q, i) => !p.stall.at[i] || Math.hypot(q.x - p.stall.at[i].x, q.y - p.stall.at[i].y) > 4)) { p.stall = { t: GT, at }; return false; }
+  return GT - p.stall.t > 120;
+}
 function expEnd(p, why) {
   const D = p.D; for (const e of [p.lead, p.mate]) if (e && e.adv && e.adv.exp && e.adv.exp.party === p) { e.adv.exp = null; if (e.adv.mode === 'exp') { e.nav = null; e.adv.thinkAt = 0; advSet(e, advInTown(e) ? 'town' : 'return', [why]); } }
   const i = EXP.parties.indexOf(p); if (i >= 0) EXP.parties.splice(i, 1); if (D.party === p) { D.party = null; D.restUntil = GT + EXP.cfg.rest; D.trips++; D.kills += p.kills; }
