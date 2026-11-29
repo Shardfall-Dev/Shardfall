@@ -187,7 +187,12 @@ function ecoIdle(m, dt, step) {
   const L = m.leader; if (L && L !== m && !L.gone && !L.dead && L.kind === 'mon') {                          // packs and herds keep together behind their leader
     const ox = ((m.id % 3) - 1) * 1.6, oy = 1.4 + (m.id % 2) * .8, gx = L.x + ox, gy = L.y + oy, dd = Math.hypot(gx - m.x, gy - m.y);
     if (L.state === 'chase' && L.target && ecoTargetable(m, L.target) && (ecoEnemy(m, L.target) || ecoPreys(pr, L.target))) { m.target = L.target; m.state = 'chase'; if (!m.anchor && Math.hypot(m.x - m.home.x, m.y - m.home.y) > 20) m.anchor = { x: m.x, y: m.y };   /* v0.53: out on a trip, it fights from where it stands */ m.mind = m.mind || {}; m.mind.kind = m.chaseKind = L.chaseKind || 'attack'; m.mind.act = m.mind.kind + ':' + aidOf(L.target); m.mind.at = GT; m.mind.why = 'with its leader'; return; }
-    if (dd > 12) { m.nav = null; if (!m.navFollow || GT > m.navFollow) { m.navFollow = GT + 4; ecoNav(m, gx, gy, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'pack' }); } if (m.nav && m.nav.state === 'moving') return navStep(m, dt); }
+    /* v0.86: far behind, it walks a path round fences and walls. The path is kept between re-plans (every 4 s, toward where the leader is
+       now); it used to be dropped every step, so its search was cancelled and the follower walked straight at its leader and could wedge
+       on a camp fence. While the search is still running it keeps walking straight. */
+    if (dd > 12) { if (!m.navFollow || GT > m.navFollow || !m.nav || m.nav.goal.name !== 'pack' || m.nav.state !== 'moving') { if (!m.navFollow || GT > m.navFollow) { m.navFollow = GT + 4; ecoNav(m, gx, gy, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'pack' }); } }
+      const n = m.nav; if (n && n.goal.name === 'pack' && n.state === 'moving' && !(n.job && n.job.status === 'running' && !n.wp)) { navStep(m, dt); m.act = 'following'; return; } }
+    else if (m.nav && m.nav.goal && m.nav.goal.name === 'pack') m.nav = null;
     if (dd > 1.2) step(gx, gy, d.speed * (dd > 5 ? .75 : .4)); m.act = 'following'; return; }
   if (act === 'sleep') { m.act = 'asleep'; return; }
   const rad = (pr.terr || 12) * (act === 'active' ? 1 : .3) * (pr.night && act === 'active' ? 1.6 : 1);
