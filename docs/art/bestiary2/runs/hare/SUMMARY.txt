@@ -1,0 +1,11 @@
+SUMMARY hare (bestiary id "hare"), 2026-11-29, rendered on the owner's PC (Blender 5.3.0, RTX 4090)
+make_creature: exit 0, 82 s
+
+clip-conversion warnings (missing bones etc.):
+  import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )   (expected: the walk is keyed)
+
+bestiary_pack: hare, 35 columns x 8 rows (5600x1280), with mask -> assets/bestiary/v1.3.0
+bestiary_pack result: all checks pass   (foot_lift_px 8: the hare is airborne in the middle of each hop)
+
+walk: keyed hop (quadruped.walk "gait": "hop"), strideTiles 1.06 (cycle_m 1.2)
+Ludo: nothing new bought (concept 0.5 + model 5 + clips 1.5 were already in the ledger)

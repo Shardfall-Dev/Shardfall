@@ -12,7 +12,7 @@
   const src = document.createElement('canvas'), dst = document.createElement('canvas'); src.width = dst.width = F.width; src.height = dst.height = F.height;
   const sg = src.getContext('2d', { willReadFrequently: true }), dg = dst.getContext('2d', { willReadFrequently: true });
   const drawVia = (id, row, col) => { // reproduce drawBestiary's maths into a cell-sized canvas
-    const s = S.MON[id].artScale || 1; dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
+    const s = 1; /* native scale: the cell contents are checked, not the giants' artScale (v0.72) */ dg.clearRect(0, 0, F.width, F.height); dg.imageSmoothingEnabled = false;
     dg.drawImage(S.BSI[id], col * F.width, row * F.height, F.width, F.height, Math.round(F.pivot[0] - F.pivot[0] * s), Math.round(F.pivot[1] - F.pivot[1] * s), F.width * s, F.height * s); };
   for (const id of ids) { let diff = 0, cells = 0;
     const nc = ((B.mobs.find(m => m.id === id) || {}).layout || { columns: [0, 1, 2, 3, 4] }).columns.length;

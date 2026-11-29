@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.72",
+ "build": "0.78",
  "world": "4c609841",
  "groundSha256": "6e0aa68749308006520580716d6fbd4a8a76b9a75a581a50ca59009fa1b0ecd5",
  "sightBlock": [
@@ -271,7 +271,7 @@
   },
   "cyclops": {
    "n": "cyclops",
-   "size": 1.6,
+   "size": 2.4,
    "hp": 342,
    "speed": 3.4,
    "aggro": 7,
@@ -462,7 +462,7 @@
   },
   "ettin": {
    "n": "ettin",
-   "size": 1.5,
+   "size": 2,
    "hp": 190,
    "speed": 3.4,
    "aggro": 7,
@@ -1057,7 +1057,7 @@
   },
   "ogre": {
    "n": "ogre",
-   "size": 1.35,
+   "size": 1.8,
    "hp": 152,
    "speed": 3.6,
    "aggro": 7,
@@ -1847,7 +1847,7 @@
   },
   "troll": {
    "n": "troll",
-   "size": 1.4,
+   "size": 1.8,
    "hp": 160,
    "speed": 3.6,
    "aggro": 7,
