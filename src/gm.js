@@ -217,10 +217,10 @@ function gmGive(id, set) {
   const d = SF.ITEMS[id]; if (!d) return 0;
   const mats = gmMats(d.prim), mat = GM.mat && mats.includes(GM.mat) ? GM.mat : undefined;
   if (d.stack) { give(id, GM.qty); return GM.qty; }
-  const n = set ? 1 : GM.qty; let made = 0;
+  const n = set ? 1 : GM.qty; let made = 0; GM.lastItem = null;
   for (let i = 0; i < Math.min(n, 100); i++) {
     const it = SF.EQ.isGear(id) || SF.WEARABLE(id) ? SF.EQ.make(id, { material: mat, quality: GM.quality, origin: 'gm' }) : SF.newItem(id, 1);
-    const r = SF.addItem(P.pack, it, cap()); if (!r.ok) dropPile(it); made++;
+    GM.lastItem = it; const r = SF.addItem(P.pack, it, cap()); if (!r.ok) dropPile(it); made++;
   }
   return made;
 }
@@ -234,7 +234,7 @@ function gmSpawn(kind, id) {
       addEnt({ kind: 'npc', role: id, dev: true, gmSpawned: true, name: gmCap(id) + ' (GM)', x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } }); n++; }
     return gmSay(`Spawned ${n} ${gmCap(id).toLowerCase()}. They stand where they appear and do not save.`);
   }
-  const k = gmGive(id); gmSay(`Added ${k} × ${SF.itemName({ id, qty: k })}.`);
+  const k = gmGive(id); gmSay(`Added ${k} × ${SF.itemName(GM.lastItem || { id, qty: k })}.`);
   if (typeof eqChanged === 'function') eqChanged(); save();
 }
 function gmSet(sub) {

@@ -51,6 +51,11 @@ with sync_playwright() as p:
     pg.click('[data-gm=set][data-v=Platemail]')
     r = pg.evaluate("() => __SF.P.pack.items.filter(i => i.origin === 'gm' && /^plate_/.test(i.id)).map(i => [i.id, i.material, i.quality])")
     check(len(r) >= 5 and all(x[1] == 'valorite' and x[2] == 'exceptional' for x in r), f'[{tag}] a whole valorite platemail set, exceptional, lands in the backpack', r)
+    # a single weapon keeps the chosen material and quality, with a UO-style name (v0.90)
+    pg.fill('#gmq', 'war axe'); pg.wait_for_selector('[data-gm=spawn][data-v=waraxe]'); pg.click('[data-gm=qty][data-v="1"]'); pg.click('[data-gm=spawn][data-v=waraxe]')
+    w = pg.evaluate("() => { const i = __SF.P.pack.items.filter(i => i.origin === 'gm' && i.id === 'waraxe').pop(); return i && [i.material, i.quality, __SF.SF.itemName(i)]; }")
+    check(w == ['valorite', 'exceptional', 'Exceptional valorite war axe'], f'[{tag}] an exceptional valorite war axe comes out exceptional valorite', w)
+    pg.fill('#gmq', '')
     # stackables: 100 bandages; search finds them
     pg.fill('#gmq', 'bandage'); pg.wait_for_selector('[data-gm=spawn][data-v=bandage]'); pg.click('[data-gm=qty][data-v="100"]'); b0 = pg.evaluate("__SF.SF.count(__SF.P.pack, 'bandage')")
     pg.click('[data-gm=spawn][data-v=bandage]'); check(pg.evaluate("__SF.SF.count(__SF.P.pack, 'bandage')") - b0 == 100, f'[{tag}] search finds bandages and adds 100')

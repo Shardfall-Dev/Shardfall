@@ -623,7 +623,11 @@ for (const [id, base] of [['dagger', 'dagger'], ['sword', 'Quay sword'], ['hamme
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+/* UO-style names: plain iron is just the item ("war axe"); quality and any other material lead ("exceptional valorite war axe") */
+SF.qualityPrefix = it => it && it.quality === 'exceptional' ? 'exceptional ' : it && it.quality === 'low' ? 'poor ' : '';
+SF.namePrefix = (it, m) => { const n = m && m !== 'iron' ? SF.matName(m) : ''; return SF.qualityPrefix(it) + (n ? n.toLowerCase() + ' ' : ''); };
+SF.capName = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; return SF.capName(SF.namePrefix(it, SF.matOf(it)) + d.base); };
 SF.countMat = (c, id, mat) => c.items.reduce((a, it) => a + (it.id === id && (!mat || SF.matOf(it) === mat) ? it.qty : 0), 0);
 SF.removeMat = (c, id, mat, qty) => {
   if (SF.countMat(c, id, mat) < qty) return false;

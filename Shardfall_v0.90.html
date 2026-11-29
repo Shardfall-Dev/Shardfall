@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.85</title>
+<title>Shardfall v0.90</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -1261,7 +1261,11 @@ for (const [id, base] of [['dagger', 'dagger'], ['sword', 'Quay sword'], ['hamme
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
-SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
+/* UO-style names: plain iron is just the item ("war axe"); quality and any other material lead ("exceptional valorite war axe") */
+SF.qualityPrefix = it => it && it.quality === 'exceptional' ? 'exceptional ' : it && it.quality === 'low' ? 'poor ' : '';
+SF.namePrefix = (it, m) => { const n = m && m !== 'iron' ? SF.matName(m) : ''; return SF.qualityPrefix(it) + (n ? n.toLowerCase() + ' ' : ''); };
+SF.capName = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; return SF.capName(SF.namePrefix(it, SF.matOf(it)) + d.base); };
 SF.countMat = (c, id, mat) => c.items.reduce((a, it) => a + (it.id === id && (!mat || SF.matOf(it) === mat) ? it.qty : 0), 0);
 SF.removeMat = (c, id, mat, qty) => {
   if (SF.countMat(c, id, mat) < qty) return false;
@@ -2470,10 +2474,10 @@ SF.matName = m => EQ.HIDES[m] ? (m === 'regular' ? '' : EQ.HIDES[m].n) : EQ.FIXE
 const baseItemName = SF.itemName;
 SF.itemName = it => {
   const d = SF.ITEMS[it.id]; if (!d || !d.fam) return baseItemName(it);
-  if (d.fixedMat || !d.prim) return d.n;
-  const m = SF.matOf(it), pre = SF.matName(m); const s = (pre ? pre + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1);
+  if (d.fixedMat || !d.prim) { const q = SF.qualityPrefix(it); return q ? SF.capName(q + d.n[0].toLowerCase() + d.n.slice(1)) : d.n; }
+  return SF.capName(SF.namePrefix(it, SF.matOf(it)) + d.base);
 };
-EQ.fullName = it => { const q = it.quality === 'exceptional' ? 'Exceptional ' : it.quality === 'low' ? 'Poor ' : ''; return q + SF.itemName(it); };
+EQ.fullName = it => SF.itemName(it);   // quality is part of every item name now
 
 /* ---------------- instances: one definition, many individual items ---------------- */
 EQ.isGear = id => !!(SF.ITEMS[id] && SF.ITEMS[id].fam);
@@ -2491,7 +2495,15 @@ EQ.fields = (id, o) => {
 EQ.make = (id, o) => {
   const d = SF.ITEMS[id]; if (!d) throw new Error('unknown item ' + id);
   if (d.fam) return SF.newItem(id, 1, EQ.fields(id, o));
-  if (SF.WEARABLE(id) && !d.stack) return SF.newItem(id, 1, { cond: 100, maxc: 100, omax: 100, origin: (o && o.origin) || 'unknown' });
+  if (SF.WEARABLE(id) && !d.stack) {   // weapons and shields outside the gear families: material and quality as a crafted piece would get them
+    o = o || {}; const f = { origin: o.origin || 'unknown' };
+    const m = o.material && SF.MAT[o.material] && SF.MAT[o.material].kind === d.prim ? o.material : null;
+    const M = m ? SF.MAT[m] : null, Q = EQ.QUALITY[o.quality] || EQ.QUALITY.normal;
+    if (m) f.material = m; if (M && M.mass && M.mass !== 1) f.kgMul = M.mass;
+    if (o.quality && o.quality !== 'normal' && SF.QUALITY_CATS[d.cat]) f.quality = o.quality;
+    const om = Math.round(100 * (M ? M.dur : 1) * (f.quality ? Q.dur : 1)); f.omax = om; f.maxc = om; f.cond = om;
+    return SF.newItem(id, 1, f);
+  }
   return SF.newItem(id, (o && o.qty) || 1);
 };
 
@@ -11940,7 +11952,7 @@ const TASKS = {
     if (!ok) return log('You are not certain…', '#a8a8a8'); const err = (1 - sv('itemidentification') / 100) * .5;
     if (it.unid) { delete it.unid; P.pack.ver++; }
     const lo = Math.max(1, Math.round(p * .4 * (1 - err))), hi = Math.round(p * 1.2 * (1 + err));
-    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}.`, '#e8d8b0'); },
+    log(`${SF.itemName(it)}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}.`, '#e8d8b0'); },
   repair: t => { const it = t.item, k = SF.repairSkill(it.id); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); if (!SF.removeQty(P.pack, 'repairkit', 1)) return log('You need a repair kit.');
     const rd = SF.SK.repairDiff(it.cond === undefined ? 100 : it.cond, it.maxc || 100);   // a badly worn piece is harder to mend (−25 … 100)
     if (skillCheck(k, rd - 25, rd + 25)) { const r = SF.EQ.repairItem(P, { uid: it.uid, skill: sv(k), rng: R }); log(r.ok ? `Repaired to ${r.maxc}/${r.maxc}.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ' The maximum holds.') : r.reason, r.ok ? '#7ee08a' : '#ffb070'); } else log('The repair fails and the kit is used up.', '#ffb070'); renderPanel(); } };
@@ -12994,7 +13006,7 @@ addEventListener('blur', resetInput);
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
-const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
+const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
 function renderPanel(top) {
   if (!PANEL || !P) return; const el = $('#panel'); let r = null; try { r = PANELS[PANEL] && PANELS[PANEL](); } catch (e) { console.error(e); }   // a panel that fails to build closes cleanly instead of leaving the HUD hidden
   if (!r) { closePanel(); return; }
@@ -15615,10 +15627,10 @@ function gmGive(id, set) {
   const d = SF.ITEMS[id]; if (!d) return 0;
   const mats = gmMats(d.prim), mat = GM.mat && mats.includes(GM.mat) ? GM.mat : undefined;
   if (d.stack) { give(id, GM.qty); return GM.qty; }
-  const n = set ? 1 : GM.qty; let made = 0;
+  const n = set ? 1 : GM.qty; let made = 0; GM.lastItem = null;
   for (let i = 0; i < Math.min(n, 100); i++) {
     const it = SF.EQ.isGear(id) || SF.WEARABLE(id) ? SF.EQ.make(id, { material: mat, quality: GM.quality, origin: 'gm' }) : SF.newItem(id, 1);
-    const r = SF.addItem(P.pack, it, cap()); if (!r.ok) dropPile(it); made++;
+    GM.lastItem = it; const r = SF.addItem(P.pack, it, cap()); if (!r.ok) dropPile(it); made++;
   }
   return made;
 }
@@ -15632,7 +15644,7 @@ function gmSpawn(kind, id) {
       addEnt({ kind: 'npc', role: id, dev: true, gmSpawned: true, name: gmCap(id) + ' (GM)', x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } }); n++; }
     return gmSay(`Spawned ${n} ${gmCap(id).toLowerCase()}. They stand where they appear and do not save.`);
   }
-  const k = gmGive(id); gmSay(`Added ${k} × ${SF.itemName({ id, qty: k })}.`);
+  const k = gmGive(id); gmSay(`Added ${k} × ${SF.itemName(GM.lastItem || { id, qty: k })}.`);
   if (typeof eqChanged === 'function') eqChanged(); save();
 }
 function gmSet(sub) {

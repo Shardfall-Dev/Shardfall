@@ -213,10 +213,10 @@ SF.matName = m => EQ.HIDES[m] ? (m === 'regular' ? '' : EQ.HIDES[m].n) : EQ.FIXE
 const baseItemName = SF.itemName;
 SF.itemName = it => {
   const d = SF.ITEMS[it.id]; if (!d || !d.fam) return baseItemName(it);
-  if (d.fixedMat || !d.prim) return d.n;
-  const m = SF.matOf(it), pre = SF.matName(m); const s = (pre ? pre + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1);
+  if (d.fixedMat || !d.prim) { const q = SF.qualityPrefix(it); return q ? SF.capName(q + d.n[0].toLowerCase() + d.n.slice(1)) : d.n; }
+  return SF.capName(SF.namePrefix(it, SF.matOf(it)) + d.base);
 };
-EQ.fullName = it => { const q = it.quality === 'exceptional' ? 'Exceptional ' : it.quality === 'low' ? 'Poor ' : ''; return q + SF.itemName(it); };
+EQ.fullName = it => SF.itemName(it);   // quality is part of every item name now
 
 /* ---------------- instances: one definition, many individual items ---------------- */
 EQ.isGear = id => !!(SF.ITEMS[id] && SF.ITEMS[id].fam);
@@ -234,7 +234,15 @@ EQ.fields = (id, o) => {
 EQ.make = (id, o) => {
   const d = SF.ITEMS[id]; if (!d) throw new Error('unknown item ' + id);
   if (d.fam) return SF.newItem(id, 1, EQ.fields(id, o));
-  if (SF.WEARABLE(id) && !d.stack) return SF.newItem(id, 1, { cond: 100, maxc: 100, omax: 100, origin: (o && o.origin) || 'unknown' });
+  if (SF.WEARABLE(id) && !d.stack) {   // weapons and shields outside the gear families: material and quality as a crafted piece would get them
+    o = o || {}; const f = { origin: o.origin || 'unknown' };
+    const m = o.material && SF.MAT[o.material] && SF.MAT[o.material].kind === d.prim ? o.material : null;
+    const M = m ? SF.MAT[m] : null, Q = EQ.QUALITY[o.quality] || EQ.QUALITY.normal;
+    if (m) f.material = m; if (M && M.mass && M.mass !== 1) f.kgMul = M.mass;
+    if (o.quality && o.quality !== 'normal' && SF.QUALITY_CATS[d.cat]) f.quality = o.quality;
+    const om = Math.round(100 * (M ? M.dur : 1) * (f.quality ? Q.dur : 1)); f.omax = om; f.maxc = om; f.cond = om;
+    return SF.newItem(id, 1, f);
+  }
   return SF.newItem(id, (o && o.qty) || 1);
 };
 

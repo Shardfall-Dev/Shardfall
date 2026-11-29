@@ -40,7 +40,7 @@ const ic = EQ.make('plate_chest', { material: 'iron' }), mc = EQ.make('plate_che
 near(SF.itemWt(mc), .45 * SF.itemWt(ic), 'mithril plate chest weighs 45 % of iron (6.3 vs 14)');
 near(SF.itemWt(mc), 6.3, 'mithril plate chest 6.3 weight');
 eq([ic.id, mc.id, vc.id], ['plate_chest', 'plate_chest', 'plate_chest'], 'one definition for every metal');
-eq([SF.itemName(ic), SF.itemName(mc), SF.itemName(vc)], ['Iron plate chest', 'Mithril plate chest', 'Valorite plate chest'], 'material names');
+eq([SF.itemName(ic), SF.itemName(mc), SF.itemName(vc)], ['Plate chest', 'Mithril plate chest', 'Valorite plate chest'], 'material names');
 eq(EQ.protection(vc) > EQ.protection(mc) && EQ.protection(mc) > EQ.protection(ic), true, 'valorite > mithril > iron protection');
 eq(SF.ITEMS.plate_chest.med, SF.ITEMS.plate_chest.med, 'mithril keeps the platemail meditation penalty (it is on the definition, not the metal)');
 eq(SF.METALS.map(a => a[0]).filter(k => SF.METAL[k].mass <= .45), ['mithril'], 'mithril is the lightest metal');
@@ -48,7 +48,16 @@ eq(SF.METALS.map(a => a[0]).filter(k => SF.METAL[k].mass <= .45), ['mithril'], '
 const xc = EQ.make('plate_chest', { material: 'mithril', quality: 'exceptional', creatorName: 'Aldric' });
 near(EQ.protection(xc), 12 * 1.22 * 1.08, 'exceptional mithril chest protection 12 × 1.22 × 1.08');
 eq([mc.omax, xc.omax], [Math.round(50 * 1.3), Math.round(50 * 1.3 * 1.1)], 'durability 65 normal, 72 exceptional');
-eq(EQ.fullName(xc), 'Exceptional Mithril plate chest', 'exceptional display name'); eq(xc.creatorName, 'Aldric', 'crafter kept');
+eq(EQ.fullName(xc), 'Exceptional mithril plate chest', 'exceptional display name'); eq(xc.creatorName, 'Aldric', 'crafter kept');
+
+// GM / made weapons outside the gear families keep material and quality; UO-style names (plain iron has no prefix)
+const wa = EQ.make('waraxe', { material: 'valorite', quality: 'exceptional', origin: 'gm' });
+eq([wa.material, wa.quality, wa.omax], ['valorite', 'exceptional', Math.round(100 * SF.METAL.valorite.dur * 1.10)], 'GM war axe keeps valorite + exceptional + durability');
+eq(SF.itemName(wa), 'Exceptional valorite war axe', 'exceptional valorite war axe name');
+eq(SF.itemName(EQ.make('waraxe', {})), 'War axe', 'plain iron war axe has no Iron prefix');
+eq(SF.itemName(EQ.make('waraxe', { material: 'shadow_iron' })), 'Shadow iron war axe', 'shadow iron keeps its name');
+eq(EQ.make('waraxe', { material: 'oak' }).material, undefined, 'a wood cannot make a metal weapon');
+eq(SF.itemName(EQ.make('plate_chest', {})), 'Plate chest', 'plain iron plate chest has no Iron prefix');
 eq(EQ.value(xc) > EQ.value(mc) && EQ.value(mc) > EQ.value(ic), true, 'value: exceptional mithril > mithril > iron');
 
 // two-handed weapons and shields
