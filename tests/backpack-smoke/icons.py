@@ -60,10 +60,10 @@ with sync_playwright() as p:
         pg.evaluate(FILL, chunk); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(120)
         u2i = pg.evaluate(UID2ID)
         for t in pg.evaluate(TILES):
-            want = u2i[str(t['u'])]; r = RECT[want]; k = 40 / r[2]
+            want = u2i[str(t['u'])]; r = RECT[want]; k = 34 / r[2]   # v0.64: compact 34 px tiles
             exp = f"{-r[0] * k:g}px {-r[1] * k:g}px".replace('-0px', '0px')
             pos = (t['pos'] or '').replace('-0px', '0px')
-            if t['icon'] != want or t['tip'] != want or pos != exp or t['size'] != '40px': wrong.append((want, t))
+            if t['icon'] != want or t['tip'] != want or pos != exp or t['size'] != '34px': wrong.append((want, t))
             else: seen.add(want)
     check(not wrong, 'each slot and its tooltip show the icon matching the item id', wrong[:5])
     check(len(seen) == N, f'all {N} ids resolved to a rendered icon', N - len(seen))

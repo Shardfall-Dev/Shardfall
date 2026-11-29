@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.62</title>
+<title>Shardfall v0.64</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -292,9 +292,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .wornmark{position:absolute;left:3px;top:2px;font:700 9px var(--px);font-style:normal;color:#ff9a6a}
 .encbar{position:relative;height:6px;border-radius:3px;background:#1a2236;margin:4px 0 0}.encbar i{display:block;height:100%;border-radius:3px;background:#5fd068}.encbar.s1 i{background:#f0c040}.encbar.s2 i{background:#f08040}.encbar.s3 i{background:#e04838}.encbar b{position:absolute;top:-2px;width:1px;height:10px;background:#c8b48a}
 .subtabs{margin-top:-2px}.subtabs .btn{min-height:30px;font-size:11.5px}
-@media(min-width:900px){body.eqopen #panel{left:calc(50% + 150px)}}
-@media(max-width:899px){body.eqopen #panel{left:auto;right:6px;transform:translateY(-50%);width:min(540px,calc(100vw - 340px))}}
-@media(max-height:460px){.eqs{width:35px;height:35px}.eqcol{gap:3px}.eqfig{min-height:110px}.doll{transform:scale(1.25)}#eqwin{width:min(290px,calc(100vw - 16px))}}
 
 /* M4 HUD states */
 #b-run{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:58px;height:58px;border-radius:50%;z-index:6}
@@ -389,6 +386,178 @@ ol.steps{margin:4px 0 6px;padding-left:22px}ol.steps li{margin:3px 0}ol.steps li
 @media(pointer:coarse),(max-height:500px){#tgt{width:208px}#tgt .tf-acts button{min-height:34px}}
 body.portrait #tgt{left:auto;right:8px;transform:none;top:calc(env(safe-area-inset-top) + 104px);width:200px}
 body.portrait #tgt.pop-in{animation:popin .12s ease-out}
+
+/* ===== v0.64 shared window style: dark leather and wood, restrained aged brass, warm ivory text =====
+   One family for Character, Backpack, Skills, Spellbook, Journal, Options and the item popups. Titles use Cinzel (serif),
+   controls and numbers Alegreya Sans. The bag backdrop of the Classic view is drawn in CSS (no painted bag art exists yet). */
+:root{--uis:1;--wsel:#e6c77e;--wserif:Cinzel,Georgia,"Times New Roman",serif;--wsans:"Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+#panel,#eqwin,#menuScr,#ipop,#itip,#ctxm{--px:var(--wsans);--ink:#efe2c4;--dim:#b9a783;--edge:#8e7040;--acc:#d6b46c;color:#efe2c4;
+  background:linear-gradient(rgba(255,238,200,.035),rgba(0,0,0,.14)),repeating-linear-gradient(96deg,rgba(255,255,255,.012) 0 2px,rgba(0,0,0,.03) 2px 5px),linear-gradient(162deg,#382819,#251a11 55%,#1b130c);
+  border:1px solid #8e7040;border-radius:7px;box-shadow:inset 0 0 0 1px #110b06,inset 0 0 0 2px rgba(205,166,96,.2),0 10px 26px rgba(0,0,0,.6)}
+#panel,#eqwin,#menuScr{transform:scale(var(--uis));transform-origin:0 0}
+#panel{left:8px;top:8px;width:min(480px,calc((100vw - 16px) / var(--uis)));max-height:calc((100vh - 16px) / var(--uis))}
+#panel:focus,#eqwin:focus,#menuScr:focus{outline:none}
+#panel[data-kind=bag]{width:min(352px,calc((100vw - 12px) / var(--uis)))}
+#panel[data-kind=skills],#panel[data-kind=log]{width:min(440px,calc((100vw - 16px) / var(--uis)))}
+#panel[data-kind=spells]{width:min(470px,calc((100vw - 16px) / var(--uis)))}
+#panel[data-kind=journal],#panel[data-kind=abilities]{width:min(420px,calc((100vw - 16px) / var(--uis)))}
+#panel[data-kind=menu]{width:min(410px,calc((100vw - 16px) / var(--uis)))}
+#panel[data-kind=help]{width:min(540px,calc((100vw - 16px) / var(--uis)))}
+@media (max-height:520px),(max-width:600px){#panel[data-kind=bag]{width:min(318px,calc((100vw - 12px) / var(--uis)))}}
+/* title bars: the same height, serif title, a 40 px close (44 px on touch), moved by dragging */
+#panel .ph,#eqwin .eqh,#menuScr .mh{display:flex;align-items:center;gap:4px;min-height:40px;padding:0 0 0 12px;background:linear-gradient(#3e2d1f,#2a1d13);border-bottom:1px solid #6f5631;border-radius:6px 6px 0 0;box-shadow:inset 0 1px 0 rgba(255,225,160,.12);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;flex:none}
+#menuScr .mh{cursor:default}
+#panel .ph b,#eqwin .eqh b,#menuScr .mh b{font:600 15px/1.15 var(--wserif);color:#ecd6a0;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000;margin-right:auto}
+#eqwin .eqh b{margin-right:0;flex:0 1 auto}#eqwin .eqh .note{flex:1 1 auto;min-width:0;text-align:left;font:12px var(--wsans);color:#b9a783;overflow:hidden;text-overflow:ellipsis}
+#panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{width:40px;height:40px;min-width:40px;min-height:40px;flex:none;font-size:23px;line-height:1;color:#dcc79c;border-radius:5px;background:none;border:0;cursor:pointer}
+#panel .x:hover,#eqwin .x:hover,#menuScr .x:hover,#ipop .ipx:hover{background:rgba(255,220,150,.1);color:#fff0cc}
+#eqwin .gtog{margin:0;font:600 11px var(--wsans);padding:3px 7px;border-color:#7d6334;background:rgba(0,0,0,.25);color:#c9b48a}
+#eqwin .gtog.on{background:#6a5220;color:#f4e2b0;border-color:#d8b060}
+/* controls */
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) .btn{background:linear-gradient(#4a3524,#2f2117);border:1px solid #8a6c3c;color:#efe2c4;font:600 13px var(--wsans);border-radius:5px;box-shadow:inset 0 1px 0 rgba(255,225,160,.13)}
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) .btn:hover{filter:brightness(1.12)}
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) .btn.ac{background:linear-gradient(#8c6b33,#5b4220);border-color:#dcb86c;color:#fff4d8}
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) .btn.on{background:linear-gradient(#7a2e1e,#4a170d);border-color:#c8664c}
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) :focus-visible{outline:2px solid var(--wsel);outline-offset:1px}
+#panel .sec{font:600 13px var(--wserif);color:#e0c27c;letter-spacing:.05em;margin:12px 0 4px;border-bottom:1px solid rgba(176,141,74,.3);padding-bottom:2px}
+#panel .row{border-bottom-color:rgba(176,141,74,.18)}
+#panel input,#panel select{background:#140d08;border:1px solid #6f5631;color:#efe2c4;border-radius:5px}
+#panel .tabs .btn{border-radius:5px 5px 0 0}
+/* the menu */
+#menuScr{position:fixed;z-index:45;width:304px;max-width:calc((100vw - 8px) / var(--uis));padding:0 0 7px}
+#menuScr[hidden]{display:none}
+#menuScr .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px 8px 6px;max-width:none;margin:0}
+#menuScr .mgrid button{position:relative;display:flex;align-items:center;gap:8px;height:auto;min-height:50px;padding:5px 8px;border-radius:5px;border:1px solid rgba(176,141,74,.38);background:linear-gradient(#3b2b1e,#281c13);color:#efe2c4;font:600 14.5px var(--wsans);text-align:left;cursor:pointer}
+#menuScr .mgrid button:hover,#menuScr .mgrid button:focus-visible{border-color:var(--wsel);background:linear-gradient(#4b3725,#30231a);outline:none}
+#menuScr .mgrid .bagico{flex:none;filter:drop-shadow(0 1px 1px #000)}
+#menuScr kbd{margin-left:auto;font:600 11px var(--wsans);color:#b9a783;border:1px solid #6f5631;border-radius:3px;padding:0 5px;background:rgba(0,0,0,.25)}
+#menuScr .mfoot{display:flex;gap:4px;margin:0 8px;padding-top:6px;border-top:1px solid rgba(176,141,74,.3)}
+#menuScr .mfoot button{flex:1;min-height:40px;display:flex;align-items:center;justify-content:center;gap:6px;background:none;border:1px solid transparent;border-radius:4px;color:#cdb98f;font:600 13px var(--wsans);cursor:pointer}
+#menuScr .mfoot button:hover,#menuScr .mfoot button:focus-visible{border-color:rgba(230,199,126,.6);color:#f4e4bd;outline:none}
+/* the Character window */
+#eqwin{width:292px;max-width:calc((100vw - 8px) / var(--uis))}
+#eqwin .eqb{padding:8px 8px 6px}
+#eqwin .eqdoll{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"l fig r" "side side side";gap:6px}
+#eqwin .eqcol{gap:4px}#eqwin .eqcol-l{grid-area:l}#eqwin .eqcol-r{grid-area:r}
+#eqwin .eqfig{grid-area:fig;min-height:0;border:1px solid #5e4a2c;border-radius:48% 48% 8px 8px / 20% 20% 8px 8px;background:radial-gradient(ellipse at 50% 38%,rgba(255,214,150,.13),transparent 64%),linear-gradient(#22170f,#140d08);box-shadow:inset 0 0 18px rgba(0,0,0,.7)}
+#eqwin .doll{transform:scale(1.9)}
+#eqwin .eqside{grid-area:side;display:flex;flex-direction:column;gap:7px}
+#eqwin .eqrow{display:flex;justify-content:center;align-items:center;gap:7px;margin:0}
+#eqwin .eqs{width:40px;height:40px;border-radius:5px;background:radial-gradient(circle at 50% 40%,#3a2a1c,#170f09 78%);border:1px solid #6f5631;box-shadow:inset 0 1px 3px rgba(0,0,0,.7)}
+#eqwin .eqrow .eqs-weapon,#eqwin .eqrow .eqs-shield{width:50px;height:50px;border-color:#8a6c3c}
+#eqwin .eqs:hover{border-color:#b69252}
+#eqwin .eqs.on{outline:2px solid var(--wsel);outline-offset:0;box-shadow:0 0 0 3px rgba(230,199,126,.25),inset 0 1px 3px rgba(0,0,0,.7)}
+#eqwin .cstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#eqwin .cstat{display:flex;flex-direction:column;align-items:center;min-width:0;padding:3px 3px 5px;border:1px solid #5e4a2c;border-radius:5px;background:linear-gradient(#2c1f14,#1b120b)}
+#eqwin .cstat small{font:600 10px var(--wsans);letter-spacing:.09em;text-transform:uppercase;color:#b9a783}
+#eqwin .cstat b{font:700 18px/1.15 var(--wserif);color:#f3dfa8;white-space:nowrap}#eqwin .cstat b i{font:600 11px var(--wsans);font-style:normal;color:#9fc8ff;margin-left:2px}
+#eqwin .cstat span{font:11px/1.2 var(--wsans);color:#b9a783;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#eqwin .cstat.warn b{color:#f0b060}#eqwin .cstat.bad b{color:#ff7a6a}
+#eqwin .eqdetb{display:block;width:100%;margin-top:8px;min-height:34px;text-align:left;background:none;border:0;border-top:1px solid rgba(176,141,74,.3);color:#e3cf9f;font:600 13px var(--wserif);letter-spacing:.04em;padding:6px 2px;cursor:pointer}
+#eqwin .eqdet .eqstat{font:13px/1.4 var(--wsans);margin-top:2px}#eqwin .eqlocks{font-size:12px;margin:6px 0 0}
+#eqwin .eqhint{font-size:11.5px;margin:6px 0 0;color:#a8977a}
+@media (max-height:500px){
+  #eqwin{width:344px}
+  #eqwin .eqb{padding:6px}
+  #eqwin .eqdoll{grid-template-columns:auto minmax(0,1fr) auto 112px;grid-template-areas:"l fig r side";gap:5px}
+  #eqwin .eqs{width:34px;height:34px}#eqwin .eqcol{gap:3px}
+  #eqwin .eqrow{display:grid;grid-template-columns:1fr 1fr;gap:4px;justify-items:center}
+  #eqwin .eqrow .eqs-weapon,#eqwin .eqrow .eqs-shield{width:44px;height:44px}
+  #eqwin .eqs-shield{order:1}#eqwin .eqs-ring{order:2}#eqwin .eqs-bracelet{order:3}
+  #eqwin .eqside{gap:5px}
+  #eqwin .cstats{grid-template-columns:1fr;gap:3px}
+  #eqwin .cstat{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline;padding:2px 6px;column-gap:4px}
+  #eqwin .cstat span{flex-basis:100%;text-align:right;font-size:10px}#eqwin .cstat b{font-size:15px}
+  #eqwin .doll{transform:scale(1.3)}
+  #eqwin .eqhint{display:none}
+  #eqwin .eqdetb{margin-top:5px;min-height:30px;padding:4px 2px}
+}
+/* the backpack */
+#panel[data-kind=bag] .pb{padding:4px 8px 8px}
+#panel .phx{display:flex;gap:2px;margin-left:6px}
+#panel .vt{width:34px;height:34px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:5px;background:none;color:#b9a783;cursor:pointer;padding:0}
+#panel .vt:hover{color:#f4e4bd}#panel .vt.on{color:#ffe7b0;border-color:#8a6c3c;background:rgba(255,220,150,.1)}
+#panel .baginfo{font:12.5px var(--wsans);margin:3px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel .encbar{background:#140d08;height:5px}
+#panel .bagtools{gap:5px;margin:6px 0 0}#panel .bagtools input{font:14px var(--wsans);padding:4px 8px;min-height:32px}
+#panel .bagtools .btn{min-height:32px;padding:2px 10px;flex:none}
+#panel .bagchips{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:4px;margin:6px 0 5px;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:#6f5631 transparent;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+#panel .bagchips .btn{flex:none;min-height:28px;padding:1px 9px;font-size:12px;border-radius:14px}
+#panel .bagchips .btn.on,#panel .bagchips .btn.ac{background:linear-gradient(#8c6b33,#5b4220);border-color:#e0bd70;color:#fff2d0}
+#panel .bagchips .lab{flex:none;font:700 10.5px var(--wsans);color:#b9a783;text-transform:uppercase;letter-spacing:.07em;align-self:center}
+#panel .bagchips .lab.sep{margin-left:6px;padding-left:8px;border-left:1px solid rgba(176,141,74,.4)}
+#panel .bagrow{gap:4px;height:58px;margin-bottom:4px}
+#panel .bagrow .bagcell{height:58px;padding:3px 2px 2px;background:linear-gradient(150deg,#3b2c1f,#1d140d 78%);border-color:#6f5631}
+#panel .bagcell small{font:11px/1.15 var(--wsans);color:#e3d3b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel .bagcell strong{font:700 12px/15px var(--wsans);min-width:17px;padding:0 4px;top:2px;right:2px}
+#panel .bagcell[aria-pressed=true],#panel .bagcell:focus-visible{outline:2px solid var(--wsel);outline-offset:-2px}
+#panel .bagv .baggroup{height:20px;margin:6px 0 0;font:600 12px/18px var(--wserif);letter-spacing:.06em;color:#d9bd86;border-bottom-color:#5e4a2c}
+/* Classic: a leather bag (CSS stand-in art), items where they were put, the last touched on top */
+#panel .bagarea{position:relative;margin-top:2px;height:clamp(150px,calc(100vh / var(--uis) - 182px),268px);overflow:hidden;touch-action:none;border-radius:20px 20px 40px 40px / 16px 16px 46px 46px;
+  background:radial-gradient(ellipse 58% 15% at 50% 5%,rgba(10,5,2,.75),transparent 72%),repeating-radial-gradient(circle at 30% 40%,rgba(255,255,255,.018) 0 1px,transparent 1px 4px),radial-gradient(ellipse at 50% 46%,#6c4b2c,#523720 58%,#3a2616);
+  box-shadow:inset 0 0 0 2px #2a1a0e,inset 0 0 0 4px rgba(214,170,100,.22),inset 0 -12px 26px rgba(0,0,0,.45),inset 0 10px 18px rgba(0,0,0,.5);outline:1px dashed rgba(232,192,122,.34);outline-offset:-9px}
+#panel .bagitem{position:absolute;width:44px;height:44px;padding:2px;margin:0;background:none;border:0;border-radius:7px;cursor:grab;touch-action:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+#panel .bagitem .bagico,#panel .bagitem .bagglyph{display:block}
+#panel .bagitem strong{position:absolute;right:-3px;bottom:-3px;min-width:17px;padding:0 4px;border-radius:8px;background:rgba(12,8,4,.86);border:1px solid #8a6c3c;color:#fff;font:700 12px/15px var(--wsans);text-align:center;pointer-events:none}
+#panel .bagitem.on,#panel .bagitem:focus-visible{outline:2px solid var(--wsel);outline-offset:0;background:rgba(255,230,160,.14)}
+#panel .bagitem:hover{background:rgba(255,230,160,.08)}
+.dragsrc{opacity:.35}
+/* item popups */
+#ipop,#itip,#ctxm{border-radius:6px}
+#ipop .baghead span,#itip .baghead span{font-family:var(--wserif)}
+#ipop .ipslot{font:600 11px var(--wsans);text-transform:uppercase;letter-spacing:.09em;color:#b9a783;margin:2px 0 4px;padding-right:36px}
+#ipop .ipempty{margin:2px 0 6px}
+#ipop .ipcands{margin-top:6px;border-top:1px solid rgba(176,141,74,.35);padding-top:4px}
+#ipop .ipcl{font:600 12px var(--wserif);color:#e0c27c;letter-spacing:.04em;margin:2px 0 2px}
+#ipop .ipcand{display:flex;align-items:center;gap:7px;padding:5px 0;border-top:1px solid rgba(176,141,74,.18)}
+#ipop .ipcand:first-of-type{border-top:0}
+#ipop .ipcand .bagico,#ipop .ipcand .bagglyph{flex:none;border:1px solid #5e4a2c;border-radius:4px;background-color:#1d140d}
+#ipop .ipcn{flex:1;min-width:0}#ipop .ipcn b{display:block;font:600 13px/1.2 var(--wsans);color:#f0dfb2;overflow-wrap:anywhere}#ipop .ipcn .cmp{margin-top:1px;border:0;padding:0}
+#ipop .ipcand .btn{flex:none}
+#ipop.slotpop{width:288px}#ipop .ipworn{display:flex;align-items:center;gap:8px;margin:2px 0 4px}#ipop .ipworn .bagico,#ipop .ipworn .bagglyph{flex:none;border:1px solid #6f5631;border-radius:4px;background-color:#1d140d}
+/* options */
+#panel .optrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(176,141,74,.18)}#panel .optrow .nm{flex:1;min-width:0}#panel .optrow .note{font-size:12px}
+#panel .seg{display:inline-flex;flex:none}#panel .seg .btn{border-radius:0;margin-left:-1px}#panel .seg .btn:first-child{border-radius:5px 0 0 5px;margin-left:0}#panel .seg .btn:last-child{border-radius:0 5px 5px 0}
+@media (pointer:coarse){#menuScr kbd{display:none}#panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{width:44px;height:44px;min-width:44px;min-height:44px}#panel .vt{width:40px;height:40px}#panel .bagchips .btn{min-height:32px}}
+@media (max-height:500px){#panel .ph,#eqwin .eqh,#menuScr .mh{min-height:36px}#menuScr .mgrid button{min-height:44px}#menuScr .mgrid{padding:6px;gap:4px}}
+/* phone menu (v0.64): a small pop-out under the button, three tiles across, icon over label; the world stays visible */
+@media (max-height:500px){
+#menuScr{width:236px}
+#menuScr .mh{min-height:28px;padding-left:10px}#menuScr .mh b{font-size:12px}#menuScr .mh .x{width:44px;height:30px;min-width:44px;min-height:30px;font-size:19px}
+#menuScr .mgrid{grid-template-columns:repeat(3,1fr);gap:4px;padding:5px}
+#menuScr .mgrid button{flex-direction:column;justify-content:center;gap:1px;min-height:54px;padding:3px 2px;font-size:12px;text-align:center}
+#menuScr .mgrid .bagico{width:30px!important;height:30px!important}
+#menuScr .mfoot{margin:0 5px;padding-top:3px}#menuScr .mfoot button{min-height:34px;font-size:12px}
+}
+
+/* v0.64 gump pass: windows read as carved wood gumps (Ultima Online style): a beveled double frame with brass corner studs, sunken stone item wells, a parchment portrait panel and a banner title bar. CSS only, no new art. */
+#panel,#eqwin,#menuScr{border:2px solid #1c120a;border-radius:3px;box-shadow:inset 0 0 0 1px #b08d48,inset 0 0 0 4px #3b2918,inset 0 0 0 5px #70552b,inset 0 0 16px rgba(0,0,0,.65),0 10px 26px rgba(0,0,0,.65)}
+#panel::before,#eqwin::before,#menuScr::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;border-radius:3px;
+  background:radial-gradient(circle at 7px 7px,#f1d58c 0 1.6px,#a67f35 2.4px,transparent 3.2px) no-repeat 0 0/14px 14px,
+  radial-gradient(circle at 7px 7px,#f1d58c 0 1.6px,#a67f35 2.4px,transparent 3.2px) no-repeat 100% 0/14px 14px,
+  radial-gradient(circle at 7px 7px,#f1d58c 0 1.6px,#a67f35 2.4px,transparent 3.2px) no-repeat 0 100%/14px 14px,
+  radial-gradient(circle at 7px 7px,#f1d58c 0 1.6px,#a67f35 2.4px,transparent 3.2px) no-repeat 100% 100%/14px 14px}
+#panel .ph,#eqwin .eqh,#menuScr .mh{margin:5px 5px 0;border-radius:2px;border:1px solid #130c06;background:linear-gradient(#5a4128,#3c2a18 52%,#2c1e11);box-shadow:inset 0 1px 0 rgba(255,225,160,.28),inset 0 -1px 0 rgba(0,0,0,.5)}
+#panel .ph b,#eqwin .eqh b,#menuScr .mh b{color:#f3dfa6}
+#panel .x,#eqwin .x,#menuScr .x,#ipop .ipx{border-radius:2px}
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) .btn{border-radius:2px;border:1px solid #130c06;background:linear-gradient(#5b4328,#35251a);box-shadow:inset 0 1px 0 rgba(255,225,160,.3),inset 0 -1px 0 rgba(0,0,0,.5),0 0 0 1px #70552b}
+:is(#panel,#eqwin,#menuScr,#ipop,#ctxm) .btn.ac{border-color:#130c06;background:linear-gradient(#a07d3c,#68491f);box-shadow:inset 0 1px 0 rgba(255,240,190,.45),inset 0 -1px 0 rgba(0,0,0,.5),0 0 0 1px #d6b46c}
+#eqwin .eqs,#panel .bagcell,#panel .bagitem{border-radius:2px;border:1px solid #120b05;background:radial-gradient(circle at 50% 38%,#3d3024,#1c140d 80%);box-shadow:inset 1px 1px 3px rgba(0,0,0,.85),inset -1px -1px 0 rgba(255,225,160,.14),0 0 0 1px #6a5029}
+#eqwin .eqs.sel,#eqwin .eqs[aria-pressed=true],#panel .bagcell.sel{box-shadow:inset 1px 1px 3px rgba(0,0,0,.85),0 0 0 2px var(--wsel)}
+#eqwin .eqfig{border:1px solid #120b05;border-radius:2px;background:radial-gradient(ellipse at 50% 40%,rgba(255,240,200,.16),transparent 62%),url(data:image/webp;base64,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) center/cover,linear-gradient(#87734c,#5f4c30 62%,#43341f);box-shadow:inset 0 0 26px rgba(30,16,4,.8),inset 0 0 0 1px rgba(255,225,160,.16)}
+#eqwin .cstat{border-radius:2px;border:1px solid #130c06;background:linear-gradient(#34261a,#1f160e);box-shadow:inset 0 1px 0 rgba(255,225,160,.14),0 0 0 1px #5c4524}
+#panel .sec,#eqwin .sec{border-bottom:1px solid #5c4524;box-shadow:0 1px 0 rgba(0,0,0,.6)}
+
+/* v0.64 painted textures (Ludo, 3 candidates picked, see assets/art/ui/): wood windows, leather bag, stone item wells; the dark gradients on top keep the text readable */
+#panel,#eqwin,#menuScr{background:linear-gradient(rgba(30,18,8,.55),rgba(12,7,3,.7)),url(data:image/webp;base64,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) 0 0/192px 192px,#251a11}
+#panel .bagarea{background:radial-gradient(ellipse 58% 15% at 50% 5%,rgba(10,5,2,.7),transparent 72%),radial-gradient(ellipse at 50% 46%,rgba(60,35,15,.0),rgba(25,14,6,.55) 90%),url(data:image/webp;base64,UklGRtICAABXRUJQVlA4IMYCAACQFQCdASrAAMAAPpFIm0ylpCYoIElxABIJaW4qCOEQtvQQPaQjgNXjPxG6gAvf31H+9uq190AT0vWeC/EnjkoTGrXh4v7yBQgSRMlvD/bboYCFOe6hdU9ufoX5wgf/E95ms7OwYW1J6KNOqRF1Uzu7xDtids86qpGecrmt42fgHq3ynEoRZQIATGN6MkLmIMIAKOxkjSN9DZ7Y5wmHyzLxhL9wImCWmjrqYG7+z5MV4zE/OY7AAP7r4jpl4f182XZ4P+okuY/7VDnAvidvXbSoq56DHka3AmcZ4COrL2li6FyLEMKy5OIPrVjEbP5CPK4mDVwHHFwltYjNJDEkHw8I7twPciUTq/wDzPbcBj/O9j5AE2r4PjnC2WITgRB8T7zL/pUm/Q26mDE8XSISRaGanvMeRUDCjf74HYCsACu2c58wTnPhBy0ucz3VyMOpynI4ZkThuxcZic76blq0e2AuJyHRq1DtgtAXyF5KBSVQg82WGqddTd1j8YBXTblyidkfHH9rTnKAdPE+3xtD8pYswrifj4uBOz4XJmsdtXArieL/rvNmSzk7mUtDIjKbNSYncKJ6uB08RO0avDrPFQ/vnjjIicCZNBmL4uxDSACSLqrLEaUIoj3y8T9nyEkmIDWeEYVykBDKtV+ZCcR6xWGdYnezdkUFuQZ8MLvPdQ4UCEEKNjrP5KcQHcmm7jAAgEVcutw7BRq8tkKAV86E6dOFeZHGfWjjEscBYOA2BTZIA2Vrq9+fR/dxPcMYX7MNr0Byz15HP5rf9zsMLzPPDKZTGjqP8VPvcoTOSnjVaUcOoLy4kscXgj0+mBPHfkYXvNP4ZFabY5V0APz2G0o/rQCbT15XrJTwskHwVMUD5PVFJ/90zGdxSs04V13bYColWWAYhbhg6vP002fMWx50MC2RtCruazG1OF6nZDpHRKgRL/uDAWAAAA==) 0 0/192px 192px,#523720}
+#eqwin .eqs,#panel .bagcell{background:linear-gradient(rgba(20,12,6,.5),rgba(10,6,3,.62)),url(data:image/webp;base64,UklGRrIEAABXRUJQVlA4IKYEAAAQJwCdASrAAMAAPpFCnEsro6YlJBR7eXASCWls0zBngNcOWBCedX5p/VAte8cArI1oxC5liU0catLkqUnDMpzGp2J8lE4YJ17qCjZE+cgAN4JYLOprmIyT8rC4TeITo18iD7f+XsPSmt71or1iXSPVGy/V5VtsdPy6y8fenxv0OGbQWT2mZSgBujmzlHnDOPzlab3wC6DYBLqYoQ2nfl51GifRX6PAikxxZlWN+FgJfT/8dIb7l6UFU4RwYAMSn2vZ2YTeEIpzpul2vS3FM21oN7VfzrYTe5ikgz2mIHB+6RJaUoQUfjhgORw4SS8QiIxifkaXwX2zBDkRn3fSQorm8+xlqdSdOjRecCQ7fmUrl4dy0V35wNg1KzKHnvbO8CI2ht+NymeqTHN3Xs9Fm2kjlOmG7mQ81hxRQhf+j3okKhAA/vBctlIV6vtgYXIN+IX+tPACfnPSeO7DB1GUTYvYB6F+Rp9cdCC+oBkvjlQLiIzJncNGU1g7FL9DRu4GclfWbk+nz6v1CForHXU/6yKecwSvH46CUOzddu7GsPdpML8dTI28b0Jiw7LgRu7YeDeN97ySnuWOzlTm2h/VqsfNMlocXWUOi6YdKwL0if2IHeBTn8/aFiw9YdaEl6qhUzwV25cEpoL7UQjA8G58+ZVmz1s4eC+cOafiPK2VzjH4Mup2kmF/tZF7VMyk/OY0RmSH0l0t9+AGe/CISPYORsa9m3i2svtVdcpsY7ZHyMQxAluvvr6Lkl1BQvxoJk+Qknz2RD/EnIlKVjT8glNJs3tmpdrMJO4CYPH8LDFZAsHAJO5Sz5WBhkxvYxwKR+d+4w6jArQUuEaxBdZHzjasgO24ukI500euZ3UfgJiX+ReYNhYpDNgy4pJhcYp3o2D9RI8jArdCruYdxeMtNj/MN8jgkVIi+NRhvJB6k4I/nCYOtn4zQiZPsN8Z/qhEnBA7AItcHUtlcap75wyCKT45AMKfcu0JnkqwNhyeqvcnlBhgAVvNpg30dAKtUx1XGWjKnz1WQ/Mg+SwvYTr8NAiTixUb2E4M/fjs7gx11Ji2SSqggQ6VwYJn/PeRTe5oPqJL0EU/eudvbF4nJpzNpMTvARkU2MBjFcaTVUUVeOINXS/Jn+x1VgIp6CXmi2WCESKtaaGNs69D04H9HqTpe2BvkUG/Jx44SGoIjrhelab5sP33KDQVwFWiHmcjI4kZetkHkHbH6/oq6Tuwcjg/oKRHD5tzGmITA0zPVU+Hj8nAlmKnhJPx01dg13OzkBExspSZrMkiF6o+F9WXzkEVEnaeSGKmA+NiAotH1NtobOD84mOB6v2RgnjwOrCxJGHAPEGA6Gic1CBP1Uxvog1SCBo1xiQyD8dHvA5abQ8N0YrGlEoC2HyD3fd/s/twgrUXGgloNkTij9di3ENq120TdCG9IkuDLJOHs+G72c4xMHf6NxQAyM3O1Brybb66LaGeV9cWe7oYY1W1bRDZvgCz7mNTZeNb+j1ByBFXRaP3RdorBr79peRzDrvK9j2P7idJ2Plrcv2EcDEz708D6+3FNSkRA7IJ2hTl1bPhPYArsxUaqxwaulUBlV4AAA==) 0 0/96px 96px,#1c140d}
+
+/* v0.64 painted window frame (Ludo, see assets/art/ui/frame-v1): a 9-slice border-image replaces the CSS studs */
+#panel,#eqwin,#menuScr{padding:6px}
+#panel::before,#eqwin::before,#menuScr::before{box-sizing:border-box;border:12px solid transparent;border-image:url(data:image/webp;base64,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) 59 stretch;background:none;border-radius:0}
+#panel .ph,#eqwin .eqh,#menuScr .mh{margin-top:2px}
+@media (max-height:500px){#panel,#eqwin,#menuScr{padding:4px}#panel::before,#eqwin::before,#menuScr::before{border-width:9px}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="me" class="panel" data-a="self" title="Tap to target yourself">
@@ -397,7 +566,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <div id="chips"></div>
 </div>
 <div id="tgt" class="panel" hidden></div>
-<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
+<div id="topr"><button class="round" id="b-menu" data-a="hudmenu" aria-label="Menu" aria-haspopup="dialog" aria-controls="menuScr" aria-expanded="false">☰</button><div class="panel mm" data-a="map" title="Open map"><canvas id="mini" width="180" height="180"></canvas><div id="clock"></div></div></div>
 <button id="obj" data-a="journal" hidden><i>!</i><span></span></button>
 <div id="log"></div>
 <div id="act">
@@ -413,12 +582,22 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
 <button class="round" id="b-run" data-a="sprint">Sprint</button>
 <button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
 <form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>
-<div id="menuScr" class="scr" hidden><div class="scrbar"><b>Menu <small style="opacity:.6;font-size:11px">v0.17 · sound v1.0.0</small></b><button class="btn" data-a="scrclose">✕ Close</button></div>
- <div class="mgrid"><button data-a="mgo" data-p="bag">Pack</button><button data-a="mgo" data-p="gear">Gear</button><button data-a="mgo" data-p="eqwin">Equip</button><button data-a="mgo" data-p="skills">Skills</button><button data-a="mgo" data-p="spells">Spells</button><button data-a="mgo" data-p="journal">Journal</button><button data-a="map">Map</button><button data-a="mgo" data-p="logp">Log</button><button data-a="mgo" data-p="menu">Options</button></div></div>
+<div id="menuScr" role="dialog" aria-label="Game menu" hidden>
+ <div class="mh"><b>Shardfall</b><button class="x" data-a="scrclose" aria-label="Close menu">×</button></div>
+ <div class="mgrid">
+  <button data-a="mgo" data-p="eqwin" data-icon="plate"><span>Character</span><kbd>C</kbd></button>
+  <button data-a="mgo" data-p="bag" data-icon="repairkit"><span>Backpack</span></button>
+  <button data-a="mgo" data-p="skills" data-icon="hammer"><span>Skills</span></button>
+  <button data-a="mgo" data-p="spells" data-icon="spellbook"><span>Spellbook</span></button>
+  <button data-a="mgo" data-p="journal" data-icon="journal"><span>Journal</span></button>
+  <button data-a="mgo" data-p="map" data-icon="rune"><span>Map</span></button>
+ </div>
+ <div class="mfoot"><button data-a="mgo" data-p="menu" data-icon="tongs">Options</button><button data-a="mgo" data-p="logp" data-icon="bellshard">Event log</button></div>
+</div>
 <div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
 <div id="ghost" class="panel" hidden><b>You are a ghost</b><p></p><button class="btn ac" data-a="ghostret"></button><button class="btn" data-a="report" hidden></button></div>
-<div id="panel" class="panel" hidden></div>
-<div id="eqwin" class="panel" hidden></div>
+<div id="panel" class="panel sfwin" role="dialog" tabindex="-1" hidden></div>
+<div id="eqwin" class="panel sfwin" role="dialog" aria-label="Character" tabindex="-1" hidden></div>
 <div id="itip" class="panel" hidden></div>
 <div id="ctxm" class="panel" hidden></div>
 <div id="ipop" class="panel" role="dialog" aria-label="Item information" hidden></div>
@@ -10955,8 +11134,8 @@ function meditate() {
   if (SF.EQ.effective(P).med >= SF.SK.MED.armorBlocks) return log('Regenerative forces cannot penetrate your armor.', '#ffb070');
   P.meditating = { t0: GT, gained: 0 }; log('You enter a meditative trance. Moving or acting stops it.', '#9fd0ff');
 }
-function useSlot(i) {
-  const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; }
+function useSlot(i) { const s = P.hotbar[i]; if (!s) { openPanel('bag'); return; } return useEntry(s); }
+function useEntry(s) {   // one hotbar-style entry {k, id}: also what a bound key runs (src/keys.js)
   if (s.k === 'spell') return castSlot(s.id);
   if (s.k === 'act' && ABIL[s.id]) return ABIL[s.id].fn();
   if (s.k === 'act') return ({ hide, track, meditate, brace: () => log('Braced Guard is retired: Shardfall has no pressed combat abilities (Weapon System V1.1). Parries and Riposte happen on their own.', '#ffb070') }[s.id] || (() => { }))();
@@ -12005,10 +12184,10 @@ function journalPanel() {
 let SCREEN = null;
 function openScreen(k) {
   closePanel(); SCREEN = k; resetInput();
-  document.body.classList.add('scr-open'); $('#menuScr').hidden = k !== 'menu'; $('#mapScr').hidden = k !== 'map';
+  if (typeof closeMenu === 'function') closeMenu(true); document.body.classList.add('scr-open'); $('#mapScr').hidden = k !== 'map';
   if (k === 'map') { sizeMap(); mapFit(); drawMap(); }
 }
-function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#menuScr').hidden = true; $('#mapScr').hidden = true; }
+function closeScreen() { SCREEN = null; document.body.classList.remove('scr-open'); $('#mapScr').hidden = true; }
 const MV = { s: 1, ox: 0, oy: 0 }; let mapBase = null, mapProt = null;
 function buildMapImgs() {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(miniImg, 0, 0); g.fillStyle = '#1e5a96';
@@ -12656,15 +12835,16 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 let PANEL = null, PTAB = null, ASSIGN = null;
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
-function openPanel(k, tab) { resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }
+function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
 const btn = (a, label, data, cls) => `<button class="btn sm ${cls || ''}" data-a="${a}"${Object.entries(data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('')}>${label}</button>`;
 const iname = it => (it.qty > 1 ? it.qty + ' × ' : '') + SF.itemName(it) + (it.q ? ` (grade ${it.q + 1})` : '') + (it.quality === 'exceptional' ? ' · exceptional' : '') + (it.maker ? ` · by ${it.maker}` : '') + (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? ` · ${SF.toolUses(it)} uses` : '') + (it.cond !== undefined && SF.WEARABLE(it.id) ? ` · ${Math.round(it.cond)}/${it.maxc || 100}${it.cond <= 0 ? ' broken' : it.cond < .2 * (it.maxc || 100) ? ' worn' : ''}` : '') + (it.venom ? ` · venom ×${it.venom.charges}` : '') + (SF.weaponOf(it) ? ` · ${SF.weaponSkillName(it)}` : '');
 function renderPanel(top) {
   if (!PANEL || !P) return; const el = $('#panel'); let r = null; try { r = PANELS[PANEL] && PANELS[PANEL](); } catch (e) { console.error(e); }   // a panel that fails to build closes cleanly instead of leaving the HUD hidden
   if (!r) { closePanel(); return; }
-  const html = `<div class="ph"><b>${esc(r[0])}</b><button class="x" data-a="close" aria-label="Close">×</button></div><div class="pb">${r[1]}</div>`; if (!top && el._h === html && !el.hidden) return;
-  const sb = el.querySelector('.pb'); const st = sb && !top ? sb.scrollTop : 0; el.innerHTML = html; el._h = html; el.hidden = false; el.querySelector('.pb').scrollTop = st;
+  const html = `<div class="ph sfh"><b>${esc(r[0])}</b>${r[2] || ''}<button class="x" data-a="close" aria-label="Close ${esc(r[0])}">×</button></div><div class="pb">${r[1]}</div>`; if (!top && el._h === html && !el.hidden) return;
+  const sb = el.querySelector('.pb'); const st = sb && !top ? sb.scrollTop : 0, kind = PANEL, fresh = el.hidden || el.dataset.kind !== kind; el.dataset.kind = kind; el.innerHTML = html; el._h = html; el.hidden = false; el.querySelector('.pb').scrollTop = st;
+  if (typeof placePanel === 'function') placePanel(fresh);
 }
 let bagSort = 'Category', bagUid = null;
 const bagSymbols = { weapon:'⚔', shield:'⛨', armor:'♜', coin:'◉', ore:'◆', metal:'▰', timber:'▥', reagent:'✧', potion:'⚗', tool:'⚒', food:'❧', medic:'✚', ammo:'➶', cloth:'▧' };
@@ -12771,11 +12951,9 @@ function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.S
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
     return `<span title="${esc(tip)}">${SF.STATS.NAME[k]}</span><span><button class="lk lk-${L[k]}" data-a="statlock" data-k="${k}" aria-label="${SF.STATS.NAME[k]} lock: ${L[k]} (tap to change)" title="${L[k]}">${sym[L[k]]}</button> ${b[k]}${eff !== b[k] ? ` <span class="note">(${eff} now)</span>` : ''}</span>`; }).join(''); }
 const PANELS = {
-  gear: () => { let h = `<div class="kv"><span>Title</span><span>${esc(SF.CREATION.title(P))}</span>${statRowsHtml()}<span>Attribute total</span><span>${SF.STATS.total(P)} / ${SF.STAT_CAP}</span><span>Health</span><span>${Math.floor(P.hp)} / ${SF.maxHp(P)}</span><span>Stamina</span><span>${Math.floor(P.stam)} / ${SF.maxStam(P)}</span><span>Mana</span><span>${Math.floor(P.mana)} / ${SF.maxMana(P)}</span><span>Armor rating</span><span>${armorVal()}</span><span>Carried</span><span>${fmtWt(carryWt())} / ${fmtWt(SF.carryCap(P))} · ${encumb().n}</span><span>Weapon</span><span>${wDef().fam} · ${wDef().dmg.join('–')} · reach ${wDef().reach} m · swing every ${swingDelayOf(P).toFixed(2)} s</span><span>Bound shrine</span><span>${SHRINES.find(s => s.id === P.bound).n}</span><span>Skills</span><span>${f1(SF.totalSkill(P))} / 700.0</span></div><div class="sec">Equipped ${btn('eqwin', 'Paper doll (C)', {}, 'ac')}</div>`;
-    for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (!it && !['weapon', 'shield', 'chest'].includes(s)) continue; h += `<div class="row"><span class="v" style="width:5.5em">${SF.EQ.SLOT[s].n}</span>${it ? rowIcon(it) : ''}<span class="nm">${it ? esc(iname(it)) : '<span class="note">empty</span>'}</span>${it && SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100) ? btn('repair', 'Repair', { u: it.uid }) : ''}${it && SF.ITEMS[it.id].trade ? btn('uneq', 'Remove', { s }) : ''}</div>`; }
-    return ['Character', h + '<p class="note">Attributes grow as you use your skills (up to 100 each, 225 together). ▲ raise · ■ hold · ▼ lower: only a Raise attribute grows, and at 225 a gain takes a point from an attribute set to Lower.</p>']; },
   skills: () => skillsPanel(),
   spells: () => spellbookPanel(),
+  keys: () => keysPanel(),
   abilities: () => ['Abilities', `<p class="note">Use now or put an action on a hotbar slot. Every skill with a use is here; the Skills page has the same Use buttons.</p>` + ABIL_LIST.filter(([id]) => ABIL[id] || ['hide', 'track', 'meditate'].includes(id)).map(([id, n]) => `<div class="row"><span class="nm">${n}${cdLeft(id) > 0 ? ` <span class="note">${Math.ceil(cdLeft(id))} s</span>` : ''}</span>${btn('abil', 'Use', { id })}${btn('assign', 'Slot', { k: 'act', id })}</div>`).join('')],
   snoop: () => { const e = SNOOP; if (!e || e.gone || dist(e, P) > SF.SK.STEAL.range + .5) { SNOOP = null; return null; } const pack = npcPack(e);
     return [`${cap1(e.name || (MON[e.type] || {}).n)}'s pack`, '<p class="note">You peek inside. Stealing an item takes a moment, and you may be noticed.</p>' + (pack.items.map(it => `<div class="row">${rowIcon(it)}<span class="nm">${esc(SF.itemName(it))}${it.qty > 1 ? ' ×' + it.qty : ''}</span><span class="v">${(SF.itemKg({ id: it.id, qty: 1 }) * SF.WU).toFixed(1)} wt</span>${SF.ITEMS[it.id].trade ? btn('stealit', 'Steal', { u: it.uid }) : ''}</div>`).join('') || '<p class="note">Empty.</p>')]; },
@@ -12809,9 +12987,26 @@ const PANELS = {
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
-  menu: () => ['Menu', `<div class="grid2">${btn('open', 'Abilities', { p: 'abilities' })}${btn('open', 'Log', { p: 'log' })}${btn('zoom', 'Zoom ×' + ZOOM)}${btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on')}${btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout')}${btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)')}${btn('mute', muted ? 'Sound off' : 'Sound on')}${btn('music', SFXA.musicOn ? 'Music on' : 'Music off')}${btn('savenow', 'Save now')}${btn('open', 'How to play', { p: 'help' })}</div><p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`],
+  menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, E interact, B bandage self, 1–3 current bar slots, Tab target, Esc cancel.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+/* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
+function optionsPanel() {
+  const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
+  const row = (label, ctl, note) => `<div class="optrow"><span class="nm">${label}${note ? `<br><span class="note">${note}</span>` : ''}</span>${ctl}</div>`;
+  const onoff = (a, on) => btn(a, on ? 'On' : 'Off', {}, on ? 'ac' : '');
+  let h = '<div class="sec">Interface</div>';
+  h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid', [['grid', 'Grid'], ['classic', 'Classic']]), 'Grid: tidy tiles. Classic: a leather bag where items lie where you put them. Switching never changes what you carry.');
+  h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large']]));
+  h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
+  h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
+  h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
+  h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>';
+  h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
+  h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
+  return ['Options', h];
+}
 let PICK = [];
 function uiOpen(k) { openPanel(k); snd('ui.open'); }   // deliberate panel changes only, never on re-render
 
@@ -12821,8 +13016,8 @@ const ACT = {
   bagsort: d => { bagSort = d.s; renderPanel(); },
   baginspect: d => { bagUid = bagUid === d.u ? null : d.u; renderPanel(); },
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
-  hudmenu: () => { openScreen('menu'); snd('ui.open'); }, map: () => { openScreen('map'); snd('ui.open'); }, scrclose: () => { closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
-  mgo: d => { closeScreen(); ACT[d.p](); },
+  hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
+  mgo: d => { closeMenu(true); closeScreen(); if (d.p === 'eqwin') openCharacter(); else ACT[d.p](); },
   qaccept: () => { if (Q().beacon !== 0) return; Q().beacon = 1; snd('quest.accept'); SF.addItem(P.pack, SF.newItem('wick', 1)); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; SF.addItem(P.pack, SF.newItem('wick', 1)); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
   qturn: () => { if (Q().beacon !== 2) return; Q().beacon = 3; snd('quest.complete'); SF.addItem(P.pack, SF.newItem('bandage', 5)); SF.addItem(P.pack, SF.newItem('gold', 40)); log('Quest complete: A Light for the Quay. +5 bandages, +40 gold.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); closePanel(); save(); },
@@ -13375,13 +13570,13 @@ function chatHear(l) {
 document.addEventListener('submit', e => { if (e.target.id !== 'chatbox') return; e.preventDefault(); const v = $('#chatin').value; chatClose(); chatSay(v); });
 addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); chatClose(); }, true);
 $('#chatin').addEventListener('blur', () => setTimeout(() => { if (CHAT.open && document.activeElement !== $('#chatin') && !$('#chatbox').matches(':hover')) chatClose(); }, 150));
-addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea')) return;
+addEventListener('keydown', e => { if (!P || e.target.matches('input,select,textarea') || e.target.isContentEditable) return;
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
-  if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey && !e.altKey && !SCREEN) { e.preventDefault(); toggleEqWin(); refreshHud(); return; }
+  if (keyDispatch(e)) { refreshHud(); return; }   // v0.64: C, B, L, P, K, M, O, Q, E, F and every key you bound (src/keys.js)
   if (SCREEN || PANEL) {
     if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); }
     return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (e.key === 'q' || e.key === 'Q') ACT.cycle(); if (e.key === 'e' || e.key === 'E') interact(); if (e.key === 'b' || e.key === 'B') firstAid(P); if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } if (P && VH > VW && !ROTOK) $('#rot').hidden = false; else $('#rot').hidden = true; });
 
@@ -13737,29 +13932,43 @@ document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' &&
 // touch: tapping an item name (data-tip without an action) pins its tooltip; the next tap anywhere closes it
 document.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); if (t && !t.closest('[data-a]') && !t.closest('.bagcell')) { const r = t.getBoundingClientRect(); if (ITIP.key === t.dataset.tip && ITIP.pin) hideTip(); else showTip(t.dataset.tip, r.left, r.bottom, true); return; } if (ITIP.pin && !e.target.closest('#itip')) hideTip(); }, true);
 
-/* ---------- paper doll window ---------- */
+/* ---------- the Character window (v0.64): paper doll, all 18 slots in anatomical groups, key numbers, Details ----------
+   Gear, Equip and the old Character page are one window. The menu, the C key and every old entry point open it. */
 const EQW = { sel: null, sig: '', html: '' };
-const EQ_LEFT = ['head', 'neck', 'chest', 'arms', 'hands', 'legs', 'feet'], EQ_RIGHT = ['weapon', 'shield', 'cloak', 'robe', 'tunic', 'shirt', 'trousers'], EQ_BOTTOM = ['ring', 'bracelet', 'necklace', 'belt'];
+// left: armour from head to feet; right: what is worn over and under it, neck to legs; below: the hands and the small pieces
+const EQ_LEFT = ['head', 'neck', 'chest', 'arms', 'hands', 'legs', 'feet'], EQ_RIGHT = ['necklace', 'cloak', 'robe', 'tunic', 'shirt', 'belt', 'trousers'], EQ_BOTTOM = ['weapon', 'ring', 'bracelet', 'shield'];
 function toggleEqWin(force) { SETTINGS.eqOpen = force === undefined ? !SETTINGS.eqOpen : !!force; saveSettings(); if (!SETTINGS.eqOpen) { EQW.sel = null; hideTip(); } snd(SETTINGS.eqOpen ? 'ui.open' : 'ui.close'); renderEqWin(true); }
 function eqSlotHtml(s) {
-  const it = P.equip[s], S = EQ.SLOT[s]; let inner, cls = 'eqs', tip = '';
+  const it = P.equip[s], S = EQ.SLOT[s]; let inner, cls = 'eqs eqs-' + s, tip = '';
   const twoGhost = s === 'shield' && !it && EQ.twoHanded(P.equip.weapon);
+  const big = s === 'weapon' || s === 'shield';
   if (it) {
-    inner = bagIcon(it, 36); tip = ` data-tip="eq:${s}"`;
+    inner = bagIcon(it, big ? 40 : 34); tip = ` data-tip="eq:${s}"`;
     if (it.cond !== undefined && SF.WEARABLE(it.id)) { const f = cl(it.cond / (it.maxc || 100), 0, 1); inner += `<em class="dur" style="width:${Math.round(f * 100)}%;background:${f <= 0 ? '#e04838' : f < .2 ? '#f0a040' : '#6fc070'}"></em>`; if (f <= 0) cls += ' broken'; else if (f < .2) cls += ' worn'; }
   } else if (twoGhost) { inner = `<span class="two">${bagIcon(P.equip.weapon, 30)}<small>2H</small></span>`; cls += ' twohand'; }
-  else inner = eqSvg(s, '#c8b48a', 26, .28);
+  else inner = eqSvg(s, '#d8c49a', 24, .3);
   if (EQW.sel === s) cls += ' on';
-  return `<button class="${cls}" data-a="eqsel" data-s="${s}" data-drop="eq:${s}"${it ? ` data-drag="eq:${s}"` : ''}${tip} aria-label="${esc(S.n + (it ? ': ' + SF.itemName(it) : ': empty'))}" title="${esc(S.n)}">${inner}</button>`;
+  return `<button class="${cls}" data-a="eqsel" data-s="${s}" data-drop="eq:${s}"${it ? ` data-drag="eq:${s}"` : ''}${tip} aria-label="${esc(S.n + (it ? ': ' + SF.itemName(it) : twoGhost ? ': held by the two-handed weapon' : ': empty'))}" aria-pressed="${EQW.sel === s}" aria-haspopup="dialog" title="${esc(S.n)}">${inner}</button>`;
 }
+const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
+/* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
+function eqKeyStats() {
+  const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc), mag = magicArmor(P);
+  const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
+  return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
+}
+/* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {
   const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc);
-  const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`;
-  return `<div class="eqstat">${kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`)}${kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`)}${kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing')}${w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : ''}`
-    + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '') + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '')
+  const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`, shrine = SHRINES.find(s => s.id === P.bound);
+  return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}`
+    + kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`) + kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`) + kv('Weapon family', esc(w.fam) + ' · base ' + w.dmg.join('–') + ' · reach ' + w.reach + ' m') + kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing') + (w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : '')
+    + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, encCls(en)) + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, encCls(en))
     + statRowsHtml() + kv('Attribute total', `${SF.STATS.total(P)} / ${SF.STAT_CAP}`) + (e.dexMod ? kv('Dexterity now', `${e.dex} <span class="note">(${P.dex} ${e.dexMod})</span>`, 'warn') : '')
     + kv('Dexterity penalty', e.dexMod ? String(e.dexMod) : 'none') + kv('Meditation', e.med ? `−${Math.round(e.med * 100)}% mana regeneration` : 'unhindered', e.med ? 'warn' : '')
-    + (e.broken.length ? kv('Broken', e.broken.map(s => EQ.SLOT[s].n).join(', ') + ' · repair them', 'bad') : '') + '</div>';
+    + (e.broken.length ? kv('Broken', e.broken.map(s => EQ.SLOT[s].n).join(', ') + ' · repair them', 'bad') : '')
+    + kv('Bound shrine', esc(shrine ? shrine.n : 'Unbound')) + kv('Skills', f1(SF.totalSkill(P)) + ' / 700.0') + '</div>'
+    + '<p class="note eqlocks">Attributes grow as you use your skills (up to 100 each, 225 together). ▲ raise · ■ hold · ▼ lower: only a Raise attribute grows, and at 225 a gain takes a point from an attribute set to Lower.</p>';
 }
 /* the paper doll figure: the traveller's front cell, in this character's skin tone and cloak colour (cached per look) */
 const DOLL = { key: '', src: '' };
@@ -13767,17 +13976,19 @@ function dollSrc() { const k = SF.CREATION.lookKey(P.look); if (k === DOLL.key &
 function renderEqWin(force) {
   const el = $('#eqwin'); if (!el) return;
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
-  if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; } return; }
-  const e = EQ.effective(P);
-  let h = `<div class="eqh" data-eqmove><b>${esc(P.name)}</b><span class="note">AR ${f1w(e.ar)} · ${f1w(encumb().wt)}/${f1w(SF.carryCap(P))}</span><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close equipment">×</button></div><div class="eqb">`;
-  h += `<div class="eqdoll"><div class="eqcol">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol">${EQ_RIGHT.map(eqSlotHtml).join('')}</div></div>`;
-  h += `<div class="eqrow">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>`;
-  const sel = EQW.sel && P.equip[EQW.sel];
-  if (EQW.sel) h += `<div class="eqcard">${sel ? itemTip(sel, { compare: false, icon: 40 }) + `<div class="acts">${SF.ITEMS[sel.id].trade || sel.id === 'garment' ? btn('uneq', 'Remove', { s: EQW.sel }) : ''}${SF.WEARABLE(sel.id) && sel.cond !== undefined && sel.cond < (sel.maxc || 100) ? btn('repair', 'Repair', { u: sel.uid }) : ''}${SF.ITEMS[sel.id].trade ? btn('drop', 'Drop', { u: sel.uid }) : ''}</div>` : `<p class="note">${EQ.SLOT[EQW.sel].n}: empty. Drag an item here, or double-click it in the backpack.</p>`}</div>`;
-  h += eqStatsHtml() + '<p class="note eqhint">Drag between the backpack and the slots · double-click to equip or remove · right-click for more</p></div>';
+  if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
+  const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
+  let h = `<div class="eqh sfh" data-eqmove><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
+  h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
+  h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
+  h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
+  if (det) h += `<div class="eqdet">${eqStatsHtml()}</div>`;
+  h += `<p class="note eqhint">${fine ? 'Click a slot to compare and change · drag between the backpack and the slots · double-click to equip or remove' : 'Tap a slot to compare and equip · hold and drag between the backpack and the slots'}</p></div>`;
   if (!force && h === EQW.html && !el.hidden) return; EQW.html = h;
-  const b = el.querySelector('.eqb'), st = b ? b.scrollTop : 0; el.innerHTML = h; el.hidden = false; const nb = el.querySelector('.eqb'); if (nb) nb.scrollTop = st;
-  placeEqWin();
+  const ae = document.activeElement, keep = ae && el.contains(ae) && ae.dataset ? [ae.dataset.a, ae.dataset.s, ae.dataset.k] : null;
+  const b = el.querySelector('.eqb'), st = b ? b.scrollTop : 0, appear = el.hidden; el.innerHTML = h; el.hidden = false; const nb = el.querySelector('.eqb'); if (nb) nb.scrollTop = st;
+  if (keep && keep[0]) { const q = el.querySelector(`[data-a="${keep[0]}"]${keep[1] ? `[data-s="${keep[1]}"]` : ''}${keep[2] ? `[data-k="${keep[2]}"]` : ''}`); if (q) q.focus({ preventScroll: true }); }
+  placeEqWin(); if (appear && typeof winOpened === 'function') winOpened('eqwin');
 }
 /* the phone's safe area (iPhone camera island, rounded corners, home bar): read once from a probe, again on resize / rotation */
 const SAFE = { t: 0, r: 0, b: 0, l: 0, ok: false };
@@ -13787,20 +13998,23 @@ function readSafe() {
   const cs = getComputedStyle(pr), n = v => parseFloat(v) || 0;
   SAFE.t = n(cs.paddingTop); SAFE.r = n(cs.paddingRight); SAFE.b = n(cs.paddingBottom); SAFE.l = n(cs.paddingLeft); SAFE.ok = true;
 }
-/* the window stays inside the safe area, so the camera island never covers the left slot column */
+/* the window stays inside the safe area, so the camera island never covers the left slot column; its title bar stays reachable */
 function placeEqWin() {
-  const el = $('#eqwin'); if (!SAFE.ok) readSafe();
-  el.style.maxHeight = (SAFE.t || SAFE.b) ? Math.max(200, VH - SAFE.t - SAFE.b - 8) + 'px' : '';
-  const p = SETTINGS.eqPos || { x: 8, y: 118 }; const w = el.offsetWidth || 300, h = el.offsetHeight || 300;
-  const x0 = SAFE.l + (SAFE.l ? 4 : 0), y0 = SAFE.t, x1 = VW - SAFE.r - w, y1 = VH - SAFE.b - h;
+  const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
+  el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
+  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(); const w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
+  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
   const x = cl(p.x, x0, Math.max(x0, x1)), y = cl(p.y, y0, Math.max(y0, y1));
-  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
-/* the window moves by its title bar and remembers where it was put */
+/* first placement: under the status frame on a desktop, at the left edge on a phone */
+function eqDefaultPos() { return VH < 520 ? { x: 0, y: 0 } : { x: 8, y: 118 }; }
+/* the window moves by its title bar and remembers where it was put (Options → Interface can turn either off) */
 { let mv = null;
-  document.addEventListener('pointerdown', e => { const hd = e.target.closest('[data-eqmove]'); if (!hd || e.target.closest('button')) return; const el = $('#eqwin'); const r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
-  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; SETTINGS.eqPos = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; placeEqWin(); });
-  document.addEventListener('pointerup', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } }); }
+  document.addEventListener('pointerdown', e => { const hd = e.target.closest('[data-eqmove]'); if (!hd || e.target.closest('button') || SETTINGS.winMove === false) return; const el = $('#eqwin'); const r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const p = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; if (SETTINGS.winRemember !== false) SETTINGS.eqPos = p; else EQW.tmp = p; placeEqWin(); if (typeof placeIpop === 'function') placeIpop(); });
+  document.addEventListener('pointerup', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } });
+  document.addEventListener('pointercancel', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } }); }
 addEventListener('resize', () => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); });
 addEventListener('orientationchange', () => setTimeout(() => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); }, 250));
 /* called after every equipment change and from the HUD refresh: transient effective stats, the appearance-change hook, the window */
@@ -13817,14 +14031,18 @@ function dragItemOf(src) { const [k, v] = src.split(':'); return k === 'eq' ? P.
 document.addEventListener('pointerdown', e => {
   if (!P || e.button > 0) return; const t = e.target.closest('[data-drag]'); if (!t) return;
   DRAG.src = t.dataset.drag; DRAG.x0 = e.clientX; DRAG.y0 = e.clientY; DRAG.id = e.pointerId; DRAG.touch = e.pointerType !== 'mouse'; DRAG.armed = !DRAG.touch; DRAG.on = false; DRAG.el = t;
-  clearTimeout(DRAG.hold); if (DRAG.touch) DRAG.hold = setTimeout(() => { DRAG.armed = true; DRAG.longpress = true; t.classList.add('lift'); }, 380);
+  // Classic view: the bag does not scroll, so a touch drag starts at once (holding still still opens the item menu); the press brings the item to the front
+  DRAG.classic = !!t.closest('.bagarea'); { const r = t.getBoundingClientRect(), k = r.width / (t.offsetWidth || r.width) || 1; DRAG.gx = (e.clientX - r.left) / k; DRAG.gy = (e.clientY - r.top) / k; }
+  if (DRAG.classic) { DRAG.armed = true; const u = +t.dataset.u; bagFront(u); t.style.zIndex = 9999; }
+  clearTimeout(DRAG.hold); if (DRAG.touch) DRAG.hold = setTimeout(() => { if (DRAG.on) return; DRAG.armed = true; DRAG.longpress = true; t.classList.add('lift'); }, 380);
 });
 document.addEventListener('pointermove', e => {
   if (!DRAG.src || e.pointerId !== DRAG.id) return; const d = Math.hypot(e.clientX - DRAG.x0, e.clientY - DRAG.y0);
   if (!DRAG.on) { if (!DRAG.armed) { if (d > 10) { clearTimeout(DRAG.hold); DRAG.src = null; } return; } if (d < 8) return;
     const it = dragItemOf(DRAG.src); if (!it) { DRAG.src = null; return; } DRAG.on = true; DRAG.longpress = false; hideTip(); hideCtx();
-    const g = document.createElement('div'); g.className = 'dragghost'; g.innerHTML = bagIcon(it, 44); document.body.appendChild(g); DRAG.ghost = g; document.body.classList.add('dragging'); }
-  DRAG.ghost.style.left = e.clientX - 22 + 'px'; DRAG.ghost.style.top = e.clientY - 22 + 'px';
+    const g = document.createElement('div'); g.className = 'dragghost'; g.innerHTML = bagIcon(it, 44); document.body.appendChild(g); DRAG.ghost = g; document.body.classList.add('dragging'); if (DRAG.el) DRAG.el.classList.add('dragsrc'); }
+  const ox = DRAG.classic ? DRAG.gx * uiScale() : 22, oy = DRAG.classic ? DRAG.gy * uiScale() : 22;   // in the classic bag the item stays under the finger where it was picked up
+  DRAG.ghost.style.left = e.clientX - ox + 'px'; DRAG.ghost.style.top = e.clientY - oy + 'px';
   document.querySelectorAll('.dropok').forEach(x => x.classList.remove('dropok')); const tg = dropTarget(e.clientX, e.clientY); if (tg) tg.el.classList.add('dropok');
   e.preventDefault();
 }, { passive: false });
@@ -13834,7 +14052,9 @@ function dropTarget(x, y) {
 }
 function endDrag(e) {
   clearTimeout(DRAG.hold); if (DRAG.el) DRAG.el.classList.remove('lift');
-  if (DRAG.on) { const tg = dropTarget(e.clientX, e.clientY); performDrop(DRAG.src, tg && tg.key); DRAG.kill = performance.now() + 250; }
+  if (DRAG.el) DRAG.el.classList.remove('dragsrc');
+  if (DRAG.on) { const tg = dropTarget(e.clientX, e.clientY); performDrop(DRAG.src, tg && tg.key, e.type === 'pointerup' ? { x: e.clientX, y: e.clientY } : null); DRAG.kill = performance.now() + 250; }
+  else if (DRAG.classic && e.type !== 'pointerup') renderPanel();   // a cancelled press: back to the order the layout holds
   else if (DRAG.longpress && e.type === 'pointerup') { openCtx(DRAG.src, e.clientX, e.clientY); DRAG.kill = performance.now() + 350; }
   if (DRAG.ghost) DRAG.ghost.remove(); DRAG.ghost = null; document.body.classList.remove('dragging'); document.querySelectorAll('.dropok').forEach(x => x.classList.remove('dropok'));
   DRAG.on = false; DRAG.src = null; DRAG.longpress = false;
@@ -13843,13 +14063,18 @@ document.addEventListener('pointerup', e => { if (DRAG.src && e.pointerId === DR
 document.addEventListener('pointercancel', e => { if (DRAG.src && e.pointerId === DRAG.id) { DRAG.on = false; endDrag(e); } });
 // a completed drag or long-press swallows the click that follows it
 document.addEventListener('click', e => { if (performance.now() < DRAG.kill) { e.stopPropagation(); e.preventDefault(); } }, true);
-function performDrop(src, dst) {
-  if (!dst || !P) return; const [sk, sv0] = src.split(':'), [dk, dv] = dst.split(':');
+/* every drop goes through the validated commands; outside a window it does nothing (no accidental world drop) and the item
+   stays where it was. In the Classic bag a drop that is not a merge only moves the item there (presentation only). */
+function performDrop(src, dst, at) {
+  if (!P) return; if (!dst) { renderPanel(); return; } const [sk, sv0] = src.split(':'), [dk, dv] = dst.split(':');
+  const classic = PANEL === 'bag' && bagStyle() === 'classic' && at;
   if (sk === 'pack' && dk === 'eq') { const it = findU(P.pack, sv0); if (!it) return; equipUid(it.uid, dv === 'auto' ? undefined : dv); }
-  else if (sk === 'eq' && dk === 'pack') { unequipTo(sv0); }
+  else if (sk === 'eq' && dk === 'pack') { const it = P.equip[sv0], u = it && it.uid; if (unequipTo(sv0) && classic && u) { bagLayoutSync(); bagDropAt(u, at.x, at.y); } }
   else if (sk === 'eq' && dk === 'eq' && dv !== sv0 && dv !== 'auto') log('That piece belongs in its own slot.', '#ffb070');
-  else if (sk === 'pack' && dk === 'pack' && dv && dv !== sv0 && ONW && ONW.items) { const a = findU(P.pack, sv0), b = findU(P.pack, dv); if (a && b && SF.canStack(a, b)) owMerge(a.uid, b.uid); }   // online: the server merges
-  else if (sk === 'pack' && dk === 'pack' && dv && dv !== sv0) { const a = findU(P.pack, sv0), b = findU(P.pack, dv); if (a && b && SF.canStack(a, b)) { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); } }
+  else if (sk === 'pack' && dk === 'pack') { const a = findU(P.pack, sv0), b = dv && dv !== sv0 ? findU(P.pack, dv) : null;
+    if (a && b && SF.canStack(a, b)) { if (ONW && ONW.items) owMerge(a.uid, b.uid);   // online: the server merges
+      else { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); } }
+    else if (a && classic) bagDropAt(a.uid, at.x, at.y); }   // Classic view: a move inside the bag is presentation only
   renderPanel(); renderEqWin(true);
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
@@ -13891,9 +14116,9 @@ const QUAL_RANK = { exceptional: 3, normal: 2, low: 1 };
 const matKey = it => { const m = SF.matOf(it); return m ? EQ.matLabel(m) : '~'; };
 const BAG_SORTS = { Category: null, Name: null, Quantity: (a, b) => b.qty - a.qty, Weight: (a, b) => SF.itemWt(b) - SF.itemWt(a), Material: (a, b) => matKey(a).localeCompare(matKey(b)),
   Quality: (a, b) => (QUAL_RANK[b.quality] || 0) - (QUAL_RANK[a.quality] || 0), Value: (a, b) => EQ.value(b) - EQ.value(a) };
-const CELL_H = 71, HEAD_H = 30, BAG_VIRT_MIN = 240;   // above this many stacks only the rows near the scroll position are drawn
-function bagItems() {
-  const q = BAG.q.trim().toLowerCase(), f = BAG_FILTERS[BAG.filter] || BAG_FILTERS.All;
+const CELL_H = 62, CELL_W = 58, HEAD_H = 26, BAG_VIRT_MIN = 240;   // above this many stacks only the rows near the scroll position are drawn
+function bagItems(all) {
+  const q = all ? '' : BAG.q.trim().toLowerCase(), f = all ? BAG_FILTERS.All : BAG_FILTERS[BAG.filter] || BAG_FILTERS.All;
   const items = P.pack.items.filter(it => { const d = SF.ITEMS[it.id]; if (!d || !f(d)) return false; if (!q) return true; return (SF.itemName(it) + ' ' + (d.cat || '') + ' ' + (d.fam ? EQ.FAMILIES[d.fam].n + ' ' + matKey(it) : '')).toLowerCase().includes(q); });
   const cat = it => SF.ITEMS[it.id].cat || 'other', by = BAG_SORTS[bagSort];
   items.sort((a, b) => { if (bagSort === 'Category') { const c = cat(a).localeCompare(cat(b)); if (c) return c; } if (by) { const v = by(a, b); if (v) return v; } return SF.itemName(a).localeCompare(SF.itemName(b)) || a.uid - b.uid; });
@@ -13909,23 +14134,101 @@ function bagRows(items) {
   return { rows, h: y };
 }
 function bagCell(it, selected) {   // v0.29: the tile carries its tooltip key; the information popup (src/hud-ui.js) replaces the inline card and per-tile copies
-  return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog">${bagIcon(it, 40)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
+  return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}">${bagIcon(it, 34)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
 }
+
+/* ---------- Classic view (v0.64): the same backpack, items placed freely on a leather bag ----------
+   Positions are presentation only. They live on this device, per character (localStorage 'shardfall.bagpos.v1.<character>'),
+   never in the save or in an item, so switching views, equipping or reloading cannot change what is carried. A position is
+   [x, y, z]: x and y run 0..1 across the free room of the bag (its size minus one item), so every item stays inside the bag
+   at any window size or rotation; z is the stacking order (the last item touched is on top). */
+const BAG_ITEM = 44, BAG_PAD = 11, BAGL = { key: null, pos: {}, z: 0, W: 320, H: 236, t: 0, tidyArm: 0 };
+const BAGL_MAX = 5000, r4 = v => Math.round(cl(v, 0, 1) * 1e4) / 1e4;   // stored to 4 places, the same in memory and on disk
+const bagStyle = () => SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid';
+function bagLayoutKey() { return P ? 'shardfall.bagpos.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
+function bagLayoutLoad() {
+  const k = bagLayoutKey(); if (k === BAGL.key) return; BAGL.key = k; BAGL.pos = {}; BAGL.z = 0; if (!k) return;
+  let raw = null; try { raw = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { raw = null; }
+  if (!raw || typeof raw !== 'object' || !raw.p || typeof raw.p !== 'object') return;
+  let n = 0; for (const [u, v] of Object.entries(raw.p)) { if (n >= BAGL_MAX) break; const uid = +u;
+    if (!Number.isSafeInteger(uid) || uid <= 0 || !Array.isArray(v) || v.length < 3 || !v.every(Number.isFinite)) continue;   // a damaged entry is dropped; that item is placed again
+    BAGL.pos[uid] = [r4(v[0]), r4(v[1]), Math.max(0, Math.floor(v[2]))]; BAGL.z = Math.max(BAGL.z, BAGL.pos[uid][2]); n++; }
+}
+function bagLayoutSave() { clearTimeout(BAGL.t); BAGL.t = setTimeout(bagLayoutWrite, 250); }
+function bagLayoutWrite() { clearTimeout(BAGL.t); if (!BAGL.key) return; const p = {}; for (const [u, v] of Object.entries(BAGL.pos)) p[u] = [r4(v[0]), r4(v[1]), v[2]]; try { localStorage.setItem(BAGL.key, JSON.stringify({ v: 1, p })); } catch (_) { } }
+addEventListener('pagehide', () => { if (BAGL.t) bagLayoutWrite(); });
+/* px rectangle of a position in the last measured bag */
+function bagRect(v) { const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM); return [v[0] * fw, v[1] * fh]; }
+function bagFree(px, py, placed, gap) { for (const q of placed) { const [qx, qy] = bagRect(q); if (Math.abs(qx - px) < BAG_ITEM - gap && Math.abs(qy - py) < BAG_ITEM - gap) return false; } return true; }
+/* a new or never placed item: the first free spot scanning from the top left; when the bag is full, the least covered spot.
+   It always goes on top, so new loot is never hidden under older items. */
+function bagPlace(uid, placed) {
+  const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM), step = BAG_ITEM + 4;
+  const cols = Math.max(1, Math.floor(fw / step) + 1), rows = Math.max(1, Math.floor(fh / step) + 1);
+  let best = null, bestN = Infinity;
+  for (let r = 0; r < rows && bestN; r++) for (let c = 0; c < cols && bestN; c++) { const px = Math.min(fw, c * step), py = Math.min(fh, r * step);
+    let n = 0; for (const q of placed) { const [qx, qy] = bagRect(q); if (Math.abs(qx - px) < BAG_ITEM - 6 && Math.abs(qy - py) < BAG_ITEM - 6) n++; }
+    if (n < bestN) { bestN = n; best = [px, py]; } }
+  let [px, py] = best || [0, 0]; if (bestN) { px = cl(px + (uid % 5) * 7, 0, fw); py = cl(py + (uid % 3) * 7, 0, fh); }
+  return [r4(px / fw), r4(py / fh), ++BAGL.z];
+}
+/* match the layout to the backpack: forget items that are gone, place the ones that have no spot yet (in uid order, so the
+   result does not depend on the sort), keep spots of items that are only worn for now */
+function bagLayoutSync() {
+  bagLayoutLoad(); let dirty = false; const here = new Set(P.pack.items.map(it => it.uid)); for (const s of EQ.SLOT_IDS) if (P.equip[s]) here.add(P.equip[s].uid);
+  for (const u of Object.keys(BAGL.pos)) if (!here.has(+u)) { delete BAGL.pos[u]; dirty = true; }
+  const placed = P.pack.items.filter(it => BAGL.pos[it.uid]).map(it => BAGL.pos[it.uid]);
+  for (const it of P.pack.items.filter(it => !BAGL.pos[it.uid]).sort((a, b) => a.uid - b.uid)) { const v = bagPlace(it.uid, placed); BAGL.pos[it.uid] = v; placed.push(v); dirty = true; }
+  if (BAGL.z > 1e6) { const all = Object.entries(BAGL.pos).sort((a, b) => a[1][2] - b[1][2]); all.forEach(([, v], i) => { v[2] = i + 1; }); BAGL.z = all.length; dirty = true; }
+  if (dirty) bagLayoutSave();
+}
+function bagFront(uid) { const v = BAGL.pos[uid]; if (!v || v[2] === BAGL.z) return; v[2] = ++BAGL.z; bagLayoutSave(); }
+/* Tidy (explicit, asks once more): every item in the current sort order, in rows; tighter rows when there are many */
+function bagTidy() {
+  bagLayoutLoad(); const items = bagItems(true), n = items.length; if (!n) return; const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM);
+  let step = BAG_ITEM + 4, cols, rows; for (; ; step--) { cols = Math.floor(fw / step) + 1; rows = Math.floor(fh / step) + 1; if (cols * rows >= n || step <= 10) break; }
+  items.forEach((it, i) => { const c = i % cols, r = Math.floor(i / cols) % rows; BAGL.pos[it.uid] = [r4(c * step / fw), r4(r * step / fh), ++BAGL.z]; });
+  bagLayoutSave();
+}
+function bagClassic(items, selected) {
+  bagLayoutSync(); const show = new Set(items.map(it => it.uid));
+  const list = P.pack.items.filter(it => show.has(it.uid)).sort((a, b) => BAGL.pos[a.uid][2] - BAGL.pos[b.uid][2]);
+  let h = `<div class="bagarea" data-drop="pack" role="group" aria-label="Backpack, classic view: drag items anywhere; the last item touched lies on top">`;
+  list.forEach((it, i) => { const v = BAGL.pos[it.uid];
+    h += `<button class="bagitem${selected === it ? ' on' : ''}" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}" style="left:calc(${BAG_PAD}px + (100% - ${BAG_ITEM + 2 * BAG_PAD}px) * ${v[0].toFixed(4)});top:calc(${BAG_PAD}px + (100% - ${BAG_ITEM + 2 * BAG_PAD}px) * ${v[1].toFixed(4)});z-index:${i + 1}">${bagIcon(it, 40)}${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`; });
+  return h + '</div>';
+}
+/* the bag's measured size feeds placement; positions themselves are relative, so a resize never needs a redraw */
+function bagMeasureArea() { const a = PANEL === 'bag' && document.querySelector('#panel .bagarea'); if (!a) return; const W = a.clientWidth - 2 * BAG_PAD, H = a.clientHeight - 2 * BAG_PAD; if (W > 60 && H > 60) { BAGL.W = W; BAGL.H = H; } }
+/* drop inside the bag: move the item to where it was let go (presentation only: no command, no inventory version change) */
+function bagDropAt(uid, x, y) {
+  const a = document.querySelector('#panel .bagarea'), v = BAGL.pos[uid]; if (!a || !v) return false; const r = a.getBoundingClientRect(), k = r.width / (a.clientWidth || r.width) || 1;
+  const fw = Math.max(1, a.clientWidth - 2 * BAG_PAD - BAG_ITEM), fh = Math.max(1, a.clientHeight - 2 * BAG_PAD - BAG_ITEM);
+  v[0] = r4(((x - r.left) / k - BAG_PAD - (DRAG.gx || BAG_ITEM / 2)) / fw); v[1] = r4(((y - r.top) / k - BAG_PAD - (DRAG.gy || BAG_ITEM / 2)) / fh); v[2] = ++BAGL.z; bagLayoutSave(); return true;
+}
+const BAG_SVG = { grid: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M2 2h7v7H2zM11 2h7v7h-7zM2 11h7v7H2zM11 11h7v7h-7z" fill="currentColor"/></svg>',
+  classic: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7 2h6l-1 3h-4zM5 6h10q3 3 3 7 0 5-8 5t-8-5q0-4 3-7z" fill="currentColor"/></svg>',
+  doll: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 1.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 9h10l1.5 5h-2.5l-1 5H7l-1-5H3.5z" fill="currentColor"/></svg>' };
 function bagPanel2() {
-  const all = P.pack.items, items = bagItems(), en = encumb(), gold = SF.count(P.pack, 'gold');
-  let h = `<div class="note">${all.length} stack${all.length === 1 ? '' : 's'} · ${carriedText()} · ${gold} gold${en.stage ? ' · <span class="' + (en.stage >= 2 ? 'warn' : '') + '">' + en.n.toLowerCase() + (en.stage >= 3 ? ': drop something to move' : en.stage === 2 ? ': no running' : '') + '</span>' : ''}</div>`;
+  const all = P.pack.items, items = bagItems(), en = encumb(), gold = SF.count(P.pack, 'gold'), style = bagStyle();
+  let h = `<div class="baginfo note">${all.length} stack${all.length === 1 ? '' : 's'} · ${carriedText()} · ${gold} gold${en.stage ? ' · <span class="' + (en.stage >= 2 ? 'warn' : '') + '">' + en.n.toLowerCase() + (en.stage >= 3 ? ': drop something to move' : en.stage === 2 ? ': no running' : '') + '</span>' : ''}</div>`;
   h += `<div class="encbar s${en.stage}" title="${en.n}"><i style="width:${Math.min(100, en.ratio / 1.25 * 100)}%"></i><b style="left:${.75 / 1.25 * 100}%"></b><b style="left:${100 / 1.25}%"></b></div>`;
-  h += `<div class="bagtools"><input id="bagq" type="search" placeholder="Search the backpack" value="${esc(BAG.q)}" autocomplete="off" aria-label="Search the backpack">${btn('bagmerge', 'Merge stacks')}${btn('eqwin', 'Paper doll')}</div>`;
-  h += '<div class="bagsorts">Sort ' + Object.keys(BAG_SORTS).map(s => btn('bagsort', s, { s }, s === bagSort ? 'on' : '')).join('') + '</div>';
-  h += '<div class="bagsorts bagfilters">' + Object.keys(BAG_FILTERS).map(f => btn('bagfilter', f, { f }, f === BAG.filter ? 'ac' : '')).join('') + '</div>';
+  const tidy = style === 'classic' ? btn('bagtidy', performance.now() < BAGL.tidyArm ? 'Tap again to tidy' : 'Tidy', {}, performance.now() < BAGL.tidyArm ? 'on' : '') : '';
+  h += `<div class="bagtools"><input id="bagq" type="search" placeholder="Search" value="${esc(BAG.q)}" autocomplete="off" aria-label="Search the backpack">${btn('bagmerge', 'Merge')}${tidy}</div>`;
+  h += '<div class="bagsorts bagchips" role="toolbar" aria-label="Sort and filter"><span class="lab">' + (style === 'classic' ? 'Tidy by' : 'Sort') + '</span>' + Object.keys(BAG_SORTS).map(s => btn('bagsort', s, { s }, s === bagSort ? 'on' : '')).join('')
+    + '<span class="lab sep">Show</span>' + Object.keys(BAG_FILTERS).map(f => btn('bagfilter', f, { f }, f === BAG.filter ? 'ac' : '')).join('') + '</div>';
   const selected = findU(P.pack, bagUid);   // v0.29: selection only highlights its tile; nothing is inserted above the grid, so it never moves
-  const { rows, h: total } = bagRows(items), [a, b] = items.length > BAG_VIRT_MIN ? BAG.rows : [0, 1e9];   // small packs draw every row
-  let out = '', top = null, bottom = 0;
-  for (const r of rows) { if (r.y + r.h < a * CELL_H || r.y > b * CELL_H) continue; if (top === null) top = r.y; bottom = r.y + r.h;
-    out += r.head ? `<b class="baggroup">${esc(cap1(r.head))}</b>` : `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => bagCell(it, selected)).join('')}</div>`; }
-  h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
+  if (style === 'classic') h += bagClassic(items, selected);
+  else {
+    const { rows, h: total } = bagRows(items), [a, b] = items.length > BAG_VIRT_MIN ? BAG.rows : [0, 1e9];   // small packs draw every row
+    let out = '', top = null;
+    for (const r of rows) { if (r.y + r.h < a * CELL_H || r.y > b * CELL_H) continue; if (top === null) top = r.y;
+      out += r.head ? `<b class="baggroup">${esc(cap1(r.head))}</b>` : `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => bagCell(it, selected)).join('')}</div>`; }
+    h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
+  }
   if (!items.length) h += `<p class="note">${all.length ? 'Nothing matches.' : 'Your backpack is empty.'}</p>`;
-  return ['Backpack', h];
+  const vt = (k, t) => `<button class="vt${style === k ? ' on' : ''}" data-a="bagstyle" data-s="${k}" aria-pressed="${style === k}" title="${t}" aria-label="${t}">${BAG_SVG[k]}</button>`;
+  return ['Backpack', h, `<span class="phx" role="group" aria-label="Backpack view">${vt('grid', 'Grid view')}${vt('classic', 'Classic view')}</span><button class="vt" data-a="eqwin" title="Character (C)" aria-label="Character">${BAG_SVG.doll}</button>`];
 }
 function bagActions2(it) {
   const d = SF.ITEMS[it.id]; let a = bagActions(it);
@@ -13936,7 +14239,7 @@ PANELS.bag = bagPanel2;
 /* only the rows near the scroll position are in the page: re-render when the visible window moves */
 function bagMeasure() {
   if (PANEL !== 'bag') return false; const pb = $('#panel .pb'), g = pb && pb.querySelector('.bagv'); if (!g) return false;
-  const cols = Math.max(3, Math.floor((g.clientWidth + 5) / (67 + 5))); const gt = g.getBoundingClientRect().top - pb.getBoundingClientRect().top + pb.scrollTop;
+  const cols = Math.max(3, Math.floor((g.clientWidth + 4) / (CELL_W + 4))); const gt = g.getBoundingClientRect().top - pb.getBoundingClientRect().top + pb.scrollTop;
   const a = Math.max(0, Math.floor((pb.scrollTop - gt) / CELL_H) - 8), b = Math.ceil((pb.scrollTop - gt + pb.clientHeight) / CELL_H) + 8;   // 8 rows of slack each way
   const changed = cols !== BAG.cols || a !== BAG.rows[0] || b !== BAG.rows[1]; BAG.cols = cols; BAG.rows = [a, b]; return changed;
 }
@@ -13947,6 +14250,7 @@ renderPanel = function (top) {
   const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart;
   baseRender(top);
   if (PANEL === 'bag' && bagMeasure()) baseRender();                       // first open: measure, then draw the right window
+  if (PANEL === 'bag') bagMeasureArea();
   if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { } } }
 };
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bagq') { BAG.q = e.target.value; BAG.rows = [0, BAG.rows[1] - BAG.rows[0]]; renderPanel(); } });
@@ -14029,17 +14333,20 @@ craftDetail = craftDetail2; PANELS.craft = craftPanel2;
 
 /* ---------- actions ---------- */
 Object.assign(ACT, {
-  eqwin: () => toggleEqWin(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
-  eqsel: d => { EQW.sel = EQW.sel === d.s ? null : d.s; renderEqWin(true); },
+  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
+  eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
+  chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
   bagsort: d => { bagSort = d.s; BAG.rows = [0, 18]; renderPanel(); },
+  bagstyle: d => { const k = d.s === 'classic' ? 'classic' : 'grid'; if (bagStyle() === k) return; SETTINGS.bagStyle = k; saveSettings(); BAG.rows = [0, 18]; if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(true); snd('ui.page'); },
+  bagtidy: () => { if (performance.now() < BAGL.tidyArm) { BAGL.tidyArm = 0; bagTidy(); snd('ui.page'); } else { BAGL.tidyArm = performance.now() + 3000; setTimeout(() => { if (PANEL === 'bag') renderPanel(); }, 3050); } renderPanel(); },
   split: d => { const r = EQ.splitStack(P.pack, { uid: d.u, qty: +d.q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); },
   mergekind: d => { const it = findU(P.pack, d.u); if (!it) return; for (const o of P.pack.items.slice()) if (o !== it && SF.canStack(o, it)) EQ.mergeStacks(P.pack, { from: o.uid, into: it.uid }); renderPanel(); },
   bagmerge: () => { const n = EQ.mergeAll(P.pack); log(n ? `Merged ${n} stack${n === 1 ? '' : 's'}.` : 'Nothing to merge.'); renderPanel(); },
   csub: d => { CRAFT_SUB[CUI.st] = d.s; renderPanel(true); snd('ui.page'); },
   csec: d => { CUI.sec = d.m; renderPanel(); } });
 /* test hook additions (see tests/equipment-smoke) */
-if (window.__SF) Object.assign(window.__SF, { EQ, toggleEqWin, renderEqWin, equipUid, unequipTo, EQW, BAG, openCraft, performDrop, eqTick, encumb, itemTip, tipItem, playerMove, SHOPS, get CRAFT_SUB() { return CRAFT_SUB; } });
+if (window.__SF) Object.assign(window.__SF, { BAGL, bagLayoutSync, bagLayoutWrite, bagTidy, bagStyle, EQ, toggleEqWin, renderEqWin, equipUid, unequipTo, EQW, BAG, openCraft, performDrop, eqTick, encumb, itemTip, tipItem, playerMove, SHOPS, get CRAFT_SUB() { return CRAFT_SUB; } });
 
 /* ================= HUD UI (v0.29): item tooltips and popup, popup manager, the compact target frame =================
    UI state only. Nothing here changes item statistics or the save; every item change still goes through the existing ACT
@@ -14066,7 +14373,7 @@ document.addEventListener('pointerdown', e => {
   if (!UIPOP.stack.length) return;
   const keep = e.target.closest('#ipop,#ctxm,#itip');
   if (keep) return;
-  const onTile = e.target.closest('[data-a=baginspect]');            // another backpack tile switches the popup on its click
+  const onTile = e.target.closest('[data-a=baginspect],[data-a=eqsel]');   // another backpack tile or paper doll slot switches the popup on its click
   if (!onTile) for (const p of UIPOP.stack.slice()) if (p.id === 'ipop') popClose('ipop');
   if (e.target === cv || e.target.closest('#c')) { e.stopPropagation(); e.preventDefault(); CLICK_SWALLOW = performance.now() + 400; }
 }, true);
@@ -14102,6 +14409,29 @@ const IPOP = { key: null, cmp: false, confirm: null, sig: '', html: '', at: null
 const FINE = matchMedia('(hover: hover) and (pointer: fine)');
 const DROP_CONFIRM_GOLD = 25;   // an item (or stack) worth this much, or anything exceptional, rare, magical or marked, asks before it drops
 function ipopItem(key) { if (!key || !P) return null; const i = key.indexOf(':'), k = key.slice(0, i), v = key.slice(i + 1); return k === 'pack' ? findU(P.pack, v) : k === 'eq' ? P.equip[v] : null; }
+/* a paper doll slot (v0.64): what is worn there and every backpack piece that fits, each compared with it, one tap to equip */
+const SLOT_POP_MAX = 8;
+function slotCandidates(s) { const cur = P.equip[s]; return P.pack.items.filter(it => { const d = SF.ITEMS[it.id]; return d && d.slot === s && it !== cur; })
+  .sort((a, b) => (s === 'weapon' ? 0 : EQ.protection(b) - EQ.protection(a)) || SF.itemName(a).localeCompare(SF.itemName(b)) || a.uid - b.uid); }
+function slotPopHtml(s) {
+  const S = EQ.SLOT[s], cur = P.equip[s], two = s === 'shield' && !cur && EQ.twoHanded(P.equip.weapon);
+  let h = `<button class="x ipx" data-a="ipclose" aria-label="Close slot">×</button><div class="ipslot">${esc(S.n)}</div>`;
+  if (cur) {   // tall screens show the worn piece in full; short ones a one-line summary that opens on demand, so the swap list stays in view
+    const full = IPOP.more || VH >= 600, d = SF.ITEMS[cur.id], key = d.cat === 'shield' ? 'Shield AR ' + f1w(EQ.shieldAR(cur)) : d.slot === 'weapon' ? (() => { const w = SF.weaponOf(cur), r = w && dmgRange(w); return r ? 'Damage ' + r[0] + '–' + r[1] : ''; })() : d.fam && d.cat !== 'jewelry' ? 'Protection ' + f1w(EQ.protection(cur)) : '';
+    if (full) { h += itemTip(cur, { compare: false, icon: 44 }); const desc = itemDesc(cur); if (desc) h += `<p class="ipdesc">${esc(desc)}</p>`; }
+    else h += `<div class="ipworn">${bagIcon(cur, 36)}<span class="ipcn"><b>${esc(d.fam ? EQ.fullName(cur) : SF.itemName(cur))}</b><span class="note">${esc([key, cur.cond !== undefined && SF.WEARABLE(cur.id) ? 'durability ' + Math.max(0, Math.round(cur.cond)) + '/' + (cur.maxc || 100) : ''].filter(Boolean).join(' · '))}</span></span></div>`;
+    h += `<div class="acts ipacts">${ipopActions(cur, 'eq:' + s)}${VH < 600 ? btn('ipmore', full ? 'Less' : 'Stats', {}, full ? 'on' : '') : ''}</div>`; }
+  else h += `<p class="note ipempty">${two ? 'Both hands hold your ' + esc(SF.itemName(P.equip.weapon)) + '.' : 'Nothing worn here.'}</p>`;
+  const list = slotCandidates(s);
+  if (list.length) {
+    h += `<div class="ipcands"><div class="ipcl">${cur ? 'Swap with' : 'From your backpack'}</div>`;
+    for (const it of list.slice(0, SLOT_POP_MAX)) { const cmp = compareLines(it).replace(/<span class="note">vs [^<]*<\/span>/, '');
+      h += `<div class="ipcand">${bagIcon(it, 32)}<span class="ipcn"><b data-tip="pack:${it.uid}">${esc((it.qty > 1 ? it.qty + ' × ' : '') + (SF.ITEMS[it.id].fam ? EQ.fullName(it) : SF.itemName(it)))}</b>${cmp || '<span class="note">no change</span>'}</span>${btn('equip', 'Equip', { u: it.uid, slot: s }, 'ac')}</div>`; }
+    if (list.length > SLOT_POP_MAX) h += `<p class="note">${list.length - SLOT_POP_MAX} more in the backpack.</p>`;
+    h += '</div>';
+  } else if (!cur) h += `<p class="note">Nothing in your backpack fits here.</p>`;
+  return h;
+}
 function itemWorth(it) { const d = SF.ITEMS[it.id]; if (!d) return 0; if (it.id === 'gold') return it.qty || 1; return d.fam ? EQ.value(it) : (SF.PRICES[it.id] || 0) * (it.qty || 1); }
 function isValuable(it, q) {
   const d = SF.ITEMS[it.id]; if (!d) return false; const part = q && it.qty > 1 ? Math.min(1, q / it.qty) : 1;   // dropping part of a stack: that part's worth
@@ -14124,7 +14454,7 @@ function ipopActions(it, key) {
   if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
   a = bagActions2(it);
   if (d.stack && it.qty > 1) a = a.replace(/(<button[^>]*data-a="split"[^>]*>Split half<\/button>)/, '$1' + btn('split', 'Split 1', { u: it.uid, q: 1 }));
-  if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Inspect', {}, IPOP.cmp ? 'on' : '');
+  if (d.slot && EQ.SLOT[d.slot]) a += btn('ipcmp', IPOP.cmp ? 'Hide compare' : 'Compare', {}, IPOP.cmp ? 'on' : '');
   return a;
 }
 function ipopHtml(it, key) {
@@ -14141,17 +14471,21 @@ function ipopHtml(it, key) {
 }
 function placeIpop() {
   const el = $('#ipop'); if (el.hidden) return; const w = el.offsetWidth, h = el.offsetHeight;
-  const cell = IPOP.key && IPOP.key.startsWith('pack:') ? document.querySelector(`#panel .bagcell[data-u="${IPOP.key.slice(5)}"]`) : null;
+  const k = IPOP.key || '', slot = k.startsWith('eq:') || k.startsWith('slot:') ? k.slice(k.indexOf(':') + 1) : null;
+  const cell = k.startsWith('pack:') ? document.querySelector(`#panel .bagcell[data-u="${k.slice(5)}"],#panel .bagitem[data-u="${k.slice(5)}"]`) : slot ? document.querySelector(`#eqwin .eqs[data-s="${slot}"]`) : null;
   const r = cell ? cell.getBoundingClientRect() : IPOP.at; if (cell) IPOP.at = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
   let L, T;
-  if (r) { L = r.right + 8; if (L + w > VW - 6) L = r.left - w - 8; if (L < 6) L = cl((r.left + r.right) / 2 - w / 2, 6, Math.max(6, VW - w - 6)); T = cl(r.top, 6, Math.max(6, VH - h - 6)); }
+  // beside the window that holds the item (the paper doll or the backpack) when there is room, so the doll and the other tiles stay visible and clickable
+  const win = cell && cell.closest('#eqwin,#panel') ? cell.closest('#eqwin,#panel').getBoundingClientRect() : null;
+  if (win && (win.right + 8 + w <= VW - 6 || win.left - 8 - w >= 6)) { L = win.right + 8 + w <= VW - 6 ? win.right + 8 : win.left - w - 8; T = cl(r.top - 10, 6, Math.max(6, VH - h - 6)); }
+  else if (r) { L = r.right + 8; if (L + w > VW - 6) L = r.left - w - 8; if (L < 6) L = cl((r.left + r.right) / 2 - w / 2, 6, Math.max(6, VW - w - 6)); T = cl(r.top, 6, Math.max(6, VH - h - 6)); }
   else { L = (VW - w) / 2; T = (VH - h) / 2; }
   el.style.left = Math.round(L) + 'px'; el.style.top = Math.round(T) + 'px';
 }
 function openItemPop(key) {
-  const it = ipopItem(key); if (!it) return closeItemPop();
+  const it = key && key.startsWith('slot:') ? EQ.SLOT[key.slice(5)] : ipopItem(key); if (!it) return closeItemPop();
   tipCancel(); hideTip(); hideCtx(); popClose('ctxm');
-  const fresh = IPOP.key !== key; IPOP.key = key; if (fresh) { IPOP.cmp = false; IPOP.confirm = null; IPOP.at = null; }
+  const fresh = IPOP.key !== key; IPOP.key = key; if (fresh) { IPOP.cmp = false; IPOP.confirm = null; IPOP.at = null; IPOP.more = false; }
   IPOP.sig = ''; refreshItemPop(true); const el = $('#ipop'); if (fresh) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
   popOpen('ipop', () => closeItemPop(true));
 }
@@ -14159,15 +14493,22 @@ function closeItemPop(fromStack) {
   const el = $('#ipop'); if (!IPOP.key && el.hidden) return; IPOP.key = null; IPOP.cmp = false; IPOP.confirm = null; IPOP.sig = ''; IPOP.html = ''; el.hidden = true; el.innerHTML = '';
   if (!fromStack) popDrop('ipop');
   if (bagUid !== null && PANEL === 'bag') { bagUid = null; renderPanel(); }
+  if (EQW.sel) { EQW.sel = null; renderEqWin(true); }
 }
 /* cheap signature first: the popup is rebuilt only when the item (or what it is compared with) actually changed */
 function refreshItemPop(force) {
-  if (!IPOP.key) return; const it = ipopItem(IPOP.key);
+  if (!IPOP.key) return;
+  if (IPOP.key.startsWith('slot:')) {   // the slot view lives while the Character window is open
+    const s = IPOP.key.slice(5); if (!P || P.ghost || !EQ.SLOT[s] || $('#eqwin').hidden) return closeItemPop();
+    const cur = P.equip[s], sig = ['slot', s, cur && cur.uid, cur && cur.cond, P.pack.ver, P.pack.items.length, P.equip.weapon && P.equip.weapon.uid, Math.round(P.str), IPOP.more, VH < 600].join('|');
+    if (!force && sig === IPOP.sig) return; IPOP.sig = sig; const el = $('#ipop'), html = slotPopHtml(s); if (html !== IPOP.html) { el.innerHTML = html; IPOP.html = html; } el.hidden = false; el.classList.toggle('touch', !FINE.matches); el.classList.add('slotpop'); placeIpop(); return;
+  }
+  const it = ipopItem(IPOP.key);
   if (!it || !P || P.ghost || (IPOP.key.startsWith('pack:') && PANEL !== 'bag')) return closeItemPop();
   const d = SF.ITEMS[it.id], cur = d.slot ? P.equip[d.slot] : null;
   const sig = [it.uid, it.qty, it.cond, it.uses, it.quality, cur && cur.uid, cur && cur.cond, IPOP.cmp, IPOP.confirm && IPOP.confirm.u, Math.round(P.str), Math.round(P.stam / 10)].join('|');
   if (!force && sig === IPOP.sig) return; IPOP.sig = sig;
-  const el = $('#ipop'), html = ipopHtml(it, IPOP.key); if (html !== IPOP.html) { el.innerHTML = html; IPOP.html = html; } el.hidden = false; el.classList.toggle('touch', !FINE.matches); placeIpop();
+  const el = $('#ipop'), html = ipopHtml(it, IPOP.key); if (html !== IPOP.html) { el.innerHTML = html; IPOP.html = html; } el.hidden = false; el.classList.toggle('touch', !FINE.matches); el.classList.remove('slotpop'); placeIpop();
 }
 /* every way an item can be dropped (popup, context menu, paper doll) asks first when it is valuable */
 { const baseDrop = ACT.drop; ACT.drop = (d, b) => {
@@ -14179,7 +14520,8 @@ Object.assign(ACT, {
   baginspect: d => { const key = 'pack:' + d.u; if (IPOP.key === key) { closeItemPop(); return; } bagUid = +d.u; renderPanel(); openItemPop(key); },
   ipclose: () => { closeItemPop(); snd('ui.close'); },
   ipcmp: () => { IPOP.cmp = !IPOP.cmp; refreshItemPop(true); },
-  ipnodrop: () => { IPOP.confirm = null; refreshItemPop(true); } });
+  ipnodrop: () => { IPOP.confirm = null; refreshItemPop(true); },
+  ipmore: () => { IPOP.more = !IPOP.more; refreshItemPop(true); } });
 { const base = openCtx; openCtx = function (src, x, y) { closeItemPop(); base(src, x, y); if (!$('#ctxm').hidden) popOpen('ctxm', () => hideCtx()); }; }
 { const base = hideCtx; hideCtx = function () { base(); popDrop('ctxm'); }; }
 { const base = closePanel; closePanel = function () { base(); if (IPOP.key) closeItemPop(); }; }
@@ -14646,6 +14988,252 @@ function paintedAtlas(k) {
 }
 if (DEV.on) { const t = setInterval(() => { if (document.body) { paintedPanel(); clearInterval(t); } }, 200); }
 globalThis.__PAINTED = { state: PNT, why: paintedWhy, set: setPaintedMode, atlas: paintedAtlas, panel: paintedPanel };
+
+/* ================= UI SHELL (v0.64): the compact menu, the window manager, interface settings =================
+   Presentation only. Nothing here changes items, stats or the save; windows route to the existing panels (#panel), the
+   Character window (#eqwin, src/equipment-ui.js) and the map screen. Settings live in SETTINGS (localStorage
+   'shardfall.settings'): bagStyle, uiScale, winMove, winRemember, winPos (per window kind), eqPos, charDetails. */
+
+/* ---------- interface scale: windows and the menu are drawn smaller or larger, the world and the HUD are not ---------- */
+const UI_SCALES = [.85, 1, 1.15];
+function uiScale() { const v = +SETTINGS.uiScale; return UI_SCALES.includes(v) ? v : 1; }
+function applyUiScale() { document.documentElement.style.setProperty('--uis', String(uiScale())); }
+applyUiScale();
+
+/* ---------- window order: the Character window and the panel window; the last one touched is on top ---------- */
+const WIN = { order: [], tmp: {} };
+const winTop = () => WIN.order[WIN.order.length - 1] || null;
+function winApplyZ() { WIN.order.forEach((id, i) => { const el = document.getElementById(id); if (el) el.style.zIndex = String(11 + i); }); }
+function winRaise(id) { WIN.order = WIN.order.filter(x => x !== id); WIN.order.push(id); winApplyZ(); }
+function winOpened(id) { winRaise(id); }
+function winClosed(id) { WIN.order = WIN.order.filter(x => x !== id); winApplyZ(); }
+document.addEventListener('pointerdown', e => { const w = e.target.closest && e.target.closest('#panel,#eqwin'); if (w && winTop() !== w.id) winRaise(w.id); }, true);
+document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('#panel,#eqwin'); if (w && winTop() !== w.id) winRaise(w.id); });
+{ const base = closePanel; closePanel = function () { const was = !$('#panel').hidden; base(); if (was) winClosed('panel'); }; }
+const rectsMeet = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const visRect = id => { const el = document.getElementById(id); return el && !el.hidden ? el.getBoundingClientRect() : null; };
+
+/* ---------- Character: one entry point for the menu, the C key, the backpack button and the old Gear page ---------- */
+function openCharacter() {
+  if (!P) return; const el = $('#eqwin');
+  if (!SETTINGS.eqOpen || el.hidden) toggleEqWin(true); else { snd('ui.open'); renderEqWin(true); }
+  winRaise('eqwin'); try { el.focus({ preventScroll: true }); } catch (_) { }
+}
+/* C: open; open but covered by another window: bring it forward; on top already: close */
+function toggleCharacter() {
+  const el = $('#eqwin');
+  if (SETTINGS.eqOpen && !el.hidden && winTop() !== 'eqwin' && rectsMeet(visRect('eqwin'), visRect('panel'))) { winRaise('eqwin'); return; }
+  toggleEqWin(); if (SETTINGS.eqOpen) winRaise('eqwin');
+}
+
+/* ---------- the panel window: a size for each kind of content, a remembered place, moved by its title bar ---------- */
+const winKey = kind => String(kind || 'panel');
+const PANEL_MAXH = { bag: 600, menu: 620, journal: 620, skills: 680, spells: 680, abilities: 600, log: 600 };   // tall content scrolls inside a window of a sensible height
+function winSaved(key) { return SETTINGS.winRemember !== false ? (SETTINGS.winPos && SETTINGS.winPos[key]) || null : WIN.tmp[key] || null; }
+function winStore(key, p) { if (SETTINGS.winRemember !== false) { SETTINGS.winPos = SETTINGS.winPos || {}; SETTINGS.winPos[key] = p; } else WIN.tmp[key] = p; }
+/* first place: the backpack beside the Character window (desktop) or at the right, clear of the minimap (phone);
+   anything else centred, moved right when it would cover the Character window and there is room */
+function panelDefault(kind, w, h) {
+  const eq = visRect('eqwin'), tr = $('#topr') && $('#topr').getBoundingClientRect(), phone = VH < 520 || VW < 600;
+  const right = VW - SAFE.r - 6;
+  if (kind === 'bag') {
+    if (!phone && eq && eq.right + 10 + w <= right) return { x: eq.right + 10, y: eq.top };
+    if (phone) { const x = tr && tr.left - 6 - w > (eq ? eq.right + 4 : 0) ? tr.left - 6 - w : right - w; return { x, y: SAFE.t + 6 }; }
+    return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
+  }
+  let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);
+  if (eq && rectsMeet(eq, { left: x, right: x + w, top: y, bottom: y + h }) && eq.right + 10 + w <= right) x = Math.max(eq.right + 10, Math.min(x, right - w));
+  return { x, y };
+}
+function placePanel(fresh) {
+  const el = $('#panel'); if (!el || el.hidden) return; if (!SAFE.ok) readSafe(); const k = uiScale(), kind = winKey(el.dataset.kind);
+  el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
+  const w = el.offsetWidth * k, h = el.offsetHeight * k;
+  const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
+  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
+  el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
+  if (fresh) winRaise('panel');
+}
+{ let mv = null;
+  document.addEventListener('pointerdown', e => {
+    const hd = e.target.closest && e.target.closest('#panel .ph'); if (!hd || e.target.closest('button,input,select,a') || SETTINGS.winMove === false) return;
+    const el = $('#panel'), r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, kind: winKey(el.dataset.kind) };
+    try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const el = $('#panel'); const p = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; winStore(mv.kind, p); el._pos = p; placePanel(false); if (IPOP.key) placeIpop(); });
+  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
+
+/* ---------- the menu: a compact card beside the HUD menu button; the world and the HUD stay visible ---------- */
+const MENU = { open: false, swallow: 0 };
+{ const m = $('#menuScr'); if (m) for (const b of m.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin', bagIcon({ id: b.dataset.icon }, b.closest('.mfoot') ? 24 : 34)); }
+function placeMenu() {
+  const el = $('#menuScr'), bt = $('#b-menu'); if (!el || el.hidden || !bt) return; if (!SAFE.ok) readSafe();
+  const k = uiScale(), r = bt.getBoundingClientRect(), w = el.offsetWidth * k, h = el.offsetHeight * k, leftSide = r.left + r.width / 2 < VW / 2;
+  let x = leftSide ? r.left : r.right - w, y = r.bottom + 6;
+  if (y + h > VH - SAFE.b - 6) { x = leftSide ? r.right + 6 : r.left - w - 6; y = r.top; }   // short screens: beside the button instead of under it
+  el.style.left = Math.round(cl(x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4))) + 'px'; el.style.top = Math.round(cl(y, SAFE.t + 4, Math.max(SAFE.t + 4, VH - SAFE.b - h - 4))) + 'px';
+}
+function openMenu() {
+  const el = $('#menuScr'); if (!el || MENU.open) return; if (typeof closeItemPop === 'function') closeItemPop(); hideCtx(); hideTip(); resetInput();
+  MENU.open = true; el.hidden = false; placeMenu(); popOpen('menu', () => closeMenu(true, true)); $('#b-menu').setAttribute('aria-expanded', 'true'); snd('ui.open');
+  const first = el.querySelector('.mgrid button'); if (first) try { first.focus({ preventScroll: true }); } catch (_) { }
+}
+function closeMenu(quiet, fromStack) {
+  const el = $('#menuScr'); if (!el || !MENU.open) return; MENU.open = false; const had = el.contains(document.activeElement); el.hidden = true;
+  if (!fromStack) popDrop('menu'); $('#b-menu').setAttribute('aria-expanded', 'false'); if (had) try { $('#b-menu').focus({ preventScroll: true }); } catch (_) { }
+  if (!quiet) snd('ui.close');
+}
+function toggleMenu() { if (MENU.open) closeMenu(); else openMenu(); }
+/* a press outside the open menu closes it and goes no further: no walking, no target, no attack, no other button */
+document.addEventListener('pointerdown', e => {
+  if (!MENU.open || (e.target.closest && e.target.closest('#menuScr,#b-menu'))) return;
+  closeMenu(); e.stopPropagation(); e.preventDefault(); MENU.swallow = performance.now() + 700; resetInput();
+}, true);
+document.addEventListener('click', e => { if (MENU.swallow && performance.now() < MENU.swallow && !(e.target.closest && e.target.closest('#menuScr'))) { e.stopPropagation(); e.preventDefault(); MENU.swallow = 0; } }, true);
+document.addEventListener('contextmenu', e => { if (MENU.swallow && performance.now() < MENU.swallow) e.preventDefault(); }, true);
+/* arrow keys move through the menu; its keys never reach the world */
+{ const m = $('#menuScr'); if (m) m.addEventListener('keydown', e => {
+    const items = [...m.querySelectorAll('.mgrid button,.mfoot button')], i = items.indexOf(document.activeElement);
+    const step = { ArrowDown: 2, ArrowUp: -2, ArrowRight: 1, ArrowLeft: -1, Home: -99, End: 99 }[e.key];
+    if (step !== undefined) { e.preventDefault(); e.stopPropagation(); const j = step === -99 ? 0 : step === 99 ? items.length - 1 : cl((i < 0 ? 0 : i) + step, 0, items.length - 1); items[j].focus(); return; }
+    if (e.key !== 'Escape' && e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation();
+  }); }
+
+/* ---------- Escape: popups first (src/hud-ui.js), then the menu (also a popup), then the window on top, then the world ---------- */
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !P || kbListening()) return;   // a key being chosen: Escape only cancels that (src/keys.js)
+  if (e.target && e.target.matches && e.target.matches('input,select,textarea')) { e.target.blur(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (SCREEN) return;                                                   // the map screen: the game's own handler closes it
+  const top = winTop(); if (!top) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (top === 'panel') { closePanel(); snd('ui.close'); } else toggleEqWin(false);
+  const next = winTop(); if (next) try { document.getElementById(next).focus({ preventScroll: true }); } catch (_) { }
+  refreshHud();
+}, true);
+
+/* ---------- window focus: a window opened from the menu takes the keyboard focus ---------- */
+{ const base = openPanel; openPanel = function (k, tab) { base(k, tab); const el = $('#panel'); if (k !== 'gear' && !el.hidden && MENU.focusNext) { MENU.focusNext = false; try { el.focus({ preventScroll: true }); } catch (_) { } } }; }
+{ const base = ACT.mgo; ACT.mgo = d => { MENU.focusNext = true; base(d); MENU.focusNext = false; }; }
+/* the panel re-renders often (health, timers): keep the focused control focused */
+{ const base = renderPanel; renderPanel = function (top) {
+    const el = $('#panel'), ae = document.activeElement, keep = ae && el && el.contains(ae) && ae !== el && !ae.id && ae.dataset && ae.dataset.a ? ae.dataset : null;
+    const sel = keep ? `[data-a="${keep.a}"]` + ['s', 'k', 'u', 'p', 'v', 'f', 'id'].filter(k => keep[k] !== undefined).map(k => `[data-${k}="${CSS.escape(keep[k])}"]`).join('') : null;
+    base(top); if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
+/* the Character window follows item changes made anywhere (its slot popup included) */
+{ const base = renderEqWin; renderEqWin = function (force) { base(force); if (IPOP.key && (IPOP.key.startsWith('slot:') || IPOP.key.startsWith('eq:'))) refreshItemPop(); }; }
+
+/* ---------- Options → Interface ---------- */
+function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
+function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); placeMenu(); if (IPOP.key) placeIpop(); }
+Object.assign(ACT, {
+  optbag: d => { SETTINGS.bagStyle = d.v === 'classic' ? 'classic' : 'grid'; saveSettings(); renderPanel(); snd('ui.page'); },
+  optscale: d => { SETTINGS.uiScale = UI_SCALES.includes(+d.v) ? +d.v : 1; saveSettings(); applyUiScale(); renderPanel(); placeAll(false); },
+  optmove: () => { SETTINGS.winMove = SETTINGS.winMove === false; saveSettings(); renderPanel(); },
+  optremember: () => { SETTINGS.winRemember = SETTINGS.winRemember === false; if (SETTINGS.winRemember === false) { WIN.tmp = Object.assign({}, SETTINGS.winPos || {}); EQW.tmp = SETTINGS.eqPos || null; } saveSettings(); renderPanel(); },
+  optreset: () => { resetLayout(); log('Window layout reset.'); renderPanel(); } });
+addEventListener('resize', () => placeAll(false));
+addEventListener('orientationchange', () => setTimeout(() => placeAll(false), 250));
+
+/* test hook additions (see tests/ui-shell-smoke) */
+if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });
+/* ---------- v0.64 key bindings (desktop) ----------
+   Windows and actions have default keys; any spell, skill ability or action can be given a key of your choice in
+   Options > Key bindings. Stored per character on this device only (localStorage shardfall.keys.v1.<character>), never in the
+   save: { v: 1, b: { actionId: key | null } } holds only what you changed (null = unbound). Keys never fire while typing in
+   a field or on a full screen, and never with Ctrl, Cmd or Alt held. Movement (W A S D, arrows), Shift, Space, Tab (war / peace), Enter (chat), Escape and
+   the digits 1-3 (hotbar) stay fixed and cannot be assigned. */
+const KB = { listen: null, conflict: null, cache: null, key: null, msg: '' };
+const kbListening = () => { if (KB.listen && PANEL !== 'keys') { KB.listen = null; KB.conflict = null; } return !!KB.listen; };
+const KB_RESERVED = new Set(['w', 'a', 's', 'd', ' ', 'tab', 'escape', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', '1', '2', '3', 'enter']);
+const KB_WIN = [['ui:character', 'Character (paper doll)', 'c'], ['ui:bag', 'Backpack', 'b'], ['ui:journal', 'Journal and quests', 'l'], ['ui:spells', 'Spellbook', 'p'], ['ui:skills', 'Skills', 'k'], ['ui:map', 'World map', 'm'], ['ui:menu', 'Options', 'o'], ['ui:log', 'Event log', null]];
+const KB_ACT = [['act:cycle', 'Next target', 'q'], ['act:interact', 'Interact (talk, gather, loot)', 'e'], ['act:firstaid', 'Bandage yourself', 'f']];
+const KB_UIOPEN = { 'ui:bag': 'bag', 'ui:journal': 'journal', 'ui:spells': 'spells', 'ui:skills': 'skills', 'ui:menu': 'menu', 'ui:log': 'log' };
+function kbStoreKey() { return P ? 'shardfall.keys.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
+function kbLoad() {
+  const k = kbStoreKey(); if (!k) return {}; if (KB.cache && KB.key === k) return KB.cache; KB.key = k; KB.cache = {};
+  try { const o = JSON.parse(localStorage.getItem(k) || 'null'); if (o && o.v === 1 && o.b && typeof o.b === 'object') for (const [id, v] of Object.entries(o.b)) if (/^(ui|act|spell):[\w-]{1,40}$/.test(id) && (v === null || (typeof v === 'string' && kbOk(v)))) KB.cache[id] = v; } catch (_) { }
+  return KB.cache;
+}
+function kbSave() { const k = kbStoreKey(); if (!k || !KB.cache) return; try { localStorage.setItem(k, JSON.stringify({ v: 1, b: KB.cache })); } catch (_) { } }
+const kbOk = v => typeof v === 'string' && v.length === 1 && /[a-z0-9,.;'\[\]\-=\/\\`]/.test(v) && !KB_RESERVED.has(v);
+function kbDefs() {   // every bindable action: [id, name, defaultKey, group]
+  const out = [...KB_WIN.map(a => [...a, 'Windows']), ...KB_ACT.map(a => [...a, 'Actions'])];
+  try { for (const sp of MG.SPELLS) if (knownSpells().has(sp.id)) out.push(['spell:' + sp.id, sp.n, null, 'Spells']); } catch (_) { }
+  try { for (const [id, n] of ABIL_LIST) if (ABIL[id] || ['hide', 'track', 'meditate'].includes(id)) out.push(['act:' + id, n.replace(/ \(.*\)$/, ''), null, 'Abilities']); } catch (_) { }
+  return out;
+}
+function kbKeyOf(id, def) { const b = kbLoad(); return Object.prototype.hasOwnProperty.call(b, id) ? b[id] : def; }
+function kbMap() { const m = {}; for (const [id, , def] of kbDefs()) { const k = kbKeyOf(id, def); if (k && !m[k]) m[k] = id; } return m; }   // key -> action id
+function kbOwner(key, except) { const m = kbMap(); return m[key] && m[key] !== except ? m[key] : null; }
+function kbName(id) { const d = kbDefs().find(x => x[0] === id); return d ? d[1] : id; }
+function kbAssign(id, key, force) {   // returns '' when done, or a message when it needs a second press
+  if (key === null) { kbLoad()[id] = null; kbSave(); return ''; }
+  if (!kbOk(key)) return 'That key cannot be assigned.';
+  const o = kbOwner(key, id);
+  if (o && !force) { KB.conflict = { id, key, other: o }; return key.toUpperCase() + ' already opens ' + kbName(o) + '.'; }
+  if (o) kbLoad()[o] = null;
+  kbLoad()[id] = key; kbSave(); KB.conflict = null; return '';
+}
+function kbRun(id) {
+  const [kind, what] = id.split(':');
+  if (kind === 'ui') {
+    if (what === 'character') return toggleCharacter();
+    if (what === 'map') { if (SCREEN === 'map') return ACT.scrclose(); return ACT.map(); }
+    if (SCREEN) return;
+    const pk = KB_UIOPEN[id]; if (PANEL === pk && !$('#panel').hidden) { closePanel(); snd('ui.close'); } else { closeMenu(true); uiOpen(pk); }
+    return;
+  }
+  if (SCREEN) return;
+  if (kind === 'act' && what === 'cycle') return ACT.cycle();
+  if (kind === 'act' && what === 'interact') return interact();
+  if (kind === 'act' && what === 'firstaid') return firstAid(P);
+  if (kind === 'spell') return castSlot(what);
+  if (kind === 'act') return useEntry({ k: 'act', id: what });
+}
+function keyDispatch(e) {   // true when the key was a binding and has been used
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || kbListening()) return false;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : ''; if (!k) return false;
+  if (SCREEN && k !== 'm') return false;
+  const id = kbMap()[k]; if (!id) return false;
+  e.preventDefault(); kbRun(id); return true;
+}
+/* choosing a key: the next key press goes to the row being edited */
+addEventListener('keydown', e => {
+  if (!P || !kbListening()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
+  const id = KB.listen;
+  if (e.key === 'Escape') { KB.listen = null; KB.conflict = null; KB.msg = ''; }
+  else if (e.key === 'Backspace' || e.key === 'Delete') { KB.listen = null; kbAssign(id, null); KB.msg = ''; }
+  else {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : '';
+    const force = KB.conflict && KB.conflict.id === id && KB.conflict.key === k;
+    const msg = k ? kbAssign(id, k, force) : 'That key cannot be assigned.';
+    KB.msg = msg ? msg + (KB.conflict ? ' Press it again to take it over.' : '') : ''; if (!msg) KB.listen = null;
+  }
+  if (PANEL === 'keys') renderPanel();
+}, true);
+function keysPanel() {
+  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell or a skill ability. Click a key box, then press the key you want. Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Space arms, Tab targets, 1 2 3 use the hotbar.</p>`;
+  if (KB.msg) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
+  let g = '';
+  for (const [id, n, def, grp] of defs) {
+    if (grp !== g) { g = grp; h += `<div class="sec">${grp}</div>`; }
+    const k = kbKeyOf(id, def), on = KB.listen === id;
+    h += `<div class="optrow"><span class="nm">${esc(n)}</span><span><button class="btn sm kbkey ${on ? 'ac' : ''}" data-a="kbset" data-id="${id}" aria-label="Key for ${esc(n)}: ${k ? k.toUpperCase() : 'none'}">${on ? 'Press a key…' : k ? k.toUpperCase() : 'None'}</button>${k && !on ? `<button class="btn sm" data-a="kbclear" data-id="${id}" aria-label="Clear key for ${esc(n)}">×</button>` : ''}</span></div>`;
+  }
+  if (!defs.some(d => d[3] === 'Spells')) h += '<div class="sec">Spells</div><p class="note">Spells in your spellbook appear here.</p>';
+  h += `<div class="sec">Reset</div><div class="grid2">${btn('kbreset', 'Back to default keys')}${btn('open', 'Back to Options', { p: 'menu' })}</div>`;
+  return ['Key bindings', h];
+}
+Object.assign(ACT, {
+  kbset: d => { KB.listen = KB.listen === d.id ? null : d.id; KB.conflict = null; KB.msg = ''; renderPanel(); },
+  kbclear: d => { kbAssign(d.id, null); KB.msg = ''; renderPanel(); },
+  kbreset: () => { KB.cache = {}; kbSave(); KB.listen = null; KB.conflict = null; KB.msg = ''; renderPanel(); },
+});
+/* leaving the panel or switching character drops any half-finished choice */
+{ const base = closePanel; closePanel = function () { KB.listen = null; KB.conflict = null; KB.msg = ''; return base.apply(this, arguments); }; }
+if (window.__SF) Object.assign(window.__SF, { KB, kbMap, kbAssign, kbKeyOf, kbLoad, kbDefs });
 /* ---------- Game Master (v0.44): GM sign-in on the title screen and the in-game GM menu ----------
    Offline (this browser build): the title screen's "Game Master" button asks for the GM password. The page holds only a
    salted PBKDF2-SHA256 hash of it (GM_OFFLINE_HASH below), never the password. Honest limit: this build is a public web page
