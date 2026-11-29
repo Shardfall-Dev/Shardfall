@@ -110,7 +110,7 @@ with sync_playwright() as p:
 
   # 5. without the escort: Tobin abandons the cart; the raiders carry the real goods home
   J(pg, '(' + (SEED % 7) + ')(__SF)')
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); S.npcDies(h, null);
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.refill(); T.calm(true); S.npcDies(h, null);
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy };
     const cargo = T.uids(L.cargo); const td = T.run(300, () => Rd.loot || !S.AMB.raid); const pile = Rd.loot, dropped = !!pile && pile.pile, pileUids = pile ? T.uids(pile.cont.items) : [];
     const hpF = Math.round(t.hp / t.max * 100) / 100, emptyCart = (L.cargo || []).length;
