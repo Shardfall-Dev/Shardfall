@@ -1,15 +1,15 @@
-# Checks for every push and pull request, and the gate in front of every Pages deployment (pages.yml calls this workflow).
+# Checks for every pull request, and the gate in front of every Pages deployment (pages.yml calls this workflow).
 #   build:  every script block compiles, the committed build equals ./build.sh output, assets and manifests are complete,
 #           and every node rules suite passes against the built game.
-#   smoke:  every browser suite in Chrome (desktop and phone sizes), including the stabilization save/reload checks and the
-#           real v0.28.1 save migration. Always blocking (v0.33.1): pages.yml no longer deploys past a failed browser suite.
+#   smoke:  every browser suite in Chrome (desktop and phone sizes), split over parallel jobs: smoke (the `run` lines, dealt
+#           out in turn, so a new suite only needs a new line) and world (tests/world-smoke/shard.py), including the
+#           stabilization save/reload checks and the real v0.28.1 save migration. Always blocking (v0.33.1): pages.yml no longer deploys past a failed browser suite.
 #           The smoke_advisory input is kept only for a manual diagnostic run (workflow_dispatch); nothing passes it by default.
 #   soak:   one game day of the long-duration world simulation (tests/soak/run.py): blocking on errors, failed requests and
 #           unbounded growth. Its step and draw times are reported as diagnostics in the log and the uploaded JSON report.
 name: Checks
 
-on:
-  push:
+on:   # no `push`: pull requests are checked here and main is checked by pages.yml, so nothing runs twice
   pull_request:
   workflow_call:
     inputs:
@@ -20,6 +20,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:   # a newer commit on a pull request cancels the older run
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -49,7 +53,11 @@ jobs:
     needs: build
     continue-on-error: ${{ inputs.smoke_advisory == true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]   # keep in step with SHARDS below
     steps:
       - uses: actions/checkout@v5
       - name: Fetch the old builds the save-migration tests load (v0.16, v0.22, v0.28.1)
@@ -62,9 +70,17 @@ jobs:
       - name: Install Playwright (uses the runner's Google Chrome)
         run: pip install playwright pillow
       - name: Browser suites
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 4
         run: |
           GAME=$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1); G="$PWD/$GAME"; fail=0
-          run() { echo "::group::$1"; shift; if ! "$@"; then fail=1; echo "::error::$* failed"; fi; echo "::endgroup::"; }
+          n=0
+          run() {
+            if [ "$1" = world ]; then return 0; fi   # has its own job below
+            n=$((n+1)); if [ $(( (n - 1) % SHARDS + 1 )) != "$SHARD" ]; then return 0; fi
+            echo "::group::$1"; shift; if ! "$@"; then fail=1; echo "::error::$* failed"; fi; echo "::endgroup::"
+          }
           run stability   python3 tests/stability-smoke/run.py "$G"
           run durability  python3 tests/stability-smoke/durability.py "$G"
           run fixes       python3 tests/stability-smoke/fixes.py "$G"
@@ -95,6 +111,27 @@ jobs:
           run controls    python3 tests/controls-smoke/run.py "$G"
           run gm          python3 tests/gm-smoke/run.py "$G"
           exit $fail
+
+  world:
+    needs: build
+    continue-on-error: ${{ inputs.smoke_advisory == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Playwright (uses the runner's Google Chrome)
+        run: pip install playwright pillow
+      - name: Living World suites
+        run: |
+          GAME=$(ls Shardfall_v*.html | grep -v _offline | sort -V | tail -n 1)
+          python3 tests/world-smoke/shard.py "$PWD/$GAME" ${{ matrix.shard }} 4
 
   soak:
     needs: build
