@@ -80,6 +80,8 @@ jobs:
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
           run mynocppl    python3 tests/world-smoke/mynoc_people.py "$G"
           run ui          python3 tests/ui-smoke/run.py "$G"
+          run nameplate   python3 tests/nameplate-smoke/run.py "$G"
+          run chat        python3 tests/chat-smoke/run.py "$G"
           run world       python3 tests/world-smoke/run.py "$G"
           run creation    python3 tests/creation-smoke/run.py "$G"
           run skills      python3 tests/skills-smoke/run.py "$G"

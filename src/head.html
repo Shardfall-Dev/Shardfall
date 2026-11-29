@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.57.2</title>
+<title>Shardfall v0.59.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -297,6 +297,14 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 /* M4 HUD states */
 #b-run{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:58px;height:58px;border-radius:50%;z-index:6}
 .mirror #b-run{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
+#b-say{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 80px);width:42px;height:42px;z-index:6;display:none}
+@media (pointer:coarse){#b-say{display:flex}}
+.mirror #b-say{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
+body.pan-open #b-say,body.scr-open #b-say{display:none}
+/* overhead chat input (v0.59): a one-line bar over the game, not a chat window; the keyboard on phones pushes it up through visualViewport */
+#chatbox{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + var(--kb,0px) + 70px);width:min(86vw,460px);z-index:30;margin:0}
+#chatbox[hidden]{display:none}
+#chatin{width:100%;box-sizing:border-box;padding:8px 10px;font:15px "Alegreya Sans",sans-serif;color:#f2ecdc;background:rgba(14,20,36,.92);border:1px solid #c8a860;border-radius:6px;outline:none}
 #topr .mm{cursor:pointer}
 #obj{position:fixed;top:calc(env(safe-area-inset-top) + 124px);left:calc(env(safe-area-inset-left) + 8px);max-width:190px;display:flex;gap:6px;align-items:center;padding:4px 8px;border-radius:8px;background:rgba(10,16,30,.85);border:1px solid #c8a860;font:11px var(--px);color:#ffe9b0;text-align:left}
 #obj i{font:700 14px var(--px);font-style:normal;color:#ffd23a}#obj[hidden]{display:none}
@@ -400,6 +408,8 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
 </div>
 <button class="round" id="b-run" data-a="sprint">Sprint</button>
+<button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
+<form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>
 <div id="menuScr" class="scr" hidden><div class="scrbar"><b>Menu <small style="opacity:.6;font-size:11px">v0.17 · sound v1.0.0</small></b><button class="btn" data-a="scrclose">✕ Close</button></div>
  <div class="mgrid"><button data-a="mgo" data-p="bag">Pack</button><button data-a="mgo" data-p="gear">Gear</button><button data-a="mgo" data-p="eqwin">Equip</button><button data-a="mgo" data-p="skills">Skills</button><button data-a="mgo" data-p="spells">Spells</button><button data-a="mgo" data-p="journal">Journal</button><button data-a="map">Map</button><button data-a="mgo" data-p="logp">Log</button><button data-a="mgo" data-p="menu">Options</button></div></div>
 <div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
