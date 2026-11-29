@@ -1,0 +1,259 @@
+{
+ "atlases": {
+  "cemetery": "assets/art/envkit/cemetery-v1/atlas_cemetery.png"
+ },
+ "colliders": {
+  "crypt_stone": [
+   [
+    -1.35,
+    -1.05,
+    1.35,
+    1.05
+   ]
+  ],
+  "tree_dead_oak": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "bones_1": "prop",
+  "bones_2": "prop",
+  "bones_skeleton": "prop",
+  "bones_skulls": "prop",
+  "crypt_stone": "prop",
+  "fence_iron_post": "prop",
+  "fence_iron_x": "prop",
+  "fence_iron_z": "prop",
+  "gate_iron_x": "prop",
+  "gate_iron_z": "prop",
+  "grave_bones_z": "wall",
+  "grave_mound_x": "wall",
+  "grave_mound_z": "wall",
+  "grave_open_z": "prop",
+  "grave_stone_1": "prop",
+  "grave_stone_2": "prop",
+  "grave_stone_3": "prop",
+  "grave_stone_4": "prop",
+  "grave_stone_5": "prop",
+  "grave_stone_6": "prop",
+  "grave_stone_7": "prop",
+  "grave_stone_8": "prop",
+  "tree_dead_oak": "tree"
+ },
+ "kit": "cemetery-v1",
+ "sprites": {
+  "bones_1": [
+   "cemetery",
+   581,
+   248,
+   36,
+   20,
+   10,
+   15
+  ],
+  "bones_2": [
+   "cemetery",
+   513,
+   248,
+   29,
+   25,
+   8,
+   14
+  ],
+  "bones_skeleton": [
+   "cemetery",
+   459,
+   248,
+   52,
+   32,
+   23,
+   17
+  ],
+  "bones_skulls": [
+   "cemetery",
+   544,
+   248,
+   35,
+   21,
+   17,
+   15
+  ],
+  "crypt_stone": [
+   "cemetery",
+   268,
+   2,
+   217,
+   178,
+   77,
+   140
+  ],
+  "fence_iron_post": [
+   "cemetery",
+   754,
+   2,
+   19,
+   63,
+   7,
+   59
+  ],
+  "fence_iron_x": [
+   "cemetery",
+   670,
+   2,
+   40,
+   67,
+   2,
+   51
+  ],
+  "fence_iron_z": [
+   "cemetery",
+   712,
+   2,
+   40,
+   67,
+   34,
+   51
+  ],
+  "gate_iron_x": [
+   "cemetery",
+   487,
+   2,
+   96,
+   112,
+   10,
+   88
+  ],
+  "gate_iron_z": [
+   "cemetery",
+   585,
+   2,
+   83,
+   112,
+   73,
+   88
+  ],
+  "grave_bones_z": [
+   "cemetery",
+   80,
+   248,
+   84,
+   43,
+   42,
+   22
+  ],
+  "grave_mound_x": [
+   "cemetery",
+   166,
+   248,
+   84,
+   43,
+   42,
+   22
+  ],
+  "grave_mound_z": [
+   "cemetery",
+   252,
+   248,
+   84,
+   43,
+   42,
+   22
+  ],
+  "grave_open_z": [
+   "cemetery",
+   814,
+   2,
+   99,
+   55,
+   44,
+   23
+  ],
+  "grave_stone_1": [
+   "cemetery",
+   2,
+   248,
+   37,
+   46,
+   15,
+   38
+  ],
+  "grave_stone_2": [
+   "cemetery",
+   915,
+   2,
+   37,
+   51,
+   15,
+   43
+  ],
+  "grave_stone_3": [
+   "cemetery",
+   338,
+   248,
+   37,
+   40,
+   15,
+   32
+  ],
+  "grave_stone_4": [
+   "cemetery",
+   954,
+   2,
+   37,
+   49,
+   15,
+   41
+  ],
+  "grave_stone_5": [
+   "cemetery",
+   416,
+   248,
+   41,
+   33,
+   19,
+   22
+  ],
+  "grave_stone_6": [
+   "cemetery",
+   775,
+   2,
+   37,
+   56,
+   15,
+   48
+  ],
+  "grave_stone_7": [
+   "cemetery",
+   41,
+   248,
+   37,
+   46,
+   15,
+   38
+  ],
+  "grave_stone_8": [
+   "cemetery",
+   377,
+   248,
+   37,
+   40,
+   15,
+   32
+  ],
+  "tree_dead_oak": [
+   "cemetery",
+   2,
+   2,
+   264,
+   244,
+   94,
+   217
+  ]
+ }
+}

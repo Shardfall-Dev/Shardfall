@@ -1,4 +1,4 @@
-/* ================= NPC HEALING AND RECOVERY (Living World phase 7, step 3, v0.85; master spec §18, §29 G) =================
+/* ================= NPC HEALING AND RECOVERY (Living World phase 7, step 3, v0.92; master spec §18, §29 G) =================
    Until now a hurt townsperson simply ticked back up wherever they stood, and nobody looked after anybody. Now:
      · Rest heals, work heals slowly (SIM.recoverRate): asleep, at home, at the inn or being treated a person recovers about four
        times as fast as at work, and on the road slower still. The adventurers already rested like this (src/adventurers.js).

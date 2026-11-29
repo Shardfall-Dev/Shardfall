@@ -4,7 +4,7 @@ The roadmap is `docs/WORLD_SIMULATION_MASTER.md` (the full specification, unchan
 
 **Status words:** **Tested** — implemented and covered by an automated test that passes. **Implemented** — in the build, checked by hand only. **Partial** — some of the item is in; the rest is listed. **Planned** — not started. **Blocked** — waiting on something named.
 
-**Current build:** v0.85 (`Shardfall_v0.85.html`), branch `claude/project-thread-09xkf3`, on main at v0.81. Phase 7 is complete: NPC healing and recovery, the shop economy, the remaining camp road trips, distant adventurer fights and NPC dungeon expeditions. **All seven phases are Tested.** The next work is server-side simulation (see Next task).
+**Current build:** v0.92 (`Shardfall_v0.92.html`), branch `claude/project-thread-09xkf3`, on main at v0.81. Phase 7 is complete: NPC healing and recovery, the shop economy, the remaining camp road trips, distant adventurer fights and NPC dungeon expeditions. **All seven phases are Tested.** The next work is server-side simulation (see Next task).
 
 ---
 
@@ -21,7 +21,7 @@ The spec's development sequence (§29, phases A–G) is numbered 1–7 here. Eac
 | 4 | D | Living NPCs: named townsfolk with homes, workplaces and schedules; guards patrolling; merchants travelling; resource workers; basic adventurers | 1, 2, 3 (factions) | **Tested** (v0.27); adventurers moved to phase 5, which gives NPCs combat |
 | 5 | E | Shared combat and law: NPC-vs-NPC and NPC-vs-monster combat, NPC spellcasting through Magery, actor death and looting, criminal flags, murder counts, guards, witnesses | 1, 3, 4 | **Tested**: step 1 (NPCs as combatants, guards fight creatures, v0.30); step 2 (notoriety, aggression, criminal flags, witnesses, guards against you, murder counts, v0.34); step 3 (NPC adventurers and NPC Magery, v0.36); step 4 (NPC death, bodies, looting crimes, the first NPC outlaws, v0.39) |
 | 6 | F | Persistence and optimisation: world-state save (regions, camps, corpses, cargo), simulation tiers A/B/C, spatial index, mobile profiling, regression tests | 1–5 | **Tested**: step 1 (tiers A/B/C, the population saved creature by creature, phone profiling, v0.35); step 2 (creature remains and merchant cargo through a reload, the phone back-buffer budget, the long-run world checks in the soak, v0.43). NPC adventurers (v0.36) and townsfolk bodies (v0.39) were saved by phase 5 |
-| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Tested**: step 1 (merchant ambushes, v0.46); step 2 (camp patrols on the roads, distant creature fights settled, v0.53); steps 3–5 (NPC healing and recovery, the shop economy, the lizardmen's road trips and the bandits' lurking, distant adventurer fights at tier C, NPC dungeon expeditions to the Sunken Bell, v0.85) |
+| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Tested**: step 1 (merchant ambushes, v0.46); step 2 (camp patrols on the roads, distant creature fights settled, v0.53); steps 3–5 (NPC healing and recovery, the shop economy, the lizardmen's road trips and the bandits' lurking, distant adventurer fights at tier C, NPC dungeon expeditions to the Sunken Bell, v0.92) |
 
 Spatial indexing (phase 6 in the spec) is needed earlier: phase 3 adds dozens of roaming actors with perception, and `aiMon` already checks every entity against every other for push-apart (see Performance). Plan to pull a chunk index into phase 3.
 
@@ -451,7 +451,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
-## Phase 7, steps 3–5 — Healing, the market, road trips, expeditions (v0.85) — **Tested**
+## Phase 7, steps 3–5 — Healing, the market, road trips, expeditions (v0.92) — **Tested**
 
 Branch `claude/project-thread-09xkf3`, on main at v0.81. This finishes phase 7 (spec §17, §18, §21, §22, §25, §29 G). The game side is `src/recovery.js`, `src/market.js`, `src/expeditions.js` and additions to `src/patrols.js`; every decision is a pure rule in `src/world.js` (no DOM, no `Math.random`), so a server can run the same rules. Each system draws from its own seeded stream (`recovery`, `expeditions`, `patrols`).
 
@@ -486,8 +486,8 @@ Branch `claude/project-thread-09xkf3`, on main at v0.81. This finishes phase 7 (
 
 ### Tests
 
-- `node tests/phase7c.test.js Shardfall_v0.85.html` (54 checks, also in CI): recovery rates, who needs care and whom a medic picks; market restock and the stores it consumes, the price and sell curves, purse limits, deliveries, save rows; the road-trip tables; healing inside a settled fight; expedition readiness, depth, every retreat reason, the dungeons' save rows and the new event types.
-- `python3 tests/world-smoke/phase7c.py Shardfall_v0.85.html` (also run by `world-smoke/run.py`), in Chrome:
+- `node tests/phase7c.test.js Shardfall_v0.92.html` (54 checks, also in CI): recovery rates, who needs care and whom a medic picks; market restock and the stores it consumes, the price and sell curves, purse limits, deliveries, save rows; the road-trip tables; healing inside a settled fight; expedition readiness, depth, every retreat reason, the dungeons' save rows and the new event types.
+- `python3 tests/world-smoke/phase7c.py Shardfall_v0.92.html` (also run by `world-smoke/run.py`), in Chrome:
   1. A hurt townsperson walks to the town healer and is bandaged back above nine tenths; a poisoned one is cured.
   2. Buying Mynoc's swords empties the shelf ("sold out", the buy refused) and the price rises to its cap; bandages never run out but cost the top price; four game hours later the smith has made a sword again from the forge's output, and with the forge idle only a trickle; a keeper with 30 gold buys only what the purse allows and then refuses.
   3. Shop rows survive a save and reload; a save from before the market loads with every shop full at the usual prices.
@@ -554,7 +554,7 @@ Branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66). The spec's camps 
 
 ### Not done yet (phase 7)
 
-- Done in v0.85 (above): NPC healing, the economy, expeditions and the other camps' road trips.
+- Done in v0.92 (above): NPC healing, the economy, expeditions and the other camps' road trips.
 
 ## Fix — Standing about at home; orphaned path searches (v0.52.1) — **Tested**
 
@@ -1198,7 +1198,7 @@ v0.26 merges phase 3 with the equipment and paper doll work (#19, which already 
 
 ## Next task
 
-Phase 7 is complete (v0.85), so every phase of the Living World is Tested. The owner's next goal (2026-11-29) is **server-side simulation**: the whole world keeps simulating online even when nobody is playing. The pure rules in `src/world.js` (recovery, market, road trips, expeditions, encounters, schedules) are written so the server can load them through `shared/game-rules-adapter.js`; the work is to move the tick systems that call them into `World.step` (each through `World.guard`) and make the server the owner of shop rows, dungeon timers and the population.
+Phase 7 is complete (v0.92), so every phase of the Living World is Tested. The owner's next goal (2026-11-29) is **server-side simulation**: the whole world keeps simulating online even when nobody is playing. The pure rules in `src/world.js` (recovery, market, road trips, expeditions, encounters, schedules) are written so the server can load them through `shared/game-rules-adapter.js`; the work is to move the tick systems that call them into `World.step` (each through `World.guard`) and make the server the owner of shop rows, dungeon timers and the population.
 
 ## Bestiary 2.0 batch 1 (v0.61.2, alongside the phases)
 

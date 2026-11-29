@@ -39,7 +39,7 @@ const keyOf = (type: string) => { const s = DATA.spawners.find(o => o.type === t
 test('the exported population matches the world: species, spawners, ground mask and sight-blocking tiles', () => {
   assert.equal(DATA.world, T.hash); assert.equal(DATA.ground.length, T.world.W * T.world.H);
   assert.ok(DATA.spawners.length > 300, 'spawners: ' + DATA.spawners.length);
-  for (const s of DATA.spawners) { const d = DATA.species[s.type]; assert.ok(d && d.speed > 0 && d.hp > 0 && d.aggro > 0 && d.leash > 0, s.key); assert.ok(s.max >= 1 && s.r > 0, s.key); }
+  for (const s of DATA.spawners) { const d = DATA.species[s.type]; assert.ok(d && d.speed > 0 && d.hp > 0 && d.aggro > 0 && d.leash > 0, s.key); assert.ok(Math.max(s.max, s.nightMax || 0) >= 1 && s.r > 0, s.key); }   // night-only spawners (v0.78 cemetery knights and liches) have max 0
   for (const t of ['hare', 'deer', 'boar', 'hound', 'dire_wolf', 'rat', 'skeleton']) assert.ok(DATA.species[t], t);
   assert.equal(DATA.species.hare.temper, 'timid'); assert.equal(DATA.species.hound.temper, 'hostile'); assert.equal(DATA.species.boar.temper, 'territorial');
   assert.ok(new Set(DATA.spawners.map(s => s.key)).size === DATA.spawners.length, 'spawner keys are unique');
@@ -96,7 +96,7 @@ test('a timid hare bolts from a player who comes close, then calms down and goes
   const hare = p.spawnAt(keyOf('hare'), o.x, o.y)!; assert.ok(hare);
   for (let i = 0; i < 30; i++) w.step();
   assert.equal(hare.state, 'flee', hare.why); assert.ok(dist(hare, a) > 4.5, 'it ran away: ' + dist(hare, a).toFixed(2));
-  assert.ok(hare.speed > DATA.species.hare.speed, 'at a run (game units): ' + hare.speed);
+  assert.ok(hare.speed >= DATA.species.hare.speed * MV.MOVE_SCALE * .95, 'at a run (game units): ' + hare.speed);   // its full species speed × the world speed constant
   join(w, 'Watcher', o.x - 30, o.y); w.remove('Startle');   // someone farther off keeps the place alive (tiers) without scaring it
   for (let i = 0; i < 1200 && (hare.state as string) !== 'idle'; i++) w.step();
   assert.equal(hare.state, 'idle'); assert.ok(Math.hypot(hare.s.x - o.x, hare.s.y - o.y) < 1.3, 'back home');

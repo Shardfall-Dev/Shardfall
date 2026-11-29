@@ -1,0 +1,150 @@
+{
+ "kit": "abeerdoom-stone-v1",
+ "contract": "pivot = the tile top vertex (x,y) = (0,0) corner of the 64x32 diamond, in sprite pixels; one sprite per tile; x pieces run along x, y pieces along y; _a/_b are the two 2 m texture phases (tile parity of x for x pieces, of y for y pieces)",
+ "pieces": {
+  "wall_x_a": {
+   "file": "wall_x_a.png",
+   "size": [
+    74,
+    159
+   ],
+   "pivot": [
+    37,
+    121
+   ],
+   "bbox": [
+    8,
+    11,
+    66,
+    152
+   ],
+   "sha256": "d5cac0ca57de0fbc7e7a1638c30ee6886784c445111ac691415d47967fab7f8b"
+  },
+  "corner_se": {
+   "file": "corner_se.png",
+   "size": [
+    74,
+    173
+   ],
+   "pivot": [
+    37,
+    135
+   ],
+   "bbox": [
+    4,
+    12,
+    70,
+    167
+   ],
+   "sha256": "7852984ba8bf980a316e8a175605f24de988bd825e91bdd57144f0c6c1813de0"
+  },
+  "arch_x": {
+   "file": "arch_x.png",
+   "size": [
+    74,
+    159
+   ],
+   "pivot": [
+    37,
+    121
+   ],
+   "bbox": [
+    8,
+    11,
+    66,
+    152
+   ],
+   "sha256": "e07d6f6a907d765960ed1680a2bce63b02fd1b73f8493d39f3a0b641fde4c4e5"
+  },
+  "bridge_x": {
+   "file": "bridge_x.png",
+   "size": [
+    74,
+    116
+   ],
+   "pivot": [
+    37,
+    78
+   ],
+   "bbox": [
+    3,
+    4,
+    71,
+    110
+   ],
+   "sha256": "16813de1c9b24231b11fec65c22f3e644e17745b25c5a8ca73f28342ef38c09d"
+  },
+  "wall_x_b": {
+   "file": "wall_x_b.png",
+   "size": [
+    74,
+    159
+   ],
+   "pivot": [
+    37,
+    121
+   ],
+   "bbox": [
+    8,
+    11,
+    66,
+    152
+   ],
+   "sha256": "566dda46df16b1b4f5e184a8686f194c7d6aa6b09dd4e16dfecd223b472249d1"
+  },
+  "wall_y_a": {
+   "file": "wall_y_a.png",
+   "size": [
+    74,
+    159
+   ],
+   "pivot": [
+    37,
+    121
+   ],
+   "bbox": [
+    8,
+    11,
+    66,
+    152
+   ],
+   "sha256": "cb223113bfc8ca718623bd5d28fcd66fcdd341684e2a67f515c31f2f25729ae1"
+  },
+  "wall_y_b": {
+   "file": "wall_y_b.png",
+   "size": [
+    74,
+    159
+   ],
+   "pivot": [
+    37,
+    121
+   ],
+   "bbox": [
+    8,
+    11,
+    66,
+    152
+   ],
+   "sha256": "c466c771c9534cfe68f0a453a1967c195d18a943aa140f2c3d4ef155fce03549"
+  },
+  "wall_x_slit": {
+   "file": "wall_x_slit.png",
+   "size": [
+    74,
+    159
+   ],
+   "pivot": [
+    37,
+    121
+   ],
+   "bbox": [
+    8,
+    11,
+    66,
+    152
+   ],
+   "sha256": "a674a6204293944b147d7e8b412431a78ce6cbe45992842a28fc038c9c13feab"
+  }
+ }
+}

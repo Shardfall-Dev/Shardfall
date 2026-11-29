@@ -57,8 +57,9 @@ with sync_playwright() as p:
     pg.click('[data-c=next]'); pg.wait_for_selector('[data-c=tpl]')
     tpls = J(pg, "[...document.querySelectorAll('[data-c=tpl]')].map(b => b.dataset.t)")
     check(len(tpls) == 12 and 'swordsman' in tpls and 'advanced' in tpls, 'twelve templates incl. Advanced', tpls)
+    town0 = J(pg, "__CC.draft.town")
     pg.click('[data-c=tpl][data-t=archer]'); check(J(pg, "__CC.draft.stats") == [30, 40, 10], 'Archer fills 30/40/10')
-    check(J(pg, "__CC.draft.town") == 'quay', 'a template never changes the town')
+    check(J(pg, "__CC.draft.town") == town0 == 'abeerdoom', 'a template never changes the town (new characters start in Abeerdoom)')
     pg.screenshot(path=f'{shots}/d2-profession.png')
     pg.click('[data-c=next]'); pg.wait_for_selector('[data-c=stv]')
     # budget: + at 0 left does nothing; − then + on another moves a point

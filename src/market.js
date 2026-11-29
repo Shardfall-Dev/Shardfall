@@ -1,4 +1,4 @@
-/* ================= THE MARKET: SHOP STOCK, PRICES AND PURSES (Living World phase 7, step 4, v0.85; master spec §21) =================
+/* ================= THE MARKET: SHOP STOCK, PRICES AND PURSES (Living World phase 7, step 4, v0.92; master spec §21) =================
    Shops used to sell anything in any number at one fixed price and buy anything at a fixed rate with bottomless gold. Now every
    shopkeeper has a real stock and a purse (the rules are pure, in src/world.js: SIM.mktTouch, mktPrice, mktBuy, mktSell, …):
      · Buying takes from the shelf; selling adds to it. A keeper only has so many swords: when they are gone they are gone until

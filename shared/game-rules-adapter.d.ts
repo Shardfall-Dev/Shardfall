@@ -28,6 +28,13 @@ export interface SimApi {
   senseRange(p: { sight: number; hear: number; nightVision: number }, c: { dark: number; activity: string; alert: boolean }): { sight: number; hear: number };
   detect(p: { sight: number; hear: number; nightVision: number }, c: { dark: number; activity: string; alert: boolean }, d: number, o: { los: boolean; moving: boolean; noisy: boolean; hidden: boolean }): 'seen' | 'heard' | null;
   newFactions(rules: unknown, opt?: unknown): SimFactions; FACTION_RULES: unknown;
-  stream(seed: number, name: string): () => number;
+  stream(seed: number, name: string): SimRng;
+  /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
+  newIds(saved?: { next: number }): SimIds;
+  packCreatures(list: SimCreatureRow[]): unknown[][];
+  unpackCreatures(rows: unknown, o: { validType(t: unknown): boolean; capOf(spawnerKey: unknown): number; maxHp(t: string): number }): { list: SimCreatureRow[]; dropped: number; why: Record<string, number> };
 }
+export interface SimRng { (): number; state(): number; setState(s: number): void }
+export interface SimIds { named(prefix: string, name: string): string; seq(prefix: string): string; claim(id: string): boolean; release(id: string): void; has(id: string): boolean; save(): { next: number }; readonly size: number }
+export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number }
 export declare function loadSim(srcDir?: string): SimApi;

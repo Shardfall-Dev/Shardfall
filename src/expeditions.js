@@ -1,4 +1,4 @@
-/* ================= NPC DUNGEON EXPEDITIONS (Living World phase 7, step 5, v0.85; master spec §17, §22 "dungeon expedition") =================
+/* ================= NPC DUNGEON EXPEDITIONS (Living World phase 7, step 5, v0.92; master spec §17, §22 "dungeon expedition") =================
    "Two NPC adventurers purchase supplies. They travel to a dungeon. They enter, fight and collect loot. One becomes injured. They
    retreat towards town." Now they do, with the adventurers' own rules (src/adventurers.js) and the pure decisions in src/world.js
    (SIM.expReady, expDepth, expNext):

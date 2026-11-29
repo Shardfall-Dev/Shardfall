@@ -51,7 +51,7 @@ function patPlan(c, so, L, grp) {
   if (!PATROL.on) return false;
   if (so.night && !ecoNight()) return true;   // the dead walk only at night: no trip now, and no daytime stand-in either
   let s = null;
-  const trip = SIM.ROADTRIP[L.type];   // v0.85: road trips by species (lizardmen patrol, bandits lurk by the road)
+  const trip = SIM.ROADTRIP[L.type];   // v0.92: road trips by species (lizardmen patrol, bandits lurk by the road)
   if (so.kind === 'patrol' || so.kind === 'haunt' || (so.kind === 'scout' && trip && trip.kind === 'lurk')) {
     const kind = so.kind === 'scout' ? 'lurk' : so.kind;
     const rt = patRoute(c, kind, trip && trip.along); if (!rt) { PATROL.stats.noRoute++; return so.kind === 'haunt'; }   // no road: an orc camp keeps its old short patrol, bandits their old scouting
@@ -75,7 +75,7 @@ function patSortieStep(m, dt) {
   if (s.kind === 'haunt' && !ecoNight() && s.phase !== 'back') patBack(m, s);   // dawn: the dead turn for their graves
   if (s.phase === 'out' || s.phase === 'back') {
     const list = s.phase === 'out' ? s.route : s.back, g = list[s.i];
-    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; m.act = patWaitAct(s); if (s.kind === 'lurk') for (const o of ecoFollowers(m).concat([m])) o.hidden = true; return; } return patHome(m, dt); }   // v0.85: bandits hide beside the road
+    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; m.act = patWaitAct(s); if (s.kind === 'lurk') for (const o of ecoFollowers(m).concat([m])) o.hidden = true; return; } return patHome(m, dt); }   // v0.92: bandits hide beside the road
     if (Math.hypot(g.x - m.x, g.y - m.y) < 3) { s.i++; s.legAt = GT; m.nav = null; return; }
     if (GT - s.legAt > PATROL.cfg.legTime) { s.i++; s.legAt = GT; m.nav = null; PATROL.stats.skipped++; return; }   // a waypoint it cannot reach never strands the patrol
     if (!m.nav || m.nav.goal.name !== 'wp' + s.phase + s.i || m.nav.state === 'done' || (m.nav.state === 'failed' && GT > (m.navRetry || 0))) {
@@ -111,7 +111,7 @@ function patEncTick() {
     if (!g) { PATROL.enc.aborted++; continue; }
     patSettle(m, g); n++;
   }
-  if (typeof ADV !== 'undefined' && ADV.on) for (const e of ADV.list) { if (n >= PATROL.cfg.encMax) break; if (seen.has(e)) continue; const g = patGatherAdv(e, far, seen); if (!g) continue; patSettleAdv(e, g); n++; }   // v0.85: an adventurer's fight far away
+  if (typeof ADV !== 'undefined' && ADV.on) for (const e of ADV.list) { if (n >= PATROL.cfg.encMax) break; if (seen.has(e)) continue; const g = patGatherAdv(e, far, seen); if (!g) continue; patSettleAdv(e, g); n++; }   // v0.92: an adventurer's fight far away
 }
 /* everyone in the fight: who strikes whom (and who runs from whom) within cfg.encGroup of the first. null if the fight is not
    ours to settle: a member near the player, or anyone not a free creature in it or around it */
@@ -151,7 +151,7 @@ function patSettle(seed, g) {
   simEmit('CombatEnded', { actor: aidOf(seed), x: seed.x, y: seed.y, detail: { outcome: 'settled at a distance', secs: res.secs, fighters: rows.length, dead, fled, winner: res.winner } });
 }
 
-/* ---------- distant fights with adventurers in them (v0.85, §25 tier C) ----------
+/* ---------- distant fights with adventurers in them (v0.92, §25 tier C) ----------
    An adventurer fighting creatures far from the player (everyone in the fight beyond tier B) is settled the same way: its accuracy,
    defence, weapon damage scaled by Tactics, Anatomy and Strength (or its attack spell for a mage), armour, the bandages and draughts
    it has (used between blows below its bandage threshold, and spent), and its courage (it runs at the health it would run at).

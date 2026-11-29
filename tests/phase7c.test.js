@@ -1,9 +1,9 @@
-// usage: node tests/phase7c.test.js Shardfall_v0.85.html — the pure rules of the last Living World phase 7 steps (src/world.js, v0.85):
+// usage: node tests/phase7c.test.js Shardfall_v0.92.html — the pure rules of the last Living World phase 7 steps (src/world.js, v0.92):
 // NPC recovery (recoverRate, needsCare, tendPick), the market (mktTarget, mktTouch restock and raw materials, prices within bounds,
 // buying, selling against the purse, essentials never sold out, deliveries, save rows), road trips (ROADTRIP), bandages inside a
 // settled fight (resolveEncounter heal) and dungeon expeditions (expReady, expDepth, expNext, expRows).
 const fs = require('fs');
-const html = fs.readFileSync(process.argv[2] || 'Shardfall_v0.85.html', 'utf8');
+const html = fs.readFileSync(process.argv[2] || 'Shardfall_v0.92.html', 'utf8');
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 const src = scripts.find(t => t.includes('SIM.VERSION'));
 const m = { exports: {} }; new Function('module', 'globalThis', src)(m, {}); const SIM = m.exports;

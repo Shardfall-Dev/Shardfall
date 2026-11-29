@@ -1,0 +1,12 @@
+{
+ "name": "Gear batch 2: 12 rigid items for the armor sets (helmets M16, shields M17, weapons). Approved by the owner on 2026-11-28 with a cap of 54 credits.",
+ "notes": "Same recipe as the stage 2 items pilot: create3DModelImage (0.5) then create3DModel prop at about 10k triangles (4). Fitted in Blender by make_armor_set.py (ludo_items in configs/armor_sets_v1.json).",
+ "items": [
+  {"group": "helmets", "op": "create3DModelImage", "count": 4, "what": "bascinet, open_helm, norse_helm, closed_helm"},
+  {"group": "helmets", "op": "create3DModel:prop", "count": 4, "what": "the same 4"},
+  {"group": "shields", "op": "create3DModelImage", "count": 3, "what": "wooden_shield (round), metal_shield (round), kite_shield"},
+  {"group": "shields", "op": "create3DModel:prop", "count": 3, "what": "the same 3"},
+  {"group": "weapons", "op": "create3DModelImage", "count": 5, "what": "mace, hammer (war hammer), waraxe, spear, glaive (halberd)"},
+  {"group": "weapons", "op": "create3DModel:prop", "count": 5, "what": "the same 5"}
+ ]
+}

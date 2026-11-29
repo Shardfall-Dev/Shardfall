@@ -1,14 +1,14 @@
-# Living World phase 7, the last steps, in the built game (Playwright + Chrome; master spec §17, §18, §21, §22, §25, §29 G, v0.85):
+# Living World phase 7, the last steps, in the built game (Playwright + Chrome; master spec §17, §18, §21, §22, §25, §29 G, v0.92):
 # NPC healing and recovery (a hurt townsperson walks to the town healer and is treated until fit; poison is cured; Hale patches up
 # Tobin), the market (real stock, prices within bounds, sold out, essentials never out, the keeper's purse, restocking from the
 # town's stores, the merchant's cargo, saved and loaded, an older save without it, ?mkt=off), road trips (Scalemire's lizardmen on
 # the road, Cutpurse Hollow's bandits lying in wait beside it, harpies and trolls staying home), distant fights with an adventurer
 # settled (and never beside you), and an NPC dungeon expedition to the Sunken Bell (supplies, the journey, inside, the retreat when
 # one is badly hurt, home, the dungeon resting, saved).
-# usage: python3 tests/world-smoke/phase7c.py Shardfall_v0.85.html [/path/to/chrome]   (also run by world-smoke/run.py)
+# usage: python3 tests/world-smoke/phase7c.py Shardfall_v0.92.html [/path/to/chrome]   (also run by world-smoke/run.py)
 import sys, json, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.85.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.92.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
 SEED = "S => { let a = %d >>> 0; S.setRng(() => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }); }"

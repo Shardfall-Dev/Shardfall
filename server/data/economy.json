@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.81",
- "world": "a84a2925",
+ "build": "0.86",
+ "world": "6004300f",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -17,9 +17,45 @@
    "role": "armourer",
    "kind": "shop",
    "name": "Ansel, armourer",
-   "x": 1404.34,
-   "y": 398.63,
+   "x": 1406.48,
+   "y": 398.74,
    "town": "mynoc"
+  },
+  {
+   "key": "armourer|Edric Mailwright, armourer",
+   "role": "armourer",
+   "kind": "shop",
+   "name": "Edric Mailwright, armourer",
+   "x": 605.5,
+   "y": 852.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "armourer|Hester Vane, armourer",
+   "role": "armourer",
+   "kind": "shop",
+   "name": "Hester Vane, armourer",
+   "x": 439,
+   "y": 945.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "banker|Aldous Penwright, West Bank banker",
+   "role": "banker",
+   "kind": "bank",
+   "name": "Aldous Penwright, West Bank banker",
+   "x": 398.5,
+   "y": 1023.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "banker|Ambrose Marsh, East Bank banker",
+   "role": "banker",
+   "kind": "bank",
+   "name": "Ambrose Marsh, East Bank banker",
+   "x": 560.5,
+   "y": 1036.6,
+   "town": "abeerdoom"
   },
   {
    "key": "banker|Hobb, Mynoc banker",
@@ -67,12 +103,30 @@
    "town": "moonglen"
   },
   {
+   "key": "banker|Wynne Reed, West Bank clerk",
+   "role": "banker",
+   "kind": "bank",
+   "name": "Wynne Reed, West Bank clerk",
+   "x": 402.5,
+   "y": 1023.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "banker|Ysabel Fenn, East Bank clerk",
+   "role": "banker",
+   "kind": "bank",
+   "name": "Ysabel Fenn, East Bank clerk",
+   "x": 564.5,
+   "y": 1036.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "butcher|Hesk, butcher",
    "role": "butcher",
    "kind": "shop",
    "name": "Hesk, butcher",
-   "x": 1370.71,
-   "y": 371.72,
+   "x": 1372.64,
+   "y": 371.5,
    "town": "mynoc"
   },
   {
@@ -83,6 +137,33 @@
    "x": 468.5,
    "y": 286.5,
    "town": null
+  },
+  {
+   "key": "carpenter|Edwin Hartwood, joiner",
+   "role": "carpenter",
+   "kind": "shop",
+   "name": "Edwin Hartwood, joiner",
+   "x": 424.5,
+   "y": 929.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "fishmonger|Dunstan Reel, fishmonger",
+   "role": "fishmonger",
+   "kind": "shop",
+   "name": "Dunstan Reel, fishmonger",
+   "x": 507,
+   "y": 1099.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "fishmonger|Old Brine Tess, fishmonger",
+   "role": "fishmonger",
+   "kind": "shop",
+   "name": "Old Brine Tess, fishmonger",
+   "x": 457,
+   "y": 1101.6,
+   "town": "abeerdoom"
   },
   {
    "key": "fishmonger|Old Cray, fishmonger",
@@ -101,6 +182,24 @@
    "x": 846.5,
    "y": 877.6,
    "town": "skara"
+  },
+  {
+   "key": "fletcher|Ewart Yarrow, bowyer",
+   "role": "fletcher",
+   "kind": "shop",
+   "name": "Ewart Yarrow, bowyer",
+   "x": 423,
+   "y": 899.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "healer|Brother Cael, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Brother Cael, healer",
+   "x": 424.5,
+   "y": 918.6,
+   "town": "abeerdoom"
   },
   {
    "key": "healer|Brother Lune, healer",
@@ -139,6 +238,15 @@
    "town": "mynoc"
   },
   {
+   "key": "healer|Sister Ilse, healer",
+   "role": "healer",
+   "kind": "trainer",
+   "name": "Sister Ilse, healer",
+   "x": 537.5,
+   "y": 996.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "healer|Sister Maud, healer",
    "role": "healer",
    "kind": "trainer",
@@ -161,9 +269,36 @@
    "role": "innkeeper",
    "kind": "shop",
    "name": "Bess Kettleby, publican",
-   "x": 1389.66,
-   "y": 369.5,
+   "x": 1387.54,
+   "y": 372.3,
    "town": "mynoc"
+  },
+  {
+   "key": "innkeeper|Edda Lumen, innkeeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Edda Lumen, innkeeper",
+   "x": 558.2,
+   "y": 873.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "innkeeper|Godric Danner, tavern keeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Godric Danner, tavern keeper",
+   "x": 448.2,
+   "y": 975.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "innkeeper|Hugh Laurel, innkeeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Hugh Laurel, innkeeper",
+   "x": 422.2,
+   "y": 875.6,
+   "town": "abeerdoom"
   },
   {
    "key": "innkeeper|Maeve, innkeeper",
@@ -175,6 +310,15 @@
    "town": "skara"
   },
   {
+   "key": "innkeeper|Maud Ashgrove, innkeeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Maud Ashgrove, innkeeper",
+   "x": 392.2,
+   "y": 1067.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "innkeeper|Pell, innkeeper",
    "role": "innkeeper",
    "kind": "shop",
@@ -184,6 +328,24 @@
    "town": "moonglen"
   },
   {
+   "key": "innkeeper|Salt Hanna, tavern keeper",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Salt Hanna, tavern keeper",
+   "x": 424.2,
+   "y": 1097.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "jeweller|Mireille Dask, jeweller",
+   "role": "jeweller",
+   "kind": "shop",
+   "name": "Mireille Dask, jeweller",
+   "x": 425,
+   "y": 1024.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "mage|Magister Orrin",
    "role": "mage",
    "kind": "shop",
@@ -191,6 +353,24 @@
    "x": 2371.5,
    "y": 834.6,
    "town": "moonglen"
+  },
+  {
+   "key": "mage|Magister Vell Arrant",
+   "role": "mage",
+   "kind": "shop",
+   "name": "Magister Vell Arrant",
+   "x": 509.5,
+   "y": 997,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "miner|Greta Delve, mine foreman",
+   "role": "miner",
+   "kind": "shop",
+   "name": "Greta Delve, mine foreman",
+   "x": 595.5,
+   "y": 849.6,
+   "town": "abeerdoom"
   },
   {
    "key": "miner|Tollin, mine stores",
@@ -206,18 +386,36 @@
    "role": "musician",
    "kind": "shop",
    "name": "Lark, fiddler",
-   "x": 1363.79,
-   "y": 393.5,
+   "x": 1361.56,
+   "y": 391.18,
    "town": "mynoc"
+  },
+  {
+   "key": "musician|Maestra Lirien Vale, conservatory",
+   "role": "musician",
+   "kind": "shop",
+   "name": "Maestra Lirien Vale, conservatory",
+   "x": 402,
+   "y": 898.4,
+   "town": "abeerdoom"
   },
   {
    "key": "outfitter|Dalla, outfitter",
    "role": "outfitter",
    "kind": "shop",
    "name": "Dalla, outfitter",
-   "x": 1392.48,
-   "y": 414.83,
+   "x": 1390.61,
+   "y": 414.62,
    "town": "mynoc"
+  },
+  {
+   "key": "outfitter|Wendel Crane, outfitter",
+   "role": "outfitter",
+   "kind": "shop",
+   "name": "Wendel Crane, outfitter",
+   "x": 426.5,
+   "y": 1067.6,
+   "town": "abeerdoom"
   },
   {
    "key": "outlaw|Mags, fence",
@@ -247,6 +445,33 @@
    "town": null
   },
   {
+   "key": "provisioner|Hal Brightwater, provisioner",
+   "role": "provisioner",
+   "kind": "shop",
+   "name": "Hal Brightwater, provisioner",
+   "x": 437.5,
+   "y": 1024.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "provisioner|Ottilie March, trader",
+   "role": "provisioner",
+   "kind": "shop",
+   "name": "Ottilie March, trader",
+   "x": 510,
+   "y": 1035.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "provisioner|Silas Saltrope, chandler",
+   "role": "provisioner",
+   "kind": "shop",
+   "name": "Silas Saltrope, chandler",
+   "x": 443,
+   "y": 1099.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "ranger|Ranger-captain Hale",
    "role": "ranger",
    "kind": "shop",
@@ -263,6 +488,24 @@
    "x": 2329.5,
    "y": 923.4,
    "town": "moonglen"
+  },
+  {
+   "key": "reagents|Nim Halloway, reagent seller",
+   "role": "reagents",
+   "kind": "shop",
+   "name": "Nim Halloway, reagent seller",
+   "x": 523,
+   "y": 995.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "scholar|Archivist Benedek Rhee",
+   "role": "scholar",
+   "kind": "trainer",
+   "name": "Archivist Benedek Rhee",
+   "x": 272,
+   "y": 952.2,
+   "town": "abeerdoom"
   },
   {
    "key": "scholar|Archivist Venn",
@@ -283,6 +526,24 @@
    "town": "moonglen"
   },
   {
+   "key": "scholar|Linus Ambry, scribe",
+   "role": "scholar",
+   "kind": "trainer",
+   "name": "Linus Ambry, scribe",
+   "x": 575,
+   "y": 1037.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "smith|Bertram Stoneharrow, royal smith",
+   "role": "smith",
+   "kind": "shop",
+   "name": "Bertram Stoneharrow, royal smith",
+   "x": 424.6,
+   "y": 947.4,
+   "town": "abeerdoom"
+  },
+  {
    "key": "smith|Brega, forgemistress",
    "role": "smith",
    "kind": "shop",
@@ -301,6 +562,15 @@
    "town": null
   },
   {
+   "key": "smith|Tobias Ironhand, mine-forge smith",
+   "role": "smith",
+   "kind": "shop",
+   "name": "Tobias Ironhand, mine-forge smith",
+   "x": 567.5,
+   "y": 856.8,
+   "town": "abeerdoom"
+  },
+  {
    "key": "stable|Dorn, stablehand",
    "role": "stable",
    "kind": "trainer",
@@ -310,13 +580,40 @@
    "town": "skaraland"
   },
   {
+   "key": "stable|Rolf Tanager, stablemaster",
+   "role": "stable",
+   "kind": "trainer",
+   "name": "Rolf Tanager, stablemaster",
+   "x": 288.5,
+   "y": 1096.6,
+   "town": "abeerdoom"
+  },
+  {
    "key": "stable|Wat, stablehand",
    "role": "stable",
    "kind": "trainer",
    "name": "Wat, stablehand",
-   "x": 1444.2,
-   "y": 402.85,
+   "x": 1443.28,
+   "y": 402.9,
    "town": "mynoc"
+  },
+  {
+   "key": "tailor|Corisande Gale, tailor",
+   "role": "tailor",
+   "kind": "shop",
+   "name": "Corisande Gale, tailor",
+   "x": 509,
+   "y": 979.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "tailor|Lisbet Thorne, clothier",
+   "role": "tailor",
+   "kind": "shop",
+   "name": "Lisbet Thorne, clothier",
+   "x": 437,
+   "y": 899.6,
+   "town": "abeerdoom"
   },
   {
    "key": "tailor|Merrin, tailor",
@@ -328,12 +625,21 @@
    "town": "vespar"
   },
   {
+   "key": "tanner|Brisk Morrow, tanner",
+   "role": "tanner",
+   "kind": "shop",
+   "name": "Brisk Morrow, tanner",
+   "x": 438.5,
+   "y": 930.2,
+   "town": "abeerdoom"
+  },
+  {
    "key": "tanner|Rurik, tanner",
    "role": "tanner",
    "kind": "shop",
    "name": "Rurik, tanner",
-   "x": 1458.53,
-   "y": 413.36,
+   "x": 1456.39,
+   "y": 413.35,
    "town": "mynoc"
   },
   {
@@ -350,8 +656,8 @@
    "role": "tinker",
    "kind": "shop",
    "name": "Tess Copperpot, tinker",
-   "x": 1414.28,
-   "y": 398.68,
+   "x": 1412.48,
+   "y": 398.83,
    "town": "mynoc"
   },
   {
@@ -364,21 +670,39 @@
    "town": null
   },
   {
+   "key": "trainer|Sergeant-at-arms Roderic Hale",
+   "role": "trainer",
+   "kind": "trainer",
+   "name": "Sergeant-at-arms Roderic Hale",
+   "x": 356,
+   "y": 953,
+   "town": "abeerdoom"
+  },
+  {
    "key": "trainer|Veteran Gorm Ashby",
    "role": "trainer",
    "kind": "trainer",
    "name": "Veteran Gorm Ashby",
-   "x": 1344.71,
-   "y": 402.41,
+   "x": 1343.85,
+   "y": 403.29,
    "town": "mynoc"
+  },
+  {
+   "key": "weaponsmith|Rosalind Edge, weaponsmith",
+   "role": "weaponsmith",
+   "kind": "shop",
+   "name": "Rosalind Edge, weaponsmith",
+   "x": 612.5,
+   "y": 852.6,
+   "town": "abeerdoom"
   },
   {
    "key": "weighmaster|Sabine Coll, weighmaster",
    "role": "weighmaster",
    "kind": "shop",
    "name": "Sabine Coll, weighmaster",
-   "x": 1423.67,
-   "y": 384.68,
+   "x": 1421.79,
+   "y": 384.5,
    "town": "mynoc"
   },
   {
@@ -477,6 +801,14 @@
    "cookedmeat",
    "knife"
   ],
+  "carpenter": [
+   "hatchet",
+   "pine",
+   "wooden_shield",
+   "buckler",
+   "repairkit",
+   "strap"
+  ],
   "fishmonger": [
    "fish",
    "cookedmeat",
@@ -495,6 +827,11 @@
    "bandage",
    "draught",
    "lanternoil"
+  ],
+  "jeweller": [
+   "ring",
+   "bracelet",
+   "necklace"
   ],
   "mage": [
    "vial",
@@ -762,6 +1099,18 @@
    "hatchet",
    "pickaxe",
    "rod"
+  ],
+  "weaponsmith": [
+   "dagger",
+   "kryss",
+   "spear",
+   "sword",
+   "battleaxe",
+   "glaive",
+   "mace",
+   "waraxe",
+   "hammer",
+   "bardiche"
   ],
   "weighmaster": [
    "ironbar",

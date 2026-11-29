@@ -69,7 +69,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded'];   // Expedition*: v0.85 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded'];   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -943,7 +943,7 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
     t += cfg.encTick;
     for (const f of F) {
       if (!active(f)) continue; const opp = foes(f); if (!opp.length) break;
-      if (f.heal && f.heal.uses > 0 && t >= f.heal.next && f.hp < f.max * f.heal.at) { f.heal.next = t + f.heal.every; f.heal.uses--; f.used++; f.hp = Math.min(f.max, f.hp + f.heal.amt[0] + Math.floor(rng() * (f.heal.amt[1] - f.heal.amt[0] + 1))); }   // v0.85: a bandage between blows
+      if (f.heal && f.heal.uses > 0 && t >= f.heal.next && f.hp < f.max * f.heal.at) { f.heal.next = t + f.heal.every; f.heal.uses--; f.used++; f.hp = Math.min(f.max, f.hp + f.heal.amt[0] + Math.floor(rng() * (f.heal.amt[1] - f.heal.amt[0] + 1))); }   // v0.92: a bandage between blows
       if (f.timid || (f.flee > 0 && f.hp < f.max * f.flee)) {   // running: away if faster than the quickest pursuer, or by luck
         const fast = Math.max(...opp.map(g => g.timid ? 0 : g.speed)), p = Math.min(.9, cfg.escape * Math.pow(f.speed / Math.max(.1, fast), 2));
         if (fast <= 0 || (t >= (f.tryAt || 0) && rng() < p)) { f.out = 'fled'; continue; }
@@ -961,7 +961,7 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
   return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows, used: f.used })) };
 };
 
-/* ================= Living World phase 7, the last steps (v0.85): recovery, the market, road trips, expeditions =================
+/* ================= Living World phase 7, the last steps (v0.92): recovery, the market, road trips, expeditions =================
    Pure rules, like the rest of this file: no DOM, no timers, no Math.random (the caller hands in its seeded stream). Everything
    here works from elapsed simulation time and plain state rows, so the same functions can run on the server later, where the
    world goes on whether or not anybody is playing (a shop that nobody visited for six hours is simply brought up to date). */
