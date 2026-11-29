@@ -75,7 +75,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `server/` — the game server (Node 22, TypeScript, Fastify, WebSocket, PostgreSQL, Supabase Auth): `server/src` (auth, accounts, characters, realtime, world tick, db), `server/dev` (docker compose: PostgreSQL + Supabase Auth + Mailpit), `server/Dockerfile`. `package.json` holds its scripts (`npm run dev`, `migrate`, `typecheck`, `test`). Docs: `docs/server/`.
 - `supabase/migrations/` — the online database schema (schema `game`), applied by the Supabase CLI or `npm run migrate`.
 - `src/tail.html` — closes the game script block and the page.
-- `build.sh` — joins the parts into the game: `./build.sh 0.71` → `Shardfall_v0.71.html` (web build, about 11 MB); `./build.sh 0.71 --offline` → `Shardfall_v0.71_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
+- `build.sh` — joins the parts into the game: `./build.sh 0.71` → `Shardfall_v0.71.html` (web build, about 11 MB); `./build.sh 0.71 --offline` → `Shardfall_v0.70_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
 - `Shardfall_v0.71.html` — the current built game.
 - `src/gear.js` — equipment appearance (`SF.GEAR`, pure, no DOM): one description of what a character looks like in its equipment, shared by the paper doll, the world sprite, NPCs and corpses: each piece's material channels (metal, wood, hide, cloth) from `SF.matOf` and `EQ.matColor`, stud metal, blade and handle, the occlusion rules (helmets and hair, two-handed weapons and the off hand), a stable appearance key, corpse snapshots, NPC presets and the clip → rig animation map.
 - `src/human-rig.js` — the layered human rig (`HUMAN_RIG`, pure): the classic-humans-v2 body with the layered-armor-v1 armor painter, 112×100 cells, 8 directions, 29 animations, both bodies; builds draw lists that `src/gear-render.js` paints.
@@ -160,6 +160,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Zombie check.** The zombie's one-pixel walk warning came from the view angle (both feet behind the pivot in one frame seen from the north-west), not from floating feet, so its config allows 5 px. The re-rendered sheet matches the shipped one, which is unchanged.
 - **No gameplay or save format change.**
 
+## v0.70 — Backpack grid rework, HUD in the gump style, painted flap, buttons and menu icons
+
+- **Fix:** the Backpack sort and filter chips wrap onto extra rows instead of scrolling sideways, so the last chip (Material) is never cut off.
+- **Backpack Grid, Sort: Category:** one continuous grid. A category with two or more items gets a small banner tile (name and count) in the flow; a lone item carries its category as a tiny tag on its tile. No more one mostly empty row per category.
+- **HUD:** the status block, target frame, radar, quest chip and round buttons (hotbar, Sprint, Say, menu) use the same carved-wood and brass look as the windows (CSS, same textures).
+- **Art (Ludo, 12 credits, UI total 22 of 40):** a painted bag flap on the Classic backpack, an oak button plate on window buttons, and eight painted menu icons (Character, Backpack, Skills, Spellbook, Journal, Map, Options, Event log). Picks are in `assets/art/ui/` (`bag-flap-v1`, `button-v1`, `menu-icon-*-v1`); small copies are inlined in `src/head.html`. No save change.
+
 ## v0.68 — Bestiary 2.0: eleven creatures with their own Ludo art
 
 - **Variants draw the Ludo sheets again.** The fourteen v0.61.2 variants (great hart, black bear and so on) had fallen back to plain shapes after the layout art system landed. They now share their base creature's layout, sheet and R mask (`BALIAS` in `src/game.js`, `b2Art` in `src/bestiary2.js`) and paint it in their own colour. The sheet still decodes only the first time one is on screen.
@@ -167,7 +174,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Where they live:** wild cells by biome from their own RNG stream, plus camps and dungeons (`B2_SITES`, `B2_WILD`). Farm animals spawn on plains only; the horse is not rideable yet (mounts are a separate system).
 - **Catalogue:** the eleven ids now have status `art1`. `build_catalogue.py --check` and `tests/bestiary2.test.js` cover them. Server data regenerated.
 - **No save format change.** Old saves load as before.
-- Test: `python3 tests/bestiary2-smoke/run.py Shardfall_v0.68.html` (25 creatures: definition, art, spawner, fight, spell, passive behaviour, corpse; two lineup screenshots).
+- Test: `python3 tests/bestiary2-smoke/run.py Shardfall_v0.70.html` (25 creatures: definition, art, spawner, fight, spell, passive behaviour, corpse; two lineup screenshots).
 
 ## v0.67 — War mode online, and the wiki's controls
 
