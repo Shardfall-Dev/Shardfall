@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.52",
- "world": "33ddfee3",
+ "build": "0.57",
+ "world": "a84a2925",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -13,12 +13,21 @@
    "town": null
   },
   {
+   "key": "armourer|Ansel, armourer",
+   "role": "armourer",
+   "kind": "shop",
+   "name": "Ansel, armourer",
+   "x": 1404.34,
+   "y": 398.63,
+   "town": "mynoc"
+  },
+  {
    "key": "banker|Hobb, Mynoc banker",
    "role": "banker",
    "kind": "bank",
    "name": "Hobb, Mynoc banker",
-   "x": 1400.5,
-   "y": 368.4,
+   "x": 1387.5,
+   "y": 386.7,
    "town": "mynoc"
   },
   {
@@ -56,6 +65,15 @@
    "x": 2325.5,
    "y": 834.6,
    "town": "moonglen"
+  },
+  {
+   "key": "butcher|Hesk, butcher",
+   "role": "butcher",
+   "kind": "shop",
+   "name": "Hesk, butcher",
+   "x": 1370.71,
+   "y": 371.72,
+   "town": "mynoc"
   },
   {
    "key": "campbank|Crow, camp strongbox",
@@ -116,8 +134,8 @@
    "role": "healer",
    "kind": "trainer",
    "name": "Sister Ewe, healer",
-   "x": 1391.5,
-   "y": 395.5,
+   "x": 1423.5,
+   "y": 397.6,
    "town": "mynoc"
   },
   {
@@ -137,6 +155,15 @@
    "x": 2341.5,
    "y": 853.5,
    "town": "moonglen"
+  },
+  {
+   "key": "innkeeper|Bess Kettleby, publican",
+   "role": "innkeeper",
+   "kind": "shop",
+   "name": "Bess Kettleby, publican",
+   "x": 1389.66,
+   "y": 369.5,
+   "town": "mynoc"
   },
   {
    "key": "innkeeper|Maeve, innkeeper",
@@ -170,8 +197,26 @@
    "role": "miner",
    "kind": "shop",
    "name": "Tollin, mine stores",
-   "x": 1414.5,
-   "y": 374.4,
+   "x": 1417.5,
+   "y": 372,
+   "town": "mynoc"
+  },
+  {
+   "key": "musician|Lark, fiddler",
+   "role": "musician",
+   "kind": "shop",
+   "name": "Lark, fiddler",
+   "x": 1363.79,
+   "y": 393.5,
+   "town": "mynoc"
+  },
+  {
+   "key": "outfitter|Dalla, outfitter",
+   "role": "outfitter",
+   "kind": "shop",
+   "name": "Dalla, outfitter",
+   "x": 1392.48,
+   "y": 414.83,
    "town": "mynoc"
   },
   {
@@ -242,8 +287,8 @@
    "role": "smith",
    "kind": "shop",
    "name": "Brega, forgemistress",
-   "x": 1401.5,
-   "y": 382.5,
+   "x": 1408.34,
+   "y": 389.81,
    "town": "mynoc"
   },
   {
@@ -265,6 +310,15 @@
    "town": "skaraland"
   },
   {
+   "key": "stable|Wat, stablehand",
+   "role": "stable",
+   "kind": "trainer",
+   "name": "Wat, stablehand",
+   "x": 1444.2,
+   "y": 402.85,
+   "town": "mynoc"
+  },
+  {
    "key": "tailor|Merrin, tailor",
    "role": "tailor",
    "kind": "shop",
@@ -272,6 +326,15 @@
    "x": 1849.5,
    "y": 735.4,
    "town": "vespar"
+  },
+  {
+   "key": "tanner|Rurik, tanner",
+   "role": "tanner",
+   "kind": "shop",
+   "name": "Rurik, tanner",
+   "x": 1458.53,
+   "y": 413.36,
+   "town": "mynoc"
   },
   {
    "key": "tinker|Pip, tinker",
@@ -283,6 +346,15 @@
    "town": "vespar"
   },
   {
+   "key": "tinker|Tess Copperpot, tinker",
+   "role": "tinker",
+   "kind": "shop",
+   "name": "Tess Copperpot, tinker",
+   "x": 1414.28,
+   "y": 398.68,
+   "town": "mynoc"
+  },
+  {
    "key": "trainer|Master Vey, trainer",
    "role": "trainer",
    "kind": "trainer",
@@ -290,6 +362,24 @@
    "x": 102,
    "y": 274,
    "town": null
+  },
+  {
+   "key": "trainer|Veteran Gorm Ashby",
+   "role": "trainer",
+   "kind": "trainer",
+   "name": "Veteran Gorm Ashby",
+   "x": 1344.71,
+   "y": 402.41,
+   "town": "mynoc"
+  },
+  {
+   "key": "weighmaster|Sabine Coll, weighmaster",
+   "role": "weighmaster",
+   "kind": "shop",
+   "name": "Sabine Coll, weighmaster",
+   "x": 1423.67,
+   "y": 384.68,
+   "town": "mynoc"
   },
   {
    "key": "workshop|Fen, bowyer",
@@ -360,6 +450,33 @@
    "scroll.23",
    "scroll.24"
   ],
+  "armourer": [
+   "ringmail_tunic",
+   "ringmail_sleeves",
+   "ringmail_gloves",
+   "ringmail_leggings",
+   "chain_coif",
+   "chain_tunic",
+   "chain_leggings",
+   "plate_gorget",
+   "plate_chest",
+   "plate_arms",
+   "plate_gauntlets",
+   "plate_leggings",
+   "bascinet",
+   "open_helm",
+   "closed_helm",
+   "plate_helm",
+   "buckler",
+   "metal_shield",
+   "kite_shield",
+   "repairkit"
+  ],
+  "butcher": [
+   "meat",
+   "cookedmeat",
+   "knife"
+  ],
   "fishmonger": [
    "fish",
    "cookedmeat",
@@ -429,6 +546,25 @@
    "bandage",
    "cookedmeat",
    "lanternoil"
+  ],
+  "musician": [
+   "lute"
+  ],
+  "outfitter": [
+   "bedroll",
+   "kindling",
+   "blankmap",
+   "cloak",
+   "boots",
+   "shoes",
+   "knife",
+   "rod",
+   "hatchet",
+   "bandage",
+   "cookedmeat",
+   "cookedfish",
+   "lanternoil",
+   "vial"
   ],
   "outlaw": [
    "bandage",
@@ -561,6 +697,17 @@
    "studded_tunic",
    "studded_leggings"
   ],
+  "tanner": [
+   "hide",
+   "strap",
+   "leather_cap",
+   "leather_gorget",
+   "leather_tunic",
+   "leather_sleeves",
+   "leather_gloves",
+   "leather_leggings",
+   "knife"
+  ],
   "tinker": [
    "tongs",
    "pickaxe",
@@ -588,6 +735,10 @@
    "hatchet",
    "pickaxe",
    "rod"
+  ],
+  "weighmaster": [
+   "ironbar",
+   "tongs"
   ],
   "workshop": [
    "shortbow",
@@ -858,6 +1009,13 @@
    "alchemy",
    "tasteidentification"
   ],
+  "armourer": [
+   "blacksmithy",
+   "armslore"
+  ],
+  "butcher": [
+   "cooking"
+  ],
   "fishmonger": [
    "fishing"
   ],
@@ -886,6 +1044,12 @@
   ],
   "miner": [
    "mining"
+  ],
+  "musician": [
+   "musicianship",
+   "peacemaking",
+   "provocation",
+   "enticement"
   ],
   "outlaw": [
    "hiding",
@@ -933,6 +1097,9 @@
   "tailor": [
    "tailoring"
   ],
+  "tanner": [
+   "tailoring"
+  ],
   "tinker": [
    "tinkering"
   ],
@@ -944,6 +1111,10 @@
    "tactics",
    "parrying",
    "archery"
+  ],
+  "weighmaster": [
+   "mining",
+   "itemidentification"
   ],
   "workshop": [
    "bowcraft",

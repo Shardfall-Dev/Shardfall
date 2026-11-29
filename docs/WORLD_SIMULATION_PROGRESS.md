@@ -4,7 +4,7 @@ The roadmap is `docs/WORLD_SIMULATION_MASTER.md` (the full specification, unchan
 
 **Status words:** **Tested** — implemented and covered by an automated test that passes. **Implemented** — in the build, checked by hand only. **Partial** — some of the item is in; the rest is listed. **Planned** — not started. **Blocked** — waiting on something named.
 
-**Current build:** v0.46 (`Shardfall_v0.46.html`), branch `feature/living-world-phase7a`, on main at v0.43 (phases 5 and 6 complete). Phase 7, step 1: merchant ambushes. (v0.38–v0.42 and v0.44 belong to the server work in #57, #58, #60 and #62.)
+**Current build:** v0.53 (`Shardfall_v0.53.html`), branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66, merchant ambushes), with main at v0.43.1 merged in. Phase 7, step 2: camp patrols on the roads, hunting grounds, distant fights settled. (v0.47–v0.52 belong to the server work in #57–#72; v0.54 is claimed by the orc art pilot.)
 
 ---
 
@@ -21,7 +21,7 @@ The spec's development sequence (§29, phases A–G) is numbered 1–7 here. Eac
 | 4 | D | Living NPCs: named townsfolk with homes, workplaces and schedules; guards patrolling; merchants travelling; resource workers; basic adventurers | 1, 2, 3 (factions) | **Tested** (v0.27); adventurers moved to phase 5, which gives NPCs combat |
 | 5 | E | Shared combat and law: NPC-vs-NPC and NPC-vs-monster combat, NPC spellcasting through Magery, actor death and looting, criminal flags, murder counts, guards, witnesses | 1, 3, 4 | **Tested**: step 1 (NPCs as combatants, guards fight creatures, v0.30); step 2 (notoriety, aggression, criminal flags, witnesses, guards against you, murder counts, v0.34); step 3 (NPC adventurers and NPC Magery, v0.36); step 4 (NPC death, bodies, looting crimes, the first NPC outlaws, v0.39) |
 | 6 | F | Persistence and optimisation: world-state save (regions, camps, corpses, cargo), simulation tiers A/B/C, spatial index, mobile profiling, regression tests | 1–5 | **Tested**: step 1 (tiers A/B/C, the population saved creature by creature, phone profiling, v0.35); step 2 (creature remains and merchant cargo through a reload, the phone back-buffer budget, the long-run world checks in the soak, v0.43). NPC adventurers (v0.36) and townsfolk bodies (v0.39) were saved by phase 5 |
-| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Partial**: step 1 (merchant ambushes: Brigand's Rest, raids on the cart road, Hale the caravan guard, the cargo abandoned, carried off and recovered, adventurers answering the cry, v0.46) **Tested**; camp patrols on the roads, NPC healing, the economy and dungeon expeditions planned |
+| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Partial**: step 1 (merchant ambushes: Brigand's Rest, raids on the cart road, Hale the caravan guard, the cargo abandoned, carried off and recovered, adventurers answering the cry, v0.46) **Tested**; step 2 (camp patrols on the roads: Kragmaw's road routes, the Barrows' night walks, Greywolf's hunting grounds, distant creature fights settled, v0.53) **Tested**; NPC healing, the economy and dungeon expeditions planned |
 
 Spatial indexing (phase 6 in the spec) is needed earlier: phase 3 adds dozens of roaming actors with perception, and `aiMon` already checks every entity against every other for push-apart (see Performance). Plan to pull a chunk index into phase 3.
 
@@ -451,6 +451,57 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
+## Phase 7, step 2 — Camp patrols on the roads (v0.53) — **Tested**
+
+Branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66). The spec's camps (§16: "Orcs should leave their camp to patrol", "Wolves should travel between hunting grounds and their den", "Undead should roam around graveyards more actively at night"), the "orc patrol", "predator hunting" and "graveyard disturbance" encounters (§22), and tier C's "bounded encounter resolution" (§25). The game side is `src/patrols.js`; the pure rules are in `src/world.js`.
+
+### What was built
+
+- **Road routes** (`SIM.densify`, `SIM.patrolRoute`, `patRoute`): the map's roads (`ANN.roads`, the Anniabreen roads and the Southern Reach roads) sampled every 4 m. A patrol takes the road nearest its camp's trail end (within 70 m), starts at the road point nearest it, and walks `PATROL_ALONG` metres in a random direction (120 m for orcs, 80 m for the dead), a waypoint every 22 m. It stops before any point in a town's jurisdiction (`protAt`), a blocking tile or water; if one direction gives less than 30 m it goes the other way. Each waypoint is snapped to walkable ground.
+- **The trip** (`patSortieStep`): out along the waypoints on the navigator (legs of at most 50 m, as every creature journey), a look round at the far end (12 s for orcs, 40 s for the dead), then the same road back (`patBack`) and up the trail home (`patHome`). A waypoint not reached in 90 s is skipped, so nothing is stranded. The followers keep together behind the leader as before.
+  - **Kragmaw Camp** (orcs): its trail meets the reachE road almost at once; the route runs about 115 m west along it. Patrols every 160–280 s, as before.
+  - **Ashen Barrows** (skeletons, new `sortie: { kind: 'haunt', night: true }`): pairs walk the reachS road towards Southwatch at night only (`ecoNight`: sunset, night, deep night), stopping outside its jurisdiction, and turn back at dawn.
+  - **Greywolf Den** (dire wolves, packs): hunting trips go to a hunting ground (`SIM.huntGrounds`): the den's prey spawners (deer, hares, boar) 60–160 m away, best stocked and nearest first, at most three, never two within 25 m; `SIM.pickGround` picks one weighted by the prey alive there. Only at its ground (`patMayHunt`) may a pack on a trip hunt; then the chase is theirs, and they go home afterwards.
+  - Any other camp keeps its phase 3 sortie. A camp with no road near its trail (`noRoute`) keeps the old short patrol.
+- **Meeting something on the road.** A patrol that sees an enemy (you, an adventurer, wildlife of a hostile faction) breaks off the trip and fights with its own decisions. The survivors go back to the camp (`state 'return'`). The trip counts as `fought` (or `fallen` if the leader died).
+- **Their own dice.** Route directions, hunting-ground picks and settled fights draw from a seeded stream of their own (`SIM.stream(seed, 'patrols')`), so they shift no other system's random numbers.
+- **Distant fights** (`patEncTick`, `patGather`, `patSettle`, `SIM.resolveEncounter`): once a second, a fight between creatures (chase, wind-up, strike or recovery with a creature target) with every fighter beyond tier B + hysteresis of the player (126 m at the usual radii) is gathered (everyone striking or fleeing from anyone in it, within 25 m) and settled at once, at most three per second:
+  - Each fighter brings its own numbers: accuracy (`fighter().atk`, with the monster accuracy bonus), defence, damage range, blow interval (wind-up + recovery), speed, retreat rule (`flee`) and timidity. The abstract fight runs in 0.5 s steps for at most 60 s: blows hit by `SF.hitChance` and are reduced by the target's armour (`SF.mitigate`); a timid creature or one past its retreat threshold tries to get away once a second (chance 0.3 × (its speed / the fastest pursuer's)², at most 0.9).
+  - The dead die through `killMon` with the killer named (one body, one loot roll, one `ActorKilled`, camp and spawner counts, a predator feeds). Survivors keep the health they had left (and regenerate on the way home as before). A creature that got away is put down 8–16 m away from the fight, still beyond tier B. A draw (time ran out) sends the side worse off away. One `CombatEnded` (`settled at a distance`) per fight.
+  - Never settled: anything with you, a pet, Wren, a townsperson, a guard or an adventurer in it or near it (`target` or `foe` on any non-creature within 40 m), raiders, quest and developer creatures, pacified, tamed-in-progress or lured creatures, a three-way brawl, protected ground, or any fighter within tier B. Raids (step 1) still play out step by step.
+- **Fixes found on the way** (`src/ecology.js`, `src/game.js`, `src/living.js`):
+  - `ecoSortieEnd` cleared the chase anchor, so a sortie that broke off to fight measured its pursuit from the camp: a patrol 45 m out (and a hunting pack 100 m out) gave up the chase at once. A trip broken off to fight now keeps its anchor where it stands; a pack member out on a trip (more than 20 m from home) joining its leader's chase sets its own.
+  - (The stuck walk home seen while testing is fixed by v0.43.1, merged in from main.)
+  - A creature restored more than 25 m from home (saved out on a trip) walks home (`state 'return'`) instead of roaming towards it in straight lines.
+  - Paths ran straight through tree and rock trunks. The navigator lets a path cross a tree's tile (the body slides round the trunk), but path smoothing (`navClear`) ignored the trunk, so a smoothed leg could aim through it, and a waypoint at a tree's centre could never be reached (the trunk keeps a body 0.46 m away). On a slow CPU an orc patrol leaving Kragmaw wedged between a trunk and the palisade and never got out (the flaky phase 3 check "an orc patrol leaves Kragmaw", reproduced with the CPU slowed 6×). Now a smoothed leg never runs through a trunk (`navTrunk`), a tree's tile costs 3 so paths go round it when they can, and a waypoint on a tree counts as reached within 0.56 m.
+- **Developer panel:** a patrols line (each trip out with its phase and waypoint, the counters, the distant fights settled with deaths and escapes and the last one). The ecosystem line keeps counting sorties.
+- **Not saved.** A trip in progress is called off by a reload, like a raid. No save format change.
+- `?patrol=off` brings back the phase 3 sorties (no night walks, no hunting grounds) and steps every fight.
+
+### Tests
+
+- `node tests/patrols.test.js Shardfall_v0.53.html` (26 checks): `densify`; `patrolRoute` (nearest start, spacing, length, turning, blocked ground, too far from the road, a blocked road, bends); `huntGrounds` and `pickGround`; `resolveEncounter` (same seed same result, bounded, a troll beats a lone wolf, every death has a killer, two wolves sometimes catch a deer and sometimes it gets away, timid creatures never hurt each other, a draw at the time limit, bad rows, armour that absorbs everything).
+- `python3 tests/world-smoke/phase7b.py Shardfall_v0.53.html` (also run by `world-smoke/run.py`), 25 checks in Chrome at phone size:
+  1. Kragmaw sends 2–3 orcs along the reachE road: 6 waypoints within 1 m of the road, none in a jurisdiction or water, about 115 m along it; the setting out is an event.
+  2. They reach the far end (about 36 s), look around, keep together (within 12 m) and walk back home (about 48 s); never a step on protected ground; no waypoint skipped.
+  3. You stand on their road: they attack (breaking off the patrol); with you gone, the survivors go home.
+  4. By day the Barrows send nobody; at night the dead walk the reachS road (5 waypoints, outside Southwatch's jurisdiction), and at dawn they turn back and get home.
+  5. Greywolf's pack sets out for a hunting ground (beside a prey spawner, 60–170 m from the den), gets there, hunts what it finds and keeps after it.
+  6. A reload mid-patrol brings back the same creatures (no duplicates), walking home, and they get there; the developer panel.
+  7. Tiers on, about 1,000 m from the player: six orc-and-wolf fights are each settled at once with one `settled at a distance` event; every death has one body with its killer and one `ActorKilled`, and is gone from the registry. The same fight beside the (hidden) player is fought blow by blow; with an adventurer in it, it is never settled.
+  8. `?patrol=off`: the old short patrol, no night walks, no fight settled.
+
+### Decisions
+
+- **Routes follow the roads the map already has.** No new patrol data: the roads and each camp's trail end decide the route, so a camp added later with a trail gets one too.
+- **Only creature-only fights out of sight are settled.** Anything with a person in it carries the law, loot rights and the player's stake, so it is always stepped. The settled fight uses the same numbers as the real one, so outcomes stay in proportion; it is not meant to match blow for blow.
+- **Patrols are not saved**, like raids: a reload sends them home. Saving them would mean saving routes and leaders for a few minutes of walking.
+
+### Not done yet (phase 7)
+
+- NPC healing and recovery; the economy behind the stores; dungeon expeditions (below).
+- Lizardmen (Scalemire) and the other camps have no road trips yet; harpies and trolls keep their territories.
+
 ## Fix — Standing about at home; orphaned path searches (v0.52.1) — **Tested**
 
 The soak's stuck check still flaked after v0.43.2. The actors it named were home (Mynoc square, the outlaw camp), cycling hunt → return → town on the spot after every hunting ground failed to path. Giving up the hunt at home now rests in town for five minutes (`advGiveUp`). An adventurer more than 240 m from home (beyond its hunting grounds) heads home first, by the travel graph (`advFar`). A badly hurt adventurer in town rests to 90% before going back for its body, which ends a flee/reclaim loop. A town counts at least as far as its inn (Moonglen's is 51 m out), which ends a shuffle on the 40 m line. The path queue drops searches whose walker no longer waits for them; those orphans starved the queue, so real searches timed out. The sfx smoke waits on conditions instead of fixed pauses, and the creation smoke's bandage check waits out the 15 s self-bandage. Check-build, rules suites, sfx smoke, adventurer world smoke and two 1-day soaks pass.
@@ -512,7 +563,7 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 - Dungeon expeditions (the interiors are not built yet).
 - Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
 
-## Fix — Living World save gaps (v0.52.2) — **Tested**
+## Fix — Living World save gaps (v0.57.1) — **Tested**
 
 From the v0.46 audit. No new behaviour, only what a reload used to lose:
 - **Tobin's cargo** (`src/townlife.js` `traderThink`, `lifeLostSave` / `lifeLostLoad`): saved mid-leg, he sets out again with the same goods instead of replacing them without a sale. Saved just after he abandoned the cart, the pile reloads as his (`piles[].cargo`, owner kept) and he is put back on the road beside it, heading for the same market, so `ambTraderDetour` takes him back for it. A reload still calls off the raid.
@@ -1093,9 +1144,9 @@ v0.26 merges phase 3 with the equipment and paper doll work (#19, which already 
 
 ## Next task
 
-Phase 7, step 1 (merchant ambushes) is done. The rest of phase 7, emergent gameplay (§29 G):
+Phase 7, steps 1 (merchant ambushes, v0.46) and 2 (camp patrols on the roads, v0.53) are done. The rest of phase 7, emergent gameplay (§29 G):
 
-1. Camp patrols and sorties that reach the roads (orc patrols from Kragmaw, wolf packs from Greywolf Den); tier C encounter resolution for distant fights between creatures.
-2. NPC healing and recovery between fights: Hale and Tobin patching up after a raid, the healer adventurer tending wounded townsfolk.
-3. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy (and to cargo lost to raiders).
+1. NPC healing and recovery between fights: Hale and Tobin patching up after a raid, the healer adventurer tending wounded townsfolk.
+2. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy (and to cargo lost to raiders).
+3. Road trips for the other camps (Scalemire's lizardmen, Cutpurse Hollow) once step 2 has been played.
 4. Dungeon expeditions once the interiors exist.

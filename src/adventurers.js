@@ -195,7 +195,7 @@ function advThink(e) {
   if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.45.1: see advGiveUp
   if (!s.inTown && advFar(e) && !(A.ground && A.groundAt && Math.hypot(A.ground.x - e.x, A.ground.y - e.y) < 60)) { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', ['far from home']); return; }   // v0.45.1: hunting grounds lie within C.hunt.max of home
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
-  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
+  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5 && Object.keys(LIFE_TOWNS).some(k => k !== A.town && !(A.dry && A.dry[k] > GT))) {   // v0.55: never move on when every other town is still 'dry' (to was undefined: soak crash in lifeTownGeo)
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
     if (to) { A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; } }   // v0.43.2: every other town hunted out (dry): it stays (to was undefined and lifeTownGeo threw)
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
@@ -563,11 +563,11 @@ function advLooted(c) { return npcdLooted(c, P); }   // since v0.39 one rule for
 function advSave() {
   if (!ADV.on) return null;
   const bodyRow = b => ({ x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 });
-  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.52.2: every unexpired body, not just the first
+  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.57.1: every unexpired body, not just the first
     return { id: e.actorId, row: A.row, town: A.town, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10, hp: Math.round(e.hp), mana: Math.round(e.mana), stam: Math.round(e.stam), str: e.str, dex: e.dex, int: e.int,
       skills: e.skills, equip: e.equip, pack: e.pack.items, bank: A.bank, rec: A.rec, poison: e.poison ? { tier: e.poison.tier, ticks: e.poison.ticks } : null,
       ghost: !!e.ghost, ghostAgo: e.ghost ? Math.round(GT - A.ghostAt) : 0, mode: A.mode, movedTrip: A.movedTrip || 0,
-      bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.52.2
+      bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.57.1
   return { v: SIM.ADV_VERSION, next: ADV.next, gone: ADV.gone.slice(), waiting: ADV.waiting.map(w => ({ row: w.row, left: Math.max(0, Math.round(w.at - GT)) })), list };
 }
 function advLoad(s) {
@@ -589,7 +589,7 @@ function advLoad(s) {
     e.poison = r.poison && SF.POISON[r.poison.tier] ? { tier: r.poison.tier, ticks: Math.max(1, r.poison.ticks | 0), next: GT + SF.POISON_GAP } : null;
     if (r.ghost) { e.ghost = true; e.hp = 0; A.ghostAt = GT - Math.max(0, r.ghostAgo || 0); advSet(e, 'ghost', ['dead: looking for a healer']); }
     else { if (e.hp <= 0) e.hp = 1; advSet(e, advInTown(e) ? 'town' : r.mode === 'reclaim' ? 'reclaim' : 'return', ['resumed']); }
-    for (const b of Array.isArray(r.bodies) ? r.bodies : r.body ? [r.body] : []) { if (!b || !(b.left > 0) || !Array.isArray(b.items) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;   // saves before v0.52.2 hold one body
+    for (const b of Array.isArray(r.bodies) ? r.bodies : r.body ? [r.body] : []) { if (!b || !(b.left > 0) || !Array.isArray(b.items) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;   // saves before v0.57.1 hold one body
       const cont = SF.newContainer('corpse', e.actorId); cont.items = b.items.filter(it => it && SF.ITEMS[it.id]); cont.owner = e.actorId; cont.diedAt = GT - (b.diedAgo ?? 999); cont.expires = GT + b.left;
       addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: b.x, y: b.y, cont, expires: cont.expires, gear: b.gear || null, t0: GT - 9, sect: b.sect || 0 }); }
   }
