@@ -77,6 +77,7 @@ function shopBadge(g, kind, x, y, r) {
 }
 /* the full map: every badge in view; names show once zoomed in. X, Y turn world tiles into canvas pixels. */
 function shopMapDraw(g, X, Y, s, DPR_, f) {
+  dungeonMapDraw(g, X, Y, s, DPR_, f);
   if (s < 1.2) return; const r = Math.max(5, Math.min(11, 2.6 * s + 3)) * DPR_, cw = g.canvas.width, ch = g.canvas.height;
   g.save(); g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.font = `${f * .66}px ${PXF}`;
   for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const x = X(B.cx), y = Y(B.cy); if (x < -r || y < -r || x > cw + r || y > ch + r) continue;
@@ -86,7 +87,34 @@ function shopMapDraw(g, X, Y, s, DPR_, f) {
 }
 /* the round minimap: the context is already translated to the player and scaled by sc */
 function shopMiniDraw(g, sc) {
+  dungeonMiniDraw(g, sc);
   g.save(); g.scale(1 / sc, 1 / sc);
   for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const dx = B.cx - P.x, dy = B.cy - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; shopBadge(g, k, dx * sc, dy * sc, 7); }
+  g.restore();
+}
+/* Dungeon mouths (FRONT.sites with k 'dungeon', from src/frontier.js): a stone disc with a dark cave arch and the dungeon's
+   name, at every zoom on the world map and inside 41 tiles on the minimap. A mouth with no `open` flag is sealed and greyed;
+   a dungeon that opens (its site gets open: true) lights up on its own. */
+function dungeonBadge(g, x, y, r, sealed) {
+  g.save(); g.translate(x, y);
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(r * .08, r * .12, r * 1.08, 0, 7); g.fill();
+  g.fillStyle = sealed ? '#3a3a3e' : '#5a2418'; g.beginPath(); g.arc(0, 0, r * 1.08, 0, 7); g.fill();
+  g.strokeStyle = sealed ? '#8a8a90' : '#e0a040'; g.lineWidth = Math.max(.7, r * .12); g.beginPath(); g.arc(0, 0, r * .92, 0, 7); g.stroke();
+  g.fillStyle = sealed ? '#6a6a70' : '#a89c88'; g.beginPath(); g.arc(0, 0, r * .78, 0, 7); g.fill();            // rock face
+  g.fillStyle = '#0c0a0c'; g.beginPath(); g.moveTo(-r * .42, r * .55); g.lineTo(-r * .42, -r * .05); g.arc(0, -r * .05, r * .42, Math.PI, 0); g.lineTo(r * .42, r * .55); g.closePath(); g.fill();   // the dark mouth
+  if (sealed) { g.strokeStyle = '#d8d0c0'; g.lineWidth = Math.max(.7, r * .1); g.lineCap = 'round'; g.beginPath(); g.moveTo(-r * .3, r * .4); g.lineTo(r * .3, -r * .2); g.moveTo(-r * .3, -r * .2); g.lineTo(r * .3, r * .4); g.stroke(); }
+  else { g.fillStyle = '#ffb040'; g.beginPath(); g.arc(0, r * .2, r * .13, 0, 7); g.fill(); }
+  g.restore();
+}
+function dungeonMapDraw(g, X, Y, s, DPR_, f) {
+  if (typeof FRONT === 'undefined') return; const r = Math.max(7, Math.min(12, 2.2 * s + 6)) * DPR_;
+  g.save(); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.9)'; g.font = `bold ${f}px ${PXF}`;
+  for (const d of FRONT.sites) { if (d.k !== 'dungeon') continue; const x = X(d.x + .5), y = Y(d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
+    g.fillStyle = sealed ? '#b8b8c0' : '#ffd890'; const t = d.n + (sealed ? ' (sealed)' : ''); g.strokeText(t, x, y + r * 1.9); g.fillText(t, x, y + r * 1.9); }
+  g.restore();
+}
+function dungeonMiniDraw(g, sc) {
+  if (typeof FRONT === 'undefined') return; g.save(); g.scale(1 / sc, 1 / sc);
+  for (const d of FRONT.sites) { if (d.k !== 'dungeon') continue; const dx = d.x + .5 - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8, !d.open); }
   g.restore();
 }

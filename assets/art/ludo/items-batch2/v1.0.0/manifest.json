@@ -1,0 +1,576 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Gear batches 2 (helmets, shields, 5 weapons; owner cap 54 credits) and 3 (7 remaining weapons; owner OK for about 31 credits), 2026-11-28. create3DModelImage then create3DModel prop at ~10k triangles. Ludo storage links expire after 7 days; the files here are the reference.",
+ "items": {
+  "bascinet": {
+   "batch": "gear2",
+   "image_job": "e7bc458e-108b-4ba2-ab43-9d4cce141545",
+   "model_job": "93b5bb14-8b0a-40c5-9edd-e2676c21fb76",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/bascinet.glb",
+     "sha256": "948b69826d68c74bc3e594d6fb21bc8efcd356fe16b54006f907925a6755ad17",
+     "bytes": 6574704,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/58144dd50be4e160a10153f448fb43af.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/bascinet.png",
+     "sha256": "cda2985378e1b48dbbbfe4423dc7c6269f99176db0ef31c368509122cd85e790",
+     "bytes": 40512,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-79b06c604e869df55671b4d53b3e9983.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/bascinet.webp",
+     "sha256": "4f6375d635597dd9947f71db70d1aace89cfac7e2c626563d2d156ca70cc9f52",
+     "bytes": 331256
+    }
+   ]
+  },
+  "open_helm": {
+   "batch": "gear2",
+   "image_job": "53c7e3c6-970b-4f86-b06d-a67e6cfa3a01",
+   "model_job": "94d12ff2-6404-42ed-ad21-1513eecd0c01",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/open_helm.glb",
+     "sha256": "dd3a9351126157d0e2fee7687f31ddc8730c444d33d1fcbf0a20448683a742b4",
+     "bytes": 2861664,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/0e210ee4cb508c8fda63dd6f2c366688.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/open_helm.png",
+     "sha256": "880da99706add42c012f64cb20ce4cab963a8aec7cf0a38fbc42e87d6bf3bbe3",
+     "bytes": 32630,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-7f59703d51ad44323d9e0b6315654458.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/open_helm.webp",
+     "sha256": "fcb82a9eec0c465c40e1c8fdf281333800d62209a6ae350b3d2dfeddf6ca6249",
+     "bytes": 298376
+    }
+   ]
+  },
+  "norse_helm": {
+   "batch": "gear2",
+   "image_job": "7a8be1a2-0d16-4761-8ca5-e1576cd9dacc",
+   "model_job": "dd514609-37c4-4459-987c-89a2fab8da49",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/norse_helm.glb",
+     "sha256": "c4de99579f1f3118f612b042b4975d952fc0a876ae5aa43e1ca7e34ed7782815",
+     "bytes": 3173460,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/aa2c37ad881df1a07ba889128fd54669.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/norse_helm.png",
+     "sha256": "988a02686e5cf6591841436eb29335bdc89181ebdc00b1fd5df982bd8580d88e",
+     "bytes": 23748,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-f38214253d5e62ab9af7013cfda600ea.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/norse_helm.webp",
+     "sha256": "b9662d977bf9cb9321d40b7c0c148c85adb858e769a8205b97f8ba0e965acb68",
+     "bytes": 298466
+    }
+   ]
+  },
+  "closed_helm": {
+   "batch": "gear2",
+   "image_job": "4d70b1b2-abec-414d-b204-451d0856e26f",
+   "model_job": "5e487bfe-e348-4a89-8294-210e8cdc18bb",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/closed_helm.glb",
+     "sha256": "2f210d46e6982ef4601acbaaecd98d8ead94cf7282b74434db5fa6d02b9f590b",
+     "bytes": 2523768,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/f558dc9c284249e2a8fc6ce779494a46.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/closed_helm.png",
+     "sha256": "310be502ad853b0950e1c5977f27a9d78a93a0b88189726cb37d1ebd7ba0ee2d",
+     "bytes": 21358,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-b03caffcfa4a85d6c7df91aba908690c.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/closed_helm.webp",
+     "sha256": "6f321988acd51ee67cf91dd3a504e6df0848c5c761b416089b1ec63093900869",
+     "bytes": 196422
+    }
+   ]
+  },
+  "wooden_shield": {
+   "batch": "gear2",
+   "image_job": "cb41fc76-2136-499e-b79a-dfe973e94a36",
+   "model_job": "35c12ed4-63a6-4912-9b07-6fec606e98d6",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/wooden_shield.glb",
+     "sha256": "89f3308f08f30eb366e684046273cb0e8d9beff4640dace11bd46ca5d389ac16",
+     "bytes": 3156252,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5be9d17ee3b488eefe51eacac316b7eb.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/wooden_shield.png",
+     "sha256": "3a117f86b9c54324c1626ec0d6669fcba8e1bde3675dcb102ba82b7f67297cfa",
+     "bytes": 81758,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-cf1c9740fbb78936725db952b90ac702.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/wooden_shield.webp",
+     "sha256": "0079156de797d307e47ebdb03738e1f48daf2257b6c8ea885855f7c7268ce0eb",
+     "bytes": 550454
+    }
+   ]
+  },
+  "metal_shield": {
+   "batch": "gear2",
+   "image_job": "d963b64a-455e-4089-89bc-654807f1fd1d",
+   "model_job": "a8d4d9a2-ae90-4ae8-a046-81257c168eb8",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/metal_shield.glb",
+     "sha256": "bef02f8dbf9546437d390009dc325d64fd1e1e9c7915c15e88c623f7e8b52295",
+     "bytes": 2995388,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/a6a6921f06401717d10c624ddae90887.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/metal_shield.png",
+     "sha256": "d7d94e77469dd0def6cbba67cbd2478921da4f0d331b893f6bc4da3aac25f7cb",
+     "bytes": 49474,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-b117b2d9c1311c41eb5df48e10412414.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/metal_shield.webp",
+     "sha256": "ec9e8b9ca445fb15c03e24698bff885e4ea225fbd4fd81e4e0029a09c42e4faf",
+     "bytes": 342736
+    }
+   ]
+  },
+  "kite_shield": {
+   "batch": "gear2",
+   "image_job": "84d06d58-b62e-4fc3-ab0a-5b17c2cb4ef5",
+   "model_job": "d30987ac-c3de-4692-b312-40476cdec1dd",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/kite_shield.glb",
+     "sha256": "2fe68e911008b7dd5c4228607ba35d0c5e44bc6e1fd53f0bbf1e88f5a80ff736",
+     "bytes": 2844988,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/453d3185c6e59ebd5d814a9754ec0a3b.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/kite_shield.png",
+     "sha256": "8c738ea344bff8e1038bb1e4defd915d722c303963574edab20b3468e80aa6ca",
+     "bytes": 28332,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-dff20bddc57f7a89d46bea4741044ccb.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/kite_shield.webp",
+     "sha256": "f3fb56a8cd4b43defdf166e95c58ffde0f30759e82512cb42d564cd7526d1acf",
+     "bytes": 273818
+    }
+   ]
+  },
+  "mace": {
+   "batch": "gear2",
+   "image_job": "dc2722da-cf05-4753-8535-d4ee7bf42e5a",
+   "model_job": "cbd55d27-83a6-47f8-8be0-ef8b5f429d33",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/mace.glb",
+     "sha256": "b5fe5d39ef4974d9d8c0f5aaedb27ce1f4cd36effe81b9eaacfc7d78ae27a906",
+     "bytes": 2678360,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/b600859cc8b2809a2ea587cc3ce8d7d0.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/mace.png",
+     "sha256": "a26982fc393b5197623bd2b6d28be227c43238cada66d9bbf870dbcb1c623579",
+     "bytes": 9566,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-fec846f83cb5087572ab649293a37503.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/mace.webp",
+     "sha256": "d38b98eefa6b1a70fbc6e873c152708b3d24014c012683b2b21526a0395d5647",
+     "bytes": 108378
+    }
+   ]
+  },
+  "hammer": {
+   "batch": "gear2",
+   "image_job": "a72db6df-5b55-4566-b2c9-ee49c1b9e268",
+   "model_job": "15fbc13a-ba1b-4e28-a9d3-572ab2d0c7be",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/hammer.glb",
+     "sha256": "233f2aa86f4ff334f0435fcd7ef3e152618df1c3364436be32b7551cfce6acd9",
+     "bytes": 2083604,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/8b933203cece41e3eb8b517e2a66144b.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/hammer.png",
+     "sha256": "ab8974e35a9b02ad17828684385b60d9ee11a804a7881c6534351588b25221aa",
+     "bytes": 7694,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-c7eaba5d30b5174ef40d3867d5507e25.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/hammer.webp",
+     "sha256": "910511c503f0b6e3c299851d600c1bcbdf853b44942bec1bdf9d7ed00f4a3a12",
+     "bytes": 86674
+    }
+   ]
+  },
+  "waraxe": {
+   "batch": "gear2",
+   "image_job": "f0c2f101-a7c5-4537-a858-437fade9caaf",
+   "model_job": "715514fa-bbd9-43fa-a265-f49827933c3c",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/waraxe.glb",
+     "sha256": "510bf8f9281f72d429d82f51dbab3dc64e5e9b4eca2b00bfcf5939e2d3e8e716",
+     "bytes": 2016068,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ff13ed13f0276045ea8f00ebbf40b7d0.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/waraxe.png",
+     "sha256": "b3b1c4b81039c7bd85fc5e4b274e69046ee113c2f48cefc9b861d52b79347998",
+     "bytes": 9256,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-3abffdb17f9b977f73ad5f2af0899150.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/waraxe.webp",
+     "sha256": "277c8b5b1c7c3a400a01b37ee75d5f724be4d0b5b4b040aa9b984f8a65fc52bd",
+     "bytes": 75982
+    }
+   ]
+  },
+  "spear": {
+   "batch": "gear2",
+   "image_job": "c35ec253-f1fb-4cde-87c9-719564dfea08",
+   "model_job": "dcc421e7-1220-4176-a2cc-2fd6c0042f7f",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/spear.glb",
+     "sha256": "2e4c64f12739ef2f5566ef3b3223e6a7e7ecbd3e705510950b569bc89df758de",
+     "bytes": 2067532,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/73ffbdd82b7410ed1857ade69ce6addf.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/spear.png",
+     "sha256": "a0951086941ffebdd5a09bbe336b30efc7b74009afecd8839fe6f5732467feb8",
+     "bytes": 5986,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-56b7b9680044efad7e8d5bbd9546db7c.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/spear.webp",
+     "sha256": "cc3dbcaec10f8274501c16e50ece373540221a18453c62d5d3f6fd3f7326093a",
+     "bytes": 28526
+    }
+   ]
+  },
+  "glaive": {
+   "batch": "gear2",
+   "image_job": "7f938ef8-dde1-48ec-8634-49dfe8a7a7ef",
+   "model_job": "a4364c7f-e7cf-4adc-9024-88a04a71d9d5",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/glaive.glb",
+     "sha256": "ea7c59f75e50a0966fdbf2469ef614ccdc42cdef88a52deb9b62b24cb820f162",
+     "bytes": 2004640,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/bfdb04595b6db2ae1204ceaf5ddeb0ae.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/glaive.png",
+     "sha256": "1aefbb3cc791c65ee881546a1587f88378238c7a8eb97f83976b42e45eb54753",
+     "bytes": 6274,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-0100eb1b632d280b42ef5442810758bc.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/glaive.webp",
+     "sha256": "c13d6c8ae793a090ef6f8c8012b522dca402f964503d40aa756cc81e2118ffa5",
+     "bytes": 52352
+    }
+   ]
+  },
+  "kryss": {
+   "batch": "gear3",
+   "image_job": "6867d638-baaa-49f1-941a-b7d9969917a6",
+   "model_job": "36454b74-9f8f-4ffa-b488-276a4cdacbcc",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/kryss.glb",
+     "sha256": "070aa2e01f877a90008fb4cc9ccafc387f3688092e3ddf39cb99fd0c3c123102",
+     "bytes": 1710680,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/c5c09e8c90c114e0cac839dedad2e74b.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/kryss.png",
+     "sha256": "69de5c912187da56f8dc9b892958f51209c89a59648f8343c5eda3dd24bfd1f2",
+     "bytes": 4432,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-be1932bbe94ea736a633d7ed0740eb38.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/kryss.webp",
+     "sha256": "5d25bdb2cb5166645733aa408cca395a9847482419f0e51ce1164ce484163d51",
+     "bytes": 34310
+    }
+   ]
+  },
+  "knife": {
+   "batch": "gear3",
+   "image_job": "1131431b-2042-4ec1-99c2-f36d437adc9e",
+   "model_job": "0f57c13c-1cdb-477f-9d57-576361b60b4e",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/knife.glb",
+     "sha256": "7ba9bbf6ab71d01b060d0185aaf51c203c9d198726156ad31d5ce2a4252e2336",
+     "bytes": 1881920,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/1039ca49dce76295c854fa32548407cf.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/knife.png",
+     "sha256": "b60a98b2dae1823366e9cf25a51e3fdce41272910fa3c59ff8b4384a7b64adb3",
+     "bytes": 8666,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-f933db6275c65442bf6ec5f16a536afe.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/knife.webp",
+     "sha256": "f2d8f74a0b8baccf3f55163f2bab71af28ee5b5920b572a1ce96a20569d36a1e",
+     "bytes": 58898
+    }
+   ]
+  },
+  "hatchet": {
+   "batch": "gear3",
+   "image_job": "8ff19fb8-8910-444f-9402-f2e4c0c72b07",
+   "model_job": "c6bd475c-be41-432c-b46e-cf8b14850dbf",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/hatchet.glb",
+     "sha256": "852080edf4d2d87dfdc8cec55b80d5a4ac82551176e4c885ec69fc935a4eaaf7",
+     "bytes": 1849496,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/87863cbbf567ed5f5b48bec996a9ace3.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/hatchet.png",
+     "sha256": "ff9bd5cc4a38f16354b37c68b81efc35480a6147ff56257807c0bc824785e402",
+     "bytes": 8946,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-fe7162b17f359d5ab36b3605f6dd1b94.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/hatchet.webp",
+     "sha256": "fc5fad8980533d3ff57bd2c39a23cac82391b9b3d5f4b5a695a9b3aeebbc0faa",
+     "bytes": 114712
+    }
+   ]
+  },
+  "pickaxe": {
+   "batch": "gear3",
+   "image_job": "56312809-e861-4f2f-9b4a-087b1a3a0b48",
+   "model_job": "4e3abfbb-8bd3-45ca-8db6-d3af1254c88c",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/pickaxe.glb",
+     "sha256": "8edef813e377de66fea5f7dd058c16a3b48ec12c4a296fe2d1fb89302fa3d773",
+     "bytes": 1799064,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/fc17c5362f3ab4f5d0b4fdd0e90f62d9.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/pickaxe.png",
+     "sha256": "1cdc2c423785e73d1c43742dd5e5048bcbf678fe1d73b5ec9cecb403bc625ea4",
+     "bytes": 8844,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-07b68fa5d4e4db58a7a49612e57d2819.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/pickaxe.webp",
+     "sha256": "4c10b9e2cf305d980bc9c126c323d3057efedf25d056f39fc9f7447c82f34ac5",
+     "bytes": 94316
+    }
+   ]
+  },
+  "shortbow": {
+   "batch": "gear3",
+   "image_job": "3eaaf912-b7f4-4cc9-b2c3-ae79fa7e04d9",
+   "model_job": "dd761768-774d-41b8-a06e-f148259f09be",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/shortbow.glb",
+     "sha256": "bae0d4da9a5b4f65b9dd13dec6b58df4f2fbfaf1e1d8bb52e3326bc90dbbcc29",
+     "bytes": 2633068,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/02d589fd847cd80e0a635b92af5a94bf.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/shortbow.png",
+     "sha256": "9541942b0a6973e9a63f8c5bbaa6f5fd7a579a7d308e33aa4b0cd787b733549b",
+     "bytes": 15904,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-b3b968002c925ed4fa59036a9798b6db.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/shortbow.webp",
+     "sha256": "fafbd5dd111876ca3ff2ac0235c1360729e760c0b4b18b64aeabf6da43c34fbd",
+     "bytes": 72570
+    }
+   ]
+  },
+  "crossbow": {
+   "batch": "gear3",
+   "image_job": "2319daf9-0e5e-41ad-80da-320fd9eb28f5",
+   "model_job": "fcda8e1f-9d02-4cfc-9b24-225d8048feef",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/crossbow.glb",
+     "sha256": "884b93ad26a84a8185633bb2a9bf3281d1635cdc9e2efc6e9f40b5cbf53cda76",
+     "bytes": 3008900,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/001339177e961701a8bc61ad2dd98881.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/crossbow.png",
+     "sha256": "1627ea5a7552410e4c3b0ec8029d330d8bdb26a4ebb5d0659ab92fd7af640d6d",
+     "bytes": 11856,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-3e9094ed410ebe6f56ff05c974ca6a3b.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/crossbow.webp",
+     "sha256": "c4d650d591f7e8c1645de553c26c31483964fa32fd445cf75da1725bd2d584cd",
+     "bytes": 104858
+    }
+   ]
+  },
+  "heavycrossbow": {
+   "batch": "gear3",
+   "image_job": "95c7e234-a4c6-4487-b0a1-6091f633cf54",
+   "model_job": "65e29a89-e8e8-4ce9-9b72-0d4e4b700b89",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits": 4.5,
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/heavycrossbow.glb",
+     "sha256": "c88833ad13f6f45ab821304b48f533834b8275eed7263dea7c1930bfa4e52f74",
+     "bytes": 3195052,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6cbb879812735a3e6b2f62dbe920a9fc.glb"
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/heavycrossbow.png",
+     "sha256": "a2f960844017aeef3c467f30f6b6d598fdde9c4cc4eb19f531903dac504120d3",
+     "bytes": 13632,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-31f92b8564a2e1966674cb65faa1d0d5.png"
+    },
+    {
+     "field": "image_url",
+     "path": "concept/heavycrossbow.webp",
+     "sha256": "3805a404925beeaab1ad0572b9b9e99de6052cc2e0b1cc22a2a677fdc466cf8a",
+     "bytes": 107026
+    }
+   ]
+  }
+ }
+}

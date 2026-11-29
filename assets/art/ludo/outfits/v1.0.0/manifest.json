@@ -1,0 +1,161 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Dressed figures (look fix, owner OK up to 50 credits, 2026-11-29): the male base redrawn wearing one whole set (create3DModelImage with the base concept as image), then create3DModel prop+rig. Fitted with blender/fit_ludo_outfit.py --mask-body 0.06.",
+ "sets": {
+  "common": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "8141364f-e754-4f1e-8e08-ba67633428ef",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "6fb5d7c9-3dba-4f8f-9a8a-05b7fa1d01ae",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/common_a1.webp",
+     "sha256": "49dc35f12d61eb13fcc664c4b1887dfb4aa8a1e46a300280ce7bb280c9ac9c46",
+     "bytes": 218534
+    },
+    {
+     "path": "model/common_rigged.glb",
+     "sha256": "8d53c9e047cdb7cdaf8de7e163e14c5d38e66d121153ae28fdb26b8acde96714",
+     "bytes": 7949092
+    },
+    {
+     "path": "snapshots/common_0.png",
+     "sha256": "172843b28ff1433e8060023c828bfab9788a23018220fe4865e7c6898aa5f029",
+     "bytes": 29114
+    }
+   ]
+  },
+  "work": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "3e9f0fd0-4ea3-4542-834a-eaec258a857a",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "db183420-69c4-45dc-9930-43929749addc",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/work_a1.webp",
+     "sha256": "560db9c7690c14580ac3aae8667a0c1003b55531251b61a6ce3c16d88cb4479a",
+     "bytes": 246068
+    },
+    {
+     "path": "model/work_rigged.glb",
+     "sha256": "6d6837feeeca2c027a9ddb7d6bd610a2f6a3df19ec7c2327b1760543aa1bdc43",
+     "bytes": 7617776
+    },
+    {
+     "path": "snapshots/work_0.png",
+     "sha256": "faf5d3f6e22599c18999b7c23b18e471be04e68e5f1656817c2773b9bbf17f68",
+     "bytes": 29342
+    }
+   ]
+  },
+  "leather": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "f58536a5-4886-4cc6-98e7-9b1996dd8763",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "b5e5f36a-f2ff-48a5-92d6-6a61477f71c3",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/leather_a2.webp",
+     "sha256": "4e40c65c7c8f46e2ba1187943de7730becd6a421688212477b2e4d7c47624fc2",
+     "bytes": 240020
+    },
+    {
+     "path": "model/leather_rigged.glb",
+     "sha256": "39d655459b3d38f2d815d196b7635bdd1b505afb47ce3c28e480798a42083121",
+     "bytes": 7279276
+    },
+    {
+     "path": "snapshots/leather_0.png",
+     "sha256": "677e06b2ed5ed0f97f674c214ceb2a9948d46c8f41c6642b807ec0dbbdf50ec1",
+     "bytes": 32072
+    }
+   ]
+  },
+  "chain": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "fe308f65-20d6-400b-a62a-510d88cde67d",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "fe780e9e-427c-4c46-b6a4-5f25a939049b",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/chain_a1.webp",
+     "sha256": "b4f67746727baef2863087d768c4e4828669212ea12ba32fd74f774415219d91",
+     "bytes": 331834
+    },
+    {
+     "path": "model/chain_rigged.glb",
+     "sha256": "2e6458994c1b94ee4af0ad2acbec71b1d762210c9d2b25c5161cf9b2c3cbccbd",
+     "bytes": 7762176
+    },
+    {
+     "path": "snapshots/chain_0.png",
+     "sha256": "4da9350d37b9e45e5b91cf18b1485e994b47b6112d1eb4d13d0114452ced5ffc",
+     "bytes": 36754
+    }
+   ]
+  },
+  "plate": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "2ad7d70a-1ddf-4db0-a368-3a5e149e9e7b",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "7ed755df-4078-4c13-9ed2-f3d395afc673",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/plate_a1.webp",
+     "sha256": "c441640863547ccddf4abab8289c3bbdb851afb1f6a7dbd1451e60c76de2f272",
+     "bytes": 248042
+    },
+    {
+     "path": "model/plate_rigged.glb",
+     "sha256": "5135b88c9047cab9c2dece143ec7a16f3553a3525cb19cf4bcfd62ede6610c86",
+     "bytes": 8027456
+    },
+    {
+     "path": "snapshots/plate_0.png",
+     "sha256": "940904b2a23bd3b9025d478a5788da4d06099e59e80b543bd4efe1912d0c260e",
+     "bytes": 34766
+    }
+   ]
+  }
+ }
+}

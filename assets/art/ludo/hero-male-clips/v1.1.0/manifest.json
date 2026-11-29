@@ -1,0 +1,258 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "UO-style weapon clips on the male base (stage 1c, owner OK 2026-11-29, 21 credits). createAnimation (right hand grip) then animate3DModelPreset on the male GLB. Convert with import_ludo_base.py --anim-glb NAME=FILE.",
+ "clips": {
+  "bash1h_overhead": {
+   "animation_id": "5384a92d-08f7-4ee8-902c-9bf979ced38f",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "1f290672-9114-449b-b154-34cbe0e4e5f6",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "12a5739a-2b96-479d-a0cd-8f500c0316b1",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/bash1h_overhead.glb",
+   "sha256": "7440a96f764aa5e1ba8d5b04ebe5fa20d8fdfa1101a6f24c616be57678de5763",
+   "bytes": 84952
+  },
+  "block": {
+   "animation_id": "f82143ab-339b-43cf-a560-1bc944289c2a",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "782bdde8-3de7-4a04-92b9-a2608060f05b",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "373aa0e4-23e2-4289-b87e-ac9df9d804b9",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/block.glb",
+   "sha256": "8654c08f5d63e4d82119d573272a04422618a79d7ceda1edf2cc7e9db81570c3",
+   "bytes": 71804
+  },
+  "bow": {
+   "animation_id": "585b8b2f-8abf-4b71-9b22-268e3cd24b66",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "02ce7c6c-68fa-44b9-9e91-f8776235898e",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "cbbb4008-0260-4f8c-b52c-e0f1d6782525",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/bow.glb",
+   "sha256": "021ce4de55f4e38f2d661165949626b8fb0f43672898da92f56d1a104ca116d1",
+   "bytes": 93716
+  },
+  "crossbow": {
+   "animation_id": "8d717dfc-1edd-43ff-b24a-5e027f81a0b6",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "4605c618-4a5d-45df-9d5a-59f40a86865b",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "d6163f17-a02e-45ca-a33b-03b410df31cf",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/crossbow.glb",
+   "sha256": "5d58a10a9779f49370e47c84aa59cdfffde7da52141778b4a3d9502f8e89b6bc",
+   "bytes": 89332
+  },
+  "overhead2h": {
+   "animation_id": "67969716-fadb-45fb-b620-acb7037f6338",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "1b36ddfa-fe7a-49aa-940e-2fac526c48ef",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "f24d4e63-9f70-4648-887b-164c30da7383",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/overhead2h.glb",
+   "sha256": "64d608ef1345d15f7f91cd1ad820e2602a73dd295f50f8577397a14c8c1df545",
+   "bytes": 89332
+  },
+  "peace_idle": {
+   "animation_id": "9c32db69-735d-4734-98f1-42388aeb27dc",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "cbf12361-c05a-4833-8b3c-1a03b2d60973",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "cbfba934-2db6-4a38-9234-f4a7544801cb",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/peace_idle.glb",
+   "sha256": "e7732569273d346ec1e9998a8251bd202878056307dc42156beb4b0384757999",
+   "bytes": 296932
+  },
+  "peace_run": {
+   "animation_id": "fab0e44c-d94a-40c5-b873-dfd7c13ec209",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "884c78ae-9a98-48e2-9498-82b45e257821",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "be65b791-ab1b-4d00-9349-35339c827e3c",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/peace_run.glb",
+   "sha256": "5eae4b892e453b0b03c889e4d4a95ba1e1a88f44c367cb09791ceb3f5cfcce14",
+   "bytes": 209312
+  },
+  "peace_walk": {
+   "animation_id": "10743a8c-b5ae-41b3-b381-77478b37b3d3",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "6e7816ca-283d-4548-9ece-8accf55d2c12",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "443c4b1c-b579-44a1-9f2c-44974f206105",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/peace_walk.glb",
+   "sha256": "84873d7ca159054b8560e6ed8b21168530be097c83dd823e9e1bfaf831d3fdfb",
+   "bytes": 209316
+  },
+  "polearm": {
+   "animation_id": "7e5d5c5d-1642-4f46-8864-e913d64305ed",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "98fbdea2-7f62-4aa0-80ec-5c1eddeaca47",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "e738c1cf-39f9-4e8d-ad13-802f89b103fb",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/polearm.glb",
+   "sha256": "37937e0d12ae628e07d5292e54567521130b919c308c032ce543629650883676",
+   "bytes": 84956
+  },
+  "slash1h": {
+   "animation_id": "3c8fd175-8249-4041-a61a-806b90e8d5ab",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "e9dc0a81-322b-482f-9d9b-76f0c6b03d90",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "770f2fc2-fa38-4c67-96e0-851907db192b",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/slash1h.glb",
+   "sha256": "d6abb3d71f5c6cbcc0cb48ffb09399cf7788be75e50254c437b68ee64968b011",
+   "bytes": 76192
+  },
+  "thrust1h": {
+   "animation_id": "1fcf2bf0-ba2e-41a2-ade5-7fbf542cea54",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "8842d795-e475-40d4-9105-ed8be83e937a",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "5652e335-9dd9-4c76-b25b-38fa33c2e510",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/thrust1h.glb",
+   "sha256": "aae71fa5dbeb6176437fa592a4e3c3b00b162e0663780ee30c12d210fad011d8",
+   "bytes": 76192
+  },
+  "war_idle_mace": {
+   "animation_id": "39badf68-36fc-4753-bb83-6e4d4381f44f",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "d519e746-f165-457f-83fb-965c5fa5ee23",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "bff598e1-4869-4efe-b36d-018bac5941fd",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/war_idle_mace.glb",
+   "sha256": "3849896b46c3e855e4ac9fd03f1d6d4f88d32306c73f7fa8ae060e3248898614",
+   "bytes": 253088
+  },
+  "war_run": {
+   "animation_id": "dbdc000e-c64f-4a32-886e-f9aaa1020935",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "cae61ab7-85b0-4837-8768-1d7bff727b4c",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "c0761881-d834-4bee-b884-df6cda2539de",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/war_run.glb",
+   "sha256": "2f5ca13bdd2c302c0a7217386f89ced7496d0116357e7f0b4f367553efe3967a",
+   "bytes": 209312
+  },
+  "war_walk": {
+   "animation_id": "773e9c6d-aa2e-48ba-a1ab-08cc9b269a70",
+   "jobs": [
+    {
+     "tool": "createAnimation:x2",
+     "id": "ea649cc1-d7f9-458d-82ad-620e48fcdb8e",
+     "credits": 1.0
+    },
+    {
+     "tool": "animate3DModelPreset",
+     "id": "d5167bdf-bc12-4e2f-b14b-edb47efc5794",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/war_walk.glb",
+   "sha256": "ff7c9bbd28315a669df37c6fff40d86344862f7888f43bf2b487c8501ef504d0",
+   "bytes": 209312
+  }
+ }
+}
