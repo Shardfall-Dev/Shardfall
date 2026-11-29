@@ -280,6 +280,7 @@ function ecoGenerate() {
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
   b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  cemPopulate();   // v0.72: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
@@ -302,6 +303,7 @@ function spawnTick(boot) {
   for (const s of SPAWNS) {
     const cap = night && s.nightMax ? s.nightMax : s.max;
     if (s.n >= cap || GT < s.next) continue;
+    if (s.rare && boot) continue;   // a rare visitor (a cemetery lich) never stands there waiting when the world is filled
     if (s.camp && !s.camp.canSpawn(GT)) continue;
     s.next = GT + (s.delay || (s.eco || s.camp ? ecoP(s.type).resp * (.6 + R() * .8) : 6 + R() * 6));
     const at = ecoSpot(s, boot); if (!at) continue; const [x, y] = at;

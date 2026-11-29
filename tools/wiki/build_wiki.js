@@ -243,6 +243,7 @@ const TOWN = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland:
 const townNames = Object.assign({}, TOWN);
 let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>
 <h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Cemeteries</h2><p>Every town has a fenced cemetery a short walk outside its guard zone, with a gate and a path back to town. The dead walk there: skeletons, zombies and ghouls by day, more of them at night with a skeletal knight, and now and then a lich rises after dark. It is the place for a new character's first loot and practice: bone armour, plain weapons, bandages and garlic turn up on the bodies. The guards do not reach it, so mind the knight and the lich at night.</p>
 <h2>Townsfolk</h2><p>Named townsfolk keep homes, work and daily routines. The ones below are in the current game.</p>`;
 for (const t of Object.keys(townNames)) {
   const list = npcs.filter(n => n.town === t && n.role !== 'guard');
