@@ -7075,7 +7075,7 @@ function lifePlace(e, place) {
   switch (place) {
     case 'home': return L.home;
     case 'work': return L.work;
-    case 'hall': return lifeSpot(e, G.hall, G.hall.r);
+    case 'hall': return L.town === 'mynoc' && typeof mypHall === 'function' && MYP.on ? mypHall(e) : lifeSpot(e, G.hall, G.hall.r);   // Mynoc spreads its crowd (src/mynoc-people.js)
     case 'market': return lifeSpot(e, G.market, G.market.r);
     case 'field': return lifeField(e);
     case 'buyer': return lifeBuyer(e);
@@ -7466,8 +7466,39 @@ function mypFreeTile(b, e) {
     let ok = true; for (const [ox, oy] of [[.2, .2], [.8, .2], [.2, .8], [.8, .8], [.5, .5]]) if (!canStand({ kind: 'npc' }, x + ox, y + oy)) { ok = false; break; }
     if (ok) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!canStand({ kind: 'npc' }, x + .5 + dx * .7, y + .5 + dy * .7)) continue; ok = 2; break; }   // and open to at least one side
     if (ok === 2) out.push({ x: x + .5, y: y + .5, d: Math.hypot(x + .5 - b.cx, y + .5 - b.cy) }); }
-    return out.sort((p, q) => p.d - q.d); })());
-  if (!free.length) return null; return free[(e.id * 7) % Math.min(free.length, 8)];
+    const seen = mypReachIn(b); return (seen ? out.filter(t => seen.has(Math.floor(t.y) * 4096 + Math.floor(t.x))) : out).filter(t => !mypCutsDoor(b, t)).sort((p, q) => p.d - q.d); })());
+  if (!free.length) return null; const k0 = (e.id * 7) % free.length;
+  for (let k = 0; k < free.length; k++) { const t = free[(k0 + k) % free.length]; let near = 9;   // the first clear tile nobody else is heading for: a full room fills its seats, not one corner
+    for (const o of LIFE.npcs) if (o !== e && !o.gone && o.life.goal && o.life.goal.x !== undefined) { const d = Math.hypot(o.life.goal.x - t.x, o.life.goal.y - t.y); if (d < near) near = d; }
+    if (near > .9) return t; }
+  return free[k0];
+}
+/* would the walker cut a slant through the doorway to this spot and stick on the door frame? The path search stops within 1.5
+   tiles of its goal, so for a spot beside the door's column the last turn inside is smoothed away and the walker heads from the
+   doorstep straight for the spot. A doorway is barely a body wide, so any slant misses it. Such spots are left out */
+function mypCutsDoor(b, t) {
+  const d = b.door; if (!d || !Number.isFinite(d.x)) return false; const dc = Math.floor(d.x); if (Math.abs(Math.floor(t.x) - dc) > 1) return false;
+  const ox = dc + .5, oy = d.side === 'N' ? b.y - .5 : b.y + b.h + .5;
+  for (const [jx, jy] of [[0, 0], [.35, 0], [-.35, 0], [0, .35], [0, -.35]]) if (Math.abs(t.x + jx - ox) * .5 / Math.max(.1, Math.abs(t.y + jy - oy)) > .12) return true;
+  return false;
+}
+/* the floor tiles a walker can reach from the door: a flood from the tile inside it with the navigator's own step rule
+   (navStatic, navCanStep), so beds, counters and a narrow doorway can never leave a home spot the walk cannot get to */
+function mypReachIn(b) {
+  const d = b.door; if (!d || !Number.isFinite(d.x)) return null; const sx = Math.floor(d.x), sy = d.side === 'N' ? b.y : b.y + b.h - 1;
+  const inB = (x, y) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h, step = navCanStep({ doors: true });
+  if (!navStatic(sx, sy)) return null; const seen = new Set([sy * 4096 + sx]), q = [[sx, sy]];
+  while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of NDIR) { const nx = x + dx, ny = y + dy, k = ny * 4096 + nx;
+    if (seen.has(k) || !inB(nx, ny) || !navStatic(nx, ny) || !step(x, y, nx, ny)) continue; seen.add(k); q.push([nx, ny]); } }
+  return seen;
+}
+/* the evening and midday crowd: a Mynoc resident's "hall" is one of several places, chosen per person and per day, so the town spreads
+   over the Copper Kettle, its porch, the square's benches and the Hollow Fiddle instead of piling into one room */
+const MYP_HALLS = ['@b:mynoc_inn', '@b:mynoc_inn', '@a:inn_porch', '@a:benches', '@a:benches2', '@b:mynoc_music', '@a:well'];
+function mypHall(e) {
+  const day = WS && WS.clock.dayAt ? WS.clock.dayAt(GT) : 1, h = hourOfDay(), late = h >= 21 || h < 5;
+  const i = ((e.id * 31 + day * 17) >>> 0) % MYP_HALLS.length, pl = late ? (i % 2 ? '@b:mynoc_music' : '@b:mynoc_inn') : MYP_HALLS[i];   // after nine the outdoor spots empty into the two halls
+  return mypPlace(e, pl);
 }
 /* each person who lives in "a cottage" gets one, shared out in turn */
 function mypHomeBld(e) {
