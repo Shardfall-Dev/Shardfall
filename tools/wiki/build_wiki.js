@@ -1,0 +1,273 @@
+#!/usr/bin/env node
+// Builds the Shardfall player wiki: static HTML, no framework, no network at build time.
+//   node tools/wiki/build_wiki.js [outDir]        default outDir: _site/wiki
+// Data pages (skills, spells, weapons, armour, crafting, creatures, towns) are generated from the game's own tables
+// (see tools/wiki/load.js), so they cannot drift from the build. Prose pages are written below.
+// Rules: the realm is Anniabreen; no classic-UO names or art; nothing about Game Master internals.
+'use strict';
+const fs = require('fs'), path = require('path');
+const { loadGame, ROOT } = require('./load.js');
+
+const OUT = path.resolve(process.argv[2] || path.join(ROOT, '_site', 'wiki'));
+const G = loadGame();
+const { SF, EQ, MAGERY, SK, CR, MON } = G;
+
+/* ---------------- helpers ---------------- */
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const tenth = v => (v / 10).toFixed(1);
+const itemName = id => (SF.ITEMS[id] && SF.ITEMS[id].n) || cap(String(id).replace(/_/g, ' '));
+const range = r => Array.isArray(r) ? (r[0] === r[1] ? r[0] : r[0] + '–' + r[1]) : r;
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const table = (head, rows, cls) => `<div class="tw"><table class="${cls || ''}"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const soon = t => `<span class="soon">coming soon</span>${t ? ' ' + t : ''}`;
+const filterBox = id => `<input class="filter" data-for="${id}" type="search" placeholder="Filter this table…" aria-label="Filter this table">`;
+
+const PAGES = [
+  ['index', 'Home'], ['getting-started', 'Getting started'], ['controls', 'Controls'], ['combat', 'Combat'],
+  ['skills', 'Skills'], ['magery', 'Magery'], ['weapons', 'Weapons'], ['armor', 'Armour & materials'],
+  ['crafting', 'Crafting'], ['bestiary', 'Bestiary'], ['taming', 'Taming'], ['world', 'Anniabreen'], ['coming-soon', 'Coming soon'],
+];
+
+function layout(id, title, body) {
+  const nav = PAGES.map(([p, t]) => `<a href="${p === 'index' ? './' : p + '.html'}"${p === id ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('');
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)} · Shardfall Wiki</title>
+<meta name="description" content="Player guide to Shardfall, a 2.5D isometric sandbox adventure set in the realm of Anniabreen.">
+<link rel="stylesheet" href="wiki.css"></head>
+<body><header class="top"><a class="brand" href="./">Shardfall <span>Wiki</span></a><a class="play" href="../">Play the game</a></header>
+<nav class="nav" aria-label="Wiki pages">${nav}</nav>
+<main><h1>${esc(title)}</h1>
+${body}
+</main>
+<footer>Generated from Shardfall v${esc(G.version)} game data. Anniabreen is an original realm; this is a fan-built, unofficial guide for players. <a href="coming-soon.html">What is still in the works</a>.</footer>
+<script src="wiki.js"></script></body></html>
+`;
+}
+const pages = {};
+const add = (id, title, body) => { pages[id] = layout(id, title, body); };
+
+/* ---------------- index ---------------- */
+add('index', 'Shardfall Wiki', `
+<p class="lead">Shardfall is a sandbox adventure in the spirit of the classic isometric online worlds: no classes, no levels, only skills you raise by doing. It runs in your browser and on your phone, and its setting is the realm of <b>Anniabreen</b>.</p>
+<div class="cards">
+<a class="card" href="getting-started.html"><b>Getting started</b><span>Make a character, pick a town, take your first steps.</span></a>
+<a class="card" href="controls.html"><b>Controls</b><span>Keyboard on a computer, touch on a phone.</span></a>
+<a class="card" href="combat.html"><b>Combat</b><span>Hit chance, damage, armour, healing, spells in battle.</span></a>
+<a class="card" href="skills.html"><b>Skills</b><span>All ${SF.SKILL_DEFS.length} skills, what they do and who trains them.</span></a>
+<a class="card" href="magery.html"><b>Magery</b><span>${MAGERY.SPELLS.length} spells in eight circles, with reagents.</span></a>
+<a class="card" href="weapons.html"><b>Weapons</b><span>Damage, speed and strength for every weapon.</span></a>
+<a class="card" href="armor.html"><b>Armour &amp; materials</b><span>Cloth to dragon scale; metals, hides and woods.</span></a>
+<a class="card" href="crafting.html"><b>Crafting</b><span>Every recipe, its skill and its materials.</span></a>
+<a class="card" href="bestiary.html"><b>Bestiary</b><span>${Object.keys(MON).length} creatures: strength, loot, taming.</span></a>
+<a class="card" href="taming.html"><b>Taming</b><span>Befriend wild beasts and keep them loyal.</span></a>
+<a class="card" href="world.html"><b>Anniabreen</b><span>Towns, townsfolk and services.</span></a>
+<a class="card" href="coming-soon.html"><b>Coming soon</b><span>What is being built next.</span></a>
+</div>
+<p>The wiki only describes what is in the current game (version ${esc(G.version)}). Features still being built are marked <span class="soon">coming soon</span>.</p>`);
+
+/* ---------------- getting started ---------------- */
+const tpl = CR.TEMPLATES.filter(t => !t.advanced).map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), t.k.map(k => esc(k[0]) + ' ' + k[1]).join(', '), t.s.join(' / '), esc((CR.TOWN[t.town] || {}).n || t.town)]);
+add('getting-started', 'Getting started', `
+<h2>Playing</h2>
+<p>Open the game and choose <b>Play Offline</b>: your character is saved in this browser. <b>Play Online</b> is an alpha test lobby where connected players can see each other; the world itself is not shared yet (see <a href="coming-soon.html">coming soon</a>). On a phone, use Share → Add to Home Screen for an app icon. Keep the game open in one tab at a time.</p>
+<h2>Making a character</h2>
+<p>The creator has four steps: identity and look, starting profession, stats and skills, and starting town. There are no classes. A profession is only a starting bundle of skills and stats; you can change it freely or build your own.</p>
+<ul>
+<li>You spread <b>${SK.CREATE.stats}</b> stat points over Strength, Dexterity and Intelligence (each ${SK.CREATE.statMin}–${SK.CREATE.statMax}).</li>
+<li>You choose <b>${SK.CREATE.count}</b> starting skills and share <b>${SK.CREATE.skills}</b> points between them (up to ${SK.CREATE.skillMax} each).</li>
+<li>Every skill, including the other ${SF.SKILL_DEFS.length - SK.CREATE.count}, starts at 0 and rises as you use it.</li>
+</ul>
+<h3>Starting templates</h3>
+${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT', 'Town'], tpl)}
+<h3>Starting towns</h3>
+${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Your first hour</h2>
+<ol>
+<li>Talk to the townsfolk (tap or click them). Trainers will teach basic skills for a little gold, up to ${tenth(SK.TRAIN_CAP)}.</li>
+<li>Gather: mine ore, fell trees or fish, then smelt and craft. See <a href="crafting.html">Crafting</a>.</li>
+<li>Fight the gentle wildlife near town first (rats, hares, deer). See the <a href="bestiary.html">Bestiary</a> before you travel far.</li>
+<li>Carry bandages: <a href="skills.html#healing">Healing</a> works while you fight, and healers in every town will bring you back if you fall.</li>
+<li>Rest at a camp or inn and let the game save safely. Skill and stat gains come from use, so pick what you enjoy.</li>
+</ol>`);
+
+/* ---------------- controls ---------------- */
+add('controls', 'Controls', `
+<h2>Computer</h2>
+${table(['Input', 'Action'], [
+  ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
+  ['<kbd>Shift</kbd>', 'Sprint (uses stamina)'],
+  ['Click a person, creature or object', 'Select, talk, attack or use it'],
+  ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
+  ['<kbd>Space</kbd>', 'Ready or lower your weapon'],
+  ['<kbd>Tab</kbd>', 'Cycle through nearby targets'],
+  ['<kbd>B</kbd>', 'Apply a bandage to yourself'],
+  ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Hotbar slots'],
+  ['<kbd>C</kbd>', 'Open your paper doll and backpack'],
+  ['<kbd>Esc</kbd>', 'Cancel, clear target, close a window'],
+])}
+<h2>Phone and tablet</h2>
+${table(['Input', 'Action'], [
+  ['Drag on the ground', 'A virtual joystick: walk in that direction'],
+  ['Tap a person, creature or object', 'Select, talk, attack or use it'],
+  ['Tap the bones of a fallen creature', 'Loot it'],
+  ['Menu button', 'Skills, spellbook, backpack, options'],
+])}
+<h2>Shortcuts being added</h2>
+<p>${soon('A war mode toggle on <kbd>Tab</kbd> (attack only from war mode), a next-target key, and single-key shortcuts for the main windows are built and waiting for the next release. Until then the controls above are what the game uses.')}</p>`);
+
+/* ---------------- combat ---------------- */
+const armorRows = Object.entries(SF.ARMOR_AR).filter(([k]) => k !== 'none').map(([k, v]) => [cap(k), v]);
+add('combat', 'Combat', `
+<p>Combat is real-time and skill-based. Ready your weapon, pick a target and the swings follow automatically; you move, heal, drink and cast between them.</p>
+<h2>Hit chance</h2>
+<p>The attacker's weapon skill is compared with the defender's: <b>chance = (attack + 50) ÷ (2 × (defence + 50))</b>, kept between 0 and 100%. Equal skills hit about half the time. A higher skill than your target's hits more often, and raising your skill by fighting is how you improve.</p>
+<h2>Damage</h2>
+<p>Each weapon rolls its damage dice (see <a href="weapons.html">Weapons</a>), then the roll is scaled by <b>50% + Tactics% + Anatomy ÷ 5% + Strength ÷ 5%</b>. At 100 Tactics, 100 Anatomy and 100 Strength a blow lands at 190% of the roll. Exceptional weapons hit slightly harder than listed and poor ones softer.</p>
+<h2>Swing speed</h2>
+<p>Every weapon has a speed rating. Swing time shrinks with a higher rating and with more stamina, and is kept between ${SF.SWING_MIN} and ${SF.SWING_MAX} seconds. Running out of stamina slows you down, and some armour makes it worse.</p>
+<h2>Reach and archery</h2>
+<p>Melee weapons strike at about ${SF.MELEE_REACH} tiles; spears and some two-handed weapons reach further. Bows and crossbows shoot up to ${SF.ARCHERY.range} tiles and use arrows or bolts from your pack.</p>
+<h2>Armour and shields</h2>
+<p>Armour absorbs part of every hit. Base armour value by family: ${armorRows.map(r => r.join(' ')).join(', ')}. Wearing armour you are too weak for, or heavy metal as a spellcaster, has penalties. A shield with <a href="skills.html#parrying">Parrying</a> blocks part of a physical hit: about half your Parrying as a percentage chance. See <a href="armor.html">Armour &amp; materials</a>.</p>
+<h2>Healing</h2>
+<p>With bandages and the <a href="skills.html#healing">Healing</a> skill you can heal wounds within ${SF.FIRST_AID.range} tiles. At ${SF.FIRST_AID.cureMin} Healing and ${SF.FIRST_AID.cureMin} Anatomy you can cure poison; at ${SF.FIRST_AID.resMin} and ${SF.FIRST_AID.resMin} you can resurrect another player. Potions are in the table below.</p>
+${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c => [esc(c.n), esc(c.heal ? 'Heals ' + c.heal : c.stam ? 'Restores ' + c.stam + ' stamina' : c.mana ? 'Restores ' + c.mana + ' mana' : c.cure ? 'Cures poison' : c.blast ? 'Explodes for ' + c.blast + ' in a ' + c.radius + '-tile blast' : ''), c.cd + ' s']))}
+<h2>Spells in battle</h2>
+<p>A spell is prepared, held, then released at a target. Taking a hit while preparing can break it. You can prepare a spell ahead of time (<b>precasting</b>) and hold it, so it fires the moment you choose. Right now a prepared spell is held for ${SF.HOLD_TIME} seconds. ${soon('A much longer hold of 30 seconds, as in the classic games, is built and waiting for the next release.')}</p>
+<h2>Death</h2>
+<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body. Other players and creatures follow the loot rules shown on the corpse.</p>`);
+
+/* ---------------- skills ---------------- */
+const trainersBy = {};
+for (const [role, list] of Object.entries(SK.TRAINERS)) for (const s of list) (trainersBy[s] = trainersBy[s] || []).push(role);
+const roleName = r => ({ trainer: 'combat trainers', guard: 'guards', smith: 'smiths', miner: 'miners', tailor: 'tailors', tinker: 'tinkers', fishmonger: 'fishmongers', workshop: 'bowyers and carpenters', fletcher: 'fletchers', apothecary: 'apothecaries', reagents: 'reagent sellers', healer: 'healers' }[r] || r);
+const skName = id => (SF.SKILL[id] && SF.SKILL[id].n) || (SF.SKILL_DEFS.find(d => d[0] === id) || [])[1] || id;
+let skBody = `<p>There are <b>${SF.SKILL_DEFS.length}</b> skills. Each goes from 0 to ${tenth(SF.SKILL_MAX)}; your total is capped at ${tenth(SF.SKILL_CAP)}, so you will have to choose. Skills rise by use: try things at the edge of your ability. Trainers will teach any skill they know up to ${tenth(SK.TRAIN_CAP)}. Stats (Strength, Dexterity, Intelligence) grow from the skills you use, and each can be locked to rise, hold or fall.</p>`;
+for (const [gid, gname] of SF.SKILL_GROUPS) {
+  const defs = SF.SKILL_DEFS.filter(d => d[2] === gid).sort((a, b) => a[1].localeCompare(b[1]));
+  if (!defs.length) continue;
+  skBody += `<h2>${esc(gname)}</h2>` + table(['Skill', 'What it does', 'Needs', 'Trained by'], defs.map(d => {
+    const needs = [...d[6].map(x => skName(x)), ...((SK.REQUIRES[d[0]] || []).map(r => skName(r[0]) + ' ' + r[1]))];
+    const tr = (trainersBy[d[0]] || []).map(roleName);
+    return [`<b id="${d[0]}">${esc(d[1])}</b>`, esc(d[10]), esc(needs.join(', ') || '—'), esc(tr.join(', ') || '—')];
+  }));
+}
+add('skills', 'Skills', skBody);
+
+/* ---------------- magery ---------------- */
+let mg = `<p>Magery is the study of the ${MAGERY.SPELLS.length} spells of the spellbook, in eight circles. Higher circles cost more mana and need more skill. Each cast uses one of each listed reagent; reading from a scroll skips the reagents but is harder. Meditation restores mana faster.</p>
+<h2>Reagents</h2><p>${Object.values(MAGERY.REAGENTS).map(esc).join(', ')}. Buy them from reagent sellers (Moonglen has the best stock).</p>
+<h2>Casting</h2><p>Open the spellbook, pick a spell, prepare it, then release it at a target. A prepared spell can be held (${SF.HOLD_TIME} seconds at present) so you can <b>precast</b> before a fight. Damage spells can be resisted by <a href="skills.html#resistingspells">Resisting Spells</a>, and <a href="skills.html#evaluatingintelligence">Evaluating Intelligence</a> raises your spell damage. ${soon('A 30-second precast hold is built and waiting for the next release.')}</p>`;
+for (let c = 1; c <= 8; c++) {
+  const sp = MAGERY.SPELLS.filter(s => s.circle === c);
+  if (!sp.length) continue;
+  mg += `<h2>Circle ${c}</h2><p class="meta">Mana ${MAGERY.CIRCLE_MP[c]} · circle opens at ${MAGERY.CIRCLE_MIN[c]} Magery</p>` + table(['Spell', 'Chant', 'Role', 'Mana', 'Skill', 'Reagents', 'Range', 'Effect'],
+    sp.map(s => [`<b>${esc(s.n)}</b>`, esc(s.chant), esc(s.role), s.mp, s.min, esc((s.regs || []).map(r => MAGERY.REAGENTS[r] || r).join(', ')), esc(s.range ? s.range + ' m' : 'self'), esc(s.desc)]));
+}
+add('magery', 'Magery', mg);
+
+/* ---------------- weapons ---------------- */
+const wlist = Object.values(SF.WEAPONS).filter(w => w.id !== 'unarmed');
+const madeBy = {};
+for (const r of SF.RECIPES) { const it = SF.ITEMS[r.out]; if (it && it.wpn) (madeBy[it.wpn] = madeBy[it.wpn] || []).push(skName(r.skill) + ' ' + (r.diff || r.min || 0)); }
+// Optional columns appear on their own when the weapon table carries the data (the planned 49-weapon rework adds them).
+const OPT = [['hands', 'Hands'], ['dmgType', 'Damage type'], ['innate', 'Innate property'], ['proc', 'Automatic proc'], ['ppm', 'Procs / min']];
+const optCols = OPT.filter(([k]) => wlist.some(w => w[k] != null));
+const wrow = w => [`<b>${esc(w.n)}</b>`, esc(skName(w.skill)), `${w.dmg[0]}–${w.dmg[1]}`, `${SF.swingDelay(100, w.speed).toFixed(2)} s`, w.str, w.two ? '2' : '1', esc(w.ammo ? 'ranged (' + w.ammo + 's)' : w.reach + ' tiles'), ...optCols.map(([k]) => esc(w[k] == null ? '—' : w[k])), esc((madeBy[w.id] || ['found / bought']).join(' or '))];
+add('weapons', 'Weapons', `
+<p>Weapons use one of four skills: Swordsmanship, Fencing, Mace Fighting or Archery. Unarmed fighters use Wrestling. Damage is the range of one hit before skill bonuses and armour (see <a href="combat.html">Combat</a>). Swing time is shown at 100 stamina. Strength is the minimum to wield it without penalty.</p>
+${filterBox('wt')}
+<div id="wt">${table(['Weapon', 'Skill', 'Damage', 'Swing', 'STR', 'Hands', 'Reach', ...optCols.map(c => c[1]), 'Made with'], wlist.sort((a, b) => a.skill.localeCompare(b.skill) || a.dmg[1] - b.dmg[1]).map(wrow))}</div>
+<p>${soon('A weapon rework with 49 weapons, an innate property for each and an automatic special effect (no clickable abilities) is being designed. This page will pick up the new columns automatically when it lands.')}</p>`);
+
+/* ---------------- armour ---------------- */
+const fam = EQ.FAMILIES;
+const defs = Object.values(EQ.DEFS);
+const armorFam = Object.entries(fam).filter(([k]) => k !== 'jewelry');
+let ar = `<p>Armour comes in families, from cloth to dragon scale. Heavier families protect more but cost mana regeneration for spellcasters and slow your swings. Metal armour and weapons can be made of better and better metals; leather can be made of better hides.</p>
+<h2>Families</h2>${table(['Family', 'Armour', 'Spell penalty', 'Swing penalty', 'Durability', 'Repaired with'], armorFam.map(([k, f]) => [`<b>${esc(f.n)}</b>`, f.ar, Math.round(f.med * 100) + '%', Math.round(f.spd * 100) + '%', f.dur, esc(f.repair ? skName(f.repair) : '—')]))}
+<h2>Pieces</h2>${filterBox('pt')}<div id="pt">${table(['Piece', 'Family', 'Slot', 'Strength', 'Weight'], defs.filter(d => d.fam !== 'jewelry').map(d => [`<b>${esc(d.n)}</b>`, esc((fam[d.fam] || {}).n || d.fam), esc((EQ.SLOT[d.slot] || {}).n || d.slot), d.str, d.kg + ' kg']))}</div>
+<h2>Metals</h2><p>Mine ore, smelt it into ingots, then forge. Each metal needs a higher Mining skill to dig and a higher Blacksmithy skill to work. Armour and weapons made of a metal gain its durability, and heavier or lighter weight.</p>
+${table(['Metal', 'Mining to dig', 'Blacksmithy to work', 'Durability ×', 'Weight ×', 'Armour ×'], SF.METALS.map(m => [`<b style="color:${esc(m[4])}">${esc(m[1])}</b>`, m[2], m[3], m[5], m[6], (EQ.METAL_ARMOR[m[0]] || {}).prot || '—']))}
+<h2>Hides</h2>${table(['Hide', 'Skill to work', 'Armour ×', 'Durability ×', 'Resists'], Object.values(EQ.HIDES).map(h => [`<b>${esc(h.n)}</b>`, h.gate, h.prot, h.dur, esc(h.res ? Object.keys(h.res).join(', ') : '—')]))}
+<h2>Woods</h2>${table(['Wood', 'Skill to fell', 'Skill to work', 'Durability ×'], SF.WOODS.map(w => [`<b style="color:${esc(w[4])}">${esc(w[1])}</b>`, w[2], w[3], w[5]]))}`;
+add('armor', 'Armour & materials', ar);
+
+/* ---------------- crafting ---------------- */
+const ingr = r => {
+  const out = [];
+  for (const [k, q] of Object.entries(r.inputs || {})) out.push(q + ' ' + itemName(k));
+  for (const l of r.lines || []) out.push(l.qty + ' ' + (l.form ? ({ ingot: 'ingots', log: 'logs', board: 'boards' }[l.form] || l.form) + (r.prim ? ' (' + r.prim + ')' : '') : itemName(l.item)));
+  return out.join(', ');
+};
+const cats = {};
+for (const r of SF.RECIPES) (cats[r.cat || 'Other'] = cats[r.cat || 'Other'] || []).push(r);
+let cr = `<p>Crafting uses a skill, a station (forge, anvil, bench…) and often a tool. Success depends on your skill against the recipe's difficulty; failure costs part of the materials. Exceptional work is possible and sells for more. Higher-tier metals and woods need more skill, and your maker's mark shows once you are skilled enough. A full guide is in the repository (<code>docs/Shardfall_Crafting_Guide.md</code>).</p>
+${filterBox('rt')}<div id="rt">`;
+for (const [c, rs] of Object.entries(cats)) cr += `<h2>${esc(c)}</h2>` + table(['Recipe', 'Skill', 'Min', 'Station', 'Materials', 'Makes'], rs.map(r => [`<b>${esc(r.name || itemName(r.out))}</b>`, esc(skName(r.skill)), r.min || 0, esc([r.station, r.tool && itemName(r.tool)].filter(Boolean).join(' + ')), esc(ingr(r)), (r.qty || 1) + '× ' + esc(itemName(r.out))]));
+cr += '</div>';
+add('crafting', 'Crafting', cr);
+
+/* ---------------- bestiary ---------------- */
+const mkeys = Object.keys(MON).sort((a, b) => MON[a].diff - MON[b].diff);
+const lootText = d => Object.entries(d.loot || {}).map(([k, v]) => itemName(k) + (Array.isArray(v) ? ' ' + range(v) : '')).join(', ');
+const skinText = d => Object.entries(d.skin || {}).map(([k, v]) => itemName(k) + ' ' + range(v)).join(', ');
+const tame = k => SK.TAME_MIN[k] != null ? `${SK.TAME_MIN[k]}` : '—';
+add('bestiary', 'Bestiary', `
+<p>Creatures, from the weakest to the deadliest. Damage and health are for one creature. <b>Difficulty</b> is the creature's own fighting skill. Many creatures roam, hunt each other and gather in camps, so the same road can be calm by day and dangerous at night.</p>
+${filterBox('bt')}<div id="bt">${table(['Creature', 'Health', 'Damage', 'Armour', 'Difficulty', 'Notes', 'Tame at', 'Loot', 'Skinning'], mkeys.map(k => {
+  const d = MON[k]; const notes = [d.boss && 'boss', d.ranged && 'ranged', d.ranged2 && 'ranged spell', d.poison && 'poisons', d.strong && 'strong bite'].filter(Boolean).join(', ');
+  return [`<b>${esc(cap(d.n))}</b>`, d.hp, range(d.dmg), d.armor, d.diff, esc(notes || '—'), tame(k), esc(lootText(d) || '—'), esc(skinText(d) || '—')];
+}))}</div>
+<p>Skinning a body with a knife gives hides, sinew and meat, which feed <a href="crafting.html">crafting</a> and cooking. Rare drops from tougher creatures can include weapons and armour.</p>`);
+
+/* ---------------- taming ---------------- */
+const tamable = Object.keys(SK.TAME_MIN).filter(k => MON[k]).sort((a, b) => SK.TAME_MIN[a] - SK.TAME_MIN[b]);
+add('taming', 'Taming', `
+<p>With the <a href="skills.html#animaltaming">Animal Taming</a> skill you can befriend wild beasts. A tame creature follows you, fights for you and can be stabled. You can keep up to <b>${SK.PET_LIMIT}</b> pets' worth of followers at a time.</p>
+<ul><li><b>Loyalty:</b> pets are happy or not (from “${esc(SK.LOYALTY.labels[0])}” to “${esc(SK.LOYALTY.labels[SK.LOYALTY.max])}”). Feed them food they like and they stay; neglect makes them leave.</li>
+<li><b>Skill:</b> each species needs a minimum Animal Taming. <a href="skills.html#animallore">Animal Lore</a> and <a href="skills.html#veterinary">Veterinary</a> help you control and heal them.</li></ul>
+${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(k => [`<b>${esc(cap(MON[k].n))}</b>`, SK.TAME_MIN[k], esc({ veg: 'plants', meat: 'meat', fish: 'fish', any: 'anything' }[SK.DIET[k]] || SK.DIET[k] || '—'), MON[k].hp, range(MON[k].dmg)]))}
+<p>${soon('Taming minimums are being adjusted to be easier; this table follows the current game.')}</p>`);
+
+/* ---------------- world ---------------- */
+const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');
+const npcs = [...annSrc.matchAll(/npc\('([a-z_]+)', '([^']*)', [\d.]+, [\d.]+, '([a-z]+)'\)/g)].map(m => ({ role: m[1], name: m[2], town: m[3] }));
+const ROLE = { banker: 'Banker', boat: 'Boat captain', ferry: 'Ferry', fishmonger: 'Fishmonger', fletcher: 'Fletcher', guard: 'Guard', healer: 'Healer', innkeeper: 'Innkeeper', mage: 'Mage', miner: 'Mine stores', packet: 'Packet boat', provisioner: 'Provisions', ranger: 'Ranger', reagents: 'Reagents', scholar: 'Scholar', smith: 'Smith', stable: 'Stables', tailor: 'Tailor', tinker: 'Tinker', workshop: 'Bowyer / workshop' };
+const TOWN = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland: 'Skara Bryn landing', moonglen: 'Moonglen' };
+const townNames = Object.assign({}, TOWN);
+let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>
+<h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Townsfolk</h2><p>Named townsfolk keep homes, work and daily routines. The ones below are in the current game.</p>`;
+for (const t of Object.keys(townNames)) {
+  const list = npcs.filter(n => n.town === t && n.role !== 'guard');
+  const guards = npcs.filter(n => n.town === t && n.role === 'guard').length;
+  if (!list.length && !guards) continue;
+  wd += `<h3>${esc(townNames[t])}</h3>` + table(['Name', 'Role'], list.map(n => [`<b>${esc(n.name)}</b>`, esc(ROLE[n.role] || cap(n.role))]).concat(guards ? [['Guards', guards + ' on watch']] : []));
+}
+add('world', 'Anniabreen', wd);
+
+/* ---------------- coming soon ---------------- */
+add('coming-soon', 'Coming soon', `
+<p>This wiki documents only what is in the current game. These things are being built or tuned and may change.</p>
+<ul>
+<li><b>War mode</b> on <kbd>Tab</kbd>, a next-target key and single-key window shortcuts.</li>
+<li><b>Longer precasting:</b> hold a prepared spell for 30 seconds.</li>
+<li><b>Weapon rework:</b> 49 weapons, each with an innate property and an automatic special effect.</li>
+<li><b>Bestiary 2.0:</b> a larger catalogue of creatures with new art.</li>
+<li><b>Real multiplayer:</b> today the world is not shared between players; the server is being built step by step.</li>
+<li><b>New layered armour art</b> and a rebuilt Mynoc.</li>
+</ul>
+<p>Public launch is planned for later. Watch the game's title screen for news.</p>`);
+
+/* ---------------- write ---------------- */
+fs.mkdirSync(OUT, { recursive: true });
+for (const [id, html] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, id + '.html'), html);
+for (const f of ['wiki.css', 'wiki.js']) fs.copyFileSync(path.join(__dirname, 'assets', f), path.join(OUT, f));
+
+// Safety check: nothing from the classic games' IP may leak out of the data fields.
+const banned = /britannia|ultima|origin systems|\bclumsy\b|uus jux|\bGM password\b/i;
+for (const [id, html] of Object.entries(pages)) { const m = html.replace(/Ultima Online/g, '').match(banned); if (m) { console.error('banned term "' + m[0] + '" in ' + id); process.exit(1); } }
+console.log(`wiki: ${Object.keys(pages).length} pages from game v${G.version} -> ${OUT}`);
