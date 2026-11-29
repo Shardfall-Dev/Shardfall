@@ -129,6 +129,7 @@ with sync_playwright() as p:
     check(pg.evaluate("document.querySelector('#itip').hidden") is True, 'moving away hides the tooltip')
     # edge: tile at the far right / bottom: tooltip kept inside the screen
     pg.evaluate("() => { const pb = document.querySelector('#panel .pb'); pb.scrollTop = pb.scrollHeight; }"); pg.wait_for_timeout(200)
+    last = pg.evaluate("() => { const c = [...document.querySelectorAll('#panel .bagcell')]; const r = c[c.length - 1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")   # v0.68: the last tile after the second scroll (the grid is shorter now)
     pg.mouse.move(*last); pg.wait_for_timeout(420)
     tb = pg.evaluate("() => { const e = document.querySelector('#itip'); const r = e.getBoundingClientRect(); return e.hidden ? null : [r.left, r.top, r.right, r.bottom]; }")
     check(tb is not None and tb[0] >= 0 and tb[1] >= 0 and tb[2] <= 1280 and tb[3] <= 720, 'tooltip never leaves the screen', tb)

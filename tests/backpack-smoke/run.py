@@ -50,7 +50,8 @@ with sync_playwright() as p:
     # sorts
     check(pg.get_attribute(sortb('Category'), 'class').split()[-1] == 'on', 'Category is the default sort')
     cat = pg.evaluate(NAMES); groups = pg.evaluate(GROUPS)
-    check(groups == ['Armor', 'Coin', 'Food', 'Medic', 'Potion', 'Reagent', 'Timber', 'Weapon'], 'Category sort: groups in order', groups)
+    tags = pg.evaluate("() => [...document.querySelectorAll('#panel .bagtag')].map(e => e.textContent)")
+    check(groups == [] and tags == ['Armor', 'Coin', 'Food', 'Medic', 'Potion', 'Reagent', 'Timber', 'Weapon'], 'Category sort: one continuous grid, each lone item carries its category tag in order', [groups, tags])
     check(cat == ['Iron chainmail tunic', 'Gold', 'Roast meat', 'Bandage', 'Healing draught', 'Reed ash', 'Pine log', 'Iron Quay sword'], 'Category sort: tiles in order', cat)
     pg.click(sortb('Name')); pg.wait_for_timeout(100)
     nm = pg.evaluate(NAMES)
