@@ -157,7 +157,7 @@
    "action": "Death",
    "frames": 8,
    "loop": false,
-   "drift_back_m": 0.3
+   "drift_back_m": 0.7
   }
  ],
  "bestiary": {
