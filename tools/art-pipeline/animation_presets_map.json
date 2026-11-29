@@ -1,0 +1,492 @@
+{
+ "about": "Candidate Ludo animation presets for each world-rig animation in src/gear.js GEAR.RIG_ANIMS (29). Ids checked against listAnimationPresets on 2026-11-28 (656 presets). Pick by previewing (previewDirectionalSprites, free) before buying a clip (animate3DModelPreset, 0.5 credits). The first id is the suggestion; none is approved yet.",
+ "first_release": [
+  "idle",
+  "walk",
+  "run",
+  "ready",
+  "slash1h",
+  "cast1h",
+  "hit",
+  "death",
+  "corpse"
+ ],
+ "animations": {
+  "idle": {
+   "frames": 4,
+   "candidates": [
+    {
+     "id": "idle_loop_quaternius",
+     "name": "Idle",
+     "duration_s": 2.5,
+     "category": "Poses: Idles & Fidgets"
+    },
+    {
+     "id": "fidget_shift_weight",
+     "name": "Fidget (Shift Weight)",
+     "duration_s": 4,
+     "category": "Poses: Idles & Fidgets"
+    }
+   ]
+  },
+  "walk": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "walk_loop_quaternius",
+     "name": "Walk Forward",
+     "duration_s": 1.33,
+     "category": "Movement: Walking"
+    },
+    {
+     "id": "walk_forward",
+     "name": "Walk Forward (Standard)",
+     "duration_s": 4,
+     "category": "Movement: Walking"
+    }
+   ]
+  },
+  "run": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "run_forward",
+     "name": "Run Forward (Standard)",
+     "duration_s": 4,
+     "category": "Movement: Running & Sprinting"
+    }
+   ]
+  },
+  "ready": {
+   "frames": 4,
+   "candidates": [
+    {
+     "id": "idle_combat",
+     "name": "Combat Idle",
+     "duration_s": 5,
+     "category": "Poses: Idles & Fidgets"
+    },
+    {
+     "id": "idle_1h_sword",
+     "name": "Sword Idle (1H)",
+     "duration_s": 5,
+     "category": "Weapons: Swords & Daggers"
+    },
+    {
+     "id": "sword_idle_quaternius",
+     "name": "Sword Idle",
+     "duration_s": 1.67,
+     "category": "Weapons: Swords & Daggers"
+    }
+   ]
+  },
+  "unarmed": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "punch_cross",
+     "name": "Punch (Cross)",
+     "duration_s": 3.5,
+     "category": "Combat: Unarmed Strikes"
+    },
+    {
+     "id": "punch_hook_right",
+     "name": "Punch (Right Hook)",
+     "duration_s": 3.5,
+     "category": "Combat: Unarmed Strikes"
+    }
+   ]
+  },
+  "slash1h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "1h_slash_diagonal",
+     "name": "1H Slash (Diagonal)",
+     "duration_s": 3.5,
+     "category": "Weapons: Swords & Daggers"
+    },
+    {
+     "id": "1h_slash_horizontal_wide",
+     "name": "1H Slash (Wide Horizontal)",
+     "duration_s": 3.5,
+     "category": "Weapons: Swords & Daggers"
+    },
+    {
+     "id": "sword_attack_quaternius",
+     "name": "Sword Attack (Advancing)",
+     "duration_s": 1.53,
+     "category": "Weapons: Swords & Daggers"
+    }
+   ]
+  },
+  "slash2h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "2h_slash_diagonal",
+     "name": "2H Slash (Diagonal)",
+     "duration_s": 4.5,
+     "category": "Weapons: Two-Handed Heavy"
+    },
+    {
+     "id": "2h_combo_slash_overhead",
+     "name": "2H Combo (Slash + Overhead)",
+     "duration_s": 6,
+     "category": "Weapons: Two-Handed Heavy"
+    }
+   ]
+  },
+  "chop1h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "1h_slash_overhead",
+     "name": "1H Slash (Overhead)",
+     "duration_s": 4,
+     "category": "Weapons: Swords & Daggers"
+    }
+   ]
+  },
+  "chop2h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "2h_slash_overhead",
+     "name": "2H Slash (Overhead)",
+     "duration_s": 5,
+     "category": "Weapons: Two-Handed Heavy"
+    },
+    {
+     "id": "split_firewood",
+     "name": "Split Firewood",
+     "duration_s": 5,
+     "category": "Interaction: Jobs & Crafting"
+    }
+   ]
+  },
+  "blunt1h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "1h_slash_overhead",
+     "name": "1H Slash (Overhead)",
+     "duration_s": 4,
+     "category": "Weapons: Swords & Daggers"
+    },
+    {
+     "id": "1h_backhand_strike",
+     "name": "1H Backhand Strike",
+     "duration_s": 3.5,
+     "category": "Weapons: Swords & Daggers"
+    }
+   ]
+  },
+  "blunt2h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "2h_slash_overhead",
+     "name": "2H Slash (Overhead)",
+     "duration_s": 5,
+     "category": "Weapons: Two-Handed Heavy"
+    },
+    {
+     "id": "2h_charge_slam",
+     "name": "2H Charge Slam",
+     "duration_s": 5,
+     "category": "Weapons: Two-Handed Heavy"
+    }
+   ]
+  },
+  "thrust1h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "1h_thrust",
+     "name": "1H Thrust",
+     "duration_s": 3.5,
+     "category": "Weapons: Swords & Daggers"
+    },
+    {
+     "id": "dagger_stab_reverse",
+     "name": "Dagger Stab (Reverse Grip)",
+     "duration_s": 3.5,
+     "category": "Weapons: Swords & Daggers"
+    }
+   ]
+  },
+  "thrust2h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "2h_thrust",
+     "name": "2H Thrust",
+     "duration_s": 4,
+     "category": "Weapons: Two-Handed Heavy"
+    },
+    {
+     "id": "spear_thrust",
+     "name": "Spear Thrust",
+     "duration_s": 3.5,
+     "category": "Weapons: Polearms & Spears"
+    }
+   ]
+  },
+  "polearm": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "spear_thrust",
+     "name": "Spear Thrust",
+     "duration_s": 3.5,
+     "category": "Weapons: Polearms & Spears"
+    },
+    {
+     "id": "2h_sweep_low",
+     "name": "2H Sweep (Low)",
+     "duration_s": 4.5,
+     "category": "Weapons: Two-Handed Heavy"
+    }
+   ]
+  },
+  "staff": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "staff_spin_strike",
+     "name": "Staff Spin Strike",
+     "duration_s": 3.5,
+     "category": "Weapons: Polearms & Spears"
+    },
+    {
+     "id": "2h_slash_diagonal",
+     "name": "2H Slash (Diagonal)",
+     "duration_s": 4.5,
+     "category": "Weapons: Two-Handed Heavy"
+    }
+   ]
+  },
+  "bow": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "bow_shot",
+     "name": "Bow Shot",
+     "duration_s": 4.5,
+     "category": "Weapons: Bows & Crossbows"
+    },
+    {
+     "id": "bow_shoot_quaternius",
+     "name": "Bow Shoot",
+     "duration_s": 0.67,
+     "category": "Weapons: Bows & Crossbows"
+    }
+   ]
+  },
+  "crossbow": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "crossbow_shot",
+     "name": "Crossbow Cycle",
+     "duration_s": 4,
+     "category": "Weapons: Bows & Crossbows"
+    }
+   ]
+  },
+  "cast1h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "cast_projectile",
+     "name": "Cast (Projectile)",
+     "duration_s": 4,
+     "category": "Weapons: Magic & Casting"
+    },
+    {
+     "id": "spell_simple_shoot_quaternius",
+     "name": "Spell Cast Release",
+     "duration_s": 0.5,
+     "category": "Weapons: Magic & Casting"
+    }
+   ]
+  },
+  "cast2h": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "spell_double_shoot_loop_quaternius",
+     "name": "Two-Hand Spell Barrage",
+     "duration_s": 0.27,
+     "category": "Weapons: Magic & Casting"
+    },
+    {
+     "id": "cast_nova_burst",
+     "name": "Cast (Nova Burst)",
+     "duration_s": 4,
+     "category": "Weapons: Magic & Casting"
+    }
+   ]
+  },
+  "caststaff": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "staff_cast_forward",
+     "name": "Staff Cast",
+     "duration_s": 3.5,
+     "category": "Weapons: Magic & Casting"
+    }
+   ]
+  },
+  "block": {
+   "frames": 6,
+   "candidates": [
+    {
+     "id": "block_start_hold",
+     "name": "Block (Start & Hold)",
+     "duration_s": 3,
+     "category": "Combat: Blocking & Parrying"
+    },
+    {
+     "id": "sword_block_quaternius",
+     "name": "Sword Block",
+     "duration_s": 1.23,
+     "category": "Weapons: Swords & Daggers"
+    },
+    {
+     "id": "block_impact",
+     "name": "Block Impact",
+     "duration_s": 2.5,
+     "category": "Weapons: Sword & Shield"
+    }
+   ]
+  },
+  "hit": {
+   "frames": 4,
+   "candidates": [
+    {
+     "id": "hit_front_heavy",
+     "name": "Hit from Front (Heavy)",
+     "duration_s": 4,
+     "category": "Combat: Hit Reactions"
+    },
+    {
+     "id": "hit_from_left",
+     "name": "Hit from Left Side",
+     "duration_s": 3.5,
+     "category": "Combat: Hit Reactions"
+    }
+   ]
+  },
+  "death": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "death_backward",
+     "name": "Death (Backward)",
+     "duration_s": 4.5,
+     "category": "Combat: Status Effects & Death"
+    },
+    {
+     "id": "death_forward",
+     "name": "Death (Forward)",
+     "duration_s": 4.5,
+     "category": "Combat: Status Effects & Death"
+    },
+    {
+     "id": "death01_quaternius",
+     "name": "Death Collapse",
+     "duration_s": 2.4,
+     "category": "Combat: Status Effects & Death"
+    }
+   ]
+  },
+  "corpse": {
+   "frames": 1,
+   "candidates": [
+    {
+     "id": "death_backward",
+     "name": "Death (Backward)",
+     "duration_s": 4.5,
+     "category": "Combat: Status Effects & Death",
+     "note": "death_backward (last frame)"
+    }
+   ]
+  },
+  "mine": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "mining_loop_quaternius",
+     "name": "Mining",
+     "duration_s": 0.9,
+     "category": "Interaction: Jobs & Crafting"
+    }
+   ]
+  },
+  "chopwood": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "split_firewood",
+     "name": "Split Firewood",
+     "duration_s": 5,
+     "category": "Interaction: Jobs & Crafting"
+    },
+    {
+     "id": "saw_wood",
+     "name": "Saw Wood",
+     "duration_s": 4,
+     "category": "Interaction: Jobs & Crafting"
+    }
+   ]
+  },
+  "smith": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "hammer_craft",
+     "name": "Hammer (Anvil/Workbench)",
+     "duration_s": 4,
+     "category": "Interaction: Jobs & Crafting"
+    }
+   ]
+  },
+  "bandage": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "bandage_loop_quaternius",
+     "name": "Bandage Wound",
+     "duration_s": 0.67,
+     "category": "Interaction: Jobs & Crafting"
+    },
+    {
+     "id": "kneel_idle_weak",
+     "name": "Kneel (Weakened)",
+     "duration_s": 5,
+     "category": "Poses: Stance Transitions"
+    }
+   ]
+  },
+  "fish": {
+   "frames": 8,
+   "candidates": [
+    {
+     "id": "fish_cast_quaternius",
+     "name": "Fishing Cast",
+     "duration_s": 1.83,
+     "category": "Interaction: Jobs & Crafting"
+    },
+    {
+     "id": "fish_reel_quaternius",
+     "name": "Fishing Reel In",
+     "duration_s": 2.3,
+     "category": "Interaction: Jobs & Crafting"
+    }
+   ]
+  }
+ }
+}
