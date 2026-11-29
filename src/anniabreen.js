@@ -22,7 +22,7 @@ const ANN_SHOPS = {
   ranger: ['shortbow', 'crossbow', 'arrow', 'bolt', 'knife', 'bandage', 'trapkit'],
   reagents: [], mage: ['vial', 'manatonic', 'draught'] };          // reagents and scrolls are filled in at boot from the Magery tables
 /* filled by genAnniabreen, global coordinates */
-const ANN = { towns: [], labels: [], gates: [], signs: [], routes: [], npcs: [], zones: [], mine: null, river: null, roads: {} };
+const ANN = { towns: [], labels: [], gates: [], signs: [], routes: [], npcs: [], zones: [], mine: null, river: null, roads: {}, anchors: {}, anchorList: [], mynoc: {} };
 
 /* ---------- small geometry helpers (local coordinates) ---------- */
 function annNoise(r, cell, w, h) { const gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2, g = new Float32Array(gw * gh); for (let i = 0; i < g.length; i++) g[i] = r(); const s = t => t * t * (3 - 2 * t);
@@ -48,9 +48,9 @@ const AL = {
   C3: [[868, 540], [874, 570], [884, 612], [930, 628], [1030, 630]],
   X: [[939, 568], [940, 630]],
   forest: [[194, 640], [232, 646], [292, 660], [360, 672], [420, 677], [480, 680]],
-  north: [[480, 680], [474, 610], [488, 520], [512, 430], [536, 360], [554, 306]],
+  north: [[480, 680], [474, 610], [488, 520], [512, 430], [536, 360], [531, 344], [535, 334], [539, 324], [543, 314]],
   east: [[482, 682], [580, 652], [680, 602], [760, 560], [812, 548], [846, 556]],
-  cart: [[566, 303], [592, 322], [631, 336], [681, 386], [731, 441], [781, 491], [826, 526], [846, 556], [858, 578], [866, 590]],
+  cart: [[556, 312], [590, 312], [592, 318], [600, 323], [631, 336], [681, 386], [731, 441], [781, 491], [826, 526], [846, 556], [858, 578], [866, 590]],
   fork: [480, 680], tower: [474, 672], forkSign: [486, 675],
   yard: [560, 296], forge: [555, 290], anvil: [557, 290],
   adit: [[589, 284], [589, 262], [598, 255], [609, 242], [614, 226], [615, 218]], chamber: [603, 200, 627, 219],
@@ -120,27 +120,8 @@ function genAnniabreen(carve, disc) {
   const shrine = (id, n, x, y) => { S(x, y, T.AK); SHRINES.push({ id, n, x: x + AO, y }); };
   const label = (n, x, y, minor) => ANN.labels.push({ n, x: x + AO, y, minor: !!minor });
 
-  /* ---------------- MYNOC: mining and smithing ---------------- */
-  {
-    const [yx, yy] = AL.yard; clear(500, 255, 576, 318); disc(yx + AO, yy, 9.5, (x, y) => tSet(x, y, T.RD));
-    road([[566, 300], [578, 290], [588, 284]], 2, T.DI);                                       // yard → mine mouth
-    tSet(AL.forge[0] + AO, AL.forge[1], T.FG); tSet(AL.anvil[0] + AO, AL.anvil[1], T.AN);
-    STATIONS.push({ k: 'forge', x: AL.forge[0] + AO, y: AL.forge[1], town: 'mynoc' }, { k: 'anvil', x: AL.anvil[0] + AO, y: AL.anvil[1], town: 'mynoc' });
-    lm('chimney', AL.forge[0] + .5, AL.forge[1] - .25, { d: AL.forge[0] + AL.forge[1] + .6 }); addCol(AL.forge[0] + AO + .25, AL.forge[1] - .6, AL.forge[0] + AO + .75, AL.forge[1] - .1);
-    lm('scales', 566.5, 291.5, { col: .25 });
-    house(538, 286, 10, 4, 'S', 'stone', 'mynoc_smith'); house(553, 276, 10, 4, 'S', 'stone', 'mynoc_bank'); house(568, 282, 8, 4, 'S', 'timber', 'mynoc_supply');
-    for (const [x, y, s] of [[524, 300, 'N'], [513, 288, 'S'], [525, 274, 'S'], [511, 262, 'S']]) house(x, y, 6, 4, s, 'timber', 'cottage');
-    road([[516, 294], [528, 292], [552, 294]], 2, T.DI); road([[514, 268], [520, 280], [528, 280], [540, 284]], 2, T.DI);
-    shrine('mynoc', 'Mynoc shrine', 548, 303);
-    // the mine mouth: timber portal, cart siding and spoil heap, all visible from the yard
-    lm('portal', 589.5, 283.2, { d: 589 + 283 + 1.2 }); lm('rails', 590.5, 288, { extra: { x1: 595 + AO, y1: 294.5 } }); lm('spoil', 596.5, 296.8, { col: .8 });
-    for (const [x, y] of [[593, 284], [584, 291]]) place('barrel_dock', x + AO + .5, y + .5, { col: true });
-    lm('lantern', 587.6, 284.4);
-    town('mine', null, 576, 192, 654, 286); town('mynoc', 'Mynoc', 500, 250, 600, 322, 556, 300); prot(500, 192, 654, 322);
-    npc('banker', 'Hobb, Mynoc banker', 558.5, 278.4, 'mynoc'); npc('smith', 'Brega, forgemistress', 559.5, 292.5, 'mynoc'); npc('miner', 'Tollin, mine stores', 572.5, 284.4, 'mynoc');
-    npc('healer', 'Sister Ewe, healer', 549.5, 305.5, 'mynoc'); npc('guard', 'Mynoc warden', 556.5, 310.5, 'mynoc'); npc('guard', 'Mynoc warden', 586.5, 288.5, 'mynoc');
-    label('Mynoc Mine', 614, 212, true);
-  }
+  /* ---------------- MYNOC: the mining town (v0.55: src/mynoc.js) ---------------- */
+  annMynoc({ S, Gt, lm, npc, town, prot, shrine, label });
   /* ---------------- VESPAR: river islands, bridges and trade ---------------- */
   {
     // bridges first: stone to Market Island, timber to Workshop Island, Customs Bridge, the quay footbridge, and one to the east bank
@@ -284,11 +265,11 @@ function genAnniabreen(carve, disc) {
    (inverse-distance blend of the towns' moves and a frame scaled by ANN_S, checked fold-free: smallest local area ×0.92).
    Terrain is resampled, then roads and rivers are carved again along their stretched lines so they stay clean. */
 const ANN_W0 = 1460, ANN_H0 = 900, ANN_S = 1.35, ANN_G = 4;
-const ANN_RIGID = { mynoc: [500, 192, 654, 322], vespar: [818, 488, 1040, 642], skara: [60, 585, 262, 695], moonglen: [1185, 420, 1345, 795], fork: [466, 664, 492, 688], cross: [668, 385, 746, 444] };
+const ANN_RIGID = { mynoc: MYNOC_PLAN.box, vespar: [818, 488, 1040, 642], skara: [60, 585, 262, 695], moonglen: [1185, 420, 1345, 795], fork: [466, 664, 492, 688], cross: [668, 385, 746, 444] };
 const WARP = { anchors: null, fw: null, iv: null, fwW: 0, ivW: 0, ivH: 0 };
 function annAnchors() {
   if (WARP.anchors) return WARP.anchors; const k = ANN_S - 1, A = [];
-  for (const [id, b] of Object.entries(ANN_RIGID)) A.push({ id, b, rigid: true, t: [Math.round(k * (b[0] + b[2]) / 2), Math.round(k * (b[1] + b[3]) / 2)] });
+  for (const [id, b] of Object.entries(ANN_RIGID)) A.push({ id, b, rigid: true, t: id === 'mynoc' ? MYNOC_PLAN.move.slice() : [Math.round(k * (b[0] + b[2]) / 2), Math.round(k * (b[1] + b[3]) / 2)] });   // Mynoc grew in v0.55; its move stays the v0.23 one
   for (let x = 0; x <= ANN_W0; x += 146) for (const y of [0, ANN_H0]) A.push({ id: 'frame', b: [x, y, x, y], t: [k * x, k * y] });
   for (let y = 150; y < ANN_H0; y += 150) for (const x of [0, ANN_W0]) A.push({ id: 'frame', b: [x, y, x, y], t: [k * x, k * y] });
   return WARP.anchors = A;
@@ -359,8 +340,8 @@ function annStretch(carve) {
   for (const [k, a] of [...DOORK]) if (k % W >= AO) DOORK.delete(k);
   for (const d of DOORS) if (inAnn(d.x)) { const [dx, dy] = mv(d.x + .5, d.y); d.x += dx; d.y += dy; d.key = d.x + ',' + d.y; for (let i = 0; i < 4; i++) d.col[i] += i % 2 ? dy : dx;
     for (let ty = Math.floor(d.col[1] - .5); ty <= Math.floor(d.col[3] + .5); ty++) for (let tx = Math.floor(d.col[0] - .5); tx <= Math.floor(d.col[2] + .5); tx++) { const k = ty * W + tx; let a = DOORK.get(k); if (!a) DOORK.set(k, a = []); a.push(d); } }
-  for (const B of new Set([...KBUILD, ...BUILD])) if (inAnn(B.x)) { const [dx, dy] = mv(B.cx, B.cy); B.x += dx; B.y += dy; B.cx += dx; B.cy += dy; if (B.roof) for (const r of B.roof) { r[1] += dx; r[2] += dy; } }
-  for (const L of [LIGHTS, STATIONS, SHRINES, ANN.towns, ANN.labels, ANN.gates, ANN.signs, ANN.npcs]) for (const o of L) if (inAnn(o.x)) { const [dx, dy] = mv(o.x, o.y); o.x += dx; o.y += dy; }
+  for (const B of new Set([...KBUILD, ...BUILD])) if (inAnn(B.x)) { const [dx, dy] = mv(B.cx, B.cy); B.x += dx; B.y += dy; B.cx += dx; B.cy += dy; if (B.door) { B.door.x += dx; B.door.y += dy; } if (B.roof) for (const r of B.roof) { r[1] += dx; r[2] += dy; } }
+  for (const L of [LIGHTS, STATIONS, SHRINES, ANN.towns, ANN.labels, ANN.gates, ANN.signs, ANN.npcs, ANN.anchorList]) for (const o of L) if (inAnn(o.x)) { const [dx, dy] = mv(o.x, o.y); o.x += dx; o.y += dy; }
   for (const rt of ANN.routes) for (const e of [rt.a, rt.b]) if (inAnn(e.x)) { const [dx, dy] = mv(e.x, e.y); e.x += dx; e.y += dy; }
   for (const z of ANN.zones) { const [dx, dy] = mv((z.x0 + z.x1) / 2, (z.y0 + z.y1) / 2); z.x0 += dx; z.x1 += dx; z.y0 += dy; z.y1 += dy; }
   { const m = ANN.mine, [dx, dy] = mv((m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2); m.x0 += dx; m.x1 += dx; m.y0 += dy; m.y1 += dy; m.front += dy; }
@@ -530,6 +511,7 @@ const LMD = {
     g.fillStyle = '#3a2412'; g.fillRect(X - 2, Y - 92 + b, 4, 92);
     annPoly(g, '#e8e0cc', [[X + 3, Y - 88 + b], [X + 3 + 30 * z, Y - 50 + b], [X + 3, Y - 30 + b]]); annPoly(g, '#d0c6ae', [[X - 3, Y - 82 + b], [X - 3 - 24 * z, Y - 44 + b], [X - 3, Y - 34 + b]]);
     g.fillStyle = '#c03a2a'; g.fillRect(X - 1, Y - 100 + b, 10, 5); } };
+for (const [k, f] of Object.entries(MYNOC_LMD)) if (!LMD[k]) LMD[k] = f;   // Mynoc v2 props (src/mynoc.js)
 /* tiles: cliff, grave, crop rows */
 function drawAnnTile(g, t, x, y, h, cx, cy) {
   if (t === T.CL) { const Hh = 36 + (h % 4) * 9; const p = block(g, x, y, Hh, ['#7a7268', '#706860', '#847a6e'][h % 3], '#5c544c', '#463e38');
