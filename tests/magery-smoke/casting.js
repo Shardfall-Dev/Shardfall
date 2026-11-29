@@ -18,7 +18,7 @@
   // learn Cinderball via scroll & cast; check hold expiry
   SF.addItem(P.pack, SF.newItem('scroll.18', 2)); const r = MG.learn(P.pack, 'scroll.18'); out.learn = r.ok;
   P.skills.magery.v = 1000; P.skills.evaluatingintelligence.v = 1000; P.mana = 100; P.int = 100; P.base.int = 100;
-  step(.5); S.castSlot('magery.18'); step(1.05); out.held2 = P.held && P.held.sp.id; step(3.1); out.expired = !P.held;
+  step(.5); S.castSlot('magery.18'); step(1.05); out.held2 = P.held && P.held.sp.id; step(3.1); out.heldAt3 = !!P.held; S.ACT.mcancel();   // v0.60: held about 30 s now; the 30 s fade is checked in precast.js (a 27 s wait here would shift this scenario's float clock)
   // Delayed Explosion + Aether Bolt timing
   SF.addItem(P.pack, SF.newItem('scroll.43', 1)); SF.addItem(P.pack, SF.newItem('scroll.42', 1)); MG.learn(P.pack, 'scroll.43'); MG.learn(P.pack, 'scroll.42');
   step(.5); P.mana = 100; const hits = []; const dm = S.ents.indexOf(rat); const origHp = rat.hp;
