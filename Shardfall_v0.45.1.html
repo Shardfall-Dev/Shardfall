@@ -7042,6 +7042,12 @@ function advStuck(e) {
   if (A.ground) { A.bad = (A.bad || []).filter(b => GT < b.until).slice(-15); A.bad.push({ x: A.ground.x, y: A.ground.y, until: GT + 1800 }); A.ground = null; }
   advSet(e, 'return', ['stuck: heading home']); A.thinkAt = GT + 1; return true;
 }
+/* v0.45.1: far from home, beyond where its hunting grounds lie. An adventurer far from home (it moved on to another town, or was
+   chased off) used to go on hunting: grounds are picked around its home town, hundreds of metres away, and the one direct search
+   meant to fail fast on an unreachable ground failed on every one, so it stood still for game hours (the flaky soak check). The
+   stuck watchdog's 'return' was undone by its next thought, which chose 'hunt' again. Far from home it now heads home first, and a
+   journey that long follows the roads (the travel graph) instead of one direct search that always ran out of time. */
+const advFar = e => { const G = advTownGeo(e); return Math.hypot(e.x - G.center.x, e.y - G.center.y) > ADV.cfg.hunt.max + 60; };
 /* the town it calls home: inside its jurisdiction counts as in town */
 const advTownGeo = e => advGeo(e.adv.town);
 const advInTown = e => { const G = advTownGeo(e); return Math.hypot(e.x - G.center.x, e.y - G.center.y) < Math.min(NPC_JURISDICTION, 40); };
@@ -7078,7 +7084,7 @@ function advThink(e) {
   if (A.mode === 'flee') { const chased = ents.some(c => c.kind === 'mon' && alive(c) && c.target === e && dist(c, e) < 18) || (e.foe === P && LAW.rights(aidOf(e), aidOf(P), GT) && dist(e, P) < 14);
     if (chased) A.safeAt = GT; if (GT - (A.safeAt || 0) < 6 && !(s.inTown && !chased)) return; }
   let d = SIM.advChoose(s, C);
-  if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e)) { if (A.mode !== 'reclaim') { e.nav = null; advSet(e, 'reclaim', ['going back for my body']); } return; }   // first, its own body (also after running from a fight)
+  if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e) && !(s.inTown && s.hpF < .6 && d.act === 'town')) { if (A.mode !== 'reclaim') { e.nav = null; advSet(e, 'reclaim', ['going back for my body']); } return; }   // first, its own body (also after running from a fight); v0.45.1: but badly hurt in town it rests first, not straight back to what killed it
   if (A.crim && d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {   // an outlaw robs the dead it has no right to (src/npcdeath.js)
     const b = crimBodyFor(e); if (b) { advSet(e, 'loot', ['robbing ' + b.name]); A.lootQ = b; return; } }
   if (d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {          // its own kills to loot, before moving on
@@ -7091,7 +7097,8 @@ function advThink(e) {
   if (d.act === 'flee') { if (A.mode !== 'flee') { ADV.stats.flees++; A.safeAt = GT; e.nav = null; advSay(e, ['Fall back!', 'Too many of them!', 'I need to get out of here!'], 4); } e.foe = null; advSet(e, 'flee', d.why); return; }
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
-  if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.43.3: see advGiveUp
+  if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.45.1: see advGiveUp
+  if (!s.inTown && advFar(e)) { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', ['far from home']); return; }   // v0.45.1: hunting grounds lie within C.hunt.max of home
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
   if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
@@ -7219,7 +7226,7 @@ function advPickGround(e) {
   const c = cands[Math.floor(R() * Math.min(5, cands.length))].m, sn = navSnap(Math.floor(c.x), Math.floor(c.y), 4);
   return sn ? { x: sn[0] + .5, y: sn[1] + .5, near: c.type } : null;
 }
-/* v0.43.3: giving up the hunt while still at home (every hunting ground failed to path, or an outlaw's camp has no game) rests in
+/* v0.45.1: giving up the hunt while still at home (every hunting ground failed to path, or an outlaw's camp has no game) rests in
    town for five minutes. Before, 'return' found it already home, 'town' at once, and the next thought sent it hunting again: it
    stood in the same spot for game hours, flipping between hunt, return and town, where the stuck watchdog (town resets it) and
    the travel fallback (only for failed journeys) never looked. */
@@ -7239,7 +7246,9 @@ function advTravel(e, dt) {
     if (A.failN > 6) { const G = advTownGeo(e), p = lifeSpot(e, G.market, 6), seen = q => P && Math.hypot(q.x - P.x, q.y - P.y) < TIER.radii.a + 10;
       if (!seen(e) && !seen(p)) { lifeTeleport(e, p); A.failN = 0; return; }   // stuck for good: it finds its own way home, but only where nobody sees it happen
       if (A.failN > 12) { A.failN = 0; A.retryAt = GT + 20; } }
-    const G = advTownGeo(e); advGo(e, G.center.x, G.center.y + 2, 'home to ' + ADV_TOWN_N[A.town]); return; }
+    const G = advTownGeo(e), nm = 'home to ' + ADV_TOWN_N[A.town];
+    if (advFar(e)) navTo(e, G.center.x, G.center.y + 2, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .6, name: nm }));   // v0.45.1: a long way home goes by the roads, leg by leg
+    else advGo(e, G.center.x, G.center.y + 2, nm); return; }
   // hunt
   if (!A.ground) { if (A.grounds >= C.grounds) { advGiveUp(e, 'no luck hunting'); return; } A.ground = advPickGround(e); A.groundAt = 0;
     if (!A.ground && A.crim) { A.grounds = C.grounds; advGiveUp(e, 'no game near the camp'); return; }   // outlaws stay by their camp
