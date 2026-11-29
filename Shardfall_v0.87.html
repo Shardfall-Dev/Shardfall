@@ -10380,16 +10380,22 @@ function dungeonBadge(g, x, y, r, sealed) {
   else { g.fillStyle = '#ffb040'; g.beginPath(); g.arc(0, r * .2, r * .13, 0, 7); g.fill(); }
   g.restore();
 }
+/* every dungeon entrance to draw: the frontier mouths plus the playable Sunken Bell's surface stairs (both Ashfen entrances) */
+function dungeonList() {
+  const L = []; if (typeof FRONT !== 'undefined') for (const d of FRONT.sites) if (d.k === 'dungeon') L.push({ x: d.x + .5, y: d.y, n: d.n, open: !!d.open });
+  if (typeof STAIRS !== 'undefined') for (const s of STAIRS) if (!levelAt(Math.floor(s.x), Math.floor(s.y))) L.push({ x: s.x + .5, y: s.y + .5, n: 'Sunken Bell', open: true });
+  return L;
+}
 function dungeonMapDraw(g, X, Y, s, DPR_, f) {
-  if (typeof FRONT === 'undefined') return; const r = Math.max(7, Math.min(12, 2.2 * s + 6)) * DPR_;
+  const r = Math.max(7, Math.min(12, 2.2 * s + 6)) * DPR_;
   g.save(); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.9)'; g.font = `bold ${f}px ${PXF}`;
-  for (const d of FRONT.sites) { if (d.k !== 'dungeon') continue; const x = X(d.x + .5), y = Y(d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
+  for (const d of dungeonList()) { const x = X(d.x), y = Y(d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
     g.fillStyle = sealed ? '#b8b8c0' : '#ffd890'; const t = d.n + (sealed ? ' (sealed)' : ''); g.strokeText(t, x, y + r * 1.9); g.fillText(t, x, y + r * 1.9); }
   g.restore();
 }
 function dungeonMiniDraw(g, sc) {
-  if (typeof FRONT === 'undefined') return; g.save(); g.scale(1 / sc, 1 / sc);
-  for (const d of FRONT.sites) { if (d.k !== 'dungeon') continue; const dx = d.x + .5 - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8, !d.open); }
+  g.save(); g.scale(1 / sc, 1 / sc);
+  for (const d of dungeonList()) { const dx = d.x - P.x, dy = d.y - P.y; if (Math.abs(dx) > 41 || Math.abs(dy) > 41) continue; dungeonBadge(g, dx * sc, dy * sc, 8, !d.open); }
   g.restore();
 }
 /* ================= GAME: actors, intents, combat, magic, gathering, crafting, death ================= */
