@@ -74,7 +74,7 @@ def jobs_for(C, o, body):
 def render_config(C, o, body, job, layer, clips):
     cfg = dict(C['render']); W = o['work']
     cfg['layers'] = [{'id': 'body'}, {'id': 'outfit', 'slot': 'outfit', 'z': 5, 'holdout': []}] if layer == 'outfit' else \
-                    [{'id': 'body'}, {'id': 'helm', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer == 'helm' else \
+                    [{'id': 'body'}, {'id': 'head', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer == 'helm' else \
                     [{'id': 'body'}, {'id': 'shield', 'slot': 'shield', 'z': 14, 'holdout': ['body']}] if layer == 'shield' else \
                     [{'id': 'body'}, {'id': 'weapon', 'slot': 'weapon', 'z': 16, 'holdout': ['body']}]
     cfg['actions'] = []
@@ -117,14 +117,15 @@ def main():
             if layer in ('weapon', 'helm', 'shield') and 'weapons' in steps and stale(blend, o):
                 blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', 'ludo.' + job[len(layer) + 1:], '--out', blend],
                         os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
+            rl = 'head' if layer == 'helm' else layer   # helmets sit in the master's "head" collection (make_armor_set links by slot)
             if 'render' in steps:
                 cfgp, cfg = render_config(C, o, body, job, layer, clips)
-                if not o['force'] and not o['preview'] and frames_done(cfg, layer, dirs): print('build_hero3d: %s %s rendered already' % (body, job)); continue
+                if not o['force'] and not o['preview'] and frames_done(cfg, rl, dirs): print('build_hero3d: %s %s rendered already' % (body, job)); continue
                 n = max(1, int(o['jobs'])); groups = [dirs[i::n] for i in range(n)]; procs = []; tj = time.time()
                 for gi, g in enumerate(groups):
                     if not g: continue
                     cmd = [o['blender'], '-b', blend, '--python-exit-code', '1', '-P', os.path.join(ROOT, 'tools', 'sprites3d', 'sf_render.py'), '--', '--config', cfgp,
-                           '--only', layer, '--no-masks', '--dirs', ','.join(g)] + (['--preview'] if o['preview'] else [])
+                           '--only', rl, '--no-masks', '--dirs', ','.join(g)] + (['--preview'] if o['preview'] else [])
                     lf = open(os.path.join(ROOT, W, 'logs', 'render_%s_%s_%d.log' % (body, job, gi)), 'w')
                     procs.append((subprocess.Popen(cmd, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT), lf))
                 for p, lf in procs:
@@ -132,7 +133,7 @@ def main():
                     if p.returncode: raise SystemExit('build_hero3d: render %s %s failed, see %s' % (body, job, lf.name))
                 nf = sum(C['clips'][c]['n'] for c in clips) * len(dirs)
                 print('build_hero3d: rendered %s %s: %d frames in %.0f s (%.2f s/frame), %.0f min since start' % (body, job, nf, time.time() - tj, (time.time() - tj) / max(1, nf), (time.time() - t0) / 60), flush=True)
-            if 'pack' in steps: pack(C, o, body, job, layer, clips)
+            if 'pack' in steps: pack(C, o, body, job, rl, clips)
     if 'embed' in steps: embed(C, o)
 
 
