@@ -238,7 +238,7 @@ ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');
 const npcs = [...annSrc.matchAll(/npc\('([a-z_]+)', '([^']*)', [\d.]+, [\d.]+, '([a-z]+)'\)/g)].map(m => ({ role: m[1], name: m[2], town: m[3] }));
-// Abeerdoom (v0.74, src/abeerdoom.js): the capital's keepers from AB_PEOPLE, its guards from AB_GUARD_POSTS
+// Abeerdoom (v0.77, src/abeerdoom.js): the capital's keepers from AB_PEOPLE, its guards from AB_GUARD_POSTS
 const abSrc = fs.readFileSync(path.join(ROOT, 'src/abeerdoom.js'), 'utf8'), abPeople = abSrc.slice(abSrc.indexOf('const AB_PEOPLE'), abSrc.indexOf('];', abSrc.indexOf('const AB_PEOPLE')));
 for (const m of abPeople.matchAll(/\['([a-z_]+)', '([^']*)'/g)) npcs.push({ role: m[1], name: m[2], town: 'abeerdoom' });
 const abGuards = abSrc.slice(abSrc.indexOf('const AB_GUARD_POSTS'), abSrc.indexOf('];', abSrc.indexOf('const AB_GUARD_POSTS')));

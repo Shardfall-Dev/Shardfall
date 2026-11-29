@@ -37,7 +37,7 @@ W.REGIONS = {
   vespar:    { n: 'Vespar',      faction: 'vespar',    p: '#284663', s: '#d6d1bd', a: '#858f99', heraldry: 'river_bridge',    zone: 'vespar' },
   skara:     { n: 'Skara Bryn',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
   moonglen:  { n: 'Moonglen',    faction: 'moonglen',  p: '#514269', s: '#c8c5d0', a: '#777e8c', heraldry: 'crescent',        zone: 'moonglen' },
-  abeerdoom: { n: 'Abeerdoom',   faction: 'abeerdoom', p: '#6a1f2b', s: '#d8cfb8', a: '#c9a646', heraldry: 'crown_stag',      zone: 'abeerdoom' },   // v0.74: the royal capital (burgundy, crown-and-stag)
+  abeerdoom: { n: 'Abeerdoom',   faction: 'abeerdoom', p: '#6a1f2b', s: '#d8cfb8', a: '#c9a646', heraldry: 'crown_stag',      zone: 'abeerdoom' },   // v0.77: the royal capital (burgundy, crown-and-stag)
   saltmarsh: { n: 'Saltmarsh Quay', faction: 'saltmarsh', p: '#783d37', s: '#655443', a: '#85827a', heraldry: 'anchor',      zone: 'quay' } };
 // the game's own place ids → a wardrobe region (explicit; anything else has no regional palette)
 W.REGION_ALIAS = { abeerdoom: 'abeerdoom', mynoc: 'mynoc', vespar: 'vespar', skara: 'skara', skaraland: 'skara', moonglen: 'moonglen', quay: 'saltmarsh', saltmarsh: 'saltmarsh' };
@@ -146,7 +146,7 @@ W.ROLES = {
   villager:   C({ n: 'Villager / laborer', pieces: BASE, overlays: [['skirt', 'p', 'female']], palettes: [['oatmeal', 'rust', 'dustyblue'], ['dustyblue', 'oatmeal', 'rust'], ['rust', 'linen', 'brown'], ['brown', 'oatmeal', 'dustyblue'], ['oatmeal', 'dirt', 'moss']], prop: null }),
   elder:      C({ n: 'Village elder', pieces: [...BASE.slice(0, 2), ['feet', 'shoes', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [], palettes: [['brown', 'oatmeal', 'moss'], ['warmgrey', 'linen', 'brown'], ['oatmeal', 'brown', 'slate']], prop: null }),
   assayer:    C({ n: 'Assaymaster (guild official)', pieces: [...BASE.slice(0, 3), ['belt', 'belt', 'thick']], overlays: [['vest', 'p'], ['apron_short', 'a'], ['pouch']], palettes: [['slate', 'cream', 'ochre'], ['charcoal', 'linen', 'ochre'], ['stone', 'cream', 'goldbrown']], prop: 'book' }),
-  // Lord Scottish (v0.74): the royal outfit. HOOK: his unique top-tier armour, worn by nobody else, is a later owner task (see AB_ROYAL in src/abeerdoom.js)
+  // Lord Scottish (v0.77): the royal outfit. HOOK: his unique top-tier armour, worn by nobody else, is a later owner task (see AB_ROYAL in src/abeerdoom.js)
   royal:      C({ n: 'King (royal outfit)', pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['feet', 'boots', 'thick'], ['robe', 'robe', null, 'p'], ['cloak', 'cloak', null, 'a'], ['belt', 'belt', 'thick']], overlays: [['trim', 's'], ['mantle', 'a']], palettes: [['burgundy', 'goldbrown', 'wine'], ['wine', 'goldbrown', 'burgundy'], ['burgundy', 'cream', 'goldbrown']], prop: null }),
   noble:      C({ n: 'Noble / official', pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['feet', 'boots', 'thick'], ['robe', 'robe', null, 'p'], ['cloak', 'cloak', null, 'a']], overlays: [['trim', 's']], palettes: [['wine', 'ivory', 'indigo'], ['indigo', 'ivory', 'wine'], ['wine', 'cream', 'goldbrown']], prop: null }),
   beggar:     C({ n: 'Beggar / refugee', pieces: [...BASE.slice(0, 2), ['feet', 'shoes', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['wear']], palettes: [['fadedtan', 'charcoal', 'dirt'], ['charcoal', 'fadedtan', 'grey'], ['fadedtan', 'dirt', 'charcoal']], prop: null }),
@@ -187,7 +187,7 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   outlaw: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
   // Mynoc's establishments (src/mynoc-people.js)
   armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
-  // Abeerdoom (v0.74, src/abeerdoom.js)
+  // Abeerdoom (v0.77, src/abeerdoom.js)
   king: 'royal', chamberlain: 'noble', herald: 'noble', carpenter: 'woodcutter', jeweller: 'merchant', customs: 'assayer', shipwright: 'woodcutter', harbour: 'captain_sea', royalboat: 'captain_sea', priest: 'priest' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
 W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',

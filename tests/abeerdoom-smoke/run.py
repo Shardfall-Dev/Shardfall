@@ -1,5 +1,5 @@
-# Abeerdoom, the royal capital (v0.74), in the real game (Playwright + Chrome):
-#   python3 tests/abeerdoom-smoke/run.py Shardfall_v0.74.html [/path/to/chrome] [--shots DIR]
+# Abeerdoom, the royal capital (v0.77), in the real game (Playwright + Chrome):
+#   python3 tests/abeerdoom-smoke/run.py Shardfall_v0.77.html [/path/to/chrome] [--shots DIR]
 # The plan in src/abeerdoom.js is what got built; the Crownlands joined the world without moving anything old; every
 # building is reachable on foot from the East Gate (a half-tile flood fill through the game's own canStand); doors and
 # anchors are standable; bridges carry you over the river and nobody walks on water beside them; the castle route reaches the
