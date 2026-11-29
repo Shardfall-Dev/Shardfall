@@ -31,6 +31,7 @@ The browser game is assembled from src/ using build.sh. Consult README.md for th
 - Human and armour sprites are rendered from 3D models (`tools/sprites3d/`). The layered equipment renderer is `SF.GEAR` (`src/gear.js`, `src/gear-render.js`).
 - Overhead names are on by default for every visible actor (v0.58, `src/nameplate.js` + `npOverlay` in `src/game.js`). New renderers and creatures get correct name heights automatically as long as they draw with `drawImage` inside `drawEnt`; colours come from real law, ownership and hostility state, and hidden, invisible or undrawn actors never get a label.
 - Human clothing and armour follow `docs/art/ARMOR_BIBLE.md`: one master silhouette per family, fitted to both shared bodies, with materials and colours from R/G/B recolour masks, not new meshes. Slots are the game's `EQ.SLOTS` ids. Which NPC wears what is in `docs/art/NPC_COSTUME_MATRIX.md` and `docs/art/NPC_LOOK_ASSIGNMENTS.md`.
+- Creature art (owner decision, 2026-11-28): Ludo creatures replace the bestiary v1 art, one creature at a time. A creature is a Ludo model with Ludo animation clips, cleaned up and rendered in Blender in all 8 directions (tools/art-pipeline, bestiary_pack.py), then embedded as a bestiary pack. Creatures get no layered armor: variety comes from colour variants (R mask). Only player characters and human NPCs have layered armor and equipment. Ask before any Ludo spending; the orc pilot budget was 7.5 credits.
 
 ## Ludo (art and audio generation)
 
