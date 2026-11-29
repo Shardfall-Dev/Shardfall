@@ -490,7 +490,7 @@ function matButtons(r, list, cur, act, label) {
 function craftDetail2(r) {
   const stn = craftStation(r), tool = toolState(r, stn.st), mats = recMats(r), secs = EQ.recipeSecs(r);
   CUI.mat = matFor(r) || CUI.mat; CUI.sec = secFor(r) || CUI.sec;
-  const p = SF.craftPlan(P, P.pack, r, mats ? matFor(r) : null, secs ? secFor(r) : null), pct = v => (v * 100).toFixed(v * 100 % 1 ? 2 : 0).replace(/\.?0+$/, '') + '%';
+  const p = SF.craftPlan(P, P.pack, r, mats ? matFor(r) : null, secs ? secFor(r) : null), pct = pctText;   // v0.68.1: one formatter (src/game.js)
   const why = p.reason || (!stn.st ? stn.why : !tool.ok ? tool.t : ''), can = !why;
   let h = `<div class="tabs">${btn('cback', '‹ Back')}<b class="dt">${esc(recipeName(r))}</b><span class="note" style="margin-left:auto">${p.sk < p.effMin ? 'too hard' : pct(p.chance) + ' success' + (p.quality ? ' · ' + pct(p.perExc) + ' exceptional' : '')}</span></div>`;
   if (mats) h += matButtons(r, mats, matFor(r), 'cmat', r.prim === 'hide' ? 'Leather' : r.prim === 'wood' ? 'Wood' : 'Metal');
