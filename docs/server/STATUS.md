@@ -1,5 +1,85 @@
 # Server status
 
+## Phase 7 — Server Trainers v1 (build v0.52)
+
+The townsfolk who teach keep their posts online, and every lesson is the game's own rule on the server. Details: [TRAINERS.md](TRAINERS.md).
+
+| Area | State |
+| --- | --- |
+| Teachers | Exported from the build as `trainer` posts (`server/data/economy.json`, checked by `--check`): Master Vey, six healers, two scholars, the stablehand; shopkeepers who teach offer lessons too. Townsfolk keep their post at their workplace |
+| Command | `counter` op `train` with a skill: `SK.trainQuote` / `game.js ACT.train` (30.0 cap, 1 gold per tenth, purse-limited, 700 total, locks, requirements) |
+| Safety | No price, length or gold from clients; the skill must be the keeper's; reach, realm and ghost re-checked; refusals change nothing; gold saved at once, skill at the next save; logged |
+| Protocol | v7: `counter` op `train`; `lessons` in the counter view; `gain` with `lesson` |
+| Client | The game's own trainer panel and the shop's Lessons tab |
+| Not yet | Repairs, crafting, player trading, using items, magic; free lessons (none online) |
+
+---
+
+## Phase 6 — Server Economy v1 (branch `feature/server-economy-v1`, build v0.51)
+
+Banks and shops are the server's: the build's 24 bankers and shopkeepers at their posts, buying and selling at the build's
+prices, one bank account at every bank, gold as saved items. Details: [ECONOMY.md](ECONOMY.md).
+
+| Area | State |
+| --- | --- |
+| Keepers | Exported from the build (`server/data/economy.json`, checked by `tools/export-world.py --check`); bodies in the interest grid (`actor.enter` kind `npc`) |
+| Commands | open, buy, sell, deposit, deposit all gold, deposit a worn piece, withdraw — `game.js` counter rules on `SF.addItem` / `SF.removeQty` / `SF.transfer` / `SF.EQ` |
+| Safety | No price or gold from clients; reach, realm, kind of keeper, ghost, stock, quantity, gold and carrying capacity re-checked on every command; saved at once; logged |
+| Protocol | v6: `counter` from clients; `counter` views from the server |
+| Client | The game's own bank and shop panels, opened by tapping a keeper, every button a counter command |
+| Not yet | Player trading, crafting, repairs, trainer lessons, using items, the travelling merchant, keepers' daily lives online |
+
+---
+
+## Phase 5 — Server Items v1 (branch `feature/server-items-v1`, build v0.50)
+
+Items are the server's: backpack, equipment and bank held and saved by the server, every change through the shared `SF.EQ`
+commands, creature remains with loot, a dead character's body, dropped piles, wear and arrows. Details: [ITEMS.md](ITEMS.md).
+
+| Area | State |
+| --- | --- |
+| Commands | equip, unequip, drop, take, take all, split, merge, merge all — `SF.EQ` / `SF.transfer`, items named by server id |
+| Remains | Creature loot (tables exported from the build), death bodies (`SF.deathTransaction`, owner only online), piles; decay |
+| Saving | At once after every command, in one ordered queue; wear and arrows with the periodic save; the ground is not saved |
+| Protocol | v5: `item` from clients; `inv`, `remains`, remains in `actor.enter`; look / broke / arrow events |
+| Client | The game's backpack, paper doll and loot panel routed to the server; B / C keys and Bag / Gear in the online bar |
+| Not yet | Banker, vendors (since v0.51: [ECONOMY.md](ECONOMY.md)), crafting, repair, using items, skinning, trading, looting others' bodies |
+
+---
+
+## Phase 4 — Server Combat v1 (branch `feature/server-combat-v1`, build v0.49)
+
+Characters and creatures fight online, and the server decides every blow with the game's rules: arming, the swing timer, hit
+chance, damage and armour, creature wind-up → strike → recover, death as a ghost, resurrection at shrines, regeneration, and the
+skills and stats a fight teaches — all saved. Details: [COMBAT.md](COMBAT.md).
+
+| Area | State |
+| --- | --- |
+| Rules | `server/src/world/combat.ts` on `SF.hitChance`, `SF.rawDamage`, `SF.mitigate`, `SF.EQ.regionArmor`, `SF.SK.use/check` |
+| Protocol | v4: `target`, `resurrect` from clients; `combat` and `gain` events; health, ghost and target in `state.you` |
+| Persistence | Health, mana, ghost, skills and stats with the position save; migration `…000002_server_combat_v1.sql` |
+| Client | Attack / Space / tap to select, the game's animations, floaters, target frame, ghost panel and shrine arrow |
+| Not yet | Items and loot, item wear, ammunition, magic, PvP, healers |
+
+---
+
+## Phase 3 — Server Creatures v1 (branch `feature/server-creatures-v1`, build v0.48)
+
+The wildlife and monsters live on the server: one population per realm from the game's own 417 spawners, one world clock,
+roaming, herds bolting, hostile creatures stalking players to striking distance and giving up at their limits. Nobody is
+attacked yet (combat is next). Details: [CREATURES.md](CREATURES.md).
+
+| Area | State |
+| --- | --- |
+| Data | `population.json` + `ground.bin.gz` exported from the build; deterministic; creature footing equal to the game's on 102 000 points; checked in CI |
+| Simulation | Tiers (56 tiles), idle by activity hours, packs, senses by `SIM`, flee, stalk, return, graveyards by night, separation; seeded per realm |
+| Protocol | v3: `actor.enter` with `kind` (`player` / `creature`), the world clock in the welcome |
+| Client | Creatures drawn with the game's art and interpolated; the HUD clock and light follow the server |
+| Cost | ~890 creatures, about 0.1 ms per tick with one player; 120 spread-out players under 8 ms (unit test) |
+| Not yet | Combat, creature-vs-creature hunting, feeding, sorties, camp clearance, creature persistence, NPCs |
+
+---
+
 ## Phase 2 — Server Movement v1 (branch `feature/server-movement-v1.1`, build v0.47)
 
 Online characters walk the real Anniabreen map together in the game's renderer. Walking is server-authoritative: the client
