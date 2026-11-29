@@ -13993,7 +13993,10 @@ function dunTall(g, t, x, y) {
   envDraw(g, id, x + .5, y + .5); return true;
 }
 
-function genHollowdeep() {
+function genHollowdeep() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
+  const R0 = R; R = mulberry(4111); try { hdGen(); } finally { R = R0; } hdArt();
+}
+function hdGen() {
   const r = mulberry(4093), pk = a => a[Math.floor(r() * a.length)], Ls = LEVELS.filter(L => L.dg === 'hollowdeep');
   HD.rooms = {}; HD.veins = {}; HD.stairs = {};
   // 1. rock, rooms (the boss cavern first, in the far corner of the hollow heart), floors, two-wide galleries between rooms and a few loops
@@ -14050,7 +14053,6 @@ function genHollowdeep() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['hollow_mother', 1, 1], { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; }
       mk(o, C.solo && i === mid ? C.solo : C.mix[(i - 1) % C.mix.length]); if (r() < .5) chest(o, C.chest[i % 2]); }); }   // the mix in turn, so every level gets all of its creatures
-  hdArt();
 }
 /* the Hollow Mother's art: the earth elemental's sheet, recoloured once it has decoded (a masked sheet would share the base, like Bestiary 2.0) */
 let hdArtTimer = 0;

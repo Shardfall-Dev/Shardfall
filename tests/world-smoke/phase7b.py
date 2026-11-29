@@ -87,14 +87,15 @@ with sync_playwright() as p:
   check(r.get('out', 0) > 15 and r.get('dawn') in ('back', 'home') and r.get('home', -1) > 0, f"{r.get('out')} m out on the road at night, they turn for their graves at dawn and get there", r)
 
   # 5. Greywolf's pack travels to a hunting ground and hunts there
-  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); const L = T.send('greywolf'); if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); T.clear('greywolf', [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]);
+  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); const L = T.send('greywolf'); if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); const way = [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]; T.clear('greywolf', way);
+    for (const e of S.ents.slice()) if (e.adv && !e.gone && way.some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e);   // a passing adventurer is fair game for the pack, but this checks the trip
     const s = L.sortie, gr = S.PATROL.grounds.get('greywolf'), d = Math.round(Math.hypot(s.gx - c.x, s.gy - c.y)), nearG = Math.min(...gr.map(g => Math.hypot(g.x - s.gx, g.y - s.gy)));
     const t = T.run(300, () => !L.sortie || L.sortie.phase === 'wait'); const at = L.sortie && L.sortie.phase;
     for (const o of T.band('greywolf')) o.fedAt = S.GT - 5000; const deer = T.mon('deer', L.x + 7, L.y + 2); deer.fedAt = S.GT; const seq = T.seq();
     const ids = T.band('greywolf').map(o => o.actorId), h = T.run(30, () => T.band('greywolf').some(o => o.state === 'chase' && o.chaseKind === 'hunt'));
     const hunt = T.ev('CombatStarted', seq, e => ids.includes(e.actor) && e.reason === 'hunt').length; const keep = T.run(3, () => !T.band('greywolf').some(o => o.chaseKind === 'hunt' && o.target));
     return { kind: s.kind, d, nearG: Math.round(nearG), grounds: gr.length, t, at, h, hunt, keep } }""")
-  check(r.get('kind') == 'hunt' and 60 <= r.get('d', 0) <= 170 and r.get('nearG', 99) < 12 and r.get('grounds', 0) >= 1, f"the pack sets out for a hunting ground {r.get('d')} m from the den, beside a prey spawner", r)
+  check(r.get('kind') == 'hunt' and 50 <= r.get('d', 0) <= 170 and r.get('nearG', 99) < 12 and r.get('grounds', 0) >= 1, f"the pack sets out for a hunting ground {r.get('d')} m from the den (grounds lie 60 to 160 m out, the spot within 6 m of one), beside a prey spawner", r)
   check(r.get('t', -1) > 0 and r.get('at') == 'wait' and r.get('h', -1) >= 0 and r.get('hunt', 0) >= 1 and r.get('keep') == -1, f"it gets there ({r.get('t')} s) and hunts the prey it finds there ({r.get('h')} s), and keeps after it (no turning back for the far-off den)", r)
   check(not errs, 'no page errors through the patrols', errs[:5])
 
