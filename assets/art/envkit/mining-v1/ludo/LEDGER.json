@@ -1,0 +1,104 @@
+{
+ "note": "Ludo.ai jobs for the Mynoc mining kit. The owner approved up to 12 credits for the sample on 2026-11-28 and 8.5 were spent (balance 926.01 -> 917.51). Files kept here are the picks used by tools/envkit; the others stay in the Ludo account history (listGenerations by request_id). Round 2: the owner approved up to 6 credits on 2026-11-28 for wall/roof/timber textures, grass v2 and a rowan paint-over; 5.5 were spent (balance 917.51 -> 912.01, checked with getAccount).",
+ "jobs": [
+  {
+   "id": "7e9a83b3-d430-46eb-877d-a07fae85af9a",
+   "tool": "editImage",
+   "request_id": "mynoc-kit-v1-forge-paintover",
+   "credits": 1.5,
+   "result": "discarded: the input crop came from a stale build"
+  },
+  {
+   "id": "58954e73-c528-4b0c-bd1b-91aebd6cd7ad",
+   "tool": "editImage",
+   "request_id": "mynoc-kit-v1-cottage-paintover",
+   "credits": 1,
+   "result": "discarded (stale input); Ludo invented a reference cottage"
+  },
+  {
+   "id": "a5cd1296-cb91-499e-b11c-535cd28de90d",
+   "tool": "editImage",
+   "request_id": "mynoc-kit-v1-larch-paintover",
+   "credits": 1,
+   "result": "variant 1 -> tree_ridge_larch.webp (used)"
+  },
+  {
+   "id": "643317cb-7275-4c36-a14d-e5d893e609b5",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tile-hill",
+   "credits": 1,
+   "result": "variant 1 -> tile_hill.webp (recoloured by kit_ground.py)"
+  },
+  {
+   "id": "e7095274-1843-43df-b16c-2a19dad68c1e",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tile-packed",
+   "credits": 1,
+   "result": "variant 1 -> tile_packed.webp"
+  },
+  {
+   "id": "1d1009b0-eb7a-416f-ab9c-d1bad44e9748",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tile-setts",
+   "credits": 1,
+   "result": "variant 1 -> tile_setts.webp"
+  },
+  {
+   "id": "ed8258ae-4022-4f87-9e5e-f1ad131ddf24",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tile-scree",
+   "credits": 1,
+   "result": "variant 2 -> tile_scree.webp"
+  },
+  {
+   "id": "ec6e5305-02e1-4791-97d7-b0c6086d3e8c",
+   "tool": "editImage",
+   "request_id": "mynoc-kit-v1-forge-paintover-v2",
+   "credits": 1,
+   "result": "comparison only (paint-over of the in-game forge)"
+  },
+  {
+   "id": "718a2db7-08f7-4751-bc0e-9674a40bd30e",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tex-granite",
+   "credits": 1,
+   "result": "-> tex_granite.webp (Blender material)"
+  },
+  {
+   "id": "6be21a85-26b2-451a-8f62-c4cc6617a7f3",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tex-slate",
+   "credits": 1,
+   "result": "-> tex_slate.webp (Blender roof material)"
+  },
+  {
+   "id": "3c33a78d-dd07-4aab-bdf4-2805af0b01b8",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tex-limewash",
+   "credits": 1,
+   "result": "-> tex_limewash.webp (Blender material)"
+  },
+  {
+   "id": "cb01d477-7297-4f2d-b14c-6f044f5dfc5d",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tex-oak",
+   "credits": 1,
+   "result": "-> tex_oak.webp (Blender timber material)"
+  },
+  {
+   "id": "5f81a6ae-f3c4-4a9f-8c2c-88d64e53fe37",
+   "tool": "createTile",
+   "request_id": "mynoc-kit-v1-tile-hill-v2",
+   "credits": 1,
+   "result": "variant b -> tile_hill.webp (replaces round 1 grass)"
+  },
+  {
+   "id": "57967310-dd7d-4aff-969e-015c6f9a73a1",
+   "tool": "editImage",
+   "request_id": "mynoc-kit-v1-rowan-paintover",
+   "credits": 0.5,
+   "result": "-> tree_rowan.webp (kit_pack override)"
+  }
+ ],
+ "total_credits": 8.5
+}

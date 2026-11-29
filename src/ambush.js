@@ -180,7 +180,7 @@ function ambTick() {
   const tUp = !!t && !t.npcDead && !t.gone, tDist = tUp ? Math.hypot(t.x - sp.x, t.y - sp.y) : Infinity;
   if (Rd.phase === 'home') { for (const m of Rd.members.slice()) if (Math.hypot(m.raidHome.x - m.x, m.raidHome.y - m.y) < 4 && (m.state === 'idle' || m.state === 'return')) ambDone(m); if (!Rd.members.length) ambEnd(Rd, 'all home'); return; }
   if (Rd.phase === 'out') {
-    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) { ambPhase(Rd, 'wait', 'in position'); for (const m of Rd.members) if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) <= 2.5) { m.hidden = true; m.act = 'lying in wait'; } }   // v0.55: hide as the wait begins, with the same 2.5 m as 'in position' (it used to be 2 m on the raider's own next step, so the result hung on the order actors tick in)
+    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) { ambPhase(Rd, 'wait', 'in position'); for (const m of Rd.members) if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) { m.hidden = true; m.act = 'lying in wait'; } }   // v0.47.2: those in place hide now, not on their next idle turn (tier B steps one in four: a raider could be seen standing at the spot)
     else if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && fit * 2 >= Rd.start) ambStrike(Rd, t);   // he got there first: go for him anyway
     return; }
   if (Rd.phase === 'wait') {

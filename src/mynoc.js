@@ -112,7 +112,7 @@ function annMynoc(H) {
   for (const [x, y] of [[566, 273], [571, 270], [577, 273], [583, 270], [586, 275], [569, 276], [562, 270], [580, 266], [507, 262], [499, 268], [498, 279], [500, 292], [538, 263], [546, 262], [556, 264], [610, 300], [604, 313]]) if (Gt(x, y) === T.G) S(x, y, T.TR);
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
-    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, b.mat, b.role, { open: b.open });
+    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open });
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
@@ -337,6 +337,8 @@ const MYNOC_ICON = {
   architect(g, x, y) { g.strokeStyle = '#2b2622'; g.beginPath(); g.moveTo(x - 5, y + 5); g.lineTo(x, y - 5); g.lineTo(x + 5, y + 5); g.moveTo(x - 3, y + 1); g.lineTo(x + 3, y + 1); g.stroke(); },
   tannery(g, x, y) { annPoly(g, '#9a6a40', [[x - 5, y - 5], [x + 5, y - 5], [x + 3, y], [x + 5, y + 5], [x - 5, y + 5], [x - 3, y]]); },
   inn(g, x, y) { g.fillStyle = '#a86a38'; g.fillRect(x - 5, y - 2, 9, 7); g.fillRect(x - 6, y - 4, 11, 2); g.fillRect(x + 4, y - 1, 3, 4); g.fillStyle = '#c98a4a'; g.fillRect(x - 4, y - 1, 2, 5); } };
+
+if (typeof kitSwapProps === 'function') kitSwapProps(MYNOC_LMD);
 
 /* ---------------- towed carts (the ore carter, src/mynoc-people.js: e.towing === 'orecart', e.life.cart = ore aboard) ----------------
    The cart trails 1.15 tiles behind on a rope: it keeps its distance and turns to follow. Drawn behind or in front of the

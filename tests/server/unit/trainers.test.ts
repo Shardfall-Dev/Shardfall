@@ -58,7 +58,10 @@ test('the exported teachers are the build’s: Master Vey, the healers, the scho
   assert.ok(!ECO.posts.some(p => p.role === 'guard'), 'guards patrol; they keep no post');
   const hale = ECO.posts.find(p => p.name === 'Ranger-captain Hale'); assert.equal(hale && hale.kind, 'shop', 'a teacher who also keeps a shop is a shop with lessons');
   for (const p of tr) { assert.ok(SF.SK.TRAINERS[p.role], p.name + ' teaches'); assert.ok(!ECO.shops[p.role], p.name + ' is not a shopkeeper'); assert.ok(COL.nearestStand(T.world, p.x, p.y, 3), p.name + ' stands in the world'); }
-  for (const r of Object.keys(ECO.trainers)) assert.equal(JSON.stringify(ECO.trainers[r]), JSON.stringify(SF.SK.TRAINERS[r]), 'what ' + r + ' teaches is the rules’ table');
+  for (const r of Object.keys(ECO.trainers)) {
+    if (SF.SK.TRAINERS[r]) assert.equal(JSON.stringify(ECO.trainers[r]), JSON.stringify(SF.SK.TRAINERS[r]), 'what ' + r + ' teaches is the rules’ table');
+    else assert.ok(ECO.trainers[r].length > 0 && ECO.trainers[r].every((k: string) => SF.SKILL[k]), r + ' is a Mynoc shopkeeper (src/mynoc-people.js adds its lessons to the table at load): its lessons are real skills');
+  }
   assert.equal(ECO.posts.filter(p => p.kind === 'bank').length, 6, 'the banks are unchanged');
 });
 
