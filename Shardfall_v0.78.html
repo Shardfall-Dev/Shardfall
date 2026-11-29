@@ -7131,8 +7131,11 @@ function genCemeteries() {
     const ew = side === 'E' || side === 'W', aisle = (x, y) => ew ? (y === g0 || y === g0 + 1) : (x === g0 || x === g0 + 1);
     for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) if (aisle(x, y)) tSet(x, y, T.DI);
     // the crypt (3 x 3 tiles) in a back corner, clear of the aisle
-    const cr = c.crypt === 'NE' ? [x1 - 4, y0 + 2] : [x0 + 2, y0 + 2], inCrypt = (x, y) => x >= cr[0] - 1 && x <= cr[0] + 3 && y >= cr[1] - 1 && y <= cr[1] + 3;
-    kitProp('crypt_stone', cr[0] + 1.5, cr[1] + 1.5);
+    // two crypts: one in the named back corner, a second in the far corner on the other side (yards 24+ tiles across)
+    const crs = [c.crypt === 'NE' ? [x1 - 4, y0 + 2] : [x0 + 2, y0 + 2]];
+    if (x1 - x0 >= 24 && y1 - y0 >= 24) crs.push(c.crypt === 'NE' ? [x0 + 2, y0 + 2] : [x0 + 2, y1 - 4]);
+    const inCrypt = (x, y) => crs.some(cr => x >= cr[0] - 1 && x <= cr[0] + 3 && y >= cr[1] - 1 && y <= cr[1] + 3);
+    for (const cr of crs) kitProp('crypt_stone', cr[0] + 1.5, cr[1] + 1.5);
     const tr = c.tree; kitProp('tree_dead_oak', tr[0] + .5, tr[1] + .5);
     const nearTree = (x, y) => Math.abs(x - tr[0]) <= 1 && Math.abs(y - tr[1]) <= 3;
     // graves in rows: a headstone at the head (north) and two tiles of turned earth below it; every row leaves a walk
@@ -7140,13 +7143,13 @@ function genCemeteries() {
     for (let gy = y0 + 2; gy + 2 <= y1 - 2; gy += 4) for (let gx = x0 + 2; gx <= x1 - 2; gx += 2) {
       if ([0, 1, 2].some(k => aisle(gx, gy + k) || aisle(gx - 1, gy + k) || inCrypt(gx, gy + k) || nearTree(gx, gy + k))) continue;
       const h = hash(gx * 3 + 1, gy * 5 + 2);
-      if (h % 9 === 0) continue;   // gaps in the rows
+      if (h % 12 === 0) continue;   // gaps in the rows
       tSet(gx, gy, T.GV); tSet(gx, gy + 1, T.DI); tSet(gx, gy + 2, T.DI); graves++;
-      place(h % 13 === 0 ? 'grave_open_z' : h % 5 === 0 ? 'grave_bones_z' : 'grave_mound_z', gx + .5, gy + 2, { d: gx + gy + 1.2 });
+      place(h % 6 === 0 ? 'grave_open_z' : h % 4 === 1 ? 'grave_bones_z' : 'grave_mound_z', gx + .5, gy + 2, { d: gx + gy + 1.2 });
     }
     // bones and skulls on the grass
     let bones = 0;
-    for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) { const h = hash(x * 7 + 3, y * 11 + 5); if (tAt(x, y) !== T.G || inCrypt(x, y) || h % 23) continue;
+    for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) { const h = hash(x * 7 + 3, y * 11 + 5); if (tAt(x, y) !== T.G || inCrypt(x, y) || h % 13) continue;
       place(['bones_1', 'bones_2', 'bones_skulls', 'bones_1', 'bones_skeleton'][(h >> 5) % 5], x + .5, y + .5); bones++; }
     // gate arch over the opening, and the path to town (natural ground only, never through a wall, water or a fence)
     if (ew) place('gate_iron_z', (side === 'E' ? x1 : x0) + .5, g0, { d: (side === 'E' ? x1 : x0) + g0 + 1.6 });
