@@ -18,6 +18,7 @@
   // war mode with no target: a creature that strikes you becomes your target (auto-defend); in peace it does not
   const r = add('rat', -1, 0, 100000); r.state = 'chase'; r.target = P; P.sel = null; S.setWar(true, 'quiet'); P.hp = SF.maxHp(P);
   S.damagePlayer(3, r, 'phys'); out.autoDefend = { armed: !!P.armed, onRat: P.sel === r };   // the blow goes through the one player-damage path
+  S.ACT.cancel(); S.damagePlayer(3, r, 'phys'); out.calledOff = { armed: !!P.armed, war: !!P.war };   // you called it off: its next blow does not re-arm you
   S.setWar(false, 'quiet'); P.sel = null; P.hp = SF.maxHp(P); S.damagePlayer(3, r, 'phys'); out.peaceDefend = { armed: !!P.armed }; P.hp = SF.maxHp(P);
   // a ghost cannot take the stance; the flag never goes into the save
   out.saveHasWar = Object.keys(S.saveData().char || {}).some(k => /^war/i.test(k));

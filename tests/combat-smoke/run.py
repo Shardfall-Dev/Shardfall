@@ -25,7 +25,7 @@ EXPECT = {
   'warmode.js': {'start': {'war': False, 'clip': 'Idle'}, 'peaceTaps': {'selected': True, 'armed': False, 'war': False, 'swings': 0, 'hp': True},
                  'tab': {'war': True, 'clip': 'Sword_Ready', 'armed': False, 'chip': True, 'button': 'War'}, 'warTaps': {'firstSelects': True, 'secondArms': True, 'swings': True},
                  'peace': {'war': False, 'armed': False, 'clip': 'Idle', 'swings': 0}, 'attackFromPeace': {'war': True, 'armed': True},
-                 'autoDefend': {'armed': True, 'onRat': True}, 'peaceDefend': {'armed': False}, 'saveHasWar': False, 'stanceFallback': ['Sword_Ready', 'Unarmed_Ready']},
+                 'autoDefend': {'armed': True, 'onRat': True}, 'calledOff': {'armed': False, 'war': True}, 'peaceDefend': {'armed': False}, 'saveHasWar': False, 'stanceFallback': ['Sword_Ready', 'Unarmed_Ready']},
 }
 def sub(exp, got, path=''):
   bad = []
