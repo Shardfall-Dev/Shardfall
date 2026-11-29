@@ -1,5 +1,5 @@
-SUMMARY deer (bestiary id "deer"), 2026-11-29 04:57
-make_creature: exit 0, 90 s
+SUMMARY deer (bestiary id "deer"), 2026-11-29 05:48
+make_creature: exit 0, 82 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
@@ -10,21 +10,13 @@ clip lines:
   import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
 
 bestiary_pack: deer, 35 columns x 8 rows (5600x1280), with mask -> C:/Users/pitre/AppData/Local/Temp/claude/530bb6e9f750f9c8/32e900f6-8617-440d-b887-1d66f9588c7d/scratchpad\pack_check\deer
-bestiary_pack result: 11 problem(s)
+bestiary_pack result: 3 problem(s)
 FAIL lines (full, from the pack with the 20-line limit lifted; same sheet):
-  FAIL death/S/Death04: touches the cell border (0, 89, 71, 133) (no room)
-  FAIL death/S/Death05: touches the cell border (0, 88, 68, 135) (no room)
-  FAIL death/S/Death06: touches the cell border (0, 89, 67, 136) (no room)
-  FAIL death/S/Death07: touches the cell border (0, 88, 68, 135) (no room)
-  FAIL death/N/Death04: touches the cell border (89, 88, 160, 138) (no room)
-  FAIL death/N/Death05: touches the cell border (92, 91, 160, 139) (no room)
-  FAIL death/N/Death06: touches the cell border (93, 92, 160, 139) (no room)
-  FAIL death/N/Death07: touches the cell border (92, 91, 160, 139) (no room)
-  FAIL death/E/Death05: touches the cell border (47, 111, 112, 160) (no room)
-  FAIL death/E/Death06: touches the cell border (47, 111, 112, 160) (no room)
-  FAIL death/E/Death07: touches the cell border (47, 110, 112, 160) (no room)
+  FAIL death/E/Death05: touches the cell border (51, 117, 107, 160) (no room)
+  FAIL death/E/Death06: touches the cell border (51, 118, 108, 160) (no room)
+  FAIL death/E/Death07: touches the cell border (51, 117, 108, 160) (no room)
 
-strideTiles used: strideTiles from the keyed walk: 0.883
+strideTiles used: strideTiles from the keyed walk: 0.707
 render frame count: 288
 preview gif: bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\deer_preview.gif
 

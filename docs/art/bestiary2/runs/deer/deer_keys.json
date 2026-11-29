@@ -3,16 +3,16 @@
   0.0,
   -1.0
  ],
- "height_m": 1.4,
- "width_m": 0.655,
+ "height_m": 1.1,
+ "width_m": 0.514,
  "walk": {
   "action": "Walk",
   "frames": 24,
   "duty": 0.6,
-  "stride_m": 1.0,
+  "stride_m": 0.8,
   "lift_m": 0.12,
-  "stride_px": 40.0,
-  "stride_tiles": 0.883,
+  "stride_px": 32.0,
+  "stride_tiles": 0.707,
   "phases": {
    "LH": 0.0,
    "RH": 0.5,
