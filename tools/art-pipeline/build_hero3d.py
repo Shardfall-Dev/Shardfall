@@ -12,7 +12,7 @@ Steps (each per body):
   render   sf_render.py: outfit layer alone; weapon layer with the body as holdout -> WORK/render/<body>/<job>/...
   pack     one sheet per clip (rows S SW W NW N NE E SE, 128 px cells, outline, 256 colours) -> OUT/<body>/<job>/<Clip>.png
   embed    src/hero3d-art.js: the HERO3D table the game reads (paths, clips, families, game weapons)
-Outfit jobs render every clip in the config; a weapon job renders WarIdle, WarWalk and its family's attack clip.
+Outfit jobs render every clip in the config; a weapon job renders Idle, Walk, Run, WarIdle, WarWalk and its family's attack clip.
 Blender: --blender, else $BLENDER, else "blender" on PATH. pack needs Pillow and numpy."""
 import json, os, subprocess, sys, time
 
@@ -58,7 +58,7 @@ def jobs_for(C, o, body):
     if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
     fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
     J = [('outfit_' + s, 'outfit', list(C['clips'])) for s in outfits]
-    J += [('weapon_' + k, 'weapon', ['WarIdle', 'WarWalk', C['families'][fam[k]]]) for k in keys]
+    J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', C['families'][fam[k]]]) for k in keys]   # UO shows the weapon in hand at peace too
     if o['clips']: J = [(n, L, [c for c in cl if c in o['clips'].split(',')]) for n, L, cl in J]
     return [j for j in J if j[2]]
 
