@@ -35,6 +35,8 @@ jobs:
           echo "GAME=$GAME" >> "$GITHUB_ENV"; echo "Checking $GAME"
       - name: Build freshness, syntax and assets
         run: python3 tests/check-build.py "$GAME"
+      - name: Player wiki builds (tools/wiki)
+        run: node tools/wiki/build_wiki.js "$RUNNER_TEMP/wiki" && test -s "$RUNNER_TEMP/wiki/index.html"
       - name: Rules suites
         run: |
           for t in rules skills stats creation magery equipment combat world persist adventurers npcdeath ambush inventory gear painted wardrobe bestiary2; do
