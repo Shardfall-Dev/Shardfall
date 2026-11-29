@@ -4,6 +4,17 @@
 
 The browser game is assembled from src/ using build.sh. Consult README.md for the current build and test entry points. Fetch the assigned feature branch before integrating new assets. The bestiary handoff lives at assets/bestiary/v1/README.md.
 
+## Usage-saving workflow (Asmax, 2026-11-29)
+
+Every new session follows these rules. Session-by-session usage is the cost that matters.
+
+- Builder sessions stop once their PR is open and CI is green. Builders never wait on CI or rebase repeatedly.
+- One cheap Haiku merge-queue session does all merging, rebasing and version bumps.
+- The version number is chosen at merge time, not while building, so PRs don't clash.
+- One fresh session per step; no long-running mega sessions.
+- Models: Haiku for merges, checks and mechanical work; Sonnet for UI, art wiring and docs; Opus medium for game systems; Fable only for big architecture, and only with Asmax's OK.
+- Poll CI rarely, with long waits between checks.
+
 ## Working rules
 
 - The repo wins. If an old chat, ZIP or handoff conflicts with the repo, follow the repo unless the owner explicitly asks for a change.
