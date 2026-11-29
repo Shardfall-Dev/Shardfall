@@ -39,9 +39,9 @@ CHILD = {'Pelvis': 'Spine1', 'Spine1': 'Spine2', 'Spine2': 'Spine3', 'Spine3': '
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     o = {'glb': None, 'name': None, 'out': None, 'render_config': None, 'template': None, 'report': None,
-         'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.006, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None}
+         'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.01, 'max_span': 0.09, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None}
     for i in range(0, len(a), 2):
-        k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin') else a[i + 1]
+        k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin', 'max_span') else a[i + 1]
     if not (o['glb'] and o['name'] and o['out']): raise SystemExit('fit_ludo_outfit: --glb, --name and --out are required')
     return o
 
@@ -168,7 +168,7 @@ def main():
             bc = bs(*bpoly_uv[bi]); hb, sb, vb = colorsys.rgb_to_hsv(*bc); hd, sd, vd = colorsys.rgb_to_hsv(*col)
             skinlike = 0.0 <= hd * 360 <= 45 and 0.18 <= sd <= 0.65 and vd >= 0.3
             close = float(np.linalg.norm(np.array(col) - np.array(bc))) < o['skin']
-            skin = skinlike and (close or dist < 0.004)
+            skin = skinlike and close
         # dominant joint of the face: the most common dominant joint of its vertices
         js = [dom_joint[vi] for vi in poly.vertices if dom_joint[vi]]
         j = max(set(js), key=js.count) if js else None
@@ -176,6 +176,8 @@ def main():
             j = next((base_name(b.parent.name) for b in arm.data.bones if base_name(b.name) == j and b.parent), None)
         s = SEG.get(j, 'chest')
         if s == 'hair': s = head_slot
+        span = max((Pn[a] - Pn[b]).dot(Pn[a] - Pn[b]) for a in poly.vertices for b in poly.vertices) ** 0.5
+        if span > o['max_span']: face_slot.append(None); stats['stretched'] = stats.get('stretched', 0) + 1; continue
         if skin or s not in slots_wanted: face_slot.append(None); stats['skin'] += 1 if skin else 0
         else: face_slot.append(s); stats['kept'] += 1
     be.to_mesh_clear()
@@ -199,7 +201,8 @@ def main():
         pieces.append({'ref': '%s.%s' % (o['name'], s), 'slot': s, 'kind': 'ludo_dressed', 'object': ob.name,
                        'faces': len(ob.data.polygons), 'channels': {'primary': 'ludo'}, 'game_items': []})
     for x in new:
-        if x.name in bpy.data.objects: bpy.data.objects.remove(x, do_unlink=True)
+        try: bpy.data.objects.remove(x, do_unlink=True)
+        except ReferenceError: pass
     arm.data.pose_position = 'POSE'
     rep = {'outfit': o['name'], 'source': os.path.relpath(os.path.abspath(o['glb'])), 'scale': round(float(k), 4), 'faces': stats, 'pieces': pieces}
     bpy.context.scene['sf_armor_outfit'] = json.dumps(rep)

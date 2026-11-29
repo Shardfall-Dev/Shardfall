@@ -711,14 +711,14 @@
     }
    ],
    "aim": {
-    "action": "Idle",
+    "action": "WarIdle",
     "frame": 0,
     "dir": [
      0.0,
-     -0.45,
+     -0.3,
      1.0
     ],
-    "about": "standing: head up and a little forward, held low at the side (owner's reference)"
+    "about": "war-mode stance: head up at head height (owner's reference), on the gripping clip"
    }
   }
  },
