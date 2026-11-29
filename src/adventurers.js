@@ -563,11 +563,11 @@ function advLooted(c) { return npcdLooted(c, P); }   // since v0.39 one rule for
 function advSave() {
   if (!ADV.on) return null;
   const bodyRow = b => ({ x: b.x, y: b.y, items: b.cont.items, left: Math.round(b.expires - GT), diedAgo: Math.round(GT - b.cont.diedAt), gear: b.gear || null, sect: b.sect || 0 });
-  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.61.1: every unexpired body, not just the first
+  const list = ADV.list.filter(e => !e.gone).map(e => { const A = e.adv, bodies = ents.filter(c => c.advBody === e.actorId && !c.gone && c.expires > GT).map(bodyRow);   // v0.61.3: every unexpired body, not just the first
     return { id: e.actorId, row: A.row, town: A.town, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10, hp: Math.round(e.hp), mana: Math.round(e.mana), stam: Math.round(e.stam), str: e.str, dex: e.dex, int: e.int,
       skills: e.skills, equip: e.equip, pack: e.pack.items, bank: A.bank, rec: A.rec, poison: e.poison ? { tier: e.poison.tier, ticks: e.poison.ticks } : null,
       ghost: !!e.ghost, ghostAgo: e.ghost ? Math.round(GT - A.ghostAt) : 0, mode: A.mode, movedTrip: A.movedTrip || 0,
-      bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.61.1
+      bodies, body: bodies[0] || null }; });   // body: the first one, for builds before v0.61.3
   return { v: SIM.ADV_VERSION, next: ADV.next, gone: ADV.gone.slice(), waiting: ADV.waiting.map(w => ({ row: w.row, left: Math.max(0, Math.round(w.at - GT)) })), list };
 }
 function advLoad(s) {
@@ -589,7 +589,7 @@ function advLoad(s) {
     e.poison = r.poison && SF.POISON[r.poison.tier] ? { tier: r.poison.tier, ticks: Math.max(1, r.poison.ticks | 0), next: GT + SF.POISON_GAP } : null;
     if (r.ghost) { e.ghost = true; e.hp = 0; A.ghostAt = GT - Math.max(0, r.ghostAgo || 0); advSet(e, 'ghost', ['dead: looking for a healer']); }
     else { if (e.hp <= 0) e.hp = 1; advSet(e, advInTown(e) ? 'town' : r.mode === 'reclaim' ? 'reclaim' : 'return', ['resumed']); }
-    for (const b of Array.isArray(r.bodies) ? r.bodies : r.body ? [r.body] : []) { if (!b || !(b.left > 0) || !Array.isArray(b.items) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;   // saves before v0.61.1 hold one body
+    for (const b of Array.isArray(r.bodies) ? r.bodies : r.body ? [r.body] : []) { if (!b || !(b.left > 0) || !Array.isArray(b.items) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;   // saves before v0.61.3 hold one body
       const cont = SF.newContainer('corpse', e.actorId); cont.items = b.items.filter(it => it && SF.ITEMS[it.id]); cont.owner = e.actorId; cont.diedAt = GT - (b.diedAgo ?? 999); cont.expires = GT + b.left;
       addEnt({ kind: 'corpse', advBody: e.actorId, name: advFirst(e) + "'s body", x: b.x, y: b.y, cont, expires: cont.expires, gear: b.gear || null, t0: GT - 9, sect: b.sect || 0 }); }
   }

@@ -85,6 +85,7 @@ with sync_playwright() as p:
   check(r['healed'] >= 1, 'the bandage heals when its delay is done', r)
   check(r['drank'] == 1 and r['d'] == 1 and r['cd'] > 10, 'below 40 % it drinks a healing draught, then waits out the cooldown', r)
 
+  pg.evaluate('(' + (SEED % 7) + ')(__SF)')   # v0.54: a fixed draw for the mage's spell choice too; the sections above consume a different number of draws once the world holds more creatures (Bestiary 2.0), and some draws pick a non-damage spell first
   # 4. Magery: a mage casts at a creature with the book chance, mana and one of each reagent; damage to the caster interrupts it
   r = J(pg, """() => { const S = __SF, T = __T, MG = SF.MAGERY, e = T.stage(T.A('Elsbeth'), T.wild(S.lifeTownGeo('moonglen').center.x + 60, S.lifeTownGeo('moonglen').center.y));
     e.mana = e.int; for (const k of Object.keys(MG.REAGENTS)) advGive(e, k, 10); const regs = () => Object.keys(MG.REAGENTS).reduce((a, k) => a + SF.count(e.pack, k), 0), r0 = regs(), s0 = T.seq(); const m = T.mon('hound', e, 6); m.target = e; m.state = 'chase'; m.chaseKind = 'attack';

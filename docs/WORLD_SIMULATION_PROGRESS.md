@@ -563,7 +563,7 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 - Dungeon expeditions (the interiors are not built yet).
 - Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
 
-## Fix — Living World save gaps (v0.61.1) — **Tested**
+## Fix — Living World save gaps (v0.61.3) — **Tested**
 
 From the v0.46 audit. No new behaviour, only what a reload used to lose:
 - **Tobin's cargo** (`src/townlife.js` `traderThink`, `lifeLostSave` / `lifeLostLoad`): saved mid-leg, he sets out again with the same goods instead of replacing them without a sale. Saved just after he abandoned the cart, the pile reloads as his (`piles[].cargo`, owner kept) and he is put back on the road beside it, heading for the same market, so `ambTraderDetour` takes him back for it. A reload still calls off the raid.
@@ -1150,3 +1150,7 @@ Phase 7, steps 1 (merchant ambushes, v0.46) and 2 (camp patrols on the roads, v0
 2. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy (and to cargo lost to raiders).
 3. Road trips for the other camps (Scalemire's lizardmen, Cutpurse Hollow) once step 2 has been played.
 4. Dungeon expeditions once the interiors exist.
+
+## Bestiary 2.0 batch 1 (v0.61.2, alongside the phases)
+
+Fourteen classic creatures join the ecosystem as variants of existing species (`src/bestiary2.js`): profiles copy their base's faction, habitat, senses and social behaviour with explicit overrides (black bear, grey and timber wolf passive; great hart timid). They spawn at camps and dungeon mouths (camp caps raised to match) and in wild cells from their own random stream (`SIM.stream(2026, 'bestiary2')`), so the phase 3 population is unchanged. Audit and catalogue: `docs/bestiary/`.
