@@ -55,14 +55,20 @@ function n3Look(e) {
     const D = SF.WARDROBE.resolve(e, c);
     if (D) {
       const pc = D.pieces, apron = D.overlays.some(o => /^apron/.test(o.id)), work = apron || N3_WORK.has(D.role);
-      const outfit = n3OutfitOf(pc.chest && pc.chest.id, work), cloth = outfit === 'common' || outfit === 'work';
+      const body = D.body === 'female' ? 'female' : 'male', ch = (pc.chest && pc.chest.id) || '', has = j => !!(HERO3D.have[body] && HERO3D.have[body]['outfit_' + j]);
+      let outfit = n3OutfitOf(ch, work), mode = null;
+      // the v1.1 outfits where their sheets exist (else the nearest of the five): robe (M08), chain + tabard (M09), leather + hooded cloak (M10)
+      if (pc.robe && !ch && has('robe')) { outfit = 'robe'; mode = 'robe'; }
+      else if (outfit === 'chain' && pc.tunic && pc.tunic.id === 'tabard' && has('tabard')) { outfit = 'tabard'; mode = 'light'; }
+      else if (pc.cloak && (outfit === 'leather' || outfit === 'common') && !pc.robe && has('cloak')) outfit = 'cloak';
+      const cloth = outfit === 'common' || outfit === 'work';
       const top = pc.robe || pc.shirt, wid = D.weapon ? D.weapon.id : (D.prop && N3_PROP[D.prop]) || null;
-      L = { body: D.body === 'female' ? 'female' : 'male', outfit, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
-        shirt: cloth ? n3Hex(top && top.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null,
+      L = { body, outfit, mode, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
+        shirt: cloth || mode === 'robe' ? n3Hex(top && top.dye) : mode === 'light' ? n3Hex(pc.tunic.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null,
         hj: n3HelmJob(pc.head && pc.head.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null };
     }
   }
-  if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || ''); }
+  if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || '') + (L.mode || ''); }
   return e._n3 = L;
 }
 /* the simulation's state → the 3D clip and frame (visual only) */
@@ -82,7 +88,9 @@ function n3Clip(e, L) {
    leather, the outline and the apron are saturated or out of band and keep their pixels; lightness is kept, so folds stay.
    w = the strip width (a strip is one 128-px row of cells). */
 const N3_TOP = 44, N3_HEM = { male: 74, female: 77 };   // the female body is 1.72 m and her shirt runs a little longer
-function n3Tint(a, shirt, trous, w, hem) {
+/* modes (v1.1 outfits): 'robe' = all undyed cloth from the shoulders down takes the robe colour; 'light' = only the light linen
+   (the tabard over grey mail) takes it, so the mail keeps its iron grey */
+function n3Tint(a, shirt, trous, w, hem, mode) {
   const H = hem || N3_HEM.male;
   const S = shirt && [parseInt(shirt.slice(1, 3), 16), parseInt(shirt.slice(3, 5), 16), parseInt(shirt.slice(5, 7), 16)];
   const T = trous && [parseInt(trous.slice(1, 3), 16), parseInt(trous.slice(3, 5), 16), parseInt(trous.slice(5, 7), 16)];
@@ -93,6 +101,8 @@ function n3Tint(a, shirt, trous, w, hem) {
     const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = (mx - mn) / (mx + 1), l = r * .299 + g * .587 + b * .114;
     if (l < 28) continue;
     const neutral = sat < .2 && r - b <= 10 && b - r <= 12;
+    if (mode === 'robe') { if (S && sat < .3 && l >= 40) put(i, S, l / 200); continue; }
+    if (mode === 'light') { if (S && sat < .25 && l >= 125) put(i, S, l / 205); continue; }
     if (y < H) { if (S && (l >= 88 ? sat < .3 : neutral)) put(i, S, l / 200); }
     else if (T && l < 88 && neutral) put(i, T, l / 50);
   }
@@ -103,7 +113,7 @@ function n3Strip(L, clip, dir, im) {
   if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++;
   const C = HERO3D.cell[0], w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
-  try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body]); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
+  try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body], L.mode); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
   N3.strips.set(k, s); N3.px += w * C;
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;

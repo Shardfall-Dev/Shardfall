@@ -40,7 +40,10 @@
   "work":    {"fit": ["--skin", "0"], "hands": []},
   "leather": {"fit": [], "hands": []},
   "chain":   {"fit": [], "hands": []},
-  "plate":   {"fit": [], "hands": ["--color", "#8c9096", "--metal", "0.7"]}
+  "plate":   {"fit": [], "hands": ["--color", "#8c9096", "--metal", "0.7"]},
+  "robe":    {"fit": ["--skin", "0"], "hands": ["--hands", "skin"], "glb": {"male": "assets/art/ludo/outfits/v1.1.0/model/robe_rigged.glb", "female": "assets/art/ludo/outfits-female/v1.1.0/model/f_robe_rigged.glb"}},
+  "tabard":  {"fit": [], "hands": [], "glb": {"male": "assets/art/ludo/outfits/v1.1.0/model/tabard_rigged.glb", "female": "assets/art/ludo/outfits-female/v1.1.0/model/f_tabard_rigged.glb"}},
+  "cloak":   {"fit": [], "hands": [], "glb": {"male": "assets/art/ludo/outfits/v1.1.0/model/cloak_rigged.glb", "female": "assets/art/ludo/outfits-female/v1.1.0/model/f_cloak_rigged.glb"}}
  },
  "clips": {
   "Idle": {"n": 4, "fps": 4}, "Walk": {"n": 8, "fps": 10}, "Run": {"n": 8, "fps": 12},

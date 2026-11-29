@@ -111,7 +111,7 @@ def main():
             if layer == 'outfit' and 'fit' in steps and stale(blend, o):
                 s = job[len('outfit_'):]; S = C['outfits'][s]; fit = os.path.join(W, '%s_%s_fit.blend' % (body, job)); hands = os.path.join(W, '%s_%s_hands.blend' % (body, job))
                 lg = os.path.join(ROOT, W, 'logs', '%s_%s' % (body, job))
-                blender(o, master, 'fit_ludo_outfit.py', ['--glb', B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
+                blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
                 blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
                 blender(o, hands, 'merge_outfit.py', [os.path.abspath(os.path.join(ROOT, blend))], lg + '_merge.log')
             if layer in ('weapon', 'helm', 'shield') and 'weapons' in steps and stale(blend, o):
