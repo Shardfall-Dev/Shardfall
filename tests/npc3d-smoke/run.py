@@ -17,7 +17,7 @@ fails = []
 def ok(c, m): print(('ok   ' if c else 'FAIL ') + m); c or fails.append(m)
 
 LOOKS = """() => __SF.ents.filter(e => !e.gone && (e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && __SF.MON[e.type] && __SF.MON[e.type].scout)))
-  .map(e => { const L = __NPC3D.look(e); return { id: e.actorId || e.name, kind: e.kind, role: e.role || '', adv: !!e.adv, L: L && { body: L.body, outfit: L.outfit, wj: L.wj, shirt: L.shirt, trous: L.trous, role: L.role, rank: L.rank } }; })"""
+  .map(e => { const L = __NPC3D.look(e); return { id: e.actorId || e.name, kind: e.kind, role: e.role || '', adv: !!e.adv, L: L && { body: L.body, outfit: L.outfit, wj: L.wj, hj: L.hj, sj: L.sj, shirt: L.shirt, trous: L.trous, role: L.role, rank: L.rank } }; })"""
 DRAW = """id => { const e = __SF.ents.find(x => (x.actorId || x.name) === id); const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d');
   const r = __SF.drawNpc3D(g, e, 100, 150); if (!r) return null; const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }"""
 with sync_playwright() as p:
@@ -38,6 +38,10 @@ with sync_playwright() as p:
     guards = [r for r in looks if r['L']['role'] == 'guard']
     ok(guards and all(r['L']['outfit'] in ('chain', 'leather', 'plate', 'tabard', 'cloak') for r in guards), '%d guards all in armour (chain, tabard, leather, cloak or plate)' % len(guards))
     ok(guards and all(r['L']['wj'] for r in guards), 'every guard holds a rendered weapon')
+    if pg.evaluate('!!(__SF.HERO3D.helmets && __SF.HERO3D.shields)'):
+        ok(sum(1 for r in guards if r['L']['hj']) >= len(guards) // 2, '%d of %d guards wear a rendered helmet' % (sum(1 for r in guards if r['L']['hj']), len(guards)))
+        ok(any(r['L']['sj'] for r in guards), '%d guards carry a rendered shield' % sum(1 for r in guards if r['L']['sj']))
+        ok(not any(r['L']['sj'] and r['L']['wj'] in ('weapon_spear', 'weapon_glaive', 'weapon_shortbow') for r in looks), 'no shield beside a two-handed weapon')
     ok(all(r['L']['outfit'] == 'work' for r in looks if r['L']['role'] == 'blacksmith'), 'blacksmiths wear the work clothes (apron)')
     robed = [r for r in looks if r['L']['role'] in ('mage', 'priest', 'healer', 'scholar', 'banker', 'noble')]
     ok(all(r['L']['outfit'] in ('common', 'robe') and r['L']['shirt'] for r in robed), '%d robed roles: a robe (or common clothes) in their robe colour' % len(robed))
