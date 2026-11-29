@@ -1,5 +1,5 @@
-SUMMARY cougar (bestiary id "cougar"), 2026-11-29 01:23
-make_creature: exit 0, 869 s
+SUMMARY cougar (bestiary id "cougar"), 2026-11-29 05:56
+make_creature: exit 0, 89 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
