@@ -113,11 +113,13 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); S.npcDies(h, null);
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy };
     const cargo = T.uids(L.cargo); const td = T.run(300, () => Rd.loot || !S.AMB.raid); const pile = Rd.loot, dropped = !!pile && pile.pile, pileUids = pile ? T.uids(pile.cont.items) : [];
+    // a raider standing on him may already pick up part of the drop within the same step: count those as on the road too
+    const grabbed = T.uids(Rd.members.flatMap(m => m.pack2 ? m.pack2.items : []).filter(it => cargo.includes(it.uid))), onRoad = [...pileUids, ...grabbed].sort((a, b) => a - b);
     const hpF = Math.round(t.hp / t.max * 100) / 100, emptyCart = (L.cargo || []).length;
     const tp = T.run(200, () => Rd.phase === 'home' || !S.AMB.raid); window.__carriers = Rd.members.filter(m => m.carryN > 0).map(m => m.actorId);
     const carried = T.uids(Rd.members.flatMap(m => m.carryN > 0 ? m.pack2.items : []).filter(it => cargo.includes(it.uid)));
-    return { cargo, dropped, pileUids, hpF, emptyCart, tp, carried, carriers: window.__carriers, alive: !t.npcDead, pileLeft: pile && !pile.gone ? pile.cont.items.length : 0 } }""")
-  check(r.get('dropped') and r['pileUids'] == r['cargo'] and r['emptyCart'] == 0 and r['hpF'] < 0.45, f"badly hurt ({r.get('hpF')}), Tobin abandons the cart: the same {len(r.get('cargo', []))} items lie on the road", r)
+    return { cargo, dropped, pileUids, onRoad, hpF, emptyCart, tp, carried, carriers: window.__carriers, alive: !t.npcDead, pileLeft: pile && !pile.gone ? pile.cont.items.length : 0 } }""")
+  check(r.get('dropped') and r['onRoad'] == sorted(r['cargo']) and r['emptyCart'] == 0 and r['hpF'] < 0.45, f"badly hurt ({r.get('hpF')}), Tobin abandons the cart: the same {len(r.get('cargo', []))} items lie on the road", r)
   check(r['tp'] > 0 and r['carried'] == r['cargo'] and len(r['carriers']) >= 1 and r['pileLeft'] == 0, f"the raiders pick up every item (same uids) between {len(r['carriers'])} of them and head home", r)
   r = J(pg, """() => { const S = __SF, T = __T; const t = T.run(200, () => !S.AMB.raid); const c = T.camp(); const cs = window.__carriers.map(id => S.ents.find(m => m.actorId === id)).filter(Boolean);
     S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')), carry = sv.life.amb.carry;

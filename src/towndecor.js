@@ -200,6 +200,10 @@ function townDecor() {
   for (const a of PIECES.values()) for (const p of a) if (p.lm || (ENV_COL[p.id] && !/^(wall_|corner_|door|post_|gate_|fence_)/.test(p.id))) TD.pts.push([p.x, p.y, /^ab_|gazebo|bandstand|tower|tent|boat|ferry|portal|dome|keep|crypt/.test(p.lm || '') ? 2.6 : .8]);
   // ground that must stay clear: moongates, shrines, named anchors and walk points, signposts, crafting stations
   if (typeof ANN !== 'undefined') { for (const g of ANN.gates) TD.keep.push([g.x, g.y, 5]); for (const a of ANN.anchorList) TD.keep.push([a.x, a.y, 1.5]); for (const s of ANN.signs) TD.keep.push([s.x, s.y, 1.2]); }
+  // the towns' named walks (the routes their smoke tests time) stay open along their whole length
+  for (const plan of [typeof AB_PLAN !== 'undefined' && AB_PLAN]) for (const w of (plan && plan.walks) || []) {
+    const pts = w.pts || []; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.ceil(Math.hypot(bx - ax, by - ay));
+      for (let k = 0; k <= n; k++) TD.keep.push([ax + (bx - ax) * k / Math.max(1, n), ay + (by - ay) * k / Math.max(1, n), 1.1]); } }
   for (const s of SHRINES) TD.keep.push([s.x + .5, s.y + .5, 3]); for (const s of STATIONS) TD.keep.push([s.x + .5, s.y + .5, 2]);
   const zones = [];
   const ids = new Set((typeof ANN !== 'undefined' ? ANN.towns : []).map(t => t.id));
