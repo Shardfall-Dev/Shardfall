@@ -1,340 +1,839 @@
 {
- "note": "Ludo.ai jobs for gear batches 2 and 3 and the player look fix (2026-11-28). Caps approved by the owner: gear2 54 credits, gear3 about 31 credits, look fix up to 50 credits. Failed jobs are refunded by Ludo (credits 0).",
- "jobs": [
-  {
-   "id": "e7bc458e-108b-4ba2-ab43-9d4cce141545",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-bascinet",
-   "budget": "gear2",
-   "item": "bascinet",
-   "credits": 0.5
-  },
-  {
-   "id": "53c7e3c6-970b-4f86-b06d-a67e6cfa3a01",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-open-helm",
-   "budget": "gear2",
-   "item": "open_helm",
-   "credits": 0.5
-  },
-  {
-   "id": "7a8be1a2-0d16-4761-8ca5-e1576cd9dacc",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-norse-helm",
-   "budget": "gear2",
-   "item": "norse_helm",
-   "credits": 0.5
-  },
-  {
-   "id": "4d70b1b2-abec-414d-b204-451d0856e26f",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-closed-helm",
-   "budget": "gear2",
-   "item": "closed_helm",
-   "credits": 0.5
-  },
-  {
-   "id": "cb41fc76-2136-499e-b79a-dfe973e94a36",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-wooden-shield",
-   "budget": "gear2",
-   "item": "wooden_shield",
-   "credits": 0.5
-  },
-  {
-   "id": "d963b64a-455e-4089-89bc-654807f1fd1d",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-metal-shield",
-   "budget": "gear2",
-   "item": "metal_shield",
-   "credits": 0.5
-  },
-  {
-   "id": "84d06d58-b62e-4fc3-ab0a-5b17c2cb4ef5",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-kite-shield",
-   "budget": "gear2",
-   "item": "kite_shield",
-   "credits": 0.5
-  },
-  {
-   "id": "dc2722da-cf05-4753-8535-d4ee7bf42e5a",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-mace",
-   "budget": "gear2",
-   "item": "mace",
-   "credits": 0.5
-  },
-  {
-   "id": "a72db6df-5b55-4566-b2c9-ee49c1b9e268",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-war-hammer",
-   "budget": "gear2",
-   "item": "hammer",
-   "credits": 0.5
-  },
-  {
-   "id": "f0c2f101-a7c5-4537-a858-437fade9caaf",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-war-axe",
-   "budget": "gear2",
-   "item": "waraxe",
-   "credits": 0.5
-  },
-  {
-   "id": "c35ec253-f1fb-4cde-87c9-719564dfea08",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-spear",
-   "budget": "gear2",
-   "item": "spear",
-   "credits": 0.5
-  },
-  {
-   "id": "7f938ef8-dde1-48ec-8634-49dfe8a7a7ef",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear2-halberd",
-   "budget": "gear2",
-   "item": "glaive",
-   "credits": 0.5
-  },
-  {
-   "id": "6867d638-baaa-49f1-941a-b7d9969917a6",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-kryss",
-   "budget": "gear3",
-   "item": "kryss",
-   "credits": 0.5
-  },
-  {
-   "id": "1131431b-2042-4ec1-99c2-f36d437adc9e",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-knife",
-   "budget": "gear3",
-   "item": "knife",
-   "credits": 0.5
-  },
-  {
-   "id": "8ff19fb8-8910-444f-9402-f2e4c0c72b07",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-hatchet",
-   "budget": "gear3",
-   "item": "hatchet",
-   "credits": 0.5
-  },
-  {
-   "id": "56312809-e861-4f2f-9b4a-087b1a3a0b48",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-pickaxe",
-   "budget": "gear3",
-   "item": "pickaxe",
-   "credits": 0.5
-  },
-  {
-   "id": "3eaaf912-b7f4-4cc9-b2c3-ae79fa7e04d9",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-shortbow",
-   "budget": "gear3",
-   "item": "shortbow",
-   "credits": 0.5
-  },
-  {
-   "id": "2319daf9-0e5e-41ad-80da-320fd9eb28f5",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-crossbow",
-   "budget": "gear3",
-   "item": "crossbow",
-   "credits": 0.5
-  },
-  {
-   "id": "95c7e234-a4c6-4487-b0a1-6091f633cf54",
-   "tool": "create3DModelImage",
-   "request_id": "sf-gear3-heavycrossbow",
-   "budget": "gear3",
-   "item": "heavycrossbow",
-   "credits": 0.5
-  },
-  {
-   "id": "93b5bb14-8b0a-40c5-9edd-e2676c21fb76",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-bascinet-model",
-   "budget": "gear2",
-   "item": "bascinet",
-   "credits": 4.0
-  },
-  {
-   "id": "94d12ff2-6404-42ed-ad21-1513eecd0c01",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-open-helm-model",
-   "budget": "gear2",
-   "item": "open_helm",
-   "credits": 4.0
-  },
-  {
-   "id": "dd514609-37c4-4459-987c-89a2fab8da49",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-norse-helm-model",
-   "budget": "gear2",
-   "item": "norse_helm",
-   "credits": 4.0
-  },
-  {
-   "id": "5e487bfe-e348-4a89-8294-210e8cdc18bb",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-closed-helm-model",
-   "budget": "gear2",
-   "item": "closed_helm",
-   "credits": 4.0
-  },
-  {
-   "id": "35c12ed4-63a6-4912-9b07-6fec606e98d6",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-wooden-shield-model",
-   "budget": "gear2",
-   "item": "wooden_shield",
-   "credits": 4.0
-  },
-  {
-   "id": "a8d4d9a2-ae90-4ae8-a046-81257c168eb8",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-metal-shield-model",
-   "budget": "gear2",
-   "item": "metal_shield",
-   "credits": 4.0
-  },
-  {
-   "id": "d30987ac-c3de-4692-b312-40476cdec1dd",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-kite-shield-model",
-   "budget": "gear2",
-   "item": "kite_shield",
-   "credits": 4.0
-  },
-  {
-   "id": "cbd55d27-83a6-47f8-8be0-ef8b5f429d33",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-mace-model",
-   "budget": "gear2",
-   "item": "mace",
-   "credits": 4.0
-  },
-  {
-   "id": "15fbc13a-ba1b-4e28-a9d3-572ab2d0c7be",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-war-hammer-model",
-   "budget": "gear2",
-   "item": "hammer",
-   "credits": 4.0
-  },
-  {
-   "id": "715514fa-bbd9-43fa-a265-f49827933c3c",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-war-axe-model",
-   "budget": "gear2",
-   "item": "waraxe",
-   "credits": 4.0
-  },
-  {
-   "id": "dcc421e7-1220-4176-a2cc-2fd6c0042f7f",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-spear-model",
-   "budget": "gear2",
-   "item": "spear",
-   "credits": 4.0
-  },
-  {
-   "id": "a4364c7f-e7cf-4adc-9024-88a04a71d9d5",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear2-halberd-model",
-   "budget": "gear2",
-   "item": "glaive",
-   "credits": 4.0
-  },
-  {
-   "id": "36454b74-9f8f-4ffa-b488-276a4cdacbcc",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-kryss-model",
-   "budget": "gear3",
-   "item": "kryss",
-   "credits": 4.0
-  },
-  {
-   "id": "0f57c13c-1cdb-477f-9d57-576361b60b4e",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-knife-model",
-   "budget": "gear3",
-   "item": "knife",
-   "credits": 4.0
-  },
-  {
-   "id": "c6bd475c-be41-432c-b46e-cf8b14850dbf",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-hatchet-model",
-   "budget": "gear3",
-   "item": "hatchet",
-   "credits": 4.0
-  },
-  {
-   "id": "4e3abfbb-8bd3-45ca-8db6-d3af1254c88c",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-pickaxe-model",
-   "budget": "gear3",
-   "item": "pickaxe",
-   "credits": 4.0
-  },
-  {
-   "id": "dd761768-774d-41b8-a06e-f148259f09be",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-shortbow-model",
-   "budget": "gear3",
-   "item": "shortbow",
-   "credits": 4.0
-  },
-  {
-   "id": "fcda8e1f-9d02-4cfc-9b24-225d8048feef",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-crossbow-model",
-   "budget": "gear3",
-   "item": "crossbow",
-   "credits": 4.0
-  },
-  {
-   "id": "65e29a89-e8e8-4ce9-9b72-0d4e4b700b89",
-   "tool": "create3DModel:prop",
-   "request_id": "sf-gear3-heavycrossbow-model",
-   "budget": "gear3",
-   "item": "heavycrossbow",
-   "credits": 4.0
-  },
-  {
-   "id": "73e8d855-0f41-4d84-becb-70e0a44bcdd2",
-   "tool": "create3DModelImage",
-   "request_id": "sf-look-leather-a",
-   "budget": "look",
-   "item": "leather_a",
-   "credits": 0,
-   "result": "failed: generation service unavailable (refunded)"
-  },
-  {
-   "id": "1b8d4088-87eb-41a3-9cd3-824b526673c5",
-   "tool": "create3DModelImage",
-   "request_id": "sf-look-leather-b",
-   "budget": "look",
-   "item": "leather_b",
-   "credits": 0,
-   "result": "failed: generation service unavailable (refunded)"
-  },
-  {
-   "id": "f58536a5-4886-4cc6-98e7-9b1996dd8763",
-   "tool": "create3DModelImage",
-   "request_id": "sf-look-leather-a2",
-   "budget": "look",
-   "item": "leather_a2",
-   "credits": 0.5
-  }
- ],
+ "note": "Every Ludo.ai job for Shardfall gear since 2026-11-28 (source: tools/art-pipeline/plans/gear_jobs.tsv). Owner caps: gear2 54, gear3 ~31, look fix 50, weapon clips ~21, weapon roster 76.5 (roster1+2+3). Failed jobs are refunded by Ludo and are not listed.",
+ "caps": {
+  "gear2": 54,
+  "gear3": 31.5,
+  "look": 50,
+  "clips": 21,
+  "roster": 76.5
+ },
  "totals": {
   "gear2": 54.0,
   "gear3": 31.5,
-  "look": 0.5
- }
+  "look": 5.5,
+  "clips": 21.0,
+  "roster1": 27.0,
+  "roster2": 18.0,
+  "roster3": 31.5
+ },
+ "roster_total": 76.5,
+ "grand_total": 188.5,
+ "jobs": [
+  {
+   "budget": "gear2",
+   "item": "bascinet",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-bascinet",
+   "id": "e7bc458e-108b-4ba2-ab43-9d4cce141545",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "open_helm",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-open-helm",
+   "id": "53c7e3c6-970b-4f86-b06d-a67e6cfa3a01",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "norse_helm",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-norse-helm",
+   "id": "7a8be1a2-0d16-4761-8ca5-e1576cd9dacc",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "closed_helm",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-closed-helm",
+   "id": "4d70b1b2-abec-414d-b204-451d0856e26f",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "wooden_shield",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-wooden-shield",
+   "id": "cb41fc76-2136-499e-b79a-dfe973e94a36",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "metal_shield",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-metal-shield",
+   "id": "d963b64a-455e-4089-89bc-654807f1fd1d",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "kite_shield",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-kite-shield",
+   "id": "84d06d58-b62e-4fc3-ab0a-5b17c2cb4ef5",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "mace",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-mace",
+   "id": "dc2722da-cf05-4753-8535-d4ee7bf42e5a",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "hammer",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-war-hammer",
+   "id": "a72db6df-5b55-4566-b2c9-ee49c1b9e268",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "waraxe",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-war-axe",
+   "id": "f0c2f101-a7c5-4537-a858-437fade9caaf",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "spear",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-spear",
+   "id": "c35ec253-f1fb-4cde-87c9-719564dfea08",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "glaive",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear2-halberd",
+   "id": "7f938ef8-dde1-48ec-8634-49dfe8a7a7ef",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "kryss",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-kryss",
+   "id": "6867d638-baaa-49f1-941a-b7d9969917a6",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "knife",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-knife",
+   "id": "1131431b-2042-4ec1-99c2-f36d437adc9e",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "hatchet",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-hatchet",
+   "id": "8ff19fb8-8910-444f-9402-f2e4c0c72b07",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "pickaxe",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-pickaxe",
+   "id": "56312809-e861-4f2f-9b4a-087b1a3a0b48",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "shortbow",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-shortbow",
+   "id": "3eaaf912-b7f4-4cc9-b2c3-ae79fa7e04d9",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "crossbow",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-crossbow",
+   "id": "2319daf9-0e5e-41ad-80da-320fd9eb28f5",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear3",
+   "item": "heavycrossbow",
+   "tool": "create3DModelImage",
+   "request_id": "sf-gear3-heavycrossbow",
+   "id": "95c7e234-a4c6-4487-b0a1-6091f633cf54",
+   "credits": 0.5
+  },
+  {
+   "budget": "gear2",
+   "item": "bascinet",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-bascinet-model",
+   "id": "93b5bb14-8b0a-40c5-9edd-e2676c21fb76",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "open_helm",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-open-helm-model",
+   "id": "94d12ff2-6404-42ed-ad21-1513eecd0c01",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "norse_helm",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-norse-helm-model",
+   "id": "dd514609-37c4-4459-987c-89a2fab8da49",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "closed_helm",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-closed-helm-model",
+   "id": "5e487bfe-e348-4a89-8294-210e8cdc18bb",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "wooden_shield",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-wooden-shield-model",
+   "id": "35c12ed4-63a6-4912-9b07-6fec606e98d6",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "metal_shield",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-metal-shield-model",
+   "id": "a8d4d9a2-ae90-4ae8-a046-81257c168eb8",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "kite_shield",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-kite-shield-model",
+   "id": "d30987ac-c3de-4692-b312-40476cdec1dd",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "mace",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-mace-model",
+   "id": "cbd55d27-83a6-47f8-8be0-ef8b5f429d33",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "hammer",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-war-hammer-model",
+   "id": "15fbc13a-ba1b-4e28-a9d3-572ab2d0c7be",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "waraxe",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-war-axe-model",
+   "id": "715514fa-bbd9-43fa-a265-f49827933c3c",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "spear",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-spear-model",
+   "id": "dcc421e7-1220-4176-a2cc-2fd6c0042f7f",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear2",
+   "item": "glaive",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear2-halberd-model",
+   "id": "a4364c7f-e7cf-4adc-9024-88a04a71d9d5",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "kryss",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-kryss-model",
+   "id": "36454b74-9f8f-4ffa-b488-276a4cdacbcc",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "knife",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-knife-model",
+   "id": "0f57c13c-1cdb-477f-9d57-576361b60b4e",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "hatchet",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-hatchet-model",
+   "id": "c6bd475c-be41-432c-b46e-cf8b14850dbf",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "pickaxe",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-pickaxe-model",
+   "id": "4e3abfbb-8bd3-45ca-8db6-d3af1254c88c",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "shortbow",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-shortbow-model",
+   "id": "dd761768-774d-41b8-a06e-f148259f09be",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "crossbow",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-crossbow-model",
+   "id": "fcda8e1f-9d02-4cfc-9b24-225d8048feef",
+   "credits": 4.0
+  },
+  {
+   "budget": "gear3",
+   "item": "heavycrossbow",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-gear3-heavycrossbow-model",
+   "id": "65e29a89-e8e8-4ce9-9b72-0d4e4b700b89",
+   "credits": 4.0
+  },
+  {
+   "budget": "look",
+   "item": "leather_a2",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-leather-a2",
+   "id": "f58536a5-4886-4cc6-98e7-9b1996dd8763",
+   "credits": 0.5
+  },
+  {
+   "budget": "look",
+   "item": "leather_a2",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-leather-a2-model",
+   "id": "b5e5f36a-f2ff-48a5-92d6-6a61477f71c3",
+   "credits": 5.0
+  },
+  {
+   "budget": "clips",
+   "item": "war_idle",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-war-idle",
+   "id": "d519e746-f165-457f-83fb-965c5fa5ee23",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "bash1h",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-bash1h",
+   "id": "1f290672-9114-449b-b154-34cbe0e4e5f6",
+   "credits": 1.0
+  },
+  {
+   "budget": "roster1",
+   "item": "cutlass",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster1-cutlass",
+   "id": "3b890205-4592-4187-8698-ca7028753d58",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster1",
+   "item": "katana",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster1-katana",
+   "id": "c2cd59c5-c070-402a-a40d-bf1116d8bdad",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster1",
+   "item": "scimitar",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster1-scimitar",
+   "id": "cf66b571-b344-4d80-a22f-2dbb4a6f4925",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster1",
+   "item": "northern_sword",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster1-northern-sword",
+   "id": "939cffdd-d4cb-41f9-bb84-1487517342fd",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster1",
+   "item": "butcher_knife",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster1-butcher-knife",
+   "id": "7c507684-20b2-4fc7-bcbc-20d16b6db20c",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster1",
+   "item": "cleaver",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster1-cleaver",
+   "id": "4fb68e1f-b020-4516-af09-809c1c30d857",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "war_idle",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-war-idle-male",
+   "id": "bff598e1-4869-4efe-b36d-018bac5941fd",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "bash1h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-bash1h-male",
+   "id": "12a5739a-2b96-479d-a0cd-8f500c0316b1",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "peace_idle",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-peace-idle",
+   "id": "cbf12361-c05a-4833-8b3c-1a03b2d60973",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "peace_walk",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-peace-walk",
+   "id": "6e7816ca-283d-4548-9ece-8accf55d2c12",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "peace_run",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-peace-run",
+   "id": "884c78ae-9a98-48e2-9498-82b45e257821",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "war_walk",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-war-walk",
+   "id": "ea649cc1-d7f9-458d-82ad-620e48fcdb8e",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "war_run",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-war-run",
+   "id": "cae61ab7-85b0-4837-8768-1d7bff727b4c",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "slash1h",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-slash1h",
+   "id": "e9dc0a81-322b-482f-9d9b-76f0c6b03d90",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "thrust1h",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-thrust1h",
+   "id": "8842d795-e475-40d4-9105-ed8be83e937a",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "overhead2h",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-overhead2h",
+   "id": "1b36ddfa-fe7a-49aa-940e-2fac526c48ef",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "polearm",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-polearm",
+   "id": "98fbdea2-7f62-4aa0-80ec-5c1eddeaca47",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "bow",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-bow",
+   "id": "02ce7c6c-68fa-44b9-9e91-f8776235898e",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "crossbow",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-crossbow",
+   "id": "4605c618-4a5d-45df-9d5a-59f40a86865b",
+   "credits": 1.0
+  },
+  {
+   "budget": "clips",
+   "item": "block",
+   "tool": "createAnimation:x2",
+   "request_id": "sf-clip-block",
+   "id": "782bdde8-3de7-4a04-92b9-a2608060f05b",
+   "credits": 1.0
+  },
+  {
+   "budget": "roster1",
+   "item": "cutlass",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-roster1-cutlass-model",
+   "id": "30424864-a353-4f8d-b05e-679a53f2d12b",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster1",
+   "item": "katana",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-roster1-katana-model",
+   "id": "52c3c6b5-8be1-4bae-b72e-9db0df33f97e",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster1",
+   "item": "scimitar",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-roster1-scimitar-model",
+   "id": "96ec7c95-daa0-4ebc-8828-c835ff91e80f",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster1",
+   "item": "northern_sword",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-roster1-northern-sword-model",
+   "id": "46ea56d3-faf7-4ab0-a3f6-f7ef84ebc9aa",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster1",
+   "item": "butcher_knife",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-roster1-butcher-knife-model",
+   "id": "6817f4b2-5cd5-438e-aca3-615fc85147a4",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster1",
+   "item": "cleaver",
+   "tool": "create3DModel:prop",
+   "request_id": "sf-roster1-cleaver-model",
+   "id": "88e2f92c-f5e3-4f9e-be3b-f6326a9c0685",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster2",
+   "item": "double_axe",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster2-double-axe",
+   "id": "c43480f5-bcf2-4a58-9521-7674375f2e1c",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster2",
+   "item": "executioner_axe",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster2-executioner-axe",
+   "id": "9b825a8d-7f8b-4101-8aa2-167215a1e1ed",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster2",
+   "item": "large_battle_axe",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster2-large-battle-axe",
+   "id": "a8be6d37-2a33-44f9-90fd-857e67978533",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster2",
+   "item": "bardiche",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster2-bardiche",
+   "id": "5d6f6d2b-6936-40a8-a5f3-f39f292ded61",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "hammer_pick",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-hammer-pick",
+   "id": "5801b84d-ac95-4ab0-84e5-bbce08196082",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "smith_hammer",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-smith-hammer",
+   "id": "34e0b27e-ebd7-4878-8ee1-b1a755be9e3a",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "gnarled_staff",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-gnarled-staff",
+   "id": "f5c82988-dcef-47f9-86aa-57cdb81e0312",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "crook",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-crook",
+   "id": "a1257e89-ebda-4982-81d1-414f14ac6278",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "wand",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-wand",
+   "id": "af9c719e-fc41-485a-b5af-c0a857fe7f60",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "pitchfork",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-pitchfork",
+   "id": "f059487b-4f59-42e3-bee0-4615538d421f",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster3",
+   "item": "war_fork",
+   "tool": "create3DModelImage",
+   "request_id": "sf-roster3-war-fork",
+   "id": "27c2fc26-d2ce-4e15-8dfd-7cbeb791d2a1",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "peace_idle",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-peace-idle-male",
+   "id": "cbfba934-2db6-4a38-9234-f4a7544801cb",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "peace_walk",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-peace-walk-male",
+   "id": "443c4b1c-b579-44a1-9f2c-44974f206105",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "peace_run",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-peace-run-male",
+   "id": "be65b791-ab1b-4d00-9349-35339c827e3c",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "war_walk",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-war-walk-male",
+   "id": "d5167bdf-bc12-4e2f-b14b-edb47efc5794",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "war_run",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-war-run-male",
+   "id": "c0761881-d834-4bee-b884-df6cda2539de",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "slash1h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-slash1h-male",
+   "id": "770f2fc2-fa38-4c67-96e0-851907db192b",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "thrust1h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-thrust1h-male",
+   "id": "5652e335-9dd9-4c76-b25b-38fa33c2e510",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "overhead2h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-overhead2h-male",
+   "id": "f24d4e63-9f70-4648-887b-164c30da7383",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "polearm",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-polearm-male",
+   "id": "e738c1cf-39f9-4e8d-ad13-802f89b103fb",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "bow",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-bow-male",
+   "id": "cbbb4008-0260-4f8c-b52c-e0f1d6782525",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "crossbow",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-crossbow-male",
+   "id": "d6163f17-a02e-45ca-a33b-03b410df31cf",
+   "credits": 0.5
+  },
+  {
+   "budget": "clips",
+   "item": "block",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-clip-block-male",
+   "id": "373aa0e4-23e2-4289-b87e-ac9df9d804b9",
+   "credits": 0.5
+  },
+  {
+   "budget": "roster2",
+   "item": "double_axe",
+   "tool": "create3DModel",
+   "request_id": "sf-roster2-double-axe-model",
+   "id": "d2e33bcc-cb73-4aa6-8f78-23362b58bf03",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster2",
+   "item": "executioner_axe",
+   "tool": "create3DModel",
+   "request_id": "sf-roster2-executioner-axe-model",
+   "id": "fa0c79b3-d89f-4046-ad91-8948fd9ca6b6",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster2",
+   "item": "large_battle_axe",
+   "tool": "create3DModel",
+   "request_id": "sf-roster2-large-battle-axe-model",
+   "id": "492a7b88-aff3-4683-a911-be5c552c8338",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster2",
+   "item": "bardiche",
+   "tool": "create3DModel",
+   "request_id": "sf-roster2-bardiche-model",
+   "id": "f914491f-e7ac-4aff-bb2e-642533fdf1ad",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "hammer_pick",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-hammer-pick-model",
+   "id": "05d8f7f7-407e-4f9c-a14a-e20649cb6921",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "smith_hammer",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-smith-hammer-model",
+   "id": "3cb8133c-9369-4a07-965a-e4a1371bf954",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "gnarled_staff",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-gnarled-staff-model",
+   "id": "814947b0-b448-4808-bbf7-c6b6e7fe11d9",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "crook",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-crook-model",
+   "id": "ea175005-5266-4909-9b43-b16475f6df40",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "wand",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-wand-model",
+   "id": "cdfd8de9-9fd1-4749-94aa-b164c5221304",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "pitchfork",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-pitchfork-model",
+   "id": "a30b1a6b-61ff-41c8-8f82-1f36fa0d30e2",
+   "credits": 4.0
+  },
+  {
+   "budget": "roster3",
+   "item": "war_fork",
+   "tool": "create3DModel",
+   "request_id": "sf-roster3-war-fork-model",
+   "id": "ac07deeb-9d3c-41e7-820f-52957c98e975",
+   "credits": 4.0
+  }
+ ]
 }

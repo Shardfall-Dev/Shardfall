@@ -685,7 +685,7 @@
    "bone": "R_Wrist",
    "fit": "sword",
    "grip_y": 0.26,
-   "length_m": 0.86,
+   "length_m": 1.0,
    "tilt_deg": -55,
    "game_items": [
     "warmace"
@@ -793,6 +793,12 @@
    "about": "War mace in hand (owner's reference poses: standing, combat stance, swing).",
    "pieces": [
     "leather.leather_tunic",
+    "ludo.war_mace"
+   ]
+  },
+  "warmace_only": {
+   "about": "Just the war mace, added on top of a dressed-figure outfit (fit_ludo_outfit.py).",
+   "pieces": [
     "ludo.war_mace"
    ]
   }

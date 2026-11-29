@@ -4,7 +4,11 @@ layers that fit the master body, keeping Ludo's painted texture. Run on the mast
     blender -b work/armor/hero_male.blend -P tools/art-pipeline/blender/fit_ludo_outfit.py -- \
         --glb assets/art/ludo/outfits/v1.0.0/model/leather_rigged.glb --name ludo_leather --out work/armor/ludo_leather.blend \
         [--render-config work/armor/ludo_leather.json --template work/armor/render_template.json --report pieces.json]
-        [--slots chest,arms,hands,legs,feet,hair] [--lift 0.006] [--skin 0.16]
+        [--slots chest,arms,hands,legs,feet,hair] [--lift 0.006] [--skin 0.16] [--mask-body 0.06]
+
+--mask-body D hides the master body wherever a garment lies within D metres (a Mask modifier on the body in this preview
+.blend only). A dressed figure covers the whole body, so the master's white shorts and bare hands otherwise poke through at
+bent knees and gripping fingers. The game does the same with the outfit's covers_body flag in the report.
 
 Why (2026-11-28, owner: "thats look crap"): stage 1 cut garments out of a copy of the bare body and pushed them outward, so
 they had no folds, seams or painted detail. A Ludo figure that is already dressed carries all of that in its texture.
@@ -39,9 +43,9 @@ CHILD = {'Pelvis': 'Spine1', 'Spine1': 'Spine2', 'Spine2': 'Spine3', 'Spine3': '
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     o = {'glb': None, 'name': None, 'out': None, 'render_config': None, 'template': None, 'report': None,
-         'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.01, 'max_span': 0.09, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None}
+         'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.01, 'max_span': 0.09, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None, 'tuck_body': 0.0, 'mask_body': 0.0}
     for i in range(0, len(a), 2):
-        k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin', 'max_span') else a[i + 1]
+        k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin', 'max_span', 'tuck_body', 'mask_body') else a[i + 1]
     if not (o['glb'] and o['name'] and o['out']): raise SystemExit('fit_ludo_outfit: --glb, --name and --out are required')
     return o
 
@@ -200,11 +204,36 @@ def main():
         md = ob.modifiers.new('Armature', 'ARMATURE'); md.object = arm
         pieces.append({'ref': '%s.%s' % (o['name'], s), 'slot': s, 'kind': 'ludo_dressed', 'object': ob.name,
                        'faces': len(ob.data.polygons), 'channels': {'primary': 'ludo'}, 'game_items': []})
+    if o['mask_body'] > 0:
+        gv, gp = [], []
+        for p in pieces:
+            ob = bpy.data.objects[p['object']]; base = len(gv); gv += [v.co.copy() for v in ob.data.vertices]
+            gp += [tuple(base + i for i in pl.vertices) for pl in ob.data.polygons]
+        gtree = BVHTree.FromPolygons(gv, gp); vg = body.vertex_groups.get('sf_covered') or body.vertex_groups.new(name='sf_covered'); n = 0
+        for v in body.data.vertices:
+            if gtree.find_nearest(body.matrix_world @ v.co, o['mask_body'])[0] is not None: vg.add([v.index], 1.0, 'REPLACE'); n += 1
+        md = body.modifiers.new('sf_covered', 'MASK'); md.vertex_group = 'sf_covered'; md.invert_vertex_group = True
+        body.modifiers.move(body.modifiers.find(md.name), 0)
+        stats['body_masked_verts'] = n; stats['body_verts'] = len(body.data.vertices)
+    if o['tuck_body'] > 0:
+        # preview only: sink the body a little under the garments, the way the game's depth composite with a body bias will
+        # look (the body layer itself is shared by every outfit and is never changed)
+        gv, gp = [], []
+        for p in pieces:
+            ob = bpy.data.objects[p['object']]; base = len(gv); gv += [v.co.copy() for v in ob.data.vertices]
+            gp += [tuple(base + i for i in pl.vertices) for pl in ob.data.polygons]
+        gtree = BVHTree.FromPolygons(gv, gp); vg = body.vertex_groups.get('sf_tuck') or body.vertex_groups.new(name='sf_tuck'); n = 0
+        for v in body.data.vertices:
+            hit = gtree.find_nearest(body.matrix_world @ v.co, 0.05)
+            if hit[0] is not None: vg.add([v.index], 1.0, 'REPLACE'); n += 1
+        md = body.modifiers.new('sf_tuck', 'DISPLACE'); md.vertex_group = 'sf_tuck'; md.strength = -o['tuck_body']; md.mid_level = 0.0
+        body.modifiers.move(body.modifiers.find(md.name), 0)
+        stats['body_tucked_verts'] = n
     for x in new:
         try: bpy.data.objects.remove(x, do_unlink=True)
         except ReferenceError: pass
     arm.data.pose_position = 'POSE'
-    rep = {'outfit': o['name'], 'source': os.path.relpath(os.path.abspath(o['glb'])), 'scale': round(float(k), 4), 'faces': stats, 'pieces': pieces}
+    rep = {'outfit': o['name'], 'covers_body': o['mask_body'] > 0, 'source': os.path.relpath(os.path.abspath(o['glb'])), 'scale': round(float(k), 4), 'faces': stats, 'pieces': pieces}
     bpy.context.scene['sf_armor_outfit'] = json.dumps(rep)
     os.makedirs(os.path.dirname(os.path.abspath(o['out'])), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o['out']), compress=True, copy=True)

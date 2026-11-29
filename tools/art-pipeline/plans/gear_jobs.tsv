@@ -90,3 +90,14 @@ clips	polearm	animate3DModelPreset	sf-clip-polearm-male	e738c1cf-39f9-4e8d-ad13-
 clips	bow	animate3DModelPreset	sf-clip-bow-male	cbbb4008-0260-4f8c-b52c-e0f1d6782525	0.5
 clips	crossbow	animate3DModelPreset	sf-clip-crossbow-male	d6163f17-a02e-45ca-a33b-03b410df31cf	0.5
 clips	block	animate3DModelPreset	sf-clip-block-male	373aa0e4-23e2-4289-b87e-ac9df9d804b9	0.5
+roster2	double_axe	create3DModel	sf-roster2-double-axe-model	d2e33bcc-cb73-4aa6-8f78-23362b58bf03	4
+roster2	executioner_axe	create3DModel	sf-roster2-executioner-axe-model	fa0c79b3-d89f-4046-ad91-8948fd9ca6b6	4
+roster2	large_battle_axe	create3DModel	sf-roster2-large-battle-axe-model	492a7b88-aff3-4683-a911-be5c552c8338	4
+roster2	bardiche	create3DModel	sf-roster2-bardiche-model	f914491f-e7ac-4aff-bb2e-642533fdf1ad	4
+roster3	hammer_pick	create3DModel	sf-roster3-hammer-pick-model	05d8f7f7-407e-4f9c-a14a-e20649cb6921	4
+roster3	smith_hammer	create3DModel	sf-roster3-smith-hammer-model	3cb8133c-9369-4a07-965a-e4a1371bf954	4
+roster3	gnarled_staff	create3DModel	sf-roster3-gnarled-staff-model	814947b0-b448-4808-bbf7-c6b6e7fe11d9	4
+roster3	crook	create3DModel	sf-roster3-crook-model	ea175005-5266-4909-9b43-b16475f6df40	4
+roster3	wand	create3DModel	sf-roster3-wand-model	cdfd8de9-9fd1-4749-94aa-b164c5221304	4
+roster3	pitchfork	create3DModel	sf-roster3-pitchfork-model	a30b1a6b-61ff-41c8-8f82-1f36fa0d30e2	4
+roster3	war_fork	create3DModel	sf-roster3-war-fork-model	ac07deeb-9d3c-41e7-820f-52957c98e975	4
