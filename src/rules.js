@@ -28,7 +28,12 @@ SF.CARRY = { base: 40, perStr: 3.5 };
 SF.carryCap = c => SF.CARRY.base + SF.CARRY.perStr * c.str;            // weight units
 SF.carryKg = c => SF.carryCap(c) / SF.WU;
 SF.SLOTS = Infinity;                                                      // no backpack stack limit (v0.25)
-SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 7; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;
+/* MOVEMENT SPEED (v0.80, owner 2026-11-29: "movement is too fast"): every walker in the game (you, townsfolk, guards, adventurers,
+   pets, every creature, offline and on the server) moves at its speed in m/s × SF.MOVE_SCALE tiles per second, so this one number
+   slows or speeds up the whole world together and keeps chases and fights in balance. Walk 4.1 tiles/s, run 5.3 (UO's on-foot run
+   is about 5 tiles/s). It was 1.5 before v0.80 (walk 6.15). shared/movement.js keeps the same number for the server (a test checks). */
+SF.MOVE_SCALE = 1.0;
+SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 5; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;   // sprint drain per second: 7 before v0.80 (owner: a bit lower stamina use)
 
 /* ---------------- skills: the 49 classic skills of UO The Second Age (docs/skills/T2A_SKILL_PARITY_v1.md) ----------------
    One authoritative registry. Each row: id, display name, classic skill-window group, active (has a use button), target mode,

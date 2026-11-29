@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.76</title>
+<title>Shardfall v0.80</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -666,7 +666,12 @@ SF.CARRY = { base: 40, perStr: 3.5 };
 SF.carryCap = c => SF.CARRY.base + SF.CARRY.perStr * c.str;            // weight units
 SF.carryKg = c => SF.carryCap(c) / SF.WU;
 SF.SLOTS = Infinity;                                                      // no backpack stack limit (v0.25)
-SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 7; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;
+/* MOVEMENT SPEED (v0.80, owner 2026-11-29: "movement is too fast"): every walker in the game (you, townsfolk, guards, adventurers,
+   pets, every creature, offline and on the server) moves at its speed in m/s × SF.MOVE_SCALE tiles per second, so this one number
+   slows or speeds up the whole world together and keeps chases and fights in balance. Walk 4.1 tiles/s, run 5.3 (UO's on-foot run
+   is about 5 tiles/s). It was 1.5 before v0.80 (walk 6.15). shared/movement.js keeps the same number for the server (a test checks). */
+SF.MOVE_SCALE = 1.0;
+SF.WALK = 4.1; SF.SPRINT = 5.3; SF.SPRINT_DRAIN = 5; SF.STAM_REGEN = 5; SF.STAM_REGEN_COMBAT = 3; SF.STAM_DELAY = 0.75;   // sprint drain per second: 7 before v0.80 (owner: a bit lower stamina use)
 
 /* ---------------- skills: the 49 classic skills of UO The Second Age (docs/skills/T2A_SKILL_PARITY_v1.md) ----------------
    One authoritative registry. Each row: id, display name, classic skill-window group, active (has a use button), target mode,
@@ -6410,7 +6415,7 @@ function mynocTow(e, front) {
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
    AO tiles east of the origin. Coordinates in this file are local (x − AO) unless a name says global.
-   Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE ≈ 6.15 tiles/s at full stick). Since v0.23 the
+   Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE: 6.15 tiles/s at full stick when it was drawn, 4.1 since v0.80). Since v0.23 the
    wilderness between the towns is stretched ×1.35 (annStretch): forge → first ore face ≈ 19 s (unchanged, inside Mynoc),
    Mynoc → Vespar by cart road ≈ 104 s, Skara landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
    Moonglen harbor → college ≈ 24 s (unchanged) — measured in tests/anniabreen-smoke. */
@@ -10306,10 +10311,11 @@ let R = Math.random; const rnd = (a, b) => a + Math.floor(R() * (b - a + 1)), pi
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f1 = v => (v / 10).toFixed(1);
-let MOVE_SCALE = 1.5; /* presentation tuning: spec speeds are m/s; this maps them onto the island's tile scale. Player and creatures scale together. */
+let MOVE_SCALE = SF.MOVE_SCALE; /* the one world speed constant (src/rules.js): spec speeds are m/s; this maps them onto the tile scale. Player, townsfolk and creatures scale together. */
 let GT = 0, P = null, AIM = null, TRACKS = null, NID = 1;
 const ents = [], FX = [], EFX = [], LOG = [], SKLOG = [];
 const JOY = { on: false, x0: 0, y0: 0, x: 0, y: 0, sprint: false };
+const RMB = { on: false, x: 0, y: 0 }, RMB_DEAD = 14;   /* right mouse button held over the world (desktop): walk toward the cursor, CSS px; no movement within RMB_DEAD of your feet */
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const sv = k => SF.SK.value(P, k);            // displayed skill (real + a small stat lift): what every check uses
 const svReal = k => SF.SK.base(P, k);        // real skill: prerequisites, trainers, the 700 cap
@@ -10535,6 +10541,9 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
+  else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.80): hold the right button and walk toward the cursor; hold Shift to run */
+    const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
+    if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
   return { vx, vy, want, sprint: JOY.sprint && want > 0 && !P.ghost };
 }
@@ -12685,12 +12694,32 @@ function drawBestiaryCorpse(g, e, x, y) {
 /* draws one actor and records its real height above the feet for its overhead name (e._nh, back-buffer px; rises fast, settles slowly) */
 function drawEnt(e) {
   if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller (not part of the puller's name height)
-  NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; }
+  const c0 = ctx; NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; ctx = c0; }
   e._npF = NPM.frame; if (NPM.minY === Infinity) return;
   const h = cl(SY(e.x, e.y) - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
+/* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.80); a target you only selected
+   keeps the ground ring. The sprite is drawn into a scratch canvas with the back buffer's own transform, its silhouette is laid
+   down in red one back-buffer pixel out in all eight directions, then the sprite goes on top. Overhead-name heights are still measured (offset back). */
+const OUTL = { c: null, g: null, s: null, sg: null, ox: 0, oy: 0, W: 384, H: 384, col: '#ff2a1a', k: [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] };
+function attackOutlined(e) { return !!P && P.armed && P.sel === e && e !== P && !P.ghost && !e.gone; }
+function olBegin(g0, x, y) {
+  const O = OUTL; if (!O.c) { O.c = document.createElement('canvas'); O.c.width = O.W; O.c.height = O.H; O.g = O.c.getContext('2d'); O.s = document.createElement('canvas'); O.s.width = O.W; O.s.height = O.H; O.sg = O.s.getContext('2d');
+    O.g.drawImage = function () { if (NPM.on) npTrack(this, arguments); return npDraw.apply(this, arguments); }; }   // name heights keep tracking inside the scratch canvas
+  const m = g0.getTransform(), fx = m.a * x + m.c * y + m.e, fy = m.b * x + m.d * y + m.f; O.ox = Math.round(fx - O.W / 2); O.oy = Math.round(fy - O.H * .83);
+  const g = O.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, O.W, O.H);
+  g.setTransform(m.a, m.b, m.c, m.d, m.e - O.ox, m.f - O.oy); g.globalAlpha = g0.globalAlpha; g.imageSmoothingEnabled = false; O.my = NPM.minY; NPM.minY = Infinity; return g;
+}
+function olEnd(g0) {
+  const O = OUTL, s = O.sg; O.g.setTransform(1, 0, 0, 1, 0, 0);
+  s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'source-over'; s.clearRect(0, 0, O.W, O.H); s.drawImage(O.c, 0, 0); s.globalCompositeOperation = 'source-in'; s.fillStyle = O.col; s.fillRect(0, 0, O.W, O.H); s.globalCompositeOperation = 'source-over';
+  g0.save(); g0.setTransform(1, 0, 0, 1, 0, 0); g0.globalAlpha = 1; g0.imageSmoothingEnabled = false;
+  for (const [dx, dy] of OUTL.k) npDraw.call(g0, O.s, O.ox + dx, O.oy + dy);
+  npDraw.call(g0, O.c, O.ox, O.oy); g0.restore();
+  NPM.minY = Math.min(O.my, NPM.minY === Infinity ? Infinity : NPM.minY + O.oy);
+}
 function drawEnt0(e) {
-  const x = SX(e.x, e.y), y = SY(e.x, e.y), g = ctx; g.save();
+  const x = SX(e.x, e.y), y = SY(e.x, e.y); let g = ctx; g.save(); const g0 = g;
   if (e.hidden && e === P) g.globalAlpha = .45;
   const big = (e.kind === 'mon' || e.kind === 'pet') && e.type ? MON[e.type].size : 1;
   g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(x + 1, y, 13 * big, 6 * big, 0, 0, 7); g.fill();
@@ -12700,6 +12729,7 @@ function drawEnt0(e) {
   if (e.ward > 0) { g.strokeStyle = 'rgba(255,220,120,.8)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y - 20 * big, 22 * big, 30 * big, 0, 0, 7); g.stroke(); }
   if (e.kind === 'pet') { g.strokeStyle = '#5aa8ff'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 14 * big, 7 * big, 0, 0, 7); g.stroke(); }
   if (P.sel === e && !P.ghost) { g.strokeStyle = relColor(e); g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, 20 * big, 10 * big, 0, 0, 7); g.stroke(); }
+  const ol = attackOutlined(e) && ctx === lbx; if (ol) { g = ctx = olBegin(g0, x, y); }   // the attacked target: sprite into the scratch canvas (ctx too: some renderers draw on ctx)
   if (e.kind === 'player' && drawForm(g, e, x, y)) { }
   else if (drawPaintedActor(g, e, x, y)) { }                                         // Painted Human Candidates v0.1, developer flag only (src/painted-render.js)
   else if (drawGearActor(g, e, x, y)) { }                                            // layered equipment renderer (src/gear-render.js), when on
@@ -12717,7 +12747,8 @@ function drawEnt0(e) {
   else if (e.kind === 'mon' || (e.kind === 'pet' && e.type)) { const s = beastSprite(e); g.imageSmoothingEnabled = false; g.drawImage(s, Math.round(x - s.ox), Math.round(y - s.oy)); if (e.rooted > GT) { g.fillStyle = 'rgba(120,90,50,.6)'; g.fillRect(x - 12, y - 4, 24, 4); } }
   else if (e.summon) drawSummon(g, e, x, y);
   else if (e.kind === 'pet') { g.globalAlpha = .85; g.fillStyle = '#7ab060'; g.beginPath(); g.ellipse(x, y - 14, 8, 12, 0, 0, 7); g.fill(); g.fillStyle = '#c8e890'; g.fillRect(x - 4, y - 20, 2, 2); g.fillRect(x + 2, y - 20, 2, 2); g.strokeStyle = '#5a8a40'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y - 24); g.lineTo(x - 10, y - 36); g.moveTo(x + 5, y - 24); g.lineTo(x + 9, y - 38); g.stroke(); }
-  g.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
+  if (ol) { ctx = lbx; olEnd(g0); }
+  g0.restore(); if (e.towing && typeof mynocTow === 'function') mynocTow(e, true);   // a towed cart in front of its puller (src/mynoc.js)
 }
 function drawCorpse(e) {
   if (e.gear && drawGearCorpse(e)) return;                                           // the owner's last appearance (src/gear-render.js)
@@ -12907,7 +12938,7 @@ function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG
 
 /* ---------- panels ---------- */
 let PANEL = null, PTAB = null, ASSIGN = null;
-function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; for (const key in KEYS) KEYS[key] = 0; }
+function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
 function closePanel() { PANEL = null; const el = $('#panel'); el.hidden = true; el._h = ''; if (P) P.lootOpen = null; }
@@ -13063,7 +13094,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
@@ -13613,6 +13644,7 @@ function tapWorld(sx, sy) {
 }
 let PT = null;
 cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button === 2) { e.preventDefault(); if (!P || CHAT.open) return; RMB.on = true; RMB.x = e.clientX; RMB.y = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch (_) { } return; }   // right button: UO mouse walking, never a tap
   if (!P || PT) return; const leftZone = SETTINGS.mirror ? e.clientX > VW * .55 : e.clientX < VW * .45;
   PT = { id: e.pointerId, x: e.clientX, y: e.clientY, joy: leftZone, moved: false }; if (leftZone) { JOY.x0 = e.clientX; JOY.y0 = e.clientY; JOY.x = e.clientX; JOY.y = e.clientY; }
   try { cv.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault();
@@ -13620,6 +13652,10 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => { if (!PT || e.pointerId !== PT.id) return; if (PT.joy) { JOY.x = e.clientX; JOY.y = e.clientY; if (!PT.moved && Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > 10) { PT.moved = true; JOY.on = true; } } else if (AIM) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const pend = e => { if (!PT || e.pointerId !== PT.id) return; if (!PT.moved) tapWorld(PT.x, PT.y); PT = null; JOY.on = false; JOY.sprint = false; refreshHud(); };
 cv.addEventListener('pointerup', pend); cv.addEventListener('pointercancel', () => { PT = null; JOY.on = false; });
+/* the right button walks for as long as it is held, wherever the pointer goes; any release (or losing the window) stops; the browser menu never opens over the world */
+addEventListener('pointermove', e => { if (!RMB.on || e.pointerType !== 'mouse') return; RMB.x = e.clientX; RMB.y = e.clientY; if (!(e.buttons & 2)) RMB.on = false; }, true);
+addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && (e.button === 2 || !(e.buttons & 2))) RMB.on = false; }, true);
+addEventListener('blur', () => { RMB.on = false; }); cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('mousemove', e => { if (AIM && !PT) { const w = screenToWorld(e.clientX, e.clientY); AIM.pt = { x: w.x, y: w.y }; } });
 const KM = { ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd', ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r' };
 /* ---------- overhead chat (v0.59): Enter (or the Say button on phones) opens a one-line input; Enter says it, Escape cancels ---------- */
@@ -15865,7 +15901,7 @@ window.__GM = { state: GM, check: gmCheckPassword, open: gmOpen, close: gmClose,
   'use strict';
   const M = {};
   M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
-  M.MOVE_SCALE = 1.5;         // src/game.js MOVE_SCALE: rules speeds (m/s) onto the tile scale
+  M.MOVE_SCALE = 1.0;         // = SF.MOVE_SCALE (src/rules.js), the one world speed constant: rules speeds (m/s) onto the tile scale (1.5 before v0.80)
   M.SHALLOWS = 9;             // T.SH
   M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
   const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);

@@ -12,7 +12,7 @@
   'use strict';
   const M = {};
   M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
-  M.MOVE_SCALE = 1.5;         // src/game.js MOVE_SCALE: rules speeds (m/s) onto the tile scale
+  M.MOVE_SCALE = 1.0;         // = SF.MOVE_SCALE (src/rules.js), the one world speed constant: rules speeds (m/s) onto the tile scale (1.5 before v0.80)
   M.SHALLOWS = 9;             // T.SH
   M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
   const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);

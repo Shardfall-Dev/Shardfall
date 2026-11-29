@@ -31,7 +31,7 @@ Every 50 ms step (the game's fixed step, and the server tick):
   - Each character consumes queued intents against an **input credit**. The credit refills by one per tick and is capped at 3,
     so a short network stall can catch up but nobody moves faster than real time.
   - Each intent is applied with the same `shared/movement.js` on the same collision: walk 4.1 m/s and sprint 5.3 m/s
-    (× MOVE_SCALE 1.5), 60 % below a quarter push, armour speed and encumbrance from the shared rules, shallows at 80 %.
+    (× MOVE_SCALE, `SF.MOVE_SCALE` in `src/rules.js`: 1.0 since v0.80, 1.5 before), 60 % below a quarter push, armour speed and encumbrance from the shared rules, shallows at 80 %.
     The character slides along walls, sprinting costs stamina, and facing has the game's hysteresis.
   - A queue holds at most 10 intents; older and repeated sequence numbers are ignored.
   - A client cannot send a position, a speed, a stamina value or a teleport: those messages do not exist (`teleport` and
