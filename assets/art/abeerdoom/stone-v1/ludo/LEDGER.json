@@ -1,0 +1,30 @@
+{
+ "note": "Ludo.ai jobs for Abeerdoom stone v1 (calibration set). Owner standing approval 2026-11-29: up to 20 credits. Textures are createTile square (0.5 credit per result). Downloaded the same day; Ludo URLs expire after 7 days.",
+ "balance_before": 445.01,
+ "jobs": [
+  {
+   "id": "66697a9c-d32b-4db1-9d44-2698490d175d",
+   "tool": "createTile",
+   "request_id": "abeerdoom-stone-v1-ashlar",
+   "credits": 1,
+   "n": 2,
+   "prompt": "weathered pale grey limestone castle wall, coursed ashlar blocks with dark mortar joints, subtle moss stains and chips, flat even lighting, muted medieval fantasy, seamless (grid square, texture, Hand-Painted)",
+   "result": "variant 1 -> tex_ashlar_a.webp (used); variant 2 -> tex_ashlar_b.webp (smaller blocks, unused, kept for a later pass)"
+  },
+  {
+   "id": "55020fe3-b8e1-48b8-93b9-24a026cb60a9",
+   "tool": "createTile",
+   "request_id": "abeerdoom-stone-v1-flag",
+   "credits": 0.5,
+   "n": 1,
+   "prompt": "worn grey flagstone paving slabs for a stone bridge deck, tight irregular joints, flat even lighting, muted medieval fantasy, seamless (grid square, texture, Hand-Painted)",
+   "result": "tex_flagstone.webp (bridge deck)"
+  }
+ ],
+ "total_credits": 1.5,
+ "checksums_sha256": {
+  "tex_ashlar_a.webp": "fec080fdac48f4f8aa1f1b8dac9a5a3dba51bb16a9c8896607e08e214a45e3a0",
+  "tex_ashlar_b.webp": "3d3e383f5f84dc5ee630f3bc4a78d75d2108eec37ce68990427cc34540f9996a",
+  "tex_flagstone.webp": "52b631f4e6099c9ba9b63461d11ad6260ad29060ade978b0396c3e7bc72367ca"
+ }
+}
