@@ -80,7 +80,8 @@ with sync_playwright() as pw:
     tp(page, door['x'] + .5, door['y'] + 1.1); page.wait_for_timeout(100); clear(page)
     page.keyboard.press('e'); page.keyboard.press('e'); page.wait_for_timeout(150)
     s1 = J(page, f"[{D}.open, {D}.leaf.id]")
-    check('keyboard E closes once; the immediate repeat is debounced', s1 == [False, 'door_closed_x'] and played(page) == ['door.wood.close'], [s1, played(page)])
+    cues = [c for c in played(page) if not c.startswith('world.')]   # random ambience (hearth at the smithy forge) may land in this window
+    check('keyboard E closes once; the immediate repeat is debounced', s1 == [False, 'door_closed_x'] and cues == ['door.wood.close'], [s1, played(page)])
     page.wait_for_timeout(500); clear(page); page.click('#b-int'); page.wait_for_timeout(150)
     check('HUD Interact reopens with door.wood.open and the original open sprite', J(page, f"[{D}.open, {D}.leaf.id]") == [True, 'door_open_left_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.open'], played(page))
     page.wait_for_timeout(500); clear(page)
