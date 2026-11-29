@@ -78,6 +78,8 @@ jobs:
           run skills      python3 tests/skills-smoke/run.py "$G"
           run gear        python3 tests/gear-smoke/run.py "$G"
           run painted     python3 tests/painted-smoke/run.py "$G"
+          run ui-shell    python3 tests/ui-shell-smoke/run.py "$G"
+          run keys        python3 tests/keys-smoke/run.py "$G"
           exit $fail
 
   soak:

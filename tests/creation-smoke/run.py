@@ -106,11 +106,12 @@ with sync_playwright() as p:
     check(bool(st['id']), 'a stable character id')
     pg.screenshot(path=f'{shots}/d5-world.png')
     # character page: natural stats, locks, no stat purchase
-    J(pg, "__SF.openPanel('gear')"); pg.wait_for_timeout(100)
-    check('Intelligence' in pg.inner_text('#panel') and '/ 225' in pg.inner_text('#panel') and 'Intellect' not in pg.inner_text('#panel'), 'Character page: Intelligence, total / 225')
-    pg.click('#panel [data-a=statlock][data-k=str]'); check(P(pg, "P.statLocks.str") == 'hold' and P(pg, "P.base.str") == 45, 'tapping a lock cycles it and never changes the value')
-    pg.click('#panel [data-a=statlock][data-k=str]'); pg.click('#panel [data-a=statlock][data-k=str]'); check(P(pg, "P.statLocks.str") == 'raise', 'lock cycles raise → hold → lower → raise')
-    J(pg, "__SF.closePanel()")
+    J(pg, "__SF.openPanel('gear')"); pg.wait_for_timeout(100)   # v0.62: the Character window; the attributes are under Details
+    if not J(pg, "!!document.querySelector('#eqwin .eqdet')"): pg.click('#eqwin [data-a=chardetails]'); pg.wait_for_timeout(100)
+    check('Intelligence' in pg.inner_text('#eqwin') and '/ 225' in pg.inner_text('#eqwin') and 'Intellect' not in pg.inner_text('#eqwin'), 'Character page: Intelligence, total / 225')
+    pg.click('#eqwin [data-a=statlock][data-k=str]'); check(P(pg, "P.statLocks.str") == 'hold' and P(pg, "P.base.str") == 45, 'tapping a lock cycles it and never changes the value')
+    pg.click('#eqwin [data-a=statlock][data-k=str]'); pg.click('#eqwin [data-a=statlock][data-k=str]'); check(P(pg, "P.statLocks.str") == 'raise', 'lock cycles raise → hold → lower → raise')
+    J(pg, "__SF.toggleEqWin(false)")
     check(P(pg, "typeof S.ACT.stat") == 'undefined' and P(pg, "typeof SF.statTrainCost") == 'undefined', 'no attribute purchase command or price exists')
     J(pg, "(() => { __SF.P.talkTo = null; })()")
     # reload → Continue; nothing regranted, nothing reset
