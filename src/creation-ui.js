@@ -206,7 +206,7 @@ function ccExport() {
 /* commit: the one path from the creator into the game (also __CC.quick for tests). Validates, keeps a copy of a replaced save,
    then boots; boot validates again. A second press while it runs does nothing. */
 function ccCommit() {
-  if (CCD.creating || P) return false; if (CC.dirty) { location.reload(); return false; }   /* v0.47.2: never build on a page a failed load left half set up */ CCD.tried = true; const v = ccValidate();
+  if (CCD.creating || P) return false; if (CC.dirty) { location.reload(); return false; }   /* v0.52.2: never build on a page a failed load left half set up */ CCD.tried = true; const v = ccValidate();
   if (!v.ok) { CCD.err = ''; if (CCD.step !== 3) ccGoStep(3); else ccRenderStep(); const e = $('#ccerrs'); if (e) e.focus(); return false; }
   if (CCD.online) { ONLINE.create(ccPayload()); return true; }
   let old = null; try { old = localStorage.getItem(SAVEKEY); } catch (e) { } if (old && ccSaved() && !CCD.replace) { CCD.err = 'Tick “Replace” to start a new character.'; ccRenderStep(); return false; }

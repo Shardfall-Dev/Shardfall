@@ -1,4 +1,4 @@
-# v0.47.2 regression checks in the built game (Playwright + Chrome) for the eight bugs of the v0.46 audit (main f327470):
+# v0.52.2 regression checks in the built game (Playwright + Chrome) for the eight bugs of the v0.46 audit (main f327470):
 #  1 an old tab cannot delete the character another tab created (with and without the storage event)
 #  2 a load that fails inside boot keeps the last good backup, shows the recovery screen, and Restore and Export work
 #  3 dug treasure chests come back on reload: a partly looted one with its items and relock time, unopened ones with their traps
@@ -7,7 +7,7 @@
 #  6 an adventurer's two bodies both come back with their items and decay times; a save with one body still loads
 #  7 Eat in the item popup and the context menu eats the stack that was chosen, the hotbar still eats clean food first
 #  8 the Sell tab shows exactly the gold the sale pays, for a fresh and a worn pickaxe
-# usage: python3 tests/stability-smoke/fixes.py Shardfall_v0.47.2.html [chrome]
+# usage: python3 tests/stability-smoke/fixes.py Shardfall_v0.52.2.html [chrome]
 import json, os, sys
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1]); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
@@ -138,7 +138,7 @@ with sync_playwright() as p:
   r2 = J(pg, """(id) => { const S = __SF; return S.ents.filter(c => c.advBody === id && !c.gone).map(c => ({ uids: c.cont.items.map(i => i.uid).sort((a, b) => a - b).join(','), left: Math.round(c.expires - S.GT) })).sort((a, b) => a.uids < b.uids ? -1 : 1); }""", r['id'])
   check(len(r['bodies']) == 2 and [x['uids'] for x in r2] == [x['uids'] for x in r['bodies']] and any(str(r['item']) in x['uids'].split(',') for x in r2) and all(abs(a['left'] - b['left']) <= 2 for a, b in zip(r['bodies'], r2)),
         'both of an adventurer\'s bodies come back with their items (the second body\'s new item too) and decay times', [r, r2])
-  # a save written before v0.47.2 holds one body per adventurer
+  # a save written before v0.52.2 holds one body per adventurer
   raw = J(pg, f"() => {{ __SF.save(); return localStorage.getItem('{KEY}'); }}"); o = json.loads(raw)
   for a in o['adv']['list']:
     a.pop('bodies', None)
