@@ -17,7 +17,7 @@
    "role": "armourer",
    "kind": "shop",
    "name": "Ansel, armourer",
-   "x": 1407.34,
+   "x": 1404.34,
    "y": 398.63,
    "town": "mynoc"
   },
@@ -71,8 +71,8 @@
    "role": "butcher",
    "kind": "shop",
    "name": "Hesk, butcher",
-   "x": 1371.71,
-   "y": 372.72,
+   "x": 1370.71,
+   "y": 371.72,
    "town": "mynoc"
   },
   {
@@ -161,7 +161,7 @@
    "role": "innkeeper",
    "kind": "shop",
    "name": "Bess Kettleby, publican",
-   "x": 1385.66,
+   "x": 1389.66,
    "y": 369.5,
    "town": "mynoc"
   },
@@ -206,7 +206,7 @@
    "role": "musician",
    "kind": "shop",
    "name": "Lark, fiddler",
-   "x": 1359.79,
+   "x": 1363.79,
    "y": 393.5,
    "town": "mynoc"
   },
@@ -216,7 +216,7 @@
    "kind": "shop",
    "name": "Dalla, outfitter",
    "x": 1392.48,
-   "y": 413.83,
+   "y": 414.83,
    "town": "mynoc"
   },
   {
@@ -332,8 +332,8 @@
    "role": "tanner",
    "kind": "shop",
    "name": "Rurik, tanner",
-   "x": 1456.53,
-   "y": 414.36,
+   "x": 1458.53,
+   "y": 413.36,
    "town": "mynoc"
   },
   {
@@ -351,7 +351,7 @@
    "kind": "shop",
    "name": "Tess Copperpot, tinker",
    "x": 1414.28,
-   "y": 397.68,
+   "y": 398.68,
    "town": "mynoc"
   },
   {
