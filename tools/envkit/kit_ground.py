@@ -75,12 +75,49 @@ def tex_scree(v):
         base[max(0, y - s):y + s, max(0, x - s):x + s] = c
     return base
 
-TARGET = {'hill': (68, 82, 50), 'packed': (94, 80, 62), 'setts': (86, 85, 78), 'scree': (82, 80, 74)}   # mean colour, matched to the Saltmarsh ground values
+# ---------------- Hollowdeep (hollowdeep-v1): wet dark cave stone, and shallow water standing over it
+def pvoronoi(seed, k, n=N):
+    """periodic Voronoi: distance to the nearest and second-nearest of k random points, wrapping at the tile edge"""
+    r = np.random.default_rng(seed); P = r.random((k, 2)) * n; y, x = np.mgrid[0:n, 0:n] + 0.5
+    dx = np.abs(x[..., None] - P[:, 0]); dy = np.abs(y[..., None] - P[:, 1]); dx = np.minimum(dx, n - dx); dy = np.minimum(dy, n - dy)
+    d = np.sort(np.sqrt(dx * dx + dy * dy), axis=-1); return d[..., 0], d[..., 1]
+
+def soften(t):
+    """periodic 3x3 tent blur: a 128 px texture is shown on a 64 px diamond, so 1 px lines would alias into stair streaks"""
+    a = (t * 2 + np.roll(t, 1, 0) + np.roll(t, -1, 0)) / 4; return (a * 2 + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 4
+
+def tex_hd_floor(v):
+    """natural rock floor broken into slabs by dark cracks, damp patches, grit and a few wet glints"""
+    low = pnoise(131, 3.0); mid = pnoise(132, 11.0); hi = pnoise(240 + v, 45.0)
+    base = lerp(rgb('#3a3835'), rgb('#4b4843'), mid); base = lerp(base, rgb('#2e2d2c'), np.clip((low - 0.55) * 3, 0, 1) * 0.9)   # damp patches
+    d1, d2 = pvoronoi(140, 6); slab = pnoise(141, 4.0)
+    base *= (0.9 + slab * 0.2)[..., None]; base *= (0.86 + hi * 0.26)[..., None]
+    crack = np.clip(1 - (d2 - d1) / 4.5, 0, 1) ** 1.5; base *= (1 - crack * 0.55)[..., None]
+    lip = np.clip(1 - np.abs((d2 - d1) - 6.0) / 2.0, 0, 1) * 0.1; base *= (1 + lip)[..., None]                                  # lit slab edges
+    r = np.random.default_rng(640 + v)
+    for _ in range(18):                                                         # loose grit
+        x, y = r.integers(0, N, 2); s = r.integers(1, 3); base[max(0, y - s):y + s, max(0, x - s):x + s] = rgb(['#59554e', '#2a2826', '#4f4b45'][r.integers(0, 3)])
+    m = speck(650 + v, 0.003); base[m] = rgb('#8e9aa0')                         # wet glints
+    return soften(base)
+
+def tex_hd_floor_wet(v):
+    """the same stone seen through a few centimetres of still, dark water: cooler, darker, softer, with ripple highlights"""
+    stone = tex_hd_floor(v); blur = (stone + np.roll(stone, 1, 0) + np.roll(stone, -1, 0) + np.roll(stone, 1, 1) + np.roll(stone, -1, 1)) / 5
+    base = lerp(blur, rgb('#1f3a44'), np.full((N, N), 0.55))
+    rip = pnoise(150 + v, 6.0); band = np.abs(((rip * 5.0) % 1.0) - 0.5) < 0.07            # contour lines of a smooth field: soft ripples
+    base[band] = base[band] * 1.25 + rgb('#1a2a30') * 0.4
+    sheen = pnoise(160, 2.5); base *= (0.92 + sheen * 0.18)[..., None]
+    m = speck(670 + v, 0.002); base[m] = rgb('#9fb6bd')
+    return soften(base)
+
+TARGET = {'hill': (68, 82, 50), 'packed': (94, 80, 62), 'setts': (86, 85, 78), 'scree': (82, 80, 74),   # mean colour, matched to the Saltmarsh ground values
+          'hd_floor': (54, 52, 49), 'hd_floor_wet': (40, 54, 60)}                                     # Hollowdeep: darker, it is underground
 def _norm(name, fn):
     def f(v):
         t = fn(v); m = t.reshape(-1, 3).mean(0); return t * (np.array(TARGET[name]) / m)
     return f
-MATERIALS = {k: _norm(k, f) for k, f in {'hill': tex_hill, 'packed': tex_packed, 'setts': tex_setts, 'scree': tex_scree}.items()}
+MATERIALS = {k: _norm(k, f) for k, f in {'hill': tex_hill, 'packed': tex_packed, 'setts': tex_setts, 'scree': tex_scree,
+                                         'hd_floor': tex_hd_floor, 'hd_floor_wet': tex_hd_floor_wet}.items()}
 
 # ---------------------------------------------------------------- projection to the 64x33 diamond
 def diamond_uv(W=64, H=33):
@@ -168,14 +205,15 @@ def save(img, pid, out, meta):
 
 KITS = {'mining-v1': {'ground': ['hill', 'packed', 'setts', 'scree'], 'verges': [('packed', 'hill'), ('setts', 'hill'), ('scree', 'hill')],
                       'ludo': {m: f'mining-v1/ludo/tile_{m}.webp' for m in ('hill', 'packed', 'setts', 'scree')},
-                      'floors': {'floor_earth': 'ground_packed_q11'}}}   # building floors (B.floor) cut from a ground tile
+                      'floors': {'floor_earth': 'ground_packed_q11'}},   # building floors (B.floor) cut from a ground tile
+        'hollowdeep-v1': {'ground': ['hd_floor', 'hd_floor_wet'], 'verges': [], 'variants': 4}}   # ground_hd_floor_1..4, ground_hd_floor_wet_1..4
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--out', required=True); a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True); mp = os.path.join(a.out, 'raw.json'); meta = json.load(open(mp)) if os.path.exists(mp) else {}
     K = KITS[a.kit]
     for m in K['ground']:
-        for v in (1, 2, 3): save(to_tile(MATERIALS[m](v)), f'ground_{m}_{v}', a.out, meta)
+        for v in range(1, K.get('variants', 3) + 1): save(to_tile(MATERIALS[m](v)), f'ground_{m}_{v}', a.out, meta)
         lp = os.path.join(LUDO_DIR, K.get('ludo', {}).get(m, '-'))
         if os.path.exists(lp): LUDO_TEX[m] = ludo_tiles(m, lp, a.out, meta)
     for road_m, grass_m in K['verges']: verges(road_m, grass_m, a.out, meta)

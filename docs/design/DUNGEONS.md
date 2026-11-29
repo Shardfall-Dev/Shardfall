@@ -1,0 +1,155 @@
+# Shardfall dungeons
+
+Owner decisions (Asmax, 2026-11-29): every dungeon has its own theme and difficulty tier; inside a dungeon the upper levels are easier and each level down is harder, with the boss at the bottom. Every dungeon has real mining veins, and the deeper the level, the better the ore. Only existing creatures: bosses are existing creatures scaled up, tinted and given the boss flag; the Crimson Tithe cult (Wyrmhold, the one brutal dungeon) is ordinary human NPCs. Art is Blender on the owner's PC; 0 Ludo credits. A "Reduced gore" option (heads become effigies, blood becomes dark water) lands together with Wyrmhold's gore. Build order starts with Hollowdeep; one dungeon per PR and version.
+
+## How a dungeon works in the game
+
+- **Same map, no loading screen.** Each level is a sealed 90×90 pocket of the one world map (`LEVELS` in `src/game.js`: `dg` dungeon, `zone`, `name`, mining `grade`). Stairs move you there at once (`STAIRS`, `worldTick`), with a half-second fade from black. A save is still a spot on the map, so no save format change is needed for a new dungeon.
+- Pockets sit in empty sea, away from all land (Sunken Bell: the Saltmarsh corners; Hollowdeep: x 10–300, y 1420–1510). Underground, the renderer draws only the level you are on and only that level's own props (`p.dun`).
+- A new dungeon generates from its own seeded stream after the rest of the world, so nothing outside its pockets moves (the Hollowdeep smoke test and `tools/export-world.py --check` both see this).
+- Rock faces in a level roll their ore from that level's table (`SF.DUNGEON_ORE[zone]` in `src/rules.js`); mining gates (`SF.METAL[m].mine`) still apply. Levels without a table use their grade's region table (`SF.REGIONS`).
+- Creatures: spawners in rooms, one ecosystem region per level (`dungeon:<zone>`). Bosses use the Bellkeeper's rules (`boss`, `delay`, `aoe`, `ranged2`, `ward`).
+- Online: dungeon levels are offline-only for now, like the Sunken Bell (online spawns skip levels).
+
+## Hollowdeep (tier 3, v0.91) — built
+
+The abandoned mine under the Northern Ridge (Despise in spirit). `src/hollowdeep.js`, test `tests/hollowdeep-smoke/run.py`.
+
+| Level | Zone | Mining grade | Creatures | Rock faces | Ore table (specialty roll per face) |
+|---|---|---|---|---|---|
+| 1 · upper galleries | `hd1` | G2 (needs 55) | ratmen, lizardmen, one earth elemental | 8 | iron 14, dull copper 10, shadow iron 12, copper 18, bronze 18, golden 14, agapite 10, verite 4 |
+| 2 · drowned shafts | `hd2` | G3 (needs 80) | ogres, trolls, earth elementals, lizardmen | 10 | iron 8, copper 8, bronze 14, golden 18, agapite 22, verite 20, valorite 8, mithril 2 |
+| 3 · the hollow heart | `hd3` | G3 | earth elemental packs, trolls, ogres; the Hollow Mother | 12 + up to 5 in the boss cavern | iron 4, bronze 8, golden 14, agapite 22, verite 28, valorite 18, mithril 6 |
+
+Faces hold 18 / 20 / 24 strokes (a surface G3 seam holds 16). Level 1 is richer than the G2 frontier, level 2 matches the G3 Bell seams, level 3 is the best ore in Anniabreen; valorite is never on level 1 and stays under a quarter of the faces even at the bottom (and a stroke yields it half the time, at Mining 99).
+
+- **Entrance:** the cave mouth at the Hollowdeep site (an earth elemental still guards it outside). The miners' old camp by the stairs on level 1 has a working forge and anvil, timber, crates and a pick rack; nothing spawns there.
+- **The Hollow Mother:** the earth elemental at 2.6× size (art scale 1.75), moss-tinted from the earth elemental's own sheet, 700 hp, 40–56 melee, a 2.8 m stomp, a thrown stone (26–36, range 8) and a ward. Loot: 350–600 gold, iron bars, verite and valorite ore; plate chest and leggings, great helm, war hammer and a pickaxe as rare drops; two tier-3 chests in her cavern.
+- **Chests:** level 1 tier 1–2, level 2 tier 2, level 3 tier 3 (trapped half the time from tier 2, as in the Bell).
+- **Art:** the Blender kit `hollowdeep-v1` (`docs/art/ENVKIT_HOLLOWDEEP_V1.md`): kit floors (`dunGroundId`), rock faces, smelter and lanterns drawn in place of their tiles (`dunTall`), props through `hdProp` (kit piece where it exists, procedural fallback). A surveyed, identified face is tinted to its metal from the R mask (`hdTinted`).
+
+## The full plan (draft 2, 2026-11-29)
+
+
+**Revision 2:** built only from creatures we already have. No new Ludo creatures. Bosses are existing creatures made bigger, tinted or given the boss flag (colour variants, as the creature art rule allows). The Crimson Tithe cult is human NPCs only, dressed with the layered-armour system. Ludo spend drops to about 0 to 10 credits.
+
+Design only, no code. Realm: Anniabreen. Original names only; UO in spirit.
+Sources read: `src/frontier.js` (five sealed mouths), `src/game.js` (Sunken Bell, 3 levels, Bellkeeper), `docs/WORLD_SIMULATION_PROGRESS.md` (section 17), `docs/bestiary/ART_MANIFEST.md`, Ludo ledger. Creature ids marked **(verify)** should be checked against `MON` before build; **NEW** now only means a new data entry (a retint or boss variant of an existing sheet), never new art.
+
+### 1. Difficulty ladder (across all six)
+
+Rule inside every dungeon: **level 1 is easy, each level down is harder.** Boss on the deepest level. Mobs scale about +35% HP and +25% damage per level; loot tier rises with depth.
+
+| Tier | Dungeon | Where | Levels | Intended for | Boss |
+|---|---|---|---|---|---|
+| 1 | Sunken Bell | Ashfen (playable) | 3 | fresh characters | Bellkeeper (450 hp, exists) |
+| 2 | Liar's Keep | Moonglen north tip | 3 | early adventurers | the False King (boss mummy) |
+| 3 | Hollowdeep | north ridge | 3 | mid, melee/tank | the Hollow Mother |
+| 4 | Gilt Maw | NE cliffs by Vespar | 3 | mid-high, poison/ranged | the Gilded Wyrm |
+| 5 | Sorrowstone | SW crypt, Mirefen | 4 | high, needs magic cover | the Lich of Sorrowstone |
+| 6 | Wyrmhold | far east, Greyspine | 4 | endgame, groups | the Archdaemon (boss daemon) |
+
+Rough boss HP: 450 / 700 / 1000 / 1400 / 1900 / 2800. Numbers are placeholders to be tuned with the sim tools.
+
+### 2. The one very brutal dungeon: Wyrmhold (tier 6)
+
+Recommendation: the brutal one is **Wyrmhold**. It already sits in the far east with gargoyles and fits a demon cult. If you prefer another dungeon, the cult kit below moves unchanged.
+
+**The Crimson Tithe**, a new cult that bargains with demons. It is just NPCs: ordinary humans, no special creature art.
+- Look: butcher's aprons, blood-stained red robes, hooded priests, iron masks. Cultists use the existing layered gear system and `docs/art/NPC_COSTUME_MATRIX.md` (new cult robes, aprons and masks from Blender recolour masks, no Ludo).
+- Ranks: Acolyte (melee, cleaver), Flayer (fast, bleed), Tithe-Priest (casts, summons imp), High Priest.
+- Allies: daemon (exists), gargoyles (exist, the old Wyrmhold guards), cyclops and ogres (exist) as chained "butchers", dread spiders and giant serpents as pit beasts. No imp: Tithe-Priests summon a daemon instead.
+- Boss: the Archdaemon, the existing daemon scaled up with a dark-red tint and the boss flag, plus a blood-pool phase. Deepest level.
+- Levels: 1 **The Tithe Gate** (cultists on watch, gargoyles, easy), 2 **The Trophy Halls** (rows of hanging heads, flayers, priests), 3 **The Slaughter Pits** (cyclops, blood channels, dread spiders), 4 **The Red Altar** (daemons, High Priest, Archdaemon).
+- Set dressing: decapitated human heads on chains and hooks (sprite kit, varied, some with hair/helmets), skull pyramids, blood channels and pools (decals, animated drip), gibbets, butcher tables, cages, bone chandeliers, red candle altars, inverted bells (nod to Ashfen).
+- Loot: Tithe cleaver and flaying knife, blood-red robe set (recolour masks), daemon-bone items, rare Archdaemon crown piece.
+- **Gore setting:** add a "Reduced gore" option (heads become wooden effigies, blood becomes dark water). Needed for App Store rating and younger players, and costs one prop swap table. Tell me if you want it.
+
+### 3. The other five
+
+### Sunken Bell (tier 1, exists)
+Theme: drowned salvage ruin, brine and rust. Keep it the gentle starter.
+Levels: upper vault (rats, wisps), drowned nave (sentinels, captains), bell chamber (Bellkeeper). Already built.
+Additions: small, optional. Barnacle kit, hanging fishing nets and lanterns, a "sunken choir" ambience.
+Loot: starter gear, salvage materials. Ludo: about 4 credits (a retexture tile or two). Blender: barnacle and net props.
+
+### Liar's Keep (tier 2)
+Theme: deceit, a ruined tower of illusions. Nothing is what it seems.
+Levels: 1 **Gatehall** (skeletons, ratmen, cracked mirrors), 2 **The Mirror Stair** (mummies, false walls, mimic chests), 3 **The Throne of Lies** (wraith court, the False King).
+Creatures: skeleton, ratman, mummy, wraith (exist). Mimic chest is a procedural chest-prop creature (no Ludo). False King is a crowned mummy: tinted, scaled up, boss flag.
+Mechanics hooks: secret doors, trapped fake loot, a "reveal" lever. Set dressing: cracked mirrors, masks on walls, theatre curtains, torn banners.
+Loot: illusion-themed rings, decoy-proof keys, bandage and cloth gear.
+
+### Hollowdeep (tier 3)
+Theme: despair under the mountain, an abandoned dwarven-style mining deep. Dark, wet, claustrophobic.
+Levels: 1 **Upper Galleries** (ratmen, lizardmen, earth elementals single), 2 **The Drowned Shafts** (ogres, trolls, earth elementals), 3 **The Hollow Heart** (earth elemental packs, the Hollow Mother, a huge elemental).
+Creatures: earth_elemental, ogre, troll, lizardman, ratman (exist, **verify**). Cave slime dropped. Hollow Mother is a giant earth elemental variant (boss flag, scaled, mossy tint).
+Set dressing: broken carts, rails, collapsed beams, glowing fungus, iron cages, ore veins. Reuses the Mynoc mine kit.
+Loot: ore, gems, smith tools, heavy armour pieces.
+
+### Gilt Maw (tier 4)
+Theme: greed. A collapsed treasury swallowed by a serpent nest. Gold everywhere, nearly all of it poisoned or trapped.
+Levels: 1 **The Counting Rooms** (alligators, lizardmen, coin-trapped chests), 2 **The Vault Coils** (giant serpents, ogres as vault guards), 3 **The Hoard** (serpent brood, the Gilded Wyrm).
+Creatures: giant_serpent, alligator (PR #115, **verify merged**), lizardman, ogre. Gilded Wyrm is a giant serpent with a gold tint, scaled up, boss flag.
+Mechanics hooks: trapped chests, coin piles that wake things, a "take too much" curse. Set dressing: gold piles, cracked vault doors, serpent skeletons, coins glinting.
+Loot: gold, jewellery, serpent-skin items, trapped-chest loot tables.
+
+### Sorrowstone (tier 5)
+Theme: shame and grief, an old crypt city. Cold, quiet, mournful rather than gory.
+Levels: 1 **The Mourning Court** (skeletons, zombies), 2 **The Ossuary** (wraiths, mummies, pale wraiths), 3 **The Bone Cloisters** (skeletal knights, lich acolytes), 4 **The Weeping Throne** (lich, undead guard).
+Creatures: skeleton, zombie, wraith, mummy, lich_lord (exist), skeletal knight (exists per README). The wraith, tinted pale, stands in for the banshee.
+Set dressing: sarcophagi, candle shrines, bone arches, weeping statues, mist. Reuses the cemetery kit (`cemetery-v1`).
+Loot: robes, wands, reagents, necromancer items.
+
+### 4. Art pipeline (Blender on your PC, Ludo only if you choose)
+
+Everything is Blender on the RTX 4090: sets, props, vein sprites, and cult NPC clothing. Creatures are recolours and scale variants of sheets we already own, so Ludo is not needed.
+
+| Dungeon | Blender (your PC, free) | New creature art | Ludo credits |
+|---|---|---|---|
+| Sunken Bell | barnacle/net props | none | 0 |
+| Liar's Keep | mirror, mask, curtain kit, mimic chest prop | none (mummy retint) | 0 |
+| Hollowdeep | mine-kit extension, fungus, cages | none (elemental variant) | 0 |
+| Gilt Maw | vault kit, gold piles, doors | none (serpent retint) | 0 |
+| Sorrowstone | crypt kit extension, statues, sarcophagi | none (pale wraith) | 0 |
+| Wyrmhold | Tithe kit: heads, hooks, gibbets, blood decals, altar; cult robes, aprons, masks | none (daemon boss variant) | 0 |
+| **Total** | | | **0 baseline** |
+
+Optional Ludo (only if you approve, otherwise skip): up to about 10 credits in total for a couple of texture references (vault gold, blood-stained stone). That leaves essentially the whole 445 credit balance for the rest of Bestiary 2.0.
+Order I suggest: Wyrmhold kit first (largest, most distinctive), then Liar's Keep, Hollowdeep, Sorrowstone, Gilt Maw.
+
+Check before build: the daemon, alligator, giant serpent and skeletal knight must have `MON` entries and sheets; if one is missing it is a wiring job, not new art. Colour variants must follow the creature rule: R-mask recolour, no layered armour on creatures.
+
+### 5. Build order and cost of code
+
+Each dungeon is one PR and one version, per the existing rule "one step per dungeon interior". Interiors reuse the Sunken Bell level builder in `src/game.js`. Each new creature needs the usual `MON` entry, population export (`python3 tools/export-world.py`), catalogue entry and a smoke test. Ecosystem and faction hooks: add a `crimson_tithe` faction hostile to the player and to the gargoyles' enemies as needed.
+
+### 6. Open questions for Asmax
+
+1. Is Wyrmhold the brutal one, or do you want another?
+2. Reduced-gore option: yes or no?
+3. Which dungeon do you want built first?
+4. Ludo is now optional (about 10 credits for textures at most). Skip it entirely?
+
+### 7. Mining in the dungeons (added after Asmax's note)
+
+Rule: every dungeon has real mining veins, and **the deeper the level, the higher the chance of better metal.** Metals come from the game's own ladder (`SF.METAL_DMG`, `src/rules.js`): iron, dull copper, shadow iron, copper, bronze, golden, agapite, verite, valorite. Mining skill still gates the coloured ores, as it does on the surface. The exact skill thresholds come from the existing mining rules, so I propose only the chance tables here.
+
+Mechanics (proposal): vein nodes use the existing resource-node system (deplete, refill, persist). Each level has a fixed vein count (about 3 / 4 / 5 / 6 by depth) placed in dressed "mining spots" (a lit cart, pick racks, a collapsed seam). Each node rolls ore by level: a weighted table, so the best ore is a rare roll even on the deepest level. Mining deep is dangerous: noise can pull nearby mobs (optional, reuses hearing).
+
+| Dungeon | Level 1 | Level 2 | Level 3 | Level 4 |
+|---|---|---|---|---|
+| Sunken Bell (tier 1) | iron 90%, dull copper 10% | iron 75%, dull copper 25% | dull copper 70%, shadow iron 30% | n/a |
+| Liar's Keep (tier 2) | iron 80%, dull copper 20% | dull copper 55%, shadow iron 35%, copper 10% | shadow iron 50%, copper 35%, bronze 15% | n/a |
+| Hollowdeep (tier 3, the mining dungeon) | dull copper 40%, shadow iron 40%, copper 20% | copper 40%, bronze 35%, shadow iron 25% | bronze 45%, golden 40%, agapite 15% | n/a |
+| Gilt Maw (tier 4) | shadow iron 35%, copper 35%, bronze 30% | bronze 40%, golden 40%, agapite 20% | golden 45%, agapite 40%, verite 15% | n/a |
+| Sorrowstone (tier 5) | copper 40%, bronze 40%, golden 20% | bronze 30%, golden 45%, agapite 25% | golden 35%, agapite 45%, verite 20% | agapite 45%, verite 40%, valorite 15% |
+| Wyrmhold (tier 6) | bronze 35%, golden 40%, agapite 25% | golden 35%, agapite 45%, verite 20% | agapite 40%, verite 45%, valorite 15% | verite 45%, valorite 55% |
+
+Percentages are placeholders to tune. Highlights: **Hollowdeep** is the mining dungeon (most veins, a smelting forge near the entrance, miners' camps), **Gilt Maw** gives golden and agapite, and **Wyrmhold's** lowest level is the only dungeon with mostly valorite. Valorite should stay rare overall.
+
+Art for mining: Blender builds the vein sprites (one rock face per ore colour, a recolour mask like the armour system, so nine colours cost no extra meshes), plus carts, pick racks and ore piles. Ludo: none.
+
+Server note: ore drops are loot, so the roll must be seeded and server-authoritative in online play.
+
+Reconcile before build: `docs/Shardfall_Crafting_Guide.md` already sets surface gathering tiers (G3 "Sunken Bell seams" there is Iron 10, Copper 10, Bronze 14, Golden 16, Agapite 22, Verite 20, Valorite 8). The Sunken Bell row above is much gentler than that, so the Bell's tables should follow the guide, and the tables for the other dungeons should be scaled to sit above it. I will align the numbers when a dungeon is actually built.

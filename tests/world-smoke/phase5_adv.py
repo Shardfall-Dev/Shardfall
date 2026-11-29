@@ -103,7 +103,7 @@ with sync_playwright() as p:
 
   # 5. a healer heals itself with Magery when hurt
   r = J(pg, """() => { const S = __SF, T = __T, e = T.stage(T.A('Fenwick'), T.wild(S.lifeTownGeo('vespar').center.x - 70, S.lifeTownGeo('vespar').center.y)); e.hp = Math.round(e.max * .4); e.mana = e.int;
-    SF.removeQty(e.pack, 'bandage', SF.count(e.pack, 'bandage')); e.adv.castReady = 0; const h0 = e.hp, s0 = T.seq(); T.run(6, () => T.ev('ActorHealed', s0, x => x.actor === e.actorId && /^magery/.test(x.detail.how)).length);
+    SF.removeQty(e.pack, 'bandage', SF.count(e.pack, 'bandage')); e.adv.castReady = 0; const h0 = e.hp, s0 = T.seq(); T.run(16, () => T.ev('ActorHealed', s0, x => x.actor === e.actorId && /^magery/.test(x.detail.how)).length);   // time for a second try: a cast can fizzle on the game's dice
     const c = T.ev('SpellCast', s0, x => x.actor === e.actorId); advGive(e, 'bandage', 12);
     return { casts: c.map(x => [x.spell, x.target === e.actorId]), rose: e.hp - h0 } }""")
   check(r['casts'] and r['casts'][0][1] and r['casts'][0][0] in ('magery.29', 'magery.04') and r['rose'] > 0, f"the healer casts {r['casts'][:1]} on itself and its health rises by {r['rose']}", r)
