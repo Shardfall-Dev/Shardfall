@@ -1,0 +1,35 @@
+00:04.469  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\sheep.blend"
+Info: Saved as "sheep_keyed.blend"
+quadruped_keys: saved C:\Users\pitre\Projects\Shardfall-blender\work\sheep_keyed.blend
+{
+ "facing_vector": [
+  0.0,
+  -1.0
+ ],
+ "height_m": 0.8,
+ "width_m": 0.472,
+ "walk": {
+  "action": "Walk",
+  "frames": 24,
+  "duty": 0.6,
+  "stride_m": 0.5,
+  "lift_m": 0.064,
+  "stride_px": 20.0,
+  "stride_tiles": 0.442,
+  "phases": {
+   "LH": 0.0,
+   "RH": 0.5,
+   "LF": 0.25,
+   "RF": 0.75
+  }
+ },
+ "death": {
+  "action": "Death",
+  "frames": 20,
+  "roll_deg": 88.0,
+  "side": "right"
+ }
+}
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit
