@@ -133,7 +133,11 @@ async def main():
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
             # B leaves the world: A sees B go
-            await pb.click('[data-ow=leave]'); await pb.wait_for_selector('.oncard', timeout=45000)   # Leave reloads the 12 MB page into the roster; WebKit on a CI runner can take over 15 s
+            await pb.click('[data-ow=leave]')
+            try: await pb.wait_for_selector('.oncard', timeout=45000)
+            except Exception:   # say what B is looking at instead of the roster, so a rare failure here can be explained
+                print('B after Leave:', pb.url, json.dumps(await pb.evaluate("({ text: document.body.innerText.slice(0, 600), onw: !!window.__ONLINE && !!__ONLINE.world, bar: (document.querySelector('#owbar') || {}).outerHTML })")), 'page errors:', errors[-5:])
+                await shot(pb, 'B_07_after_leave_failed'); raise
             await pa.wait_for_function(f"!{names}.includes('{nb}')", timeout=15000)
             check(True, 'leaving the world removes the character for the other player')
             await pb.click('[data-c=on-account]'); await pb.wait_for_selector('text=Delete account')
