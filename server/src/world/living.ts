@@ -44,9 +44,9 @@ export function populationSystem(world: World, realmId: string, note: (what: str
   if (!p) throw new Error('the world has no creatures: nothing to keep alive');
   return { key: 'population', version: 1,
     restore(saved, away) {
-      if (!saved) { p.clear(); p.fill(); note('population filled from the spawners', { realm: realmId, creatures: p.creatures.size }); return; }
+      if (!saved) { p.clear(); p.fill(); world.stats.creatures = world.creatureCount(); note('population filled from the spawners', { realm: realmId, creatures: p.creatures.size }); return; }   // stats.creatures is otherwise only refreshed by a tick: /api/ready right after boot read 0
       if (saved.version !== 1) throw new Error('population row: unknown version ' + saved.version);
-      const r = p.unpack(saved.data as PopulationSave, away);
+      const r = p.unpack(saved.data as PopulationSave, away); world.stats.creatures = world.creatureCount();
       note('population restored', { realm: realmId, creatures: p.creatures.size, restored: r.restored, dropped: r.dropped, why: r.why, respawnedWhileAway: r.owed, awayS: Math.round(away) });
     },
     pulse(dt) { p.settle(dt); },

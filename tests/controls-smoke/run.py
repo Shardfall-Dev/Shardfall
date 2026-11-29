@@ -12,9 +12,9 @@ fails, errs = [], []
 def check(ok, msg, got=None):
     print(('ok   ' if ok else 'FAIL ') + msg + ('' if ok or got is None else f'  (got {json.dumps(got)})'))
     if not ok: fails.append(msg)
-OPEN = """() => { const S = __SF; /* an open, flat stretch of the wilds: 9x9 tiles standable, not shallows, not protected */
+OPEN = """() => { const S = __SF; /* an open, flat stretch of the wilds: 17x17 tiles standable, not shallows, not protected */
   for (let k = 0; k < 40000; k++) { const x = 300 + Math.floor(Math.random() * (S.GW - 600)), y = 300 + Math.floor(Math.random() * (S.GH - 600)); let ok = true;
-    for (let dy = -4; dy <= 4 && ok; dy++) for (let dx = -4; dx <= 4 && ok; dx++) { const t = S.tAt(x + dx, y + dy); if (!S.canStand(S.P, x + dx + .5, y + dy + .5) || t === S.T.SH || S.protAt(x + dx + .5, y + dy + .5) || S.levelAt(x + dx, y + dy)) ok = false; }
+    for (let dy = -8; dy <= 8 && ok; dy++) for (let dx = -8; dx <= 8 && ok; dx++) { const t = S.tAt(x + dx, y + dy); if (!S.canStand(S.P, x + dx + .5, y + dy + .5) || t === S.T.SH || S.protAt(x + dx + .5, y + dy + .5) || S.levelAt(x + dx, y + dy)) ok = false; }
     if (ok) { S.P.x = x + .5; S.P.y = y + .5; return [x, y]; } } return null; }"""
 CALM = "() => { for (const e of __SF.ents) if (e.kind === 'mon' && e !== __SF.P) { e.gone = true; } __SF.ents.splice(0, __SF.ents.length, ...__SF.ents.filter(e => !e.gone)); }"
 with sync_playwright() as p:
@@ -34,15 +34,19 @@ with sync_playwright() as p:
     ev("() => { window.__cm = null; document.addEventListener('contextmenu', e => { window.__cm = e.defaultPrevented; }); }")
     sx, sy = ps(); pg.mouse.click(sx + 300, sy - 150, button='right'); pg.wait_for_timeout(100)
     check(ev('() => window.__cm') is True, 'right-click over the world opens no browser menu', ev('() => window.__cm'))
-    # hold right button to the east of the player on screen: walk toward the pointer
-    ev(OPEN); ev(CALM); pg.wait_for_timeout(200); sx, sy = ps(); a = pos()
-    pg.mouse.move(sx + 260, sy); pg.mouse.down(button='right'); pg.wait_for_timeout(200); a1 = pos(); pg.wait_for_timeout(1000); m = pos()
+    # hold right button to the east of the player on screen: walk toward the pointer. Each timed stretch starts on fresh open ground with the pointer
+    # far off (so the walker never arrives and slows, or slides along a tree), and it is read over game time: a slow runner drops frames, not speed.
+    def fresh():
+        ev(OPEN); ev(CALM); pg.wait_for_timeout(150); return ps()
+    sx, sy = fresh(); a = pos()
+    pg.mouse.move(min(1270, sx + 560), sy); pg.mouse.down(button='right'); pg.wait_for_timeout(250); a1 = pos(); pg.wait_for_timeout(1000); m = pos()
     check(abs(rate(a1, m) - 4.1) < .35, 'holding the right button walks at 4.1 tiles a second', rate(a1, m))
     dE, dS = (m[0] - m[1]) - (a1[0] - a1[1]), (m[0] + m[1]) - (a1[0] + a1[1])
     check(dE > 3 and abs(dS) < .5, 'the character walks toward the pointer (screen east)', [dE, dS])
     check(m[3] >= a[3] - .01, 'walking costs no stamina', [a[3], m[3]])
-    # Shift while holding: run
-    pg.keyboard.down('Shift'); pg.wait_for_timeout(150); r0 = pos(); pg.wait_for_timeout(1000); r = pos(); pg.keyboard.up('Shift')
+    # Shift while holding: run (fresh ground again; the held button carries over)
+    sx, sy = fresh(); pg.mouse.move(min(1270, sx + 560), sy); pg.wait_for_timeout(100)
+    pg.keyboard.down('Shift'); pg.wait_for_timeout(250); r0 = pos(); pg.wait_for_timeout(1000); r = pos(); pg.keyboard.up('Shift')
     check(abs(rate(r0, r) - 5.3) < .4, 'Shift + right button runs at 5.3 tiles a second', rate(r0, r))
     sp = (r0[3] - r[3]) / (r[4] - r0[4]); check(4 < sp < 6, 'running costs about 5 stamina a second', sp)
     # the pointer steers while held
