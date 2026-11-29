@@ -83,7 +83,12 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerGmRoutes(app, cfg, db, sessions, guards, gateway);
   gateway.register(app);
 
-  app.get('/api/health', { config: { rateLimit: false } }, async () => ({ ok: true }));
+  /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
+     Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */
+  app.get('/api/health', { config: { rateLimit: false } }, async (_req, reply) => {
+    const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000;
+    return reply.code(stalled ? 503 : 200).send({ ok: !stalled, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors });
+  });
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
     const out: Record<string, unknown> = { db: false, auth: false };
     try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
@@ -106,6 +111,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     }
   }
 
+  world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');
   world.start();
   const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); }, 3600_000); purge.unref();
   return {

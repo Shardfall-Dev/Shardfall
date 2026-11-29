@@ -1,0 +1,6 @@
+SUMMARY giant_spider, 2026-11-29, rendered on the owner's PC (Blender 5.3.0, RTX 4090)
+
+bestiary_pack result: all checks pass
+movement: eight-leg walk and curling death keyed (quadruped_keys.py, "curl")
+game: replaces the v1.0.0 sheet in the game
+Ludo: model 5 + clips 1.5 + concept 0.5 credits (ledger batch 3)

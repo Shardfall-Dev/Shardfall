@@ -45,7 +45,7 @@ const skillOf = (ch: any, k: string) => ch.skills[k].v;
 
 test('protocol v7: train names a skill; a price, a number of points or an amount of gold is never accepted', () => {
   const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'counter', p }));
-  assert.equal(P.PROTOCOL_VERSION, 7); assert.ok(P.COUNTER_OPS.includes('train'));
+  assert.ok(P.PROTOCOL_VERSION >= 7); assert.ok(P.COUNTER_OPS.includes('train'));
   assert.ok(ok({ op: 'train', at: 3, skill: 'parrying' }).ok);
   for (const p of [{ op: 'train', at: 3 }, { op: 'train', at: 3, skill: 'Parrying!' }, { op: 'train', at: 3, skill: 'parrying', price: 1 }, { op: 'train', at: 3, skill: 'parrying', tenths: 300 },
     { op: 'train', at: 3, skill: 'parrying', gold: 0 }, { op: 'train', skill: 'parrying' }, { op: 'train', at: 3, skill: 7 }])
