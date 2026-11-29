@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:]]
 shots = os.environ.get('UI_SHELL_SHOTS', '/tmp/ui-shell-shots')
 if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i:i + 2]
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.64.html')
+f = os.path.abspath(args[0] if args else 'Shardfall_v0.70.html')
 chrome = args[1] if len(args) > 1 else '/usr/bin/google-chrome'
 os.makedirs(shots, exist_ok=True)
 fails = []
@@ -64,7 +64,7 @@ with sync_playwright() as p:
     pg.click('#b-menu'); pg.wait_for_timeout(200)
     m = J(pg, """() => { const m = document.querySelector('#menuScr'), r = m.getBoundingClientRect(), b = document.querySelector('#b-menu').getBoundingClientRect(), me = document.querySelector('#me').getBoundingClientRect(), mini = document.querySelector('#mini').getBoundingClientRect();
       const btns = [...m.querySelectorAll('.mgrid button')].map(x => x.textContent.replace(/C$/, '').trim()), foot = [...m.querySelectorAll('.mfoot button')].map(x => x.textContent.trim());
-      return { vis: !m.hidden, w: r.width, h: r.height, near: Math.abs(r.top - b.bottom) < 16 && Math.abs(r.right - b.right) < 16, btns, foot, icons: m.querySelectorAll('.bagico').length,
+      return { vis: !m.hidden, w: r.width, h: r.height, near: Math.abs(r.top - b.bottom) < 16 && Math.abs(r.right - b.right) < 16, btns, foot, icons: m.querySelectorAll('.mico').length,
         coversHud: (r.left < me.right && r.top < me.bottom) || (r.left < mini.right && r.right > mini.left && r.top < mini.bottom && r.bottom > mini.top), focus: document.activeElement && document.activeElement.textContent.trim().replace(/C$/, '') }; }""")
     check(m['vis'] and m['near'], 'the menu opens as a compact card anchored beside the HUD menu button', m)
     check(m['btns'] == ['Character', 'Backpack', 'Skills', 'Spellbook', 'Journal', 'Map'] and m['foot'] == ['Options', 'Event log'], 'six primary destinations with visible labels; Options and Event log in the footer', m)
