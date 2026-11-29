@@ -28,6 +28,11 @@ About 20 s on 4 CPU cores. `--only id,id` re-renders single pieces. Outputs:
 
 `work/` (raw renders, optional `.blend` files from `--save-blend`) is git-ignored and never shipped.
 
+## Hollowdeep kit (hollowdeep-v1)
+
+Same commands with `--kit hollowdeep-v1` (about 20 s); pieces, ore recolour masks and use: `docs/art/ENVKIT_HOLLOWDEEP_V1.md`.
+The embed is `src/envkit-art-hollowdeep.js`; masks go to `assets/art/envkit/hollowdeep-v1/masks/`.
+
 ## Camera and scale contract
 
 Yaw 45°, elevation 30°, orthographic. One tile = 1 m. Screen X = (x − y)·32, screen Y = (x + y)·16 − z·39.19, so 1 m across
