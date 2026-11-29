@@ -1,0 +1,2373 @@
+{
+ "atlases": {
+  "world": "assets/art/envkit/world-v1/atlas_world.png",
+  "world2": "assets/art/envkit/world-v1/atlas_world2.png"
+ },
+ "colliders": {},
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "cliff_w_0_1": "wall",
+  "cliff_w_0_2": "wall",
+  "cliff_w_10_1": "wall",
+  "cliff_w_10_2": "wall",
+  "cliff_w_11_1": "wall",
+  "cliff_w_11_2": "wall",
+  "cliff_w_12_1": "wall",
+  "cliff_w_12_2": "wall",
+  "cliff_w_13_1": "wall",
+  "cliff_w_13_2": "wall",
+  "cliff_w_14_1": "wall",
+  "cliff_w_14_2": "wall",
+  "cliff_w_15_1": "wall",
+  "cliff_w_15_2": "wall",
+  "cliff_w_1_1": "wall",
+  "cliff_w_1_2": "wall",
+  "cliff_w_2_1": "wall",
+  "cliff_w_2_2": "wall",
+  "cliff_w_3_1": "wall",
+  "cliff_w_3_2": "wall",
+  "cliff_w_4_1": "wall",
+  "cliff_w_4_2": "wall",
+  "cliff_w_5_1": "wall",
+  "cliff_w_5_2": "wall",
+  "cliff_w_6_1": "wall",
+  "cliff_w_6_2": "wall",
+  "cliff_w_7_1": "wall",
+  "cliff_w_7_2": "wall",
+  "cliff_w_8_1": "wall",
+  "cliff_w_8_2": "wall",
+  "cliff_w_9_1": "wall",
+  "cliff_w_9_2": "wall",
+  "ground_wcave_q00": "ground",
+  "ground_wcave_q01": "ground",
+  "ground_wcave_q02": "ground",
+  "ground_wcave_q03": "ground",
+  "ground_wcave_q10": "ground",
+  "ground_wcave_q11": "ground",
+  "ground_wcave_q12": "ground",
+  "ground_wcave_q13": "ground",
+  "ground_wcave_q20": "ground",
+  "ground_wcave_q21": "ground",
+  "ground_wcave_q22": "ground",
+  "ground_wcave_q23": "ground",
+  "ground_wcave_q30": "ground",
+  "ground_wcave_q31": "ground",
+  "ground_wcave_q32": "ground",
+  "ground_wcave_q33": "ground",
+  "ground_wdeep_q00": "ground",
+  "ground_wdeep_q01": "ground",
+  "ground_wdeep_q02": "ground",
+  "ground_wdeep_q03": "ground",
+  "ground_wdeep_q10": "ground",
+  "ground_wdeep_q11": "ground",
+  "ground_wdeep_q12": "ground",
+  "ground_wdeep_q13": "ground",
+  "ground_wdeep_q20": "ground",
+  "ground_wdeep_q21": "ground",
+  "ground_wdeep_q22": "ground",
+  "ground_wdeep_q23": "ground",
+  "ground_wdeep_q30": "ground",
+  "ground_wdeep_q31": "ground",
+  "ground_wdeep_q32": "ground",
+  "ground_wdeep_q33": "ground",
+  "ground_wdirt_q00": "ground",
+  "ground_wdirt_q01": "ground",
+  "ground_wdirt_q02": "ground",
+  "ground_wdirt_q03": "ground",
+  "ground_wdirt_q10": "ground",
+  "ground_wdirt_q11": "ground",
+  "ground_wdirt_q12": "ground",
+  "ground_wdirt_q13": "ground",
+  "ground_wdirt_q20": "ground",
+  "ground_wdirt_q21": "ground",
+  "ground_wdirt_q22": "ground",
+  "ground_wdirt_q23": "ground",
+  "ground_wdirt_q30": "ground",
+  "ground_wdirt_q31": "ground",
+  "ground_wdirt_q32": "ground",
+  "ground_wdirt_q33": "ground",
+  "ground_wforest_q00": "ground",
+  "ground_wforest_q01": "ground",
+  "ground_wforest_q02": "ground",
+  "ground_wforest_q03": "ground",
+  "ground_wforest_q10": "ground",
+  "ground_wforest_q11": "ground",
+  "ground_wforest_q12": "ground",
+  "ground_wforest_q13": "ground",
+  "ground_wforest_q20": "ground",
+  "ground_wforest_q21": "ground",
+  "ground_wforest_q22": "ground",
+  "ground_wforest_q23": "ground",
+  "ground_wforest_q30": "ground",
+  "ground_wforest_q31": "ground",
+  "ground_wforest_q32": "ground",
+  "ground_wforest_q33": "ground",
+  "ground_wmarsh_q00": "ground",
+  "ground_wmarsh_q01": "ground",
+  "ground_wmarsh_q02": "ground",
+  "ground_wmarsh_q03": "ground",
+  "ground_wmarsh_q10": "ground",
+  "ground_wmarsh_q11": "ground",
+  "ground_wmarsh_q12": "ground",
+  "ground_wmarsh_q13": "ground",
+  "ground_wmarsh_q20": "ground",
+  "ground_wmarsh_q21": "ground",
+  "ground_wmarsh_q22": "ground",
+  "ground_wmarsh_q23": "ground",
+  "ground_wmarsh_q30": "ground",
+  "ground_wmarsh_q31": "ground",
+  "ground_wmarsh_q32": "ground",
+  "ground_wmarsh_q33": "ground",
+  "ground_wmeadow_q00": "ground",
+  "ground_wmeadow_q01": "ground",
+  "ground_wmeadow_q02": "ground",
+  "ground_wmeadow_q03": "ground",
+  "ground_wmeadow_q10": "ground",
+  "ground_wmeadow_q11": "ground",
+  "ground_wmeadow_q12": "ground",
+  "ground_wmeadow_q13": "ground",
+  "ground_wmeadow_q20": "ground",
+  "ground_wmeadow_q21": "ground",
+  "ground_wmeadow_q22": "ground",
+  "ground_wmeadow_q23": "ground",
+  "ground_wmeadow_q30": "ground",
+  "ground_wmeadow_q31": "ground",
+  "ground_wmeadow_q32": "ground",
+  "ground_wmeadow_q33": "ground",
+  "ground_wroad_q00": "ground",
+  "ground_wroad_q01": "ground",
+  "ground_wroad_q02": "ground",
+  "ground_wroad_q03": "ground",
+  "ground_wroad_q10": "ground",
+  "ground_wroad_q11": "ground",
+  "ground_wroad_q12": "ground",
+  "ground_wroad_q13": "ground",
+  "ground_wroad_q20": "ground",
+  "ground_wroad_q21": "ground",
+  "ground_wroad_q22": "ground",
+  "ground_wroad_q23": "ground",
+  "ground_wroad_q30": "ground",
+  "ground_wroad_q31": "ground",
+  "ground_wroad_q32": "ground",
+  "ground_wroad_q33": "ground",
+  "ground_wrock_q00": "ground",
+  "ground_wrock_q01": "ground",
+  "ground_wrock_q02": "ground",
+  "ground_wrock_q03": "ground",
+  "ground_wrock_q10": "ground",
+  "ground_wrock_q11": "ground",
+  "ground_wrock_q12": "ground",
+  "ground_wrock_q13": "ground",
+  "ground_wrock_q20": "ground",
+  "ground_wrock_q21": "ground",
+  "ground_wrock_q22": "ground",
+  "ground_wrock_q23": "ground",
+  "ground_wrock_q30": "ground",
+  "ground_wrock_q31": "ground",
+  "ground_wrock_q32": "ground",
+  "ground_wrock_q33": "ground",
+  "ground_wsand_q00": "ground",
+  "ground_wsand_q01": "ground",
+  "ground_wsand_q02": "ground",
+  "ground_wsand_q03": "ground",
+  "ground_wsand_q10": "ground",
+  "ground_wsand_q11": "ground",
+  "ground_wsand_q12": "ground",
+  "ground_wsand_q13": "ground",
+  "ground_wsand_q20": "ground",
+  "ground_wsand_q21": "ground",
+  "ground_wsand_q22": "ground",
+  "ground_wsand_q23": "ground",
+  "ground_wsand_q30": "ground",
+  "ground_wsand_q31": "ground",
+  "ground_wsand_q32": "ground",
+  "ground_wsand_q33": "ground",
+  "ground_wshallow_q00": "ground",
+  "ground_wshallow_q01": "ground",
+  "ground_wshallow_q02": "ground",
+  "ground_wshallow_q03": "ground",
+  "ground_wshallow_q10": "ground",
+  "ground_wshallow_q11": "ground",
+  "ground_wshallow_q12": "ground",
+  "ground_wshallow_q13": "ground",
+  "ground_wshallow_q20": "ground",
+  "ground_wshallow_q21": "ground",
+  "ground_wshallow_q22": "ground",
+  "ground_wshallow_q23": "ground",
+  "ground_wshallow_q30": "ground",
+  "ground_wshallow_q31": "ground",
+  "ground_wshallow_q32": "ground",
+  "ground_wshallow_q33": "ground",
+  "stump_w": "tree",
+  "tree_walder": "tree",
+  "tree_wbeech": "tree",
+  "tree_wbirch_a": "tree",
+  "tree_wbirch_b": "tree",
+  "tree_woak_a": "tree",
+  "tree_woak_b": "tree",
+  "tree_wpine_a": "tree",
+  "tree_wpine_b": "tree",
+  "tree_wsnag": "tree",
+  "tree_wspruce": "tree",
+  "tree_wwillow": "tree",
+  "wm_fill_E_1": "mask",
+  "wm_fill_E_2": "mask",
+  "wm_fill_NE_1": "mask",
+  "wm_fill_NEi_1": "mask",
+  "wm_fill_NW_1": "mask",
+  "wm_fill_NWi_1": "mask",
+  "wm_fill_N_1": "mask",
+  "wm_fill_N_2": "mask",
+  "wm_fill_SE_1": "mask",
+  "wm_fill_SEi_1": "mask",
+  "wm_fill_SW_1": "mask",
+  "wm_fill_SWi_1": "mask",
+  "wm_fill_S_1": "mask",
+  "wm_fill_S_2": "mask",
+  "wm_fill_W_1": "mask",
+  "wm_fill_W_2": "mask",
+  "wm_lip_E_1": "mask",
+  "wm_lip_E_2": "mask",
+  "wm_lip_NE_1": "mask",
+  "wm_lip_NEi_1": "mask",
+  "wm_lip_NW_1": "mask",
+  "wm_lip_NWi_1": "mask",
+  "wm_lip_N_1": "mask",
+  "wm_lip_N_2": "mask",
+  "wm_lip_SE_1": "mask",
+  "wm_lip_SEi_1": "mask",
+  "wm_lip_SW_1": "mask",
+  "wm_lip_SWi_1": "mask",
+  "wm_lip_S_1": "mask",
+  "wm_lip_S_2": "mask",
+  "wm_lip_W_1": "mask",
+  "wm_lip_W_2": "mask"
+ },
+ "kit": "world-v1",
+ "sprites": {
+  "cliff_w_0_1": [
+   "world",
+   913,
+   664,
+   72,
+   79,
+   35,
+   47
+  ],
+  "cliff_w_0_2": [
+   "world",
+   473,
+   577,
+   75,
+   82,
+   36,
+   50
+  ],
+  "cliff_w_10_1": [
+   "world",
+   692,
+   577,
+   64,
+   81,
+   32,
+   49
+  ],
+  "cliff_w_10_2": [
+   "world",
+   758,
+   577,
+   67,
+   81,
+   34,
+   49
+  ],
+  "cliff_w_11_1": [
+   "world",
+   68,
+   577,
+   64,
+   84,
+   32,
+   52
+  ],
+  "cliff_w_11_2": [
+   "world",
+   837,
+   412,
+   64,
+   85,
+   32,
+   53
+  ],
+  "cliff_w_12_1": [
+   "world",
+   827,
+   577,
+   71,
+   81,
+   32,
+   49
+  ],
+  "cliff_w_12_2": [
+   "world",
+   2,
+   747,
+   67,
+   79,
+   32,
+   48
+  ],
+  "cliff_w_13_1": [
+   "world",
+   134,
+   577,
+   65,
+   84,
+   32,
+   52
+  ],
+  "cliff_w_13_2": [
+   "world",
+   903,
+   412,
+   65,
+   85,
+   32,
+   53
+  ],
+  "cliff_w_14_1": [
+   "world",
+   900,
+   577,
+   65,
+   81,
+   32,
+   49
+  ],
+  "cliff_w_14_2": [
+   "world",
+   2,
+   664,
+   64,
+   81,
+   32,
+   49
+  ],
+  "cliff_w_15_1": [
+   "world",
+   201,
+   577,
+   64,
+   84,
+   32,
+   52
+  ],
+  "cliff_w_15_2": [
+   "world",
+   267,
+   577,
+   64,
+   84,
+   32,
+   52
+  ],
+  "cliff_w_1_1": [
+   "world",
+   550,
+   577,
+   73,
+   82,
+   39,
+   49
+  ],
+  "cliff_w_1_2": [
+   "world",
+   68,
+   664,
+   69,
+   81,
+   37,
+   49
+  ],
+  "cliff_w_2_1": [
+   "world",
+   333,
+   577,
+   71,
+   83,
+   38,
+   51
+  ],
+  "cliff_w_2_2": [
+   "world",
+   351,
+   664,
+   68,
+   80,
+   36,
+   48
+  ],
+  "cliff_w_3_1": [
+   "world",
+   421,
+   664,
+   68,
+   80,
+   36,
+   48
+  ],
+  "cliff_w_3_2": [
+   "world",
+   139,
+   664,
+   71,
+   81,
+   39,
+   49
+  ],
+  "cliff_w_4_1": [
+   "world",
+   491,
+   664,
+   73,
+   80,
+   32,
+   48
+  ],
+  "cliff_w_4_2": [
+   "world",
+   566,
+   664,
+   74,
+   80,
+   33,
+   49
+  ],
+  "cliff_w_5_1": [
+   "world",
+   642,
+   664,
+   65,
+   80,
+   32,
+   48
+  ],
+  "cliff_w_5_2": [
+   "world",
+   709,
+   664,
+   64,
+   80,
+   32,
+   48
+  ],
+  "cliff_w_6_1": [
+   "world",
+   71,
+   747,
+   64,
+   79,
+   32,
+   47
+  ],
+  "cliff_w_6_2": [
+   "world",
+   625,
+   577,
+   65,
+   82,
+   32,
+   50
+  ],
+  "cliff_w_7_1": [
+   "world",
+   775,
+   664,
+   65,
+   80,
+   33,
+   48
+  ],
+  "cliff_w_7_2": [
+   "world",
+   212,
+   664,
+   65,
+   81,
+   33,
+   49
+  ],
+  "cliff_w_8_1": [
+   "world",
+   279,
+   664,
+   70,
+   81,
+   33,
+   48
+  ],
+  "cliff_w_8_2": [
+   "world",
+   842,
+   664,
+   69,
+   80,
+   32,
+   48
+  ],
+  "cliff_w_9_1": [
+   "world",
+   406,
+   577,
+   65,
+   83,
+   33,
+   52
+  ],
+  "cliff_w_9_2": [
+   "world",
+   2,
+   577,
+   64,
+   85,
+   32,
+   52
+  ],
+  "ground_wcave_q00": [
+   "world",
+   137,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q01": [
+   "world",
+   203,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q02": [
+   "world",
+   269,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q03": [
+   "world",
+   335,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q10": [
+   "world",
+   401,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q11": [
+   "world",
+   467,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q12": [
+   "world",
+   533,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q13": [
+   "world",
+   599,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q20": [
+   "world",
+   665,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q21": [
+   "world",
+   731,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q22": [
+   "world",
+   797,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q23": [
+   "world",
+   863,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q30": [
+   "world",
+   929,
+   747,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q31": [
+   "world",
+   2,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q32": [
+   "world",
+   68,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wcave_q33": [
+   "world",
+   134,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q00": [
+   "world",
+   200,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q01": [
+   "world",
+   266,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q02": [
+   "world",
+   332,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q03": [
+   "world",
+   398,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q10": [
+   "world",
+   464,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q11": [
+   "world",
+   530,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q12": [
+   "world",
+   596,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q13": [
+   "world",
+   662,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q20": [
+   "world",
+   728,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q21": [
+   "world",
+   794,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q22": [
+   "world",
+   860,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q23": [
+   "world",
+   926,
+   828,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q30": [
+   "world",
+   2,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q31": [
+   "world",
+   68,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q32": [
+   "world",
+   134,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdeep_q33": [
+   "world",
+   200,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q00": [
+   "world",
+   266,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q01": [
+   "world",
+   332,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q02": [
+   "world",
+   398,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q03": [
+   "world",
+   464,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q10": [
+   "world",
+   530,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q11": [
+   "world",
+   596,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q12": [
+   "world",
+   662,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q13": [
+   "world",
+   728,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q20": [
+   "world",
+   794,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q21": [
+   "world",
+   860,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q22": [
+   "world",
+   926,
+   862,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q23": [
+   "world",
+   2,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q30": [
+   "world",
+   68,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q31": [
+   "world",
+   134,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q32": [
+   "world",
+   200,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wdirt_q33": [
+   "world",
+   266,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q00": [
+   "world",
+   332,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q01": [
+   "world",
+   398,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q02": [
+   "world",
+   464,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q03": [
+   "world",
+   530,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q10": [
+   "world",
+   596,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q11": [
+   "world",
+   662,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q12": [
+   "world",
+   728,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q13": [
+   "world",
+   794,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q20": [
+   "world",
+   860,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q21": [
+   "world",
+   926,
+   896,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q22": [
+   "world",
+   2,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q23": [
+   "world",
+   68,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q30": [
+   "world",
+   134,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q31": [
+   "world",
+   200,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q32": [
+   "world",
+   266,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wforest_q33": [
+   "world",
+   332,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q00": [
+   "world",
+   398,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q01": [
+   "world",
+   464,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q02": [
+   "world",
+   530,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q03": [
+   "world",
+   596,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q10": [
+   "world",
+   662,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q11": [
+   "world",
+   728,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q12": [
+   "world",
+   794,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q13": [
+   "world",
+   860,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q20": [
+   "world",
+   926,
+   930,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q21": [
+   "world",
+   2,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q22": [
+   "world",
+   68,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q23": [
+   "world",
+   134,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q30": [
+   "world",
+   200,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q31": [
+   "world",
+   266,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q32": [
+   "world",
+   332,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmarsh_q33": [
+   "world",
+   398,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q00": [
+   "world",
+   464,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q01": [
+   "world",
+   530,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q02": [
+   "world",
+   596,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q03": [
+   "world",
+   662,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q10": [
+   "world",
+   728,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q11": [
+   "world",
+   794,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q12": [
+   "world",
+   860,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q13": [
+   "world",
+   926,
+   964,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q20": [
+   "world2",
+   2,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q21": [
+   "world2",
+   68,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q22": [
+   "world2",
+   134,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q23": [
+   "world2",
+   200,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q30": [
+   "world2",
+   266,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q31": [
+   "world2",
+   332,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q32": [
+   "world2",
+   398,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wmeadow_q33": [
+   "world2",
+   464,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q00": [
+   "world2",
+   530,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q01": [
+   "world2",
+   596,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q02": [
+   "world2",
+   662,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q03": [
+   "world2",
+   728,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q10": [
+   "world2",
+   794,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q11": [
+   "world2",
+   860,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q12": [
+   "world2",
+   926,
+   2,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q13": [
+   "world2",
+   2,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q20": [
+   "world2",
+   68,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q21": [
+   "world2",
+   134,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q22": [
+   "world2",
+   200,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q23": [
+   "world2",
+   266,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q30": [
+   "world2",
+   332,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q31": [
+   "world2",
+   398,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q32": [
+   "world2",
+   464,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wroad_q33": [
+   "world2",
+   530,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q00": [
+   "world2",
+   596,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q01": [
+   "world2",
+   662,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q02": [
+   "world2",
+   728,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q03": [
+   "world2",
+   794,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q10": [
+   "world2",
+   860,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q11": [
+   "world2",
+   926,
+   36,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q12": [
+   "world2",
+   2,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q13": [
+   "world2",
+   68,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q20": [
+   "world2",
+   134,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q21": [
+   "world2",
+   200,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q22": [
+   "world2",
+   266,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q23": [
+   "world2",
+   332,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q30": [
+   "world2",
+   398,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q31": [
+   "world2",
+   464,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q32": [
+   "world2",
+   530,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wrock_q33": [
+   "world2",
+   596,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q00": [
+   "world2",
+   662,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q01": [
+   "world2",
+   728,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q02": [
+   "world2",
+   794,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q03": [
+   "world2",
+   860,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q10": [
+   "world2",
+   926,
+   70,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q11": [
+   "world2",
+   2,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q12": [
+   "world2",
+   68,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q13": [
+   "world2",
+   134,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q20": [
+   "world2",
+   200,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q21": [
+   "world2",
+   266,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q22": [
+   "world2",
+   332,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q23": [
+   "world2",
+   398,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q30": [
+   "world2",
+   464,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q31": [
+   "world2",
+   530,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q32": [
+   "world2",
+   596,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wsand_q33": [
+   "world2",
+   662,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q00": [
+   "world2",
+   728,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q01": [
+   "world2",
+   794,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q02": [
+   "world2",
+   860,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q03": [
+   "world2",
+   926,
+   104,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q10": [
+   "world2",
+   2,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q11": [
+   "world2",
+   68,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q12": [
+   "world2",
+   134,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q13": [
+   "world2",
+   200,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q20": [
+   "world2",
+   266,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q21": [
+   "world2",
+   332,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q22": [
+   "world2",
+   398,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q23": [
+   "world2",
+   464,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q30": [
+   "world2",
+   530,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q31": [
+   "world2",
+   596,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q32": [
+   "world2",
+   662,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_wshallow_q33": [
+   "world2",
+   728,
+   138,
+   64,
+   32,
+   32,
+   0
+  ],
+  "stump_w": [
+   "world2",
+   880,
+   138,
+   34,
+   25,
+   13,
+   18
+  ],
+  "tree_walder": [
+   "world",
+   2,
+   412,
+   208,
+   163,
+   46,
+   150
+  ],
+  "tree_wbeech": [
+   "world",
+   2,
+   227,
+   246,
+   183,
+   53,
+   171
+  ],
+  "tree_wbirch_a": [
+   "world",
+   723,
+   227,
+   207,
+   164,
+   33,
+   162
+  ],
+  "tree_wbirch_b": [
+   "world",
+   212,
+   412,
+   203,
+   163,
+   28,
+   161
+  ],
+  "tree_woak_a": [
+   "world",
+   540,
+   2,
+   247,
+   187,
+   64,
+   159
+  ],
+  "tree_woak_b": [
+   "world",
+   478,
+   227,
+   243,
+   175,
+   74,
+   150
+  ],
+  "tree_wpine_a": [
+   "world",
+   269,
+   2,
+   269,
+   196,
+   48,
+   192
+  ],
+  "tree_wpine_b": [
+   "world",
+   250,
+   227,
+   226,
+   178,
+   43,
+   169
+  ],
+  "tree_wsnag": [
+   "world",
+   417,
+   412,
+   176,
+   162,
+   43,
+   154
+  ],
+  "tree_wspruce": [
+   "world",
+   2,
+   2,
+   265,
+   223,
+   53,
+   205
+  ],
+  "tree_wwillow": [
+   "world",
+   595,
+   412,
+   240,
+   162,
+   77,
+   140
+  ],
+  "wm_fill_E_1": [
+   "world2",
+   916,
+   138,
+   42,
+   22,
+   10,
+   -10
+  ],
+  "wm_fill_E_2": [
+   "world2",
+   174,
+   172,
+   41,
+   20,
+   9,
+   -12
+  ],
+  "wm_fill_NE_1": [
+   "world2",
+   686,
+   172,
+   17,
+   12,
+   -15,
+   -10
+  ],
+  "wm_fill_NEi_1": [
+   "world2",
+   835,
+   138,
+   33,
+   29,
+   1,
+   -2
+  ],
+  "wm_fill_NW_1": [
+   "world2",
+   747,
+   172,
+   22,
+   9,
+   11,
+   1
+  ],
+  "wm_fill_NWi_1": [
+   "world2",
+   526,
+   172,
+   58,
+   17,
+   28,
+   1
+  ],
+  "wm_fill_N_1": [
+   "world2",
+   47,
+   172,
+   40,
+   21,
+   8,
+   1
+  ],
+  "wm_fill_N_2": [
+   "world2",
+   960,
+   138,
+   43,
+   22,
+   11,
+   1
+  ],
+  "wm_fill_SE_1": [
+   "world2",
+   771,
+   172,
+   24,
+   8,
+   12,
+   -24
+  ],
+  "wm_fill_SEi_1": [
+   "world2",
+   624,
+   172,
+   60,
+   16,
+   31,
+   -16
+  ],
+  "wm_fill_SW_1": [
+   "world2",
+   705,
+   172,
+   17,
+   12,
+   32,
+   -10
+  ],
+  "wm_fill_SWi_1": [
+   "world2",
+   794,
+   138,
+   31,
+   30,
+   32,
+   -2
+  ],
+  "wm_fill_S_1": [
+   "world2",
+   89,
+   172,
+   40,
+   21,
+   32,
+   -11
+  ],
+  "wm_fill_S_2": [
+   "world2",
+   131,
+   172,
+   41,
+   21,
+   32,
+   -11
+  ],
+  "wm_fill_W_1": [
+   "world2",
+   2,
+   172,
+   43,
+   22,
+   32,
+   1
+  ],
+  "wm_fill_W_2": [
+   "world2",
+   217,
+   172,
+   40,
+   20,
+   32,
+   1
+  ],
+  "wm_lip_E_1": [
+   "world2",
+   259,
+   172,
+   35,
+   19,
+   10,
+   -10
+  ],
+  "wm_lip_E_2": [
+   "world2",
+   412,
+   172,
+   36,
+   18,
+   9,
+   -12
+  ],
+  "wm_lip_NE_1": [
+   "world2",
+   724,
+   172,
+   10,
+   12,
+   -15,
+   -10
+  ],
+  "wm_lip_NEi_1": [
+   "world2",
+   870,
+   138,
+   8,
+   29,
+   1,
+   -2
+  ],
+  "wm_lip_NW_1": [
+   "world2",
+   883,
+   172,
+   22,
+   4,
+   11,
+   -4
+  ],
+  "wm_lip_NWi_1": [
+   "world2",
+   797,
+   172,
+   58,
+   5,
+   28,
+   -11
+  ],
+  "wm_lip_N_1": [
+   "world2",
+   450,
+   172,
+   35,
+   18,
+   8,
+   -2
+  ],
+  "wm_lip_N_2": [
+   "world2",
+   487,
+   172,
+   37,
+   18,
+   11,
+   -3
+  ],
+  "wm_lip_SE_1": [
+   "world2",
+   857,
+   172,
+   24,
+   5,
+   12,
+   -24
+  ],
+  "wm_lip_SEi_1": [
+   "world2",
+   907,
+   172,
+   60,
+   4,
+   31,
+   -16
+  ],
+  "wm_lip_SW_1": [
+   "world2",
+   736,
+   172,
+   9,
+   12,
+   24,
+   -10
+  ],
+  "wm_lip_SWi_1": [
+   "world2",
+   827,
+   138,
+   6,
+   30,
+   7,
+   -2
+  ],
+  "wm_lip_S_1": [
+   "world2",
+   296,
+   172,
+   35,
+   19,
+   27,
+   -11
+  ],
+  "wm_lip_S_2": [
+   "world2",
+   333,
+   172,
+   37,
+   19,
+   28,
+   -11
+  ],
+  "wm_lip_W_1": [
+   "world2",
+   586,
+   172,
+   36,
+   17,
+   25,
+   -4
+  ],
+  "wm_lip_W_2": [
+   "world2",
+   372,
+   172,
+   38,
+   19,
+   30,
+   0
+  ]
+ }
+}
