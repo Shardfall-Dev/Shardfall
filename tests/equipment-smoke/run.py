@@ -36,6 +36,8 @@ with sync_playwright() as p:
     check(pg.is_visible('#eqwin'), 'C opens the equipment window')
     slots = J(pg, "() => [...document.querySelectorAll('#eqwin .eqs')].map(b => b.dataset.s)")
     check(len(slots) == 18 and set(slots) == set(J(pg, '__SF.EQ.SLOT_IDS')), 'eighteen functional slots on the doll', slots)
+    check('armor' in pg.inner_text('#eqwin .cstats').lower(), 'the main view shows the armor rating')
+    pg.click('#eqwin [data-a=chardetails]'); pg.wait_for_timeout(100)   # v0.64: the rest of the numbers are under Details
     check('Armor rating' in pg.inner_text('#eqwin') and 'Encumbrance' in pg.inner_text('#eqwin') and 'Meditation' in pg.inner_text('#eqwin'), 'statistics panel shows AR, encumbrance and meditation')
     empty_svg = J(pg, "() => !!document.querySelector('#eqwin .eqs[data-s=head] svg')")
     check(empty_svg, 'empty slots show a silhouette')
@@ -229,13 +231,13 @@ with sync_playwright() as p:
     check(pb['x'] >= box['x'] + box['width'] - 4 or pb['x'] + pb['width'] <= box['x'] + 4, 'phone: the backpack sits beside the doll, not under it', [box, pb])
     pg.tap(f"#panel .bagcell[data-u='{uids['studded_tunic']}']"); pg.wait_for_timeout(200)
     card = pg.inner_text('#ipop'); pg.tap('#ipop [data-a=ipcmp]'); pg.wait_for_timeout(150); card2 = pg.inner_text('#ipop')   # v0.29: item popup, Inspect compares
-    check('Armor protection' in card and 'vs ' in card2, 'phone: tapping an item shows its stats; Inspect adds the comparison', card2[:160])
+    check('Armor protection' in card and 'vs ' in card2, 'phone: tapping an item shows its stats; Compare adds the comparison', card2[:160])
     pg.tap('#ipop [data-a=equip]'); pg.wait_for_timeout(200)
     check(J(pg, "__SF.P.equip.chest && __SF.P.equip.chest.id") == 'studded_tunic', 'phone: Equip from the item popup')
     pg.tap("#eqwin .eqs[data-s=chest]"); pg.wait_for_timeout(200)
-    check(pg.is_visible('#eqwin .eqcard') and 'studded tunic' in pg.inner_text('#eqwin .eqcard').lower(), 'phone: tapping a slot shows the piece')
+    check(pg.is_visible('#ipop') and 'studded tunic' in pg.inner_text('#ipop').lower(), 'phone: tapping a slot shows the piece (v0.64: in the slot popup)')
     pg.screenshot(path=f'{shots}/05-phone.png')
-    pg.tap('#eqwin .eqcard [data-a=uneq]'); pg.wait_for_timeout(200)
+    pg.tap('#ipop [data-a=uneq]'); pg.wait_for_timeout(200)
     check(J(pg, "__SF.P.equip.chest") is None, 'phone: Remove from the slot card')
     # touch drag: hold, then move onto the head slot
     def tdrag(src, dst):
@@ -245,6 +247,7 @@ with sync_playwright() as p:
           const el = document.elementFromPoint(ax, ay); const ev = (t, x, y, tg) => (tg || document.elementFromPoint(x, y) || document.body).dispatchEvent(new PointerEvent(t, {{ pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, isPrimary: true }}));
           ev('pointerdown', ax, ay, el); await new Promise(r => setTimeout(r, 450)); for (let i = 1; i <= 8; i++) ev('pointermove', ax + (zx - ax) * i / 8, ay + (zy - ay) * i / 8); ev('pointerup', zx, zy); }})()""")
         pg.wait_for_timeout(300)
+    if pg.is_visible('#ipop'): pg.tap('#ipop .ipx'); pg.wait_for_timeout(150)   # v0.64: the slot popup stays open after Remove; close it first
     tdrag(f"#panel .bagcell[data-u='{uids['norse_helm']}']", "#eqwin .eqs[data-s=head]")
     check(J(pg, "__SF.P.equip.head && __SF.P.equip.head.id") == 'norse_helm', 'phone: hold and drag a helmet onto the head slot')
     check(not errs, 'no page errors (phone)', errs[:3])

@@ -46,7 +46,7 @@ def icons_ok(got, ids, size, where):
 def run(pg, tag, phone):
     # ---------- backpack: tile, tooltip (desktop) or tap popup (phone; v0.29 #ipop replaces the inline card) ----------
     pg.evaluate(FILL, NEW); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(150)
-    icons_ok(pg.evaluate(ICONS_IN, '#panel .bagcell > .bagico'), NEW, 40, f'{tag} backpack tiles')
+    icons_ok(pg.evaluate(ICONS_IN, '#panel .bagcell > .bagico'), NEW, 34, f'{tag} backpack tiles')   # v0.64: compact 34 px tiles
     check(not pg.evaluate("() => document.querySelector('#panel .bagcell > .bagglyph')"), f'{tag} backpack: no category glyph left for the seven')
     cell = lambda id: f'#panel .bagcell:has(> .bagico[data-icon="{id}"])'
     for id in NEW:
@@ -71,12 +71,13 @@ def run(pg, tag, phone):
     for id in WEAPONS:
         pg.evaluate(FILL, [id])
         r = pg.evaluate("""id => { const S = __SF, P = S.P, SF = S.SF, it = P.pack.items[0]; S.ACT.equip({ u: it.uid });
-          const w = SF.WEAPONS[SF.ITEMS[id].wpn], cur = S.W; S.openPanel('gear');
-          const i = document.querySelector('#panel .row > .bagico[data-icon="' + id + '"]');
+          const w = SF.WEAPONS[SF.ITEMS[id].wpn], cur = S.W; S.openPanel('gear');   // v0.64: the old Gear page opens the Character window
+          const i = document.querySelector('#eqwin .eqs[data-s=weapon] .bagico[data-icon="' + id + '"]');
           return { eq: P.equip.weapon && P.equip.weapon.id, same: cur === w, n: w && w.n, icon: !!i, w: i && Math.round(i.getBoundingClientRect().width) }; }""", id)
-        check(r['eq'] == id and r['same'] and r['icon'] and r['w'] == 28, f'{tag} equipment: {id} equips with its own weapon profile and shows its icon', r)
+        check(r['eq'] == id and r['same'] and r['icon'] and r['w'] == 40, f'{tag} equipment: {id} equips with its own weapon profile and shows its icon', r)
         if id == 'heavycrossbow': pg.screenshot(path=f'{shots}/{tag}-equipment.png')
     pg.evaluate("() => { const S = __SF; if (S.P.equip.weapon) S.ACT.uneq({ s: 'weapon' }); }")
+    pg.evaluate('__SF.toggleEqWin(false)')
 
     # ---------- vendors: Harl (smith) and the workshop sell the weapons; selling shows the icon too ----------
     for role, ids in [('smith', ['kryss', 'spear', 'battleaxe', 'mace', 'waraxe']), ('workshop', ['heavycrossbow'])]:
