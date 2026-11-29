@@ -127,7 +127,7 @@ function lifePopulate(npc) {
   }
   mypPopulate(npc);   // the people of the rebuilt Mynoc: keepers for its establishments, two mine crews, the ore carter, two more wardens
   // guards of the four Anniabreen towns patrol; the first of each town keeps watch at its post by night
-  for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town && ANN.towns.some(t => t.id === e.town)) {
+  for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town && e.town !== 'abeerdoom' && ANN.towns.some(t => t.id === e.town)) {   // Abeerdoom's guards hold their posts (src/abeerdoom.js; the guard change is phase 3)
     const G = lifeTownGeo(e.town); e.life = { prof: 'guard', town: e.town, post: e.watchPost || { x: e.x, y: e.y }, watch: !G.guards.length || !!e.watchPost, wp: G.guards.length * 2, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
     e.home = { x: e.x, y: e.y }; G.guards.push(e); LIFE.npcs.push(e); }
   // the travelling merchant: Mynoc yard ↔ Vespar market by the cart road
@@ -186,7 +186,8 @@ function lifeThink(e) {
   const th = lifeDanger(e, 12);
   if (th) { if (L.needs.safety < .5) { LIFE.events.frights++; L.mem.note(GT, 'fled from', aidOf(th), { x: Math.round(e.x), y: Math.round(e.y) }, 120); say(e, pick(LIFE_LINES.shelter)); } SIM.frighten(L.needs, 1); }
   if (L.needs.safety > .3) opts.push({ act: 'shelter', a: 'shelter', place: 'shelter', score: 1 + L.needs.safety, force: true, why: 'danger: ' + (th ? th.name : 'still shaken') });
-  if (L.needs.hunger > .85 && b && b.act !== 'sleep' && b.act !== 'eat') opts.push({ act: 'eat@hall', a: 'eat', place: 'hall', score: .5 + L.needs.hunger * .3, why: 'hungry (' + Math.round(L.needs.hunger * 100) + '%)' });
+  const eating = L.goal && L.goal.key === 'eat@hall';   // v0.86: a meal brought forward is finished (hunger under .4), not dropped the moment hunger dips under .85; the old edge made a hungry miner flit between the hall and the mine and miss his shift
+  if ((L.needs.hunger > .85 || (eating && L.needs.hunger > .4)) && b && b.act !== 'sleep' && b.act !== 'eat') opts.push({ act: 'eat@hall', a: 'eat', place: 'hall', score: .5 + L.needs.hunger * .3, why: 'hungry (' + Math.round(L.needs.hunger * 100) + '%)' });
   if (L.needs.fatigue > .92 && b && b.act !== 'sleep') opts.push({ act: 'sleep@home', a: 'sleep', place: 'home', score: .6 + L.needs.fatigue * .3, why: 'exhausted' });
   if (L.carry >= LIFE_CARRY && b && b.act === 'gather') opts.push({ act: 'trade@buyer', a: 'trade', place: 'buyer', score: .75, why: 'hands full (' + L.carry + ' ' + LIFE_ITEM[L.prof] + ')' });
   const pick1 = SIM.decide(L.mind, opts, GT, { commit: 20, margin: .15 }); if (!pick1) return;
