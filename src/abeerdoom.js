@@ -1,4 +1,4 @@
-/* ================= ABEERDOOM: the royal capital of Anniabreen (v0.82) =================
+/* ================= ABEERDOOM: the royal capital of Anniabreen (v0.86) =================
    Shardfall's equivalent of the classic two-bank capital, drawn from its geography and routes, never its art or names:
    the moated royal castle on the west side of the city, the river running north → south between two developed banks,
    West Bank on its busy square by the castle, East Bank in its own neighbourhood across the water, the conservatory and a

@@ -53,7 +53,7 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T; T.clear(); const [x, y] = T.open(14);
     const m = T.put('hound', x + 12, y, { home: { x: x - 12, y }, state: 'return' }); m.aggroT = S.GT - 30; T.place(x + 200, y + 200, true);
     const x0 = m.x; T.run(1); const ret = Math.abs(m.x - x0);
-    return { ret, walk: S.SF.WALK * 1.5 }; }""")
+    return { ret, walk: S.SF.WALK * S.SF.MOVE_SCALE }; }""")
   check(r['ret'] < r['walk'] * .9, f"a hound heads home at {round(r['ret'], 2)} m/s, slower than your {r['walk']} m/s walk", r)
 
   # 4. stuck behind a tree or rock on the way home: it finds its way round, or is put home out of your sight
@@ -70,7 +70,7 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T; T.clear(); const [x, y] = T.open(14);
     const m = T.put('hound', x, y, { home: { x, y } }); T.place(x + 2, y, false); m.hp = Math.round(m.max * .18); m.target = S.P; m.state = 'chase'; m.anchor = { x, y };
     let hits = 0; for (let i = 0; i < 600 && !m.dead; i++) { S.update(.05);
-      const d = Math.hypot(m.x - S.P.x, m.y - S.P.y); if (d > 1.1) { const k = Math.min(d - 1, S.SF.WALK * 1.5 * .05) / d; S.P.x += (m.x - S.P.x) * k; S.P.y += (m.y - S.P.y) * k; }
+      const d = Math.hypot(m.x - S.P.x, m.y - S.P.y); if (d > 1.1) { const k = Math.min(d - 1, S.SF.WALK * S.SF.MOVE_SCALE * .05) / d; S.P.x += (m.x - S.P.x) * k; S.P.y += (m.y - S.P.y) * k; }
       if (i % 30 === 0 && d < 2.5) { if (i % 60 === 0) S.missFx(m, S.P); else { S.damageMon(m, 3, 'phys', S.P); hits++; } } }
     return { dead: !!m.dead, hp: m.hp, st: m.state, hits }; }""")
   check(r['dead'], f"a fleeing, wounded hound chased at a walk and struck every few seconds dies ({r['hits']} hits)", r)

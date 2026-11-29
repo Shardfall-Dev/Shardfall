@@ -22,14 +22,15 @@ with sync_playwright() as p:
   pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'net::' not in m.text else None)
   new_char(pg); o = run(pg, PLAY); print(json.dumps(o, indent=1))
   W = lambda k: o[k]['ok'] if isinstance(o.get(k), dict) and 'ok' in o[k] else False
-  rng = lambda k, a, b: W(k) and a <= o[k]['t'] <= b
+  K = 1.5 / pg.evaluate('() => __SF.SF.MOVE_SCALE')   # walk times below were measured at MOVE_SCALE 1.5 (walk 6.15 tiles/s); v0.82 slowed the world to 1.0
+  rng = lambda k, a, b: W(k) and a * K <= o[k]['t'] <= b * K
   check(o['start']['zone'] == 'quay' and o['start']['quaywarden'], 'new characters still start at Saltmarsh Quay with the Quaywarden')
   check(o['packetOut']['zone'] == 'vespar', 'Quay packet sails to Vespar')
   for k in ['route1', 'route2', 'eastBank']: check(W(k), f'Vespar walk {k} completes (bridges and quay passable)')
   check(o['inVesparBank'], 'route 1 ends inside the Vespar bank through its door')
   check(rng('forgeToMarket', 95, 115), f"Mynoc forge → Vespar market by cart road 95–115 s (v0.23 stretch; was 60–90) (got {o['forgeToMarket']})")
   check(rng('marketToForge', 95, 115), f"Vespar market → Mynoc forge 95–115 s (got {o['marketToForge']})")
-  check(o['forgeToOre']['ok'] and 15 <= o['forgeToOre']['t'] <= 25, f"forge → first ore face 15–25 s (got {o['forgeToOre']})")
+  check(o['forgeToOre']['ok'] and 15 * K <= o['forgeToOre']['t'] <= 25 * K, f"forge → first ore face 15–25 s (got {o['forgeToOre']})")
   check(o['mined'] >= 3, f"mined ore at the first face ({o['mined']})"); check(W('oreToForge'), 'walked back to the forge')
   check(o['smelted'] >= 1, 'smelted an iron bar at the Mynoc forge'); check(W('forgeToBank') and o['bankPanel'] == 'bank' and o['deposited'] >= 1, 'deposited the bar at the Mynoc bank')
   check(rng('landingToFork', 58, 75), f"Skara landing → forest fork about 65 s (was 45) (got {o['landingToFork']})")
@@ -67,9 +68,9 @@ with sync_playwright() as p:
     cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x0, 'y': y0}]})
     for i in range(1, 6): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x0 + dx * i / 5, 'y': y0 + dy * i / 5}]})
     pg.wait_for_timeout(ms); cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
-  x0 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)[0]'); touch_drag(150, 250, 54, 27, 5200); x1 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)')
+  x0 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)[0]'); touch_drag(150, 250, 54, 27, int(5200 * K)); x1 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)')
   check(x0 < 864 and x1[0] > 892, f'touch stick carries the player east across the stone bridge ({x0:.1f} → {x1[0]:.1f}, y {x1[1]:.1f})')
-  pg.mouse.move(150, 250); pg.mouse.down(); pg.mouse.move(96, 223, steps=5); pg.wait_for_timeout(5200); pg.mouse.up(); x2 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)[0]')
+  pg.mouse.move(150, 250); pg.mouse.down(); pg.mouse.move(96, 223, steps=5); pg.wait_for_timeout(int(5200 * K)); pg.mouse.up(); x2 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)[0]')
   check(x2 < 864, f'mouse-drag stick carries the player back west over the bridge ({x2:.1f})')
   pg.evaluate('() => { const S = __SF, g = S.ANN.gates[0]; S.P.x = g.x; S.P.y = g.y; S.update(.05); S.update(.05); }'); pg.wait_for_timeout(200)
   btns = pg.locator('#panel [data-a=mgto]'); ng = pg.evaluate('() => __SF.ANN.gates.length'); check(btns.count() == ng - 1, f'moongate picker lists the {ng - 1} other gates (Abeerdoom has one too)')

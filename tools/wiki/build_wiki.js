@@ -97,8 +97,9 @@ add('controls', 'Controls', `
 <h2>Computer</h2>
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
-  ['<kbd>Shift</kbd>', 'Sprint (uses stamina)'],
-  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it'],
+  ['Hold the right mouse button', 'Walk toward the mouse pointer, as long as you hold it'],
+  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second)`],
+  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
@@ -238,7 +239,7 @@ ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');
 const npcs = [...annSrc.matchAll(/npc\('([a-z_]+)', '([^']*)', [\d.]+, [\d.]+, '([a-z]+)'\)/g)].map(m => ({ role: m[1], name: m[2], town: m[3] }));
-// Abeerdoom (v0.82, src/abeerdoom.js): the capital's keepers from AB_PEOPLE, its guards from AB_GUARD_POSTS
+// Abeerdoom (v0.86, src/abeerdoom.js): the capital's keepers from AB_PEOPLE, its guards from AB_GUARD_POSTS
 const abSrc = fs.readFileSync(path.join(ROOT, 'src/abeerdoom.js'), 'utf8'), abPeople = abSrc.slice(abSrc.indexOf('const AB_PEOPLE'), abSrc.indexOf('];', abSrc.indexOf('const AB_PEOPLE')));
 for (const m of abPeople.matchAll(/\['([a-z_]+)', '([^']*)'/g)) npcs.push({ role: m[1], name: m[2], town: 'abeerdoom' });
 const abGuards = abSrc.slice(abSrc.indexOf('const AB_GUARD_POSTS'), abSrc.indexOf('];', abSrc.indexOf('const AB_GUARD_POSTS')));

@@ -1,4 +1,4 @@
-# Abeerdoom: the royal capital plan (v0.82, phase 1)
+# Abeerdoom: the royal capital plan (v0.86, phase 1)
 
 Abeerdoom is the royal capital of Anniabreen and the town every new character starts in. It plays the part of the classic
 two-bank capital: the same geography, routes and experience, with Shardfall's own names, buildings and art. Nothing here
@@ -6,7 +6,7 @@ copies classic artwork or names. The data is `AB_PLAN` in `src/abeerdoom.js` (gl
 truth); `genAbeerdoom` builds it, and `tests/abeerdoom-smoke/run.py` checks the built game against it.
 
 Overhead map, drawn from the real world grid of a build:
-`python3 tools/abeerdoom/render_map.py Shardfall_v0.82.html city.png` (`--wide` draws the Crownlands instead).
+`python3 tools/abeerdoom/render_map.py Shardfall_v0.86.html city.png` (`--wide` draws the Crownlands instead).
 
 ## Where it is: the Crownlands
 
@@ -63,7 +63,7 @@ River bridges are stone decks with parapets; the two moat crossings are timber d
 | Royal drawbridge | moat, timber | 378, 988, 384, 992 | Crown Green → gatehouse |
 | Greymantle drawbridge | moat, timber | 462, 859, 465, 864 | north road → Greymantle Hold |
 
-### Acceptance walks (real joystick, full stick, no sprint; v0.82 build)
+### Acceptance walks (real joystick, full stick, no sprint; v0.86 build)
 
 | Walk | Route | Time |
 |---|---|---|
@@ -187,7 +187,7 @@ is generated.
 
 ## Phases
 
-1. **v0.82 (this):** the Crownlands, the city layout, castle, bridges, banks, shops, healers, stations, court, keepers,
+1. **v0.86 (this):** the Crownlands, the city layout, castle, bridges, banks, shops, healers, stations, court, keepers,
    guards, cemetery, starting town, the acceptance tests.
 2. **Art:** the Ludo calibration set, then grey stone for the castle, walls and bridges; reuse the PC-rendered parts.
 3. **People:** porters and carters, the guard change, the court procession, the musician, tavern evenings, night patrols.
