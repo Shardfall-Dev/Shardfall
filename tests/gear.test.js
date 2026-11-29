@@ -41,7 +41,7 @@ c = mk(); wear(c, 'crossbow', { material: 'yew' }); eq(GEAR.ofChar(c).slots.weap
 c = mk(); wear(c, 'glaive'); R = GEAR.ofChar(c); eq(R.occ.offhand, false, 'halberd (two-handed): off hand hidden');
 c.equip.shield = EQ.make('heater_shield'); eq(GEAR.ofChar(c).occ.offhand, false, 'even with a shield left in the slot by an old save');
 c = mk(); wear(c, 'sword'); wear(c, 'heater_shield', { material: 'agapite' }); R = GEAR.ofChar(c); eq([R.occ.offhand, R.slots.shield.color], [true, col('agapite')], 'one-handed sword: agapite heater shield shown');
-eq(GEAR.twoHanded({ id: 'hatchet' }), true, 'the hatchet is two-handed in the existing rules');
+eq([GEAR.twoHanded({ id: 'hatchet' }), GEAR.twoHanded({ id: 'pickaxe' })], [false, true], 'Weapon System V1.1: the hatchet is one-handed, the pickaxe two-handed');
 
 // ---- helmets: hair and face
 const occOf = id => { const cc = mk(); if (id) wear(cc, id); const o = GEAR.ofChar(cc).occ; return [o.hair, o.face]; };

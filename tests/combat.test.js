@@ -30,13 +30,13 @@ eq([SF.rollDice([2, 15, 3], lo), SF.rollDice([2, 15, 3], hi), SF.rollDice([5, 10
 { // 2d15+3 keeps its triangular distribution: enumerate every pair of die faces
   const c = {}; for (let a = 0; a < 15; a++) for (let b = 0; b < 15; b++) { const v = SF.rollDice([2, 15, 3], seq([(a + .5) / 15, (b + .5) / 15])); c[v] = (c[v] || 0) + 1; }
   eq([c[5], c[18], c[19], c[33], Object.keys(c).length], [1, 14, 15, 1, 29], '2d15+3: one way to 5 or 33, fifteen ways to the peak 19, 29 totals'); }
-const ANCH = { sword: [[2, 15, 3], 35], battleaxe: [[2, 17, 4], 30], mace: [[6, 5, 2], 30], dagger: [[3, 5, 0], 55], shortbow: [[4, 9, 5], 20], crossbow: [[5, 8, 3], 18], heavycrossbow: [[5, 10, 6], 10], unarmed: [[1, 8, 0], 50] };
-eq(Object.keys(ANCH).map(k => [SF.WEAPONS[k].dice, SF.WEAPONS[k].speed]), Object.values(ANCH), 'anchor profiles: longsword, battle axe, mace, dagger, bow, crossbow, heavy crossbow, fists');
+const ANCH = { sword: [[16, 23], 3], battleaxe: [[21, 30], 3.8], mace: [[14, 21], 2.8], dagger: [[7, 12], 1.7], shortbow: [[15, 23], 3], crossbow: [[21, 30], 4], heavycrossbow: [[26, 39], 5.4], unarmed: [[1, 8], 2.5] };
+eq(Object.keys(ANCH).map(k => [SF.WEAPONS[k].dmg, SF.WEAPONS[k].int]), Object.values(ANCH), 'V1.1 anchor profiles: longsword, battle axe, mace, dagger, bow, crossbow, heavy crossbow, fists');
 eq(Object.fromEntries(['sword', 'glaive', 'battleaxe', 'hatchet', 'knife', 'pickaxe', 'hammer', 'mace', 'waraxe', 'dagger', 'kryss', 'spear', 'shortbow', 'crossbow', 'heavycrossbow'].map(id => [id, SF.weaponOf({ id }).skill])),
   { sword: 'swordsmanship', glaive: 'swordsmanship', battleaxe: 'swordsmanship', hatchet: 'swordsmanship', knife: 'swordsmanship', pickaxe: 'swordsmanship', hammer: 'macefighting', mace: 'macefighting', waraxe: 'macefighting', dagger: 'fencing', kryss: 'fencing', spear: 'fencing', shortbow: 'archery', crossbow: 'archery', heavycrossbow: 'archery' }, 'families by item ID (glaive = halberd; war axe is Mace Fighting)');
 eq([SF.ITEMS.hatchet.tool, SF.ITEMS.hatchet.slot, SF.ITEMS.knife.tool, SF.ITEMS.pickaxe.tool], ['lumberjacking', 'weapon', 'carve', 'mining'], 'hatchet, skinning knife and pickaxe stay work tools and can be wielded');
 eq([SF.WEAPONS.shortbow.ammo, SF.WEAPONS.crossbow.ammo, SF.WEAPONS.heavycrossbow.ammo], ['arrow', 'bolt', 'bolt'], 'bows use arrows, crossbows bolts');
-eq([SF.WEAPONS.glaive.two, SF.WEAPONS.sword.two, SF.WEAPONS.glaive.str, SF.WEAPONS.heavycrossbow.str], [true, undefined, 45, 40], 'handedness and STR requirements');
+eq([SF.WEAPONS.glaive.two, SF.WEAPONS.sword.two, SF.WEAPONS.glaive.str, SF.WEAPONS.heavycrossbow.str, SF.WEAPONS.hatchet.two, SF.WEAPONS.pickaxe.two], [true, undefined, 75, 65, undefined, true], 'V1.1 handedness and STR requirements (hatchet one-handed, pickaxe two-handed)');
 eq([SF.WEAPONS.hammer.mace, SF.WEAPONS.mace.mace, !!SF.WEAPONS.waraxe.mace], [true, true, false], 'bashing weapons drain stamina and wear armor; the war axe is an axe');
 eq(SF.weaponSkillName({ id: 'kryss' }), 'Fencing', 'item card names the skill');
 // mitigation: parry → armor → halve → round, each once
@@ -51,19 +51,23 @@ eq(SF.mitigate(38, { armorAR: 0, player: false }, lo).final, 38, 'creature recip
 eq([SF.parryChance(100), SF.parryChance(50), SF.parryChance(0)], [.5, .25, 0], 'parry chance = Parrying / 2 %');
 eq([SF.absorbRoll(40, lo), SF.absorbRoll(40, hi), SF.absorbRoll(7, lo), SF.absorbRoll(7, hi)], [20, 40, 4, 7], 'armor absorbs 50–100% of its rating');
 
-// ---- swing timing
-eq([SF.swingDelay(100, 30), SF.swingDelay(100, 20), SF.swingDelay(100, 10)], [2.5, 3.75, 7.5], 'stamina 100: mace 2.50 s, bow 3.75 s, heavy crossbow 7.50 s');
-eq([SF.swingDelay(100, 25), SF.swingDelay(100, 55), SF.swingDelay(100, 58), SF.swingDelay(100, 50), SF.swingDelay(25, 10), SF.swingDelay(0, 10)], [3, 1.25, 1.25, 1.5, 10, 10], 'halberd 3.00, dagger 1.25 (floor 1.36), katana-speed floor, fists 1.50, 10 s ceiling');
-eq(SF.swingDelay(34, 35), 3.0, 'quarter-second flooring: 15000/(134×35) = 3.198 → 3.00');
+// ---- swing timing (V1.1): base interval × (1.15 − DEX/400) × (1 + (100 − stamina %)/200), floored to 0.25 s, 1.25–10 s
+const W = SF.WEAPONS;
+eq([SF.swingDelay(100, W.mace, 100, 100), SF.swingDelay(100, W.shortbow, 100, 100), SF.swingDelay(100, W.heavycrossbow, 100, 100)], [2.5, 2.5, 4.75], 'full stamina, DEX 100: mace 2.52 → 2.50, bow 2.70 → 2.50, heavy crossbow 4.86 → 4.75');
+eq([SF.swingDelay(100, W.glaive, 100, 100), SF.swingDelay(100, W.dagger, 100, 100), SF.swingDelay(100, W.dagger, 125, 100), SF.swingDelay(100, W.unarmed, 100, 100), SF.swingDelay(0, W.heavycrossbow, 10, 100)], [4.25, 1.5, 1.25, 2.25, 9], 'halberd 4.25, dagger 1.50, dagger at DEX 125 floors at 1.25, fists 2.25, exhausted DEX 10 heavy crossbow 9.11 → 9.0');
+eq([SF.swingDelay(50, W.sword, 100, 100), SF.swingDelay(25, W.sword, 50, 50), SF.swingDelay(100, W.sword, 25, 100)], [3.25, 3.75, 3.25], 'half stamina slows by 25% (3.375 → 3.25); 25 of 50 stamina at DEX 50 is 3.84 → 3.75; DEX 25 at full stamina 3.26 → 3.25');
+eq([SF.swingDelay(100, 30), SF.swingDelay(34, 35)], [2.5, 3.0], 'legacy T2A call (stamina, speed number) still answers for the unmerged server stack');
 let st = SF.newSwing(); const S = SF.WEAPONS.sword, F = SF.WEAPONS.unarmed, G = SF.WEAPONS.glaive;
 eq(SF.swingTick(st, 0, 100, S), true, 'a fresh fighter is ready'); SF.swingSpend(st, 0);
-eq([SF.swingTick(st, 1.9, 100, S), SF.swingTick(st, 2.0, 100, S)], [false, true], 'longsword at stamina 100: ready at 2.00 s (2.14 floored to the tick)');
-eq(SF.swingTick(st, 2.3, 10, S), true, 'a ready swing stays ready when stamina falls');
-SF.swingSpend(st, 10); SF.swingEquip(st, 11, 100, G); eq([SF.swingTick(st, 13.9, 100, G), SF.swingTick(st, 14, 100, G)], [false, true], 'equipping during recovery restarts the timer for the new weapon (no free swing)');
-SF.swingSpend(st, 20); SF.swingEquip(st, 20.25, 100, F); eq(SF.swingTick(st, 21.75, 100, F), true, 'swap to fists after a glaive blow: the 1.5 s wrestling timer completes');
-eq(SF.swingEquip(st, 21.8, 100, G), true, 'a ready swing carries over when the glaive goes back on (weapon cycling)');
-SF.swingSpend(st, 30); eq([SF.swingEquip(st, 30.5, 100, F), SF.swingEquip(st, 30.6, 100, S), SF.swingTick(st, 32.5, 100, S), SF.swingTick(st, 32.6, 100, S)], [false, false, false, true], 'repeated equips never grant a swing: each restarts the timer');
-SF.swingSpend(st, 40); near(SF.swingLeft(st, 41.4, 100, S), .6, 'time left is visible');
+eq([SF.swingTick(st, 2.4, 100, S), SF.swingTick(st, 2.5, 100, S)], [false, true], 'longsword at full stamina: ready at 2.50 s (2.70 floored to the tick)');
+eq(SF.swingTick(st, 2.6, 10, S), true, 'a ready swing stays ready when stamina falls');
+SF.swingSpend(st, 10); SF.swingEquip(st, 11, 100, G); eq([SF.swingTick(st, 15.2, 100, G), SF.swingTick(st, 15.25, 100, G)], [false, true], 'equipping during recovery restarts the timer for the new weapon (no free swing)');
+SF.swingSpend(st, 20); SF.swingEquip(st, 20.25, 100, F); eq(SF.swingTick(st, 22.5, 100, F), true, 'swap to fists after a halberd blow: the 2.25 s wrestling timer completes');
+eq(SF.swingEquip(st, 22.6, 100, G), true, 'a ready swing carries over when the halberd goes back on (weapon cycling)');
+SF.swingSpend(st, 30); eq([SF.swingEquip(st, 30.5, 100, F), SF.swingEquip(st, 30.6, 100, S), SF.swingTick(st, 33.0, 100, S), SF.swingTick(st, 33.1, 100, S)], [false, false, false, true], 'repeated equips never grant a swing: each restarts the timer');
+SF.swingSpend(st, 40); near(SF.swingLeft(st, 41.4, 100, S), 1.1, 'time left is visible');
+SF.swingSpend(st, 50); SF.swingDelayBy(st, 50, 100, S, 100, 100, .4); eq([SF.swingTick(st, 52.8, 100, S), SF.swingTick(st, 52.9, 100, S)], [false, true], 'Stagger delays the next swing by 0.4 s');
+{ const s2 = SF.newSwing(); SF.swingDelayBy(s2, 5, 100, S, 100, 100, .4); eq([s2.ready, SF.swingTick(s2, 5.35, 100, S), SF.swingTick(s2, 5.4, 100, S)], [false, false, true], 'a ready swing that is staggered comes 0.4 s later'); }
 
 // ---- First Aid
 eq(SF.healRange(100, 100), [43, 80], 'GM Healing/Anatomy: 43–80');

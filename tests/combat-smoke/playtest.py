@@ -56,7 +56,8 @@ with sync_playwright() as p:
   tap_ent(rat); tap_sel('#b-atk'); pg.wait_for_timeout(600); shot('4-bow-aim.png'); pg.wait_for_timeout(4300); shot('5-bow-reload.png')
   out['bow']['after'] = ev("() => ({ arrows: __SF.SF.count(__SF.P.pack, 'arrow'), shotsLogged: __SF.LOG.filter(l => /Archery/.test(l.t)).length })")
   check(out['bow']['weapon'] == 'Bow' and out['bow']['arrows'] == 10 and 1 <= 10 - out['bow']['after']['arrows'] <= 3, 'bought a shortbow and 10 arrows, equipped from the pack, each release spends one arrow')
-  # swap to the glaive mid-fight from the pack
+  # swap to the glaive mid-fight from the pack (Weapon System V1.1: the halberd needs 75 Strength, the legacy profile has 55)
+  ev("() => { const P = __SF.P; P.base.str = 75; P.str = 75; return true; }")
   tap_sel('[data-a=hudmenu]'); tap_sel('[data-a=mgo][data-p=bag]'); pg.wait_for_timeout(300)
   pg.locator('.bagcell', has_text='glaive').first.tap(); pg.wait_for_timeout(200); pg.locator('#ipop [data-a=equip]').first.tap(); pg.wait_for_timeout(300); tap_sel('[data-a=close]')
   out['swap'] = ev("() => ({ weapon: __SF.W.n, ready: __SF.P.sw.ready, armed: __SF.P.armed, arrowsKept: __SF.SF.count(__SF.P.pack, 'arrow') })")

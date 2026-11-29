@@ -157,9 +157,17 @@ GEAR.npcLook = (seed, o) => {
 GEAR.RIG_ANIMS = { idle: 4, walk: 8, run: 8, ready: 4, unarmed: 8, slash1h: 8, slash2h: 8, chop1h: 8, chop2h: 8, blunt1h: 8, blunt2h: 8, thrust1h: 8, thrust2h: 8,
   polearm: 8, staff: 8, bow: 8, crossbow: 8, cast1h: 8, cast2h: 8, caststaff: 8, block: 6, hit: 4, death: 8, corpse: 1, mine: 8, chopwood: 8, smith: 8, bandage: 8, fish: 8 };
 // gameplay weapon id → [attack animation, weapon geometry]; every SF.WEAPONS id is mapped (tests check it)
-GEAR.WEAPON_RIG = { unarmed: ['unarmed', 'fist'], sword: ['slash1h', 'sword'], glaive: ['polearm', 'halberd'], battleaxe: ['chop2h', 'battleaxe'], hatchet: ['chop2h', 'hatchet'],
-  knife: ['slash1h', 'dagger'], pickaxe: ['chop1h', 'pickaxe'], hammer: ['blunt2h', 'warhammer'], mace: ['blunt1h', 'mace'], waraxe: ['chop1h', 'axe'], dagger: ['thrust1h', 'dagger'],
+GEAR.WEAPON_RIG = { unarmed: ['unarmed', 'fist'], sword: ['slash1h', 'sword'], glaive: ['polearm', 'halberd'], battleaxe: ['chop2h', 'battleaxe'], hatchet: ['chop1h', 'hatchet'],
+  knife: ['slash1h', 'dagger'], pickaxe: ['chop2h', 'pickaxe'], hammer: ['blunt2h', 'warhammer'], mace: ['blunt1h', 'mace'], waraxe: ['chop1h', 'axe'], dagger: ['thrust1h', 'dagger'],
   kryss: ['thrust1h', 'kryss'], spear: ['thrust2h', 'spear'], shortbow: ['bow', 'bow'], crossbow: ['crossbow', 'crossbow'], heavycrossbow: ['crossbow', 'heavycrossbow'] };
+// Weapon System V1.1: the 33 new weapons and the crook use the closest existing attack animation and a rig geometry (placeholder until the weapon art batch)
+Object.assign(GEAR.WEAPON_RIG, { broadsword: ['slash1h', 'broadsword'], vikingsword: ['slash1h', 'broadsword'], katana: ['slash1h', 'katana'], scimitar: ['slash1h', 'katana'],
+  cutlass: ['slash1h', 'sword'], boneharvester: ['slash1h', 'sword'], crescentblade: ['slash2h', 'greatsword'], axe: ['chop2h', 'axe'], doubleaxe: ['chop2h', 'doubleaxe'],
+  executionersaxe: ['chop2h', 'battleaxe'], largebattleaxe: ['chop2h', 'doubleaxe'], twohandedaxe: ['chop2h', 'battleaxe'], bardiche: ['polearm', 'bardiche'], scythe: ['polearm', 'bardiche'],
+  warfork: ['thrust1h', 'shortspear'], shortspear: ['thrust2h', 'shortspear'], pike: ['thrust2h', 'spear'], lance: ['thrust1h', 'spear'], doublestaff: ['staff', 'quarterstaff'],
+  sai: ['thrust1h', 'dagger'], club: ['blunt1h', 'club'], maul: ['blunt1h', 'maul'], warmace: ['blunt1h', 'mace'], hammerpick: ['blunt1h', 'warhammer'], scepter: ['blunt1h', 'mace'],
+  blackstaff: ['staff', 'staff'], gnarledstaff: ['staff', 'staff'], quarterstaff: ['staff', 'quarterstaff'], crook: ['staff', 'staff'], tetsubo: ['blunt2h', 'maul'],
+  compositebow: ['bow', 'longbow'], repeatingcrossbow: ['crossbow', 'crossbow'], cleaver: ['chop1h', 'hatchet'], butcherknife: ['slash1h', 'dagger'] });
 GEAR.attackAnim = wid => (GEAR.WEAPON_RIG[wid] || GEAR.WEAPON_RIG.unarmed)[0];
 GEAR.castAnim = wid => { const w = SF.WEAPONS[wid]; return !w || wid === 'unarmed' ? 'cast2h' : w.two ? 'caststaff' : 'cast1h'; };
 /* the player's clip (from the painted traveller sheets, src/game.js playerClip) → rig action and frame */

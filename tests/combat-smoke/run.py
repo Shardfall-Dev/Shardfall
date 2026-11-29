@@ -8,11 +8,11 @@ PRE = open(os.path.join(here, 'prelude.js')).read()
 SW = lambda d: {'sword': 'swordsmanship', 'battleaxe': 'swordsmanship', 'mace': 'macefighting', 'dagger': 'fencing', 'fists': 'wrestling', 'shortbow': 'archery', 'crossbow': 'archery'}
 EXPECT = {
   'weapons.js': {'intervalsMatch': True, 'skills': SW(0), 'allDamaged': True, 'ammo': [17, 17], 'pvpOk': True},
-  'archery.js': {'release': {'arrows': 9, 'inFlight': 1, 'hpBefore': True, 'hpAt09': True, 'hpAt11': True}, 'pursuit': {'moved': True, 'readyWhileMoving': True, 'arrowsWhileMoving': True, 'aimDelay': 0.5, 'oneArrow': True},
+  'archery.js': {'release': {'arrows': 9, 'inFlight': 1, 'hpBefore': True, 'hpAt09': True, 'hpAt11': True}, 'pursuit': {'moved': True, 'readyWhileMoving': True, 'arrowsWhileMoving': True, 'aimDelay': 0.4, 'oneArrow': True},
                  'moveInFlight': {'arrows': 1, 'noDamage': True, 'wide': True}, 'repeatTaps': 1, 'losRelease': {'fired': False, 'arrows': 0, 'ready': True}, 'rangeRelease': {'fired': False, 'arrows': 0},
                  'blocked': {'label': True, 'noDamage': True}, 'miss': {'label': True, 'blocked': False}, 'deadBefore': {'arrows': 1, 'log': 'Your target fell before the shot landed.'},
-                 'empty': {'ready': True, 'warned': True}, 'xbowArrows': False, 'xbowBolt': [True, 2, 5], 'hxbowInterval': 7.5},
-  'swaps.js': {'swapDuring': {'readyAfterEquip': False, 'wait': 1.25}, 'cycle': {'fistsReadyAfter': 1.5, 'glaiveSwungAt': 1.55, 'plainGlaive': 3.0},
+                 'empty': {'ready': True, 'warned': True}, 'xbowArrows': False, 'xbowBolt': [True, 2, 5], 'hxbowInterval': 4.75},
+  'swaps.js': {'swapDuring': {'readyAfterEquip': False, 'wait': 1.5}, 'cycle': {'fistsReadyAfter': 2.25, 'glaiveSwungAt': 2.3, 'plainGlaive': 3.0},
                'readiness': {'readyBefore': True, 'keptOnRetarget': True, 'held': True, 'keptWhileHeld': True, 'swungWhileHeld': True}, 'prepBlocks': True},
   'mace.js': {'miss': {'stam': 55, 'cond': 100}, 'hit': {'stamLost': 3, 'cond': 97}, 'creatureStamLost': 3, 'sword': {'stamLost': 0, 'cond': 99.8}, 'toPlayer': {'lost': 23, 'expect': 23}},
   'firstaid.js': {'fullHp': {'spent': 0, 'log': 'You are not hurt.'}, 'self': {'spent': 1, 'dur': 15.0, 'kind': 'heal', 'doneEarly': False, 'healed': 43, 'log': 'You heal yourself for 43 HP.'},

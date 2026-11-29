@@ -156,10 +156,10 @@ with sync_playwright() as pw:
     pl = played(page)
     check('opening the corpse rummages; Take All gives one coin cue', pl.count('loot.rummage') == 1 and pl.count('loot.coin') == 1, pl)
     J(page, "__SF.ACT.close()")
-    # skeleton
+    # skeleton (Weapon System V1.1: the swing interval now scales with DEX, so the swing is made ready instead of waiting out the rat kill)
     purge(); sid = spawn('skeleton', 301.6, 296.5, "m.rooted = __SF.GT + 999; m.pacified = __SF.GT + 999"); S_ = f"__SF.ents.find(e => e.id === {sid})"
     tp(page, 300.5, 296.5); page.wait_for_timeout(300); clear(page)
-    J(page, f"(() => {{ const m = {S_}; m.hp = 1; __SF.P.sel = m; __SF.toggleArm(); }})()"); purge(sid); page.wait_for_timeout(1000); J(page, "__SF.P.armed = false")
+    J(page, f"(() => {{ const m = {S_}; m.hp = 1; __SF.P.sw.ready = true; __SF.P.sel = m; __SF.toggleArm(); }})()"); purge(sid); page.wait_for_timeout(1000); J(page, "__SF.P.armed = false")
     pl = played(page)
     check('striking a skeleton: hit.bone and skeleton.death (not flesh)', 'hit.bone' in pl and 'skeleton.death' in pl and 'hit.flesh' not in pl, pl)
     # ranged
