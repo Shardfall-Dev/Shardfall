@@ -1,0 +1,54 @@
+00:01.063  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\daemon_masked.blend"
+walk_check: {
+ "action": "Walk0",
+ "frame_range": [
+  0.0,
+  32.0
+ ],
+ "fps": 24.0,
+ "cycle_s": 1.3333,
+ "feet_bones": [
+  "L_Foot",
+  "R_Foot"
+ ],
+ "pelvis": "Pelvis",
+ "root_travel_m": [
+  0.0,
+  0.0
+ ],
+ "root_range_m": [
+  0.073,
+  0.0003,
+  0.054
+ ],
+ "feet": {
+  "L_Foot": {
+   "lowest_z_m": 0.0204,
+   "planted_pct": 50.5,
+   "planted_speed_y_m_s": 0.895,
+   "planted_speed_y_spread": 1.045,
+   "planted_side_slip_m_s": 0.035,
+   "planted_vertical_m_s": 0.432
+  },
+  "R_Foot": {
+   "lowest_z_m": 0.0236,
+   "planted_pct": 51.5,
+   "planted_speed_y_m_s": 0.893,
+   "planted_speed_y_spread": 1.162,
+   "planted_side_slip_m_s": 0.038,
+   "planted_vertical_m_s": 0.435
+  }
+ },
+ "ground_speed_m_s": 0.894,
+ "root_motion": false,
+ "stride_m": 1.192,
+ "stride_tiles": 1.216,
+ "seam_max_bone_m": 0.0,
+ "verdict": [
+  "L_Foot planted speed is uneven",
+  "R_Foot planted speed is uneven"
+ ]
+}
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit

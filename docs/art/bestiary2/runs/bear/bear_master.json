@@ -1,0 +1,56 @@
+{
+ "source_glb": "assets/art/ludo/bear/v1.0.0/model/bear_rigged.glb",
+ "source_glb_sha256": "403b45d4a16aa1285a09ea06b5cbe82594cc836f5ed9945bbfd7fac6c8202f58",
+ "blender": "5.3.0",
+ "height_m": 1.15,
+ "scale": 1.562397,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 40,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Idle",
+  "Attack",
+  "Hit"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "bbox",
+ "clips": {
+  "Idle": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "idle.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": null
+}

@@ -1,0 +1,76 @@
+{
+ "source_glb": "assets/art/ludo/wraith/v1.0.0/model/wraith_rigged.glb",
+ "source_glb_sha256": "ec1d6a5ce9fb624a698585ee6483c8d03ed522df79ce8a39f14f543b266a80a0",
+ "blender": "5.3.0",
+ "height_m": 1.8,
+ "scale": 1.795005,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 52,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Walk0",
+  "Idle",
+  "Attack",
+  "Hit",
+  "Death"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "root",
+ "clips": {
+  "Idle": {
+   "frames": 61,
+   "fps": 24.0,
+   "cycle_frames": 30,
+   "cycle_start": 16,
+   "cycles": 2.0,
+   "pin_root": false,
+   "source": "idle_idle_loop_quaternius.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 84,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack_1h_slash_diagonal.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 9,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit_hit_chest_quaternius.glb",
+   "mode": "converted"
+  },
+  "Death": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "corpse_shift_m": [
+    0.034,
+    -0.363
+   ],
+   "corpse_size_m": [
+    1.17,
+    2.211
+   ],
+   "pin_root": true,
+   "source": "death_death01_quaternius.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
+}

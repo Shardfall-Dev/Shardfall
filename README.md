@@ -37,7 +37,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `assets/music/v1.0.0/` — the Saltmarsh soundtrack: five MIDI sources, MP3 renders and `soundtrack.json`.
 - `src/assets.js` — embedded sprite sheets and art (data URIs; large, not meant for hand-editing).
 - `src/magery-art.js` — the 64 spell signs as one embedded atlas.
-- `src/bestiary-art.js` — the 17 bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
+- `src/bestiary-art.js` — the bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/v1.3.0/` (Bestiary 2.0 creatures),  `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
 - `assets/bestiary/v1.2.0/` — bestiary v1.2.0: creatures rendered in Blender from Ludo models (the orc), each with its own layout, R mask and colour variants; made by `tools/art-pipeline/bestiary_pack.py` (see `docs/art/orc-pilot/`).
 - `assets/bestiary/v1.1.0/` — bestiary v1.1.0 draft01: boar, marsh hound, mud snapper, mire spider, red deer and brown hare, with `manifest.json`, `validation.json` and `README.txt`; extracted from `assets/bestiary/Shardfall_Bestiary_v1.1.0_draft01.zip`.
 - `src/magic.js` — casting in the world: prepare → hold → release, targets, effects, fields, runes, summons, spellbook panel, hotbar signs.
@@ -75,8 +75,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `server/` — the game server (Node 22, TypeScript, Fastify, WebSocket, PostgreSQL, Supabase Auth): `server/src` (auth, accounts, characters, realtime, world tick, db), `server/dev` (docker compose: PostgreSQL + Supabase Auth + Mailpit), `server/Dockerfile`. `package.json` holds its scripts (`npm run dev`, `migrate`, `typecheck`, `test`). Docs: `docs/server/`.
 - `supabase/migrations/` — the online database schema (schema `game`), applied by the Supabase CLI or `npm run migrate`.
 - `src/tail.html` — closes the game script block and the page.
-- `build.sh` — joins the parts into the game: `./build.sh 0.61.3` → `Shardfall_v0.61.3.html` (web build, about 11 MB); `./build.sh 0.61.3 --offline` → `Shardfall_v0.60_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
-- `Shardfall_v0.61.3.html` — the current built game.
+- `build.sh` — joins the parts into the game: `./build.sh 0.62` → `Shardfall_v0.62.html` (web build, about 11 MB); `./build.sh 0.62 --offline` → `Shardfall_v0.60_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
+- `Shardfall_v0.62.html` — the current built game.
 - `src/gear.js` — equipment appearance (`SF.GEAR`, pure, no DOM): one description of what a character looks like in its equipment, shared by the paper doll, the world sprite, NPCs and corpses: each piece's material channels (metal, wood, hide, cloth) from `SF.matOf` and `EQ.matColor`, stud metal, blade and handle, the occlusion rules (helmets and hair, two-handed weapons and the off hand), a stable appearance key, corpse snapshots, NPC presets and the clip → rig animation map.
 - `src/human-rig.js` — the layered human rig (`HUMAN_RIG`, pure): the classic-humans-v2 body with the layered-armor-v1 armor painter, 112×100 cells, 8 directions, 29 animations, both bodies; builds draw lists that `src/gear-render.js` paints.
 - `src/equipment-art.js` — Medieval Equipment Art v1 pieces and material masks, embedded (generated: `python3 tools/embed_equipment_art.py > src/equipment-art.js` reads `asset-packs/medieval-equipment-art-v1/Shardfall_Medieval_Equipment_Art_v1.zip`; needs Pillow).
@@ -338,6 +338,19 @@ Built on v0.46 (merchant ambushes, #66). Numbered v0.53 because the open server 
 - **Test timing.** The sound smoke waits for the loot panel and for each kill instead of fixed pauses, so "opening the corpse rummages; Take All gives one coin cue" no longer races a slow runner (`tests/sfx-smoke/run.py`) Its mute check also waits for the voices to stop, rather than a fixed 250 ms. The creation smoke's "a new Swordsman kills a rat and bandages himself" now waits out the whole 15 s self-bandage and looks for the heal; at 9 s it only saw the slow natural regen, so one stray hit failed it (`tests/creation-smoke/run.py`). The soak's printout adds each one's town and rest timer.
 
 Tests: check-build, all 15 rules suites, sound smoke (48/48), creation smoke, the adventurer, death, law, phase 5 and 6 and leash world smokes, and 1-day soaks pass (the last one on the final v0.46.1 build, after merging v0.46's merchant ambushes; the ambush rules suite and world smoke pass too). The adventurer smoke's body check now accepts bandages or draughts bought back while resting in town.
+
+## v0.62 — Bestiary 2.0 art: Ludo creatures, rendered in Blender (pack v1.3.0)
+
+Owner decision (2026-11-28): Ludo creatures replace the bestiary v1 art. This build embeds the first batches, made with the orc pipeline (`tools/art-pipeline/make_creature.py`, one command per creature).
+
+- **Pack v1.3.0** (`assets/bestiary/v1.3.0/`): one sheet and one greyscale R mask per creature, each with its own layout (idle, walk, attack, hit, death in 8 directions) and colour variants. Creatures get no armour.
+  - Replace the old art under the same ids: dire_wolf, lizardman, troll, ettin, lich_lord, deer, boar.
+  - New sheets (ids ready for gameplay to wire up): rat, skeleton, bear, zombie, ratman, ogre, cougar, horse, cow, sheep, mummy, wraith, headless_one, cyclops, daemon, goat (the boar attack was re-rolled with Ludo's "Forward Gore" clip).
+- **Quadrupeds** have no walk or death in Ludo's library, so `tools/art-pipeline/blender/quadruped_keys.py` keys a lateral-sequence walk and a tip-over death in Blender from the rig map found by `tools/art-pipeline/quadruped_rig_map.py`.
+- **Humanoids** reuse the orc's Ludo clips by bone name (no new clips bought).
+- `tools/embed_bestiary.py` now merges v1.3.0 too; deer and boar take over the v1.1.0-draft01 ones through `replaces`.
+- Ledger of every Ludo job and credit: `docs/art/bestiary2/ludo_ledger.tsv`; per-creature render reports: `docs/art/bestiary2/runs/<id>/SUMMARY.txt`. Source GLBs and clips are under `assets/art/ludo/<creature>/v1.0.0/`.
+- The hare (six-legged rig, needs a hop gait), winged creatures, spiders and serpents are not done yet.
 
 ## v0.52 — Server Trainers v1: lessons from the townsfolk, on the server (alpha)
 

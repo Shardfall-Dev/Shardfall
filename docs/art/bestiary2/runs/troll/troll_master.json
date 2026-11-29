@@ -1,0 +1,76 @@
+{
+ "source_glb": "assets/art/ludo/troll/v1.0.0/model/troll_rigged.glb",
+ "source_glb_sha256": "519ca24112f31b67002ec737534a49446a03901b4f7c6ee437cb0d7b08063ede",
+ "blender": "5.3.0",
+ "height_m": 1.9,
+ "scale": 1.895302,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 52,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Walk0",
+  "Idle",
+  "Attack",
+  "Hit",
+  "Death"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "root",
+ "clips": {
+  "Idle": {
+   "frames": 61,
+   "fps": 24.0,
+   "cycle_frames": 30,
+   "cycle_start": 16,
+   "cycles": 2.0,
+   "pin_root": false,
+   "source": "idle_idle_loop_quaternius.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 84,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack_1h_slash_diagonal.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 9,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit_hit_chest_quaternius.glb",
+   "mode": "converted"
+  },
+  "Death": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "corpse_shift_m": [
+    0.054,
+    -0.332
+   ],
+   "corpse_size_m": [
+    1.323,
+    2.528
+   ],
+   "pin_root": true,
+   "source": "death_death01_quaternius.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
+}

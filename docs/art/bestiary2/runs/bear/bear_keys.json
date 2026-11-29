@@ -1,0 +1,29 @@
+{
+ "facing_vector": [
+  0.0,
+  -1.0
+ ],
+ "height_m": 1.15,
+ "width_m": 0.848,
+ "walk": {
+  "action": "Walk",
+  "frames": 24,
+  "duty": 0.6,
+  "stride_m": 0.75,
+  "lift_m": 0.07,
+  "stride_px": 30.0,
+  "stride_tiles": 0.663,
+  "phases": {
+   "LH": 0.0,
+   "RH": 0.5,
+   "RF": 0.75,
+   "LF": 0.25
+  }
+ },
+ "death": {
+  "action": "Death",
+  "frames": 20,
+  "roll_deg": 88.0,
+  "side": "right"
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "action": "Walk0",
+ "frame_range": [
+  0.0,
+  32.0
+ ],
+ "fps": 24.0,
+ "cycle_s": 1.3333,
+ "feet_bones": [
+  "L_Foot",
+  "R_Foot"
+ ],
+ "pelvis": "Pelvis",
+ "root_travel_m": [
+  0.0,
+  0.0
+ ],
+ "root_range_m": [
+  0.0667,
+  0.0003,
+  0.0494
+ ],
+ "feet": {
+  "L_Foot": {
+   "lowest_z_m": -0.0495,
+   "planted_pct": 22.7,
+   "planted_speed_y_m_s": 0.947,
+   "planted_speed_y_spread": 1.544,
+   "planted_side_slip_m_s": 0.039,
+   "planted_vertical_m_s": 0.409
+  },
+  "R_Foot": {
+   "lowest_z_m": -0.0507,
+   "planted_pct": 9.3,
+   "planted_speed_y_m_s": 1.361,
+   "planted_speed_y_spread": 0.924,
+   "planted_side_slip_m_s": 0.018,
+   "planted_vertical_m_s": 0.488
+  }
+ },
+ "ground_speed_m_s": 1.154,
+ "root_motion": false,
+ "stride_m": 1.539,
+ "stride_tiles": 1.57,
+ "seam_max_bone_m": 0.0,
+ "verdict": [
+  "L_Foot planted speed is uneven",
+  "R_Foot planted speed is uneven"
+ ]
+}
