@@ -6,8 +6,8 @@
      3 · the hollow heart earth elemental packs, trolls and ogres, and the Hollow Mother in the great cavern.
    Like the Sunken Bell, the levels are sealed 90×90 pockets of the one world map (out in the empty south-west sea, far from any land) and
    stairs move you there at once: no loading screen, no separate map, a save is still a spot on the map. Only existing creatures live here:
-   the Hollow Mother is the earth elemental, scaled up, tinted with moss and given the boss flag. No Ludo art; props are procedural
-   placeholders in the mine kit's palette until the Blender kit replaces them.
+   the Hollow Mother is the earth elemental, scaled up, tinted with moss and given the boss flag. No Ludo art; props, ground and rock faces come
+   from the Blender kit hollowdeep-v1 (src/envkit-art-hollowdeep.js, docs/art/ENVKIT_HOLLOWDEEP_V1.md), with procedural fallbacks.
    The layout comes from its own seeded stream (mulberry(4093)) and is generated after the rest of the world, so nothing outside the three
    pockets and the mouth's stair tile moves. Mining: every rock face in a level rolls from that level's table (SF.DUNGEON_ORE in
    src/rules.js), deeper is better. */
@@ -47,7 +47,39 @@ const HDLMD = {
     g.fillStyle = '#5c5854'; for (let k = 0; k < 7; k++) g.fillRect(X - 13 + k * 4, Y - 38, 2, 36); g.fillStyle = '#d8d0b8'; g.fillRect(X - 4, Y - 8, 8, 3); g.fillRect(X - 2, Y - 13, 5, 5); },
   puddle(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y); g.fillStyle = 'rgba(40,70,90,.55)'; g.beginPath(); g.ellipse(X, Y, 22, 9, 0, 0, 7); g.fill(); g.fillStyle = `rgba(160,200,220,${(.15 + .1 * Math.sin(GT * 2 + p.x)).toFixed(2)})`; g.fillRect(Math.round(X - 8), Math.round(Y - 2), 10, 1); },
   lamp(g, p) { const X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y)); g.fillStyle = '#4a3a28'; g.fillRect(X - 1, Y - 34, 3, 34); g.fillRect(X - 1, Y - 34, 10, 2); g.fillStyle = '#2a2420'; g.fillRect(X + 6, Y - 32, 6, 7); g.fillStyle = '#ffcf70'; g.fillRect(X + 7, Y - 31, 4, 4); } };
-function hdProp(kind, x, y, o) { o = o || {}; const p = place('__lm', x, y, { d: x + y }); p.draw = HDLMD[kind] || MYNOC_LMD[kind] || FLMD[kind] || LMD[kind]; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
+/* Blender kit hollowdeep-v1 (src/envkit-art-hollowdeep.js) where it has the piece; the procedural placeholder otherwise */
+const HD_KIT = { ore_cart: 'hd_cart', cartwheel: 'hd_cart_tipped', beam: 'hd_beam_fallen', timber: 'hd_pick_rack', rack: 'hd_pick_rack', crates: 'hd_crates', ore_pile: 'hd_ore_pile',
+  puddle: 'hd_puddle', fungus: ['hd_fungus_a', 'hd_fungus_b'], cage: 'hd_cage', bones: 'hd_bones', spoil: 'hd_spoil' };
+function hdProp(kind, x, y, o) { o = o || {};
+  if (kind === 'rails' && ENV_SPR.hd_rails_x) { for (let tx = Math.floor(x); tx <= Math.floor(o.extra.x1); tx++) { const p = place('hd_rails_x', tx + .5, y, { d: tx + y - .4 }); p.dun = 1; }   // one tile of track at a time, a loaded cart on it
+    const cx = Math.floor(x + (o.extra.x1 - x) * .7) + .5; if (ENV_SPR.hd_cart) { const p = place('hd_cart', cx, y, { col: true }); p.dun = 1; } return; }
+  let k = HD_KIT[kind]; if (Array.isArray(k)) k = k[hash(Math.floor(x * 3), Math.floor(y * 3)) % k.length];
+  if (k && ENV_SPR[k]) { const p = place(k, x, y, { col: !!o.col && !!ENV_COL[k] }); p.dun = 1; return p; }
+  const p = place('__lm', x, y, { d: x + y }); p.draw = HDLMD[kind] || MYNOC_LMD[kind] || FLMD[kind] || LMD[kind] || HDLMD.lamp; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
+/* drawing underground: the kit's wet cave floor and standing water, Blender rock faces (tinted to their metal once you have
+   surveyed and identified them, spent when exhausted), the camp smelter and hanging lanterns. Falls back to the old tiles. */
+const HD_FLOOR = new Set([T.CF, T.RK, T.LP, T.FG, T.AN, T.CH]);
+const hdIn = (x, y) => { const L = levelOf(x, y); return !!L && L.dg === 'hollowdeep'; };
+function dunGroundId(t, x, y) { if (!hdIn(x, y)) return null; const v = 1 + hash(x, y) % 4, id = t === T.SH ? 'ground_hd_floor_wet_' + v : HD_FLOOR.has(t) ? 'ground_hd_floor_' + v : null; return id && ENV_SPR[id] ? id : null; }
+const HD_TINT = new Map(), HD_MASKI = {};
+function hdTinted(id, metal) {
+  const key = id + '#' + metal; if (HD_TINT.has(key)) return HD_TINT.get(key);
+  const src = typeof ENV_MASK !== 'undefined' && ENV_MASK[id], s = ENV_SPR[id], im = s && ENVI[s[0]]; if (!src || !im) return null;
+  let mk = HD_MASKI[id]; if (!mk) { mk = HD_MASKI[id] = new Image(); mk.src = src; } if (!mk.complete || !mk.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = s[3]; c.height = s[4]; const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(mk, 0, 0); const M = g.getImageData(0, 0, s[3], s[4]).data; g.clearRect(0, 0, s[3], s[4]); g.drawImage(im, s[1], s[2], s[3], s[4], 0, 0, s[3], s[4]);
+  const d = g.getImageData(0, 0, s[3], s[4]), A = d.data, col = SF.METAL[metal].col, Pc = [1, 3, 5].map(j => parseInt(col.slice(j, j + 2), 16)), ref = 140;   // the ore is painted as plain iron (luminance about 140)
+  for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255, tt = (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) / ref; for (let j = 0; j < 3; j++) A[i + j] = A[i + j] * (1 - wp) + bsTone(Pc[j], tt) * wp; }
+  g.putImageData(d, 0, 0); HD_TINT.set(key, c); return c;
+}
+function dunTall(g, t, x, y) {
+  if ((t !== T.RK && t !== T.FG && t !== T.LP) || !hdIn(x, y)) return false;
+  let id = t === T.FG ? 'hd_forge' : t === T.LP ? 'hd_lantern' : null, metal = null;
+  if (t === T.RK) { const st = RES.get(y * W + x); if (st && st.n <= 0) id = 'hd_vein_spent'; else { id = ['hd_vein_a', 'hd_vein_b', 'hd_vein_c'][hash(x, y) % 3]; const sv = P && P.cx && P.cx.survey && surveyOf(x, y); if (sv && sv.id && sv.id !== 'iron') metal = sv.id; } }
+  const s = ENV_SPR[id]; if (!s || !ENVI[s[0]]) return false;
+  const tc = metal && hdTinted(id, metal); if (tc) { g.drawImage(tc, Math.round(SX(x + .5, y + .5) - s[5]), Math.round(SY(x + .5, y + .5) - s[6])); return true; }
+  envDraw(g, id, x + .5, y + .5); return true;
+}
 
 function genHollowdeep() {
   const r = mulberry(4093), pk = a => a[Math.floor(r() * a.length)], Ls = LEVELS.filter(L => L.dg === 'hollowdeep');
@@ -78,7 +110,7 @@ function genHollowdeep() {
   const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
   // 3. the miners' camp by the entrance: a working forge and anvil to smelt what you dig, timber, crates and a lamp; nothing spawns here
   { const o = A[0], fx = o.x + 2, fy = o.y + 1; tSet(fx, fy, T.FG); tSet(fx + 2, fy, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'hollowdeep' }, { k: 'anvil', x: fx + 2, y: fy, town: 'hollowdeep' });
-    hdProp('timber', o.x + o.w - 2.5, o.y + 1.5); hdProp('crates', o.x + o.w - 2.5, o.y + o.h - 1.5, { col: .4 }); hdProp('rack', o.x + 1.5, o.y + o.h - 1.5); tSet(o.x + o.w - 2, o.y + 1 + Math.floor(o.h / 2), T.LP); }
+    hdProp('ore_pile', o.x + o.w - 2.5, o.y + 1.5); hdProp('crates', o.x + o.w - 2.5, o.y + o.h - 1.5, { col: .4 }); hdProp('rack', o.x + 1.5, o.y + o.h - 1.5); tSet(o.x + o.w - 2, o.y + 1 + Math.floor(o.h / 2), T.LP); }
   // 4. rock faces: on the walls of the rooms, never in a gallery mouth (the galleries meet a room on its centre row and column)
   const spots = (o) => { const out = []; for (let x = o.x; x < o.x + o.w; x++) for (const y of [o.y, o.y + o.h - 1]) out.push([x, y]); for (let y = o.y + 1; y < o.y + o.h - 1; y++) for (const x of [o.x, o.x + o.w - 1]) out.push([x, y]);
     return out.filter(([x, y]) => Math.abs(x - o.cx) > 2 && Math.abs(y - o.cy) > 2 && Math.abs(x - (o.cx + 1)) > 2 && Math.abs(y - (o.cy + 1)) > 2 && free(x, y)); };
@@ -120,4 +152,4 @@ function hdArt() {
   } catch (err) { console.warn('hollowdeep: could not recolour the Hollow Mother', err); return; }
   if (!hdArtTimer) hdArtTimer = setTimeout(() => { hdArtTimer = 0; hdArt(); }, 400);
 }
-Object.assign(window.__SF, { HD, HD_LEVEL, levelOf, genHollowdeep, frontierCanInteract });
+Object.assign(window.__SF, { HD, HD_LEVEL, levelOf, genHollowdeep, frontierCanInteract, dunGroundId, dunTall, hdTinted });

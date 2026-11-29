@@ -26,7 +26,7 @@ Faces hold 18 / 20 / 24 strokes (a surface G3 seam holds 16). Level 1 is richer 
 - **Entrance:** the cave mouth at the Hollowdeep site (an earth elemental still guards it outside). The miners' old camp by the stairs on level 1 has a working forge and anvil, timber, crates and a pick rack; nothing spawns there.
 - **The Hollow Mother:** the earth elemental at 2.6× size (art scale 1.75), moss-tinted from the earth elemental's own sheet, 700 hp, 40–56 melee, a 2.8 m stomp, a thrown stone (26–36, range 8) and a ward. Loot: 350–600 gold, iron bars, verite and valorite ore; plate chest and leggings, great helm, war hammer and a pickaxe as rare drops; two tier-3 chests in her cavern.
 - **Chests:** level 1 tier 1–2, level 2 tier 2, level 3 tier 3 (trapped half the time from tier 2, as in the Bell).
-- **Art:** procedural placeholder props now (carts on rails, timber, beams, puddles, glowing fungus, cages, bones). The Blender kit `hollowdeep-v1` (vein faces with an R mask for the 9 metal colours, carts, rails, mine timbers, fungus, cages, wet cave floors) is being rendered on the owner's PC and replaces them in a follow-up.
+- **Art:** the Blender kit `hollowdeep-v1` (`docs/art/ENVKIT_HOLLOWDEEP_V1.md`): kit floors (`dunGroundId`), rock faces, smelter and lanterns drawn in place of their tiles (`dunTall`), props through `hdProp` (kit piece where it exists, procedural fallback). A surveyed, identified face is tinted to its metal from the R mask (`hdTinted`).
 
 ## The full plan (draft 2, 2026-11-29)
 
