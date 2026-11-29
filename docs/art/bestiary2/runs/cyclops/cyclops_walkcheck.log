@@ -1,4 +1,4 @@
-00:02.953  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_masked.blend"
+00:01.031  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_masked.blend"
 walk_check: {
  "action": "Walk0",
  "frame_range": [
@@ -17,32 +17,32 @@ walk_check: {
   0.0
  ],
  "root_range_m": [
-  0.0875,
-  0.0004,
-  0.0648
+  0.0756,
+  0.0003,
+  0.056
  ],
  "feet": {
   "L_Foot": {
-   "lowest_z_m": 0.0036,
-   "planted_pct": 49.5,
-   "planted_speed_y_m_s": 1.07,
-   "planted_speed_y_spread": 1.16,
-   "planted_side_slip_m_s": 0.043,
-   "planted_vertical_m_s": 0.478
+   "lowest_z_m": 0.0031,
+   "planted_pct": 50.5,
+   "planted_speed_y_m_s": 0.931,
+   "planted_speed_y_spread": 1.098,
+   "planted_side_slip_m_s": 0.037,
+   "planted_vertical_m_s": 0.461
   },
   "R_Foot": {
-   "lowest_z_m": 0.0045,
-   "planted_pct": 50.5,
-   "planted_speed_y_m_s": 1.073,
-   "planted_speed_y_spread": 1.389,
-   "planted_side_slip_m_s": 0.042,
-   "planted_vertical_m_s": 0.473
+   "lowest_z_m": 0.0039,
+   "planted_pct": 52.6,
+   "planted_speed_y_m_s": 0.937,
+   "planted_speed_y_spread": 1.248,
+   "planted_side_slip_m_s": 0.037,
+   "planted_vertical_m_s": 0.562
   }
  },
- "ground_speed_m_s": 1.072,
+ "ground_speed_m_s": 0.934,
  "root_motion": false,
- "stride_m": 1.429,
- "stride_tiles": 1.458,
+ "stride_m": 1.245,
+ "stride_tiles": 1.27,
  "seam_max_bone_m": 0.0,
  "verdict": [
   "L_Foot planted speed is uneven",

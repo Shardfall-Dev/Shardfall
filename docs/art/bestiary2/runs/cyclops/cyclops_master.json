@@ -2,8 +2,8 @@
  "source_glb": "assets/art/ludo/cyclops/v1.0.0/model/cyclops_rigged.glb",
  "source_glb_sha256": "dd239d67e97ce917e82b66046e03cd471d5b5339997506ed51f6b3c30ea84f62",
  "blender": "5.3.0",
- "height_m": 2.2,
- "scale": 2.203539,
+ "height_m": 1.9,
+ "scale": 1.903056,
  "feet_z": 0.0,
  "armature": "Armature",
  "bones": 52,
@@ -60,12 +60,12 @@
    "cycle_start": 0,
    "cycles": 1,
    "corpse_shift_m": [
-    0.054,
-    -0.645
+    0.046,
+    -0.557
    ],
    "corpse_size_m": [
-    1.627,
-    3.275
+    1.405,
+    2.828
    ],
    "pin_root": true,
    "source": "death_death01_quaternius.glb",

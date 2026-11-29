@@ -1,7 +1,2 @@
 bestiary_pack: cyclops, 32 columns x 8 rows (5120x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
-  FAIL attack/S/Attack05: touches the cell border (36, 0, 115, 144) (no room)
-  FAIL attack/SW/Attack05: touches the cell border (57, 0, 110, 146) (no room)
-  FAIL attack/W/Attack05: touches the cell border (45, 0, 118, 145) (no room)
-  FAIL attack/NW/Attack07: touches the cell border (35, 0, 115, 143) (no room)
-  FAIL attack/N/Attack07: touches the cell border (49, 0, 118, 144) (no room)
-bestiary_pack: 5 problem(s)
+bestiary_pack: all checks pass

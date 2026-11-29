@@ -13,16 +13,10 @@ make_creature: cyclops (cyclops) with C:\Program Files\Blender Foundation\Blende
   $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\cyclops.blend -P tools/art-pipeline/blender/creature_masks.py -- ...
   $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_masked.blend -P tools/sprites3d/sf_render.py -- --config C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_render.json
   $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_masked.blend -P tools/art-pipeline/blender/walk_check.py -- --action Walk0 --report C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_walk.json
-  strideTiles from walk_check: 1.458
+  strideTiles from walk_check: 1.27
 bestiary_pack: cyclops, 32 columns x 8 rows (5120x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
-  FAIL attack/S/Attack05: touches the cell border (36, 0, 115, 144) (no room)
-  FAIL attack/SW/Attack05: touches the cell border (57, 0, 110, 146) (no room)
-  FAIL attack/W/Attack05: touches the cell border (45, 0, 118, 145) (no room)
-  FAIL attack/NW/Attack07: touches the cell border (35, 0, 115, 143) (no room)
-  FAIL attack/N/Attack07: touches the cell border (49, 0, 118, 144) (no room)
-bestiary_pack: 5 problem(s)
+bestiary_pack: all checks pass
  
-make_creature: bestiary_pack reported problems (see above); the sheet was still written
 bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\cyclops_preview.gif
 
 make_creature: cyclops done
