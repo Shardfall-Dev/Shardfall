@@ -1,0 +1,40 @@
+# Environment kits (tools/envkit)
+
+Reproducible environment art for the isometric world: buildings, props, trees and ground, made from code in Blender
+and packed into the game's existing environment-kit tables (`ENV_ATLAS`, `ENV_SPR`, `ENV_COL`).
+
+| File | What it does |
+|---|---|
+| `kit_blender.py` | builds every 3D piece (walls, corners, gables, slate roofs, chimneys, posts, forge hearth, anvil, tub, rack, trees…) with `bpy` and renders it with the game camera |
+| `kit_ground.py` | ground tiles (periodic textures, so they tile without seams) and road verges (edge, rounding and corner-fill overlays) |
+| `kit_pack.py` | 2x renders → pixel-art sprites (alpha-weighted reduction, adaptive palette, grading, outline and one-level shadow for props) → atlas, manifest, contact sheet and `src/envkit-art.js` |
+
+## Export command (mining-v1)
+
+```sh
+python3 -m venv work/bpyenv && work/bpyenv/bin/pip install bpy==5.3.0 numpy   # once; or use Blender 5.x: blender -b -P tools/envkit/kit_blender.py -- …
+python3 tools/envkit/kit_ground.py --kit mining-v1 --out work/envkit/mining-v1/raw
+work/bpyenv/bin/python tools/envkit/kit_blender.py --kit mining-v1 --out work/envkit/mining-v1/raw --samples 32
+python3 tools/envkit/kit_pack.py --kit mining-v1 --raw work/envkit/mining-v1/raw
+./build.sh <version>
+```
+
+About 20 s on 4 CPU cores. `--only id,id` re-renders single pieces. Outputs:
+
+- `assets/art/envkit/mining-v1/atlas_mining.png` — the atlas (the build embeds it through `src/envkit-art.js`)
+- `assets/art/envkit/mining-v1/manifest.json` — every sprite `[atlas, sx, sy, w, h, pivotX, pivotY]`, colliders, kinds
+- `assets/art/envkit/mining-v1/contact_sheet.png` — review sheet
+- `src/envkit-art.js` — generated; never edit by hand
+
+`work/` (raw renders, optional `.blend` files from `--save-blend`) is git-ignored and never shipped.
+
+## Camera and scale contract
+
+Yaw 45°, elevation 30°, orthographic. One tile = 1 m. Screen X = (x − y)·32, screen Y = (x + y)·16 − z·39.19, so 1 m across
+the view is 45.25 px. Game axes map to Blender as (x, y, z) → (x, −y, z). The sun comes from the screen's left and a little
+in front (lit +y faces, shaded +x faces), matching the Saltmarsh kit. Pieces render at 2x and are reduced.
+
+Building modules follow the Saltmarsh contract so `kitBuilding` takes them by material name: walls run along a grid edge
+(x walls from (0,0) to (1,0), z walls from (0,0) to (0,1)), 2.35 m high and 0.15 m thick; door openings span 0.16–0.84
+(the Saltmarsh door leaves fit); roofs come in far/near pairs over two tiles with the ridge at 3.25 m; gables sit on the
+end walls. Props are anchored at their foot, trees at the trunk.

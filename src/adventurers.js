@@ -131,9 +131,19 @@ function advStuck(e) {
   if (A.ground) { A.bad = (A.bad || []).filter(b => GT < b.until).slice(-15); A.bad.push({ x: A.ground.x, y: A.ground.y, until: GT + 1800 }); A.ground = null; }
   advSet(e, 'return', ['stuck: heading home']); A.thinkAt = GT + 1; return true;
 }
+/* v0.45.1: far from home, beyond where its hunting grounds lie. An adventurer far from home (it moved on to another town, or was
+   chased off) used to go on hunting: grounds are picked around its home town, hundreds of metres away, and the one direct search
+   meant to fail fast on an unreachable ground failed on every one, so it stood still for game hours (the flaky soak check). The
+   stuck watchdog's 'return' was undone by its next thought, which chose 'hunt' again. Far from home it now heads home first, and a
+   journey that long follows the roads (the travel graph) instead of one direct search that always ran out of time. A ground it
+   already stands on (a merchant's cry for help on the road, src/ambush.js) it works out first, then goes home. */
+const advFar = e => { const G = advTownGeo(e); return Math.hypot(e.x - G.center.x, e.y - G.center.y) > ADV.cfg.hunt.max + 60; };
 /* the town it calls home: inside its jurisdiction counts as in town */
 const advTownGeo = e => advGeo(e.adv.town);
-const advInTown = e => { const G = advTownGeo(e); return Math.hypot(e.x - G.center.x, e.y - G.center.y) < Math.min(NPC_JURISDICTION, 40); };
+/* v0.46.1: the town reaches at least past its inn. Moonglen's inn stands 51 m from the square, beyond the 40 m: an adventurer walking
+   to it for the night left 'town' at 40 m, its next thought sent it home, back inside it was in town again, and it shuffled on that
+   line for game hours (the flaky soak check). */
+const advInTown = e => { const G = advTownGeo(e), h = G.hall, R = Math.max(Math.min(NPC_JURISDICTION, 40), h ? Math.hypot(h.x - G.center.x, h.y - G.center.y) + (h.r || 2) + 4 : 0); return Math.hypot(e.x - G.center.x, e.y - G.center.y) < R; };
 const advNight = () => { const h = hourOfDay(); return h >= ADV.cfg.nightAt || h < ADV.cfg.dayStart; };
 function advSay(e, lines, gap) { if (!advNear(e) || GT < (e.adv.sayAt || 0)) return; e.adv.sayAt = GT + (gap || 8); say(e, typeof lines === 'string' ? lines : pick(lines)); }
 
@@ -165,8 +175,10 @@ function advThink(e) {
     foe: foe ? { ratio: foe.ratio } : null, cur: A.mode, skip: { shop: GT - (A.noShop ?? -1e9) < 120, repair: GT - (A.noRepair ?? -1e9) < 120 } };
   // hysteresis: once running, keep running until nothing has been after it for 6 s
   if (A.mode === 'flee') { const chased = ents.some(c => c.kind === 'mon' && alive(c) && c.target === e && dist(c, e) < 18) || (e.foe === P && LAW.rights(aidOf(e), aidOf(P), GT) && dist(e, P) < 14);
-    if (chased) A.safeAt = GT; if (GT - (A.safeAt || 0) < 6 && !(s.inTown && !chased)) return; }
+    if (chased) A.safeAt = GT; if (GT - (A.safeAt || 0) < 6 && !(s.inTown && !chased) && !advCornered(e, s)) return; }
   let d = SIM.advChoose(s, C);
+  const cor = d.act === 'flee' && advCornered(e, s); if (cor) { foe = { c: cor, ratio: ecoPower(cor) / Math.max(1, ecoPower(e)) }; d = { act: 'fight', why: ['cornered at home'] }; }
+  if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e) && s.inTown && s.hpF < .9) { if (A.mode !== 'town') { A.spot = null; e.nav = null; } advSet(e, 'town', ['resting before going back for my body']); return; }   // v0.46.1: badly hurt, it heals in town first, not straight back to what killed it
   if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e)) { if (A.mode !== 'reclaim') { e.nav = null; advSet(e, 'reclaim', ['going back for my body']); } return; }   // first, its own body (also after running from a fight)
   if (A.crim && d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {   // an outlaw robs the dead it has no right to (src/npcdeath.js)
     const b = crimBodyFor(e); if (b) { advSet(e, 'loot', ['robbing ' + b.name]); A.lootQ = b; return; } }
@@ -180,12 +192,22 @@ function advThink(e) {
   if (d.act === 'flee') { if (A.mode !== 'flee') { ADV.stats.flees++; A.safeAt = GT; e.nav = null; advSay(e, ['Fall back!', 'Too many of them!', 'I need to get out of here!'], 4); } e.foe = null; advSet(e, 'flee', d.why); return; }
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
+  if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.45.1: see advGiveUp
+  if (!s.inTown && advFar(e) && !(A.ground && A.groundAt && Math.hypot(A.ground.x - e.x, A.ground.y - e.y) < 60)) { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', ['far from home']); return; }   // v0.45.1: hunting grounds lie within C.hunt.max of home
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
-  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
+  if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5 && Object.keys(LIFE_TOWNS).some(k => k !== A.town && !(A.dry && A.dry[k] > GT))) {   // v0.55: never move on when every other town is still 'dry' (to was undefined: soak crash in lifeTownGeo)
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
     if (to) { A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; } }   // v0.43.2: every other town hunted out (dry): it stays (to was undefined and lifeTownGeo threw)
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
   advSet(e, 'hunt', d.why);
+}
+/* v0.47.2: run home, and at home with nowhere left to run, turn and fight. An outlaw's camp has no guards: one that fled home from a
+   hound kept stepping away from it on the camp's square for minutes, struck again and again, never hitting back (found while
+   chasing the soak flake). */
+function advCornered(e, s) {
+  if (!s.inTown) return null; const G = advTownGeo(e); if (Math.hypot(e.x - G.center.x, e.y - G.center.y) > 12) return null;
+  let best = null, bd = 6; for (const c of ents) { if (c.kind !== 'mon' || !alive(c) || c.target !== e) continue; const d = dist(c, e); if (d < bd) { bd = d; best = c; } }
+  return best;
 }
 function advSet(e, mode, why) { const A = e.adv; if (A.mode !== mode) { A.modeAt = GT; A.mode = mode; } A.why = why; }
 
@@ -269,7 +291,7 @@ function advFight(e, dt) {
   if (!fighterAlive(t) || (t !== P && t.hidden) || (t === P && P.hidden) || dist(e, t) > C.leash) { if (t && !fighterAlive(t) && t.kind === 'mon') advSay(e, ['Got it.', 'That is done.', 'Next!'], 10); e.foe = null; advSet(e, A.was && A.was !== 'fight' ? A.was : 'hunt', ['fight over']); A.thinkAt = 0; return; }
   if (A.prep) { e.speed = 0; return; }
   if (GT - Math.max(e.lastCombat ?? -99, A.modeAt || 0, A.foeAt || 0) > 10) {   // ten seconds without a blow either way: out of reach (water, a wall, it fled). Leave it for a minute
-    (A.ignore || (A.ignore = {}))[t.id] = GT + 60; e.foe = null; advSet(e, A.was && A.was !== 'fight' ? A.was : 'hunt', ['could not reach it']); A.thinkAt = 0; return; }
+    advUnreach(e, t); e.foe = null; advSet(e, A.was && A.was !== 'fight' ? A.was : 'hunt', ['could not reach it']); A.thinkAt = 0; return; }
   e.nav = null; const w = weaponOfActor(e), d = dist(e, t), ranged = !!w.ammo, sees = los(e, t);
   if (A.style === 'mage') {                                         // a mage keeps its distance and wrestles only when cornered
     if (d < 2.2 && t.kind === 'mon') { if (d <= w.reach * .9 && sees) { e.speed = 0; faceToward(e, t.x, t.y); swingAt(e, t); } else allyStep(e, e.x - (t.x - e.x), e.y - (t.y - e.y), dt); return; }
@@ -278,6 +300,16 @@ function advFight(e, dt) {
   if (ranged && t.kind === 'mon' && d < 3.2 && t.target === e) { allyStep(e, e.x - (t.x - e.x), e.y - (t.y - e.y), dt); return; }   // an archer gives ground
   if (d > w.reach * .9 || !sees) { allyStep(e, t.x, t.y, dt); return; }
   e.speed = 0; faceToward(e, t.x, t.y); swingAt(e, t);
+}
+/* v0.47.2: leaving a creature it cannot reach for longer each time. One it can see but not walk to (a wisp over the ash pits, a
+   smuggler behind a fence) was left alone for a minute, then picked again from the same spot: fight 10 s, hunt, fight again, for
+   game hours by its camp (the flaky soak check: mott-cutpurse, vesk-cutthroat). The stuck watchdog never fired because each
+   short walk at it and back reset its clock. Now the second miss leaves it 4 minutes, the third 16, then 30. */
+function advUnreach(e, t) {
+  const A = e.adv, ig = A.ignore || (A.ignore = {}), un = A.unreach || (A.unreach = {}), n = Math.min(4, (un[t.id] && un[t.id].n || 0) + 1);
+  un[t.id] = { n, at: GT }; ig[t.id] = GT + Math.min(1800, 60 * Math.pow(4, n - 1));
+  const ks = Object.keys(un); if (ks.length > 24) { ks.sort((a, b) => un[a].at - un[b].at); for (const k of ks.slice(0, ks.length - 24)) delete un[k]; }   // bounded: creatures respawn with new ids
+  for (const k in ig) if (ig[k] <= GT) delete ig[k];
 }
 function advFlee(e, dt) {
   const A = e.adv, G = advTownGeo(e);
@@ -307,6 +339,14 @@ function advPickGround(e) {
   const c = cands[Math.floor(R() * Math.min(5, cands.length))].m, sn = navSnap(Math.floor(c.x), Math.floor(c.y), 4);
   return sn ? { x: sn[0] + .5, y: sn[1] + .5, near: c.type } : null;
 }
+/* v0.45.1: giving up the hunt while still at home (every hunting ground failed to path, or an outlaw's camp has no game) rests in
+   town for five minutes. Before, 'return' found it already home, 'town' at once, and the next thought sent it hunting again: it
+   stood in the same spot for game hours, flipping between hunt, return and town, where the stuck watchdog (town resets it) and
+   the travel fallback (only for failed journeys) never looked. */
+function advGiveUp(e, why) {
+  const A = e.adv; if (!advInTown(e)) { advSet(e, 'return', [why]); return; }
+  A.huntAt = GT + 300; A.spot = null; e.nav = null; A.ground = null; A.thinkAt = GT + 1; advSet(e, 'town', [why + ': resting in town']);
+}
 function advTravel(e, dt) {
   const A = e.adv, C = ADV.cfg;
   if (e.nav && e.nav.state === 'moving') { navStep(e, dt); return; }
@@ -319,10 +359,12 @@ function advTravel(e, dt) {
     if (A.failN > 6) { const G = advTownGeo(e), p = lifeSpot(e, G.market, 6), seen = q => P && Math.hypot(q.x - P.x, q.y - P.y) < TIER.radii.a + 10;
       if (!seen(e) && !seen(p)) { lifeTeleport(e, p); A.failN = 0; return; }   // stuck for good: it finds its own way home, but only where nobody sees it happen
       if (A.failN > 12) { A.failN = 0; A.retryAt = GT + 20; } }
-    const G = advTownGeo(e); advGo(e, G.center.x, G.center.y + 2, 'home to ' + ADV_TOWN_N[A.town]); return; }
+    const G = advTownGeo(e), nm = 'home to ' + ADV_TOWN_N[A.town];
+    if (advFar(e)) navTo(e, G.center.x, G.center.y + 2, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .6, name: nm }));   // v0.45.1: a long way home goes by the roads, leg by leg
+    else advGo(e, G.center.x, G.center.y + 2, nm); return; }
   // hunt
-  if (!A.ground) { if (A.grounds >= C.grounds) { advSet(e, 'return', ['no luck hunting']); return; } A.ground = advPickGround(e); A.groundAt = 0;
-    if (!A.ground && A.crim) { A.grounds = C.grounds; advSet(e, 'return', ['no game near the camp']); return; }   // outlaws stay by their camp
+  if (!A.ground) { if (A.grounds >= C.grounds) { advGiveUp(e, 'no luck hunting'); return; } A.ground = advPickGround(e); A.groundAt = 0;
+    if (!A.ground && A.crim) { A.grounds = C.grounds; advGiveUp(e, 'no game near the camp'); return; }   // outlaws stay by their camp
     if (!A.ground) { const was = A.town; A.grounds = C.grounds;
       if (A.noGameAt === undefined || GT - A.noGameAt > 600) { A.noGameAt = GT; advSet(e, 'return', ['no game near ' + ADV_TOWN_N[was]]); return; }
       (A.dry || (A.dry = {}))[was] = GT + 3600; const others = Object.keys(LIFE_TOWNS).filter(k => k !== was && !(A.dry[k] > GT)), to = others.length ? others[Math.floor(R() * others.length)] : Object.keys(LIFE_TOWNS).find(k => k !== was); A.town = to; e.town = to; A.spot = null; e.nav = null; A.noGameAt = undefined; ADV.stats.moves++;   // twice in ten minutes: move on (§8: travelling between cities)

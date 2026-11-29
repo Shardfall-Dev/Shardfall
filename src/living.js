@@ -87,9 +87,12 @@ function navCanStep(o) { return (x, y, nx, ny) => {
 function doorOn(x, y) { const ds = DOORK.get(y * W + x); if (ds) for (const d of ds) { const c = d.col, cx = x + .5, cy = y + .5; if (cx + NAV_R > c[0] && cx - NAV_R < c[2] && cy + NAV_R > c[1] && cy - NAV_R < c[3]) return d; } return null; }
 /* species and role rules: who may open doors, who keeps out of protected towns */
 function navPass(o) { return (x, y) => { if (!navStatic(x, y)) return false; if (o.avoidProt && protAt(x, y)) return false; return true; }; }   // doors are judged per step (navCanStep)
-const navCost = (x, y) => { const t = tAt(x, y); return t === T.RD || t === T.BR || t === T.SBR ? .7 : 1; };
-/* a smoothed leg must be free all the way (swept), and must not pass over tiles the search would refuse (protected towns for creatures) */
-function navClear(pass, o) { return (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let i = 1; i < n; i++) if (!pass(Math.floor(ax + .5 + (bx - ax) * i / n), Math.floor(ay + .5 + (by - ay) * i / n))) return false; return segFree(ax + .5, ay + .5, bx + .5, by + .5, o.doors); }; }
+const navCost = (x, y) => { const t = tAt(x, y); return t === T.RD || t === T.BR || t === T.SBR ? .7 : SOFT[t] ? 3 : 1; };   // v0.53: a tree's (or rock's) tile is passable round its trunk, but a path goes round it when it can
+/* is (x, y) inside the trunk of a tree or rock (the soft tiles canStand slides a body round)? */
+function navTrunk(x, y) { const fx = Math.floor(x), fy = Math.floor(y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = SOFT[tAt(fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + NAV_R && Math.abs(y - fy - dy - .5) < h + NAV_R) return true; } return false; }
+/* a smoothed leg must be free all the way (swept), must not pass over tiles the search would refuse (protected towns for creatures), and
+   must not run through a tree trunk (canStand would stop the body there, and its sidestep could wedge it against a wall) */
+function navClear(pass, o) { return (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let i = 1; i < n; i++) { const x = ax + .5 + (bx - ax) * i / n, y = ay + .5 + (by - ay) * i / n; if (!pass(Math.floor(x), Math.floor(y)) || navTrunk(x, y)) return false; }   /* v0.53: never straight through a trunk */ return segFree(ax + .5, ay + .5, bx + .5, by + .5, o.doors); }; }
 const navFlags = o => (o.doors ? 'd' : '') + (o.avoidProt ? 'p' : '');
 /* ask for a path; the answer arrives in a later step (or at once from the cache) */
 /* the nearest standable tile to (x, y) within r, or (x, y) itself: a path starts and ends on open ground */
@@ -109,6 +112,11 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
 function navTick() {
   let left = NAV.budget; NAV.spent = 0;
   const run = (Q, cap) => { let room = cap; while (room > 0 && Q.length) {
+    /* v0.43.2: a search nobody waits for any more is dropped, not finished. Its walker gave up (timeout), was given a new path or
+       goal, or is gone. These used to run on to their node limit (400,000 for an adventurer's long walk): one such search held the
+       background lane for half a minute, every other search queued behind it timed out at 8 s, was asked again and left behind
+       another orphan. Adventurers then stood still for hours and camp patrols never left camp (the flaky soak and patrol checks). */
+    if (Q[0].e && (Q[0].e.gone || Q[0].e.nav !== Q[0].nav || Q[0].nav.job !== Q[0] || Q[0].nav.state !== 'moving')) { const z = Q.shift(); z.status = 'cancelled'; z.search = null; NAV.dropped = (NAV.dropped || 0) + 1; continue; }
     const j = Q[0], before = j.search.expanded, st = j.search.step(room); const used = j.search.expanded - before; room -= Math.max(1, used); NAV.spent += used;
     if (st === 'running') continue;
     Q.shift(); j.status = st;
@@ -184,15 +192,15 @@ function navStep(e, dt) {
   const leg = n.legs[n.li]; if (!leg) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); return; }
   if (leg.kind === 'travel') { e.x = leg.x; e.y = leg.y; if (leg.via !== 'stairs') { for (const [ox, oy] of [[0, 2.7], [2.7, 0], [-2.7, 0], [0, -2.7]]) if (canStand(e, leg.x + ox, leg.y + oy)) { e.x = leg.x + ox; e.y = leg.y + oy; break; } } n.li++; n.wp = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; return; }
   if (!n.wp) {
-    if (!n.job) n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.o, n.retries > 0);
-    if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > 8) return navFail(e, 'timeout'); return; }
+    if (!n.job) { n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.o, n.retries > 0); n.job.e = e; n.job.nav = n; }   // its owner: dropped from the queue once nobody waits for it (navTick)
+    if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > (n.o.low ? 30 : 8)) return navFail(e, 'timeout'); return; }
     if (n.job.status === 'failed') { if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
     n.wi = 1; n.job = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity };
   }
   if (n.wi >= n.wp.length) { n.li++; n.wp = null; n.stuck = 0; n.retries = 0; if (n.li >= n.legs.length) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); } return; }
   const [tx, ty] = n.wp[n.wi], dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy);
-  if (l < .35) { n.wi++; return; }
+  if (l < (SOFT[tAt(Math.floor(tx), Math.floor(ty))] ? SOFT[tAt(Math.floor(tx), Math.floor(ty))] + NAV_R + .1 : .35)) { n.wi++; return; }   // v0.53: a path may run through a tree's tile, but its trunk keeps a body .46 m from the centre: close enough counts
   { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveBy(e, dx / l * s, dy / l * s);
@@ -269,7 +277,7 @@ function devRender() {
   paths: queue ${NAV.jobs.length} (+${NAV.low.length} background) · cache ${NAV.cache.size} · searched ${NAV.searches} · failed ${NAV.failed} · cache hits ${NAV.hits}<br>
   AI ${DEV.aiMs.toFixed(3)} ms/step · audio voices ${SFXA.stats.voices} · save ${saveKB} · last save ${ls ? (ls.ok ? 'ok' : 'FAILED') + ' at ' + Math.round(ls.at) + ' s' : '—'}<br>
   ${devEco()}<br>
-  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}
+  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}<br>${patDev()}
   <hr style="border-color:#334">
   ${B('hour', 'Dawn', 'data-h="5.5"')}${B('hour', 'Noon', 'data-h="12"')}${B('hour', 'Dusk', 'data-h="17.8"')}${B('hour', 'Midnight', 'data-h="0"')}${B('shift', '−1 h', 'data-h="-1"')}${B('shift', '+1 h', 'data-h="1"')}${B('daynight', 'Day/night')}<br>
   ${B('pause', SIMPAUSE ? 'Resume' : 'Pause')}${B('step', 'Step')}${B('adv', 'Run +1 min', 'data-s="60"')}${B('adv', 'Run +10 min', 'data-s="600"')}${DEV.advance ? ' running… ' + Math.ceil(DEV.advance) + ' s' : ''}${B('save', 'Save now')}<br>
