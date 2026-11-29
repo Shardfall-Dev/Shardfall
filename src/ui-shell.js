@@ -75,7 +75,7 @@ function placePanel(fresh) {
 
 /* ---------- the menu: a compact card beside the HUD menu button; the world and the HUD stay visible ---------- */
 const MENU = { open: false, swallow: 0 };
-{ const m = $('#menuScr'); if (m) for (const b of m.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin', bagIcon({ id: b.dataset.icon }, b.closest('.mfoot') ? 24 : 34)); }
+{ const m = $('#menuScr'); if (m) for (const b of m.querySelectorAll('[data-icon]')) { const n = b.closest('.mfoot') ? 24 : 34; b.insertAdjacentHTML('afterbegin', `<i class="mico mico-${b.dataset.p}" aria-hidden="true" style="width:${n}px;height:${n}px"></i>`); }; }
 function placeMenu() {
   const el = $('#menuScr'), bt = $('#b-menu'); if (!el || el.hidden || !bt) return; if (!SAFE.ok) readSafe();
   const k = uiScale(), r = bt.getBoundingClientRect(), w = el.offsetWidth * k, h = el.offsetHeight * k, leftSide = r.left + r.width / 2 < VW / 2;
