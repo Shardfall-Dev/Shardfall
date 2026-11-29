@@ -38,14 +38,14 @@ with sync_playwright() as p:
 
   # 1. who lives where: homes, workplaces, schedules, residents
   r = J(pg, """() => { const S = __SF, T = __T, L = T.L(), by = {}; for (const e of L) by[e.life.prof] = (by[e.life.prof] || 0) + 1;
-    const sch = L.filter(e => e.life.sched); const bad = sch.filter(e => !e.life.home || !e.life.home.b || S.zoneAt(Math.floor(e.life.home.b.cx), Math.floor(e.life.home.b.cy)) !== e.life.town || !e.life.work).map(e => e.name);
+    const sch = L.filter(e => e.life.sched); const bad = sch.filter(e => e.life.prof !== 'caravaner' && (!e.life.home || !e.life.home.b || S.zoneAt(Math.floor(e.life.home.b.cx), Math.floor(e.life.home.b.cy)) !== e.life.town || !e.life.work)).map(e => e.name);   // the caravan folk sleep at their camp (v0.55, src/mynoc-people.js)
     const valid = Object.entries(S.LIFE_SCHED).filter(([k, s]) => !S.SIM.validSchedule(s)).map(([k]) => k);
     const res = S.ents.filter(e => e.kind === 'npc' && e.role === 'resident').map(e => [e.name, e.actorId, e.archetype]);
     const fixed = ['banker', 'healer', 'boat', 'packet', 'ferry', 'quaywarden'].every(r => S.ents.filter(e => e.role === r).every(e => !e.life));
     return { n: L.length, by, bad, valid, res, fixed, trader: [S.LIFE.trader.actorId, S.LIFE.trader.archetype] }; }""")
-  check(r['n'] >= 35 and r['by'].get('guard', 0) >= 8 and r['by'].get('shop', 0) + r['by'].get('smith', 0) >= 9 and r['by'].get('miner') == 2 and r['by'].get('innkeeper') == 2 and r['by'].get('astronomer') == 1 and r['by'].get('student') == 2, f"{r['n']} townsfolk with lives: {r['by']}", r)
+  check(r['n'] >= 60 and r['by'].get('guard', 0) >= 10 and r['by'].get('shop', 0) + r['by'].get('smith', 0) >= 9 and r['by'].get('crewA') == 3 and r['by'].get('crewB') == 3 and r['by'].get('carter') == 1 and r['by'].get('innkeeper') == 3 and r['by'].get('astronomer') == 1 and r['by'].get('student') == 2, f"{r['n']} townsfolk with lives: {r['by']}", r)
   check(not r['bad'] and not r['valid'], 'every scheduled townsperson has a home inside a house of their own town and a workplace; every schedule covers the day', r)
-  check(len(r['res']) == 13 and all(x[1].startswith('npc:') and x[2] == 'civilian' for x in r['res']) and r['trader'] == ['npc:tobin-travelling-merchant', 'merchant'], 'thirteen named residents and the travelling merchant have stable ids and archetypes', r['res'])
+  check(len(r['res']) == 13 + 15 and all(x[1].startswith('npc:') and x[2] == 'civilian' for x in r['res']) and r['trader'] == ['npc:tobin-travelling-merchant', 'merchant'], f"{len(r['res'])} named residents (thirteen from v0.27, the rest Mynoc's) and the travelling merchant have stable ids and archetypes", r['res'])
   check(r['fixed'], 'bankers, healers, ferry and boat crews and the Quaywarden keep their posts (no routine)', r)
 
   # 2. a full accelerated day: the right place at the right time, nobody stuck
@@ -61,10 +61,10 @@ with sync_playwright() as p:
     const needsOk = L.every(e => ['hunger', 'fatigue', 'social', 'safety'].every(k => e.life.needs[k] >= 0 && e.life.needs[k] <= 1)), memOk = L.every(e => e.life.mem.size <= 8);
     return { samples, failed: [...failed], late, needsOk, memOk, ev: S.LIFE.events, stock: S.LIFE.stock }; }""")
   s = r['samples']
-  check(s['h10']['shopsAtWork'] == s['h10']['shopN'] and s['h10']['working'] == 5 and s['h10']['astro'] == 'sleep@home', f"10:00 — all {s['h10']['shopN']} shopkeepers and innkeepers at their counters, the astronomer asleep after her night shift; the miners, woodcutters and the fisherwoman at work ({s['h10']['gathering']} at their field, the rest walking a load to town or back)", s['h10'])
+  check(s['h10']['shopsAtWork'] == s['h10']['shopN'] and s['h10']['working'] == 6 and s['h10']['astro'] == 'sleep@home', f"10:00 — all {s['h10']['shopN']} shopkeepers and innkeepers at their counters, the astronomer asleep after her night shift; the miners, woodcutters and the fisherwoman at work ({s['h10']['gathering']} at their field, the rest walking a load to town or back)", s['h10'])
   check(s['h1236']['eating'] >= 12, f"12:36 — {s['h1236']['eating']} townsfolk at their midday meal in the hall or the yard", s['h1236'])
   check(s['h19']['social'] >= 14, f"19:00 — {s['h19']['social']} townsfolk meeting at the hall and the yard", s['h19'])
-  check(s['h03']['asleepHome'] == s['h03']['n'] and s['h2330']['asleepHome'] >= s['h2330']['n'] - 2 and s['h2330']['astro'] == 'work' and not s['h03']['astro'].startswith('sleep'), f"03:00 — all {s['h03']['n']} asleep in their own homes (at 23:30 all but the two innkeepers), while the astronomer is up through the night at the observatory", s)
+  check(s['h03']['asleepHome'] == s['h03']['n'] and s['h2330']['asleepHome'] >= s['h2330']['n'] - 3 and s['h2330']['astro'] == 'work' and not s['h03']['astro'].startswith('sleep'), f"03:00 — all {s['h03']['n']} asleep in their own homes (at 23:30 all but the three innkeepers), while the astronomer is up through the night at the observatory", s)
   check(not r['failed'] and max(r['late'].values() or [0]) <= 10, 'over the whole day no journey failed and nobody was stranded away from where their schedule wanted them', r)
   check(r['needsOk'] and r['memOk'], 'needs stay between 0 and 1; memories stay bounded', r)
   check(r['stock']['mynoc']['ore'] > 0 and r['stock']['mynoc']['pine'] > 0 and r['stock']['vespar']['fish'] > 0 and r['stock']['skara']['pine'] > 0, f"the day's work reached the stores: {r['stock']}", r)
@@ -78,11 +78,11 @@ with sync_playwright() as p:
   check(r['bank'] == 'bank', 'the Vespar bank still opens at night', r)
 
   # 4. resource workers take real strokes from real nodes and sell the haul
-  r = J(pg, """() => { const S = __SF, T = __T, d = T.by('Durn'); S.WS.clock.setDayMinutes(S.GT, 120); T.hour(6); d.life.carry = 0; d.life.needs = S.SIM.newNeeds(); S.lifeResume(d); const g0 = d.life.gold, s0 = S.LIFE.stock.mynoc.ore;
+  r = J(pg, """() => { const S = __SF, T = __T, d = T.by('Durn'); S.WS.clock.setDayMinutes(S.GT, 120); T.hour(6); d.life.carry = 0; d.life.needs = S.SIM.newNeeds(); S.lifeResume(d); const g0 = d.life.gold, mo = () => { const m = S.LIFE.stock.mynoc, g = S.LIFE.npcs.find(e => e.life.prof === 'carter'); return m.ore + (m.camp || 0) + (m.forge || 0) + (g && g.life.cart || 0); }, s0 = mo();   /* v0.55: Mynoc's hauls go via the mining camp, the carter's cart and the forge yard */
     const ev = []; const off = S.WS.bus.on('ResourceGathered', e => { if (e.actor === d.actorId) ev.push(e); });
     T.run(80, () => ev.length >= 3); const n = ev[0] && ev[0].node, nx = n % S.GW, ny = Math.floor(n / S.GW), st = ev[0] && S.RES.get(n);
     const sold0 = d.life.mem.size; d.life.carry = 8; T.run(400, () => d.life.carry === 0); off();
-    return { node: ev[0] ? [nx, ny] : null, tile: ev[0] && S.tAt(nx, ny) === S.T.RK, zone: ev[0] && S.zoneAt(nx, ny), stock: st && [st.n, st.max], ev: ev.length, item: ev[0] && ev[0].item, sold: d.life.carry === 0, gold: d.life.gold - g0, stores: S.LIFE.stock.mynoc.ore - s0, mem: d.life.mem.recent(2).map(m => m.what) }; }""")
+    return { node: ev[0] ? [nx, ny] : null, tile: ev[0] && S.tAt(nx, ny) === S.T.RK, zone: ev[0] && S.zoneAt(nx, ny), stock: st && [st.n, st.max], ev: ev.length, item: ev[0] && ev[0].item, sold: d.life.carry === 0, gold: d.life.gold - g0, stores: mo() - s0, mem: d.life.mem.recent(2).map(m => m.what) }; }""")
   check(r['tile'] and r['zone'] == 'mine' and r['stock'] and r['stock'][0] < r['stock'][1] and r['ev'] >= 3 and r['item'] == 'ore', f"a miner takes strokes from a real rock face in Mynoc Mine (stock {r['stock']}), each a ResourceGathered event", r)
   check(r['sold'] and r['gold'] > 0 and r['stores'] >= 8 and any('sold' in m for m in r['mem']), f"with full hands he carries the ore to the mine stores and is paid {r['gold']} gold", r)
 
@@ -128,7 +128,7 @@ with sync_playwright() as p:
 
   # 9. a reload resumes the day: at night everyone is at home at once, not walking back from their counters
   J(pg, "() => { __T.hour(23.5); __SF.save(); }"); pg.reload(); pg.wait_for_timeout(400); pg.click('[data-c=cont]'); pg.wait_for_timeout(400); J(pg, HELP)
-  r = J(pg, """() => { const S = __SF, T = __T, L = T.L().filter(e => e.life.sched && e.life.prof !== 'astronomer' && e.life.prof !== 'innkeeper'); return { h: S.hourOfDay(), home: L.filter(e => T.inside(e, e.life.home.b)).length, n: L.length, ids: L.map(e => e.actorId).filter(Boolean).length, lise: T.by('Lise').life.mem.knows('talked with', S.P.actorId), stores: S.LIFE.stock.mynoc.ore }; }""")
+  r = J(pg, """() => { const S = __SF, T = __T, L = T.L().filter(e => e.life.sched && e.life.prof !== 'astronomer' && e.life.prof !== 'innkeeper' && e.life.prof !== 'caravaner'); return { h: S.hourOfDay(), home: L.filter(e => T.inside(e, e.life.home.b)).length, n: L.length, ids: L.map(e => e.actorId).filter(Boolean).length, lise: T.by('Lise').life.mem.knows('talked with', S.P.actorId), stores: S.LIFE.stock.mynoc.ore }; }""")
   check(r['h'] > 23 and r['home'] == r['n'] == r['ids'], f"after a reload at {r['h']:.1f} h all {r['n']} are home immediately, with the same ids", r)
   check(r['lise'] and r['stores'] > 0, 'memories and the town stores survive the reload', r)
 
