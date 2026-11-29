@@ -1,0 +1,8 @@
+{
+ "about": "Weapon clips (stage 1c), generated with createAnimation (2 variants, right hand grip) and retargeted onto the male base with animate3DModelPreset. The variant kept is listed; the other stays on the Ludo account (listMyAnimations).",
+ "war_idle": "39badf68-36fc-4753-bb83-6e4d4381f44f", "bash1h": "5384a92d-08f7-4ee8-902c-9bf979ced38f",
+ "peace_idle": "9c32db69-735d-4734-98f1-42388aeb27dc", "peace_walk": "10743a8c-b5ae-41b3-b381-77478b37b3d3", "peace_run": "fab0e44c-d94a-40c5-b873-dfd7c13ec209",
+ "war_walk": "773e9c6d-aa2e-48ba-a1ab-08cc9b269a70", "war_run": "dbdc000e-c64f-4a32-886e-f9aaa1020935", "slash1h": "3c8fd175-8249-4041-a61a-806b90e8d5ab",
+ "thrust1h": "1fcf2bf0-ba2e-41a2-ade5-7fbf542cea54", "overhead2h": "67969716-fadb-45fb-b620-acb7037f6338", "polearm": "7e5d5c5d-1642-4f46-8864-e913d64305ed",
+ "bow": "585b8b2f-8abf-4b71-9b22-268e3cd24b66", "crossbow": "8d717dfc-1edd-43ff-b24a-5e027f81a0b6", "block": "f82143ab-339b-43cf-a560-1bc944289c2a"
+}

@@ -45,7 +45,8 @@
   // bind & immunity
   const bb = add('boar', 3, 0, 300); bb.hp = 300; cast('magery.38', bb); out.bound = bb.rooted > S.GT; const dur = bb.rooted - S.GT; step(dur + .1); out.bindDur = Math.round(dur * 100) / 100; out.immune = bb.mg && bb.mg.ctlImmune > S.GT; cast('magery.38', bb); out.rebindWhileImmune = bb.rooted > S.GT;
   bb.gone = true; S.ents.splice(S.ents.indexOf(bb), 1);
-  // summon + banish + slots
+  // summon + banish + slots (the Mindburst boar has been chasing you and froze where it stood when boar speed went to 0: clear it off the summoning spot)
+  b1.gone = true; S.ents.splice(S.ents.indexOf(b1), 1);
   step(1); const before = S.ents.filter(e => e.kind === 'pet').length; cast('magery.62', { x: P.x + 1.5, y: P.y }); const el = S.ents.find(e => e.summon); out.summon = el && { name: el.name, hp: el.hp, life: Math.round(el.until - S.GT) };
   cast('magery.41', el); out.banished = el.gone; S.setRng(() => .5);
   cast('magery.40', { x: P.x + 1.5, y: P.y }); const cr = S.ents.find(e => e.summon && !e.gone); cr.until = S.GT + .05; step(.2); out.creatureExpired = cr.gone;

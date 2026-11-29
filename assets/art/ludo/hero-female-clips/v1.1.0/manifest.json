@@ -1,0 +1,118 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "The same 14 UO-style clips as hero-male-clips v1.1.0, retargeted by Ludo onto the female base (animate3DModelPreset with the saved animation_id, 0.5 each, owner budget 2026-11-29). Convert with import_ludo_base.py --anim-glb NAME=FILE.",
+ "clips": {
+  "bash1h_overhead": {
+   "job": "7fb73d11-72c8-4ff7-9405-bcf80de86cd5",
+   "animation_id": "5384a92d-08f7-4ee8-902c-9bf979ced38f",
+   "credits": 0.5,
+   "path": "clips/bash1h_overhead.glb",
+   "sha256": "aba77f41b13f9fa5c5e9c021987d728d90608811efd862135e17f0ec67830bdc",
+   "bytes": 85256
+  },
+  "block": {
+   "job": "a1f257a4-09ac-4750-9bfd-86b498c461f9",
+   "animation_id": "f82143ab-339b-43cf-a560-1bc944289c2a",
+   "credits": 0.5,
+   "path": "clips/block.glb",
+   "sha256": "b938d37d6835fa8f91adf2350af5fe9739de1a3e6a48050fe6c9bdafc795bb34",
+   "bytes": 72108
+  },
+  "bow": {
+   "job": "eb1dc3ae-22ad-46ca-88ef-6d243438609b",
+   "animation_id": "585b8b2f-8abf-4b71-9b22-268e3cd24b66",
+   "credits": 0.5,
+   "path": "clips/bow.glb",
+   "sha256": "0c4d297149233c71b12c39f101241b360ee24e8a48976011597874b94f6116ab",
+   "bytes": 94020
+  },
+  "crossbow": {
+   "job": "e68e851c-c478-48a1-bed9-932a53a2eff9",
+   "animation_id": "8d717dfc-1edd-43ff-b24a-5e027f81a0b6",
+   "credits": 0.5,
+   "path": "clips/crossbow.glb",
+   "sha256": "36e2127e6ce48347b24b0bd44fd0f0519679380573d4d9d5b51bce716a88b171",
+   "bytes": 89636
+  },
+  "overhead2h": {
+   "job": "f3d29494-0bd1-4fda-98ea-0c465be84561",
+   "animation_id": "67969716-fadb-45fb-b620-acb7037f6338",
+   "credits": 0.5,
+   "path": "clips/overhead2h.glb",
+   "sha256": "78925eac7f4ff8581bfae3886e55b724ae4189414fa9e193d4832cad29897263",
+   "bytes": 89636
+  },
+  "peace_idle": {
+   "job": "6ccd28d7-971c-4d92-b2d3-d28e6aaef5a7",
+   "animation_id": "9c32db69-735d-4734-98f1-42388aeb27dc",
+   "credits": 0.5,
+   "path": "clips/peace_idle.glb",
+   "sha256": "bbd5a6d46f2967ae25b0f4029f581f3af45fb880106e2fe0b5e89452b752e0c4",
+   "bytes": 297236
+  },
+  "peace_run": {
+   "job": "60167cb9-3322-4d64-baf3-742d68c779a6",
+   "animation_id": "fab0e44c-d94a-40c5-b873-dfd7c13ec209",
+   "credits": 0.5,
+   "path": "clips/peace_run.glb",
+   "sha256": "c0484505a65c29e4e382d55017be624ad84ae18def80c48b245099f7bc4e0da6",
+   "bytes": 209616
+  },
+  "peace_walk": {
+   "job": "db19c840-450b-4fd0-80d0-62d70a3216b9",
+   "animation_id": "10743a8c-b5ae-41b3-b381-77478b37b3d3",
+   "credits": 0.5,
+   "path": "clips/peace_walk.glb",
+   "sha256": "aad9155bf59ddc3d48bbb0f280541097c4a00d05056db09c0ffb17e57950f308",
+   "bytes": 209620
+  },
+  "polearm": {
+   "job": "a0fef395-0949-415b-bdb8-6987a14cd4a2",
+   "animation_id": "7e5d5c5d-1642-4f46-8864-e913d64305ed",
+   "credits": 0.5,
+   "path": "clips/polearm.glb",
+   "sha256": "252203fd805e0cdf55c75c4780b48d57c0d2781fabc644fbe2e9a5713efcbc2c",
+   "bytes": 85260
+  },
+  "slash1h": {
+   "job": "b3513ab0-3800-4b23-b065-ea89e4950c8d",
+   "animation_id": "3c8fd175-8249-4041-a61a-806b90e8d5ab",
+   "credits": 0.5,
+   "path": "clips/slash1h.glb",
+   "sha256": "0c8b499753fe06fc0a3cbb579aa97ef46e76b6e894d1569d421a5ce8f54434dd",
+   "bytes": 76496
+  },
+  "thrust1h": {
+   "job": "c7648eff-dd68-40bd-9a12-ba8c065e1261",
+   "animation_id": "1fcf2bf0-ba2e-41a2-ade5-7fbf542cea54",
+   "credits": 0.5,
+   "path": "clips/thrust1h.glb",
+   "sha256": "5a9621e4a32bc44b8da974903e80bf424dc17c6d307ff0d3a645f3a316bf29b7",
+   "bytes": 76496
+  },
+  "war_idle_mace": {
+   "job": "04d4e98c-6cc7-453f-89e1-39c7bf1bfd4c",
+   "animation_id": "39badf68-36fc-4753-bb83-6e4d4381f44f",
+   "credits": 0.5,
+   "path": "clips/war_idle_mace.glb",
+   "sha256": "e06efb3332cb3cb0ecdb0af3d4bc60346f3ac80f25f986307762a913dd2774ee",
+   "bytes": 253392
+  },
+  "war_run": {
+   "job": "95f6d4de-23db-4a37-ab70-ca645cf9c8e6",
+   "animation_id": "dbdc000e-c64f-4a32-886e-f9aaa1020935",
+   "credits": 0.5,
+   "path": "clips/war_run.glb",
+   "sha256": "ac577b90c8b243791712e5fe00cd76ac49979eaa9cecf2cffd142806ef3dcb2f",
+   "bytes": 209616
+  },
+  "war_walk": {
+   "job": "422bcf76-5a2b-421b-92f3-3b98f701c156",
+   "animation_id": "773e9c6d-aa2e-48ba-a1ab-08cc9b269a70",
+   "credits": 0.5,
+   "path": "clips/war_walk.glb",
+   "sha256": "5e3fbbda650bff4c1f311cc1c042e1bf667f8ded26304ebded81a821b11b6957",
+   "bytes": 209616
+  }
+ }
+}

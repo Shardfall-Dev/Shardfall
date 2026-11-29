@@ -1,0 +1,161 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Dressed figures for the female body (owner budget 2026-11-29): the female base concept redrawn wearing one whole set (create3DModelImage), then create3DModel prop+rig smpl. Fitted with blender/fit_ludo_outfit.py --mask-body 0.06 and blender/clean_hands.py; same coverage as the male sets (docs/art/ARMOR_BIBLE.md).",
+ "sets": {
+  "common": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "1a1e8a9f-50b5-4855-b6c7-64dd2abc6fd9",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "42c50d8e-e34c-4f44-94aa-771fab547870",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_common_a1.webp",
+     "sha256": "a40189cf4d444595c9eafcd2a232c52679b161e2879570a6dbfba7a51bae9811",
+     "bytes": 225998
+    },
+    {
+     "path": "model/f_common_rigged.glb",
+     "sha256": "7fa50721dc67ea8988a9178257fbc3b38a013a816964e2449ef42839364280a5",
+     "bytes": 6969848
+    },
+    {
+     "path": "snapshots/f_common_0.png",
+     "sha256": "ac05e4ac2ff10f40b307a57384d0cb8ebf723aedcaf511015cbaaff0c6b29d5a",
+     "bytes": 29302
+    }
+   ]
+  },
+  "work": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "a03b3833-3f8a-4086-bd41-2a279bbf0aaa",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "74e7777a-d0bc-40d9-92d1-d0f31c0a5b97",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_work_a1.webp",
+     "sha256": "e7bcb6c65c5383ac6b3916cd6c406e708423e33a965003f201bfccfd05e0b2f2",
+     "bytes": 272050
+    },
+    {
+     "path": "model/f_work_rigged.glb",
+     "sha256": "811a5a5859d8f00bf4246e66580d9207b72f8f5218df74468bacf1c14bbd280d",
+     "bytes": 8416924
+    },
+    {
+     "path": "snapshots/f_work_0.png",
+     "sha256": "71704e314f7ca191cbc256496828415340a7b838a02bc526ca01dc2c749d12f3",
+     "bytes": 29802
+    }
+   ]
+  },
+  "leather": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "f15798ea-2117-46ef-9094-a752e4b89434",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "8b2a9914-331e-4b52-92b6-bca3d180a6d7",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_leather_a1.webp",
+     "sha256": "229c4cd864e2da06b702b0b369951a4e1c28a80dd0ed3a52d20f2b671fa38b19",
+     "bytes": 228702
+    },
+    {
+     "path": "model/f_leather_rigged.glb",
+     "sha256": "e888591e357b151430ea48cc5dc19a1c62b3c0efe5969629126a8c54cd676eb2",
+     "bytes": 7367864
+    },
+    {
+     "path": "snapshots/f_leather_0.png",
+     "sha256": "4f9397907a8b51ddf88f7a00efa2db58c17fabe279b3eb88023da7cfa66b4205",
+     "bytes": 28566
+    }
+   ]
+  },
+  "chain": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "8dd4acdb-ebb1-4bda-86f2-7a8e72b94c8f",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "f0c1f118-d232-49fe-b003-484dbc22ca18",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_chain_a1.webp",
+     "sha256": "5ab0085484a05ec07e04bdae571df3d027f37aabeb6e44abfff1c7927742ccbd",
+     "bytes": 295514
+    },
+    {
+     "path": "model/f_chain_rigged.glb",
+     "sha256": "4c57dc274860ab04d2b8de5ec758d08a959a06f8cc63f19965618da498f3c946",
+     "bytes": 8982328
+    },
+    {
+     "path": "snapshots/f_chain_0.png",
+     "sha256": "197addd71f55ed3b315d60666e331cc8fa37fc50ff072731c929b35e24ae3373",
+     "bytes": 33398
+    }
+   ]
+  },
+  "plate": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "238df469-6d7b-48e7-952b-bce67a747a04",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "d35106f5-9890-46b1-9c09-fce744bb0c4e",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_plate_a1.webp",
+     "sha256": "ffcedff6c4c98f1a6ed15b53dd5f1e3b7298535dd19037f6b90f574c474e1af0",
+     "bytes": 219314
+    },
+    {
+     "path": "model/f_plate_rigged.glb",
+     "sha256": "477f3da3ceb1057ae82c8df7886ea3dd964aec98399e540cbf1a243cc76108c3",
+     "bytes": 6705464
+    },
+    {
+     "path": "snapshots/f_plate_0.png",
+     "sha256": "879a6eabf3b46ffc71ace8a695bf79b0c8babd648c0a7e163c65a5b164b38557",
+     "bytes": 31064
+    }
+   ]
+  }
+ }
+}

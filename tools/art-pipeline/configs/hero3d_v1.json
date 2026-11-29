@@ -1,0 +1,65 @@
+{
+ "about": "The 3D player sprites (tools/art-pipeline/build_hero3d.py): every dressed outfit on both bodies, and every held weapon on both bodies, rendered apart in 8 directions. The game draws the outfit sheet, then the weapon sheet over it (the weapon is rendered with the body as a holdout, so the arm and hand still cover it). Sheets: rows S SW W NW N NE E SE, 128 px cells, feet at 64,106.",
+ "version": "1.0.0",
+ "out": "assets/art/blender/hero3d/v1.0.0",
+ "render": {
+  "armature": "Armature", "cell": [128, 128], "anchor": [64, 106], "supersample": 2, "elevation_deg": 30, "figure_height_m": 1.8,
+  "figure_px": 72, "facing_offset_deg": 0, "outline": "#1c140e", "alpha_cut": 0, "engine": "eevee", "light": {"shadows": false},
+  "look": {"matte": true, "max_specular": 0.15, "min_roughness": 0.7}
+ },
+ "bodies": {
+  "male": {
+   "glb": "assets/art/ludo/hero-male/v1.0.0/model/hero_male_rigged.glb", "height": 1.8, "ref_anim": "walk_loop_quaternius",
+   "clips": {"Idle": "assets/art/ludo/hero-male-clips/v1.1.0/clips/peace_idle.glb", "Walk": "assets/art/ludo/hero-male-clips/v1.1.0/clips/peace_walk.glb",
+             "Run": "assets/art/ludo/hero-male-clips/v1.1.0/clips/peace_run.glb", "WarIdle": "assets/art/ludo/hero-male-clips/v1.1.0/clips/war_idle_mace.glb",
+             "WarWalk": "assets/art/ludo/hero-male-clips/v1.1.0/clips/war_walk.glb", "WarRun": "assets/art/ludo/hero-male-clips/v1.1.0/clips/war_run.glb",
+             "Bash1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/bash1h_overhead.glb", "Slash1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/slash1h.glb",
+             "Thrust1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/thrust1h.glb", "Overhead2h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/overhead2h.glb",
+             "Polearm": "assets/art/ludo/hero-male-clips/v1.1.0/clips/polearm.glb", "Bow": "assets/art/ludo/hero-male-clips/v1.1.0/clips/bow.glb",
+             "Crossbow": "assets/art/ludo/hero-male-clips/v1.1.0/clips/crossbow.glb", "Block": "assets/art/ludo/hero-male-clips/v1.1.0/clips/block.glb",
+             "Cast1h": "assets/art/ludo/hero-male-clips/v1.0.0/clips/cast1h_cast_projectile.glb", "Hit": "assets/art/ludo/hero-male-clips/v1.0.0/clips/hit_hit_front_heavy.glb",
+             "Death": "assets/art/ludo/hero-male-clips/v1.0.0/clips/death_death_backward.glb"},
+   "outfits": "assets/art/ludo/outfits/v1.0.0/model/%s_rigged.glb"
+  },
+  "female": {
+   "glb": "assets/art/ludo/hero-female/v1.0.0/model/hero_female_rigged.glb", "height": 1.72, "ref_anim": "walk_loop_quaternius",
+   "clips": {"Idle": "assets/art/ludo/hero-female-clips/v1.1.0/clips/peace_idle.glb", "Walk": "assets/art/ludo/hero-female-clips/v1.1.0/clips/peace_walk.glb",
+             "Run": "assets/art/ludo/hero-female-clips/v1.1.0/clips/peace_run.glb", "WarIdle": "assets/art/ludo/hero-female-clips/v1.1.0/clips/war_idle_mace.glb",
+             "WarWalk": "assets/art/ludo/hero-female-clips/v1.1.0/clips/war_walk.glb", "WarRun": "assets/art/ludo/hero-female-clips/v1.1.0/clips/war_run.glb",
+             "Bash1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/bash1h_overhead.glb", "Slash1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/slash1h.glb",
+             "Thrust1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/thrust1h.glb", "Overhead2h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/overhead2h.glb",
+             "Polearm": "assets/art/ludo/hero-female-clips/v1.1.0/clips/polearm.glb", "Bow": "assets/art/ludo/hero-female-clips/v1.1.0/clips/bow.glb",
+             "Crossbow": "assets/art/ludo/hero-female-clips/v1.1.0/clips/crossbow.glb", "Block": "assets/art/ludo/hero-female-clips/v1.1.0/clips/block.glb",
+             "Cast1h": "assets/art/ludo/hero-female-clips/v1.0.0/clips/cast1h_cast_projectile.glb", "Hit": "assets/art/ludo/hero-female-clips/v1.0.0/clips/hit_hit_front_heavy.glb",
+             "Death": "assets/art/ludo/hero-female-clips/v1.0.0/clips/death_death_backward.glb"},
+   "outfits": "assets/art/ludo/outfits-female/v1.0.0/model/f_%s_rigged.glb"
+  }
+ },
+ "outfits": {
+  "common":  {"fit": ["--skin", "0"], "hands": ["--hands", "skin"]},
+  "work":    {"fit": ["--skin", "0"], "hands": []},
+  "leather": {"fit": [], "hands": []},
+  "chain":   {"fit": [], "hands": []},
+  "plate":   {"fit": [], "hands": ["--color", "#8c9096", "--metal", "0.7"]}
+ },
+ "clips": {
+  "Idle": {"n": 4, "fps": 4}, "Walk": {"n": 8, "fps": 10}, "Run": {"n": 8, "fps": 12},
+  "WarIdle": {"n": 4, "fps": 4}, "WarWalk": {"n": 8, "fps": 10},
+  "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
+  "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
+  "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},
+  "Hit": {"n": 4, "fps": 10, "loop": false}, "Death": {"n": 8, "fps": 10, "loop": false}
+ },
+ "families": {
+  "about": "game weapon family (src/rules.js fam) -> the attack clip; Ready and Walk use WarIdle and WarWalk",
+  "Dagger": "Thrust1h", "Sword": "Slash1h", "Hammer": "Bash1h", "Glaive": "Polearm", "Shortbow": "Bow", "Crossbow": "Crossbow"
+ },
+ "weapons": {
+  "about": "game item id -> [armor_sets_v1.json ludo_items key, family]. The mace shows the war mace (the owner's reference weapon).",
+  "sword": ["longsword", "Sword"], "hatchet": ["hatchet", "Sword"], "waraxe": ["war_axe", "Sword"],
+  "glaive": ["glaive", "Glaive"], "battleaxe": ["battle_axe", "Glaive"], "spear": ["spear", "Glaive"],
+  "knife": ["knife", "Dagger"], "dagger": ["dagger", "Dagger"], "kryss": ["kryss", "Dagger"],
+  "pickaxe": ["pickaxe", "Hammer"], "hammer": ["war_hammer", "Hammer"], "mace": ["war_mace", "Hammer"],
+  "shortbow": ["shortbow", "Shortbow"], "crossbow": ["crossbow", "Crossbow"], "heavycrossbow": ["heavy_crossbow", "Crossbow"]
+ }
+}

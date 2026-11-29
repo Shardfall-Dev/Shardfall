@@ -14,7 +14,7 @@ let fails = 0; const eq = (a, b, msg) => { const ok = JSON.stringify(a) === JSON
 eq(W.validate(), [], 'wardrobe data validates: real item ids, material ids, dyes, slots, regions, roles, two-handed rules');
 const src = scripts.find(t => t.includes('SF.WARDROBE = W'));
 eq(/Math\.random\s*\(/.test(src), false, 'no Math.random anywhere in the wardrobe');
-eq(Object.keys(W.REGIONS).sort(), ['moonglen', 'mynoc', 'saltmarsh', 'skara', 'vespar'], 'five regional factions');
+eq(Object.keys(W.REGIONS).sort(), ['abeerdoom', 'moonglen', 'mynoc', 'saltmarsh', 'skara', 'vespar'], 'six regional factions');
 
 // ---- the live roster (from the v0.31 build; tests/wardrobe-smoke re-checks against the running game)
 const NPCS = JSON.parse(fs.readFileSync(__dirname + '/wardrobe-smoke/live-npcs.json', 'utf8'));
