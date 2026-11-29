@@ -33,14 +33,14 @@ with sync_playwright() as p:
     by = {}
     for r in looks: by[r['L']['outfit']] = by.get(r['L']['outfit'], 0) + 1
     print('     outfits:', json.dumps(by, sort_keys=True))
-    ok(all(by.get(k, 0) > 0 for k in ('common', 'work', 'leather', 'chain')), 'the crowd wears common, work, leather and chain')
+    ok(all(by.get(k, 0) > 0 for k in ('common', 'work')) and (by.get('leather', 0) + by.get('cloak', 0)) > 0 and (by.get('chain', 0) + by.get('tabard', 0)) > 0, 'the crowd wears common, work, leather and chain (or their v1.1 robe, tabard and cloak looks)')
     ok(len({r['L']['body'] for r in looks}) == 2, 'both bodies appear')
     guards = [r for r in looks if r['L']['role'] == 'guard']
-    ok(guards and all(r['L']['outfit'] in ('chain', 'leather', 'plate') for r in guards), '%d guards all in armour (chain, leather or plate)' % len(guards))
+    ok(guards and all(r['L']['outfit'] in ('chain', 'leather', 'plate', 'tabard', 'cloak') for r in guards), '%d guards all in armour (chain, tabard, leather, cloak or plate)' % len(guards))
     ok(guards and all(r['L']['wj'] for r in guards), 'every guard holds a rendered weapon')
     ok(all(r['L']['outfit'] == 'work' for r in looks if r['L']['role'] == 'blacksmith'), 'blacksmiths wear the work clothes (apron)')
     robed = [r for r in looks if r['L']['role'] in ('mage', 'priest', 'healer', 'scholar', 'banker', 'noble')]
-    ok(all(r['L']['outfit'] == 'common' and r['L']['shirt'] for r in robed), '%d robed roles: common clothes in their robe colour' % len(robed))
+    ok(all(r['L']['outfit'] in ('common', 'robe') and r['L']['shirt'] for r in robed), '%d robed roles: a robe (or common clothes) in their robe colour' % len(robed))
     civ = [r for r in looks if r['L']['outfit'] == 'common']
     ok(len({(r['L']['shirt'], r['L']['trous']) for r in civ}) >= 6, 'common clothes vary by palette (%d colourings)' % len({(r['L']['shirt'], r['L']['trous']) for r in civ}))
     # draw a sample of each outfit once its sheets load
