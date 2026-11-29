@@ -43,6 +43,8 @@ export interface Actor {
   /* combat (null ch: no combat for this character, e.g. a world without rules) */
   ch: any | null; hp: number; mana: number; ghost: boolean; ghostAt: number; bound: string | null;
   sw: { t: number; ready: boolean }; armed: number; lastCombat: number;
+  /* war mode (v0.69): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
+  war: boolean;
   movedAt: number; invDirty: boolean;
 }
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: ReturnType<typeof playerSwing> }
@@ -83,7 +85,7 @@ export class World {
   private nextNid = 1;
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0 };
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -113,8 +115,14 @@ export class World {
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
 
-  start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(); this.step(); const dt = performance.now() - t0; this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
+  start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
   stop() { if (this.timer) clearTimeout(this.timer); this.timer = null; }
+  /* v0.69 (Server Stability v1): one system that throws must not stop the world. Before, an exception in step() left the loop
+     without its next setTimeout: the world froze for everyone until a restart. Now the failing part is skipped for this tick, the
+     error is counted (stats.errors, /api/ready) and logged (the first 20, then one in a hundred), and the tick goes on. */
+  onError: (where: string, e: Error) => void = (where, e) => console.error('world ' + where + ' failed:', e && e.stack || e);
+  private guard(where: string, fn: () => void, undo?: () => void) { try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } }
+  private fault(where: string, e: unknown) { const n = ++this.stats.errors; if (n <= 20 || n % 100 === 0) { try { this.onError(where, e as Error); } catch { /* the logger itself */ } } }
   onFlush(f: () => void) { this.flushers.add(f); return () => this.flushers.delete(f); }
   setSink(s: Sink) { this.sink = s; }
   /* no gameplay command other than movement has a server handler yet */
@@ -158,7 +166,7 @@ export class World {
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Set(), cell: -1, dirty: false, lastSentSelf: '',
-      ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, lastCombat: -99, movedAt: -99, invDirty: false };
+      ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false };
     if (a.ch) stamp(this.SF, allItems(a.ch));
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } }
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
@@ -193,15 +201,15 @@ export class World {
   creaturePayload(c: Creature) { return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max }; }
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed) }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain,
-    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed }; }
+    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war }; }
 
   step() {
-    this.tick++; this.stats.ticks++;
+    this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
     const t = this.terrain;
     if (t) {
       // 1. movement
       const zero = { x: 0, y: 0, want: 0, sprint: false };
-      for (const a of this.actors.values()) {
+      for (const a of this.actors.values()) this.guard('move', () => {
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
         const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0;
         while (a.inputs.length && a.credit >= 1) {
@@ -213,15 +221,15 @@ export class World {
         a.speed = moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
         if (moved) { a.dirty = true; a.movedAt = this.now; this.place(a); }
-      }
+      }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.fightStep(a); this.shotsStep(); if (this.tick % 20 === 0) this.decayStep(); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1b. creatures
-      if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { p.step(); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
+      if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 2. interest management and state
       const R = this.viewRadius, R2 = R * R, L2 = (R + LEAVE_MARGIN) ** 2, span = Math.ceil((R + LEAVE_MARGIN) / CELL);
-      for (const v of this.actors.values()) {
-        if (!v.viewing) continue;
+      for (const v of this.actors.values()) this.guard('interest', () => {
+        if (!v.viewing) return;
         const cx = Math.floor(v.s.x / CELL), cy = Math.floor(v.s.y / CELL); const near = new Set<number>(); const moves: number[][] = [];
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
           const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
@@ -233,9 +241,9 @@ export class World {
           }
         }
         for (const nid of [...v.known]) if (!near.has(nid)) { v.known.delete(nid); this.sink(v, 'actor.leave', { nid }); }
-        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed}`;
+        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
-      }
+      });
     }
     // 3. send
     for (const f of this.flushers) try { f(); } catch (e) { console.error('flush failed', (e as Error).message); }
@@ -257,7 +265,13 @@ export class World {
     if (a.ghost) return 'You cannot fight now.';
     if (!this.creatureOf(a, nid)) return 'No valid target.';
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
-    a.armed = nid; return null;
+    a.armed = nid; a.war = true; return null;   // arming takes the combat stance, as in the game (owToggleArm)
+  }
+  /* war(): the combat stance on (true) or off (false). Back to peace stands down the attack. Ghosts are always at peace. */
+  setWar(characterId: string, on: boolean): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
+    if (on && a.ghost) return 'You cannot fight now.';
+    a.war = on; if (!on) a.armed = 0; return null;
   }
   /* one tick of a character's fight (game.js attackTick → swingAt): the swing timer runs; an armed character swings when ready, in reach and in sight */
   private fightStep(a: Actor) {
@@ -266,6 +280,7 @@ export class World {
     if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch); if (a.hp < mx) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + COMBAT.regenPerSec * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
     const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w);
     if (!a.armed) return;
+    if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
     const t = this.creatureOf(a, a.armed);
     if (!t) { a.armed = 0; return; }
     const { p, c } = t, dd = Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y);
@@ -324,7 +339,7 @@ export class World {
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string) {
-    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.armed = 0; a.dirty = true;
+    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.armed = 0; a.war = false; a.dirty = true;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: a.info.name, by });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)

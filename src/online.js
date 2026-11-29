@@ -468,7 +468,7 @@ function owMessage(m) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; P.hp = y.hp; if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; if (P.armed) P.war = true; if (P.ghost) P.war = false;
+  const W = ONW, was = P.ghost; P.hp = y.hp; if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; if (typeof y.war === 'boolean' && !(performance.now() - (ONW.warAt || 0) < 1500)) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (P.armed) P.war = true; if (P.ghost) P.war = false;   // v0.69: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
   if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
@@ -584,10 +584,11 @@ function owCounterAct(a, d) {
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
 }
 /* war mode online (v0.67): the stance is shown here; the server swings only while you are armed, and arming always takes the
-   stance. Going back to peace stands the server down (target null). A server-side war flag is a follow-up (CLAUDE.md). */
+   stance. Since v0.69 the server keeps the stance too (protocol v8 war { on }): it swings only in war mode, and peace stands the
+   attack down there. */
 function owToggleWar() {
   if (!ONW || !ONW.combat || P.ghost) return; P.war = !P.war; P.drawn = P.war;
-  if (!P.war && P.armed) { P.armed = false; owSend('target', { nid: null }); }
+  if (!P.war) P.armed = false; ONW.warAt = performance.now(); owSend('war', { on: P.war });
   log(P.war ? 'War mode.' : 'Peace mode.', P.war ? '#ff9a7a' : '#9fd0ff'); refreshHud();
 }
 /* Attack (or Space): arm on the selected creature, else the nearest one in sight; again to stand down. The server decides the rest. */
@@ -597,7 +598,7 @@ function owToggleArm() {
   let t = P.sel && P.sel.kind === 'mon' && P.sel.online && ONW.remotes.get(P.sel.nid) === P.sel ? P.sel : null;
   if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
   if (!t) return log('No creature in sight to attack.', '#ffb070');
-  P.sel = t; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; owSend('target', { nid: t.nid });   // arming takes the combat stance (war mode) log('Attack armed on ' + t.name + '.'); refreshHud();
+  P.sel = t; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();   // arming takes the combat stance (war mode), on the server too
 }
 /* a tap online: select a creature or person under the finger (the offline tap does much more; online only selection exists) */
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
