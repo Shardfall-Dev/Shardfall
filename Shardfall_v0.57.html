@@ -4210,6 +4210,108 @@ SIM.ambushRows = (s, o) => {
   return res;
 };
 
+/* ---------------- Living World phase 7, step 2 (v0.53): camp patrols on the roads, hunting grounds, distant encounters ----------------
+   Master spec §16 (orcs patrol, wolves travel between hunting grounds and their den, undead roam more at night), §22 (orc patrol,
+   predator hunting, graveyard disturbance) and §25 (tier C: bounded encounter resolution). The game side is src/patrols.js. */
+SIM.PATROL_CFG = {
+  spacing: 22,          // metres between waypoints along a road
+  minAlong: 30,         // a route shorter than this along the road is not worth walking: try the other direction
+  legTime: 90,          // seconds a patrol may spend on one waypoint before it skips to the next
+  joinMax: 70,          // the trail end must be this close to a road for a road route (else the old short sortie)
+  ground: [60, 160],    // hunting grounds: prey spawners this far from the den (a real journey, beyond the pack's own roaming)
+  grounds: 3,           // the den keeps this many hunting grounds
+  encEvery: 1,          // seconds between scans for distant fights
+  encMax: 3,            // at most this many distant fights settled per scan
+  encGroup: 25,         // metres: creatures in one fight are gathered within this radius
+  encTick: .5,          // seconds per step of the abstract fight
+  encTime: 60,          // seconds: the abstract fight is called off after this (both sides draw apart)
+  escape: .3 };         // chance a second that a fleeing creature gets away, times (its speed / its quickest pursuer's) squared
+/* points along a road polyline, about `step` metres apart, in order */
+SIM.densify = (poly, step) => {
+  const out = []; step = step || 4;
+  for (const p of Array.isArray(poly) ? poly : []) {
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+    if (!out.length) { out.push([p[0], p[1]]); continue; }
+    const [px, py] = out[out.length - 1], k = Math.max(1, Math.ceil(Math.hypot(p[0] - px, p[1] - py) / step));
+    for (let i = 1; i <= k; i++) out.push([px + (p[0] - px) * i / k, py + (p[1] - py) * i / k]);
+  }
+  return out;
+};
+/* a patrol route: from the road point nearest the trail end (join), `along` metres down the road in direction dir (+1 / -1), a
+   waypoint every cfg.spacing metres, stopping before any blocked point (blocked(x, y): a town's jurisdiction, water). If that
+   direction gives less than cfg.minAlong, the other direction is used. road: densified [[x, y], …]. Returns { pts: [{ x, y }], dir } or null */
+SIM.patrolRoute = (road, join, along, dir, blocked, cfg) => {
+  cfg = cfg || SIM.PATROL_CFG; if (!Array.isArray(road) || road.length < 2 || !join) return null;
+  let i0 = -1, bd = Infinity; road.forEach((p, i) => { const d = Math.hypot(p[0] - join.x, p[1] - join.y); if (d < bd) { bd = d; i0 = i; } });
+  if (i0 < 0 || bd > cfg.joinMax) return null;
+  const walk = d => {
+    const pts = [{ x: road[i0][0], y: road[i0][1] }]; let run = 0, since = 0, last = null;
+    if (blocked && blocked(road[i0][0], road[i0][1])) return { pts: [], len: 0 };
+    for (let i = i0 + d; i >= 0 && i < road.length; i += d) {
+      const p = road[i], q = road[i - d];
+      if (blocked && blocked(p[0], p[1])) break;
+      const l = Math.hypot(p[0] - q[0], p[1] - q[1]); run += l; since += l; last = p;
+      if (since >= cfg.spacing) { pts.push({ x: p[0], y: p[1] }); since = 0; }
+      if (run >= along) break;
+    }
+    if (last && since >= cfg.spacing * .4) pts.push({ x: last[0], y: last[1] });   // the end of the road (or of the open stretch)
+    return { pts, len: pts.length > 1 ? run - (since < cfg.spacing * .4 ? since : 0) : 0 };
+  };
+  dir = dir < 0 ? -1 : 1; let r = walk(dir);
+  if (r.len < cfg.minAlong) { const o = walk(-dir); if (o.len > r.len) { r = o; dir = -dir; } }
+  return r.pts.length > 1 ? { pts: r.pts, dir } : null;
+};
+/* a den's hunting grounds: the prey spawners [{ x, y, n, type }] between cfg.ground[0] and [1] metres away, best first (more prey
+   alive, nearer), at most cfg.grounds, never two within 25 m of each other. Returns [{ x, y, n, d }] */
+SIM.huntGrounds = (den, spawns, prey, cfg) => {
+  cfg = cfg || SIM.PATROL_CFG; const out = [];
+  (Array.isArray(spawns) ? spawns : []).filter(s => s && Number.isFinite(s.x) && Number.isFinite(s.y) && (!prey || prey.includes(s.type)))
+    .map(s => ({ x: s.x, y: s.y, n: s.n | 0, d: Math.hypot(s.x - den.x, s.y - den.y) }))
+    .filter(s => s.d >= cfg.ground[0] && s.d <= cfg.ground[1])
+    .sort((a, b) => (b.n + 1) / (1 + b.d / 60) - (a.n + 1) / (1 + a.d / 60) || a.d - b.d)
+    .forEach(s => { if (out.length < cfg.grounds && !out.some(o => Math.hypot(o.x - s.x, o.y - s.y) < 25)) out.push(s); });
+  return out;
+};
+/* pick one of the grounds, weighted toward where the prey is: r in [0, 1) */
+SIM.pickGround = (grounds, r) => {
+  if (!grounds || !grounds.length) return null; const w = grounds.map(g => g.n + 1), tot = w.reduce((a, b) => a + b, 0); let x = r * tot;
+  for (let i = 0; i < grounds.length; i++) { x -= w[i]; if (x < 0) return grounds[i]; } return grounds[grounds.length - 1];
+};
+/* a fight between creatures far from the player, settled without stepping it (§25 tier C, "bounded encounter resolution").
+   fighters: [{ id, side ('a' | 'b'), hp, max, atk, def, dmg: [lo, hi], every (seconds between blows), speed, flee (health fraction
+   at which it tries to get away, 0: never), timid (it only runs), target (id or null) }]. o: { rng, hit(atk, def) → chance,
+   mit(value, fighter) → damage after armour }. Bounded: at most cfg.encTime / cfg.encTick steps. Every number comes from the
+   creatures' own profiles, so the side that would win beside the player usually wins here.
+   Returns { secs, winner ('a' | 'b' | null), rows: [{ id, hp, out ('dead' | 'fled' | 'stood'), killer, blows }] } */
+SIM.resolveEncounter = (fighters, o, cfg) => {
+  cfg = cfg || SIM.PATROL_CFG; const rng = o.rng, hit = o.hit || (() => .5), mit = o.mit || (v => v);
+  const F = (Array.isArray(fighters) ? fighters : []).filter(f => f && (f.side === 'a' || f.side === 'b') && f.hp > 0)
+    .map(f => ({ id: f.id, side: f.side, hp: f.hp, max: f.max || f.hp, atk: f.atk || 40, def: f.def || 30, dmg: f.dmg || [1, 2], every: Math.max(.4, f.every || 1.5), speed: f.speed || 3,
+      flee: f.flee || 0, timid: !!f.timid, target: f.target || null, out: null, killer: null, blows: 0, next: (f.every || 1.5) * rng(), src: f }));
+  const active = f => !f.out, foes = f => F.filter(g => g.side !== f.side && active(g));
+  let t = 0;
+  const done = () => !F.some(f => f.side === 'a' && active(f)) || !F.some(f => f.side === 'b' && active(f));
+  while (!done() && t < cfg.encTime) {
+    t += cfg.encTick;
+    for (const f of F) {
+      if (!active(f)) continue; const opp = foes(f); if (!opp.length) break;
+      if (f.timid || (f.flee > 0 && f.hp < f.max * f.flee)) {   // running: away if faster than the quickest pursuer, or by luck
+        const fast = Math.max(...opp.map(g => g.timid ? 0 : g.speed)), p = Math.min(.9, cfg.escape * Math.pow(f.speed / Math.max(.1, fast), 2));
+        if (fast <= 0 || (t >= (f.tryAt || 0) && rng() < p)) { f.out = 'fled'; continue; }
+        if (t >= (f.tryAt || 0)) f.tryAt = t + 1;   // one try a second
+        if (f.timid) continue; }
+      if (t < f.next) continue; f.next = t + f.every;
+      let tg = opp.find(g => g.id === f.target); if (!tg) { tg = opp.reduce((a, g) => g.hp < a.hp ? g : a); f.target = tg.id; }
+      if (rng() >= hit(f.atk, tg.def)) continue;
+      const lo = f.dmg[0], hi = f.dmg[1], v = Math.max(0, Math.round(mit(lo + Math.floor(rng() * (hi - lo + 1)), tg.src)));
+      if (!v) continue; tg.hp -= v; f.blows++;
+      if (tg.hp <= 0) { tg.hp = 0; tg.out = 'dead'; tg.killer = f.id; }
+    }
+  }
+  const alive = s => F.some(f => f.side === s && active(f)), winner = alive('a') && !alive('b') ? 'a' : alive('b') && !alive('a') ? 'b' : null;
+  return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows })) };
+};
+
 if (typeof module !== 'undefined' && module.exports) module.exports = SIM; else root.SIM = SIM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -6337,9 +6439,12 @@ function navCanStep(o) { return (x, y, nx, ny) => {
 function doorOn(x, y) { const ds = DOORK.get(y * W + x); if (ds) for (const d of ds) { const c = d.col, cx = x + .5, cy = y + .5; if (cx + NAV_R > c[0] && cx - NAV_R < c[2] && cy + NAV_R > c[1] && cy - NAV_R < c[3]) return d; } return null; }
 /* species and role rules: who may open doors, who keeps out of protected towns */
 function navPass(o) { return (x, y) => { if (!navStatic(x, y)) return false; if (o.avoidProt && protAt(x, y)) return false; return true; }; }   // doors are judged per step (navCanStep)
-const navCost = (x, y) => { const t = tAt(x, y); return t === T.RD || t === T.BR || t === T.SBR ? .7 : 1; };
-/* a smoothed leg must be free all the way (swept), and must not pass over tiles the search would refuse (protected towns for creatures) */
-function navClear(pass, o) { return (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let i = 1; i < n; i++) if (!pass(Math.floor(ax + .5 + (bx - ax) * i / n), Math.floor(ay + .5 + (by - ay) * i / n))) return false; return segFree(ax + .5, ay + .5, bx + .5, by + .5, o.doors); }; }
+const navCost = (x, y) => { const t = tAt(x, y); return t === T.RD || t === T.BR || t === T.SBR ? .7 : SOFT[t] ? 3 : 1; };   // v0.53: a tree's (or rock's) tile is passable round its trunk, but a path goes round it when it can
+/* is (x, y) inside the trunk of a tree or rock (the soft tiles canStand slides a body round)? */
+function navTrunk(x, y) { const fx = Math.floor(x), fy = Math.floor(y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = SOFT[tAt(fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + NAV_R && Math.abs(y - fy - dy - .5) < h + NAV_R) return true; } return false; }
+/* a smoothed leg must be free all the way (swept), must not pass over tiles the search would refuse (protected towns for creatures), and
+   must not run through a tree trunk (canStand would stop the body there, and its sidestep could wedge it against a wall) */
+function navClear(pass, o) { return (ax, ay, bx, by) => { const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let i = 1; i < n; i++) { const x = ax + .5 + (bx - ax) * i / n, y = ay + .5 + (by - ay) * i / n; if (!pass(Math.floor(x), Math.floor(y)) || navTrunk(x, y)) return false; }   /* v0.53: never straight through a trunk */ return segFree(ax + .5, ay + .5, bx + .5, by + .5, o.doors); }; }
 const navFlags = o => (o.doors ? 'd' : '') + (o.avoidProt ? 'p' : '');
 /* ask for a path; the answer arrives in a later step (or at once from the cache) */
 /* the nearest standable tile to (x, y) within r, or (x, y) itself: a path starts and ends on open ground */
@@ -6447,7 +6552,7 @@ function navStep(e, dt) {
   }
   if (n.wi >= n.wp.length) { n.li++; n.wp = null; n.stuck = 0; n.retries = 0; if (n.li >= n.legs.length) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); } return; }
   const [tx, ty] = n.wp[n.wi], dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy);
-  if (l < .35) { n.wi++; return; }
+  if (l < (SOFT[tAt(Math.floor(tx), Math.floor(ty))] ? SOFT[tAt(Math.floor(tx), Math.floor(ty))] + NAV_R + .1 : .35)) { n.wi++; return; }   // v0.53: a path may run through a tree's tile, but its trunk keeps a body .46 m from the centre: close enough counts
   { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveBy(e, dx / l * s, dy / l * s);
@@ -6524,7 +6629,7 @@ function devRender() {
   paths: queue ${NAV.jobs.length} (+${NAV.low.length} background) · cache ${NAV.cache.size} · searched ${NAV.searches} · failed ${NAV.failed} · cache hits ${NAV.hits}<br>
   AI ${DEV.aiMs.toFixed(3)} ms/step · audio voices ${SFXA.stats.voices} · save ${saveKB} · last save ${ls ? (ls.ok ? 'ok' : 'FAILED') + ' at ' + Math.round(ls.at) + ' s' : '—'}<br>
   ${devEco()}<br>
-  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}
+  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}<br>${patDev()}
   <hr style="border-color:#334">
   ${B('hour', 'Dawn', 'data-h="5.5"')}${B('hour', 'Noon', 'data-h="12"')}${B('hour', 'Dusk', 'data-h="17.8"')}${B('hour', 'Midnight', 'data-h="0"')}${B('shift', '−1 h', 'data-h="-1"')}${B('shift', '+1 h', 'data-h="1"')}${B('daynight', 'Day/night')}<br>
   ${B('pause', SIMPAUSE ? 'Resume' : 'Pause')}${B('step', 'Step')}${B('adv', 'Run +1 min', 'data-s="60"')}${B('adv', 'Run +10 min', 'data-s="600"')}${DEV.advance ? ' running… ' + Math.ceil(DEV.advance) + ' s' : ''}${B('save', 'Save now')}<br>
@@ -6611,7 +6716,7 @@ const ECO = {
   giant_spider:{ f: 'arachnids', hab: ['forest', 'caves'], hours: 'night', temper: 'hostile', agg: .7, cour: .7, int: .25, nv: 1, hear: 8, terr: 22, prey: ['deer', 'hare'], social: 'camp', grp: [1, 2], call: 12, sated: 360, resp: 150, art: 'bestiary v1', snd: 'spider', sndNote: 'mire spider takes' },
   wisp:        { f: 'elementals', hab: ['ashfen'], hours: 'night', temper: 'hostile', agg: .6, cour: .9, int: .3, nv: 1, hear: 6, terr: 14, social: 'solo', grp: [1, 1], resp: 80, art: 'procedural', snd: 'wisp' },
   slime:       { f: 'oozes', hab: ['swamp'], hours: 'always', temper: 'hostile', agg: .4, cour: 1, int: 0, nv: 1, hear: 3, terr: 10, social: 'solo', grp: [1, 2], resp: 90, art: 'bestiary v1', snd: null, sndNote: 'no take; silent' },
-  skeleton:    { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', agg: .8, cour: 1, int: .1, nv: 1, hear: 6, terr: 14, social: 'swarm', grp: [1, 2], call: 10, resp: 90, art: 'sheet', snd: 'skeleton', night: true },
+  skeleton:    { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', agg: .8, cour: 1, int: .1, nv: 1, hear: 6, terr: 14, social: 'swarm', grp: [1, 2], call: 10, resp: 90, art: 'sheet', snd: 'skeleton', night: true, sortie: { kind: 'haunt', every: [150, 260], size: 2, night: true, wait: 40 } },   // v0.53: the Ashen Barrows dead walk the road at night (src/patrols.js)
   smuggler:    { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .6, int: .6, nv: .3, hear: 8, terr: 12, social: 'camp', grp: [1, 2], call: 12, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only' },
   bandit:      { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .5, int: .6, nv: .3, hear: 8, terr: 14, social: 'camp', grp: [2, 2], call: 14, flee: .3, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only', sortie: { kind: 'scout', every: [140, 240], size: 2, wait: 45 } },
   orc:         { f: 'orcs', hab: ['camp', 'hills'], hours: 'always', temper: 'hostile', agg: .7, cour: .75, int: .5, nv: .6, hear: 10, terr: 18, prey: ['deer', 'boar', 'hare'], social: 'camp', grp: [2, 2], call: 16, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no orc take yet (backlog)', sortie: { kind: 'patrol', every: [160, 280], size: 2 } },
@@ -6685,7 +6790,7 @@ function ecoThink(m) {
       if (brave) opts.push({ act: 'attack:' + aidOf(c), c, kind: 'attack', score: .35 + pr.agg * (.5 + .5 * near) + (c === P ? .05 : 0), why: (pr.temper === 'territorial' ? 'defends its ground against ' : 'enemy: ') + (c.name || aidOf(c)) });
       else opts.push({ act: 'flee:' + aidOf(c), c, kind: 'flee', score: .5 + (1 - pr.cour) * .5, why: 'outmatched by ' + (c.name || aidOf(c)) });
     }
-    if (ecoPreys(pr, c) && ecoHungry(m) && ctx.activity !== 'sleep' && !m.sortie && !(m.leader && m.leader.sortie) && Math.hypot(c.x - anchor.x, c.y - anchor.y) < (pr.pur || d.leash) * 1.2)
+    if (ecoPreys(pr, c) && ecoHungry(m) && ctx.activity !== 'sleep' && patMayHunt(m) && Math.hypot(c.x - anchor.x, c.y - anchor.y) < (pr.pur || d.leash) * 1.2)
       opts.push({ act: 'hunt:' + aidOf(c), c, kind: 'hunt', score: .3 + .45 * near * (ctx.activity === 'active' ? 1 : .6), why: 'hunting ' + (c.name || aidOf(c)) });
   });
   // keep chasing what it already fights (last known position) while that is still possible
@@ -6750,7 +6855,7 @@ function ecoIdle(m, dt, step) {
   if (m.sortie) return ecoSortieStep(m, dt);
   const L = m.leader; if (L && L !== m && !L.gone && !L.dead && L.kind === 'mon') {                          // packs and herds keep together behind their leader
     const ox = ((m.id % 3) - 1) * 1.6, oy = 1.4 + (m.id % 2) * .8, gx = L.x + ox, gy = L.y + oy, dd = Math.hypot(gx - m.x, gy - m.y);
-    if (L.state === 'chase' && L.target && ecoTargetable(m, L.target) && (ecoEnemy(m, L.target) || ecoPreys(pr, L.target))) { m.target = L.target; m.state = 'chase'; m.mind = m.mind || {}; m.mind.kind = m.chaseKind = L.chaseKind || 'attack'; m.mind.act = m.mind.kind + ':' + aidOf(L.target); m.mind.at = GT; m.mind.why = 'with its leader'; return; }
+    if (L.state === 'chase' && L.target && ecoTargetable(m, L.target) && (ecoEnemy(m, L.target) || ecoPreys(pr, L.target))) { m.target = L.target; m.state = 'chase'; if (!m.anchor && Math.hypot(m.x - m.home.x, m.y - m.home.y) > 20) m.anchor = { x: m.x, y: m.y };   /* v0.53: out on a trip, it fights from where it stands */ m.mind = m.mind || {}; m.mind.kind = m.chaseKind = L.chaseKind || 'attack'; m.mind.act = m.mind.kind + ':' + aidOf(L.target); m.mind.at = GT; m.mind.why = 'with its leader'; return; }
     if (dd > 12) { m.nav = null; if (!m.navFollow || GT > m.navFollow) { m.navFollow = GT + 4; ecoNav(m, gx, gy, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'pack' }); } if (m.nav && m.nav.state === 'moving') return navStep(m, dt); }
     if (dd > 1.2) step(gx, gy, d.speed * (dd > 5 ? .75 : .4)); m.act = 'following'; return; }
   if (act === 'sleep') { m.act = 'asleep'; return; }
@@ -6766,6 +6871,7 @@ function ecoIdle(m, dt, step) {
 /* a sortie leader walks out to its goal on the navigator, waits there a while (bandits lie in ambush), and walks home; the rest follow it */
 function ecoSortieStep(m, dt) {
   const s = m.sortie, d = MON[m.type];
+  if (s.route) return patSortieStep(m, dt);   // v0.53: road patrols, night walks and hunting trips follow waypoints (src/patrols.js)
   if (s.t0 === undefined || s.tp !== s.phase) { s.t0 = GT; s.tp = s.phase; }
   if ((s.phase === 'out' && GT - s.t0 > 150) || (s.phase === 'back' && GT - s.t0 > 200)) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + (s.wait || 8); m.nav = null; return; } ecoSortieEnd(m); m.state = 'return'; return; }   // a leg that cannot be finished never strands the patrol
   if (s.phase === 'out' || s.phase === 'back') {
@@ -6785,7 +6891,7 @@ function ecoSortieStep(m, dt) {
   if (s.phase === 'wait') { m.act = s.kind === 'scout' ? 'watching the road' : 'looking around'; if (GT > s.until) { s.phase = 'back'; m.nav = null; for (const o of ecoFollowers(m).concat([m])) o.hidden = false; } }
 }
 const ecoFollowers = L => ents.filter(o => o.kind === 'mon' && o.leader === L && o !== L && !o.gone);
-function ecoSortieEnd(m) { const s = m.sortie; if (!s) return; m.sortie = null; m.nav = null; m.anchor = null; for (const o of ecoFollowers(m)) { o.leader = o.ownLeader || null; o.hidden = false; } if (s.camp) s.camp.sortie = null; }
+function ecoSortieEnd(m) { const s = m.sortie; if (!s) return; patEnded(m, s); m.sortie = null; m.nav = null; m.anchor = m.target ? { x: m.x, y: m.y } : null;   /* v0.53: a trip broken off to fight is fought from where it stands (it was measured from the camp, so a patrol out on the road gave up the chase at once) */ for (const o of ecoFollowers(m)) { o.leader = o.ownLeader || null; o.hidden = false; } if (s.camp) s.camp.sortie = null; }
 
 /* ---------- populations (§15–16) ----------
    Regions: every spawner belongs to one, by habitat cell, camp, graveyard or dungeon level. Camps (src/frontier.js sites) are
@@ -6894,6 +7000,8 @@ function ecoCampTick() {
     if (!mem.length) { c.sortieAt = GT + 30; continue; } const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
     c.sortieAt = GT + so.every[0] + R() * (so.every[1] - so.every[0]);
     if (so.kind === 'hunt' && ecoActivity(mem[0]) !== 'active') continue;
+    if (so.kind === 'haunt' && !PATROL.on) continue;   // ?patrol=off: the dead stay by their graves, as before v0.53
+    if (patPlan(c, so, mem[0], mem.slice(0, so.size))) continue;   // v0.53: routes along the roads and trips to hunting grounds (src/patrols.js)
     let gx, gy; if (so.kind === 'hunt') { let ok = false; for (let k = 0; k < 8 && !ok; k++) { const a = R() * 6.283, r = 30 + R() * 30; gx = s.x + Math.cos(a) * r; gy = s.y + Math.sin(a) * r; ok = canStand({ kind: 'mon' }, gx, gy) && !protAt(gx, gy); } if (!ok) continue; }
     else { if (!s.join) continue; let jx = s.join[0] + .5, jy = s.join[1] + .5, dj = Math.hypot(jx - s.x, jy - s.y); if (dj < 1) { const a = R() * 6.283; jx = s.x + Math.cos(a); jy = s.y + Math.sin(a); dj = 1; }
       let ok = false; for (let want = so.kind === 'scout' ? Math.min(dj, 50) : 45; want >= 15 && !ok; want -= 5) {   // down the trail toward the road (patrols carry on past it); the nearest valid point if the first is not; short trips only
@@ -6911,6 +7019,7 @@ function ecoTick() {
   for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); }
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
+  patEncTick();   // v0.53: fights between creatures far from the player are settled, not stepped (src/patrols.js)
 }
 /* push-apart through the index (was every entity against every other) */
 function ecoSeparate(m) { ECOS.grid.query(m.x, m.y, .7, o => { if (o === m || (o.kind !== 'mon' && o.kind !== 'pet') || o.gone) return; const dx = m.x - o.x, dy = m.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .7) moveBy(m, dx / l * .02, dy / l * .02); }); }
@@ -6964,7 +7073,7 @@ function ecoRestore() {
     const s = byKey.get(c.sp), d = MON[c.type]; let x = c.x, y = c.y;
     if (!canStand({ kind: 'mon' }, x, y)) { const at = ecoSpot(s, true); if (!at) { ECO_POP.dropped++; continue; } [x, y] = at; }   // the ground changed under it: back to its spawner
     const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id });
-    delete m.restoreId; m.fedAt = GT - c.fedAgo; s.n++; ECOS.grid.add(m);
+    delete m.restoreId; m.fedAt = GT - c.fedAgo; s.n++; ECOS.grid.add(m); if (Math.hypot(x - c.hx, y - c.hy) > 25) m.state = 'return';   // saved out on a patrol or a hunt (v0.53): the trip is over, it walks home
     if (s.camp) { s.camp.alive++; s.camp.ever = true; }   // counted back in, not a replenishment (the camp's own record came with the save)
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }
   }
@@ -8975,6 +9084,170 @@ function ambDev() {
   const S = AMB.stats, Rd = AMB.raid, es = ambEscort(), t = LIFE.trader;
   return `ambushes: ${!AMB.on ? 'off (?amb=off)' : Rd ? 'raid #' + Rd.id + ' ' + Rd.phase + ' · ' + Rd.members.length + '/' + Rd.start + ' (' + Rd.why[0] + ')' : 'no raid · next in ' + (AMB.at === null ? '—' : Math.max(0, Math.round(AMB.at - GT)) + ' s') + (AMB.lastWhy ? ' · last check: ' + AMB.lastWhy : '')}<br>
   raids ${S.raids}, strikes ${S.strikes}, carts dropped ${S.drops}, Tobin killed ${S.kills}, escaped ${S.escaped}, fruitless ${S.fruitless}, items taken ${S.robbed} (${S.value} g), recovered ${S.recovered}, raiders lost ${S.lost}, adventurers called ${S.called} · escort: ${es ? (es.npcDead ? 'dead' : Math.round(dist(es, t)) + ' m from Tobin' + (es.foe ? ', fighting' : '')) : '—'}`;
+}
+/* ================= CAMP PATROLS ON THE ROADS (Living World phase 7, step 2, v0.53; master spec §16, §22, §25, §29 G) =================
+   Camps already sent short sorties (phase 3): an orc pair 45 m down its trail, wolves 30 to 60 m from the den, bandits to watch the
+   road. This step makes them reach the roads and the hunting grounds, and settles fights between creatures far from the player:
+     · Orc patrols (Kragmaw Camp) walk down their trail to the nearest road and follow it for a stretch, a waypoint every
+       SIM.PATROL_CFG.spacing metres (SIM.patrolRoute), never into a town's jurisdiction or water, look around at the far end, and
+       walk the same road back. Whatever hostile they meet on the way (an adventurer, a traveller, you, wildlife) they fight with
+       their own decisions (src/ecology.js); the survivors go back to the camp.
+     · The undead of the Ashen Barrows walk the road from their graves at night (§22 "graveyard disturbance") and turn back at dawn.
+     · Wolf packs (Greywolf Den) travel to real hunting grounds: the prey spawners 60 to 160 m from the den, best stocked first
+       (SIM.huntGrounds / SIM.pickGround). There they may hunt (a pack on any other trip does not), and they go home afterwards.
+     · Distant fights (§25 tier C): a fight between creatures only, everyone in it beyond tier B of the player, is settled at once by
+       SIM.resolveEncounter from the creatures' own profiles (accuracy, defence, damage, armour, speed, retreat rule) instead of being
+       stepped blow by blow off screen. The dead die through killMon (one corpse, one loot roll, camp and spawner counts, a predator
+       feeds), the rest keep the health they had left. Nothing involving you, a pet, the hireling, a townsperson, an adventurer, a
+       raid or a quest creature is ever settled this way, and nothing within tier B (so nothing on screen).
+   Not saved: a patrol in progress is called off by a reload, like a raid; members far from home walk back (src/ecology.js
+   ecoRestore). ?patrol=off restores the phase 3 sorties and steps every fight. */
+
+const PATROL = { on: !/[?&#]patrol=off\b/.test(location.search + location.hash), cfg: SIM.PATROL_CFG, roads: null, grounds: new Map(),
+  stats: { patrols: 0, haunts: 0, hunts: 0, completed: 0, fought: 0, fallen: 0, skipped: 0, noRoute: 0 },
+  enc: { at: 0, settled: 0, dead: 0, fled: 0, secs: 0, aborted: 0, last: null } };
+const PATROL_ALONG = { patrol: 120, haunt: 80 };   // metres along the road per kind of trip
+/* the trips and the settled fights draw from their own seeded stream (SIM.stream), so adding them shifts no other system's dice */
+const patR = () => (PATROL.rng || (PATROL.rng = SIM.stream(WS ? WS.seed : 1, 'patrols')))();
+const patLive = m => !!m && !m.gone && !m.dead && m.hp > 0;
+
+/* ---------- roads ---------- */
+function patRoads() { if (!PATROL.roads) PATROL.roads = Object.entries(ANN.roads || {}).map(([k, v]) => ({ k, pts: SIM.densify(v, 4) })).filter(r => r.pts.length > 1); return PATROL.roads; }
+function patBlocked(x, y) { const tx = Math.floor(x), ty = Math.floor(y), t = tAt(tx, ty); return protAt(tx, ty) || !!BLK[t] || t === T.WA; }
+/* the route for one trip from camp c: the road nearest the trail end, a random direction; the waypoints snapped to walkable ground */
+function patRoute(c, kind) {
+  const s = c.site, j = s && s.join ? { x: s.join[0] + .5, y: s.join[1] + .5 } : null; if (!j) return null;
+  let best = null, bd = Infinity; for (const r of patRoads()) for (const p of r.pts) { const d = Math.hypot(p[0] - j.x, p[1] - j.y); if (d < bd) { bd = d; best = r; } }
+  if (!best) return null;
+  const rt = SIM.patrolRoute(best.pts, j, PATROL_ALONG[kind] || 100, patR() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
+  const pts = []; for (const p of rt.pts) { const sp = navSnap(Math.floor(p.x), Math.floor(p.y), 4), q = { x: sp[0] + .5, y: sp[1] + .5 }; if (!patBlocked(q.x, q.y) && canStand({ kind: 'mon' }, q.x, q.y)) pts.push(q); }
+  return pts.length > 1 ? { road: best.k, pts, dir: rt.dir } : null;
+}
+/* a den's hunting grounds, worked out once per session from the prey spawners (their stock is read fresh at each pick) */
+function patGround(c, m) {
+  let g = PATROL.grounds.get(c.id); const prey = ecoP(m.type).prey || [];
+  if (!g) { g = SIM.huntGrounds(c, SPAWNS.filter(s => !s.camp && prey.includes(s.type)).map(s => ({ x: s.x, y: s.y, n: s.n, type: s.type, ref: s })), prey, PATROL.cfg); PATROL.grounds.set(c.id, g); }
+  if (!g.length) return null;
+  const live = g.map(o => Object.assign({}, o, { n: (SPAWNS.find(s => s.x === o.x && s.y === o.y) || { n: 0 }).n })), pick = SIM.pickGround(live, patR());
+  for (let k = 0; k < 6; k++) { const x = pick.x + (patR() - .5) * 12, y = pick.y + (patR() - .5) * 12; if (!patBlocked(x, y) && canStand({ kind: 'mon' }, x, y)) return { x, y, n: pick.n }; }
+  return null;
+}
+
+/* ---------- planning (src/ecology.js ecoCampTick asks this when a camp sends a sortie): true when this file took the trip ---------- */
+function patPlan(c, so, L, grp) {
+  if (!PATROL.on) return false;
+  if (so.night && !ecoNight()) return true;   // the dead walk only at night: no trip now, and no daytime stand-in either
+  let s = null;
+  if (so.kind === 'patrol' || so.kind === 'haunt') {
+    const rt = patRoute(c, so.kind); if (!rt) { PATROL.stats.noRoute++; return so.kind === 'haunt'; }   // no road: an orc camp keeps its old short patrol
+    s = { kind: so.kind, route: rt.pts, road: rt.road, i: 0, legAt: GT, phase: 'out', wait: so.wait || 12, camp: c, gx: rt.pts[rt.pts.length - 1].x, gy: rt.pts[rt.pts.length - 1].y };
+    PATROL.stats[so.kind === 'haunt' ? 'haunts' : 'patrols']++;
+  } else if (so.kind === 'hunt') {
+    const g = patGround(c, L); if (!g) return false;
+    s = { kind: 'hunt', ground: true, route: [{ x: g.x, y: g.y }], i: 0, legAt: GT, phase: 'out', wait: so.wait || 45, camp: c, gx: g.x, gy: g.y };
+    PATROL.stats.hunts++;
+  } else return false;
+  L.sortie = s; c.sortie = L; ECOS.sorties++; for (const o of grp) if (o !== L) o.leader = L;
+  simEmit('CombatStarted', { actor: aidOf(L), x: L.x, y: L.y, detail: { why: s.kind === 'hunt' ? 'hunting trip' : s.kind === 'haunt' ? 'the dead walk the road' : 'patrol on the ' + s.road + ' road', party: grp.map(aidOf), waypoints: s.route.length } });
+  return true;
+}
+/* may a creature on a trip hunt prey? only a pack at its hunting ground (or within 30 m of it) */
+function patMayHunt(m) { const L = m.sortie ? m : m.leader && m.leader.sortie ? m.leader : null; if (!L) return true; const s = L.sortie; return !!s.ground && (s.phase === 'wait' || (s.phase === 'out' && Math.hypot(L.x - s.gx, L.y - s.gy) < 30)); }
+
+/* ---------- each step of a trip with a route (src/ecology.js ecoSortieStep hands over) ---------- */
+function patSortieStep(m, dt) {
+  const s = m.sortie, d = MON[m.type];
+  if (s.kind === 'haunt' && !ecoNight() && s.phase !== 'back') patBack(m, s);   // dawn: the dead turn for their graves
+  if (s.phase === 'out' || s.phase === 'back') {
+    const list = s.phase === 'out' ? s.route : s.back, g = list[s.i];
+    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; return; } return patHome(m, dt); }
+    if (Math.hypot(g.x - m.x, g.y - m.y) < 3) { s.i++; s.legAt = GT; m.nav = null; return; }
+    if (GT - s.legAt > PATROL.cfg.legTime) { s.i++; s.legAt = GT; m.nav = null; PATROL.stats.skipped++; return; }   // a waypoint it cannot reach never strands the patrol
+    if (!m.nav || m.nav.goal.name !== 'wp' + s.phase + s.i || m.nav.state === 'done' || (m.nav.state === 'failed' && GT > (m.navRetry || 0))) {
+      if (m.nav && m.nav.state === 'failed') m.navRetry = GT + 3; ecoNav(m, g.x, g.y, { doors: false, avoidProt: true, speed: d.speed * .55, name: 'wp' + s.phase + s.i }); }
+    if (m.nav && m.nav.state === 'moving') navStep(m, dt);
+    m.act = s.kind + (s.phase === 'out' ? ' (out)' : ' (home)'); m.anchor = { x: m.x, y: m.y }; return;
+  }
+  if (s.phase === 'wait') { m.act = s.kind === 'hunt' ? 'on the hunting ground' : s.kind === 'haunt' ? 'haunting the road' : 'looking around'; if (GT > s.until) patBack(m, s); return; }
+  if (s.phase === 'home') return patHome(m, dt);
+}
+function patBack(m, s) { const from = s.phase === 'wait' ? s.route.length - 1 : s.i; s.back = s.route.slice(0, Math.max(0, from)).reverse(); s.phase = 'back'; s.i = 0; s.legAt = GT; m.nav = null; for (const o of ecoFollowers(m).concat([m])) o.hidden = false; }
+/* the last stretch: off the road and up the trail to its home spot, in legs */
+function patHome(m, dt) {
+  const s = m.sortie, d = MON[m.type]; s.phase = 'home'; const hd = Math.hypot(m.x - m.home.x, m.y - m.home.y);
+  if (hd < 3 || GT - s.legAt > PATROL.cfg.legTime * 2) { PATROL.stats.completed++; s.done = true; return ecoSortieEnd(m); }
+  if (!m.nav || m.nav.goal.name !== 'home' || m.nav.state === 'done' || (m.nav.state === 'failed' && GT > (m.navRetry || 0))) { if (m.nav && m.nav.state === 'failed') m.navRetry = GT + 3; ecoNav(m, m.home.x, m.home.y, { doors: false, avoidProt: true, speed: d.speed * .55, name: 'home' }); }
+  if (m.nav && m.nav.state === 'moving') navStep(m, dt); m.act = s.kind + ' (home)'; m.anchor = { x: m.x, y: m.y };
+}
+/* a trip ends (src/ecology.js ecoSortieEnd tells us): counted as done, fought or fallen */
+function patEnded(m, s) { if (!s.route || s.done) return; if (m.dead || m.hp <= 0) PATROL.stats.fallen++; else if (m.target) PATROL.stats.fought++; }
+
+/* ---------- distant fights between creatures, settled without stepping them (§25 tier C) ---------- */
+const PAT_FIGHT = { chase: 1, tele: 1, strike: 1, rec: 1 };
+function patEncTick() {
+  if (!PATROL.on || typeof TIER === 'undefined' || !TIER.on || !P || GT < PATROL.enc.at) return; PATROL.enc.at = GT + PATROL.cfg.encEvery;
+  const far = TIER.radii.b + SIM.TIER.hyst, seen = new Set(); let n = 0;
+  for (const m of ents) {
+    if (n >= PATROL.cfg.encMax) break;
+    if (m.kind !== 'mon' || seen.has(m) || !patLive(m) || !PAT_FIGHT[m.state] || !m.target || m.target.kind !== 'mon' || !patLive(m.target)) continue;
+    if (Math.hypot(m.x - P.x, m.y - P.y) <= far) continue;
+    const g = patGather(m, far); for (const o of g ? g.list : [m]) seen.add(o);
+    if (!g) { PATROL.enc.aborted++; continue; }
+    patSettle(m, g); n++;
+  }
+}
+/* everyone in the fight: who strikes whom (and who runs from whom) within cfg.encGroup of the first. null if the fight is not
+   ours to settle: a member near the player, or anyone not a free creature in it or around it */
+function patGather(m, far) {
+  const side = new Map([[m, 'a']]), q = [m], R2 = PATROL.cfg.encGroup, opp = s => s === 'a' ? 'b' : 'a';
+  const near = ents.filter(o => o.kind === 'mon' && patLive(o) && Math.hypot(o.x - m.x, o.y - m.y) < R2 + 15);
+  for (const e of ents) { if (e.kind === 'mon' || e.gone) continue; for (const t of [e.target, e.foe]) if (t && t.kind === 'mon' && Math.hypot(t.x - m.x, t.y - m.y) < R2 + 15) return null; }   // a pet, the hireling, a guard or an adventurer has a hand in it nearby   // a pet, the hireling, a guard or an adventurer has a hand in it nearby
+  while (q.length) {
+    const x = q.shift(), sx = side.get(x), link = [];
+    if (x.target) link.push(x.target); if (x.threat && x.state === 'flee') link.push(x.threat);
+    for (const o of near) if (o.target === x || (o.threat === x && o.state === 'flee')) link.push(o);
+    for (const y of link) {
+      if (y === P || y.kind !== 'mon' || !patLive(y)) return null;
+      if (Math.hypot(y.x - m.x, y.y - m.y) > R2) continue;
+      if (!side.has(y)) { side.set(y, opp(sx)); q.push(y); } else if (side.get(y) === sx && (x.target === y || y.target === x)) return null;   // a three-way brawl: leave it to the real thing
+    }
+  }
+  const list = [...side.keys()];
+  for (const o of list) if (o.raid || o.quest || o.dev || protAt(o.x, o.y) || o.pacified > GT || o.taming > GT || o.lured || Math.hypot(o.x - P.x, o.y - P.y) <= far || (o.target && o.target.kind !== 'mon')) return null;
+  if (!list.some(o => side.get(o) === 'b')) return null;
+  return { list, side };
+}
+function patSettle(seed, g) {
+  const ids = new Map(), rows = g.list.map(o => { const d = MON[o.type], pr = ecoP(o.type), A = fighter(o), id = o.actorId || 'm' + o.id; ids.set(id, o);
+    return { id, side: g.side.get(o), hp: o.hp, max: o.max, atk: A.atk, def: A.def, dmg: d.dmg, every: (d.tele || .6) + (d.rec || 1.2), speed: d.speed || 3, flee: pr.flee || 0,
+      timid: pr.temper === 'timid' || o.state === 'flee', target: o.target ? o.target.actorId || 'm' + o.target.id : null, ent: o }; });
+  const res = SIM.resolveEncounter(rows, { rng: patR, hit: SF.hitChance, mit: (v, f) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: fighter(f.ent).armorAR, player: false, mace: false }, patR).final }, PATROL.cfg);
+  const E = PATROL.enc; E.settled++; E.secs += res.secs; let dead = 0, fled = 0;
+  for (const r of res.rows) if (r.out === 'dead') { const o = ids.get(r.id), k = ids.get(r.killer); if (!patLive(o)) continue; o.hp = 0; killMon(o, k && patLive(k) ? k : null); dead++; }
+  // a draw (time ran out): the side worse off breaks away, so the two do not fall on each other again at once
+  if (!res.winner) { const frac = sd => { const r = res.rows.filter(x => x.out === 'stood' && rows.find(y => y.id === x.id).side === sd); return r.length ? r.reduce((a, x) => a + x.hp / ids.get(x.id).max, 0) / r.length : 9; };
+    const lose = frac('a') <= frac('b') ? 'a' : 'b'; for (const r of res.rows) if (r.out === 'stood' && rows.find(y => y.id === r.id).side === lose) r.out = 'fled'; }
+  for (const r of res.rows) { const o = ids.get(r.id); if (r.out === 'dead' || !patLive(o)) continue; if (r.hp < o.hp) { o.hitT = GT; o.lastHurt = GT; } o.hp = Math.max(1, r.hp); o.target = null; o.threat = null; o.nav = null; if (o.mind) { o.mind.act = null; o.mind.at = GT; }
+    if (r.out === 'fled') { fled++; patAway(o, g.list); } o.state = o.feed && r.out !== 'fled' ? 'idle' : 'return'; }
+  E.dead += dead; E.fled += fled;
+  E.last = { at: GT, n: rows.length, secs: res.secs, winner: res.winner, dead, fled, who: [...new Set(g.list.map(o => o.type))].join(' v ') };
+  simEmit('CombatEnded', { actor: aidOf(seed), x: seed.x, y: seed.y, detail: { outcome: 'settled at a distance', secs: res.secs, fighters: rows.length, dead, fled, winner: res.winner } });
+}
+
+/* a creature that got away is put down out of reach of the fight (off screen: everyone in it is beyond tier B), facing home */
+function patAway(o, list) {
+  const foes = list.filter(f => f !== o && patLive(f)); let cx = 0, cy = 0; for (const f of foes) { cx += f.x; cy += f.y; } if (foes.length) { cx /= foes.length; cy /= foes.length; } else { cx = o.x - 1; cy = o.y; }
+  let ax = o.x - cx, ay = o.y - cy; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
+  for (const r of [16, 12, 8]) for (const turn of [0, .5, -.5, 1, -1]) { const c = Math.cos(turn), s = Math.sin(turn), x = o.x + (ax * c - ay * s) * r, y = o.y + (ax * s + ay * c) * r;
+    if (!patBlocked(x, y) && canStand(o, x, y) && levelAt(Math.floor(x), Math.floor(y)) === levelAt(Math.floor(o.x), Math.floor(o.y)) && Math.hypot(x - P.x, y - P.y) > TIER.radii.b) { o.x = x; o.y = y; o._px = x; o._py = y; return true; } }
+  return false;
+}
+
+/* ---------- developer panel ---------- */
+function patDev() {
+  const S = PATROL.stats, E = PATROL.enc, trips = [...ECOS.camps.values()].filter(c => c.sortie && c.sortie.sortie && c.sortie.sortie.route).map(c => { const s = c.sortie.sortie; return c.name + ' ' + s.kind + ' ' + s.phase + (s.phase === 'out' || s.phase === 'back' ? ' ' + s.i + '/' + (s.phase === 'out' ? s.route : s.back).length : ''); });
+  return `patrols: ${!PATROL.on ? 'off (?patrol=off)' : (trips.join(' · ') || 'none out')}<br>
+  road patrols ${S.patrols}, night walks ${S.haunts}, hunting trips ${S.hunts}, back home ${S.completed}, broke off to fight ${S.fought}, leader fell ${S.fallen}, waypoints skipped ${S.skipped} · distant fights settled ${E.settled} (${E.dead} dead, ${E.fled} fled${E.last ? '; last: ' + E.last.who + ', ' + E.last.secs + ' s, ' + E.last.dead + ' dead' : ''})`;
 }
 /* ================= SIMULATION TIERS (Living World phase 6, v0.34; master spec §25) =================
    Replaces the phase 3 stopgap (idle creatures beyond 80 m thought at a quarter rate) with the spec's three tiers. The pure
@@ -12312,7 +12585,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { MYNOC_PLAN, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
+window.__SF = { MYNOC_PLAN, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)

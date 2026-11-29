@@ -857,6 +857,108 @@ SIM.ambushRows = (s, o) => {
   return res;
 };
 
+/* ---------------- Living World phase 7, step 2 (v0.53): camp patrols on the roads, hunting grounds, distant encounters ----------------
+   Master spec §16 (orcs patrol, wolves travel between hunting grounds and their den, undead roam more at night), §22 (orc patrol,
+   predator hunting, graveyard disturbance) and §25 (tier C: bounded encounter resolution). The game side is src/patrols.js. */
+SIM.PATROL_CFG = {
+  spacing: 22,          // metres between waypoints along a road
+  minAlong: 30,         // a route shorter than this along the road is not worth walking: try the other direction
+  legTime: 90,          // seconds a patrol may spend on one waypoint before it skips to the next
+  joinMax: 70,          // the trail end must be this close to a road for a road route (else the old short sortie)
+  ground: [60, 160],    // hunting grounds: prey spawners this far from the den (a real journey, beyond the pack's own roaming)
+  grounds: 3,           // the den keeps this many hunting grounds
+  encEvery: 1,          // seconds between scans for distant fights
+  encMax: 3,            // at most this many distant fights settled per scan
+  encGroup: 25,         // metres: creatures in one fight are gathered within this radius
+  encTick: .5,          // seconds per step of the abstract fight
+  encTime: 60,          // seconds: the abstract fight is called off after this (both sides draw apart)
+  escape: .3 };         // chance a second that a fleeing creature gets away, times (its speed / its quickest pursuer's) squared
+/* points along a road polyline, about `step` metres apart, in order */
+SIM.densify = (poly, step) => {
+  const out = []; step = step || 4;
+  for (const p of Array.isArray(poly) ? poly : []) {
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+    if (!out.length) { out.push([p[0], p[1]]); continue; }
+    const [px, py] = out[out.length - 1], k = Math.max(1, Math.ceil(Math.hypot(p[0] - px, p[1] - py) / step));
+    for (let i = 1; i <= k; i++) out.push([px + (p[0] - px) * i / k, py + (p[1] - py) * i / k]);
+  }
+  return out;
+};
+/* a patrol route: from the road point nearest the trail end (join), `along` metres down the road in direction dir (+1 / -1), a
+   waypoint every cfg.spacing metres, stopping before any blocked point (blocked(x, y): a town's jurisdiction, water). If that
+   direction gives less than cfg.minAlong, the other direction is used. road: densified [[x, y], …]. Returns { pts: [{ x, y }], dir } or null */
+SIM.patrolRoute = (road, join, along, dir, blocked, cfg) => {
+  cfg = cfg || SIM.PATROL_CFG; if (!Array.isArray(road) || road.length < 2 || !join) return null;
+  let i0 = -1, bd = Infinity; road.forEach((p, i) => { const d = Math.hypot(p[0] - join.x, p[1] - join.y); if (d < bd) { bd = d; i0 = i; } });
+  if (i0 < 0 || bd > cfg.joinMax) return null;
+  const walk = d => {
+    const pts = [{ x: road[i0][0], y: road[i0][1] }]; let run = 0, since = 0, last = null;
+    if (blocked && blocked(road[i0][0], road[i0][1])) return { pts: [], len: 0 };
+    for (let i = i0 + d; i >= 0 && i < road.length; i += d) {
+      const p = road[i], q = road[i - d];
+      if (blocked && blocked(p[0], p[1])) break;
+      const l = Math.hypot(p[0] - q[0], p[1] - q[1]); run += l; since += l; last = p;
+      if (since >= cfg.spacing) { pts.push({ x: p[0], y: p[1] }); since = 0; }
+      if (run >= along) break;
+    }
+    if (last && since >= cfg.spacing * .4) pts.push({ x: last[0], y: last[1] });   // the end of the road (or of the open stretch)
+    return { pts, len: pts.length > 1 ? run - (since < cfg.spacing * .4 ? since : 0) : 0 };
+  };
+  dir = dir < 0 ? -1 : 1; let r = walk(dir);
+  if (r.len < cfg.minAlong) { const o = walk(-dir); if (o.len > r.len) { r = o; dir = -dir; } }
+  return r.pts.length > 1 ? { pts: r.pts, dir } : null;
+};
+/* a den's hunting grounds: the prey spawners [{ x, y, n, type }] between cfg.ground[0] and [1] metres away, best first (more prey
+   alive, nearer), at most cfg.grounds, never two within 25 m of each other. Returns [{ x, y, n, d }] */
+SIM.huntGrounds = (den, spawns, prey, cfg) => {
+  cfg = cfg || SIM.PATROL_CFG; const out = [];
+  (Array.isArray(spawns) ? spawns : []).filter(s => s && Number.isFinite(s.x) && Number.isFinite(s.y) && (!prey || prey.includes(s.type)))
+    .map(s => ({ x: s.x, y: s.y, n: s.n | 0, d: Math.hypot(s.x - den.x, s.y - den.y) }))
+    .filter(s => s.d >= cfg.ground[0] && s.d <= cfg.ground[1])
+    .sort((a, b) => (b.n + 1) / (1 + b.d / 60) - (a.n + 1) / (1 + a.d / 60) || a.d - b.d)
+    .forEach(s => { if (out.length < cfg.grounds && !out.some(o => Math.hypot(o.x - s.x, o.y - s.y) < 25)) out.push(s); });
+  return out;
+};
+/* pick one of the grounds, weighted toward where the prey is: r in [0, 1) */
+SIM.pickGround = (grounds, r) => {
+  if (!grounds || !grounds.length) return null; const w = grounds.map(g => g.n + 1), tot = w.reduce((a, b) => a + b, 0); let x = r * tot;
+  for (let i = 0; i < grounds.length; i++) { x -= w[i]; if (x < 0) return grounds[i]; } return grounds[grounds.length - 1];
+};
+/* a fight between creatures far from the player, settled without stepping it (§25 tier C, "bounded encounter resolution").
+   fighters: [{ id, side ('a' | 'b'), hp, max, atk, def, dmg: [lo, hi], every (seconds between blows), speed, flee (health fraction
+   at which it tries to get away, 0: never), timid (it only runs), target (id or null) }]. o: { rng, hit(atk, def) → chance,
+   mit(value, fighter) → damage after armour }. Bounded: at most cfg.encTime / cfg.encTick steps. Every number comes from the
+   creatures' own profiles, so the side that would win beside the player usually wins here.
+   Returns { secs, winner ('a' | 'b' | null), rows: [{ id, hp, out ('dead' | 'fled' | 'stood'), killer, blows }] } */
+SIM.resolveEncounter = (fighters, o, cfg) => {
+  cfg = cfg || SIM.PATROL_CFG; const rng = o.rng, hit = o.hit || (() => .5), mit = o.mit || (v => v);
+  const F = (Array.isArray(fighters) ? fighters : []).filter(f => f && (f.side === 'a' || f.side === 'b') && f.hp > 0)
+    .map(f => ({ id: f.id, side: f.side, hp: f.hp, max: f.max || f.hp, atk: f.atk || 40, def: f.def || 30, dmg: f.dmg || [1, 2], every: Math.max(.4, f.every || 1.5), speed: f.speed || 3,
+      flee: f.flee || 0, timid: !!f.timid, target: f.target || null, out: null, killer: null, blows: 0, next: (f.every || 1.5) * rng(), src: f }));
+  const active = f => !f.out, foes = f => F.filter(g => g.side !== f.side && active(g));
+  let t = 0;
+  const done = () => !F.some(f => f.side === 'a' && active(f)) || !F.some(f => f.side === 'b' && active(f));
+  while (!done() && t < cfg.encTime) {
+    t += cfg.encTick;
+    for (const f of F) {
+      if (!active(f)) continue; const opp = foes(f); if (!opp.length) break;
+      if (f.timid || (f.flee > 0 && f.hp < f.max * f.flee)) {   // running: away if faster than the quickest pursuer, or by luck
+        const fast = Math.max(...opp.map(g => g.timid ? 0 : g.speed)), p = Math.min(.9, cfg.escape * Math.pow(f.speed / Math.max(.1, fast), 2));
+        if (fast <= 0 || (t >= (f.tryAt || 0) && rng() < p)) { f.out = 'fled'; continue; }
+        if (t >= (f.tryAt || 0)) f.tryAt = t + 1;   // one try a second
+        if (f.timid) continue; }
+      if (t < f.next) continue; f.next = t + f.every;
+      let tg = opp.find(g => g.id === f.target); if (!tg) { tg = opp.reduce((a, g) => g.hp < a.hp ? g : a); f.target = tg.id; }
+      if (rng() >= hit(f.atk, tg.def)) continue;
+      const lo = f.dmg[0], hi = f.dmg[1], v = Math.max(0, Math.round(mit(lo + Math.floor(rng() * (hi - lo + 1)), tg.src)));
+      if (!v) continue; tg.hp -= v; f.blows++;
+      if (tg.hp <= 0) { tg.hp = 0; tg.out = 'dead'; tg.killer = f.id; }
+    }
+  }
+  const alive = s => F.some(f => f.side === s && active(f)), winner = alive('a') && !alive('b') ? 'a' : alive('b') && !alive('a') ? 'b' : null;
+  return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows })) };
+};
+
 if (typeof module !== 'undefined' && module.exports) module.exports = SIM; else root.SIM = SIM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
