@@ -3,6 +3,7 @@
 
   1. test_art_pipeline.py       tools against the committed Hero assets (no Blender)
   2. test_layer_check.py        layer_check.py on synthetic renders (no Blender)
+     test_armor_sets.py         configs/armor_sets_v1.json and any published armor stage 1 results (no Blender)
   3. tools/sprites3d/test_pack.py   sf_pack.py on synthetic renders (no Blender)
   4. blender/test_blender_pipeline.py   the real Blender run, GLB to packed sheets: only when Blender is found
      (--blender, $BLENDER, PATH or the usual install folders), skipped with --no-blender; --quick renders 2 directions
@@ -20,6 +21,7 @@ def main():
     given = a[a.index('--blender') + 1] if '--blender' in a else None
     suites = [('art pipeline', [os.path.join(HERE, 'test_art_pipeline.py')]),
               ('layer_check', [os.path.join(HERE, 'test_layer_check.py')]),
+              ('armor sets', [os.path.join(HERE, 'test_armor_sets.py')]),
               ('sprites3d pack', [os.path.join(ROOT, 'tools', 'sprites3d', 'test_pack.py')])]
     b = None if '--no-blender' in a else find_blender(given)
     if b: suites.append(('Blender pipeline', [os.path.join(HERE, 'blender', 'test_blender_pipeline.py'), '--blender', b] + (['--quick'] if '--quick' in a else [])))

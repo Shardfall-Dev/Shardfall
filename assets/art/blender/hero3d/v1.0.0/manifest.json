@@ -1,0 +1,560 @@
+{
+ "version": "1.0.0",
+ "base": "assets/art/blender/hero3d/v1.0.0/",
+ "cell": [
+  128,
+  128
+ ],
+ "anchor": [
+  64,
+  106
+ ],
+ "clips": {
+  "Idle": {
+   "n": 4,
+   "fps": 4,
+   "loop": true
+  },
+  "Walk": {
+   "n": 8,
+   "fps": 10,
+   "loop": true
+  },
+  "Run": {
+   "n": 8,
+   "fps": 12,
+   "loop": true
+  },
+  "WarIdle": {
+   "n": 4,
+   "fps": 4,
+   "loop": true
+  },
+  "WarWalk": {
+   "n": 8,
+   "fps": 10,
+   "loop": true
+  },
+  "Bash1h": {
+   "n": 8,
+   "fps": 12,
+   "loop": false
+  },
+  "Slash1h": {
+   "n": 8,
+   "fps": 12,
+   "loop": false
+  },
+  "Thrust1h": {
+   "n": 8,
+   "fps": 12,
+   "loop": false
+  },
+  "Polearm": {
+   "n": 8,
+   "fps": 12,
+   "loop": false
+  },
+  "Bow": {
+   "n": 8,
+   "fps": 10,
+   "loop": false
+  },
+  "Crossbow": {
+   "n": 8,
+   "fps": 10,
+   "loop": false
+  },
+  "Cast1h": {
+   "n": 8,
+   "fps": 10,
+   "loop": false
+  },
+  "Hit": {
+   "n": 4,
+   "fps": 10,
+   "loop": false
+  },
+  "Death": {
+   "n": 8,
+   "fps": 10,
+   "loop": false
+  }
+ },
+ "families": {
+  "Dagger": "Thrust1h",
+  "Sword": "Slash1h",
+  "Hammer": "Bash1h",
+  "Glaive": "Polearm",
+  "Shortbow": "Bow",
+  "Crossbow": "Crossbow"
+ },
+ "weapons": {
+  "sword": [
+   "longsword",
+   "Sword"
+  ],
+  "hatchet": [
+   "hatchet",
+   "Sword"
+  ],
+  "waraxe": [
+   "war_axe",
+   "Sword"
+  ],
+  "glaive": [
+   "glaive",
+   "Glaive"
+  ],
+  "battleaxe": [
+   "battle_axe",
+   "Glaive"
+  ],
+  "spear": [
+   "spear",
+   "Glaive"
+  ],
+  "knife": [
+   "knife",
+   "Dagger"
+  ],
+  "dagger": [
+   "dagger",
+   "Dagger"
+  ],
+  "kryss": [
+   "kryss",
+   "Dagger"
+  ],
+  "pickaxe": [
+   "pickaxe",
+   "Hammer"
+  ],
+  "hammer": [
+   "war_hammer",
+   "Hammer"
+  ],
+  "mace": [
+   "war_mace",
+   "Hammer"
+  ],
+  "shortbow": [
+   "shortbow",
+   "Shortbow"
+  ],
+  "crossbow": [
+   "crossbow",
+   "Crossbow"
+  ],
+  "heavycrossbow": [
+   "heavy_crossbow",
+   "Crossbow"
+  ]
+ },
+ "have": {
+  "male": {
+   "outfit_chain": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_common": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_leather": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_plate": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_work": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_battle_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_crossbow": [
+    "Crossbow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_dagger": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_glaive": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_hatchet": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_heavy_crossbow": [
+    "Crossbow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_knife": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_kryss": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_longsword": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_pickaxe": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_shortbow": [
+    "Bow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_spear": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_axe": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_hammer": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_mace": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ]
+  },
+  "female": {
+   "outfit_chain": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_common": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_leather": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_plate": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_work": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_battle_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_crossbow": [
+    "Crossbow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_dagger": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_glaive": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_hatchet": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_heavy_crossbow": [
+    "Crossbow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_knife": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_kryss": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_longsword": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_pickaxe": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_shortbow": [
+    "Bow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_spear": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_axe": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_hammer": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_mace": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ]
+  }
+ }
+}

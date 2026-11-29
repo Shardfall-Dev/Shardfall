@@ -11,7 +11,7 @@ Owner decisions (Asmax, 2026-11-29): every dungeon has its own theme and difficu
 - Creatures: spawners in rooms, one ecosystem region per level (`dungeon:<zone>`). Bosses use the Bellkeeper's rules (`boss`, `delay`, `aoe`, `ranged2`, `ward`).
 - Online: dungeon levels are offline-only for now, like the Sunken Bell (online spawns skip levels).
 
-## Hollowdeep (tier 3, v0.83) — built
+## Hollowdeep (tier 3, v0.91) — built
 
 The abandoned mine under the Northern Ridge (Despise in spirit). `src/hollowdeep.js`, test `tests/hollowdeep-smoke/run.py`.
 

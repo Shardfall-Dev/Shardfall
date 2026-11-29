@@ -1,0 +1,544 @@
+{
+ "atlases": {
+  "abgrey": "assets/art/abeerdoom/buildings-v1/atlas_abgrey.png"
+ },
+ "colliders": {
+  "corner_abgrey": [
+   [
+    -0.105,
+    -0.105,
+    0.105,
+    0.105
+   ]
+  ],
+  "corner_abtomb": [
+   [
+    -0.105,
+    -0.105,
+    0.105,
+    0.105
+   ]
+  ],
+  "wall_abgrey_doorframe_x": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_abgrey_doorframe_x_b": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_abgrey_doorframe_z": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_abgrey_doorframe_z_b": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_abgrey_window_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abgrey_window_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abgrey_window_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abgrey_window_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abgrey_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abgrey_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abgrey_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abgrey_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abtomb_doorframe_x": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_abtomb_doorframe_x_b": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_abtomb_doorframe_z": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_abtomb_doorframe_z_b": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_abtomb_window_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abtomb_window_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abtomb_window_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abtomb_window_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abtomb_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abtomb_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_abtomb_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_abtomb_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the module origin (game point (0,0) of the piece) in sprite pixels, as the mining-v1 granite set",
+ "kit": "abeerdoom-buildings-v1",
+ "materials": {
+  "abgrey": "town stone buildings",
+  "abtomb": "Royal Mausoleum (darker, mossy, slit windows)"
+ },
+ "sha256": {
+  "atlas_abgrey.png": "195147f4c5679e9d6d8bf67c89bc08062d76ad6d309a63d9cf919ef99518a29a"
+ },
+ "sprites": {
+  "corner_abgrey": [
+   "abgrey",
+   2,
+   116,
+   17,
+   102,
+   8,
+   98
+  ],
+  "corner_abtomb": [
+   "abgrey",
+   21,
+   116,
+   17,
+   102,
+   8,
+   98
+  ],
+  "gable_abgrey_far_x": [
+   "abgrey",
+   128,
+   116,
+   42,
+   41,
+   37,
+   116
+  ],
+  "gable_abgrey_near_x": [
+   "abgrey",
+   40,
+   116,
+   42,
+   63,
+   37,
+   134
+  ],
+  "gable_abtomb_far_x": [
+   "abgrey",
+   172,
+   116,
+   42,
+   41,
+   37,
+   116
+  ],
+  "gable_abtomb_near_x": [
+   "abgrey",
+   84,
+   116,
+   42,
+   62,
+   37,
+   133
+  ],
+  "wall_abgrey_doorframe_x": [
+   "abgrey",
+   338,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abgrey_doorframe_x_b": [
+   "abgrey",
+   380,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abgrey_doorframe_z": [
+   "abgrey",
+   2,
+   2,
+   40,
+   112,
+   36,
+   94
+  ],
+  "wall_abgrey_doorframe_z_b": [
+   "abgrey",
+   44,
+   2,
+   40,
+   112,
+   36,
+   94
+  ],
+  "wall_abgrey_window_x": [
+   "abgrey",
+   422,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abgrey_window_x_b": [
+   "abgrey",
+   464,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abgrey_window_z": [
+   "abgrey",
+   506,
+   2,
+   40,
+   111,
+   36,
+   93
+  ],
+  "wall_abgrey_window_z_b": [
+   "abgrey",
+   548,
+   2,
+   40,
+   111,
+   36,
+   93
+  ],
+  "wall_abgrey_x": [
+   "abgrey",
+   86,
+   2,
+   40,
+   112,
+   4,
+   94
+  ],
+  "wall_abgrey_x_b": [
+   "abgrey",
+   128,
+   2,
+   40,
+   112,
+   4,
+   94
+  ],
+  "wall_abgrey_z": [
+   "abgrey",
+   590,
+   2,
+   40,
+   111,
+   36,
+   93
+  ],
+  "wall_abgrey_z_b": [
+   "abgrey",
+   632,
+   2,
+   40,
+   111,
+   36,
+   93
+  ],
+  "wall_abtomb_doorframe_x": [
+   "abgrey",
+   674,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abtomb_doorframe_x_b": [
+   "abgrey",
+   716,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abtomb_doorframe_z": [
+   "abgrey",
+   170,
+   2,
+   40,
+   112,
+   36,
+   94
+  ],
+  "wall_abtomb_doorframe_z_b": [
+   "abgrey",
+   212,
+   2,
+   40,
+   112,
+   36,
+   94
+  ],
+  "wall_abtomb_window_x": [
+   "abgrey",
+   758,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abtomb_window_x_b": [
+   "abgrey",
+   800,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abtomb_window_z": [
+   "abgrey",
+   254,
+   2,
+   40,
+   112,
+   36,
+   94
+  ],
+  "wall_abtomb_window_z_b": [
+   "abgrey",
+   296,
+   2,
+   40,
+   112,
+   36,
+   94
+  ],
+  "wall_abtomb_x": [
+   "abgrey",
+   842,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abtomb_x_b": [
+   "abgrey",
+   884,
+   2,
+   40,
+   111,
+   4,
+   93
+  ],
+  "wall_abtomb_z": [
+   "abgrey",
+   926,
+   2,
+   40,
+   111,
+   36,
+   93
+  ],
+  "wall_abtomb_z_b": [
+   "abgrey",
+   968,
+   2,
+   40,
+   111,
+   36,
+   93
+  ]
+ }
+}

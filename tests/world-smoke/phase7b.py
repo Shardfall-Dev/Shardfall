@@ -57,10 +57,10 @@ with sync_playwright() as p:
 
   # 2. it walks the route, looks around, and walks it back home; never on protected ground; the party keeps together
   r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('kragmaw'), L = c.sortie, s = L.sortie, fol = T.band('kragmaw').filter(o => o.leader === L); let prot = 0, gap = 0, maxRoad = 0;
-    const t1 = T.run(400, () => { if (S.protAt(Math.floor(L.x), Math.floor(L.y))) prot++; return !L.sortie || L.sortie.phase === 'wait'; });
+    const t1 = T.run(400, () => { T.clear('kragmaw', s.route); if (S.protAt(Math.floor(L.x), Math.floor(L.y))) prot++; return !L.sortie || L.sortie.phase === 'wait'; });
     const end = s.route[s.route.length - 1], atEnd = Math.round(Math.hypot(L.x - end.x, L.y - end.y)); gap = Math.max(0, ...fol.map(o => Math.round(S.dist(o, L))));
     const wait = L.sortie && L.sortie.phase, act = L.act;
-    const t2 = T.run(500, () => { if (S.protAt(Math.floor(L.x), Math.floor(L.y))) prot++; return !L.sortie; });
+    const t2 = T.run(500, () => { T.clear('kragmaw', s.route); if (S.protAt(Math.floor(L.x), Math.floor(L.y))) prot++; return !L.sortie; });
     return { t1, atEnd, gap, wait, act, t2, home: Math.round(Math.hypot(L.x - L.home.x, L.y - L.home.y)), prot, stats: S.PATROL.stats, campSortie: !!c.sortie, skipped: S.PATROL.stats.skipped } }""")
   check(r['t1'] > 0 and r['atEnd'] < 5 and r['wait'] == 'wait' and r['act'] == 'looking around', f"the patrol reaches the far end of its route in {r['t1']} s and looks around", r)
   check(r['gap'] < 12, f"the rest of the patrol keeps up ({r['gap']} m behind the leader at the far end)", r)
@@ -86,16 +86,16 @@ with sync_playwright() as p:
   check(not r['day'] and r.get('count') == 1 and r.get('kind') == 'haunt' and r.get('road') == 'reachS' and r.get('prot') == 0 and r.get('onRoad', 99) < 5, f"by day the Barrows send nobody; at night the dead walk the {r.get('road')} road ({r.get('n')} waypoints, none in Southwatch's jurisdiction)", r)
   check(r.get('out', 0) > 15 and r.get('dawn') in ('back', 'home') and r.get('home', -1) > 0, f"{r.get('out')} m out on the road at night, they turn for their graves at dawn and get there", r)
 
-  # 5. Greywolf's pack travels to a hunting ground and hunts there
+  # 5. Greywolf's pack travels to a hunting ground and hunts there (grounds are 60–160 m out; the meeting point is up to 6 m off a ground on each axis, so 52 m and up)
   r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); const L = T.send('greywolf'); if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); const way = [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]; T.clear('greywolf', way);
     for (const e of S.ents.slice()) if (e.adv && !e.gone && way.some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e);   // a passing adventurer is fair game for the pack, but this checks the trip
     const s = L.sortie, gr = S.PATROL.grounds.get('greywolf'), d = Math.round(Math.hypot(s.gx - c.x, s.gy - c.y)), nearG = Math.min(...gr.map(g => Math.hypot(g.x - s.gx, g.y - s.gy)));
-    const t = T.run(300, () => !L.sortie || L.sortie.phase === 'wait'); const at = L.sortie && L.sortie.phase;
+    const t = T.run(300, () => { T.clear('greywolf', [{ x: s.gx, y: s.gy }, { x: (L.x + s.gx) / 2, y: (L.y + s.gy) / 2 }]); return !L.sortie || L.sortie.phase === 'wait'; }); const at = L.sortie && L.sortie.phase;
     for (const o of T.band('greywolf')) o.fedAt = S.GT - 5000; const deer = T.mon('deer', L.x + 7, L.y + 2); deer.fedAt = S.GT; const seq = T.seq();
     const ids = T.band('greywolf').map(o => o.actorId), h = T.run(30, () => T.band('greywolf').some(o => o.state === 'chase' && o.chaseKind === 'hunt'));
     const hunt = T.ev('CombatStarted', seq, e => ids.includes(e.actor) && e.reason === 'hunt').length; const keep = T.run(3, () => !T.band('greywolf').some(o => o.chaseKind === 'hunt' && o.target));
     return { kind: s.kind, d, nearG: Math.round(nearG), grounds: gr.length, t, at, h, hunt, keep } }""")
-  check(r.get('kind') == 'hunt' and 50 <= r.get('d', 0) <= 170 and r.get('nearG', 99) < 12 and r.get('grounds', 0) >= 1, f"the pack sets out for a hunting ground {r.get('d')} m from the den (grounds lie 60 to 160 m out, the spot within 6 m of one), beside a prey spawner", r)
+  check(r.get('kind') == 'hunt' and 52 <= r.get('d', 0) <= 170 and r.get('nearG', 99) < 12 and r.get('grounds', 0) >= 1, f"the pack sets out for a hunting ground {r.get('d')} m from the den, beside a prey spawner", r)
   check(r.get('t', -1) > 0 and r.get('at') == 'wait' and r.get('h', -1) >= 0 and r.get('hunt', 0) >= 1 and r.get('keep') == -1, f"it gets there ({r.get('t')} s) and hunts the prey it finds there ({r.get('h')} s), and keeps after it (no turning back for the far-off den)", r)
   check(not errs, 'no page errors through the patrols', errs[:5])
 

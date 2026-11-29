@@ -97,8 +97,9 @@ add('controls', 'Controls', `
 <h2>Computer</h2>
 ${table(['Input', 'Action'], [
   ['<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys', 'Walk'],
-  ['<kbd>Shift</kbd>', 'Sprint (uses stamina)'],
-  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it'],
+  ['Hold the right mouse button', 'Walk toward the mouse pointer, as long as you hold it'],
+  ['<kbd>Shift</kbd>', `Run, with the keys or the right mouse button (uses ${SF.SPRINT_DRAIN} stamina a second)`],
+  ['Click a person, creature or object', 'Select, talk or use it; in war mode, click a selected creature again to attack it. A selected target has a ring at its feet; the one you are attacking is outlined in red'],
   ['<kbd>E</kbd>', 'Interact with what is next to you (talk, open, loot)'],
   ['<kbd>Tab</kbd>', 'War mode / peace mode: you only attack in war mode, with your weapon raised'],
   ['<kbd>Space</kbd>', 'Attack your target (takes war mode first); again to stop'],
@@ -238,10 +239,15 @@ ${table(['Creature', 'Minimum Taming', 'Eats', 'Health', 'Damage'], tamable.map(
 /* ---------------- world ---------------- */
 const annSrc = fs.readFileSync(path.join(ROOT, 'src/anniabreen.js'), 'utf8');
 const npcs = [...annSrc.matchAll(/npc\('([a-z_]+)', '([^']*)', [\d.]+, [\d.]+, '([a-z]+)'\)/g)].map(m => ({ role: m[1], name: m[2], town: m[3] }));
+// Abeerdoom (v0.86, src/abeerdoom.js): the capital's keepers from AB_PEOPLE, its guards from AB_GUARD_POSTS
+const abSrc = fs.readFileSync(path.join(ROOT, 'src/abeerdoom.js'), 'utf8'), abPeople = abSrc.slice(abSrc.indexOf('const AB_PEOPLE'), abSrc.indexOf('];', abSrc.indexOf('const AB_PEOPLE')));
+for (const m of abPeople.matchAll(/\['([a-z_]+)', '([^']*)'/g)) npcs.push({ role: m[1], name: m[2], town: 'abeerdoom' });
+const abGuards = abSrc.slice(abSrc.indexOf('const AB_GUARD_POSTS'), abSrc.indexOf('];', abSrc.indexOf('const AB_GUARD_POSTS')));
+for (const _ of abGuards.matchAll(/'post_[a-z_0-9]+'/g)) npcs.push({ role: 'guard', name: 'guard', town: 'abeerdoom' });
 const ROLE = { banker: 'Banker', boat: 'Boat captain', ferry: 'Ferry', fishmonger: 'Fishmonger', fletcher: 'Fletcher', guard: 'Guard', healer: 'Healer', innkeeper: 'Innkeeper', mage: 'Mage', miner: 'Mine stores', packet: 'Packet boat', provisioner: 'Provisions', ranger: 'Ranger', reagents: 'Reagents', scholar: 'Scholar', smith: 'Smith', stable: 'Stables', tailor: 'Tailor', tinker: 'Tinker', workshop: 'Bowyer / workshop' };
-const TOWN = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland: 'Skara Bryn landing', moonglen: 'Moonglen' };
+const TOWN = { abeerdoom: 'Abeerdoom', vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland: 'Skara Bryn landing', moonglen: 'Moonglen' };
 const townNames = Object.assign({}, TOWN);
-let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>
+let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>\n<p><b>Abeerdoom</b> is the royal capital and the town new characters start in. It stands in the Crownlands, west of the old mainland, on both banks of the River Abbe: West Bank on Exchange Square beside the moated Royal Castle, East Bank across the water (both banks share one ledger), five bridges, the Royal Docks with a packet to Vespar, and a moongate outside the East Gate. Lord Scottish, King of Abeerdoom, holds court in the Great Hall from 9 to 18. The cemetery beyond the north-west corner is unguarded: inside its iron fence lie the Royal Mausoleum, the Chapel of Rest, a crypt and rows of graves, and its dead are easy first loot, with more rising at night. North-east of the city is the King’s Mine, where you can mine the mountain face and the whole cave floor (the back of the cave holds better ore); outside it are a forge and anvil, a smith who trains, the mine foreman, and Hammer &amp; Mail for armour and weapons.</p>
 <h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
 <h2>Dungeons</h2><p>Dungeons go down by stairs, a few levels deep. Each level is harder than the one above it, and the deepest level holds a boss. Dungeon rock faces can be mined, and the deeper you dig, the better the ore. Nothing down there is protected ground.</p>
 ${table(['Dungeon', 'Where', 'Levels', 'What waits there'], [['<b>Sunken Bell</b>', 'the drowned ruin east of Saltmarsh Quay, with a second hatch in north Ashfen', '3', 'skeletons, spiders, wisps, bell sentinels and drowned captains; the Bellkeeper'], ['<b>Hollowdeep</b>', 'an abandoned mine in the Northern Ridge', '3: upper galleries, drowned shafts, the hollow heart', 'ratmen and lizardmen, then ogres, trolls and earth elementals; the Hollow Mother. The richest ore in the realm, and a forge and anvil in the old miners\' camp by the stairs']])}

@@ -326,7 +326,8 @@ def main():
                     times = frame_times(act, A)
                 if o['preview']: times = times[:1]
                 for d in dirs:
-                    table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg']))
+                    # "turn_deg": a clip that aims off the figure's facing (the crossbow and bow clips shoot along the right arm)
+                    table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg'] + A.get('turn_deg', 0.0)))
                     for fi, t in enumerate(times):
                         sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
                         # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
@@ -336,12 +337,13 @@ def main():
                         base = os.path.join(c['out'], L['id'], A['name'], d, '%02d' % fi)
                         if warm:   # EEVEE's first render after a layer switch can use half-built shaders: the first mask came
                             warm = False   # out with R/G blends on material seams (Blender 5.3). Render once and throw it away.
-                            tmp = os.path.join(c['out'], '_warmup.png'); render_to(sc, tmp)
+                            tmp = os.path.join(c['out'], '_warmup_%d.png' % os.getpid()); render_to(sc, tmp)   # one per process: parallel runs share the folder
                             if o['masks'] and L.get('masks', L['id'] != 'body'):
                                 saved = swap_to_masks(objs)
                                 try: render_to(sc, tmp)
                                 finally: restore(saved)
-                            os.remove(tmp)
+                            try: os.remove(tmp)
+                            except OSError: pass   # Windows: still held open by the image writer
                         render_to(sc, base + '.png'); total += 1
                         if o['depth'] and L['id'] != '_ground': render_depth(sc, base + '.depth.png')
                         if o['masks'] and L.get('masks', L['id'] != 'body'):

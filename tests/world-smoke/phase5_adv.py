@@ -90,7 +90,7 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T, MG = SF.MAGERY, e = T.stage(T.A('Elsbeth'), T.wild(S.lifeTownGeo('moonglen').center.x + 60, S.lifeTownGeo('moonglen').center.y));
     e.mana = e.int; for (const k of Object.keys(MG.REAGENTS)) advGive(e, k, 10); const regs = () => Object.keys(MG.REAGENTS).reduce((a, k) => a + SF.count(e.pack, k), 0), r0 = regs(), s0 = T.seq(); const m = T.mon('hound', e, 6); m.target = e; m.state = 'chase'; m.chaseKind = 'attack';
     const hx = m.x, hy = m.y;   // the hound is held at 6 m: a bite interrupts the cast, and how often it bites depends on the world's dice (the interruption is checked below)
-    T.run(25, () => { if (!m.gone) { m.x = m._px = hx; m.y = m._py = hy; } return T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell').length >= 2; });
+    T.run(25, () => { if (!m.gone) { m.x = m._px = hx; m.y = m._py = hy; } if (!e.adv.prep && e.mana < 30) e.mana = e.int; if (!m.gone && e.foe !== m) { e.foe = m; e.adv.mode = 'fight'; }   /* a run of fizzles is the world's dice too (v0.86: four in a row, then she broke off): she keeps her mana and her foe so she keeps casting; fizzles still spend reagents */ return T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell').length >= 2; });
     const casts = T.ev('SpellCast', s0, x => x.actor === e.actorId), hits = T.ev('ActorDamaged', s0, x => x.source === e.actorId && x.kind === 'spell');
     if (!m.gone) S.rmEnt(m); e.foe = null; e.adv.prep = null; T.run(2);
     const m2 = T.mon('hound', e, 6); e.mana = e.int; e.adv.castReady = 0; const before = { mana: e.mana, regs: regs() };

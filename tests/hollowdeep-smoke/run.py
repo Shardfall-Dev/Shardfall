@@ -1,12 +1,12 @@
-# Hollowdeep (v0.83, src/hollowdeep.js) in the built game (Playwright + Chrome): the mining dungeon under the Northern Ridge.
+# Hollowdeep (v0.91, src/hollowdeep.js) in the built game (Playwright + Chrome): the mining dungeon under the Northern Ridge.
 # Checks: the mouth is open (a stair, no "sealed" message), stairs go mouth → level 1 → 2 → 3 and back up with no loading screen,
 # every room and rock face on every level can be walked to, creatures get harder with depth, the Hollow Mother waits in the
 # great cavern, the miners' forge and anvil work, every rock face rolls from its level's table (better ore deeper), a real
 # stroke at Mining 100 yields coloured ore, the rest of the world is untouched by the new levels, and nothing throws.
-# usage: python3 tests/hollowdeep-smoke/run.py Shardfall_v0.83.html [/path/to/chrome]
+# usage: python3 tests/hollowdeep-smoke/run.py Shardfall_v0.91.html [/path/to/chrome]
 import sys, json, os
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.83.html')
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.91.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails = 0
 def check(ok, msg, got=None):

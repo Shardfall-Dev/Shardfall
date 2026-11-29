@@ -1,4 +1,4 @@
-/* ================= HOLLOWDEEP (v0.83): the mining dungeon under the Northern Ridge ================= /
+/* ================= HOLLOWDEEP (v0.91): the mining dungeon under the Northern Ridge ================= /
    The first of the five sealed frontier mouths to open (plan: docs/design/DUNGEONS.md). Despair under the mountain: an abandoned mining
    deep, dark and wet. Three levels, each harder than the one above, each with more and better ore than the one above:
      1 · upper galleries  ratmen, lizardmen, one earth elemental. The miners' old camp by the stairs keeps a working forge and anvil.

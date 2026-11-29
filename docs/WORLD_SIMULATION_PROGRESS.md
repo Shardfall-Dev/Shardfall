@@ -256,7 +256,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 | Gilt Maw | Covetous | the cliffs north-east of Vespar | — |
 
   Each mouth is lit and labelled on the map. Trying it says plainly that it is sealed and opens in a later version. **No interior exists yet.**
-  - **v0.83:** Hollowdeep is open: three levels, the Hollow Mother at the bottom, better ore deeper (`src/hollowdeep.js`, `docs/design/DUNGEONS.md`). The other four are still sealed.
+  - **v0.91:** Hollowdeep is open: three levels, the Hollow Mother at the bottom, better ore deeper (`src/hollowdeep.js`, `docs/design/DUNGEONS.md`). The other four are still sealed.
 - **Travel.**
   - The travel graph includes every site. Long links are laid along their verified paths in legs of at most 35 tiles.
   - Every graph node and search end snaps to open ground, because stretched road points can sit a tile off the carved road.

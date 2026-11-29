@@ -54,8 +54,12 @@ Every 50 ms tick, after players move (`World.step` 1b):
 - Random choices use a seeded stream per realm (`SIM.stream`), so the same seed and inputs give the same creatures (tested).
 
 Simplified for now (documented, and natural to finish with combat): creatures do not fight each other, hunt prey, feed, go on
-camp sorties or weigh courage against a player's strength; camps do not stay cleared (nothing dies online yet); creatures are not
-saved — a server restart repopulates the world, as a reload ends fights offline.
+camp sorties or weigh courage against a player's strength; camps do not stay cleared.
+
+Since Server Living World step 1 ([LIVING_WORLD.md](LIVING_WORLD.md)) the population belongs to the realm, not to the first
+player: it is made when the server boots, every creature has a stable actor id (`mon:rat:42`), and the population is saved to
+`game.world_state` and restored after a restart, with spawner timers and the time the server was down. A restart still ends
+fights, as a reload does offline.
 
 ## Protocol v3
 

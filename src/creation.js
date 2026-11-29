@@ -94,18 +94,18 @@ CR.CREATABLE = SF.SKILLS.map(s => s[0]).filter(CR.creatable);
 /* ---------------- starting templates: editable suggestions, never classes ---------------- */
 // stats [STR, DEX, INT] (sum 80, each 10–60); skills by canonical name, resolved through SF.skillKey (sum 100)
 CR.TEMPLATES = [
-  { id: 'swordsman', n: 'Swordsman', s: [45, 25, 10], k: [['Swordsmanship', 50], ['Tactics', 30], ['Healing', 20]], town: 'quay', d: 'A blade, a steady arm and bandages.' },
-  { id: 'maceman', n: 'Maceman', s: [45, 25, 10], k: [['Mace Fighting', 50], ['Tactics', 30], ['Healing', 20]], town: 'quay', d: 'Crushing blows that tire the foe and dent their armour.' },
-  { id: 'fencer', n: 'Fencer', s: [35, 35, 10], k: [['Fencing', 50], ['Tactics', 30], ['Healing', 20]], town: 'quay', d: 'Quick thrusts with a light blade.' },
-  { id: 'archer', n: 'Archer', s: [30, 40, 10], k: [['Archery', 50], ['Tactics', 30], ['Anatomy', 20]], town: 'skara', d: 'Bow and arrows from range.' },
-  { id: 'mage', n: 'Mage', s: [20, 10, 50], k: [['Magery', 50], ['Evaluating Intelligence', 30], ['Meditation', 20]], town: 'moonglen', d: 'Spells from a spellbook, fuelled by reagents and mana.' },
-  { id: 'blacksmith', n: 'Blacksmith', s: [50, 20, 10], k: [['Blacksmithy', 50], ['Mining', 50]], town: 'mynoc', d: 'Mine ore, smelt it and forge.' },
-  { id: 'carpenter', n: 'Carpenter', s: [45, 25, 10], k: [['Carpentry', 50], ['Lumberjacking', 50]], town: 'vespar', d: 'Fell trees and work the wood.' },
-  { id: 'rogue', n: 'Rogue', s: [25, 45, 10], k: [['Hiding', 50], ['Lockpicking', 30], ['Stealing', 20]], town: 'vespar', d: 'Unseen, light-fingered, good with locks.' },
-  { id: 'healer', n: 'Healer', s: [25, 25, 30], k: [['Healing', 50], ['Anatomy', 30], ['Magery', 20]], town: 'quay', d: 'Bandages first, a little magic after.' },
-  { id: 'bard', n: 'Bard', s: [20, 30, 30], k: [['Musicianship', 50], ['Provocation', 30], ['Peacemaking', 20]], town: 'vespar', d: 'Music that calms or sets creatures on each other.' },
-  { id: 'tamer', n: 'Animal Tamer', s: [30, 20, 30], k: [['Animal Taming', 50], ['Animal Lore', 30], ['Veterinary', 20]], town: 'skara', d: 'Wild animals as companions.' },
-  { id: 'advanced', n: 'Advanced', s: [30, 25, 25], k: [], town: 'quay', d: 'Choose every number yourself.', advanced: true }];
+  { id: 'swordsman', n: 'Swordsman', s: [45, 25, 10], k: [['Swordsmanship', 50], ['Tactics', 30], ['Healing', 20]], town: 'abeerdoom', d: 'A blade, a steady arm and bandages.' },
+  { id: 'maceman', n: 'Maceman', s: [45, 25, 10], k: [['Mace Fighting', 50], ['Tactics', 30], ['Healing', 20]], town: 'abeerdoom', d: 'Crushing blows that tire the foe and dent their armour.' },
+  { id: 'fencer', n: 'Fencer', s: [35, 35, 10], k: [['Fencing', 50], ['Tactics', 30], ['Healing', 20]], town: 'abeerdoom', d: 'Quick thrusts with a light blade.' },
+  { id: 'archer', n: 'Archer', s: [30, 40, 10], k: [['Archery', 50], ['Tactics', 30], ['Anatomy', 20]], town: 'abeerdoom', d: 'Bow and arrows from range.' },
+  { id: 'mage', n: 'Mage', s: [20, 10, 50], k: [['Magery', 50], ['Evaluating Intelligence', 30], ['Meditation', 20]], town: 'abeerdoom', d: 'Spells from a spellbook, fuelled by reagents and mana.' },
+  { id: 'blacksmith', n: 'Blacksmith', s: [50, 20, 10], k: [['Blacksmithy', 50], ['Mining', 50]], town: 'abeerdoom', d: 'Mine ore, smelt it and forge.' },
+  { id: 'carpenter', n: 'Carpenter', s: [45, 25, 10], k: [['Carpentry', 50], ['Lumberjacking', 50]], town: 'abeerdoom', d: 'Fell trees and work the wood.' },
+  { id: 'rogue', n: 'Rogue', s: [25, 45, 10], k: [['Hiding', 50], ['Lockpicking', 30], ['Stealing', 20]], town: 'abeerdoom', d: 'Unseen, light-fingered, good with locks.' },
+  { id: 'healer', n: 'Healer', s: [25, 25, 30], k: [['Healing', 50], ['Anatomy', 30], ['Magery', 20]], town: 'abeerdoom', d: 'Bandages first, a little magic after.' },
+  { id: 'bard', n: 'Bard', s: [20, 30, 30], k: [['Musicianship', 50], ['Provocation', 30], ['Peacemaking', 20]], town: 'abeerdoom', d: 'Music that calms or sets creatures on each other.' },
+  { id: 'tamer', n: 'Animal Tamer', s: [30, 20, 30], k: [['Animal Taming', 50], ['Animal Lore', 30], ['Veterinary', 20]], town: 'abeerdoom', d: 'Wild animals as companions.' },
+  { id: 'advanced', n: 'Advanced', s: [30, 25, 25], k: [], town: 'abeerdoom', d: 'Choose every number yourself.', advanced: true }];
 CR.TEMPLATE = byId(CR.TEMPLATES);
 /* template(id) → a fresh draft allocation { stats: [s,d,i], skills: [[key, pts] ×3] } (runtime keys), or null */
 CR.template = id => { const t = CR.TEMPLATE[id]; if (!t) return null; const sk = t.k.map(([n, v]) => [SF.skillKey(n), v]); while (sk.length < SF.CREATE_SKILL_SLOTS) sk.push([null, 0]); return { stats: t.s.slice(), skills: sk }; };
@@ -119,6 +119,7 @@ CR.matchTemplate = (stats, skills) => { const norm = L => L.filter(([k, v]) => k
 // shrine: the SHRINES id the soul is bound to (and the spawn is taken beside). Every town listed is walkable, protected, and
 // has a bank, a healer, merchants and a route on (checked again at boot: CR.townReady; a failed check falls back to the Quay).
 CR.TOWNS = [
+  { id: 'abeerdoom', n: 'Abeerdoom', shrine: 'abeerdoom', capital: true, d: 'The royal capital of Anniabreen: West Bank and East Bank on either side of the River Abbe, the guilds, the Royal Docks and Lord Scottish’s castle.', services: ['bank', 'healer', 'shops', 'forge', 'boat to Vespar'] },
   { id: 'quay', n: 'Saltmarsh Quay', shrine: 'quay', tutorial: true, d: 'A small harbour on the starter isle. Wren the sellsword, the Shore Beacon quest, gentle wildlife, a packet boat to Vespar.', services: ['bank', 'healer', 'trainer', 'shops', 'boat to Vespar'] },
   { id: 'vespar', n: 'Vespar', shrine: 'vespar', d: 'The river-trade town: tailor, tinker, provisioner, fish hall. Boats to Moonglen and the Quay.', services: ['bank', 'healer', 'shops', 'boats'] },
   { id: 'mynoc', n: 'Mynoc', shrine: 'mynoc', d: 'The mining town beside Mynoc Mine, with the forge and the mine stores.', services: ['bank', 'healer', 'forge', 'mine'] },
@@ -126,7 +127,7 @@ CR.TOWNS = [
   { id: 'moonglen', n: 'Moonglen', shrine: 'moonglen', d: 'The college town of mages: reagents, the library, the observatory. Boat to Vespar.', services: ['bank', 'healer', 'reagents', 'boat to Vespar'] }];
 CR.TOWN = byId(CR.TOWNS);
 /* townReady(id, world) → { ok, reason }. world: { shrines: [{id,x,y}], npcs: [{role,town}], stand(x,y) } from the game after genWorld */
-CR.TOWN_NEEDS = { quay: null, vespar: ['banker', 'healer'], mynoc: ['banker', 'healer'], skara: ['banker', 'healer'], moonglen: ['banker', 'healer'] };
+CR.TOWN_NEEDS = { abeerdoom: ['banker', 'healer'], quay: null, vespar: ['banker', 'healer'], mynoc: ['banker', 'healer'], skara: ['banker', 'healer'], moonglen: ['banker', 'healer'] };
 CR.spawnOf = sh => ({ x: sh.x + .5, y: sh.y + 1.7 });
 CR.townReady = (id, world) => {
   const t = CR.TOWN[id]; if (!t) return { ok: false, reason: 'unknown town' };
