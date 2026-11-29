@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.76</title>
+<title>Shardfall v0.79</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -7861,7 +7861,9 @@ const B2_REF = {   // mids of the reference ranges: hits, melee damage, melee sk
   cougar: { hits: 41, dmg: 7, melee: 52.55, mr: 22.55, mag: 0, phys: 22.5, fame: 450, hides: 10, meat: 1, tame: 41.1, src: 'official+community' },
   horse: { hits: 36.5, dmg: 3.5, melee: 36.65, mr: 27.55, mag: 0, phys: 17.5, fame: 300, hides: 10, meat: 3, tame: 29.1, src: 'official+community' },
   cow: { hits: 18, dmg: 2.5, melee: 5.5, mr: 5.5, mag: 0, phys: 10, fame: 300, hides: 12, meat: 8, tame: 11.1, src: 'official+community' },
-  sheep: { hits: 12, dmg: 1.5, melee: 5, mr: 5, mag: 0, phys: 7.5, fame: 300, meat: 3, tame: 11.1, src: 'official+community' } };
+  sheep: { hits: 12, dmg: 1.5, melee: 5, mr: 5, mag: 0, phys: 7.5, fame: 300, meat: 3, tame: 11.1, src: 'official+community' },
+  alligator: { hits: 53, dmg: 10, melee: 50.05, mr: 32.55, mag: 0, phys: 30, fame: 600, hides: 12, meat: 1, tame: 47.1, src: 'official+community' },
+  giant_serpent: { hits: 120.5, dmg: 12, melee: 70.05, mr: 32.55, mag: 0, phys: 32.5, fame: 2500, hides: 15, meat: 4, src: 'community' } };
 /* the Shardfall side. base: the Shardfall creature it is derived from · ref / baseRef: catalogue ids · art: whose sprite it uses
    · tint [r, g, b] multipliers and lift for sheet art, or col for procedural art · artScale · eco: overrides on the base profile
    · cast: spell circle · sf: Shardfall adjustments, each with its reason */
@@ -7891,7 +7893,14 @@ const B2 = {
   cougar:         { own: 1, base: 'dire_wolf', baseRef: 'dire_wolf', n: 'cougar', size: .95, set: { h: 54 }, eco: { f: 'predators', hab: ['forest', 'mountain'], hours: 'dusk', temper: 'hostile', prey: ['deer', 'hare', 'boar'], social: 'solo', grp: [1, 1], call: 0, resp: 240 } },
   horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, set: { h: 80 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'not rideable yet: mounts are a separate system (catalogue status gated:mounts); wild and tameable only' },
   cow:            { own: 1, base: 'deer', baseRef: 'hind', n: 'cow', size: 1.35, set: { h: 60, speed: 2.6 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [1, 2], social: 'herd', resp: 180 } },
-  sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } } };
+  sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } },
+  /* batch 3 (v0.79): Ludo sheets from pack v1.3.0 (PR #111). `drop` removes a base's loot or carving keys that the creature should not inherit. */
+  alligator:      { own: 1, base: 'bear', baseRef: 'brown_bear', n: 'alligator', size: 1.4, artScale: 1.4, set: { h: 50, speed: 3.2 }, drop: ['hide', 'gold'], skin: { hide_spined: [3, 4] },
+                    eco: { f: 'predators', hab: ['swamp', 'marsh'], hours: 'always', temper: 'hostile', agg: .6, cour: .85, int: .15, hear: 6, terr: 14, prey: ['hare', 'deer', 'rat'], social: 'solo', grp: [1, 2], call: 0, flee: 0, resp: 180, sndNote: 'boar takes as a stand-in (no alligator take yet)' },
+                    why: 'UO alligators are slow (dexterity 6-25): Shardfall walks them at 3.2. They carry no coin (UO gives them no loot pack) and are carved for spined hides (UO hide type Spined)' },
+  giant_serpent:  { own: 1, base: 'giant_spider', baseRef: 'giant_spider', n: 'giant serpent', size: 1.5, artScale: 1.6, set: { h: 60, speed: 3.8 }, poison: [3, .4], drop: ['silk'], loot: { gold: [15, 45], bone: [0, 2] }, skin: { hide_spined: [3, 5], meat: [2, 3] },
+                    eco: { f: 'predators', hab: ['swamp', 'forest', 'dungeon'], hours: 'always', temper: 'hostile', agg: .7, cour: .8, int: .2, hear: 7, terr: 16, prey: ['hare', 'rat', 'deer'], social: 'solo', grp: [1, 1], call: 0, resp: 300, sndNote: 'mire spider takes as a stand-in (no serpent take yet)' },
+                    why: 'UO giant serpents bite with Greater poison (Shardfall level 3), drop an Average loot pack and bones, and are carved for spined hides and meat; no silk from the spider base. Not tameable in UO, so no taming minimum' } };
 const B2_CAST = { 4: [9, 13], 5: [11, 16], 6: [13, 19] };   // spell damage by circle, before the creature-damage doubling (the wisp is 4, the Lich Lord's bolt 6)
 const B2_LOG = [];   // what the derivation did, for the audit doc and tests (window.__SF.B2_LOG)
 const b2r = (a, b) => (b ? a / b : 1);
@@ -7910,6 +7919,7 @@ function b2Derive(id) {
   if (v.loot) Object.assign(d.loot, v.loot);
   if (b.skin) { d.skin = {}; for (const k in b.skin) { const K = k.startsWith('hide') && R1.hides && R0.hides ? cl(R1.hides / R0.hides, .5, 2) : k === 'meat' && R1.meat && R0.meat ? cl(R1.meat / R0.meat, .5, 2) : 1; d.skin[k] = b.skin[k].map(x => Math.max(1, Math.round(x * K))); } }
   if (v.rare) d.rare = v.rare;
+  if (v.drop) for (const k of v.drop) { if (d.loot) delete d.loot[k]; if (d.skin) delete d.skin[k]; }
   if (v.skin) d.skin = Object.assign({}, d.skin || {}, v.skin);
   if (v.set) Object.assign(d, v.set);   // explicit Shardfall adjustments (speed, sprite height), each with its `why`
   if (v.poison) d.poison = v.poison;
@@ -7927,15 +7937,17 @@ const B2_SITES = {   // camp and dungeon additions: site id → [type, max, pack
   harpyroost: [['stone_harpy', 1, 1]],
   wyrmhold: [['stone_gargoyle', 1, 1], ['cyclops', 1, 1]],
   silkwood: [['dread_spider', 1, 1]],
+  scalemire: [['alligator', 2, 1]],
+  giltmaw: [['giant_serpent', 2, 1]],
   trollgate: [['ogre', 1, 1]],
   hollowdeep: [['headless_one', 2, 2]],
   liarskeep: [['mummy', 1, 1]],
-  sorrowstone: [['lich', 1, 1], ['skeletal_mage', 2, 1], ['skeleton', 2, 2], ['mummy', 1, 1], ['zombie', 2, 2], ['wraith', 1, 1]] };
+  sorrowstone: [['lich', 1, 1], ['skeletal_mage', 2, 1], ['skeleton', 2, 2], ['mummy', 1, 1], ['zombie', 2, 2], ['wraith', 1, 1], ['giant_serpent', 1, 1]] };
 const B2_WILD = {   // wild cells only (no town ground, not the starter slice): biome → [type, max, pack, every Nth cell, offset]
-  forest: [['great_hart', 2, 2, 1, 0], ['black_bear', 1, 1, 2, 1], ['timber_wolf', 3, 3, 2, 0], ['cougar', 1, 1, 3, 2]],
+  forest: [['great_hart', 2, 2, 1, 0], ['black_bear', 1, 1, 2, 1], ['timber_wolf', 3, 3, 2, 0], ['cougar', 1, 1, 3, 2], ['giant_serpent', 1, 1, 6, 4]],
   mountain: [['grizzly_bear', 1, 1, 4, 1], ['grey_wolf', 2, 2, 4, 2], ['cougar', 1, 1, 5, 0], ['ogre', 1, 1, 5, 2]],
   plains: [['grey_wolf', 2, 2, 7, 3], ['horse', 2, 2, 8, 1], ['cow', 2, 2, 9, 4], ['sheep', 3, 3, 8, 2]],
-  swamp: [['ratman', 3, 3, 2, 0], ['headless_one', 1, 1, 3, 1]] };
+  swamp: [['ratman', 3, 3, 2, 0], ['headless_one', 1, 1, 3, 1], ['alligator', 2, 1, 2, 1], ['giant_serpent', 1, 1, 4, 3]] };
 function b2Species() {
   if (MON.great_hart) return;
   for (const id in B2) MON[id] = b2Derive(id);
