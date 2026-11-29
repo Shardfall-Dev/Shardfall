@@ -85,11 +85,11 @@ with sync_playwright() as p:
     # zoom: the label follows the head at every zoom and keeps its size
     zs = []
     for i in range(4):
-        z = pg.evaluate("""() => { const S = __SF; S.render(); const m = __m.troll, l = S.NPM.pool.find(l => l.e === m), s = S.screenOf(m); return { z: S.ZOOM, gap: s.y - (l.y - l.oy), nh: m._nh / S.CAM.f, fs: l.h - (l.bar ? 6 : 0) - (l.tele ? 18 : 0) }; }""")
+        z = pg.evaluate("""() => { const S = __SF; S.render(); const m = __m.troll, l = S.NPM.pool.find(l => l.e === m), s = S.screenOf(m); return { z: S.ZOOM, gap: s.y - l.y, nh: m._nh / S.CAM.f, fs: l.h - (l.bar ? 6 : 0) - (l.tele ? 18 : 0) }; }""")
         zs.append(z)
         pg.evaluate("() => { __SF.openPanel('menu'); document.querySelector('[data-a=zoom]').click(); __SF.closePanel(); }"); pg.wait_for_timeout(200); pg.evaluate(STEP, 1)
     check(len({round(z['z'], 2) for z in zs}) == 4, 'cycled through all four zoom levels', [z['z'] for z in zs])
-    check(all(abs(z['gap'] - z['nh'] - 2) < 2.5 for z in zs), 'at every zoom the name sits on the troll\'s head', zs)
+    check(all(abs(z['gap'] - z['nh'] - 2) < 2.5 for z in zs), 'at every zoom the name is anchored on the troll\'s head (before any overlap step)', zs)
     check(len({z['fs'] for z in zs}) == 1, 'the label keeps one size at every zoom', [z['fs'] for z in zs])
     pg.evaluate("() => { while (__SF.ZOOM !== .7) { __SF.openPanel('menu'); document.querySelector('[data-a=zoom]').click(); __SF.closePanel(); } }")
 
