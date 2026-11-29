@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.57",
+ "build": "0.61.2",
  "world": "a84a2925",
  "groundSha256": "bcbceec21d1b7573fa49ec77b428273f2ad4a1075a994a145cbbdffe37a4498c",
  "sightBlock": [
@@ -102,6 +102,45 @@
    "f": "wildlife",
    "hours": "day",
    "temper": "territorial",
+   "hear": 8,
+   "terr": 30,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 300,
+   "cour": 0.85,
+   "nv": 0.5,
+   "flee": 0.15
+  },
+  "black_bear": {
+   "n": "black bear",
+   "size": 1.35,
+   "hp": 120,
+   "speed": 4.3,
+   "aggro": 6,
+   "leash": 22,
+   "reach": 1.5,
+   "atk": 62,
+   "def": 55,
+   "dmg": [
+    16,
+    24
+   ],
+   "tele": 0.8,
+   "rec": 1.7,
+   "armor": 16,
+   "diff": 68,
+   "loot": {
+    "gold": [
+     0,
+     4
+    ]
+   },
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "passive",
    "hear": 8,
    "terr": 30,
    "social": "solo",
@@ -229,6 +268,44 @@
    "cour": 0.65,
    "nv": 0.9,
    "flee": 0.2
+  },
+  "dread_spider": {
+   "n": "dread spider",
+   "size": 1.3,
+   "hp": 177,
+   "speed": 4.2,
+   "aggro": 7,
+   "leash": 20,
+   "reach": 1.3,
+   "atk": 72,
+   "def": 65,
+   "dmg": [
+    30,
+    44
+   ],
+   "tele": 0.55,
+   "rec": 1.2,
+   "armor": 24,
+   "diff": 75,
+   "loot": {
+    "silk": [
+     3,
+     6
+    ]
+   },
+   "f": "arachnids",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 22,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 420,
+   "cour": 0.7,
+   "nv": 1
   },
   "earth_elemental": {
    "n": "earth elemental",
@@ -390,6 +467,118 @@
    "cour": 0.7,
    "nv": 1
   },
+  "great_hart": {
+   "n": "great hart",
+   "size": 1.2,
+   "hp": 53,
+   "speed": 5.4,
+   "aggro": 12,
+   "leash": 34,
+   "reach": 1.2,
+   "atk": 43,
+   "def": 58,
+   "dmg": [
+    10,
+    18
+   ],
+   "tele": 0.6,
+   "rec": 1.4,
+   "armor": 12,
+   "diff": 43,
+   "loot": {},
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "timid",
+   "hear": 12,
+   "terr": 26,
+   "flight": 10,
+   "social": "herd",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 90,
+   "cour": 0.08,
+   "nv": 0.4
+  },
+  "grey_wolf": {
+   "n": "grey wolf",
+   "size": 1,
+   "hp": 44,
+   "speed": 4.8,
+   "aggro": 10,
+   "leash": 26,
+   "reach": 1.3,
+   "atk": 48,
+   "def": 43,
+   "dmg": [
+    6,
+    8
+   ],
+   "tele": 0.45,
+   "rec": 1.1,
+   "armor": 9,
+   "diff": 48,
+   "loot": {
+    "gold": [
+     0,
+     3
+    ]
+   },
+   "f": "predators",
+   "hours": "dusk",
+   "temper": "passive",
+   "hear": 14,
+   "terr": 40,
+   "social": "pack",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 120,
+   "cour": 0.65,
+   "nv": 0.9,
+   "flee": 0.2
+  },
+  "grizzly_bear": {
+   "n": "grizzly bear",
+   "size": 1.6,
+   "hp": 191,
+   "speed": 4.3,
+   "aggro": 6,
+   "leash": 22,
+   "reach": 1.5,
+   "atk": 70,
+   "def": 63,
+   "dmg": [
+    24,
+    36
+   ],
+   "tele": 0.8,
+   "rec": 1.7,
+   "armor": 22,
+   "diff": 76,
+   "loot": {
+    "gold": [
+     0,
+     9
+    ]
+   },
+   "f": "wildlife",
+   "hours": "day",
+   "temper": "territorial",
+   "hear": 8,
+   "terr": 34,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 420,
+   "cour": 0.85,
+   "nv": 0.5,
+   "flee": 0.15
+  },
   "hare": {
    "n": "brown hare",
    "size": 0.55,
@@ -505,6 +694,52 @@
    "nv": 0.85,
    "flee": 0.2
   },
+  "lich": {
+   "n": "lich",
+   "size": 1.15,
+   "hp": 210,
+   "speed": 3,
+   "aggro": 12,
+   "leash": 16,
+   "reach": 1.8,
+   "atk": 55,
+   "def": 52,
+   "dmg": [
+    22,
+    34
+   ],
+   "tele": 1,
+   "rec": 1.7,
+   "armor": 33,
+   "diff": 65,
+   "loot": {
+    "gold": [
+     150,
+     250
+    ],
+    "bone": [
+     2,
+     4
+    ],
+    "blacksalt": [
+     0,
+     2
+    ]
+   },
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 12,
+   "terr": 10,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 600,
+   "cour": 1,
+   "nv": 1
+  },
   "lizardman": {
    "n": "lizardman",
    "size": 1,
@@ -585,6 +820,144 @@
    "cour": 0.75,
    "nv": 0.6
   },
+  "orc_captain": {
+   "n": "orc captain",
+   "size": 1.08,
+   "hp": 95,
+   "speed": 4,
+   "aggro": 8,
+   "leash": 22,
+   "reach": 1.4,
+   "atk": 83,
+   "def": 78,
+   "dmg": [
+    30,
+    46
+   ],
+   "tele": 0.6,
+   "rec": 1.3,
+   "armor": 26,
+   "diff": 83,
+   "loot": {
+    "gold": [
+     17,
+     50
+    ],
+    "bandage": [
+     0,
+     2
+    ]
+   },
+   "f": "orcs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 18,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 150,
+   "cour": 0.75,
+   "nv": 0.6
+  },
+  "orcish_lord": {
+   "n": "orcish lord",
+   "size": 1.12,
+   "hp": 134,
+   "speed": 4,
+   "aggro": 8,
+   "leash": 22,
+   "reach": 1.4,
+   "atk": 73,
+   "def": 68,
+   "dmg": [
+    28,
+    42
+   ],
+   "tele": 0.6,
+   "rec": 1.3,
+   "armor": 24,
+   "diff": 73,
+   "loot": {
+    "gold": [
+     17,
+     50
+    ],
+    "bandage": [
+     0,
+     2
+    ]
+   },
+   "f": "orcs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 18,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 150,
+   "cour": 0.75,
+   "nv": 0.6
+  },
+  "orcish_mage": {
+   "n": "orcish mage",
+   "size": 1.05,
+   "hp": 98,
+   "speed": 4,
+   "aggro": 8,
+   "leash": 22,
+   "reach": 1.4,
+   "atk": 45,
+   "def": 40,
+   "dmg": [
+    28,
+    42
+   ],
+   "tele": 0.6,
+   "rec": 1.3,
+   "armor": 24,
+   "diff": 45,
+   "loot": {
+    "gold": [
+     20,
+     60
+    ],
+    "bandage": [
+     0,
+     2
+    ],
+    "black_pearl": [
+     0,
+     3
+    ],
+    "nightshade": [
+     0,
+     3
+    ],
+    "ginseng": [
+     0,
+     2
+    ]
+   },
+   "f": "orcs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 18,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 150,
+   "cour": 0.75,
+   "nv": 0.6
+  },
   "rat": {
    "n": "dock rat",
    "size": 0.7,
@@ -622,6 +995,108 @@
    "resp": 40,
    "cour": 0.3,
    "nv": 0.8
+  },
+  "skeletal_knight": {
+   "n": "skeletal knight",
+   "size": 1,
+   "hp": 180,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 88,
+   "def": 80,
+   "dmg": [
+    36,
+    58
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 24,
+   "diff": 85,
+   "loot": {
+    "gold": [
+     16,
+     64
+    ],
+    "bellshard": [
+     0,
+     1
+    ],
+    "bone": [
+     2,
+     5
+    ]
+   },
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 240,
+   "cour": 1,
+   "nv": 1,
+   "night": true
+  },
+  "skeletal_mage": {
+   "n": "skeletal mage",
+   "size": 1,
+   "hp": 71,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 58,
+   "def": 50,
+   "dmg": [
+    14,
+    22
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 24,
+   "diff": 55,
+   "loot": {
+    "gold": [
+     16,
+     64
+    ],
+    "bellshard": [
+     0,
+     1
+    ],
+    "bone": [
+     2,
+     5
+    ],
+    "garlic": [
+     0,
+     3
+    ],
+    "black_pearl": [
+     0,
+     2
+    ]
+   },
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 240,
+   "cour": 1,
+   "nv": 1,
+   "night": true
   },
   "skeleton": {
    "n": "drowned skeleton",
@@ -859,6 +1334,125 @@
    "resp": 70,
    "cour": 0.6,
    "nv": 1
+  },
+  "stone_gargoyle": {
+   "n": "stone gargoyle",
+   "size": 1.25,
+   "hp": 178,
+   "speed": 3.8,
+   "aggro": 8,
+   "leash": 18,
+   "reach": 1.4,
+   "atk": 88,
+   "def": 88,
+   "dmg": [
+    30,
+    42
+   ],
+   "tele": 0.75,
+   "rec": 1.6,
+   "armor": 55,
+   "diff": 92,
+   "loot": {
+    "gold": [
+     23,
+     57
+    ],
+    "ironbar": [
+     0,
+     2
+    ]
+   },
+   "f": "constructs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 10,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 420,
+   "cour": 1,
+   "nv": 1
+  },
+  "stone_harpy": {
+   "n": "stone harpy",
+   "size": 1.1,
+   "hp": 185,
+   "speed": 4.8,
+   "aggro": 9,
+   "leash": 24,
+   "reach": 1.3,
+   "atk": 70,
+   "def": 72,
+   "dmg": [
+    28,
+    44
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 15,
+   "diff": 70,
+   "loot": {
+    "gold": [
+     9,
+     36
+    ]
+   },
+   "f": "harpies",
+   "hours": "day",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 22,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 300,
+   "cour": 0.6,
+   "nv": 0.4
+  },
+  "timber_wolf": {
+   "n": "timber wolf",
+   "size": 0.95,
+   "hp": 44,
+   "speed": 4.8,
+   "aggro": 10,
+   "leash": 26,
+   "reach": 1.3,
+   "atk": 45,
+   "def": 40,
+   "dmg": [
+    8,
+    12
+   ],
+   "tele": 0.45,
+   "rec": 1.1,
+   "armor": 9,
+   "diff": 45,
+   "loot": {
+    "gold": [
+     0,
+     3
+    ]
+   },
+   "f": "predators",
+   "hours": "dusk",
+   "temper": "passive",
+   "hear": 14,
+   "terr": 40,
+   "social": "pack",
+   "grp": [
+    2,
+    3
+   ],
+   "resp": 120,
+   "cour": 0.65,
+   "nv": 0.9,
+   "flee": 0.2
   },
   "troll": {
    "n": "troll",
@@ -4756,6 +5350,301 @@
    "r": 26,
    "max": 2,
    "region": "wild:14,9"
+  },
+  {
+   "key": "dread_spider@1874,381",
+   "type": "dread_spider",
+   "x": 1873.5,
+   "y": 380.5,
+   "r": 12,
+   "max": 1,
+   "region": "camp:silkwood",
+   "camp": "silkwood"
+  },
+  {
+   "key": "stone_harpy@2488,744",
+   "type": "stone_harpy",
+   "x": 2487.5,
+   "y": 743.5,
+   "r": 12,
+   "max": 1,
+   "region": "camp:harpyroost",
+   "camp": "harpyroost"
+  },
+  {
+   "key": "orcish_mage@1821,1363",
+   "type": "orcish_mage",
+   "x": 1820.5,
+   "y": 1362.5,
+   "r": 12,
+   "max": 2,
+   "region": "camp:kragmaw",
+   "camp": "kragmaw"
+  },
+  {
+   "key": "orcish_lord@1821,1363",
+   "type": "orcish_lord",
+   "x": 1820.5,
+   "y": 1362.5,
+   "r": 12,
+   "max": 1,
+   "region": "camp:kragmaw",
+   "camp": "kragmaw"
+  },
+  {
+   "key": "orc_captain@1821,1363",
+   "type": "orc_captain",
+   "x": 1820.5,
+   "y": 1362.5,
+   "r": 12,
+   "max": 1,
+   "region": "camp:kragmaw",
+   "camp": "kragmaw"
+  },
+  {
+   "key": "skeletal_knight@1351,1416",
+   "type": "skeletal_knight",
+   "x": 1350.5,
+   "y": 1415.5,
+   "r": 12,
+   "max": 1,
+   "nightMax": 2,
+   "region": "camp:barrows",
+   "camp": "barrows"
+  },
+  {
+   "key": "skeletal_mage@1351,1416",
+   "type": "skeletal_mage",
+   "x": 1350.5,
+   "y": 1415.5,
+   "r": 12,
+   "max": 2,
+   "nightMax": 3,
+   "region": "camp:barrows",
+   "camp": "barrows"
+  },
+  {
+   "key": "stone_gargoyle@1986,1207",
+   "type": "stone_gargoyle",
+   "x": 1985.5,
+   "y": 1206.5,
+   "r": 7,
+   "max": 1,
+   "region": "camp:wyrmhold",
+   "camp": "wyrmhold"
+  },
+  {
+   "key": "lich@843,1429",
+   "type": "lich",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 1,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "skeletal_mage@843,1429",
+   "type": "skeletal_mage",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 2,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "skeleton@843,1429",
+   "type": "skeleton",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "grizzly_bear@1693,213",
+   "type": "grizzly_bear",
+   "x": 1692.647,
+   "y": 212.857,
+   "r": 30,
+   "max": 1,
+   "region": "wild:11,1"
+  },
+  {
+   "key": "grizzly_bear@1851,1096",
+   "type": "grizzly_bear",
+   "x": 1850.525,
+   "y": 1095.973,
+   "r": 30,
+   "max": 1,
+   "region": "wild:12,7"
+  },
+  {
+   "key": "grizzly_bear@2161,1299",
+   "type": "grizzly_bear",
+   "x": 2161.304,
+   "y": 1299.074,
+   "r": 30,
+   "max": 1,
+   "region": "wild:14,8"
+  },
+  {
+   "key": "grizzly_bear@1458,243",
+   "type": "grizzly_bear",
+   "x": 1458.156,
+   "y": 243.45,
+   "r": 30,
+   "max": 1,
+   "region": "wild:9,1"
+  },
+  {
+   "key": "grey_wolf@1589,498",
+   "type": "grey_wolf",
+   "x": 1588.76,
+   "y": 498.122,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:10,3"
+  },
+  {
+   "key": "grey_wolf@1900,191",
+   "type": "grey_wolf",
+   "x": 1899.773,
+   "y": 191.484,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:12,1"
+  },
+  {
+   "key": "grey_wolf@2054,1308",
+   "type": "grey_wolf",
+   "x": 2054.275,
+   "y": 1308.498,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:13,8"
+  },
+  {
+   "key": "grey_wolf@1239,236",
+   "type": "grey_wolf",
+   "x": 1238.689,
+   "y": 235.609,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:8,1"
+  },
+  {
+   "key": "grey_wolf@1593,1257",
+   "type": "grey_wolf",
+   "x": 1592.825,
+   "y": 1256.631,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:10,8"
+  },
+  {
+   "key": "grey_wolf@1754,1412",
+   "type": "grey_wolf",
+   "x": 1753.82,
+   "y": 1411.558,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:11,9"
+  },
+  {
+   "key": "grey_wolf@2176,790",
+   "type": "grey_wolf",
+   "x": 2175.708,
+   "y": 789.759,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:14,5"
+  },
+  {
+   "key": "grey_wolf@972,551",
+   "type": "grey_wolf",
+   "x": 971.94,
+   "y": 551.3,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:6,3"
+  },
+  {
+   "key": "grey_wolf@1156,1132",
+   "type": "grey_wolf",
+   "x": 1156.443,
+   "y": 1132.347,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:7,7"
+  },
+  {
+   "key": "grey_wolf@1240,975",
+   "type": "grey_wolf",
+   "x": 1239.705,
+   "y": 974.851,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:8,6"
+  },
+  {
+   "key": "grey_wolf@1385,990",
+   "type": "grey_wolf",
+   "x": 1384.945,
+   "y": 989.513,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:9,6"
+  },
+  {
+   "key": "great_hart@993,694",
+   "type": "great_hart",
+   "x": 992.972,
+   "y": 694.1,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:6,4"
+  },
+  {
+   "key": "great_hart@957,1112",
+   "type": "great_hart",
+   "x": 957.224,
+   "y": 1112.113,
+   "r": 30,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:6,7"
+  },
+  {
+   "key": "black_bear@940,1120",
+   "type": "black_bear",
+   "x": 939.794,
+   "y": 1119.656,
+   "r": 30,
+   "max": 1,
+   "region": "wild:6,7"
+  },
+  {
+   "key": "timber_wolf@992,657",
+   "type": "timber_wolf",
+   "x": 992.494,
+   "y": 656.978,
+   "r": 30,
+   "max": 3,
+   "pack": 3,
+   "region": "wild:6,4"
   }
  ],
  "note": "Generated by tools/export-world.py from the game build. Do not edit by hand."

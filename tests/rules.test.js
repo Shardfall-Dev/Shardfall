@@ -51,4 +51,10 @@ r = SF.craftAttempt(c, c.pack, p, seq([.99]), { slots: 45, kg: .7 }, {}); eq([r.
 c = ch({}); SF.addItem(c.pack, SF.newItem('pickaxe', 1)); const pk = SF.findTool(c.pack, 'pickaxe'); for (let i = 0; i < 99; i++) SF.spendTool(c.pack, pk); eq([pk.uses, SF.count(c.pack, 'pickaxe')], [1, 1], '99 uses spent'); SF.spendTool(c.pack, pk); eq(SF.count(c.pack, 'pickaxe'), 0, 'tool breaks at 0');
 // mass multiplier
 eq(+SF.itemKg({ id: 'sword', qty: 1, kgMul: .8 }).toFixed(2), 2, 'golden sword is 0.8 × mass');
+// v0.61.3: one sale price for the Sell tab and the payout; a worn work tool is worth its remaining uses
+{ const fresh = SF.newItem('pickaxe', 1), worn = Object.assign(SF.newItem('pickaxe', 1), { uses: 1 }), half = Object.assign(SF.newItem('pickaxe', 1), { uses: 50 });
+  eq(SF.sellPrice(fresh), Math.max(1, Math.floor(SF.PRICES.pickaxe * .4)), 'a fresh pickaxe sells for 40% of its price');
+  eq(SF.sellPrice(half), Math.max(1, Math.floor(SF.PRICES.pickaxe * .4 * .5)), 'a pickaxe with half its uses sells for half that');
+  eq(SF.sellPrice(worn), 1, 'a pickaxe with 1 of 100 uses sells for 1 gold, never less');
+  eq(SF.sellPrice(SF.newItem('ironbar', 5)), Math.floor(SF.PRICES.ironbar * .4), 'a stack is priced per unit, wear does not apply'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

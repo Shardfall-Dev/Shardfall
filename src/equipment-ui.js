@@ -34,7 +34,11 @@ bagIcon = function (it, size) {
 /* ---------- item tooltips: one builder for the backpack, paper doll, crafting, vendor and loot windows ---------- */
 const f1w = v => (Math.round(v * 10) / 10).toFixed(1);
 const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f1w(Math.abs(v)).replace(/\.0$/, '');
-const dmgRange = (w, sc) => { const lo = w.dice[0] + (w.dice[2] || 0), hi = w.dice[0] * w.dice[1] + (w.dice[2] || 0); return sc ? [Math.floor(lo * sc), Math.floor(hi * sc)] : [lo, hi]; };
+const dmgRange = (w, sc) => { const lo = w.dmg[0], hi = w.dmg[1]; return sc ? [Math.floor(lo * sc), Math.floor(hi * sc)] : [lo, hi]; };
+/* the compact V1.1 weapon lines: skill and hands, damage and its types, speed, reach, the innate property and the automatic proc.
+   No cooldowns are shown (they are internal), and there is nothing to press. */
+const typeText = w => Object.entries(w.types).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + (v < 1 ? ' ' + Math.round(v * 100) + '%' : '')).join(', ');
+const youDelay = w => typeof swingDelayOf === 'function' && P ? swingDelayOf(P, w) : SF.swingDelay(100, w, 100, 100);
 function tipLines(it) {
   const d = SF.ITEMS[it.id]; if (!d) return [['', '']]; const L = [];
   const w = SF.weaponOf(it), m = SF.matOf(it);
@@ -44,7 +48,13 @@ function tipLines(it) {
     if (d.fixedMat || m) L.push(['Material', EQ.matLabel(d.fixedMat || m) + (it.sec ? ' · studs ' + EQ.matLabel(it.sec) : '')]);
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
     else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it)) + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
-  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const [a, b] = dmgRange(w); L.push(['Damage', a + '–' + b + (it.quality === 'exceptional' ? ' (+4)' : '')]); L.push(['Speed', w.speed + ' · ' + SF.swingDelay(P ? P.stam : 100, w.speed).toFixed(2) + ' s']); if (w.ammo) L.push(['Ammunition', w.ammo + 's']); }
+  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const [a, b] = dmgRange(w), mb = (m && SF.METAL_DMG[m]) || 0;
+    L.push(['Damage', a + '–' + b + (it.quality === 'exceptional' ? ' (+4)' : '') + (mb ? ` (+${mb} ${SF.matName(m)})` : '') + ' · ' + typeText(w)]);
+    L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
+    L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
+    if (m && !d.fam) L.push(['Material', SF.matName(m)]);
+    if (w.innText) L.push(['Innate', w.innText]);
+    if (w.proc) L.push(['Automatic', SF.PROC.describe(w)]); if (w.poison) L.push(['Venom', 'can carry poison']); }
   else if (d.legacy) L.push(['Old suit', 'Converted to pieces when your save loads']);
   else L.push(['Type', cap1(d.cat || 'item') + (it.qty > 1 ? ' · ' + it.qty : '')]);
   L.push(['Weight', f1w(SF.itemWt(it)) + (it.qty > 1 ? ' (' + f1w(SF.itemWt(it) / it.qty) + ' each)' : '')]);
@@ -66,7 +76,7 @@ function compareLines(it) {
   const cur = P.equip[d.slot]; if (cur === it) return '';
   const row = (k, dv, goodUp) => { if (Math.abs(dv) < .05) return ''; const good = goodUp ? dv > 0 : dv < 0; return `<span class="${good ? 'up' : 'dn'}">${k} ${sgn(dv)}</span>`; };
   let h = '';
-  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const av = x => { const r = dmgRange(x); return (r[0] + r[1]) / 2; }; h += row('avg damage', av(a) - av(b), true) + row('speed', a.speed - b.speed, true); } }
+  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const av = x => { const r = dmgRange(x); return (r[0] + r[1]) / 2; }; h += row('avg damage', av(a) - av(b), true) + row('swing s', a.int - b.int, false); } }
   else if (d.cat === 'shield') h += row('shield AR', EQ.shieldAR(it) - (cur ? EQ.shieldAR(cur) : 0), true);
   else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it) - (cur ? EQ.protection(cur) : 0), true);
   h += row('weight', SF.itemWt(it) - (cur ? SF.itemWt(cur) : 0), false);
@@ -108,29 +118,43 @@ document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' &&
 // touch: tapping an item name (data-tip without an action) pins its tooltip; the next tap anywhere closes it
 document.addEventListener('click', e => { const t = e.target.closest('[data-tip]'); if (t && !t.closest('[data-a]') && !t.closest('.bagcell')) { const r = t.getBoundingClientRect(); if (ITIP.key === t.dataset.tip && ITIP.pin) hideTip(); else showTip(t.dataset.tip, r.left, r.bottom, true); return; } if (ITIP.pin && !e.target.closest('#itip')) hideTip(); }, true);
 
-/* ---------- paper doll window ---------- */
+/* ---------- the Character window (v0.64): paper doll, all 18 slots in anatomical groups, key numbers, Details ----------
+   Gear, Equip and the old Character page are one window. The menu, the C key and every old entry point open it. */
 const EQW = { sel: null, sig: '', html: '' };
-const EQ_LEFT = ['head', 'neck', 'chest', 'arms', 'hands', 'legs', 'feet'], EQ_RIGHT = ['weapon', 'shield', 'cloak', 'robe', 'tunic', 'shirt', 'trousers'], EQ_BOTTOM = ['ring', 'bracelet', 'necklace', 'belt'];
+// left: armour from head to feet; right: what is worn over and under it, neck to legs; below: the hands and the small pieces
+const EQ_LEFT = ['head', 'neck', 'chest', 'arms', 'hands', 'legs', 'feet'], EQ_RIGHT = ['necklace', 'cloak', 'robe', 'tunic', 'shirt', 'belt', 'trousers'], EQ_BOTTOM = ['weapon', 'ring', 'bracelet', 'shield'];
 function toggleEqWin(force) { SETTINGS.eqOpen = force === undefined ? !SETTINGS.eqOpen : !!force; saveSettings(); if (!SETTINGS.eqOpen) { EQW.sel = null; hideTip(); } snd(SETTINGS.eqOpen ? 'ui.open' : 'ui.close'); renderEqWin(true); }
 function eqSlotHtml(s) {
-  const it = P.equip[s], S = EQ.SLOT[s]; let inner, cls = 'eqs', tip = '';
+  const it = P.equip[s], S = EQ.SLOT[s]; let inner, cls = 'eqs eqs-' + s, tip = '';
   const twoGhost = s === 'shield' && !it && EQ.twoHanded(P.equip.weapon);
+  const big = s === 'weapon' || s === 'shield';
   if (it) {
-    inner = bagIcon(it, 36); tip = ` data-tip="eq:${s}"`;
+    inner = bagIcon(it, big ? 40 : 34); tip = ` data-tip="eq:${s}"`;
     if (it.cond !== undefined && SF.WEARABLE(it.id)) { const f = cl(it.cond / (it.maxc || 100), 0, 1); inner += `<em class="dur" style="width:${Math.round(f * 100)}%;background:${f <= 0 ? '#e04838' : f < .2 ? '#f0a040' : '#6fc070'}"></em>`; if (f <= 0) cls += ' broken'; else if (f < .2) cls += ' worn'; }
   } else if (twoGhost) { inner = `<span class="two">${bagIcon(P.equip.weapon, 30)}<small>2H</small></span>`; cls += ' twohand'; }
-  else inner = eqSvg(s, '#c8b48a', 26, .28);
+  else inner = eqSvg(s, '#d8c49a', 24, .3);
   if (EQW.sel === s) cls += ' on';
-  return `<button class="${cls}" data-a="eqsel" data-s="${s}" data-drop="eq:${s}"${it ? ` data-drag="eq:${s}"` : ''}${tip} aria-label="${esc(S.n + (it ? ': ' + SF.itemName(it) : ': empty'))}" title="${esc(S.n)}">${inner}</button>`;
+  return `<button class="${cls}" data-a="eqsel" data-s="${s}" data-drop="eq:${s}"${it ? ` data-drag="eq:${s}"` : ''}${tip} aria-label="${esc(S.n + (it ? ': ' + SF.itemName(it) : twoGhost ? ': held by the two-handed weapon' : ': empty'))}" aria-pressed="${EQW.sel === s}" aria-haspopup="dialog" title="${esc(S.n)}">${inner}</button>`;
 }
+const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
+/* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
+function eqKeyStats() {
+  const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc), mag = magicArmor(P);
+  const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
+  return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
+}
+/* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {
   const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc);
-  const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`;
-  return `<div class="eqstat">${kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`)}${kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`)}${kv('Attack speed', SF.swingDelay(P.stam, w.speed).toFixed(2) + ' s per swing')}`
-    + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '') + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '')
+  const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`, shrine = SHRINES.find(s => s.id === P.bound);
+  return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}`
+    + kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`) + kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`) + kv('Weapon family', esc(w.fam) + ' · base ' + w.dmg.join('–') + ' · reach ' + w.reach + ' m') + kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing') + (w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : '')
+    + kv('Equipment weight', f1w(e.eqWt)) + kv('Carried', `${f1w(en.wt)} / ${f1w(en.cap)}`, encCls(en)) + kv('Encumbrance', `${en.n} (${Math.round(en.ratio * 100)}%)`, encCls(en))
     + statRowsHtml() + kv('Attribute total', `${SF.STATS.total(P)} / ${SF.STAT_CAP}`) + (e.dexMod ? kv('Dexterity now', `${e.dex} <span class="note">(${P.dex} ${e.dexMod})</span>`, 'warn') : '')
     + kv('Dexterity penalty', e.dexMod ? String(e.dexMod) : 'none') + kv('Meditation', e.med ? `−${Math.round(e.med * 100)}% mana regeneration` : 'unhindered', e.med ? 'warn' : '')
-    + (e.broken.length ? kv('Broken', e.broken.map(s => EQ.SLOT[s].n).join(', ') + ' · repair them', 'bad') : '') + '</div>';
+    + (e.broken.length ? kv('Broken', e.broken.map(s => EQ.SLOT[s].n).join(', ') + ' · repair them', 'bad') : '')
+    + kv('Bound shrine', esc(shrine ? shrine.n : 'Unbound')) + kv('Skills', f1(SF.totalSkill(P)) + ' / 700.0') + '</div>'
+    + '<p class="note eqlocks">Attributes grow as you use your skills (up to 100 each, 225 together). ▲ raise · ■ hold · ▼ lower: only a Raise attribute grows, and at 225 a gain takes a point from an attribute set to Lower.</p>';
 }
 /* the paper doll figure: the traveller's front cell, in this character's skin tone and cloak colour (cached per look) */
 const DOLL = { key: '', src: '' };
@@ -138,17 +162,19 @@ function dollSrc() { const k = SF.CREATION.lookKey(P.look); if (k === DOLL.key &
 function renderEqWin(force) {
   const el = $('#eqwin'); if (!el) return;
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
-  if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; } return; }
-  const e = EQ.effective(P);
-  let h = `<div class="eqh" data-eqmove><b>${esc(P.name)}</b><span class="note">AR ${f1w(e.ar)} · ${f1w(encumb().wt)}/${f1w(SF.carryCap(P))}</span><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close equipment">×</button></div><div class="eqb">`;
-  h += `<div class="eqdoll"><div class="eqcol">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol">${EQ_RIGHT.map(eqSlotHtml).join('')}</div></div>`;
-  h += `<div class="eqrow">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>`;
-  const sel = EQW.sel && P.equip[EQW.sel];
-  if (EQW.sel) h += `<div class="eqcard">${sel ? itemTip(sel, { compare: false, icon: 40 }) + `<div class="acts">${SF.ITEMS[sel.id].trade || sel.id === 'garment' ? btn('uneq', 'Remove', { s: EQW.sel }) : ''}${SF.WEARABLE(sel.id) && sel.cond !== undefined && sel.cond < (sel.maxc || 100) ? btn('repair', 'Repair', { u: sel.uid }) : ''}${SF.ITEMS[sel.id].trade ? btn('drop', 'Drop', { u: sel.uid }) : ''}</div>` : `<p class="note">${EQ.SLOT[EQW.sel].n}: empty. Drag an item here, or double-click it in the backpack.</p>`}</div>`;
-  h += eqStatsHtml() + '<p class="note eqhint">Drag between the backpack and the slots · double-click to equip or remove · right-click for more</p></div>';
+  if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
+  const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
+  let h = `<div class="eqh sfh" data-eqmove><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
+  h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
+  h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
+  h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
+  if (det) h += `<div class="eqdet">${eqStatsHtml()}</div>`;
+  h += `<p class="note eqhint">${fine ? 'Click a slot to compare and change · drag between the backpack and the slots · double-click to equip or remove' : 'Tap a slot to compare and equip · hold and drag between the backpack and the slots'}</p></div>`;
   if (!force && h === EQW.html && !el.hidden) return; EQW.html = h;
-  const b = el.querySelector('.eqb'), st = b ? b.scrollTop : 0; el.innerHTML = h; el.hidden = false; const nb = el.querySelector('.eqb'); if (nb) nb.scrollTop = st;
-  placeEqWin();
+  const ae = document.activeElement, keep = ae && el.contains(ae) && ae.dataset ? [ae.dataset.a, ae.dataset.s, ae.dataset.k] : null;
+  const b = el.querySelector('.eqb'), st = b ? b.scrollTop : 0, appear = el.hidden; el.innerHTML = h; el.hidden = false; const nb = el.querySelector('.eqb'); if (nb) nb.scrollTop = st;
+  if (keep && keep[0]) { const q = el.querySelector(`[data-a="${keep[0]}"]${keep[1] ? `[data-s="${keep[1]}"]` : ''}${keep[2] ? `[data-k="${keep[2]}"]` : ''}`); if (q) q.focus({ preventScroll: true }); }
+  placeEqWin(); if (appear && typeof winOpened === 'function') winOpened('eqwin');
 }
 /* the phone's safe area (iPhone camera island, rounded corners, home bar): read once from a probe, again on resize / rotation */
 const SAFE = { t: 0, r: 0, b: 0, l: 0, ok: false };
@@ -158,20 +184,23 @@ function readSafe() {
   const cs = getComputedStyle(pr), n = v => parseFloat(v) || 0;
   SAFE.t = n(cs.paddingTop); SAFE.r = n(cs.paddingRight); SAFE.b = n(cs.paddingBottom); SAFE.l = n(cs.paddingLeft); SAFE.ok = true;
 }
-/* the window stays inside the safe area, so the camera island never covers the left slot column */
+/* the window stays inside the safe area, so the camera island never covers the left slot column; its title bar stays reachable */
 function placeEqWin() {
-  const el = $('#eqwin'); if (!SAFE.ok) readSafe();
-  el.style.maxHeight = (SAFE.t || SAFE.b) ? Math.max(200, VH - SAFE.t - SAFE.b - 8) + 'px' : '';
-  const p = SETTINGS.eqPos || { x: 8, y: 118 }; const w = el.offsetWidth || 300, h = el.offsetHeight || 300;
-  const x0 = SAFE.l + (SAFE.l ? 4 : 0), y0 = SAFE.t, x1 = VW - SAFE.r - w, y1 = VH - SAFE.b - h;
+  const el = $('#eqwin'); if (!SAFE.ok) readSafe(); const k = uiScale();
+  el.style.maxHeight = Math.max(200, (VH - SAFE.t - SAFE.b - 8) / k) + 'px';
+  const p = (SETTINGS.winRemember !== false && SETTINGS.eqPos) || EQW.tmp || eqDefaultPos(); const w = (el.offsetWidth || 300) * k, h = (el.offsetHeight || 300) * k;
+  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
   const x = cl(p.x, x0, Math.max(x0, x1)), y = cl(p.y, y0, Math.max(y0, y1));
-  el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
 }
-/* the window moves by its title bar and remembers where it was put */
+/* first placement: under the status frame on a desktop, at the left edge on a phone */
+function eqDefaultPos() { return VH < 520 ? { x: 0, y: 0 } : { x: 8, y: 118 }; }
+/* the window moves by its title bar and remembers where it was put (Options → Interface can turn either off) */
 { let mv = null;
-  document.addEventListener('pointerdown', e => { const hd = e.target.closest('[data-eqmove]'); if (!hd || e.target.closest('button')) return; const el = $('#eqwin'); const r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
-  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; SETTINGS.eqPos = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; placeEqWin(); });
-  document.addEventListener('pointerup', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } }); }
+  document.addEventListener('pointerdown', e => { const hd = e.target.closest('[data-eqmove]'); if (!hd || e.target.closest('button') || SETTINGS.winMove === false) return; const el = $('#eqwin'); const r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top }; try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const p = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; if (SETTINGS.winRemember !== false) SETTINGS.eqPos = p; else EQW.tmp = p; placeEqWin(); if (typeof placeIpop === 'function') placeIpop(); });
+  document.addEventListener('pointerup', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } });
+  document.addEventListener('pointercancel', e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } }); }
 addEventListener('resize', () => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); });
 addEventListener('orientationchange', () => setTimeout(() => { SAFE.ok = false; if (SETTINGS.eqOpen) placeEqWin(); }, 250));
 /* called after every equipment change and from the HUD refresh: transient effective stats, the appearance-change hook, the window */
@@ -188,14 +217,18 @@ function dragItemOf(src) { const [k, v] = src.split(':'); return k === 'eq' ? P.
 document.addEventListener('pointerdown', e => {
   if (!P || e.button > 0) return; const t = e.target.closest('[data-drag]'); if (!t) return;
   DRAG.src = t.dataset.drag; DRAG.x0 = e.clientX; DRAG.y0 = e.clientY; DRAG.id = e.pointerId; DRAG.touch = e.pointerType !== 'mouse'; DRAG.armed = !DRAG.touch; DRAG.on = false; DRAG.el = t;
-  clearTimeout(DRAG.hold); if (DRAG.touch) DRAG.hold = setTimeout(() => { DRAG.armed = true; DRAG.longpress = true; t.classList.add('lift'); }, 380);
+  // Classic view: the bag does not scroll, so a touch drag starts at once (holding still still opens the item menu); the press brings the item to the front
+  DRAG.classic = !!t.closest('.bagarea'); { const r = t.getBoundingClientRect(), k = r.width / (t.offsetWidth || r.width) || 1; DRAG.gx = (e.clientX - r.left) / k; DRAG.gy = (e.clientY - r.top) / k; }
+  if (DRAG.classic) { DRAG.armed = true; const u = +t.dataset.u; bagFront(u); t.style.zIndex = 9999; }
+  clearTimeout(DRAG.hold); if (DRAG.touch) DRAG.hold = setTimeout(() => { if (DRAG.on) return; DRAG.armed = true; DRAG.longpress = true; t.classList.add('lift'); }, 380);
 });
 document.addEventListener('pointermove', e => {
   if (!DRAG.src || e.pointerId !== DRAG.id) return; const d = Math.hypot(e.clientX - DRAG.x0, e.clientY - DRAG.y0);
   if (!DRAG.on) { if (!DRAG.armed) { if (d > 10) { clearTimeout(DRAG.hold); DRAG.src = null; } return; } if (d < 8) return;
     const it = dragItemOf(DRAG.src); if (!it) { DRAG.src = null; return; } DRAG.on = true; DRAG.longpress = false; hideTip(); hideCtx();
-    const g = document.createElement('div'); g.className = 'dragghost'; g.innerHTML = bagIcon(it, 44); document.body.appendChild(g); DRAG.ghost = g; document.body.classList.add('dragging'); }
-  DRAG.ghost.style.left = e.clientX - 22 + 'px'; DRAG.ghost.style.top = e.clientY - 22 + 'px';
+    const g = document.createElement('div'); g.className = 'dragghost'; g.innerHTML = bagIcon(it, 44); document.body.appendChild(g); DRAG.ghost = g; document.body.classList.add('dragging'); if (DRAG.el) DRAG.el.classList.add('dragsrc'); }
+  const ox = DRAG.classic ? DRAG.gx * uiScale() : 22, oy = DRAG.classic ? DRAG.gy * uiScale() : 22;   // in the classic bag the item stays under the finger where it was picked up
+  DRAG.ghost.style.left = e.clientX - ox + 'px'; DRAG.ghost.style.top = e.clientY - oy + 'px';
   document.querySelectorAll('.dropok').forEach(x => x.classList.remove('dropok')); const tg = dropTarget(e.clientX, e.clientY); if (tg) tg.el.classList.add('dropok');
   e.preventDefault();
 }, { passive: false });
@@ -205,7 +238,9 @@ function dropTarget(x, y) {
 }
 function endDrag(e) {
   clearTimeout(DRAG.hold); if (DRAG.el) DRAG.el.classList.remove('lift');
-  if (DRAG.on) { const tg = dropTarget(e.clientX, e.clientY); performDrop(DRAG.src, tg && tg.key); DRAG.kill = performance.now() + 250; }
+  if (DRAG.el) DRAG.el.classList.remove('dragsrc');
+  if (DRAG.on) { const tg = dropTarget(e.clientX, e.clientY); performDrop(DRAG.src, tg && tg.key, e.type === 'pointerup' ? { x: e.clientX, y: e.clientY } : null); DRAG.kill = performance.now() + 250; }
+  else if (DRAG.classic && e.type !== 'pointerup') renderPanel();   // a cancelled press: back to the order the layout holds
   else if (DRAG.longpress && e.type === 'pointerup') { openCtx(DRAG.src, e.clientX, e.clientY); DRAG.kill = performance.now() + 350; }
   if (DRAG.ghost) DRAG.ghost.remove(); DRAG.ghost = null; document.body.classList.remove('dragging'); document.querySelectorAll('.dropok').forEach(x => x.classList.remove('dropok'));
   DRAG.on = false; DRAG.src = null; DRAG.longpress = false;
@@ -214,13 +249,18 @@ document.addEventListener('pointerup', e => { if (DRAG.src && e.pointerId === DR
 document.addEventListener('pointercancel', e => { if (DRAG.src && e.pointerId === DRAG.id) { DRAG.on = false; endDrag(e); } });
 // a completed drag or long-press swallows the click that follows it
 document.addEventListener('click', e => { if (performance.now() < DRAG.kill) { e.stopPropagation(); e.preventDefault(); } }, true);
-function performDrop(src, dst) {
-  if (!dst || !P) return; const [sk, sv0] = src.split(':'), [dk, dv] = dst.split(':');
+/* every drop goes through the validated commands; outside a window it does nothing (no accidental world drop) and the item
+   stays where it was. In the Classic bag a drop that is not a merge only moves the item there (presentation only). */
+function performDrop(src, dst, at) {
+  if (!P) return; if (!dst) { renderPanel(); return; } const [sk, sv0] = src.split(':'), [dk, dv] = dst.split(':');
+  const classic = PANEL === 'bag' && bagStyle() === 'classic' && at;
   if (sk === 'pack' && dk === 'eq') { const it = findU(P.pack, sv0); if (!it) return; equipUid(it.uid, dv === 'auto' ? undefined : dv); }
-  else if (sk === 'eq' && dk === 'pack') { unequipTo(sv0); }
+  else if (sk === 'eq' && dk === 'pack') { const it = P.equip[sv0], u = it && it.uid; if (unequipTo(sv0) && classic && u) { bagLayoutSync(); bagDropAt(u, at.x, at.y); } }
   else if (sk === 'eq' && dk === 'eq' && dv !== sv0 && dv !== 'auto') log('That piece belongs in its own slot.', '#ffb070');
-  else if (sk === 'pack' && dk === 'pack' && dv && dv !== sv0 && ONW && ONW.items) { const a = findU(P.pack, sv0), b = findU(P.pack, dv); if (a && b && SF.canStack(a, b)) owMerge(a.uid, b.uid); }   // online: the server merges
-  else if (sk === 'pack' && dk === 'pack' && dv && dv !== sv0) { const a = findU(P.pack, sv0), b = findU(P.pack, dv); if (a && b && SF.canStack(a, b)) { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); } }
+  else if (sk === 'pack' && dk === 'pack') { const a = findU(P.pack, sv0), b = dv && dv !== sv0 ? findU(P.pack, dv) : null;
+    if (a && b && SF.canStack(a, b)) { if (ONW && ONW.items) owMerge(a.uid, b.uid);   // online: the server merges
+      else { const r = EQ.mergeStacks(P.pack, { from: a.uid, into: b.uid }); if (r.ok) snd('ui.page'); } }
+    else if (a && classic) bagDropAt(a.uid, at.x, at.y); }   // Classic view: a move inside the bag is presentation only
   renderPanel(); renderEqWin(true);
 }
 /* double-click (or double-tap): tracked by the item key, because a single click re-renders the cell under the pointer */
@@ -242,7 +282,7 @@ function itemDouble(key) {
 document.addEventListener('contextmenu', e => { const t = e.target.closest('[data-drag]'); if (!t || !P) return; e.preventDefault(); openCtx(t.dataset.drag, e.clientX, e.clientY); });
 function openCtx(src, x, y) {
   const [k, v] = src.split(':'); const it = dragItemOf(src); if (!it) return; const d = SF.ITEMS[it.id]; let b = '';
-  if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', { id: it.id });
+  if (k === 'pack') { if (d.slot) b += btn('equip', 'Equip', { u: it.uid }); if (d.use === 'consume' || d.use === 'eat') b += btn('useitem', d.use === 'eat' ? 'Eat' : 'Use', d.use === 'eat' ? { id: it.id, u: it.uid } : { id: it.id });
     if (d.stack && it.qty > 1) b += btn('split', 'Split half', { u: it.uid, q: Math.floor(it.qty / 2) }) + btn('split', 'Split off 1', { u: it.uid, q: 1 });
     if (d.stack && P.pack.items.some(o => o !== it && SF.canStack(o, it))) b += btn('mergekind', 'Merge stacks', { u: it.uid }); }
   else b += btn('uneq', 'Remove', { s: v });
@@ -262,9 +302,9 @@ const QUAL_RANK = { exceptional: 3, normal: 2, low: 1 };
 const matKey = it => { const m = SF.matOf(it); return m ? EQ.matLabel(m) : '~'; };
 const BAG_SORTS = { Category: null, Name: null, Quantity: (a, b) => b.qty - a.qty, Weight: (a, b) => SF.itemWt(b) - SF.itemWt(a), Material: (a, b) => matKey(a).localeCompare(matKey(b)),
   Quality: (a, b) => (QUAL_RANK[b.quality] || 0) - (QUAL_RANK[a.quality] || 0), Value: (a, b) => EQ.value(b) - EQ.value(a) };
-const CELL_H = 71, HEAD_H = 30, BAG_VIRT_MIN = 240;   // above this many stacks only the rows near the scroll position are drawn
-function bagItems() {
-  const q = BAG.q.trim().toLowerCase(), f = BAG_FILTERS[BAG.filter] || BAG_FILTERS.All;
+const CELL_H = 62, CELL_W = 58, HEAD_H = 26, BAG_VIRT_MIN = 240;   // above this many stacks only the rows near the scroll position are drawn
+function bagItems(all) {
+  const q = all ? '' : BAG.q.trim().toLowerCase(), f = all ? BAG_FILTERS.All : BAG_FILTERS[BAG.filter] || BAG_FILTERS.All;
   const items = P.pack.items.filter(it => { const d = SF.ITEMS[it.id]; if (!d || !f(d)) return false; if (!q) return true; return (SF.itemName(it) + ' ' + (d.cat || '') + ' ' + (d.fam ? EQ.FAMILIES[d.fam].n + ' ' + matKey(it) : '')).toLowerCase().includes(q); });
   const cat = it => SF.ITEMS[it.id].cat || 'other', by = BAG_SORTS[bagSort];
   items.sort((a, b) => { if (bagSort === 'Category') { const c = cat(a).localeCompare(cat(b)); if (c) return c; } if (by) { const v = by(a, b); if (v) return v; } return SF.itemName(a).localeCompare(SF.itemName(b)) || a.uid - b.uid; });
@@ -280,23 +320,101 @@ function bagRows(items) {
   return { rows, h: y };
 }
 function bagCell(it, selected) {   // v0.29: the tile carries its tooltip key; the information popup (src/hud-ui.js) replaces the inline card and per-tile copies
-  return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog">${bagIcon(it, 40)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
+  return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}">${bagIcon(it, 34)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
 }
+
+/* ---------- Classic view (v0.64): the same backpack, items placed freely on a leather bag ----------
+   Positions are presentation only. They live on this device, per character (localStorage 'shardfall.bagpos.v1.<character>'),
+   never in the save or in an item, so switching views, equipping or reloading cannot change what is carried. A position is
+   [x, y, z]: x and y run 0..1 across the free room of the bag (its size minus one item), so every item stays inside the bag
+   at any window size or rotation; z is the stacking order (the last item touched is on top). */
+const BAG_ITEM = 44, BAG_PAD = 11, BAGL = { key: null, pos: {}, z: 0, W: 320, H: 236, t: 0, tidyArm: 0 };
+const BAGL_MAX = 5000, r4 = v => Math.round(cl(v, 0, 1) * 1e4) / 1e4;   // stored to 4 places, the same in memory and on disk
+const bagStyle = () => SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid';
+function bagLayoutKey() { return P ? 'shardfall.bagpos.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
+function bagLayoutLoad() {
+  const k = bagLayoutKey(); if (k === BAGL.key) return; BAGL.key = k; BAGL.pos = {}; BAGL.z = 0; if (!k) return;
+  let raw = null; try { raw = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { raw = null; }
+  if (!raw || typeof raw !== 'object' || !raw.p || typeof raw.p !== 'object') return;
+  let n = 0; for (const [u, v] of Object.entries(raw.p)) { if (n >= BAGL_MAX) break; const uid = +u;
+    if (!Number.isSafeInteger(uid) || uid <= 0 || !Array.isArray(v) || v.length < 3 || !v.every(Number.isFinite)) continue;   // a damaged entry is dropped; that item is placed again
+    BAGL.pos[uid] = [r4(v[0]), r4(v[1]), Math.max(0, Math.floor(v[2]))]; BAGL.z = Math.max(BAGL.z, BAGL.pos[uid][2]); n++; }
+}
+function bagLayoutSave() { clearTimeout(BAGL.t); BAGL.t = setTimeout(bagLayoutWrite, 250); }
+function bagLayoutWrite() { clearTimeout(BAGL.t); if (!BAGL.key) return; const p = {}; for (const [u, v] of Object.entries(BAGL.pos)) p[u] = [r4(v[0]), r4(v[1]), v[2]]; try { localStorage.setItem(BAGL.key, JSON.stringify({ v: 1, p })); } catch (_) { } }
+addEventListener('pagehide', () => { if (BAGL.t) bagLayoutWrite(); });
+/* px rectangle of a position in the last measured bag */
+function bagRect(v) { const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM); return [v[0] * fw, v[1] * fh]; }
+function bagFree(px, py, placed, gap) { for (const q of placed) { const [qx, qy] = bagRect(q); if (Math.abs(qx - px) < BAG_ITEM - gap && Math.abs(qy - py) < BAG_ITEM - gap) return false; } return true; }
+/* a new or never placed item: the first free spot scanning from the top left; when the bag is full, the least covered spot.
+   It always goes on top, so new loot is never hidden under older items. */
+function bagPlace(uid, placed) {
+  const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM), step = BAG_ITEM + 4;
+  const cols = Math.max(1, Math.floor(fw / step) + 1), rows = Math.max(1, Math.floor(fh / step) + 1);
+  let best = null, bestN = Infinity;
+  for (let r = 0; r < rows && bestN; r++) for (let c = 0; c < cols && bestN; c++) { const px = Math.min(fw, c * step), py = Math.min(fh, r * step);
+    let n = 0; for (const q of placed) { const [qx, qy] = bagRect(q); if (Math.abs(qx - px) < BAG_ITEM - 6 && Math.abs(qy - py) < BAG_ITEM - 6) n++; }
+    if (n < bestN) { bestN = n; best = [px, py]; } }
+  let [px, py] = best || [0, 0]; if (bestN) { px = cl(px + (uid % 5) * 7, 0, fw); py = cl(py + (uid % 3) * 7, 0, fh); }
+  return [r4(px / fw), r4(py / fh), ++BAGL.z];
+}
+/* match the layout to the backpack: forget items that are gone, place the ones that have no spot yet (in uid order, so the
+   result does not depend on the sort), keep spots of items that are only worn for now */
+function bagLayoutSync() {
+  bagLayoutLoad(); let dirty = false; const here = new Set(P.pack.items.map(it => it.uid)); for (const s of EQ.SLOT_IDS) if (P.equip[s]) here.add(P.equip[s].uid);
+  for (const u of Object.keys(BAGL.pos)) if (!here.has(+u)) { delete BAGL.pos[u]; dirty = true; }
+  const placed = P.pack.items.filter(it => BAGL.pos[it.uid]).map(it => BAGL.pos[it.uid]);
+  for (const it of P.pack.items.filter(it => !BAGL.pos[it.uid]).sort((a, b) => a.uid - b.uid)) { const v = bagPlace(it.uid, placed); BAGL.pos[it.uid] = v; placed.push(v); dirty = true; }
+  if (BAGL.z > 1e6) { const all = Object.entries(BAGL.pos).sort((a, b) => a[1][2] - b[1][2]); all.forEach(([, v], i) => { v[2] = i + 1; }); BAGL.z = all.length; dirty = true; }
+  if (dirty) bagLayoutSave();
+}
+function bagFront(uid) { const v = BAGL.pos[uid]; if (!v || v[2] === BAGL.z) return; v[2] = ++BAGL.z; bagLayoutSave(); }
+/* Tidy (explicit, asks once more): every item in the current sort order, in rows; tighter rows when there are many */
+function bagTidy() {
+  bagLayoutLoad(); const items = bagItems(true), n = items.length; if (!n) return; const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM);
+  let step = BAG_ITEM + 4, cols, rows; for (; ; step--) { cols = Math.floor(fw / step) + 1; rows = Math.floor(fh / step) + 1; if (cols * rows >= n || step <= 10) break; }
+  items.forEach((it, i) => { const c = i % cols, r = Math.floor(i / cols) % rows; BAGL.pos[it.uid] = [r4(c * step / fw), r4(r * step / fh), ++BAGL.z]; });
+  bagLayoutSave();
+}
+function bagClassic(items, selected) {
+  bagLayoutSync(); const show = new Set(items.map(it => it.uid));
+  const list = P.pack.items.filter(it => show.has(it.uid)).sort((a, b) => BAGL.pos[a.uid][2] - BAGL.pos[b.uid][2]);
+  let h = `<div class="bagarea" data-drop="pack" role="group" aria-label="Backpack, classic view: drag items anywhere; the last item touched lies on top">`;
+  list.forEach((it, i) => { const v = BAGL.pos[it.uid];
+    h += `<button class="bagitem${selected === it ? ' on' : ''}" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}" style="left:calc(${BAG_PAD}px + (100% - ${BAG_ITEM + 2 * BAG_PAD}px) * ${v[0].toFixed(4)});top:calc(${BAG_PAD}px + (100% - ${BAG_ITEM + 2 * BAG_PAD}px) * ${v[1].toFixed(4)});z-index:${i + 1}">${bagIcon(it, 40)}${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`; });
+  return h + '</div>';
+}
+/* the bag's measured size feeds placement; positions themselves are relative, so a resize never needs a redraw */
+function bagMeasureArea() { const a = PANEL === 'bag' && document.querySelector('#panel .bagarea'); if (!a) return; const W = a.clientWidth - 2 * BAG_PAD, H = a.clientHeight - 2 * BAG_PAD; if (W > 60 && H > 60) { BAGL.W = W; BAGL.H = H; } }
+/* drop inside the bag: move the item to where it was let go (presentation only: no command, no inventory version change) */
+function bagDropAt(uid, x, y) {
+  const a = document.querySelector('#panel .bagarea'), v = BAGL.pos[uid]; if (!a || !v) return false; const r = a.getBoundingClientRect(), k = r.width / (a.clientWidth || r.width) || 1;
+  const fw = Math.max(1, a.clientWidth - 2 * BAG_PAD - BAG_ITEM), fh = Math.max(1, a.clientHeight - 2 * BAG_PAD - BAG_ITEM);
+  v[0] = r4(((x - r.left) / k - BAG_PAD - (DRAG.gx || BAG_ITEM / 2)) / fw); v[1] = r4(((y - r.top) / k - BAG_PAD - (DRAG.gy || BAG_ITEM / 2)) / fh); v[2] = ++BAGL.z; bagLayoutSave(); return true;
+}
+const BAG_SVG = { grid: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M2 2h7v7H2zM11 2h7v7h-7zM2 11h7v7H2zM11 11h7v7h-7z" fill="currentColor"/></svg>',
+  classic: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7 2h6l-1 3h-4zM5 6h10q3 3 3 7 0 5-8 5t-8-5q0-4 3-7z" fill="currentColor"/></svg>',
+  doll: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 1.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM5 9h10l1.5 5h-2.5l-1 5H7l-1-5H3.5z" fill="currentColor"/></svg>' };
 function bagPanel2() {
-  const all = P.pack.items, items = bagItems(), en = encumb(), gold = SF.count(P.pack, 'gold');
-  let h = `<div class="note">${all.length} stack${all.length === 1 ? '' : 's'} · ${carriedText()} · ${gold} gold${en.stage ? ' · <span class="' + (en.stage >= 2 ? 'warn' : '') + '">' + en.n.toLowerCase() + (en.stage >= 3 ? ': drop something to move' : en.stage === 2 ? ': no running' : '') + '</span>' : ''}</div>`;
+  const all = P.pack.items, items = bagItems(), en = encumb(), gold = SF.count(P.pack, 'gold'), style = bagStyle();
+  let h = `<div class="baginfo note">${all.length} stack${all.length === 1 ? '' : 's'} · ${carriedText()} · ${gold} gold${en.stage ? ' · <span class="' + (en.stage >= 2 ? 'warn' : '') + '">' + en.n.toLowerCase() + (en.stage >= 3 ? ': drop something to move' : en.stage === 2 ? ': no running' : '') + '</span>' : ''}</div>`;
   h += `<div class="encbar s${en.stage}" title="${en.n}"><i style="width:${Math.min(100, en.ratio / 1.25 * 100)}%"></i><b style="left:${.75 / 1.25 * 100}%"></b><b style="left:${100 / 1.25}%"></b></div>`;
-  h += `<div class="bagtools"><input id="bagq" type="search" placeholder="Search the backpack" value="${esc(BAG.q)}" autocomplete="off" aria-label="Search the backpack">${btn('bagmerge', 'Merge stacks')}${btn('eqwin', 'Paper doll')}</div>`;
-  h += '<div class="bagsorts">Sort ' + Object.keys(BAG_SORTS).map(s => btn('bagsort', s, { s }, s === bagSort ? 'on' : '')).join('') + '</div>';
-  h += '<div class="bagsorts bagfilters">' + Object.keys(BAG_FILTERS).map(f => btn('bagfilter', f, { f }, f === BAG.filter ? 'ac' : '')).join('') + '</div>';
+  const tidy = style === 'classic' ? btn('bagtidy', performance.now() < BAGL.tidyArm ? 'Tap again to tidy' : 'Tidy', {}, performance.now() < BAGL.tidyArm ? 'on' : '') : '';
+  h += `<div class="bagtools"><input id="bagq" type="search" placeholder="Search" value="${esc(BAG.q)}" autocomplete="off" aria-label="Search the backpack">${btn('bagmerge', 'Merge')}${tidy}</div>`;
+  h += '<div class="bagsorts bagchips" role="toolbar" aria-label="Sort and filter"><span class="lab">' + (style === 'classic' ? 'Tidy by' : 'Sort') + '</span>' + Object.keys(BAG_SORTS).map(s => btn('bagsort', s, { s }, s === bagSort ? 'on' : '')).join('')
+    + '<span class="lab sep">Show</span>' + Object.keys(BAG_FILTERS).map(f => btn('bagfilter', f, { f }, f === BAG.filter ? 'ac' : '')).join('') + '</div>';
   const selected = findU(P.pack, bagUid);   // v0.29: selection only highlights its tile; nothing is inserted above the grid, so it never moves
-  const { rows, h: total } = bagRows(items), [a, b] = items.length > BAG_VIRT_MIN ? BAG.rows : [0, 1e9];   // small packs draw every row
-  let out = '', top = null, bottom = 0;
-  for (const r of rows) { if (r.y + r.h < a * CELL_H || r.y > b * CELL_H) continue; if (top === null) top = r.y; bottom = r.y + r.h;
-    out += r.head ? `<b class="baggroup">${esc(cap1(r.head))}</b>` : `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => bagCell(it, selected)).join('')}</div>`; }
-  h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
+  if (style === 'classic') h += bagClassic(items, selected);
+  else {
+    const { rows, h: total } = bagRows(items), [a, b] = items.length > BAG_VIRT_MIN ? BAG.rows : [0, 1e9];   // small packs draw every row
+    let out = '', top = null;
+    for (const r of rows) { if (r.y + r.h < a * CELL_H || r.y > b * CELL_H) continue; if (top === null) top = r.y;
+      out += r.head ? `<b class="baggroup">${esc(cap1(r.head))}</b>` : `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => bagCell(it, selected)).join('')}</div>`; }
+    h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
+  }
   if (!items.length) h += `<p class="note">${all.length ? 'Nothing matches.' : 'Your backpack is empty.'}</p>`;
-  return ['Backpack', h];
+  const vt = (k, t) => `<button class="vt${style === k ? ' on' : ''}" data-a="bagstyle" data-s="${k}" aria-pressed="${style === k}" title="${t}" aria-label="${t}">${BAG_SVG[k]}</button>`;
+  return ['Backpack', h, `<span class="phx" role="group" aria-label="Backpack view">${vt('grid', 'Grid view')}${vt('classic', 'Classic view')}</span><button class="vt" data-a="eqwin" title="Character (C)" aria-label="Character">${BAG_SVG.doll}</button>`];
 }
 function bagActions2(it) {
   const d = SF.ITEMS[it.id]; let a = bagActions(it);
@@ -307,7 +425,7 @@ PANELS.bag = bagPanel2;
 /* only the rows near the scroll position are in the page: re-render when the visible window moves */
 function bagMeasure() {
   if (PANEL !== 'bag') return false; const pb = $('#panel .pb'), g = pb && pb.querySelector('.bagv'); if (!g) return false;
-  const cols = Math.max(3, Math.floor((g.clientWidth + 5) / (67 + 5))); const gt = g.getBoundingClientRect().top - pb.getBoundingClientRect().top + pb.scrollTop;
+  const cols = Math.max(3, Math.floor((g.clientWidth + 4) / (CELL_W + 4))); const gt = g.getBoundingClientRect().top - pb.getBoundingClientRect().top + pb.scrollTop;
   const a = Math.max(0, Math.floor((pb.scrollTop - gt) / CELL_H) - 8), b = Math.ceil((pb.scrollTop - gt + pb.clientHeight) / CELL_H) + 8;   // 8 rows of slack each way
   const changed = cols !== BAG.cols || a !== BAG.rows[0] || b !== BAG.rows[1]; BAG.cols = cols; BAG.rows = [a, b]; return changed;
 }
@@ -318,6 +436,7 @@ renderPanel = function (top) {
   const ae = document.activeElement, id = ae && ae.id, pos = ae && ae.selectionStart;
   baseRender(top);
   if (PANEL === 'bag' && bagMeasure()) baseRender();                       // first open: measure, then draw the right window
+  if (PANEL === 'bag') bagMeasureArea();
   if (id) { const el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (_) { } } }
 };
 document.addEventListener('input', e => { if (e.target && e.target.id === 'bagq') { BAG.q = e.target.value; BAG.rows = [0, BAG.rows[1] - BAG.rows[0]]; renderPanel(); } });
@@ -400,14 +519,17 @@ craftDetail = craftDetail2; PANELS.craft = craftPanel2;
 
 /* ---------- actions ---------- */
 Object.assign(ACT, {
-  eqwin: () => toggleEqWin(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
-  eqsel: d => { EQW.sel = EQW.sel === d.s ? null : d.s; renderEqWin(true); },
+  eqwin: () => openCharacter(), eqclose: () => toggleEqWin(false), gearart: () => setGearArt(!gearOn()),
+  eqsel: d => { if (EQW.sel === d.s && IPOP.key === 'slot:' + d.s) { closeItemPop(); return; } EQW.sel = d.s; renderEqWin(true); openItemPop('slot:' + d.s); },
+  chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
   bagsort: d => { bagSort = d.s; BAG.rows = [0, 18]; renderPanel(); },
+  bagstyle: d => { const k = d.s === 'classic' ? 'classic' : 'grid'; if (bagStyle() === k) return; SETTINGS.bagStyle = k; saveSettings(); BAG.rows = [0, 18]; if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(true); snd('ui.page'); },
+  bagtidy: () => { if (performance.now() < BAGL.tidyArm) { BAGL.tidyArm = 0; bagTidy(); snd('ui.page'); } else { BAGL.tidyArm = performance.now() + 3000; setTimeout(() => { if (PANEL === 'bag') renderPanel(); }, 3050); } renderPanel(); },
   split: d => { const r = EQ.splitStack(P.pack, { uid: d.u, qty: +d.q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); },
   mergekind: d => { const it = findU(P.pack, d.u); if (!it) return; for (const o of P.pack.items.slice()) if (o !== it && SF.canStack(o, it)) EQ.mergeStacks(P.pack, { from: o.uid, into: it.uid }); renderPanel(); },
   bagmerge: () => { const n = EQ.mergeAll(P.pack); log(n ? `Merged ${n} stack${n === 1 ? '' : 's'}.` : 'Nothing to merge.'); renderPanel(); },
   csub: d => { CRAFT_SUB[CUI.st] = d.s; renderPanel(true); snd('ui.page'); },
   csec: d => { CUI.sec = d.m; renderPanel(); } });
 /* test hook additions (see tests/equipment-smoke) */
-if (window.__SF) Object.assign(window.__SF, { EQ, toggleEqWin, renderEqWin, equipUid, unequipTo, EQW, BAG, openCraft, performDrop, eqTick, encumb, itemTip, tipItem, playerMove, SHOPS, get CRAFT_SUB() { return CRAFT_SUB; } });
+if (window.__SF) Object.assign(window.__SF, { BAGL, bagLayoutSync, bagLayoutWrite, bagTidy, bagStyle, EQ, toggleEqWin, renderEqWin, equipUid, unequipTo, EQW, BAG, openCraft, performDrop, eqTick, encumb, itemTip, tipItem, playerMove, SHOPS, get CRAFT_SUB() { return CRAFT_SUB; } });

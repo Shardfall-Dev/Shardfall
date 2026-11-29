@@ -1,0 +1,56 @@
+{
+ "source_glb": "assets/art/ludo/goat/v1.0.0/model/goat_rigged.glb",
+ "source_glb_sha256": "53c8866121f85b4f29701f1bb076290c27e5b8fdf7d40bf3c0cf204473b97c25",
+ "blender": "5.3.0",
+ "height_m": 0.8,
+ "scale": 0.865016,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 38,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Idle",
+  "Attack",
+  "Hit"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "bbox",
+ "clips": {
+  "Idle": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "idle.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": null
+}

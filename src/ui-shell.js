@@ -1,0 +1,148 @@
+
+/* ================= UI SHELL (v0.64): the compact menu, the window manager, interface settings =================
+   Presentation only. Nothing here changes items, stats or the save; windows route to the existing panels (#panel), the
+   Character window (#eqwin, src/equipment-ui.js) and the map screen. Settings live in SETTINGS (localStorage
+   'shardfall.settings'): bagStyle, uiScale, winMove, winRemember, winPos (per window kind), eqPos, charDetails. */
+
+/* ---------- interface scale: windows and the menu are drawn smaller or larger, the world and the HUD are not ---------- */
+const UI_SCALES = [.85, 1, 1.15];
+function uiScale() { const v = +SETTINGS.uiScale; return UI_SCALES.includes(v) ? v : 1; }
+function applyUiScale() { document.documentElement.style.setProperty('--uis', String(uiScale())); }
+applyUiScale();
+
+/* ---------- window order: the Character window and the panel window; the last one touched is on top ---------- */
+const WIN = { order: [], tmp: {} };
+const winTop = () => WIN.order[WIN.order.length - 1] || null;
+function winApplyZ() { WIN.order.forEach((id, i) => { const el = document.getElementById(id); if (el) el.style.zIndex = String(11 + i); }); }
+function winRaise(id) { WIN.order = WIN.order.filter(x => x !== id); WIN.order.push(id); winApplyZ(); }
+function winOpened(id) { winRaise(id); }
+function winClosed(id) { WIN.order = WIN.order.filter(x => x !== id); winApplyZ(); }
+document.addEventListener('pointerdown', e => { const w = e.target.closest && e.target.closest('#panel,#eqwin'); if (w && winTop() !== w.id) winRaise(w.id); }, true);
+document.addEventListener('focusin', e => { const w = e.target.closest && e.target.closest('#panel,#eqwin'); if (w && winTop() !== w.id) winRaise(w.id); });
+{ const base = closePanel; closePanel = function () { const was = !$('#panel').hidden; base(); if (was) winClosed('panel'); }; }
+const rectsMeet = (a, b) => a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const visRect = id => { const el = document.getElementById(id); return el && !el.hidden ? el.getBoundingClientRect() : null; };
+
+/* ---------- Character: one entry point for the menu, the C key, the backpack button and the old Gear page ---------- */
+function openCharacter() {
+  if (!P) return; const el = $('#eqwin');
+  if (!SETTINGS.eqOpen || el.hidden) toggleEqWin(true); else { snd('ui.open'); renderEqWin(true); }
+  winRaise('eqwin'); try { el.focus({ preventScroll: true }); } catch (_) { }
+}
+/* C: open; open but covered by another window: bring it forward; on top already: close */
+function toggleCharacter() {
+  const el = $('#eqwin');
+  if (SETTINGS.eqOpen && !el.hidden && winTop() !== 'eqwin' && rectsMeet(visRect('eqwin'), visRect('panel'))) { winRaise('eqwin'); return; }
+  toggleEqWin(); if (SETTINGS.eqOpen) winRaise('eqwin');
+}
+
+/* ---------- the panel window: a size for each kind of content, a remembered place, moved by its title bar ---------- */
+const winKey = kind => String(kind || 'panel');
+const PANEL_MAXH = { bag: 600, menu: 620, journal: 620, skills: 680, spells: 680, abilities: 600, log: 600 };   // tall content scrolls inside a window of a sensible height
+function winSaved(key) { return SETTINGS.winRemember !== false ? (SETTINGS.winPos && SETTINGS.winPos[key]) || null : WIN.tmp[key] || null; }
+function winStore(key, p) { if (SETTINGS.winRemember !== false) { SETTINGS.winPos = SETTINGS.winPos || {}; SETTINGS.winPos[key] = p; } else WIN.tmp[key] = p; }
+/* first place: the backpack beside the Character window (desktop) or at the right, clear of the minimap (phone);
+   anything else centred, moved right when it would cover the Character window and there is room */
+function panelDefault(kind, w, h) {
+  const eq = visRect('eqwin'), tr = $('#topr') && $('#topr').getBoundingClientRect(), phone = VH < 520 || VW < 600;
+  const right = VW - SAFE.r - 6;
+  if (kind === 'bag') {
+    if (!phone && eq && eq.right + 10 + w <= right) return { x: eq.right + 10, y: eq.top };
+    if (phone) { const x = tr && tr.left - 6 - w > (eq ? eq.right + 4 : 0) ? tr.left - 6 - w : right - w; return { x, y: SAFE.t + 6 }; }
+    return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
+  }
+  let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);
+  if (eq && rectsMeet(eq, { left: x, right: x + w, top: y, bottom: y + h }) && eq.right + 10 + w <= right) x = Math.max(eq.right + 10, Math.min(x, right - w));
+  return { x, y };
+}
+function placePanel(fresh) {
+  const el = $('#panel'); if (!el || el.hidden) return; if (!SAFE.ok) readSafe(); const k = uiScale(), kind = winKey(el.dataset.kind);
+  el.style.maxHeight = Math.max(180, Math.min(PANEL_MAXH[kind] || 1e4, (VH - SAFE.t - SAFE.b - 12) / k)) + 'px';
+  const w = el.offsetWidth * k, h = el.offsetHeight * k;
+  const p = winSaved(kind) || (fresh || !el._pos ? panelDefault(kind, w, h) : el._pos); el._pos = p;
+  const x0 = SAFE.l + 4, y0 = SAFE.t + 4, x1 = VW - SAFE.r - w - 4, y1 = VH - SAFE.b - h - 4;
+  el.style.left = Math.round(cl(p.x, x0, Math.max(x0, x1))) + 'px'; el.style.top = Math.round(cl(p.y, y0, Math.max(y0, y1))) + 'px';
+  if (fresh) winRaise('panel');
+}
+{ let mv = null;
+  document.addEventListener('pointerdown', e => {
+    const hd = e.target.closest && e.target.closest('#panel .ph'); if (!hd || e.target.closest('button,input,select,a') || SETTINGS.winMove === false) return;
+    const el = $('#panel'), r = el.getBoundingClientRect(); mv = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, kind: winKey(el.dataset.kind) };
+    try { hd.setPointerCapture(e.pointerId); } catch (_) { } e.preventDefault(); });
+  document.addEventListener('pointermove', e => { if (!mv || e.pointerId !== mv.id) return; const el = $('#panel'); const p = { x: Math.round(e.clientX - mv.dx), y: Math.round(e.clientY - mv.dy) }; winStore(mv.kind, p); el._pos = p; placePanel(false); if (IPOP.key) placeIpop(); });
+  const end = e => { if (mv && e.pointerId === mv.id) { mv = null; saveSettings(); } };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
+
+/* ---------- the menu: a compact card beside the HUD menu button; the world and the HUD stay visible ---------- */
+const MENU = { open: false, swallow: 0 };
+{ const m = $('#menuScr'); if (m) for (const b of m.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin', bagIcon({ id: b.dataset.icon }, b.closest('.mfoot') ? 24 : 34)); }
+function placeMenu() {
+  const el = $('#menuScr'), bt = $('#b-menu'); if (!el || el.hidden || !bt) return; if (!SAFE.ok) readSafe();
+  const k = uiScale(), r = bt.getBoundingClientRect(), w = el.offsetWidth * k, h = el.offsetHeight * k, leftSide = r.left + r.width / 2 < VW / 2;
+  let x = leftSide ? r.left : r.right - w, y = r.bottom + 6;
+  if (y + h > VH - SAFE.b - 6) { x = leftSide ? r.right + 6 : r.left - w - 6; y = r.top; }   // short screens: beside the button instead of under it
+  el.style.left = Math.round(cl(x, SAFE.l + 4, Math.max(SAFE.l + 4, VW - SAFE.r - w - 4))) + 'px'; el.style.top = Math.round(cl(y, SAFE.t + 4, Math.max(SAFE.t + 4, VH - SAFE.b - h - 4))) + 'px';
+}
+function openMenu() {
+  const el = $('#menuScr'); if (!el || MENU.open) return; if (typeof closeItemPop === 'function') closeItemPop(); hideCtx(); hideTip(); resetInput();
+  MENU.open = true; el.hidden = false; placeMenu(); popOpen('menu', () => closeMenu(true, true)); $('#b-menu').setAttribute('aria-expanded', 'true'); snd('ui.open');
+  const first = el.querySelector('.mgrid button'); if (first) try { first.focus({ preventScroll: true }); } catch (_) { }
+}
+function closeMenu(quiet, fromStack) {
+  const el = $('#menuScr'); if (!el || !MENU.open) return; MENU.open = false; const had = el.contains(document.activeElement); el.hidden = true;
+  if (!fromStack) popDrop('menu'); $('#b-menu').setAttribute('aria-expanded', 'false'); if (had) try { $('#b-menu').focus({ preventScroll: true }); } catch (_) { }
+  if (!quiet) snd('ui.close');
+}
+function toggleMenu() { if (MENU.open) closeMenu(); else openMenu(); }
+/* a press outside the open menu closes it and goes no further: no walking, no target, no attack, no other button */
+document.addEventListener('pointerdown', e => {
+  if (!MENU.open || (e.target.closest && e.target.closest('#menuScr,#b-menu'))) return;
+  closeMenu(); e.stopPropagation(); e.preventDefault(); MENU.swallow = performance.now() + 700; resetInput();
+}, true);
+document.addEventListener('click', e => { if (MENU.swallow && performance.now() < MENU.swallow && !(e.target.closest && e.target.closest('#menuScr'))) { e.stopPropagation(); e.preventDefault(); MENU.swallow = 0; } }, true);
+document.addEventListener('contextmenu', e => { if (MENU.swallow && performance.now() < MENU.swallow) e.preventDefault(); }, true);
+/* arrow keys move through the menu; its keys never reach the world */
+{ const m = $('#menuScr'); if (m) m.addEventListener('keydown', e => {
+    const items = [...m.querySelectorAll('.mgrid button,.mfoot button')], i = items.indexOf(document.activeElement);
+    const step = { ArrowDown: 2, ArrowUp: -2, ArrowRight: 1, ArrowLeft: -1, Home: -99, End: 99 }[e.key];
+    if (step !== undefined) { e.preventDefault(); e.stopPropagation(); const j = step === -99 ? 0 : step === 99 ? items.length - 1 : cl((i < 0 ? 0 : i) + step, 0, items.length - 1); items[j].focus(); return; }
+    if (e.key !== 'Escape' && e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation();
+  }); }
+
+/* ---------- Escape: popups first (src/hud-ui.js), then the menu (also a popup), then the window on top, then the world ---------- */
+addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !P || kbListening()) return;   // a key being chosen: Escape only cancels that (src/keys.js)
+  if (e.target && e.target.matches && e.target.matches('input,select,textarea')) { e.target.blur(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if (SCREEN) return;                                                   // the map screen: the game's own handler closes it
+  const top = winTop(); if (!top) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (top === 'panel') { closePanel(); snd('ui.close'); } else toggleEqWin(false);
+  const next = winTop(); if (next) try { document.getElementById(next).focus({ preventScroll: true }); } catch (_) { }
+  refreshHud();
+}, true);
+
+/* ---------- window focus: a window opened from the menu takes the keyboard focus ---------- */
+{ const base = openPanel; openPanel = function (k, tab) { base(k, tab); const el = $('#panel'); if (k !== 'gear' && !el.hidden && MENU.focusNext) { MENU.focusNext = false; try { el.focus({ preventScroll: true }); } catch (_) { } } }; }
+{ const base = ACT.mgo; ACT.mgo = d => { MENU.focusNext = true; base(d); MENU.focusNext = false; }; }
+/* the panel re-renders often (health, timers): keep the focused control focused */
+{ const base = renderPanel; renderPanel = function (top) {
+    const el = $('#panel'), ae = document.activeElement, keep = ae && el && el.contains(ae) && ae !== el && !ae.id && ae.dataset && ae.dataset.a ? ae.dataset : null;
+    const sel = keep ? `[data-a="${keep.a}"]` + ['s', 'k', 'u', 'p', 'v', 'f', 'id'].filter(k => keep[k] !== undefined).map(k => `[data-${k}="${CSS.escape(keep[k])}"]`).join('') : null;
+    base(top); if (sel && !el.contains(document.activeElement)) { const q = el.querySelector(sel); if (q) try { q.focus({ preventScroll: true }); } catch (_) { } } }; }
+/* the Character window follows item changes made anywhere (its slot popup included) */
+{ const base = renderEqWin; renderEqWin = function (force) { base(force); if (IPOP.key && (IPOP.key.startsWith('slot:') || IPOP.key.startsWith('eq:'))) refreshItemPop(); }; }
+
+/* ---------- Options → Interface ---------- */
+function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
+function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); placeMenu(); if (IPOP.key) placeIpop(); }
+Object.assign(ACT, {
+  optbag: d => { SETTINGS.bagStyle = d.v === 'classic' ? 'classic' : 'grid'; saveSettings(); renderPanel(); snd('ui.page'); },
+  optscale: d => { SETTINGS.uiScale = UI_SCALES.includes(+d.v) ? +d.v : 1; saveSettings(); applyUiScale(); renderPanel(); placeAll(false); },
+  optmove: () => { SETTINGS.winMove = SETTINGS.winMove === false; saveSettings(); renderPanel(); },
+  optremember: () => { SETTINGS.winRemember = SETTINGS.winRemember === false; if (SETTINGS.winRemember === false) { WIN.tmp = Object.assign({}, SETTINGS.winPos || {}); EQW.tmp = SETTINGS.eqPos || null; } saveSettings(); renderPanel(); },
+  optreset: () => { resetLayout(); log('Window layout reset.'); renderPanel(); } });
+addEventListener('resize', () => placeAll(false));
+addEventListener('orientationchange', () => setTimeout(() => placeAll(false), 250));
+
+/* test hook additions (see tests/ui-shell-smoke) */
+if (window.__SF) Object.assign(window.__SF, { renderPanel: t => renderPanel(t), WIN, MENU, openMenu, closeMenu, toggleMenu, openCharacter, toggleCharacter, placePanel, uiScale, resetLayout, get SETTINGS() { return SETTINGS; } });

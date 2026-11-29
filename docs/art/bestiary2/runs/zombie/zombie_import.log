@@ -1,0 +1,21 @@
+05:48:39 | INFO: Data are loaded, start creating Blender stuff
+05:48:39 | INFO: Blender create Mesh node geometry_0
+05:48:39 | INFO: glTF import finished in 0.26s
+import_ludo_base: clip conversion check on Walk: 0.0000 m
+import_ludo_base: Idle <- idle.glb: 33 frames at 24 fps, does not repeat
+import_ludo_base: Attack <- attack.glb: 44 frames at 24 fps, does not repeat
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/hit_hit_chest_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_24, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43 (left at rest)
+import_ludo_base: Hit <- hit_hit_chest_quaternius.glb: 9 frames at 24 fps, does not repeat
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/death_death01_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_24, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43 (left at rest)
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/death_death01_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_24, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43 (left at rest)
+import_ludo_base: Death <- death_death01_quaternius.glb: 59 frames at 24 fps, does not repeat
+import_ludo_base: Walk0 <- walk.glb: 33 frames at 24 fps, does not repeat
+Info: Saved as "zombie.blend"
+import_ludo_base: saved C:\Users\pitre\Projects\Shardfall-blender\work\zombie.blend
+  armature "Armature", 52 bones, scale 1.6971, height 1.700 m, feet z 0.0000
+  layers: body
+  actions: Walk, Idle, Attack, Hit, Death, Walk0
+  next: blender -b C:\Users\pitre\Projects\Shardfall-blender\work\zombie.blend -P tools/sprites3d/sf_render.py -- --config <config.json> --preview
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit

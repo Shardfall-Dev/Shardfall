@@ -1,0 +1,17 @@
+00:32:41 | INFO: Data are loaded, start creating Blender stuff
+00:32:41 | INFO: Blender create Mesh node geometry_0
+00:32:41 | INFO: glTF import finished in 0.19s
+import_ludo_base: clip conversion check on Walk0: 0.0000 m
+import_ludo_base: Idle <- idle_idle_loop_quaternius.glb: 61 frames at 24 fps, one cycle = frames 15-45 (2.00 cycles in the clip)
+import_ludo_base: Attack <- attack_1h_slash_diagonal.glb: 84 frames at 24 fps, does not repeat
+import_ludo_base: Hit <- hit_hit_chest_quaternius.glb: 9 frames at 24 fps, does not repeat
+import_ludo_base: Death <- death_death01_quaternius.glb: 59 frames at 24 fps, does not repeat
+Info: Saved as "ogre.blend"
+import_ludo_base: saved C:\Users\pitre\Projects\Shardfall-blender\work\ogre.blend
+  armature "Armature", 22 bones, scale 2.1144, height 2.000 m, feet z 0.0000
+  layers: body
+  actions: Walk0, Idle, Attack, Hit, Death
+  next: blender -b C:\Users\pitre\Projects\Shardfall-blender\work\ogre.blend -P tools/sprites3d/sf_render.py -- --config <config.json> --preview
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit

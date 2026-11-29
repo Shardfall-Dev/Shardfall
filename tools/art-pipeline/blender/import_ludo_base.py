@@ -38,7 +38,7 @@ GL2BL = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # gl
 
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    o = {'glb': None, 'layers': None, 'height': 1.8, 'out': None, 'anim': [], 'anim_glb': [], 'info': None}
+    o = {'glb': None, 'layers': None, 'height': 1.8, 'out': None, 'anim': [], 'anim_glb': [], 'info': None, 'centre': 'root'}
     i = 0
     while i < len(a):
         k = a[i]; v = a[i + 1] if i + 1 < len(a) else None
@@ -49,6 +49,7 @@ def args():
         elif k == '--anim': o['anim'].append(v.split('=', 1))
         elif k == '--anim-glb': o['anim_glb'].append(v.split('=', 1))
         elif k == '--master-info': o['info'] = v
+        elif k == '--centre': o['centre'] = v       # root (default: the first bone, a biped's pelvis) or bbox (quadrupeds)
         else: raise SystemExit('import_ludo_base: unknown option %s' % k)
         i += 2
     if not o['glb'] or not o['out']: raise SystemExit('import_ludo_base: --glb and --out are required')
@@ -176,7 +177,7 @@ def bisect(ts, t):
     return lo
 
 
-def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0)):
+def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0, 0.0), cycle=True):
     """key arm's pose bones so each joint deforms as in the clip: P = D @ R, D = the joint's world motion from rest.
     pin_root keeps the root bone over its first-frame ground position (a death that falls 1 m backwards would leave the
     160 px cell in the E and W rows), then slides the body as it drops so the final pose is centred on the pivot."""
@@ -232,7 +233,7 @@ def clip_to_action(arm, A0, path, name, anim_index=0, pin_root=False, extra=(0.0
         prefs.keyframe_new_interpolation_type = interp0
     for pb in arm.pose.bones: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
     arm.animation_data.action = prev
-    names = [b.name for b in bones]; period = find_cycle(pose_q, names); start = 0
+    names = [b.name for b in bones]; period = find_cycle(pose_q, names) if cycle else None; start = 0
     if period:   # mocap-style clips do not repeat exactly: take the cycle whose end comes back closest to its start
         start = min(range(0, len(pose_q) - period), key=lambda k: sum(1 - abs(pose_q[k][bn][0].dot(pose_q[k + period][bn][0])) for bn in names))
     act.use_frame_range = True; act.frame_start = start; act.frame_end = start + period if period else len(pose_q) - 1
@@ -269,6 +270,8 @@ def find_cycle(pose_q, names):
     """the shortest lag after which every bone's rotation repeats (None if the clip does not repeat)"""
     n = len(pose_q) - 1
     if n < 16: return None
+    span = max(1 - abs(pose_q[0][bn][0].dot(pose_q[k][bn][0])) for bn in names for k in range(n + 1))
+    if span < 1e-4: return None          # a near-still clip: nothing to cut
     def err(L):
         s = 0.0; c = 0
         for k in range(0, n - L + 1):
@@ -323,6 +326,7 @@ def main():
     lo, hi = world_bbox(meshes, arm)
     # feet on the origin; x/y centred on the pelvis (not the bbox, which the arms make lopsided) so turning in place is stable
     pel = arm.matrix_world @ arm.data.bones[0].head_local
+    if o['centre'] == 'bbox': pel = (lo + hi) / 2   # a quadruped's root bone sits at its hips: turn about the middle of the body
     arm.location = arm.location - Vector((pel.x, pel.y, lo.z)); bpy.context.view_layer.update()
     lo, hi = world_bbox(meshes, arm)
 
@@ -352,7 +356,7 @@ def main():
         print('import_ludo_base: clip conversion check on %s: %.4f m' % (named[0], check))
         if check > 0.02: raise SystemExit('import_ludo_base: the clip conversion is off by %.3f m on the master\'s own animation' % check)
     for game_name, path in o['anim_glb']:
-        pin = path.endswith('#pin_root'); path = path[:-len('#pin_root')] if pin else path
+        flags = path.split('#')[1:]; path = path.split('#')[0]; pin = 'pin_root' in flags   # flags: #pin_root, #nocycle
         g, _ = read_glb(path)
         if not g.get('animations'): print('import_ludo_base: WARNING %s has no animation' % path); continue
         if g.get('skins'):          # a full rigged GLB: the importer makes a real bone action
@@ -361,7 +365,7 @@ def main():
             for x in objs2: bpy.data.objects.remove(x, do_unlink=True)   # keep the action, drop the duplicate rig
             clips[game_name] = {'source': os.path.basename(path), 'mode': 'importer'}
         else:
-            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin)
+            a, ci = clip_to_action(arm, A0, path, game_name, pin_root=pin, cycle='nocycle' not in flags)
             if pin: a = centre_corpse(arm, A0, meshes, path, game_name, a, ci)
             named.append(game_name); ci['pin_root'] = pin
             clips[game_name] = dict(ci, source=os.path.basename(path), mode='converted')
@@ -377,7 +381,7 @@ def main():
     info = {'source_glb': os.path.relpath(o['glb']).replace(os.sep, '/'), 'source_glb_sha256': glb_hash, 'blender': bpy.app.version_string,
             'height_m': round(hi.z - lo.z, 4), 'scale': round(s, 6), 'feet_z': round(lo.z, 5), 'armature': arm.name,
             'bones': len(arm.data.bones), 'body_meshes': [m.name for m in meshes], 'layers': layer_ids, 'actions': named,
-            'removed_bone_display_shapes': n_shapes, 'clips': clips, 'clip_convert_check_m': check}
+            'removed_bone_display_shapes': n_shapes, 'centre': o['centre'], 'clips': clips, 'clip_convert_check_m': check}
     sc['sf_master'] = json.dumps(info)                # recorded inside the .blend too
     os.makedirs(os.path.dirname(os.path.abspath(o['out'])), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(o['out']), compress=True)

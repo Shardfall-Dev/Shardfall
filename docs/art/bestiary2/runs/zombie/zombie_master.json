@@ -1,0 +1,87 @@
+{
+ "source_glb": "assets/art/ludo/zombie/v1.0.0/model/zombie_rigged.glb",
+ "source_glb_sha256": "c2afc8ad809e8c55b37d69503344fa020907639d82af15c99567f43f87a3f42c",
+ "blender": "5.3.0",
+ "height_m": 1.7,
+ "scale": 1.697057,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 52,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Walk",
+  "Idle",
+  "Attack",
+  "Hit",
+  "Death",
+  "Walk0"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "root",
+ "clips": {
+  "Idle": {
+   "frames": 33,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "idle.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 44,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 9,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit_hit_chest_quaternius.glb",
+   "mode": "converted"
+  },
+  "Death": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "corpse_shift_m": [
+    0.018,
+    -0.291
+   ],
+   "corpse_size_m": [
+    1.041,
+    2.102
+   ],
+   "pin_root": true,
+   "source": "death_death01_quaternius.glb",
+   "mode": "converted"
+  },
+  "Walk0": {
+   "frames": 33,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "walk.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
+}

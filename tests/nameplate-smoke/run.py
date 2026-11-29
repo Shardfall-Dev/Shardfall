@@ -100,9 +100,13 @@ with sync_playwright() as p:
     bad = [(i, j) for i in range(len(cr)) for j in range(i) if overlaps(cr[i], cr[j])]
     check(len(cr) == 6 and not bad, 'six overlapping rats: six names, none on top of another', bad)
     # heights settle over a few frames (rise fast, settle slowly), so let them settle before comparing two layouts
-    a = pg.evaluate("() => { for (let i = 0; i < 60; i++) __SF.render(); return __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); }")
-    b = pg.evaluate("() => { __SF.ents.reverse(); __SF.render(); const r = __SF.NPM.pool.filter(l => __crowd.includes(l.e)).map(l => l.oy).join(','); __SF.ents.reverse(); return r; }")
-    check(all(abs(int(x) - int(y)) <= 1 for x, y in zip(sorted(map(int, a.split(','))), sorted(map(int, b.split(','))))), 'the layout does not depend on the order actors are stored in', [a, b])
+    # lay out the same frame's labels twice, in opposite storage orders (re-rendering would compare two animation frames:
+    # the v0.62 creatures breathe, so their measured tops move a pixel or two between frames)
+    a, b = pg.evaluate("""() => { for (let i = 0; i < 60; i++) __SF.render();
+      const src = __SF.NPM.pool.map(l => ({ x: l.x, y: l.y, w: l.w, h: l.h, pri: l.pri, d: l.d, key: l.key, c: __crowd.includes(l.e) }));
+      const run = arr => __SF.NPL.layout(arr.map(l => Object.assign({}, l)), { gap: 1 }).filter(l => l.c).sort((p, q) => p.key < q.key ? -1 : 1).map(l => Math.round(l.oy)).join(',');
+      return [run(src), run(src.slice().reverse())]; }""")
+    check(a == b and len(a.split(',')) == 6, 'the layout does not depend on the order actors are stored in', [a, b])
     pg.screenshot(path=os.path.join(shots, 'desktop_crowd.png'))
 
     # selection: the selected rat gets the first, unmoved place

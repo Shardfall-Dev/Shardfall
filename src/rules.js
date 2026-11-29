@@ -20,7 +20,7 @@ SF.CREATE_STATS = 80; SF.CREATE_STAT_MIN = 10; SF.CREATE_STAT_MAX = 60;
 SF.CREATE_SKILLS = 100; SF.CREATE_SKILL_MAX = 50; SF.CREATE_SKILL_SLOTS = 3;   // whole skill points (not tenths)
 SF.maxHp = c => Math.floor(50 + 0.5 * c.str);
 SF.maxStam = c => Math.max(1, c.dex + (c.eqDex || 0));   // eqDex: transient equipment Dexterity modifier (SF.EQ.refresh), never saved
-SF.maxMana = c => c.int;
+SF.maxMana = c => c.int * (c.manaMul || 1);   // manaMul: transient Concussion Blow cap (src/game.js), never saved
 /* weight: items keep their authored mass (kg) internally; the game shows and balances in weight units (SF.WU per kg).
    Carrying capacity is Strength-based (UO-inspired, configurable): 40 + 3.5 × STR weight units. The backpack has no slot limit. */
 SF.WU = 2.5;
@@ -111,28 +111,98 @@ SF.opposed = (skill, diff) => clamp(0.10, 0.95, 0.55 + (skill - diff) / 125);
    Every value marked "Shardfall choice" is a tuning decision where the references are silent or disagree. */
 SF.TICK = .25; SF.SWING_MIN = 1.25; SF.SWING_MAX = 10;
 SF.MELEE_REACH = 1.5;            // one UO tile including diagonals (1 tile = 1 world metre, as in docs/magery/spells.json) plus slack
-SF.ARCHERY = { range: 10, aim: .5, flight: 1, drift: .3 };   // range 10 tiles; aim and drift: Shardfall choice; 1 s delayed damage (UOSA)
-// weapon profiles. dice [count, sides, bonus]; speed = the UOSA "speed #"; str = STR requirement; hp = reference durability;
-// fam = the animation set the sprite sheet already has; mace = bashing weapon (stamina drain and armor wear)
-SF.WEAPONS = {
-  sword:         { n: 'Longsword',      fam: 'Sword',    skill: 'swordsmanship', dice: [2, 15, 3], speed: 35, str: 25, hp: 90 },
-  glaive:        { n: 'Halberd',        fam: 'Glaive',   skill: 'swordsmanship', dice: [2, 23, 3], speed: 25, str: 45, hp: 80, two: true },
-  battleaxe:     { n: 'Battle Axe',     fam: 'Glaive',   skill: 'swordsmanship', dice: [2, 17, 4], speed: 30, str: 40, hp: 80, two: true },
-  hatchet:       { n: 'Hatchet',        fam: 'Sword',    skill: 'swordsmanship', dice: [1, 16, 1], speed: 40, str: 15, hp: 80, two: true },
-  knife:         { n: 'Skinning Knife', fam: 'Dagger',   skill: 'swordsmanship', dice: [1, 10, 0], speed: 40, str: 5,  hp: 40 },
-  pickaxe:       { n: 'Pickaxe',        fam: 'Hammer',   skill: 'swordsmanship', dice: [1, 15, 0], speed: 35, str: 25, hp: 60 },
-  hammer:        { n: 'War Hammer',     fam: 'Hammer',   skill: 'macefighting',  dice: [7, 5, 1],  speed: 31, str: 40, hp: 110, two: true, mace: true },
-  mace:          { n: 'Mace',           fam: 'Hammer',   skill: 'macefighting',  dice: [6, 5, 2],  speed: 30, str: 20, hp: 70, mace: true },
-  waraxe:        { n: 'War Axe',        fam: 'Sword',    skill: 'macefighting',  dice: [6, 4, 3],  speed: 40, str: 35, hp: 80 },
-  dagger:        { n: 'Dagger',         fam: 'Dagger',   skill: 'fencing',       dice: [3, 5, 0],  speed: 55, str: 1,  hp: 50 },
-  kryss:         { n: 'Kryss',          fam: 'Dagger',   skill: 'fencing',       dice: [1, 26, 2], speed: 53, str: 10, hp: 90 },
-  spear:         { n: 'Spear',          fam: 'Glaive',   skill: 'fencing',       dice: [2, 18, 0], speed: 46, str: 30, hp: 80, two: true },
-  shortbow:      { n: 'Bow',            fam: 'Shortbow', skill: 'archery',       dice: [4, 9, 5],  speed: 20, str: 20, hp: 60, two: true, ammo: 'arrow' },
-  crossbow:      { n: 'Crossbow',       fam: 'Crossbow', skill: 'archery',       dice: [5, 8, 3],  speed: 18, str: 30, hp: 80, two: true, ammo: 'bolt' },
-  heavycrossbow: { n: 'Heavy Crossbow', fam: 'Crossbow', skill: 'archery',       dice: [5, 10, 6], speed: 10, str: 40, hp: 100, two: true, ammo: 'bolt' },
-  unarmed:       { n: 'Fists',          fam: 'Unarmed',  skill: 'wrestling',     dice: [1, 8, 0],  speed: 50, str: 0 } };
-for (const k in SF.WEAPONS) { const w = SF.WEAPONS[k]; w.id = k; w.reach = w.ammo ? SF.ARCHERY.range : SF.MELEE_REACH; w.dmg = [w.dice[0] + w.dice[2], w.dice[0] * w.dice[1] + w.dice[2]]; if (w.ammo) w.proj = SF.ARCHERY.range / SF.ARCHERY.flight; }
+SF.TILE_REACH = t => t + .5;      // weapon reach in tiles → metres (the same slack): 1 tile 1.5 m, polearms 2.5 m, the pike 3.5 m
+SF.ARCHERY = { range: 10, aim: .5, flight: 1, drift: .3 };   // default range 10 tiles; aim and drift: Shardfall choice; 1 s delayed damage (UOSA)
+/* ---------------- the canonical weapon registry: Weapon System V1.1 (docs/combat/WEAPON_SYSTEM_V1_1.md) ----------------
+   49 weapons plus fists. One row per weapon: gameplay id (= the item's .wpn; existing ids are kept), name, skill (S F M A),
+   hands, damage lo–hi (uniform), base attack interval (s), STR, kg, price, automatic proc, proc PPM, damage types, animation
+   family, rig geometry (placeholder art reference until the weapon art batch lands), primary material, reference durability.
+   Innate properties are numeric data (SF.INNATE_KEYS); every value the spec leaves open is a Shardfall choice documented in
+   docs/combat/WEAPON_V1_1_BALANCE.md. Types: S slash, P pierce, C crush, H chop, in tenths. */
+SF.WEAPON_ROWS = [
+  // id               name                  sk hd  lo  hi  int  str  kg   gp   proc            ppm  types     fam         rig            mat     hp
+  ['broadsword',      'Broadsword',         'S', 1, 15, 21, 2.8, 35, 3.0,  70, 'precision',    3,   'S8P2',   'Sword',    'broadsword',  'metal', 100, { atk: 5, def: 5 }, 'Balanced attack and defence: +5 attack and +5 defence skill.'],
+  ['sword',           'Longsword',          'S', 1, 16, 23, 3.0, 40, 2.5,  70, 'riposte',      2.5, 'S7P3',   'Sword',    'sword',       'metal',  90, { riposteMul: .65 }, 'Improved counterattack: Riposte deals 65% instead of 50%.'],
+  ['vikingsword',     'Viking Sword',       'S', 1, 19, 27, 3.5, 50, 3.5,  85, 'crushing',     2,   'S8H2',   'Sword',    'broadsword',  'metal', 100, { parryShield: 3 }, 'Shield compatibility: +3% parry chance with a shield.'],
+  ['katana',          'Katana',             'S', 1, 11, 17, 2.2, 25, 2.5,  80, 'doublestrike', 2,   'S9P1',   'Sword',    'katana',      'metal',  90, { missRecover: .15 }, 'Fast recovery: after a miss the next swing is ready 15% sooner.'],
+  ['scimitar',        'Scimitar',           'S', 1, 13, 20, 2.6, 30, 2.5,  70, 'bleeding',     3,   'S10',    'Sword',    'katana',      'metal',  90, { moveHit: .1 }, 'Cuts on the move: +10% hit chance against a target that moved in the last second.'],
+  ['cutlass',         'Cutlass',            'S', 1, 12, 18, 2.4, 25, 2.5,  60, 'riposte',      3,   'S9P1',   'Sword',    'sword',       'metal',  85, { parryShield: 5, wParry: 5 }, 'Improved parrying: +5% parry chance with a shield; parries with the blade alone (AR 5, half chance).'],
+  ['boneharvester',   'Bone Harvester',     'S', 1, 15, 22, 2.9, 35, 3.0,  80, 'deepwound',    2.5, 'S8H2',   'Sword',    'sword',       'metal',  90, { deepBleed: .15 }, 'Increased bleeding: a Deep Wound also bleeds 15% of the hit over 6 s.'],
+  ['crescentblade',   'Crescent Blade',     'S', 2, 18, 27, 3.4, 45, 4.0, 100, 'cleave',       3,   'S8H2',   'Glaive',   'greatsword',  'metal',  90, { arc: .15 }, 'Wide arc: every hit also strikes one adjacent foe for 15%.'],
+  ['axe',             'Axe',                'S', 2, 18, 26, 3.2, 40, 4.0,  70, 'crushing',     2.5, 'H8S2',   'Glaive',   'axe',         'metal', 110, { hpMul: 1.2 }, 'Balanced chopping: 20% more durability.'],
+  ['battleaxe',       'Battle Axe',         'S', 2, 21, 30, 3.8, 55, 4.0,  85, 'shielddisrupt',3,   'H9S1',   'Glaive',   'battleaxe',   'metal',  80, { shieldPress: 5 }, 'Shield pressure: the target parries 5% less often.'],
+  ['doubleaxe',       'Double Axe',         'S', 2, 22, 32, 4.0, 60, 4.5, 100, 'cleave',       3,   'H10',    'Glaive',   'doubleaxe',   'metal',  90, { cleaveMul: .5 }, 'Improved secondary damage: Cleave carries 50% instead of 35%.'],
+  ['executionersaxe', "Executioner's Axe",  'S', 2, 24, 35, 4.3, 65, 4.5, 110, 'deepwound',    2,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { wounded: .15 }, 'Bonus against the wounded: +15% damage to targets under 35% health.'],
+  ['largebattleaxe',  'Large Battle Axe',   'S', 2, 24, 34, 4.5, 70, 5.0, 115, 'crushing',     2.5, 'H10',    'Glaive',   'doubleaxe',   'metal',  90, {}, 'High individual hit damage (its damage range is the innate).'],
+  ['twohandedaxe',    'Two-Handed Axe',     'S', 2, 23, 33, 4.1, 60, 4.5, 100, 'armourdent',   3,   'H10',    'Glaive',   'battleaxe',   'metal',  90, { armorWear: 2 }, 'Improved armour damage: twice the wear on the armour it strikes.'],
+  ['hatchet',         'Hatchet',            'S', 1, 10, 16, 2.2, 20, 1.5,  20, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  80, { lowStam: 1 }, 'Low stamina cost. Still a lumberjacking tool.'],
+  ['pickaxe',         'Pickaxe',            'S', 2, 16, 24, 3.3, 40, 2.5,  24, 'armourpierce', 2.5, 'P7C3',   'Hammer',   'pickaxe',     'metal',  60, { arPen: .1 }, 'Innate armour penetration: ignores 10% of armour. Still a mining tool.'],
+  ['bardiche',        'Bardiche',           'S', 2, 24, 34, 4.2, 65, 5.0, 100, 'cleave',       3,   'H8P2',   'Glaive',   'bardiche',    'metal',  90, {}, 'Extended reach: a polearm, strikes from 2 tiles.', { reach: 2 }],
+  ['glaive',          'Halberd',            'S', 2, 25, 37, 4.8, 75, 4.0, 110, 'concussion',   2.5, 'H7P3',   'Glaive',   'halberd',     'metal',  80, { opening: .2 }, 'Strong opening: +20% on the first hit against a foe you have not struck in 10 s. Reach 2 tiles.', { reach: 2 }],
+  ['scythe',          'Scythe',             'S', 2, 20, 29, 3.8, 50, 5.0,  80, 'hamstring',    3,   'S8P2',   'Glaive',   'bardiche',    'metal',  90, { arc: .15 }, 'Wide arc: every hit also strikes one adjacent foe for 15%. Reach 2 tiles.', { reach: 2 }],
+  ['dagger',          'Dagger',             'F', 1,  7, 12, 1.7, 10, 0.8,  30, 'precision',    3.5, 'P8S2',   'Dagger',   'dagger',      'metal',  50, { lowStam: 1, charges: 2 }, 'Poison compatibility (+2 venom charges) and low stamina cost.'],
+  ['kryss',           'Kryss',              'F', 1, 11, 17, 2.2, 20, 1.0,  70, 'armourpierce', 3,   'P10',    'Dagger',   'kryss',       'metal',  90, { pierceMul: 1.05 }, 'Improved piercing damage: +5%.'],
+  ['warfork',         'War Fork',           'F', 1, 13, 20, 2.6, 35, 4.0,  70, 'bleeding',     3,   'P10',    'Glaive',   'shortspear',  'metal',  90, { arPenMetal: .1 }, 'Armour gap attacks: ignores 10% of chain, ring and plate armour.'],
+  ['shortspear',      'Short Spear',        'F', 2, 15, 22, 2.8, 30, 3.0,  60, 'hamstring',    3,   'P10',    'Glaive',   'shortspear',  'metal',  80, {}, 'Fast reach attacks: strikes from 2 tiles.', { reach: 2 }],
+  ['spear',           'Spear',              'F', 2, 19, 28, 3.6, 45, 3.5,  65, 'paralyzing',   2,   'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Reach and spacing: strikes from 2 tiles.', { reach: 2 }],
+  ['pike',            'Pike',               'F', 2, 20, 30, 4.0, 50, 5.0,  90, 'paralyzing',   2.5, 'P10',    'Glaive',   'spear',       'metal',  80, {}, 'Maximum melee reach: strikes from 3 tiles.', { reach: 3 }],
+  ['lance',           'Lance',              'F', 1, 19, 29, 4.0, 55, 6.0, 100, 'armourpierce', 2.5, 'P10',    'Glaive',   'spear',       'metal', 100, { mounted: 1 }, 'Mounted attack bonus: Shardfall has no mounts, so none is applied.'],
+  ['doublestaff',     'Double Bladed Staff','F', 2, 17, 25, 3.2, 45, 3.5,  90, 'doublestrike', 2.5, 'S5P5',   'Glaive',   'quarterstaff','metal',  90, { lowStam: 1 }, 'Efficient consecutive attacks: low stamina cost.'],
+  ['sai',             'Sai',                'F', 1,  9, 15, 2.0, 15, 1.0,  50, 'riposte',      3,   'P8C2',   'Dagger',   'dagger',      'metal',  60, { parryShield: 5, wParry: 6 }, 'Defensive parrying: +5% parry chance with a shield; parries with the sai alone (AR 6, half chance).'],
+  ['club',            'Club',               'M', 1, 10, 16, 2.3, 15, 3.0,  15, 'staminadrain', 3.5, 'C10',    'Hammer',   'club',        'wood',   60, { lowStam: 1 }, 'Cheap, and a low stamina cost.', { mace: true }],
+  ['mace',            'Mace',               'M', 1, 14, 21, 2.8, 30, 3.0,  60, 'crushing',     2.5, 'C10',    'Hammer',   'mace',        'metal',  70, { reliable: 1 }, 'Reliable against armour: damage is the average of two rolls.', { mace: true }],
+  ['maul',            'Maul',               'M', 1, 17, 25, 3.3, 45, 5.0,  70, 'armourdent',   3,   'C10',    'Hammer',   'maul',        'metal',  80, { armorWear: 1.5 }, 'Heavy armour pressure: 50% more wear on the armour it strikes.', { mace: true }],
+  ['warmace',         'War Mace',           'M', 1, 19, 27, 3.5, 50, 5.5,  85, 'crushing',     3,   'C10',    'Hammer',   'mace',        'metal',  90, { crushMul: .1 }, 'Heavy impact: Crushing Blow adds 60% instead of 50%.', { mace: true }],
+  ['hammer',          'War Hammer',         'M', 2, 23, 33, 4.5, 75, 3.2,  75, 'crushing',     3,   'C10',    'Hammer',   'warhammer',   'metal', 110, { arPen: .15 }, 'Heavy armour penetration: ignores 15% of armour.', { mace: true }],
+  ['waraxe',          'War Axe',            'M', 1, 17, 25, 3.3, 45, 3.3,  75, 'armourpierce', 2.5, 'H5C5',   'Sword',    'axe',         'metal',  80, {}, 'Mixed chopping and crushing: half chop, half crush.'],
+  ['hammerpick',      'Hammer Pick',        'M', 1, 16, 24, 3.2, 40, 4.0,  75, 'armourdent',   3,   'P5C5',   'Hammer',   'warhammer',   'metal',  90, { arPen: .15 }, 'High armour penetration: ignores 15% of armour.'],
+  ['scepter',         'Scepter',            'M', 1, 12, 19, 2.6, 25, 3.0,  75, 'stagger',      2.5, 'C10',    'Hammer',   'mace',        'metal',  90, { def: 5 }, 'Defensive efficiency: +5 defence skill.', { mace: true }],
+  ['blackstaff',      'Black Staff',        'M', 2, 16, 24, 3.1, 35, 3.0,  50, 'doublestrike', 2.5, 'C10',    'Glaive',   'staff',       'wood',   80, { atk: 5 }, 'Offensive staff: +5 attack skill.'],
+  ['gnarledstaff',    'Gnarled Staff',      'M', 2, 12, 19, 2.7, 20, 3.0,  40, 'concussion',   2,   'C10',    'Glaive',   'staff',       'wood',   80, { def: 5 }, 'Defensive caster hybrid: +5 defence skill.'],
+  ['quarterstaff',    'Quarter Staff',      'M', 2, 13, 20, 2.6, 25, 3.0,  30, 'riposte',      3,   'C10',    'Glaive',   'quarterstaff','wood',   80, { wParry: 8 }, 'Parrying without a shield: the staff parries (AR 8, half chance).'],
+  ['crook',           "Shepherd's Crook",   'M', 2,  9, 15, 2.2, 15, 2.0,  15, 'hamstring',    3,   'C10',    'Glaive',   'staff',       'wood',   60, {}, 'Defensive spacing: strikes from 2 tiles. Still the Herding tool.', { reach: 2 }],
+  ['tetsubo',         'Tetsubo',            'M', 2, 24, 35, 4.3, 70, 6.0, 110, 'staminadrain', 3,   'C10',    'Hammer',   'maul',        'metal', 100, { drainMul: 1.5 }, 'Increased stamina damage: its stamina drains are 50% stronger.', { mace: true }],
+  ['shortbow',        'Bow',                'A', 2, 15, 23, 3.0, 25, 1.0,  60, 'precision',    3,   'P10',    'Shortbow', 'bow',         'wood',   60, { aim: .35 }, 'Short movement recovery: aims in 0.35 s instead of 0.5 s.', { ammo: 'arrow', range: 9 }],
+  ['compositebow',    'Composite Bow',      'A', 2, 19, 28, 3.6, 40, 1.5, 100, 'armourpierce', 2.5, 'P10',    'Shortbow', 'longbow',     'wood',   80, {}, 'Increased effective range: 10 tiles.', { ammo: 'arrow', range: 10 }],
+  ['crossbow',        'Crossbow',           'A', 2, 21, 30, 4.0, 35, 3.5,  95, 'armourpierce', 3,   'P10',    'Crossbow', 'crossbow',    'wood',   80, { arPen: .1 }, 'Improved armour penetration: ignores 10% of armour.', { ammo: 'bolt', range: 10 }],
+  ['heavycrossbow',   'Heavy Crossbow',     'A', 2, 26, 39, 5.4, 65, 4.5, 140, 'crushing',     2.5, 'P10',    'Crossbow', 'heavycrossbow','wood', 100, {}, 'Maximum ranged burst (its damage and 12-tile range are the innate).', { ammo: 'bolt', range: 12 }],
+  ['repeatingcrossbow','Repeating Crossbow','A', 2, 11, 16, 1.9, 30, 3.5, 110, 'doublestrike', 2,   'P10',    'Crossbow', 'crossbow',    'wood',   80, {}, 'Fast attack interval (its 1.9 s interval is the innate); 7-tile range.', { ammo: 'bolt', range: 7 }],
+  ['cleaver',         'Cleaver',            'S', 1, 10, 17, 2.4, 20, 1.5,  25, 'bleeding',     3,   'H8S2',   'Sword',    'hatchet',     'metal',  60, { light: .1 }, 'Light armour slashing: +10% against cloth, leather and the unarmoured.'],
+  ['butcherknife',    'Butcher Knife',      'S', 1,  8, 14, 2.0, 15, 0.8,  15, 'bleeding',     3.5, 'S8P2',   'Dagger',   'dagger',      'metal',  50, { charges: 2 }, 'Poison compatibility: +2 venom charges.'],
+  ['knife',           'Skinning Knife',     'S', 1,  7, 12, 1.8, 10, 0.3,   8, 'precision',    3.5, 'S7P3',   'Dagger',   'dagger',      'metal',  40, { beast: .15 }, 'Bonus against beasts: +15% damage to animals. Still the skinning tool.'] ];
+SF.INNATE_KEYS = ['atk', 'def', 'parryShield', 'wParry', 'arPen', 'arPenMetal', 'light', 'pierceMul', 'reliable', 'wounded', 'opening', 'arc', 'armorWear', 'shieldPress',
+  'missRecover', 'aim', 'drainMul', 'beast', 'charges', 'crushMul', 'cleaveMul', 'riposteMul', 'deepBleed', 'hpMul', 'lowStam', 'moveHit', 'mounted'];
+SF.WEAPON_SKILL_CODE = { S: 'swordsmanship', F: 'fencing', M: 'macefighting', A: 'archery', W: 'wrestling' };
+SF.DMG_TYPES = { S: 'slash', P: 'pierce', C: 'crush', H: 'chop' };
+SF.parseTypes = s => { const o = { slash: 0, pierce: 0, crush: 0, chop: 0 }; for (const [, k, n] of s.matchAll(/([SPCH])(\d+)/g)) o[SF.DMG_TYPES[k]] += +n / 10; return o; };
+SF.WEAPONS = {};
+for (const [id, n, sk, hands, lo, hi, int, str, kg, price, proc, ppm, types, fam, rig, mat, hp, inn, innText, x] of SF.WEAPON_ROWS) {
+  const X = x || {};
+  const w = SF.WEAPONS[id] = { id, n, skill: SF.WEAPON_SKILL_CODE[sk], hands, two: hands === 2 || undefined, dmg: [lo, hi], int, str, dex: 0, kg, price, proc, ppm,
+    types: SF.parseTypes(types), fam, rig, mat, hp: Math.round(hp * ((inn && inn.hpMul) || 1)), inn: inn || {}, innText, mace: X.mace || undefined, ammo: X.ammo || undefined };
+  w.reachTiles = w.ammo ? X.range : X.reach || 1; w.reach = w.ammo ? w.reachTiles : SF.TILE_REACH(w.reachTiles);
+  w.long = !w.ammo && w.reachTiles >= 2;                                  // long weapons: point-blank penalty (SF.POINT_BLANK)
+  w.stam = Math.max(0, Math.min(3, Math.round(str / 25)) - (w.inn.lowStam ? 1 : 0));   // stamina per swing (Shardfall choice, conservative)
+  w.poison = !w.ammo && (w.skill === 'swordsmanship' || w.skill === 'fencing') && (w.types.slash + w.types.pierce) >= .5;   // a blade or a point can carry venom
+}
+SF.WEAPONS.unarmed = { id: 'unarmed', n: 'Fists', skill: 'wrestling', hands: 0, dmg: [1, 8], int: 2.5, str: 0, dex: 0, kg: 0, price: 0, proc: null, ppm: 0, types: SF.parseTypes('C10'), fam: 'Unarmed', rig: 'fist', mat: null, inn: {}, innText: '', reachTiles: 1, reach: SF.MELEE_REACH, stam: 0, poison: false };
+/* compatibility for code that still reads the T2A fields (the server stack, PRs #57–#72, until it rebases): dice is the uniform range
+   as one die, speed the UOSA speed number that gives the same delay at full stamina and DEX 100 under the old formula */
+for (const k in SF.WEAPONS) { const w = SF.WEAPONS[k]; w.dice = [1, w.dmg[1] - w.dmg[0] + 1, w.dmg[0] - 1]; w.speed = Math.round(15000 / (200 * w.int * .9) * 10) / 10; if (w.ammo) w.proj = w.reach / SF.ARCHERY.flight; }
 SF.WEAPON_SKILLS = ['swordsmanship', 'macefighting', 'fencing', 'archery', 'wrestling'];
+SF.POINT_BLANK = { melee: .9, ranged: 2, mul: .85 };   // long melee weapons closer than 0.9 m, bows closer than 2 m: hit chance × 0.85 (Shardfall choice)
+/* relative damage before armour mitigation by damage type and the struck armour (spec table; none = 100 %) */
+SF.ARMOR_TYPE_MUL = {
+  none: { slash: 1, pierce: 1, crush: 1, chop: 1 },
+  cloth: { slash: 1.15, pierce: 1.10, crush: 1.00, chop: 1.15 }, leather: { slash: 1.05, pierce: 1.10, crush: .95, chop: 1.05 },
+  studded: { slash: .95, pierce: 1.05, crush: 1.00, chop: 1.00 }, chain: { slash: .80, pierce: 1.10, crush: 1.10, chop: .95 },
+  ring: { slash: .90, pierce: 1.00, crush: 1.10, chop: 1.00 }, plate: { slash: .75, pierce: .95, crush: 1.20, chop: 1.00 } };
+SF.ARMOR_CLASS_OF = { cloth: 'cloth', leather: 'leather', studded: 'studded', bone: 'studded', chain: 'chain', ringmail: 'ring', ring: 'ring', plate: 'plate', dragon: 'plate', dragonscale: 'plate' };
+SF.METAL_ARMOR = { chain: 1, ring: 1, plate: 1 };
+SF.TYPE_MUL_CAP = [.7, 1.35];                          // all damage-type and innate damage modifiers together stay inside this band
+SF.typeMul = (w, cls) => { const t = SF.ARMOR_TYPE_MUL[cls] || SF.ARMOR_TYPE_MUL.none; let m = 0; for (const k in w.types) m += w.types[k] * t[k] * (k === 'pierce' && w.inn && w.inn.pierceMul ? w.inn.pierceMul : 1); return m || 1; };
+/* metal damage bonus (spec §Materials): flat points added to the roll; wood has none. Durability keeps the existing SF.METALS multipliers. */
+SF.METAL_DMG = { iron: 0, dull_copper: 0, shadow_iron: 1, copper: 2, bronze: 3, golden: 3, agapite: 5, verite: 7, valorite: 9, mithril: 4 };
 // armor rating of the one body piece Shardfall has (UO body pieces: leather 13, chainmail 28, platemail 40); buckler AR 7
 SF.ARMOR_AR = { none: 0, cloth: 3, leather: 13, chain: 28, plate: 40 };
 SF.SHIELD_AR = { buckler: 7 };
@@ -144,8 +214,16 @@ SF.BRACE_PARRY = .12;            // Shardfall's Braced Guard: +12 points of parr
 
 /* hit chance (Category:Weapon_Skills): (attack + 50) / (2 × (defence + 50)), clamped to [0, 1]. Tactics, Anatomy and armor never enter it. */
 SF.hitChance = (atk, def) => clamp(0, 1, (atk + 50) / (2 * (def + 50)));
-/* swing delay: 15000 / ((stamina + 100) × speed) s, floored to the 0.25 s tick, within 1.25–10 s */
-SF.swingDelay = (stam, speed) => clamp(SF.SWING_MIN, SF.SWING_MAX, Math.floor(15000 / ((Math.max(0, stam) + 100) * speed) / SF.TICK) * SF.TICK);
+/* swing delay (V1.1): baseInterval × (1.15 − DEX/400) × (1 + (100 − stamina %)/200), floored to the 0.25 s tick, within 1.25–10 s.
+   DEX is clamped to 0–125; stamina % = stamina / maximum stamina (maxStam omitted: stam is read as a percentage). The re-attack timer
+   itself (SF.swingTick below) is unchanged: it runs while you move and the swing fires when it is ready and the target is in reach.
+   Legacy call (stam, speedNumber): the T2A formula 15000 / ((stamina + 100) × speed), kept only for the unmerged server stack. */
+SF.swingDelay = (stam, w, dex, maxStam) => {
+  if (typeof w === 'number') return clamp(SF.SWING_MIN, SF.SWING_MAX, Math.floor(15000 / ((Math.max(0, stam) + 100) * w) / SF.TICK) * SF.TICK);
+  const d = clamp(0, 125, dex === undefined ? 100 : dex), pct = clamp(0, 100, maxStam ? Math.max(0, stam) / maxStam * 100 : stam);
+  const v = w.int * (1.15 - d / 400) * (1 + (100 - pct) / 200);
+  return clamp(SF.SWING_MIN, SF.SWING_MAX, Math.floor(v / SF.TICK + 1e-9) * SF.TICK);
+};
 SF.rollDice = (d, rng) => { let t = d[2] || 0; for (let i = 0; i < d[0]; i++) t += 1 + Math.floor(rng() * d[1]); return t; };
 /* % of rolled damage dealt: 0.50 + Tactics/100 (Tactics page: Tactics + 50 %) + Anatomy/500 (0–20 %) + STR/500 (0–20 %) */
 SF.damageScale = o => .5 + clamp(0, 100, o.tactics || 0) / 100 + clamp(0, 100, o.anatomy || 0) / 500 + clamp(0, 100, o.str || 0) / 500;
@@ -154,8 +232,11 @@ SF.wearFactor = (cond, maxc) => cond === undefined ? 1 : clamp(0, 1, .5 + .5 * c
 SF.parryChance = (parry, braced) => clamp(0, 1, parry / 200 + (braced ? SF.BRACE_PARRY : 0));          // Parrying page: skill / 2 %
 SF.absorbRoll = (ar, rng) => ar <= 0 ? 0 : Math.ceil(ar / 2) + Math.floor(rng() * (ar - Math.ceil(ar / 2) + 1));   // 50–100 % of AR
 /* stage 1: what the swing carries before any defence. o = {dice | range [lo, hi], roll, quality, cond, maxc, tactics, anatomy, str, scale} */
+/* a uniform roll in [lo, hi]; precision (Precision Hit) rolls in the top 25 % of the range, reliable (the mace) averages two rolls */
+SF.rollRange = (r, rng, o) => { let lo = r[0]; const hi = r[1]; if (o && o.precision) lo = lo + Math.ceil(.75 * (hi - lo)); const one = () => lo + Math.floor(rng() * (hi - lo + 1));
+  return o && o.reliable ? Math.round((one() + one()) / 2) : one(); };
 SF.rawDamage = (o, rng) => {
-  const roll = o.roll !== undefined ? o.roll : o.range ? o.range[0] + Math.floor(rng() * (o.range[1] - o.range[0] + 1)) : SF.rollDice(o.dice, rng);
+  const roll = o.roll !== undefined ? o.roll : o.range ? SF.rollRange(o.range, rng, o) : SF.rollDice(o.dice, rng);
   const base = roll + (SF.QUALITY_DMG[o.quality] || 0) + (o.bonus || 0);   // bonus: a magic weapon's damage level (src/skills.js SK.magicDmg)
   const scale = o.scale !== undefined ? o.scale : SF.damageScale(o);
   const wear = SF.wearFactor(o.cond, o.maxc);
@@ -163,11 +244,15 @@ SF.rawDamage = (o, rng) => {
 };
 /* stage 2: defence, each step once, in the reference order (t=42652): shield parry → armor absorb → halve for a player recipient → round.
    d = {parry (skill), braced, shieldAR, armorAR, player (bool), mace (bool)} */
+/* V1.1 additions, all optional: wParry (a weapon that parries without a shield: its AR at half the chance), parryBonus (points of parry
+   chance from the wielder's weapon, minus the attacker's shield pressure), shieldMul (Shield Disruption on the next block), arMul (armour
+   effectiveness after penetration and Armour Dent, SF.PROC.arMul) */
 SF.mitigate = (value, d, rng) => {
   const r = { before: value, parried: false, shield: 0, armor: 0, armorWear: 0, halved: false };
-  let v = value;
-  if (d.shieldAR > 0) { r.parryChance = SF.parryChance(d.parry || 0, d.braced); if (rng() < r.parryChance) { r.parried = true; r.shield = Math.min(v, SF.absorbRoll(d.shieldAR, rng)); v -= r.shield; } }
-  if (d.armorAR > 0 && v > 0) { r.armor = Math.min(v, SF.absorbRoll(d.armorAR, rng)); v -= r.armor; if (d.mace) r.armorWear = roundHalfUp(r.armor / 2); }
+  let v = value; const wp = !(d.shieldAR > 0) && d.wParry > 0, sar = d.shieldAR > 0 ? d.shieldAR : wp ? d.wParry : 0;
+  if (sar > 0) { r.parryChance = clamp(0, 1, SF.parryChance(d.parry || 0, d.braced) * (wp ? .5 : 1) + (d.parryBonus || 0) / 100); if (rng() < r.parryChance) { r.parried = true; r.weaponParry = wp; r.shield = Math.min(v, SF.absorbRoll(sar, rng) * (d.shieldMul === undefined ? 1 : d.shieldMul)); v -= r.shield; } }
+  const ar = d.arMul === undefined ? d.armorAR : Math.round(d.armorAR * d.arMul);
+  if (ar > 0 && v > 0) { r.armor = Math.min(v, SF.absorbRoll(ar, rng)); v -= r.armor; if (d.mace) r.armorWear = roundHalfUp(r.armor / 2); }
   if (d.player) { v /= 2; r.halved = true; }
   r.final = Math.max(0, roundHalfUp(v)); return r;
 };
@@ -178,10 +263,12 @@ SF.MACE_STAM = [3, 5];
    target or a held spell). Equipping while not ready restarts the timer for the new weapon: no fresh swing per equip, but a ready
    swing carries over (T2A weapon cycling). */
 SF.newSwing = () => ({ t: -1e9, ready: true });
-SF.swingTick = (st, now, stam, w) => { if (!st.ready && now - st.t >= SF.swingDelay(stam, w.speed) - 1e-9) st.ready = true; return st.ready; };
+SF.swingTick = (st, now, stam, w, dex, mx) => { if (!st.ready && now - st.t >= SF.swingDelay(stam, w, dex, mx) - 1e-9) st.ready = true; return st.ready; };
 SF.swingSpend = (st, now) => { st.t = now; st.ready = false; };
-SF.swingEquip = (st, now, stam, w) => { if (!SF.swingTick(st, now, stam, w)) st.t = now; return st.ready; };
-SF.swingLeft = (st, now, stam, w) => st.ready ? 0 : Math.max(0, SF.swingDelay(stam, w.speed) - (now - st.t));
+SF.swingEquip = (st, now, stam, w, dex, mx) => { if (!SF.swingTick(st, now, stam, w, dex, mx)) st.t = now; return st.ready; };
+SF.swingLeft = (st, now, stam, w, dex, mx) => st.ready ? 0 : Math.max(0, SF.swingDelay(stam, w, dex, mx) - (now - st.t));
+/* Stagger: the next attack comes up to `d` seconds later (a ready swing becomes `d` seconds from ready) */
+SF.swingDelayBy = (st, now, stam, w, dex, mx, d) => { if (st.ready) { st.ready = false; st.t = now - SF.swingDelay(stam, w, dex, mx) + d; } else st.t += d; };
 
 /* First Aid (Healing page): delays self/other, thresholds, heal range. Success, slips and the curves above the thresholds are noted per value. */
 SF.FIRST_AID = { range: 2, time: { heal: [15, 5], cure: [18, 6], res: [0, 10] }, cureMin: 60, resMin: 80, slipHp: 4, slipChance: .02 };
@@ -249,6 +336,14 @@ SF.migrateCombatSkills = c => {
   c.combatMig = SF.COMBAT_MIGRATION;
   out.conserved = Object.values(sk).reduce((a, s) => a + (s.v || 0), 0) + out.displaced === before;
   return out;
+};
+/* ---------- save migration: Weapon System V1.1 (save v10) ----------
+   Item ids are kept, so every saved weapon stays what it was. The only fix-up: a shield worn beside a weapon that is now two-handed
+   (pickaxe, crook) moves to the pack. Returns what moved. Idempotent. pack = the actor's pack item array. */
+SF.migrateWeaponsV11 = (c, pack) => {
+  const out = { moved: [] }; const e = c && c.equip; if (!e || !e.weapon || !e.shield) return out;
+  const w = SF.weaponOf(e.weapon); if (!(w && w.two) || !Array.isArray(pack)) return out;
+  pack.push(e.shield); out.moved.push(e.shield.id); e.shield = null; return out;
 };
 /* spend reform points from the pool on one skill: never past 100.0 or the 700.0 total */
 SF.assignPool = (c, key, tenths) => {
@@ -361,11 +456,23 @@ SF.ITEMS = {
   bellshard:  { n: 'Bell-bronze shard', kg: .3, stack: 1, cat: 'metal' },
   silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' }
 };
+/* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
+   Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry
+   (SF.WEAPONS[id].rig); the missing art is listed in assets/equipment-icons/missing-icons.json and docs/combat/WEAPON_V1_1_ART.md. */
+SF.WEAPON_ICON_STANDIN = { broadsword: 'sword', vikingsword: 'sword', katana: 'sword', scimitar: 'sword', cutlass: 'sword', boneharvester: 'sword', crescentblade: 'glaive',
+  axe: 'battleaxe', doubleaxe: 'battleaxe', executionersaxe: 'battleaxe', largebattleaxe: 'battleaxe', twohandedaxe: 'battleaxe', bardiche: 'glaive', scythe: 'glaive',
+  warfork: 'spear', shortspear: 'spear', pike: 'spear', lance: 'spear', doublestaff: 'spear', sai: 'dagger', club: 'mace', maul: 'hammer', warmace: 'mace', hammerpick: 'hammer',
+  scepter: 'mace', blackstaff: 'spear', gnarledstaff: 'spear', quarterstaff: 'spear', tetsubo: 'hammer', compositebow: 'shortbow', repeatingcrossbow: 'crossbow', cleaver: 'hatchet',
+  butcherknife: 'knife', crook: 'spear' };
+SF.WEAPON_NEW = [];
+for (const id in SF.WEAPONS) { const w = SF.WEAPONS[id]; if (id === 'unarmed' || id === 'crook' || SF.ITEMS[id]) continue;
+  SF.ITEMS[id] = { n: w.n, kg: w.kg, cat: 'weapon', slot: 'weapon', wpn: id, icon: SF.WEAPON_ICON_STANDIN[id] }; SF.PRICES_NEW = SF.PRICES_NEW || {}; SF.PRICES_NEW[id] = w.price; SF.WEAPON_NEW.push(id); }
 for (const k in SF.ITEMS) { SF.ITEMS[k].id = k; if (SF.ITEMS[k].trade === undefined) SF.ITEMS[k].trade = true; }
 SF.PRICES = { pine: 3, ore: 4, ironbar: 16, ironshard: 1, hide: 4, sinew: 2, strap: 3, cloth: 2, meat: 2, cookedmeat: 6, fish: 3, cookedfish: 7, vial: 3,
   reedash: 2, shelldust: 2, marshroot: 3, lanternoil: 3, blacksalt: 4, bandage: 2, draught: 25, stamtonic: 18, antidote: 15, manatonic: 22, cinder: 30, arrow: 1, bolt: 1,
   hatchet: 20, pickaxe: 24, knife: 8, rod: 12, tongs: 15, sewkit: 6, dagger: 30, sword: 70, hammer: 75, glaive: 110, shortbow: 60, crossbow: 95, heavycrossbow: 140, battleaxe: 85, mace: 60, waraxe: 75, kryss: 70, spear: 65, buckler: 40,
   clothvest: 30, leather: 90, chain: 220, plate: 420, lockpick: 4, trapkit: 20, repairkit: 30, lute: 40, venom: 22, bellshard: 45, silk: 6 };
+Object.assign(SF.PRICES, SF.PRICES_NEW); delete SF.PRICES_NEW;
 
 let UID = 1;
 SF.setUidBase = n => { UID = Math.max(UID, n); };
@@ -508,6 +615,7 @@ Object.assign(SF.ITEMS, {
 Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4 });
 // metal-primary equipment: a neutral base name; legacy pieces with no recorded metal are iron
 for (const [id, base] of [['dagger', 'dagger'], ['sword', 'Quay sword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
+for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
 SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
@@ -541,6 +649,9 @@ SF.repair = (it, opt) => { opt = opt || {}; const p = SF.repairPlan(it); if (!p.
 SF.WORK_TOOLS = { hatchet: 1, pickaxe: 1, rod: 1, tongs: 1, sewkit: 1, knife: 1 };
 SF.TOOL_USES = 100;
 SF.toolUses = it => it.uses === undefined ? SF.TOOL_USES : it.uses;
+/* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
+   a worn work tool in proportion to the uses it has left, never under 1 gold */
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 
@@ -624,6 +735,19 @@ SF.RECIPES.push(
 for (const M of SF.METALS.slice(1).map(a => SF.METAL[a[0]])) SF.RECIPES.push({ id: 'smelt_' + M.id, name: 'Smelt ' + M.n.toLowerCase(), out: SF.ingotId(M.id), qty: 1, skill: 'mining', min: M.mine, diff: M.mine, station: 'forge', fixedMat: M.id, cat: 'Smelt', inputs: { [SF.oreId(M.id)]: 3 } });
 SF.reindexRecipes = () => { for (const k in SF.RECIPE) delete SF.RECIPE[k]; for (const r of SF.RECIPES) SF.RECIPE[r.id] = r; };
 SF.reindexRecipes();
+/* V1.1: each of the 33 new weapons can be made. Existing weapons keep their recipes, or the lack of one (the battle axe, kryss, spear, mace
+   and war axe stay shop and loot weapons, as since v0.30). Metal weapons at the anvil (Blacksmithy, any metal),
+   staves and clubs at the bench (Carpentry, any wood), bows and crossbows by Bowcraft. The minimum skill follows the STR requirement;
+   inputs follow the weight. The bow, crossbows and crook keep their recipes in src/skills.js. Shardfall choice, tuned by tests. */
+SF.WEAPON_RECIPE_ELSEWHERE = ['shortbow', 'crossbow', 'heavycrossbow', 'crook'];
+for (const id of SF.WEAPON_NEW) {
+  const w = SF.WEAPONS[id]; if (SF.RECIPE[id] || SF.WEAPON_RECIPE_ELSEWHERE.includes(id) || !SF.ITEMS[id]) continue;
+  const kg = SF.ITEMS[id].kg, min = Math.max(0, Math.min(90, Math.round(w.str * 1.1 - 15))), base = { id, name: w.n, out: id, qty: 1, min, diff: Math.min(100, min + 15), cat: 'Weapons', gen: 'v1.1' };
+  if (w.ammo) SF.RECIPES.push(Object.assign(base, { skill: 'bowcraft', station: 'bench', tool: 'knife', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: Math.max(4, Math.round(kg * 2)) }, { item: 'sinew', qty: 2 }] }));
+  else if (w.mat === 'wood') SF.RECIPES.push(Object.assign(base, { skill: 'carpentry', station: 'bench', tool: 'knife', prim: 'wood', defMat: 'pine', lines: [{ form: 'log', qty: Math.max(2, Math.round(kg * 1.5)) }] }));
+  else SF.RECIPES.push(Object.assign(base, { skill: 'blacksmithy', station: 'anvil', tool: 'tongs', prim: 'metal', defMat: 'iron', lines: [{ form: 'ingot', qty: Math.max(1, Math.round(kg * 1.2)) }, { item: 'strap', qty: 1 }] }));
+}
+SF.reindexRecipes();
 
 /* ---------------- gathering (§5 table) ---------------- */
 SF.NODE_TIER_DIFF = [15, 45, 70, 85];
@@ -651,7 +775,7 @@ SF.venomTier = s => s >= 80 ? 3 : s >= 55 ? 2 : s >= 30 ? 1 : 0;
 SF.VENOM_CHARGES = 5;
 // §9 condition and repair: each repair restores to max minus 3% of the original maximum; below 40% replace
 SF.WEARABLE = id => ['weapon', 'shield', 'armor'].includes(SF.ITEMS[id].cat) && SF.ITEMS[id].trade;
-SF.repairSkill = id => { const d = SF.ITEMS[id]; if (d.wpn === 'shortbow' || d.wpn === 'crossbow' || d.wpn === 'heavycrossbow') return 'bowcraft'; if (id === 'buckler') return 'carpentry'; if (d.armor === 'cloth' || d.armor === 'leather') return 'tailoring'; return 'blacksmithy'; };
+SF.repairSkill = id => { const d = SF.ITEMS[id], w = d.wpn && SF.WEAPONS[d.wpn]; if (w && w.ammo) return 'bowcraft'; if (w && w.mat === 'wood') return 'carpentry'; if (id === 'buckler') return 'carpentry'; if (d.armor === 'cloth' || d.armor === 'leather') return 'tailoring'; return 'blacksmithy'; };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SF; else root.SF = SF;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
