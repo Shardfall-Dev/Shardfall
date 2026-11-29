@@ -57,6 +57,22 @@ test('client-authoritative messages are refused and change nothing', async () =>
   w.close();
 });
 
+test('overhead chat: sanitised, rate limited, delivered only to characters within range', async () => {
+  const a = await player('Say'), b = await player('Near'), c = await player('Far'), d = await player('Lobby');
+  const A = await join(a), B = await join(b), C = await join(c), D = await join(d);
+  const place = (id: string, x: number, y: number) => { const act = srv.app.world.actors.get(id); assert.ok(act, 'the character is in the shared world'); act!.s.x = x; act!.s.y = y; };
+  place(a.ch.id, 100, 100); place(b.ch.id, 105, 104); place(c.ch.id, 140, 100); place(d.ch.id, 100, 130);
+  A.w.send('say', { t: '  Hail\u202e  friends\n' });
+  const heard = await B.w.wait(m => m.type === 'say' && m.p.t === 'Hail friends'); assert.equal(heard.p.characterId, a.ch.id); assert.equal(heard.p.name, a.ch.name); assert.ok(heard.p.ms >= 3000);
+  await A.w.wait(m => m.type === 'say' && m.p.t === 'Hail friends');
+  await sleep(150); assert.equal(C.w.msgs.some(m => m.type === 'say'), false, 'out of range hears nothing'); assert.equal(D.w.msgs.some(m => m.type === 'say'), false, '30 tiles away hears nothing');
+  const id = A.w.send('say', { t: '   ' }); assert.equal((await A.w.wait(m => m.type === 'error' && m.id === id)).p.code, 'bad_payload');
+  const id2 = A.w.send('say', { t: 'Hail friends' }); assert.equal((await A.w.wait(m => m.type === 'error' && m.id === id2)).p.code, 'repeated');
+  const ids = ['one', 'two', 'three', 'four'].map(t => A.w.send('say', { t })); await sleep(300);
+  const limited = A.w.msgs.filter(m => m.type === 'error' && ids.includes(m.id) && m.p.code === 'rate_limited'); assert.ok(limited.length >= 1, 'a burst is limited');
+  for (const x of [A, B, C, D]) x.w.close();
+});
+
 test('protocol mismatch, binary frames, oversize frames and floods are handled', async () => {
   const a = await player('Noisy');
   const { w } = await WsClient.open(srv, a.c); w!.send('', {}, JSON.stringify({ v: 99, type: 'ping', p: {} }));

@@ -230,8 +230,9 @@ renderTarget = function () {
   const appear = el.hidden; TGT.h = h; el.innerHTML = h; el._h = h; el.hidden = false; if (appear) { el.classList.remove('pop-in'); void el.offsetWidth; el.classList.add('pop-in'); }
 };
 Object.assign(ACT, { desel: () => tgtClear('manual'), tfmore: () => { TGT.more = !TGT.more; } });
-/* Escape with nothing open: cancel what you are doing first (cast, aim, task, armed attack), then clear the target */
+/* Escape with nothing open: a spell being prepared or held goes first (alone), then aim, task and armed attack, then the target */
 function escapeWorld() {
+  if ((P.prep || P.held) && !P.ghost) { cancelCast(); return 'spell'; }   // v0.60 precasting: Esc lets the spell go and nothing else; the armed attack keeps swinging
   if (AIM || P.prep || P.held || P.task || P.batch || P.armed || P.meditating) { ACT.cancel(); return 'cancel'; }
   if (P.sel) { tgtClear('escape'); return 'target'; }
   ACT.cancel(); return 'none';
