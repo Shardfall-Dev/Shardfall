@@ -20,3 +20,4 @@ wraith
 headless_one
 cyclops
 daemon
+goat
