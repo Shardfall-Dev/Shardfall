@@ -66,3 +66,14 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-29T00:07Z	2	goat	animate3DModel idle	355c78c9-30de-4128-9f24-aef056f38d1c	0.5	submitted	clips2
 2026-11-29T00:07Z	2	goat	animate3DModel attack	ea40fdab-8b9a-4b6f-bbc1-b1a797a00a08	0.5	submitted	clips2
 2026-11-29T00:07Z	2	goat	animate3DModel hit	789dd158-d544-4edc-9f8f-7826aa6c636a	0.5	submitted	clips2
+2026-11-29T03:53Z	2	mummy	create3DModel (prop+rig)	a45c9dda-5f94-4a34-8590-4468239dae4b	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-mummy-model-1)
+2026-11-29T03:53Z	2	wraith	create3DModel (prop+rig)	11a3d4cc-3483-4c35-9f96-62b17d34ebbb	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-wraith-model-1)
+2026-11-29T03:53Z	2	headless_one	create3DModel (prop+rig)	49b95e61-644c-4746-8818-916523c01af1	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-headless_one-model-1)
+2026-11-29T03:53Z	2	cyclops	create3DModel (prop+rig)	b80bf5ca-1b2a-44df-9fbb-cc81be24f99e	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-cyclops-model-1)
+2026-11-29T03:53Z	2	daemon	create3DModel (prop+rig)	7c76c738-a11d-43dc-a193-2acfe435349c	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-daemon-model-1)
+2026-11-29T03:53Z	2	cougar	create3DModel (prop+rig)	bdd386e5-1fb4-4ae5-93e4-57c5a2dd8b1f	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-cougar-model-1)
+2026-11-29T03:53Z	2	horse	create3DModel (prop+rig)	aadf151e-6de3-4e55-b8d3-12ffad3b4160	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-horse-model-1)
+2026-11-29T03:53Z	2	cow	create3DModel (prop+rig)	4b4faa72-3696-460c-85c9-f7179f0ab26f	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-cow-model-1)
+2026-11-29T03:53Z	2	sheep	create3DModel (prop+rig)	f0d9ca6b-889c-4e5b-8ca9-765010432acd	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-sheep-model-1)
+2026-11-29T03:53Z	2	goat	create3DModel (prop+rig)	5068eec4-8d14-4f08-975b-3e53fe1ab11a	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-goat-model-1)
+2026-11-29T03:53Z	2	(11 creatures)	create3DModelImage concepts	(see Ludo job list, request ids sf-b2-*-concept)	5.5	succeeded	concepts2 (0.5 each; alligator included)
