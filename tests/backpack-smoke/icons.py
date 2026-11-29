@@ -5,6 +5,8 @@
 import sys, os, json, re
 from playwright.sync_api import sync_playwright
 
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does
+GRID_VIEW = "try { const s = JSON.parse(localStorage.getItem('shardfall.settings') || '{}'); if (!s.bagStyleV) { s.bagStyle = 'grid'; s.bagStyleV = 2; localStorage.setItem('shardfall.settings', JSON.stringify(s)); } } catch (e) { }"
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.19.2.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 html = open(f, encoding='utf8').read()
@@ -17,7 +19,7 @@ def check(ok, msg, got=None):
 
 NEW = ['heavycrossbow', 'battleaxe', 'mace', 'waraxe', 'kryss', 'spear', 'wick']   # v1.0.1: the seven that had only a category glyph
 N = len(IDS)
-check(ICONS['version'] == '1.0.1' and N == 161 and all(i in RECT for i in NEW), 'embedded pack is v1.0.1 with 161 icons (154 + the seven missing)', (ICONS['version'], N))
+check(ICONS['version'] == '1.0.2' and N == 162 and all(i in RECT for i in NEW + ['warmace']), 'embedded pack is v1.0.2 with 162 icons (154 + the seven missing + the war mace)', (ICONS['version'], N))
 
 FILL = """ids => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0;
   ids.forEach((id, i) => SF.addItem(P.pack, SF.newItem(id, SF.ITEMS[id].stack ? 1 + (i * 37) % 250 : 1), { slots: 999, kg: 1e9 })); }"""
@@ -41,7 +43,7 @@ def batches(n):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
     # ---------- ids and atlas pixels ----------
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     start(pg, errs)
     missing = pg.evaluate("ids => ids.filter(id => !__SF.SF.ITEMS[id])", IDS)
     check(not missing, f'all {N} icon ids are game item ids', missing)
@@ -100,7 +102,7 @@ with sync_playwright() as p:
 
     # ---------- phone ----------
     for vw, vh in [(844, 390), (667, 375)]:  # phones play in landscape (portrait shows the rotate prompt)
-        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=3); pg = ctx.new_page(); errs = []
+        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=3); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
         start(pg, errs)
         pg.evaluate(FILL, MIX); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(200)
         pg.tap(cell('black_pearl')); pg.wait_for_timeout(150)

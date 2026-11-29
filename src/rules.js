@@ -463,7 +463,8 @@ SF.ITEMS = {
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry
-   (SF.WEAPONS[id].rig); the missing art is listed in assets/equipment-icons/missing-icons.json and docs/combat/WEAPON_V1_1_ART.md. */
+   (SF.WEAPONS[id].rig); the missing art is listed in assets/equipment-icons/missing-icons.json and docs/combat/WEAPON_V1_1_ART.md.
+   v0.91: the stand-in also picks the 3D player's weapon model (h3WeaponLook in src/game.js), so it must share the weapon's attack family. */
 SF.WEAPON_ICON_STANDIN = { broadsword: 'sword', vikingsword: 'sword', katana: 'sword', scimitar: 'sword', cutlass: 'sword', boneharvester: 'sword', crescentblade: 'glaive',
   axe: 'battleaxe', doubleaxe: 'battleaxe', executionersaxe: 'battleaxe', largebattleaxe: 'battleaxe', twohandedaxe: 'battleaxe', bardiche: 'glaive', scythe: 'glaive',
   warfork: 'spear', shortspear: 'spear', pike: 'spear', lance: 'spear', doublestaff: 'spear', sai: 'dagger', club: 'mace', maul: 'hammer', warmace: 'mace', hammerpick: 'hammer',

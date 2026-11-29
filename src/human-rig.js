@@ -155,6 +155,11 @@ function frameOps(o) {
     if (['bow', 'longbow'].includes(wp)) { const L = wp === 'longbow' ? 18 : 14, tp = add(g, v(0, -2, L)), bt = add(g, v(0, -2, -L)), md = add(g, v(0, 3, 0)), draw = ac === 'bow' ? p.hands[1] : g; art = line(tp, md, 1.7, wood) + line(md, bt, 1.7, wood) + line(tp, draw, .65, '#d1c5a5') + line(draw, bt, .65, '#d1c5a5'); if (ac === 'bow' && t < .65) art += line(draw, add(g, v(0, 12, 0)), .8, edge); }
     else if (['crossbow', 'heavycrossbow'].includes(wp)) { const L = wp === 'heavycrossbow' ? 12 : 8; art = line(atw(-6), atw(13), 3.2, wood) + line(add(atw(7), v(-L, 0, 0)), atw(10), 1.9, steel) + line(atw(10), add(atw(7), v(L, 0, 0)), 1.9, steel) + line(add(atw(7), v(-L, 0, 0)), atw(0), .7, '#d1c5a5') + line(atw(0), add(atw(7), v(L, 0, 0)), .7, '#d1c5a5'); }
     else if (['dagger', 'kryss', 'sword', 'broadsword', 'katana', 'rapier', 'greatsword'].includes(wp)) { const L = { dagger: 9, kryss: 15, sword: 20, broadsword: 21, katana: 23, rapier: 22, greatsword: 29 }[wp], b = wp === 'rapier' ? 1 : wp === 'broadsword' ? 2.5 : 1.7; art = line(atw(-5), atw(3), 2.1, wood) + line(add(atw(3), scale(c, -4)), add(atw(3), scale(c, 4)), 1.7, steel) + poly([add(atw(4), scale(c, -b)), atw(L), add(atw(4), scale(c, b))], steel) + line(atw(5), atw(L - 1), .7, edge); }
+    else if (wp === 'warmace') {   // v0.91, docs/art/WAR_MACE_SPEC.md: banded pommel, yellow cord grip, stacked collars, a squat dark head with four side spikes and a tall top spike
+      const iron = shade(steel, .42); art = line(atw(-4), atw(-1.6), 3.3, iron) + line(atw(-1.6), atw(-1), 3.5, steel) + line(atw(-1), atw(8.6), 2.1, '#b8942e') + line(atw(8.6), atw(11), 2.8, steel)
+        + line(add(atw(13.6), scale(c, -6.4)), add(atw(13.6), scale(c, 6.4)), 1.1, edge) + line(atw(11), atw(16.2), 6.2, iron) + line(atw(16.2), atw(16.8), 3.4, steel)
+        + poly([add(atw(16.6), scale(c, -1.2)), atw(22), add(atw(16.6), scale(c, 1.2))], edge);
+    }
     else {
       const L = { axe: 17, battleaxe: 24, doubleaxe: 24, mace: 16, warhammer: 24, maul: 24, club: 18, spear: 33, shortspear: 23, halberd: 31, bardiche: 30, staff: 30, quarterstaff: 28, wand: 13, pickaxe: 20, hatchet: 15, smithhammer: 13, fishingpole: 36 }[wp] || 18;
       art = line(atw(-Math.min(12, L * .38)), atw(L), wp === 'wand' ? 1.3 : 2.2, wood);
