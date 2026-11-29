@@ -6308,7 +6308,7 @@ function navStep(e, dt) {
   if (leg.kind === 'travel') { e.x = leg.x; e.y = leg.y; if (leg.via !== 'stairs') { for (const [ox, oy] of [[0, 2.7], [2.7, 0], [-2.7, 0], [0, -2.7]]) if (canStand(e, leg.x + ox, leg.y + oy)) { e.x = leg.x + ox; e.y = leg.y + oy; break; } } n.li++; n.wp = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity }; return; }
   if (!n.wp) {
     if (!n.job) n.job = navRequest(Math.floor(e.x), Math.floor(e.y), Math.floor(leg.x), Math.floor(leg.y), n.o, n.retries > 0);
-    if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > 8) return navFail(e, 'timeout'); return; }
+    if (n.job.status === 'running') { e.speed = 0; if (GT - n.prog.t > (n.o.low ? 30 : 8)) return navFail(e, 'timeout'); return; }   // the background lane (800 nodes a step, first come first served) needs longer for a long walk queued behind others (v0.55: an adventurer timed out over and over leaving Mynoc)
     if (n.job.status === 'failed') { if (n.retries++ < 1) { n.job = null; return; } return navFail(e, n.job.reason); }
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
     n.wi = 1; n.job = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity };
