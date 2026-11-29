@@ -2,17 +2,20 @@
 in, packed sheets and the game's table out. Every step skips work whose output already exists, so a stopped run resumes.
 
     python3 tools/art-pipeline/build_hero3d.py [--blender PATH] [--work work/hero3d] [--bodies male,female]
-        [--outfits common,...] [--weapons longsword,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
+        [--outfits common,...] [--weapons longsword,...] [--helmets open_helm,...] [--shields metal_shield,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
         [--dirs S,SW,...] [--clips Walk,...] [--preview] [--force]
 
 Steps (each per body):
   master   import_ludo_base.py: the body GLB with every clip as an action          -> WORK/<body>_master.blend
   fit      fit_ludo_outfit.py --mask-body 0.06, clean_hands.py, merge_outfit.py   -> WORK/<body>_outfit_<set>.blend
   weapons  make_armor_set.py --outfit ludo.<key> on the master                     -> WORK/<body>_weapon_<key>.blend
+           (helmets and shields the same way                                       -> WORK/<body>_helm_<key>.blend, _shield_<key>.blend)
   render   sf_render.py: outfit layer alone; weapon layer with the body as holdout -> WORK/render/<body>/<job>/...
   pack     one sheet per clip (rows S SW W NW N NE E SE, 128 px cells, outline, 256 colours) -> OUT/<body>/<job>/<Clip>.png
   embed    src/hero3d-art.js: the HERO3D table the game reads (paths, clips, families, game weapons)
-Outfit jobs render every clip in the config; a weapon job renders Idle, Walk, Run, WarIdle, WarWalk and its family's attack clip.
+Outfit jobs render every clip in the config; a weapon job renders Idle, Walk, Run, WarIdle, WarWalk and its family's attack clip;
+a helmet job every clip (rendered with the body as holdout, drawn over the outfit); a shield job the clips in shields.clips.
+--outfits none / --weapons none / --helmets none / --shields none leave that kind out.
 Blender: --blender, else $BLENDER, else "blender" on PATH. pack needs Pillow and numpy."""
 import json, os, subprocess, sys, time
 
@@ -23,7 +26,7 @@ DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
 
 def args():
     a = sys.argv[1:]; o = {'blender': os.environ.get('BLENDER', 'blender'), 'work': 'work/hero3d', 'bodies': None, 'outfits': None,
-                          'weapons': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
+                          'weapons': None, 'helmets': None, 'shields': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
                           'preview': False, 'force': False, 'config': 'tools/art-pipeline/configs/hero3d_v1.json', 'embed_to': 'src/hero3d-art.js'}
     i = 0
     while i < len(a):
@@ -53,12 +56,17 @@ def stale(out, o):
 
 
 def jobs_for(C, o, body):
-    outfits = o['outfits'].split(',') if o['outfits'] else list(C['outfits'])
+    outfits = [x for x in o['outfits'].split(',') if x in C['outfits']] if o['outfits'] else list(C['outfits'])   # --outfits none: no outfit jobs
     keys = sorted({v[0] for k, v in C['weapons'].items() if k != 'about'})
     if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
     fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
     J = [('outfit_' + s, 'outfit', list(C['clips'])) for s in outfits]
     J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', C['families'][fam[k]]]) for k in keys]   # UO shows the weapon in hand at peace too
+    for kind, pre in (('helmets', 'helm'), ('shields', 'shield')):   # v0.88: overlay sheets for the head and the off hand
+        T = C.get(kind) or {}; ks = sorted({v for k, v in T.items() if k not in ('about', 'clips')})
+        if o[kind] is not None: ks = [k for k in o[kind].split(',') if k in ks]
+        cl = list(C['clips']) if pre == 'helm' else [c for c in T.get('clips', []) if c in C['clips']]
+        J += [(pre + '_' + k, pre, cl) for k in ks]
     if o['clips']: J = [(n, L, [c for c in cl if c in o['clips'].split(',')]) for n, L, cl in J]
     return [j for j in J if j[2]]
 
@@ -66,6 +74,8 @@ def jobs_for(C, o, body):
 def render_config(C, o, body, job, layer, clips):
     cfg = dict(C['render']); W = o['work']
     cfg['layers'] = [{'id': 'body'}, {'id': 'outfit', 'slot': 'outfit', 'z': 5, 'holdout': []}] if layer == 'outfit' else \
+                    [{'id': 'body'}, {'id': 'helm', 'slot': 'head', 'z': 18, 'holdout': ['body']}] if layer == 'helm' else \
+                    [{'id': 'body'}, {'id': 'shield', 'slot': 'shield', 'z': 14, 'holdout': ['body']}] if layer == 'shield' else \
                     [{'id': 'body'}, {'id': 'weapon', 'slot': 'weapon', 'z': 16, 'holdout': ['body']}]
     cfg['actions'] = []
     for c in clips:
@@ -104,8 +114,8 @@ def main():
                 blender(o, master, 'fit_ludo_outfit.py', ['--glb', B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
                 blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
                 blender(o, hands, 'merge_outfit.py', [os.path.abspath(os.path.join(ROOT, blend))], lg + '_merge.log')
-            if layer == 'weapon' and 'weapons' in steps and stale(blend, o):
-                blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', 'ludo.' + job[len('weapon_'):], '--out', blend],
+            if layer in ('weapon', 'helm', 'shield') and 'weapons' in steps and stale(blend, o):
+                blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', 'ludo.' + job[len(layer) + 1:], '--out', blend],
                         os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
             if 'render' in steps:
                 cfgp, cfg = render_config(C, o, body, job, layer, clips)
@@ -155,9 +165,10 @@ def embed(C, o):
             if cl: have.setdefault(body, {})[job] = cl
     T = {'version': C['version'], 'base': C['out'].rstrip('/') + '/', 'cell': C['render']['cell'], 'anchor': C['render']['anchor'],
          'clips': {k: {'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)} for k, v in C['clips'].items()},
-         'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'}, 'have': have}
+         'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'},
+         'helmets': {k: v for k, v in (C.get('helmets') or {}).items() if k != 'about'}, 'shields': {k: v for k, v in (C.get('shields') or {}).items() if k not in ('about', 'clips')}, 'have': have}
     js = ('/* generated by tools/art-pipeline/build_hero3d.py from configs/hero3d_v1.json: the 3D player sprites. Sheets live beside the build '
-          'at base + body/job/Clip.png (rows S SW W NW N NE E SE, 128 px cells, feet at 64,106); jobs are outfit_<set> and weapon_<model>. */\n'
+          'at base + body/job/Clip.png (rows S SW W NW N NE E SE, 128 px cells, feet at 64,106); jobs are outfit_<set>, weapon_<model>, helm_<model> and shield_<model>. */\n'
           'const HERO3D = %s;\n') % json.dumps(T, separators=(',', ':'))
     os.makedirs(os.path.join(ROOT, C['out']), exist_ok=True)
     open(os.path.join(ROOT, o['embed_to']), 'w').write(js); json.dump(T, open(os.path.join(ROOT, C['out'], 'manifest.json'), 'w'), indent=1)

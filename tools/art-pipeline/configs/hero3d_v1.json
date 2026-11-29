@@ -61,5 +61,10 @@
   "knife": ["knife", "Dagger"], "dagger": ["dagger", "Dagger"], "kryss": ["kryss", "Dagger"],
   "pickaxe": ["pickaxe", "Hammer"], "hammer": ["war_hammer", "Hammer"], "mace": ["war_mace", "Hammer"],
   "shortbow": ["shortbow", "Shortbow"], "crossbow": ["crossbow", "Crossbow"], "heavycrossbow": ["heavy_crossbow", "Crossbow"]
- }
+ },
+ "helmets": {"about": "game item id -> armor_sets_v1.json ludo_items key: an overlay sheet over the outfit (v0.88, NPCs first). Every clip, since the head moves in all of them.",
+  "open_helm": "open_helm", "closed_helm": "closed_helm", "norse_helm": "norse_helm", "bascinet": "bascinet", "plate_helm": "plate_helm", "great_helm": "plate_helm"},
+ "shields": {"about": "game item id -> ludo_items key: an overlay sheet on the left arm, rendered with the body as holdout (v0.88). Shields go with one-handed weapons, so two-handed attack clips are skipped.",
+  "clips": ["Idle", "Walk", "Run", "WarIdle", "WarWalk", "Bash1h", "Slash1h", "Thrust1h", "Cast1h", "Hit", "Death"],
+  "metal_shield": "metal_shield", "heater_shield": "heater_shield", "kite_shield": "kite_shield", "wooden_shield": "wooden_shield"}
 }

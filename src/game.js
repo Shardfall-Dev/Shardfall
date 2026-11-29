@@ -2293,10 +2293,13 @@ function drawPlayer3D(g, e, x, y) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', e.speed > .3 ? Math.floor(GT * 12) % 8 : 0] : playerClip(), [clip, fr] = h3Clip(k, f);
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pk = body + job + wj;
-  if (H3.pre !== pk) { H3.pre = pk; for (const j of [job, wj]) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '');
+  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id)]) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
   const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const C = HERO3D.cell[0], A = HERO3D.anchor, row = (e.sect || 0) * C;
   const X = Math.round(x - A[0]), Y = Math.round(y - A[1]); g.imageSmoothingEnabled = false; g.drawImage(im, fr * C, row, C, C, X, Y, C, C);
-  const wi = wj && h3Sheet(body, wj, clip, false); if (wi) g.drawImage(wi, fr * C, row, C, C, X, Y, C, C);
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+  const over = j => { const s = j && h3Sheet(body, j, clip, false); if (s) g.drawImage(s, fr * C, row, C, C, X, Y, C, C); };   // v0.88: shield, weapon, helmet overlays (src/npc3d.js)
+  over(sj); over(wj); over(hj);
   return true;
 }
 function drawPlayerAnim(g, e, x, y, col) {

@@ -647,6 +647,13 @@
     }
    ]
   },
+  "open_helm": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/open_helm.glb", "slot": "head", "bone": "Head", "fit": "helm", "front_axis": "+Z", "game_items": ["open_helm"], "classes": [{"ch": "R", "kind": "metal", "default": true}], "about": "v0.88 NPC helmets; front_axis checked in the preview render"},
+  "closed_helm": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/closed_helm.glb", "slot": "head", "bone": "Head", "fit": "helm", "front_axis": "+Z", "game_items": ["closed_helm"], "classes": [{"ch": "R", "kind": "metal", "default": true}], "about": "v0.88 NPC helmets; front_axis checked in the preview render"},
+  "norse_helm": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/norse_helm.glb", "slot": "head", "bone": "Head", "fit": "helm", "front_axis": "+Z", "game_items": ["norse_helm"], "classes": [{"ch": "R", "kind": "metal", "default": true}], "about": "v0.88 NPC helmets; front_axis checked in the preview render"},
+  "bascinet": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/bascinet.glb", "slot": "head", "bone": "Head", "fit": "helm", "front_axis": "+Z", "game_items": ["bascinet"], "classes": [{"ch": "R", "kind": "metal", "default": true}], "about": "v0.88 NPC helmets; front_axis checked in the preview render"},
+  "metal_shield": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/metal_shield.glb", "slot": "shield", "bone": "L_Elbow", "fit": "shield", "height_m": 0.62, "out_m": 0.075, "game_items": ["metal_shield"], "classes": [{"ch": "G", "kind": "metal", "default": true}, {"ch": "R", "kind": "wood", "sat": [0.18, 1.0], "val": [0.25, 1.0]}], "about": "v0.88 NPC shields; sized against the heater (0.72 m)"},
+  "kite_shield": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/kite_shield.glb", "slot": "shield", "bone": "L_Elbow", "fit": "shield", "height_m": 0.86, "out_m": 0.075, "game_items": ["kite_shield"], "classes": [{"ch": "G", "kind": "metal", "default": true}, {"ch": "R", "kind": "wood", "sat": [0.18, 1.0], "val": [0.25, 1.0]}], "about": "v0.88 NPC shields; sized against the heater (0.72 m)"},
+  "wooden_shield": {"glb": "assets/art/ludo/items-batch2/v1.0.0/model/wooden_shield.glb", "slot": "shield", "bone": "L_Elbow", "fit": "shield", "height_m": 0.6, "out_m": 0.075, "game_items": ["wooden_shield"], "classes": [{"ch": "G", "kind": "metal", "default": true}, {"ch": "R", "kind": "wood", "sat": [0.18, 1.0], "val": [0.25, 1.0]}], "about": "v0.88 NPC shields; sized against the heater (0.72 m)"},
   "heater_shield": {
    "glb": "assets/art/ludo/items-pilot/v1.0.0/model/heater_shield.glb",
    "slot": "shield",
