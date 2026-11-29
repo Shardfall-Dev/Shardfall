@@ -486,8 +486,8 @@ function applyBlow(A, t, opt) {
   // V1.1 damage types against the struck armour, innate damage numbers, Crushing Blow; all modifiers together stay in SF.TYPE_MUL_CAP
   const cls = D.regions ? armorClassOf(D.armorItem) : 'none';
   if (A.player && w.types) { const hpF = t === P ? P.hp / SF.maxHp(P) : t.hp / Math.max(1, t.max || (MON[t.type] && MON[t.type].hp) || t.hp);
-    const op = !(a.lastHitOn && a.lastHitOn.t === t && GT - a.lastHitOn.at < SF.PROC.OPENING);
-    v *= Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: hpF, opening: op, beast: isAnimal(t) }))); a.lastHitOn = { t, at: GT }; }
+    const op = SF.PROC.openingHit(a, t, GT);   // per attacker and per defender (v0.68.1)
+    v *= Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: hpF, opening: op, beast: isAnimal(t) }))); }
   v *= pre.dmgMul;
   const tw = D.player ? D.w : null, ti = (tw && tw.inn) || {};
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
@@ -702,7 +702,8 @@ function aiMon(m, dt) {
 /* resolve a committed creature attack against whatever it targets: the player, a pet, or a provoked creature */
 function monStrike(m, t) {
   const d = MON[m.type]; if (!t || t.gone || t.dead) return;
-  if (m.mode === 'aoe') { FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); for (const v of [P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
+  if (m.mode === 'aoe') { FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); const vs = new Set([P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]); if (t !== m && fighterAlive(t)) vs.add(t);   // v0.68.1: the creature's own target (a provoked creature) is a victim too; a Set resolves each victim once
+    for (const v of vs) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
   if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : d.boltCol || '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
   const dd = dist(m, t); if (dd > d.reach + .35 || !los(m, t)) return;
   strikeOne(m, t, d.dmg);
@@ -1090,8 +1091,10 @@ function petTick(p, dt) {
   const t = p.order === 'attack' && alive(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow';
   const goal = t || (p.order === 'stay' ? null : { x: P.x - .8, y: P.y + .8 });
   if (goal) { const dd = Math.hypot(goal.x - p.x, goal.y - p.y); const far = Math.hypot(P.x - p.x, P.y - p.y);
-    if (!t && far > 24) { p.x = P.x - .8; p.y = P.y + .8; }
-    if (dd > (t ? d.reach * .9 : .8)) { const s = Math.min(dd, d.speed * MOVE_SCALE * dt); moveBy(p, (goal.x - p.x) / dd * s, (goal.y - p.y) / dd * s); p.speed = s / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; }
+    const rooted = p.rooted > GT, slowed = p.slowUntil > GT;   // v0.68.1: root holds a pet in place, slow cuts its pace (as for creatures), on every movement path
+    if (!t && far > 24 && !rooted && !slowed) { p.x = P.x - .8; p.y = P.y + .8; }
+    if (rooted) p.speed = 0;
+    else if (dd > (t ? d.reach * .9 : .8)) { const s = Math.min(dd, d.speed * MOVE_SCALE * (slowed ? 1 - SF.TRAP.slow : 1) * dt); moveBy(p, (goal.x - p.x) / dd * s, (goal.y - p.y) / dd * s); p.speed = s / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; }
   else p.speed = 0;
   if (t && dist(p, t) <= d.reach + .2 && los(p, t) && GT > (p.ready || 0)) { p.ready = GT + d.rec + .4; p.state = 'strike'; p.atkRow = p.sect || 0; p.impactT = GT; at(.15, () => p.state = ''); strikeOne(p, t); }   // atkRow / impactT only drive the bestiary impact → recover pose
   if (p.hp < p.max && !inCombat()) p.hp = Math.min(p.max, p.hp + .5 * dt);
@@ -3383,8 +3386,8 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
   if (SCREEN || PANEL) {
     if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); }
     return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
+  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); } /* Tab: war / peace (the classic key), once per physical press (v0.68.1); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } if (P && VH > VW && !ROTOK) $('#rot').hidden = false; else $('#rot').hidden = true; });
 
 /* ---------- persistence: one atomic write per save ---------- */

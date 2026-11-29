@@ -99,6 +99,23 @@ eq([P.chance(W.mace, 2.5, 100), P.chance(W.mace, 2.5, 100)], [P.chance(W.mace, 2
 { const a = P.duel({ w: W.katana }, { w: W.mace, human: true }, { seed: 42 }), b = P.duel({ w: W.katana }, { w: W.mace, human: true }, { seed: 42 }); eq(JSON.stringify(a), JSON.stringify(b), 'a seeded duel is deterministic'); }
 { const S = P.duel({ w: W.broadsword, armorAR: 0 }, { w: { dmg: [0, 0], int: 9, inn: {}, types: SF.parseTypes('C10') }, skill: 0, def: 0, hp: 1e9, human: false }, { seed: 5, maxT: 3000, dummy: true, swapAt: 100 });
   eq(S.procs.A > 0 && S.procs.A / (S.t / 60) <= W.broadsword.ppm, true, 'over 50 minutes of continuous hitting the rate stays at or under the configured PPM (cooldowns apply)'); }
+// v0.68.1 audit: lethal damage resolves before the fallen side attacks again (primary blow, riposte, damage over time), and Stagger
+// delays the pending swing when it resolves (live swing-timer semantics, SF.swingDelayBy), for a ready and a charging swing
+{ const bare = o => Object.assign({ w: W.sword, hp: 1, parry: 0, shieldAR: 0, armorAR: 0 }, o), hit = () => 0;
+  let S = P.duel(bare({}), bare({}), { rng: hit });
+  eq([S.winner, S.swings.B, S.dmg.B], ['A', 0, 0], 'two 1-HP swordsmen, every blow lands: the one killed by the first resolved blow never swings');
+  S = P.duel(bare({}), bare({ hp: 1000, parry: 100, shieldAR: 1 }), { rng: hit, maxT: 3 });
+  eq([S.winner, S.ripostes.B, S.swings.B], ['B', 1, 0], 'a riposte that kills the attacker ends the fight: the riposter does not also swing at a corpse');
+  S = P.duel(bare({ hp: 1000 }), bare({ hp: 1, parry: 100, shieldAR: 1 }), { rng: hit, maxT: 3 });
+  eq([S.winner, S.dmg.B, S.swings.B], ['A', 0, 0], 'a parried blow that still kills the defender: no riposte damage and no swing from the fallen defender');
+  let n = 0; S = P.duel(bare({ w: W.dagger, hp: 1000 }), bare({ w: W.club, hp: 16 }), { rng: () => (n++ < 4 ? 0 : .999), maxT: 12, venom: 4 });
+  eq([S.winner, Math.round(S.t * 100) / 100, S.swings.B], ['A', 2, 1], 'a poison tick that kills in the same step the victim is ready: the victim does not swing (one swing at 0 s, none at 2 s)');
+  const sc = bare({ w: W.scepter, hp: 1000 }), swd = bare({ hp: 1000 }), stg = P.DEFS.stagger.pvp.dur;
+  eq([P.duel(sc, swd, { rng: hit, maxT: stg - .05 }).swings.B, P.duel(sc, swd, { rng: hit, maxT: stg + .1 }).swings.B], [0, 1], `a Scepter staggering a ready swordsman at 0 s: his swing waits ${stg} s, then lands`);
+  const chg = T => { let k = 0; return P.duel(sc, swd, { rng: () => (k++ === 0 ? .999 : 0), maxT: T }).swings.B; };   // the Scepter's first blow misses; its 2.25 s blow lands while the 2.5 s swing is charging
+  eq([chg(2.5 + stg - .1), chg(2.5 + stg + .15)], [1, 2], 'a Scepter staggering a charging swing pushes that same swing back (2.5 s → 2.8 s), not the one after'); }
+{ const a = {}, b = {}, x = {}, y = {}, op = []; for (const [t, at] of [[a, 0], [b, 1], [a, 2]]) op.push(P.openingHit(x, t, at)); eq(op, [true, true, false], 'Halberd opening per attacker and defender: A → B → A inside ten seconds is true, true, false');
+  eq([P.openingHit(x, a, 11.9), P.openingHit(x, a, 22), P.openingHit(y, a, 22)], [false, true, true], 'a hit inside ten seconds refreshes the window; ten seconds without a hit on A makes A an opening again; another attacker has its own log'); }
 const R = SIM.run(SF, 40), A = SIM.analyse(SF, R);
 eq(Object.keys(R.scenarios).length >= 8, true, 'scenarios: PvE single, armoured, beast, group, poison, movement; PvP leather, plate, mage');
 eq(ids.filter(id => R.ppm[id].measured !== null && !(R.ppm[id].measured <= R.ppm[id].noCooldown * 1.1 && R.ppm[id].measured >= R.ppm[id].expected * .75)), [], 'measured proc rates sit between the cooldown-adjusted expectation and the no-cooldown PPM');
