@@ -162,7 +162,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 ## v0.92 — Sprint moves to the action buttons; windows no longer hide the HUD or stop WASD
 
 - **Sprint** used to sit alone in the bottom-left corner, where the Game Master badge covered it. It now lives in the right-hand action cluster with Bar, Peace/War, Interact and Cancel, on phones and computers alike. In the left-handed layout the cluster moves left and the Game Master badge moves to the right, so it never covers a button.
-- **Windows keep the HUD.** Opening the backpack, skills, journal or any other window used to hide the hotbar, Sprint, Peace/War and Attack buttons. They now stay on screen (and on top of the window where they overlap on a small phone).
+- **Windows keep the HUD.** Opening the backpack, skills, journal or any other window used to hide the hotbar, Sprint, Peace/War and Attack buttons. They now stay on screen; a window still draws over them where it overlaps on a small phone, so its own buttons stay tappable.
 - **WASD and Shift keep working** with a window open, as in the classic game. Only a focused text field (the backpack search, chat, the Game Master boxes) takes the keys. The full-screen map still hides the HUD.
 
 No save change, no rules change.
