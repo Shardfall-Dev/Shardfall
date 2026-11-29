@@ -8,7 +8,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 **On your computer:** run `python3 -m http.server` in this folder and open `http://localhost:8000/Shardfall_v0.58.html`. The game loads its sound and music from `assets/audio/web/`, so it needs to be served like this; opened straight from disk it plays silently. For a single file that plays from disk with sound effects, build `./build.sh 0.58 --offline`.
 
-**Online (alpha):** the title screen offers **Play Offline** (the game as it has always been, saved in this browser) and **Play Online**: an account, five character slots per realm, and the real world where online characters walk together — the server decides where everyone is (`server/`, `docs/server/MOVEMENT.md`). Creatures, combat, items and trading are not online yet. GitHub Pages has no server, so there Play Online says it is not available. Run it locally: `docs/server/LOCAL_DEVELOPMENT.md`; host it: `docs/server/DEPLOYMENT.md`; how it works: `docs/server/README.md`.
+**Online (alpha):** the title screen offers **Play Offline** (the game as it has always been, saved in this browser) and **Play Online**: an account, five character slots per realm, and the real world where online characters walk together — the server decides where everyone walks, what the wildlife does, every blow, every item and every coin (`server/`, `docs/server/`: movement, creatures, combat, items, economy). Trading between players, crafting and magic are not online yet. GitHub Pages has no server, so there Play Online says it is not available. Run it locally: `docs/server/LOCAL_DEVELOPMENT.md`; host it: `docs/server/DEPLOYMENT.md`; how it works: `docs/server/README.md`.
 
 **Game Master:** the title screen has a **Game Master sign-in** button. With the GM password a small **GM** button appears in the game and opens the GM menu: spawn any creature, townsfolk or item (grouped as Mobs, NPCs, Weapons, Armor by material, Shields, Clothing, Jewelry, Tools, Potions and food, Reagents, Resources, Scrolls; searchable), set every skill or any one to any value, set stats, god mode, unseen by creatures, heal, gold and teleport. Offline the page holds only a hash of the password; that is a convenience lock, not security (the page is public and can be edited in the browser). Online, sign in with your account, then **Game Master** in the online header; the server checks the password against its own secret hash (`docs/server/GAME_MASTER.md`).
 
@@ -16,6 +16,8 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 
 Progress saves to the browser's local storage. If a save cannot be read, the start screen says why and offers to restore the last good save, export the save or delete it; nothing is overwritten silently (copies: `shardfall.save.v1.lastgood`, `.replaced`, `.damaged`). Open the game in one tab at a time: a second tab takes over saving, and a tab whose character was deleted or replaced in another tab stops saving instead of bringing it back. If the browser refuses to store the game (storage full or blocked), a **Not saved** notice stays on screen with **Export** (the current game as a file) and **Retry**; a new character is never shown as saved when it is not.
+
+**Player wiki:** `https://shardfall-dev.github.io/Shardfall/wiki/`, a static guide for players (skills, magery, weapons, armour, crafting, bestiary, taming, towns, controls). `tools/wiki/build_wiki.js` generates it at deploy time from the game's own tables (`tools/wiki/load.js` reads the latest `Shardfall_v*.html` and the creature table in `src/game.js`), so it never needs a version bump and cannot drift from the build; prose pages are in the script. Build it locally with `node tools/wiki/build_wiki.js _site/wiki`. Features not in `main` are marked "coming soon". The weapon page grows columns by itself when weapons gain `hands`, `dmgType`, `innate`, `proc` or `ppm` fields.
 
 ## Layout
 
@@ -60,6 +62,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/online.js` — online play in the game (Server Foundation v1): Play Online on the title screen, sign in / register / password reset / Google and Apple when the server offers them, the online roster (the existing creator, submitted to the server), account settings and the alpha presence lobby. Never touches the offline save.
 - `shared/protocol.js` — the realtime protocol (`SF_PROTOCOL`), one file shared by the server and the game build.
 - `shared/collision.js`, `shared/movement.js` — the game's walkable-ground rules and its 50 ms walking step as pure modules, shared by the server (authoritative) and the online client (prediction). `tools/export-world.py` exports the generated world for the server (`server/data/`) and proves the collision equal to the game's.
+- `server/src/world/creatures.ts` — Server Creatures v1: the realm's creature population (spawning, world clock, idle life, senses, flee, stalk, tiers) on the shared collision and `src/world.js` (SIM); `server/data/population.json` and `server/data/ground.bin.gz` are exported from the build by `tools/export-world.py`. Docs: `docs/server/CREATURES.md`.
+- `server/src/world/combat.ts` — Server Combat v1: one swing or creature blow on the game's rules (hit chance, damage, armour regions, parry, learning). Docs: `docs/server/COMBAT.md`.
+- `server/src/world/items.ts` — Server Items v1: the characters' items on the server (shared `SF.EQ` commands), remains (creature loot, bodies, piles), wear and arrows. Docs: `docs/server/ITEMS.md`.
+- `server/src/world/economy.ts` — Server Economy v1: the offline game's bankers and shopkeepers at their posts online, buying and selling at the build's prices and the bank, on the shared rules; since v0.52 also the teachers and their lessons (Server Trainers v1, `docs/server/TRAINERS.md`); `server/data/economy.json` is exported from the build by `tools/export-world.py`. Docs: `docs/server/ECONOMY.md`.
 - `shared/game-rules-adapter.js` — loads the pure rules modules (`src/rules.js` … `src/creation.js`) for the server, so creation is validated and the starter kit generated by the same code as offline.
 - `server/` — the game server (Node 22, TypeScript, Fastify, WebSocket, PostgreSQL, Supabase Auth): `server/src` (auth, accounts, characters, realtime, world tick, db), `server/dev` (docker compose: PostgreSQL + Supabase Auth + Mailpit), `server/Dockerfile`. `package.json` holds its scripts (`npm run dev`, `migrate`, `typecheck`, `test`). Docs: `docs/server/`.
 - `supabase/migrations/` — the online database schema (schema `game`), applied by the Supabase CLI or `npm run migrate`.
@@ -126,6 +132,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/wardrobe.test.js` — the NPC wardrobe (data validation, determinism, regional uniforms, real equipment untouched, every piece resolves in SF.GEAR): `node tests/wardrobe.test.js Shardfall_v0.58.html`
 - `tests/server/` — server suites (`npm run test:unit` needs nothing; `npm run test:server` needs `server/dev/docker-compose.yml`): protocol, rules adapter and crypto units; accounts and sessions (register, email verification, login, logout, reset, expired / revoked sessions, CSRF, origins, rate limits, Google/Apple plumbing, export, deletion); characters (server-side validation, starter kit, forged values, names and slots under concurrency, ownership, delete / restore / purge); realtime (authenticated upgrade, two accounts' presence, takeover, reconnect, limits, refusing client-authoritative messages).
 - `tests/e2e/online_flow.py` — two accounts in Chrome (desktop and an iPhone-sized touch browser): register, confirm by email, create with the creator, meet in the lobby, sign out; the offline save is byte-identical afterwards: `python3 tests/e2e/online_flow.py`
+- `tests/e2e/live_world.ts` — the built game against the real server `World` in Chrome (no database): keepers in view, the shop and bank panels with the real buttons, desktop and phone (`--phone`, `--shots DIR`). A developer harness, not in CI; needs Node Playwright: `NODE_PATH=… tsx tests/e2e/live_world.ts`
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.58.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.58.html [chrome] [screenshot-dir]`
@@ -142,6 +149,42 @@ Every visible actor now has its name over its head all the time, with nothing se
 - **Menu → Names: on / off.** On by default; off returns to the old rule (the selected actor and people within a few steps). Saved with the other settings.
 
 Not changed: no gameplay, AI, item, art or save-format change; old saves load unchanged. Online, other players (v0.47 shared movement) get names the same way: measured height, blue (the server has no law yet), cleaned with `NAMEPLATE.clean`, and still shown with Names off. New test `tests/nameplate-smoke/run.py` (in CI).
+
+## v0.52 — Server Trainers v1: lessons from the townsfolk, on the server (alpha)
+
+- **Teachers online.** Master Vey, the healers, the scholars and the stablehand keep their posts in the online world beside the bankers and shopkeepers (34 counters in all, 10 of them teachers). Tap one beside you to open the same lesson panel as offline; shopkeepers who teach (the smiths, bowyers, apothecary, provisioners and others) offer the Lessons tab beside Buy and Sell.
+- **The offline rules, decided by the server.** Up to 30.0 in a skill at one gold for each tenth of a point, a lighter purse buys a shorter lesson, never past the 700 total, never a skill on Hold or Lower. A client only names the skill; the server takes the gold and raises the skill, and both are saved.
+- **Keepers stand at their workplace.** Townsfolk with a daily life now keep their online post where they work instead of at home, which also moves five v0.51 shopkeepers from their houses to their counters.
+- Not online yet: repairs, crafting, trading between players, using items, magic. Protocol v7. Offline play is unchanged. Docs: `docs/server/TRAINERS.md`.
+
+## v0.51 — Server Economy v1: banks and shops on the server (alpha)
+
+- **Shopkeepers and bankers online.** The game's own bankers and shopkeepers keep their posts in the online world — Odile and Gus at the Quay, Harl the smith, the Mynoc, Vespar, Skara Bryn and Moonglen counters, the camp strongbox and the fence: 24 counters in all. Tap one beside you to open the same bank or shop panel as offline.
+- **Buy and sell at the posted prices.** Each shop sells its own stock at the build's price list; any shop buys what is tradeable at 40 % of its price (never gold or starter gear). The server keeps every coin: a client never sends a price or an amount of gold.
+- **One bank account at every bank.** Deposit an item, all your gold or a worn piece, and withdraw within your carrying capacity — at any bank. The bank is saved by the server.
+- Not online yet: trading between players, crafting, repairing, lessons from trainers, using items. Protocol v6. Offline play is unchanged. Docs: `docs/server/ECONOMY.md`.
+
+## v0.50 — Server Items v1: loot, bodies and your backpack on the server (alpha)
+
+- **Loot online.** Creatures you kill leave remains with their own loot; tap them beside you and take what you want. Drop things and they make a pile at your feet.
+- **Your items are the server's.** Backpack, equipment and bank are held and saved by the server, and every equip, drop, take, split and merge goes through the game's own item rules. Press B for the backpack and C for the paper doll, or use Bag and Gear in the online bar.
+- **Dying costs something.** Away from protected roads your tradeable belongings stay on your body for 12 minutes; only you can take them back online.
+- **Wear and arrows.** Weapons, armour and shields wear in fights and can break; bows need arrows, one per shot.
+- Not online yet: banker, vendors, crafting, repairing, using items, skinning, trading. Protocol v5. Offline play is unchanged. Docs: `docs/server/ITEMS.md`.
+
+## v0.49 — Server Combat v1: every blow decided by the server (alpha)
+
+- **Fight online.** Tap a creature and press Attack (or Space): the server swings on your weapon's timer when it is in reach and sight, and the creature fights back with its own wind-up, strike and recovery. Hit chance, damage, armour, shield parries and creature armour are the game's own rules.
+- **Death and resurrection.** At 0 health you are a ghost; creatures leave you be. Walk to a shrine to be restored, or return to your bound shrine after 12 seconds. Online your belongings stay with you until items are server-owned.
+- **You learn as you fight.** Weapon skill, Tactics, Anatomy and Parrying rise by the game's rules, stats with them, and the server saves your health, skills and stats.
+- Not online yet: loot and items, item wear, arrows (bows are refused), magic, PvP. Protocol v4. Offline play is unchanged. Docs: `docs/server/COMBAT.md`.
+
+## v0.48 — Server Creatures v1: the wildlife lives on the server (alpha)
+
+- **Online, the creatures are the server's.** One population for everyone in the realm, from the game's own 417 spawners: deer and hares grazing, boars and bears on their ground, hound and wolf packs at dusk, the dead rising in graveyards at night — on one shared time of day.
+- **They see you.** Herds bolt when you come close; hostile and territorial creatures stalk you to striking distance and give up at their limits. Towns and roads (protected ground) stay safe.
+- **No attacks yet.** Combat is the next server phase; until then creatures can follow you but not hurt you, and the online screens say so.
+- Protocol v3 (creatures in `actor.enter`, the world clock in the welcome). Offline play, saves, rules, balance and art are unchanged. Server, data export and tests: `docs/server/CREATURES.md`.
 
 ## v0.47 — Server Movement v1: walking together (alpha)
 

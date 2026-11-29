@@ -43,6 +43,17 @@ def email_link(to, timeout=20):
     raise RuntimeError('no email to ' + to)
 
 import urllib.parse
+async def leave_world(page):
+    """Tap Leave world. The online bar is live (players nearby, latency), so its text can shift the button between
+    Playwright finding it and the tap landing; if the page is still in the world after a few seconds, tap again."""
+    for attempt in range(3):
+        await page.click('[data-ow=leave]')
+        try: await page.wait_for_selector('.oncard', timeout=6000); return
+        except Exception:
+            try:
+                if not await page.evaluate("!!(window.__ONLINE && __ONLINE.world)"): return   # left; the roster is still loading
+            except Exception: return   # mid-navigation: it left
+
 async def shot(page, name):
     await page.screenshot(path=os.path.join(SHOTS, name + '.png'))
     if os.environ.get('E2E_PRINT_SHOTS'):   # CI: also print a small JPEG into the log (the review copy of the screenshots)
@@ -133,7 +144,11 @@ async def main():
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
             # B leaves the world: A sees B go
-            await pb.click('[data-ow=leave]'); await pb.wait_for_selector('.oncard', timeout=45000)   # Leave reloads the 12 MB page into the roster; WebKit on a CI runner can take over 15 s
+            await leave_world(pb)
+            try: await pb.wait_for_selector('.oncard', timeout=45000)
+            except Exception:   # say what B is looking at instead of the roster, so a rare failure here can be explained
+                print('B after Leave:', pb.url, json.dumps(await pb.evaluate("({ text: document.body.innerText.slice(0, 600), onw: !!window.__ONLINE && !!__ONLINE.world, bar: (document.querySelector('#owbar') || {}).outerHTML })")), 'page errors:', errors[-5:])
+                await shot(pb, 'B_07_after_leave_failed'); raise
             await pa.wait_for_function(f"!{names}.includes('{nb}')", timeout=15000)
             check(True, 'leaving the world removes the character for the other player')
             await pb.click('[data-c=on-account]'); await pb.wait_for_selector('text=Delete account')
@@ -142,7 +157,7 @@ async def main():
             await pb.click('[data-c=on-logout]'); await pb.wait_for_selector('form[data-f=signin]')
             check(await pb.locator('text=Signed out.').count() == 1, 'sign out')
             # back to the title on desktop: the offline save is exactly as it was
-            await pa.click('[data-ow=leave]'); await pa.wait_for_selector('.oncard', timeout=45000); await pa.click('[data-c=on-home]'); await pa.wait_for_selector('[data-c=cont]')
+            await leave_world(pa); await pa.wait_for_selector('.oncard', timeout=45000); await pa.click('[data-c=on-home]'); await pa.wait_for_selector('[data-c=cont]')
             check(await pa.evaluate("localStorage.getItem('shardfall.save.v1')") == offline, 'offline save byte-identical after online play')
             check(not any('shardfall' in k and k != 'shardfall.save.v1' and 'online' in k for k in await pa.evaluate('Object.keys(localStorage)')), 'online play stores nothing in localStorage')
             check(not errors, 'no page errors' + (f': {errors[:3]}' if errors else ''))
