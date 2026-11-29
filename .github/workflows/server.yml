@@ -13,7 +13,20 @@ permissions:
   contents: read
 
 jobs:
+  changes:   # docs-only pull requests skip the server job (a skipped job still satisfies a required check)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: .github/scripts/changed-code.sh
+
   server:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

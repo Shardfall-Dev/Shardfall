@@ -16,6 +16,7 @@ Work through these steps in order. If you skip a step, say so in the final repor
 - Check for constraints the owner set for this release. For example, a stabilization release means no new mechanics, no balance, art, world or item-ID changes, and old saves must keep working.
 
 ## 2. Version number
+- **Automerge flow (2026-11-29, `docs/AUTOMERGE.md`):** the merge queue chooses the version when it merges, so a builder PR keeps the current number: rebuild with `./build.sh <current version on main>` and head the README section `## vNEXT — <title>`. The rest of this step is for shipping by hand.
 - Find the newest build: `ls Shardfall_v*.html | grep -v _offline | sort -V | tail -1`.
 - Open PRs reserve their version numbers, including stacked PRs that run ahead of `main`. List the `Shardfall_v*.html` files each open PR adds: `for n in $(gh api repos/Shardfall-Dev/Shardfall/pulls --jq '.[].number'); do gh api repos/Shardfall-Dev/Shardfall/pulls/$n/files --jq ".[].filename | select(startswith(\"Shardfall_v\"))"; done`
 - If another PR merges first with the same or a higher number, renumber this one: rebase onto `main`, move to the next free number, rebuild, and update the README section, file names and PR title. If it had a lower number, rebase and rebuild but keep this number.
@@ -63,7 +64,7 @@ Work through these steps in order. If you skip a step, say so in the final repor
   - save compatibility notes
   - anything that overlaps or conflicts with other open PRs
 - If you can't push, say so plainly and give the branch and commit details. Don't claim the build shipped.
-- The owner merges. Don't merge it yourself unless asked.
+- The automerge queue merges green `claude/*` PRs (docs/AUTOMERGE.md); otherwise the owner merges. Don't merge it yourself unless asked. Stop once the PR is open and CI is green.
 
 ## 9. After the merge: publishing
 - A merge to `main` runs `ci.yml` and then `pages.yml`, which deploys the newest build to **https://shardfall-dev.github.io/Shardfall/**. A failed check blocks the deploy.

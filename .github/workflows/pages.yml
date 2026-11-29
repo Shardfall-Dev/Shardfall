@@ -9,6 +9,11 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore:   # a docs-only change to main publishes nothing new
+      - 'docs/**/*.md'
+      - '**/*.md'
+      - '.claude/skills/**'
+      - '.claude/agents/**'
   workflow_dispatch:
 
 permissions:

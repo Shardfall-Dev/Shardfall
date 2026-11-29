@@ -1,4 +1,5 @@
 # Checks for every pull request, and the gate in front of every Pages deployment (pages.yml calls this workflow).
+#   changes: a pull request that only changes docs (.github/scripts/changed-code.sh) skips build, smoke, world and soak.
 #   build:  every script block compiles, the committed build equals ./build.sh output, assets and manifests are complete,
 #           and every node rules suite passes against the built game.
 #   smoke:  every browser suite in Chrome (desktop and phone sizes), split over parallel jobs: smoke (the `run` lines, dealt
@@ -26,7 +27,20 @@ concurrency:   # a newer commit on a pull request cancels the older run
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:   # docs-only pull requests skip every job below (a skipped job still satisfies a required check)
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: .github/scripts/changed-code.sh
+
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'   # smoke, world and soak need build, so they are skipped with it
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
