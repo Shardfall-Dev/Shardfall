@@ -58,7 +58,7 @@ test('protocol v6+: counter commands are validated; a price or an amount of gold
 
 test('the exported counters are the build’s: every bank and shop, stock that exists, the price list the rules use', () => {
   assert.equal(ECO.world, T.hash);
-  assert.ok(ECO.posts.length >= 20); assert.equal(ECO.posts.filter(p => p.kind === 'bank').length, 6);
+  assert.ok(ECO.posts.length >= 20); assert.equal(ECO.posts.filter(p => p.kind === 'bank').length, 10);   // v0.77: Abeerdoom adds two bankers at West Bank and two at East Bank
   for (const name of ['Odile, banker', 'Gus, provisioner', 'Harl, smith', 'Crow, camp strongbox', 'Quill, Vespar banker', 'Sela, college bank']) assert.ok(ECO.posts.some(p => p.name === name), name);
   assert.ok(!ECO.posts.some(p => p.role === 'trader'), 'the travelling merchant has no post');
   for (const p of ECO.posts) { assert.ok(COL.nearestStand(T.world, p.x, p.y, 3), p.name + ' stands in the world'); if (p.kind === 'shop') assert.ok(ECO.shops[p.role] && ECO.shops[p.role].length, p.name + ' sells something'); }

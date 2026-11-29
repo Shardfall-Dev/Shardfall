@@ -22,9 +22,11 @@ export async function freePort(): Promise<number> {
 
 export interface TestServer { base: string; origin: string; app: App; dbUrl: string; db: pg.Pool; close(): Promise<void> }
 
-export async function startServer(env: Record<string, string> = {}): Promise<TestServer> {
-  const name = 'sf_test_' + crypto.randomBytes(5).toString('hex');
-  const admin = new pg.Client({ connectionString: ADMIN_DB }); await admin.connect(); await admin.query(`create database ${name}`); await admin.end();
+/* reuse: { dbUrl, keep } starts a server on a database another test server made (a restart on the same world); keep leaves
+   the database in place at close for the next one */
+export async function startServer(env: Record<string, string> = {}, reuse: { dbUrl?: string; keep?: boolean } = {}): Promise<TestServer> {
+  const name = reuse.dbUrl ? reuse.dbUrl.replace(/^.*\//, '') : 'sf_test_' + crypto.randomBytes(5).toString('hex');
+  if (!reuse.dbUrl) { const admin = new pg.Client({ connectionString: ADMIN_DB }); await admin.connect(); await admin.query(`create database ${name}`); await admin.end(); }
   const dbUrl = ADMIN_DB.replace(/\/[^/]*$/, '/' + name);
   const mc = new pg.Client({ connectionString: dbUrl }); await mc.connect(); await migrate(mc); await mc.end();
   const port = await freePort(); const origin = `http://localhost:${port}`;
@@ -37,7 +39,7 @@ export async function startServer(env: Record<string, string> = {}): Promise<Tes
   const app = await buildApp(cfg);
   await app.app.listen({ host: '127.0.0.1', port });
   return { base: origin, origin, app, dbUrl, db: app.db as unknown as pg.Pool, async close() {
-    await app.close();
+    await app.close(); if (reuse.keep) return;
     const a = new pg.Client({ connectionString: ADMIN_DB }); await a.connect(); await a.query(`drop database if exists ${name} with (force)`); await a.end();
   } };
 }
