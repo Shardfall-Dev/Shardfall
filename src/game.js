@@ -740,7 +740,7 @@ function throwFlask(pt) {
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
-function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz) return; const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
+function eat(id, uid) { const pz = uid ? findU(P.pack, uid) : P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id); if (!pz || pz.id !== id) return;   /* uid: the very stack chosen in the backpack (v0.46.2); none (the hotbar): clean food first */ const lvl = pz.poison || 0; if (pz.qty > 1) { pz.qty--; P.pack.ver++; } else { P.pack.items.splice(P.pack.items.indexOf(pz), 1); P.pack.ver++; }
   if (lvl) { applyPoison(P, Math.min(4, lvl)); log('The food tastes strange…', '#7be07b'); } snd('item.eat', { key: 'P' }); P.fed = GT + 300; log('You eat. Out of combat you recover health faster for 5 minutes.', '#7ee08a'); }
 function hide() {
   if (P.ghost || P.hidden) return; if (cdLeft('hide') > 0) return log('You must wait to perform another action (' + Math.ceil(cdLeft('hide')) + ' s).');
@@ -1479,7 +1479,7 @@ const TASKS = {
     else log('You fail to safely remove the trap.', '#ffb070'); },
   lock: t => {
     if (t.chest) { const c = t.chest, diff = SF.CHEST_DIFF[c.tier];
-      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.open = true; c.picked = { by: P.name, at: GT }; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); if (c.treasure && P.cx.tchest) P.cx.tchest.opened = true; log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); if (c.trap) springChestTrap(c); openChest(c, true); }
+      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.open = true; c.picked = { by: P.name, at: GT }; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); if (c.trap) springChestTrap(c); openChest(c, true); }
       else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } return; }
     const b = t.box; if (!b || !findU(P.pack, b.uid)) return;
     if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
@@ -1590,10 +1590,11 @@ function digUse() {
   if (!SF.count(P.pack, 'pickaxe') && !(P.equip.weapon && P.equip.weapon.id === 'pickaxe')) return log('You need a pickaxe to dig.', '#ffb070');
   P.task = { kind: 'dig', map: it, label: 'Digging', t0: GT, t1: GT + 3, still: true, x0: P.x, y0: P.y };
 }
+const TMAP_TRAP = [0, 30, 45, 60, 75, 90];   // a dug chest's trap by map level
 function treasureUp(it) {
   const lvl = it.level || 1, tier = lvl >= 3 ? 2 : 1, x = it.tx, y = it.ty; it.dug = true; P.pack.ver++;
-  const under = tAt(x, y); tSet(x, y, T.CH); const c = { x, y, tier, open: false, refill: 0, treasure: lvl, under, trap: [0, 30, 45, 60, 75, 90][lvl], trapSeen: false };
-  CHESTS.set(y * W + x, c); P.cx.tchest = { x, y, tier, lvl, under };
+  const under = tAt(x, y); tSet(x, y, T.CH); const c = { x, y, tier, open: false, refill: 0, treasure: lvl, under, trap: TMAP_TRAP[lvl], trapSeen: false };
+  CHESTS.set(y * W + x, c);   // saved by treasureSave (v0.46.2: every dug chest, with its trap; was one P.cx.tchest)
   for (const g of SKD.TMAP_GUARDS[lvl]) { const m = spawnMon(g, x - P.x + (R() - .5) * 4, y - P.y + (R() - .5) * 4); if (m) { m.target = P; m.state = 'chase'; } }
   log('You dig up a treasure chest! Its guardians rise to defend it.', '#ffe08a'); sndAt('gather.mine', { x: x + .5, y: y + .5 });
 }
@@ -1654,13 +1655,25 @@ function chestLoot(tier) { const c = SF.newContainer('chest'); const add = (id, 
   if (tier === 1) { add('gold', 40, 90); add('draught', 0, 1); add('ironbar', 1, 2); add('lockpick', 1, 3); add(pick(Object.values(SF.REAGENT)), 3, 6); }
   if (tier === 2) { add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2); if (R() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1); for (const it of c.items) magicLoot(it, 3, .5); if (R() < .2) c.items.push(newTreasureMap(1 + Math.floor(R() * 2))); }
   return c; }
+/* v0.46.2: dug treasure chests through a reload. Each chest still in the world is kept by its tile: level, tier, the ground under it,
+   its trap and whether the trap was found. An opened chest's contents (their real uids) and relock time travel in the save's
+   `chests` rows like any opened chest; one whose time ran out is gone, as it would have been. Older saves had one P.cx.tchest
+   (unopened only, no trap): it comes back with its level's trap. */
+function treasureSave() { const out = []; for (const c of CHESTS.values()) if (c.treasure) out.push({ x: c.x, y: c.y, tier: c.tier, lvl: c.treasure, under: c.under, trap: c.trap || 0, trapSeen: !!c.trapSeen, opened: !!c.open }); return out; }
+function treasureLoad(cx, rows) {
+  const list = cx && Array.isArray(cx.tchests) ? cx.tchests : cx && cx.tchest && !cx.tchest.opened ? [Object.assign({ trap: TMAP_TRAP[cx.tchest.lvl] || 0 }, cx.tchest)] : [];
+  const live = new Set(); for (const r of rows || []) if (Array.isArray(r) && r[1] > 0) live.add(+r[0]);
+  for (const t of list) { if (!t || !Number.isInteger(t.x) || !Number.isInteger(t.y) || t.x < 0 || t.y < 0 || t.x >= W || t.y >= H || !(t.lvl >= 1 && t.lvl <= 5)) continue;
+    const k = t.y * W + t.x; if (t.opened && !live.has(k)) continue; const was = CHESTS.get(k); if (was && !was.treasure) continue;
+    tSet(t.x, t.y, T.CH); CHESTS.set(k, { x: t.x, y: t.y, tier: t.tier === 2 ? 2 : 1, open: false, refill: 0, treasure: t.lvl, under: Number.isFinite(t.under) ? t.under : T.G, trap: Math.max(0, +t.trap || 0), trapSeen: !!t.trapSeen }); }
+}
 /* fresh: the lid actually opens; otherwise this only reopens the loot panel of an open chest (UI only) */
 function openChest(c, fresh) { springRuneTrap(c, false); P.lootOpen = { kind: 'chest', x: c.x + .5, y: c.y + .5, cont: c.cont, name: 'chest', expires: c.refill }; openPanel('loot'); if (fresh) sndAt('chest.open', P.lootOpen, { delay: .3 }); else snd('ui.open'); }
 function springOnPlayer() { snd('trap.spring', { key: 'P' }); damagePlayer(SF.TRAP.dmg, null, 'phys', { quiet: 1 }); P.slowUntil = GT + SF.TRAP.slowFor; log('A snare bites your leg! Slowed.', '#ff8a6a'); }
 function interactExtra() {
   // chests
   for (const c of CHESTS.values()) { if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2) continue;
-    if (c.open && GT > c.refill) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); P.cx.tchest = null; continue; } c.open = false; c.cont = null; chestTrapRoll(c); }
+    if (c.open && GT > c.refill) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); continue; } c.open = false; c.cont = null; chestTrapRoll(c); }
     if (!c.open && c.trap && !SF.count(P.pack, 'lockpick') && c.trapSeen) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }
     if (c.open) { openChest(c); return true; }
     if (!SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
@@ -2392,7 +2405,7 @@ function bagActions(it) {
   if (d.slot) a += btn('equip', 'Equip', { u: it.uid });
   if (d.use === 'consume') a += btn('useitem', 'Use', { id: it.id });
   if (d.use === 'bandage') a += btn('useitem', 'Bandage self', { id: it.id }) + btn('bandother', 'Bandage other', {});
-  if (d.use === 'eat') a += btn('useitem', 'Eat', { id: it.id });
+  if (d.use === 'eat') a += btn('useitem', 'Eat', { id: it.id, u: it.uid });
   if (d.use || SF.CONSUMABLES[it.id]) a += btn('assign', 'Slot', { k: 'item', id: it.id });
   if (d.use === 'bandage') a += btn('assign', 'Slot other', { k: 'act', id: 'bandother' });
   if (SF.WEARABLE(it.id) && (it.cond !== undefined && it.cond < (it.maxc || 100))) a += btn('repair', 'Repair', { u: it.uid });
@@ -2492,7 +2505,7 @@ const PANELS = {
   shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || []; const tab = PTAB || 'buy'; let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>`;
     if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'buy') for (const id of stock) { const p = SF.PRICES[id]; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}</span><span class="v">${p} gp</span>${btn('buy', 'Buy', { id, n: 1 })}${st ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * .4)); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = SF.sellPrice(it); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -2526,7 +2539,7 @@ const ACT = {
   repair: d => { const it = findU(P.pack, d.u) || Object.values(P.equip).find(e => e && e.uid === +d.u); if (!it) return; const k = SF.repairSkill(it.id); const st = nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench']); if (!st) return log(k === 'blacksmithy' ? 'Repair metal at the smithy anvil.' : 'Repair this at a workbench.', '#ffb070'); if (!SF.count(P.pack, 'repairkit')) return log('You need a repair kit.', '#ffb070'); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); P.task = { kind: 'repair', item: it, label: 'Repairing', t0: GT, t1: GT + SF.CRAFT_TIME, still: true, x0: P.x, y0: P.y }; }, self: () => { P.sel = P; if (P.held && SF.SPELL[P.held.sp.id].t === 'ally') releaseHeld(P); },
   desel: () => { P.sel = null; P.armed = false; }, report: () => { lawReport(); refreshHud(); }, ghostret: () => { if (GT - P.ghostAt >= 12) { const s = SHRINES.find(z => z.id === P.bound); resurrect({ x: s.x + .5, y: s.y + .5 }); } },
   equip: d => { equipUid(d.u, d.slot); renderPanel(); },
-  uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id); else useConsumable(d.id); renderPanel(); },
+  uneq: d => { unequipTo(d.s); renderPanel(); }, useitem: d => { const def = SF.ITEMS[d.id]; if (!def) return; if (d.id === 'bandage') firstAid(P); else if (def.use === 'eat') eat(d.id, d.u ? +d.u : undefined); else useConsumable(d.id); renderPanel(); },   // u: the backpack stack chosen (v0.46.2)
   drop: d => { const r = SF.EQ.dropItem(P, { uid: d.u, qty: d.q ? +d.q : undefined }, it => { dropPile(it); return true; }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); else { if (r.from !== 'pack' && r.from === 'weapon') weaponChanged(); snd('loot.rummage'); bagUid = null; eqChanged(); } renderPanel(); },
   assign: d => { ASSIGN = { k: d.k, id: d.id }; openPanel('assign'); }, setslot: d => { P.hotbar[+d.i] = ASSIGN; closePanel(); },
   lock: d => { const s = P.skills[d.k]; s.lock = s.lock === 'raise' ? 'hold' : s.lock === 'hold' ? 'lower' : 'raise'; renderPanel(); },
@@ -2541,7 +2554,7 @@ const ACT = {
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
   buy: d => { const p = SF.PRICES[d.id] * +d.n; if (SF.count(P.pack, 'gold') < p) return log('Not enough gold.', '#ffb070'); const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); const r = SF.addItem(P.pack, it, cap()); if (!r.ok) return log(r.reason, '#ffb070'); SF.removeQty(P.pack, 'gold', p); snd('loot.coin'); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * .4 * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1))) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = SF.sellPrice(it) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free); if (!q.ok) return log(q.reason, '#ffb070');
     if (q.price) SF.removeQty(P.pack, 'gold', q.price); else P.freeLessons--;
@@ -2554,18 +2567,22 @@ const ACT = {
   petatk: () => petCommand('attack'),
   zoom: () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; resize(); renderPanel(); }, mirror: () => { SETTINGS.mirror = !SETTINGS.mirror; document.body.classList.toggle('mirror', SETTINGS.mirror); saveSettings(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
-  wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
+  wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { const why = wipeRefused(); if (why) { closePanel(); return log(why, '#ff6a5a'); } try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
   rotok: () => { $('#rot').hidden = true; ROTOK = true; },
   saveretry: () => { saveFailShown = false; if (!save() && !saveLocked) log('Still not saved: browser storage is full or blocked.', '#ff6a5a'); }, saveexport: () => saveExportNow() };
 let ROTOK = false;
 /* counter actions re-check the live situation, not just that a button was drawn: alive, the right panel still open, the same
    keeper still there and within reach, and for a purchase a whole quantity of something this keeper sells. */
 const COUNTER_ACT = { depgold: 'bank', dep: 'bank', depeq: 'bank', wd: 'bank', buy: 'shop', sell: 'shop', train: 'trainer' };
-function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || PANEL !== kind || n.gone || dist(n, P) > 4) return false;
-  return kind === 'bank' ? !!MERCHANT_ROLES[n.role] : kind === 'trainer' ? n.role === 'trainer' : !!SHOPS[n.role]; }
+/* v0.46.2: a lesson is bought from whoever teaches it (SF.SK.TRAINERS by role): a teacher's own Lessons panel (Master Vey, the
+   guards) or the Lessons tab of a shopkeeper who also teaches (Harl the smith). */
+function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || n.gone || dist(n, P) > 4) return false;
+  if (kind === 'trainer') return !!SF.SK.TRAINERS[trainerRole(n)] && (PANEL === 'trainer' || (PANEL === 'shop' && !!SHOPS[n.role]));
+  return PANEL === kind && (kind === 'bank' ? !!MERCHANT_ROLES[n.role] : !!SHOPS[n.role]); }
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
   if (!atCounter(COUNTER_ACT[k])) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
   if (k === 'buy' && (!SF.validQty(+d.n) || !(SHOPS[P.talkTo.role] || []).includes(d.id))) return log('That is not for sale here.', '#ffb070');
+  if (k === 'train' && !(SF.SK.TRAINERS[trainerRole(P.talkTo)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
   return fn(d); }; }
 
 /* ================= THE QUAY TRADES (crafting guide build step 1): nodes, survey, crafting preview, Dena and Mara ================= */
@@ -3054,16 +3071,27 @@ function saveLock(why) {
     : why === 'replaced' ? 'The saved game was replaced in another tab. This tab has stopped saving so it cannot overwrite it; reload to continue.'
     : 'Shardfall was opened in another tab. This tab has stopped saving; close it or reload it to continue here.', '#ff6a5a');
 }
+/* v0.46.2: Delete character removes the stored save only while it is still this tab's character. The check is made when Yes is
+   pressed, against the stored value itself, so a tab that missed the storage event (or was already locked) never deletes the
+   character another tab created or loaded since. '' when deleting is allowed, else the reason shown to the player. */
+function wipeRefused() {
+  let cur; try { cur = localStorage.getItem(SAVEKEY); } catch (e) { return 'Could not read the saved character, so nothing was deleted.'; }
+  if (cur === null) return '';                                               // nothing stored: deleting changes nothing
+  if (SAVE.expect !== undefined && cur === SAVE.expect && !saveLocked) return '';
+  saveLock(SAVE.expect === undefined ? 'tab' : 'replaced');
+  return 'The saved game now belongs to another tab or character, so nothing was deleted. Reload to continue with it.';
+}
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
     const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report']) c[k] = P[k];
+    c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.46.2: every dug treasure chest
     c.bandage = bandageSave();
     c.prepEscrow = P.prep ? { id: P.prep.sp.id, items: P.prep.escrow.items.slice(), mana: P.prep.escrow.mana } : null;
     c.poisonState = P.poison ? { tier: P.poison.tier, ticks: P.poison.ticks, in: Math.max(0, Math.round((P.poison.next - GT) * 10) / 10) } : null;
     if (P.base) Object.assign(c, P.base); c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
-    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10 }));
+    const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.46.2, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);
     let maxUid = 0; const scan = it => { if (it && it.uid > maxUid) maxUid = it.uid; if (it && Array.isArray(it.items)) it.items.forEach(scan); }; P.pack.items.forEach(scan); P.bank.items.forEach(scan); Object.values(P.equip).forEach(scan); corpses.forEach(c2 => c2.items.forEach(scan)); piles.forEach(c2 => c2.items.forEach(scan)); chests.forEach(c2 => c2[2].forEach(scan));
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT) }));   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
@@ -3106,7 +3134,8 @@ function exportSave(raw, name) { try { const a = document.createElement('a'); a.
 /* the world-side containers of a save (piles and opened chests) and in-flight spell preparation and poison */
 function worldItemsLoad(saved) {
   for (const pl of saved.piles || []) { if (!pl || !Array.isArray(pl.items) || !pl.items.length || !(pl.left > 0) || !Number.isFinite(pl.x) || !Number.isFinite(pl.y)) continue;
-    const cont = SF.newContainer('pile'); cont.items = pl.items; addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }); }
+    const cont = SF.newContainer('pile'); cont.items = pl.items; const cargo = typeof pl.cargo === 'string' && pl.cargo ? pl.cargo : null; if (cargo) cont.owner = cargo;
+    addEnt(Object.assign({ kind: 'corpse', pile: true, name: cargo ? String(pl.name || 'cargo').slice(0, 40) : 'dropped items', x: pl.x, y: pl.y, cont, expires: GT + pl.left }, cargo ? { cargo } : {})); }
   for (const row of saved.chests || []) { if (!Array.isArray(row)) continue; const [k, left, items] = row; const ch = CHESTS.get(+k); if (!ch || !(left > 0)) continue;
     ch.open = true; ch.refill = GT + left; ch.cont = SF.newContainer('chest'); ch.cont.items = Array.isArray(items) ? items : []; }
 }
@@ -3127,14 +3156,33 @@ function sanitizeChar() {
 }
 
 /* ---------- boot ---------- (the character creator and the title screen are src/creation-ui.js) */
-const CC = { bootErr: '' };   // why the saved game could not be loaded, shown on the title screen
-/* bootSaved: migrate a copy, validate the result, keep the raw save as the last good one, then boot. Any failure leaves the stored
-   save untouched and returns to the start screen with the reason, instead of booting into half-migrated data. */
+const CC = { bootErr: '', dirty: false };   // bootErr: why the saved game could not be loaded, shown on the title screen
+/* v0.46.2: a failure inside boot itself (world restoration, not just migration) can leave the page half set up: the world generated,
+   some actors placed, a partial player. Such a page is never reused. The reason is carried in session storage, tied to the exact
+   stored save by a checksum, and the page reloads clean into the recovery screen, where Restore, Export and Delete work as usual. */
+const BOOT_ERR_KEY = 'shardfall.booterr';
+function rawSig(raw) { let h = 0x811c9dc5; for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 0x01000193); } return raw.length + ':' + (h >>> 0).toString(36); }
+function bootErrCarried() {
+  try { const v = sessionStorage.getItem(BOOT_ERR_KEY); if (!v) return ''; sessionStorage.removeItem(BOOT_ERR_KEY); const o = JSON.parse(v), raw = localStorage.getItem(SAVEKEY);
+    return o && typeof o.err === 'string' && raw && o.sig === rawSig(raw) ? o.err : ''; } catch (e) { return ''; }
+}
+CC.bootErr = bootErrCarried();
+/* bootSaved: migrate a copy, validate the result, boot, and only once the game runs keep the raw save as the last good one. Any failure,
+   in migration or anywhere in boot, leaves the stored save and the last good backup untouched and returns to the start screen with the
+   reason, instead of running on half-restored data. */
 function bootSaved(rs) {
   let s;
   try { s = migrateSave(JSON.parse(rs.raw), rs.raw); const bad = validateSave(s, true); if (bad) throw new Error(bad); }
   catch (e) { console.error('save could not be loaded', e); try { if (localStorage.getItem(SAVEKEY) !== rs.raw) localStorage.setItem(SAVEKEY, rs.raw); } catch (x) { } CC.bootErr = String(e && e.message || e); showRecovery(); return false; }
-  backupRaw('.lastgood', rs.raw); CC.bootErr = ''; SAVE.expect = rs.raw; boot(s); return true;
+  CC.bootErr = ''; SAVE.expect = rs.raw;
+  try { if (!boot(s)) throw new Error('the game did not start'); }
+  catch (e) { console.error('save could not be loaded', e); bootAbort(rs.raw, 'it could not be restored (' + String(e && e.message || e) + ')'); return false; }
+  backupRaw('.lastgood', rs.raw); return true;
+}
+function bootAbort(raw, why) {
+  P = null; SAVE.expect = undefined; CC.bootErr = why; CC.dirty = true;     // nothing more is saved from this page
+  try { sessionStorage.setItem(BOOT_ERR_KEY, JSON.stringify({ err: why, sig: rawSig(raw) })); location.reload(); return; } catch (e) { }
+  try { $('#cc').hidden = false; } catch (e) { } showRecovery();           // no session storage: the recovery screen here; its buttons reload first
 }
 function showRecovery() { CCD.screen = 'home'; ccRender(); }
 /* where a saved pet appears (v0.33.1). A pet told to stay waits where it was left: the saved x/y, or for saves from before v0.33.1
@@ -3160,7 +3208,7 @@ function boot(saved, fresh) {
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
     for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
-    worldItemsLoad(saved); sanitizeChar();
+    treasureLoad(c.cx, saved.chests); worldItemsLoad(saved); sanitizeChar();   // dug treasure chests first, so an opened one takes its saved contents
     { const extra = ents.filter(e => e.kind === 'corpse' && e.cont && (e.mine || e.pile)).map(e => e.cont).concat([...CHESTS.values()].filter(ch => ch.cont).map(ch => ch.cont));
       const nr = SF.EQ.normalize(P, extra); if (nr.reassigned + nr.fixedQty + nr.removed) console.warn('inventory repaired on load', nr); } }
   else {
@@ -3170,7 +3218,7 @@ function boot(saved, fresh) {
     starterKit(cv0);
   }
   P.cx = Object.assign({ survey: {}, pins: [], track: null, mark: false, doors: {} }, P.cx || {}); P.batch = null; applyDoorState();
-  { const t = P.cx.tchest; if (t && !t.opened) { tSet(t.x, t.y, T.CH); CHESTS.set(t.y * W + t.x, { x: t.x, y: t.y, tier: t.tier, open: false, refill: 0, treasure: t.lvl, under: t.under, trap: 0, trapSeen: false }); } }   // a dug-up treasure chest waits through a reload
+  delete P.cx.tchest; delete P.cx.tchests;   // dug treasure chests were restored with the world (treasureLoad); saveData writes them afresh
   if (saved && !canStand(P, P.x, P.y)) { find: for (let r = 1; r <= 12; r++) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 8 * Math.PI) * r, y = P.y + Math.sin(a / 8 * Math.PI) * r; if (canStand(P, x, y)) { P.x = x; P.y = y; break find; } } }   // never load into a wall or a tree
   WS = SIM.create({ clock: () => GT, saved: saved && saved.sim, onError: e => console.error(e) }); simAdopt(P);   // actor ids continue from the save
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });

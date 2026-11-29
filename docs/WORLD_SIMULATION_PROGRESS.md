@@ -508,6 +508,13 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 - Dungeon expeditions (the interiors are not built yet).
 - Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
 
+## Fix — Living World save gaps (v0.46.2) — **Tested**
+
+From the v0.46 audit. No new behaviour, only what a reload used to lose:
+- **Tobin's cargo** (`src/townlife.js` `traderThink`, `lifeLostSave` / `lifeLostLoad`): saved mid-leg, he sets out again with the same goods instead of replacing them without a sale. Saved just after he abandoned the cart, the pile reloads as his (`piles[].cargo`, owner kept) and he is put back on the road beside it, heading for the same market, so `ambTraderDetour` takes him back for it. A reload still calls off the raid.
+- **Adventurers' bodies** (`src/adventurers.js` `advSave` / `advLoad`): every unexpired body is saved (`bodies`), not only the first; `body` is still written and read for older builds and saves.
+- Tests: `tests/stability-smoke/fixes.py` (both reload timings, two bodies, an old one-body save).
+
 ## Fix — Adventurers and outlaws stuck in the wild (v0.43.2) — **Tested**
 
 The §27 long-run check "no adventurer is stuck" failed intermittently on CI. An adventurer could keep picking creatures it could see but not reach. Each pick restarted the 10 s give-up rule in `advFight` and cancelled the path search to its hunting ground, so it never moved again. `advStuck` (`src/adventurers.js`) is a watchdog: away from town, if an adventurer has not moved 1.5 m or traded a blow for 60 s, it disengages, ignores the creatures in sight for 120 s, marks the ground bad and returns home. After a second stuck minute it is moved to its town market, only when that happens out of the player's sight. The counters are `ADV.stats.unstuck` and `sentHome`. Test: `tests/world-smoke/phase5_adv.py` §14. The soak now prints each stuck actor's state when the check fails. Also fixed: `advTown` treated being within 1.5 m of its spot as arrived, so at night an adventurer could wait in the one door of Vespar's hall and block everyone inside. A failed or short walk also made the stopping point its spot. Now it steps onto the spot, and a missed walk retries, then picks a new spot after five misses. Moving on with every other town marked dry left `A.town` undefined, so `lifeTownGeo` threw. A camp sortie whose path search timed out in a busy queue counted that as arrival (`ecoSortieStep`); it now retries up to four times, and a leg with no progress for 20 s re-plans, all within the 150 s leg limit. `phase3.py` prints the leader's trace when the check fails.

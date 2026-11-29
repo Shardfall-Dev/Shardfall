@@ -206,7 +206,7 @@ function ccExport() {
 /* commit: the one path from the creator into the game (also __CC.quick for tests). Validates, keeps a copy of a replaced save,
    then boots; boot validates again. A second press while it runs does nothing. */
 function ccCommit() {
-  if (CCD.creating || P) return false; CCD.tried = true; const v = ccValidate();
+  if (CCD.creating || P) return false; if (CC.dirty) { location.reload(); return false; }   /* v0.46.2: never build on a page a failed load left half set up */ CCD.tried = true; const v = ccValidate();
   if (!v.ok) { CCD.err = ''; if (CCD.step !== 3) ccGoStep(3); else ccRenderStep(); const e = $('#ccerrs'); if (e) e.focus(); return false; }
   if (CCD.online) { ONLINE.create(ccPayload()); return true; }
   let old = null; try { old = localStorage.getItem(SAVEKEY); } catch (e) { } if (old && ccSaved() && !CCD.replace) { CCD.err = 'Tick “Replace” to start a new character.'; ccRenderStep(); return false; }
@@ -217,7 +217,7 @@ function ccCommit() {
   if (!ok) { CCD.creating = false; if (!P) { CCD.err = 'The character could not be created. Nothing was changed.'; ccRender(); } return false; }
   cancelAnimationFrame(CC_RAF); CC_RAF = 0; return true;
 }
-function ccContinue() { const rs = readSave(); if (P) return; if (rs.save) bootSaved(rs); else ccRender(); }
+function ccContinue() { if (CC.dirty) return location.reload(); const rs = readSave(); if (P) return; if (rs.save) bootSaved(rs); else ccRender(); }
 
 /* ---- events: one delegated listener per kind; typing and dragging never re-render the page ---- */
 $('#cc').addEventListener('click', ev => {
