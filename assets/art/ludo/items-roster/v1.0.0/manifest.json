@@ -21,6 +21,16 @@
      "path": "concept/bardiche.webp",
      "sha256": "36426b37500feb6bb26808cb4217d97082ef3f5d89e11da7835c4040685bc263",
      "bytes": 38218
+    },
+    {
+     "path": "model/bardiche.glb",
+     "sha256": "46dc097753a7f1fc3d26be55f1f6f5ff287eb1cad26014545f55cf025415a69d",
+     "bytes": 1903652
+    },
+    {
+     "path": "snapshots/bardiche_0.png",
+     "sha256": "ed65b6ebf2350122ef59cb333977417bf266fcfa59ee725e5882891f53d8a3ab",
+     "bytes": 6816
     }
    ]
   },
@@ -107,6 +117,16 @@
      "path": "concept/crook.webp",
      "sha256": "81f408a11357d7920507bb7d8d5e8a5dc2c4c138ebcad8e79ae90898a35f307f",
      "bytes": 38748
+    },
+    {
+     "path": "model/crook.glb",
+     "sha256": "396a4fd9dd6646bcb1eab7ebfac943a2340d10fbd2827dfddb0d4e31de0d4519",
+     "bytes": 2042816
+    },
+    {
+     "path": "snapshots/crook_0.png",
+     "sha256": "880ecf63fc1193bebf19d1df7df0d84f2a755f475812b58d50a00431a9a4bd57",
+     "bytes": 8082
     }
    ]
   },
@@ -161,6 +181,16 @@
      "path": "concept/double_axe.webp",
      "sha256": "cb1bda919a8411660f365fde2e71a454f5f0b12dd748728769ec6504585b05be",
      "bytes": 88472
+    },
+    {
+     "path": "model/double_axe.glb",
+     "sha256": "5813d03f8d97fbc415ab2131927787f72471c887ff6751d18357d899cea02251",
+     "bytes": 2508912
+    },
+    {
+     "path": "snapshots/double_axe_0.png",
+     "sha256": "5a3924d213b4c3b95096a6a7b9fda4aae8e6f472127dd6047d102eb7139a96e0",
+     "bytes": 7610
     }
    ]
   },
@@ -183,6 +213,16 @@
      "path": "concept/executioner_axe.webp",
      "sha256": "d26fa73756b922d6d208c6d8168dc5b1b812097db114a23f65da191a244d7f81",
      "bytes": 118740
+    },
+    {
+     "path": "model/executioner_axe.glb",
+     "sha256": "c6364cdaf3547f99505f90b7567bbe7c6cafd06b60154f219bcad5d24d46e94d",
+     "bytes": 2350032
+    },
+    {
+     "path": "snapshots/executioner_axe_0.png",
+     "sha256": "95abc989e284585d95695801335b5199fe766b4b233a6e4404143bd883290bc7",
+     "bytes": 9320
     }
    ]
   },
@@ -205,6 +245,16 @@
      "path": "concept/gnarled_staff.webp",
      "sha256": "be04a322aecd1aab92443a29fc38fb6e6a4313028267d17883f185d144400bd8",
      "bytes": 110376
+    },
+    {
+     "path": "model/gnarled_staff.glb",
+     "sha256": "18897b764f6c28e8f906c025ad7d2c3fb9eae948342a5a51a2d46979da3c5a5e",
+     "bytes": 4523724
+    },
+    {
+     "path": "snapshots/gnarled_staff_0.png",
+     "sha256": "b2e6dc95fbcd537deee72a0c529b470aa77489ff2e750f6a6b2d9bd984c5e7d3",
+     "bytes": 21406
     }
    ]
   },
@@ -227,6 +277,16 @@
      "path": "concept/hammer_pick.webp",
      "sha256": "a83e7aee4d05d6682febc30440f888331c99728ef246d43ff6b9c315a4286a12",
      "bytes": 84042
+    },
+    {
+     "path": "model/hammer_pick.glb",
+     "sha256": "8240b37b1da824e14fd90938806e8dc2460e53b6e1c5fd02677b6fa54ad029e5",
+     "bytes": 2131048
+    },
+    {
+     "path": "snapshots/hammer_pick_0.png",
+     "sha256": "f857c2159b0f8296843b3de465eecd608057e8cee0e45824d3c9ab96c6889a63",
+     "bytes": 7790
     }
    ]
   },
@@ -281,6 +341,16 @@
      "path": "concept/large_battle_axe.webp",
      "sha256": "c15aeba7fd9f8f2d5f17d9279a0c71c7a4df8a29e625c511538dc11038f86fe1",
      "bytes": 95586
+    },
+    {
+     "path": "model/large_battle_axe.glb",
+     "sha256": "195f1abb8a492e0ba296e7d4874ff690b79247be170f9ec0fa18b794bbdc647e",
+     "bytes": 2426932
+    },
+    {
+     "path": "snapshots/large_battle_axe_0.png",
+     "sha256": "0bab56ff93c39424c599de86fce0fe3ce6db8f49c1d22560db497b2d46ff45a2",
+     "bytes": 10432
     }
    ]
   },
@@ -335,6 +405,16 @@
      "path": "concept/pitchfork.webp",
      "sha256": "a90b56a8328ce9197c8a95a82f253a2d40b7dcd923dfb56eec8703b1aa029b2a",
      "bytes": 46170
+    },
+    {
+     "path": "model/pitchfork.glb",
+     "sha256": "f5302bea5acc5a5e7fea8b21ebbf97ca3e9f4c3ef46979f2501ce45a4c92b59e",
+     "bytes": 1770884
+    },
+    {
+     "path": "snapshots/pitchfork_0.png",
+     "sha256": "1e1e0c3b6e823edf47126d33113b5019034123aea891980ac0abf96ec95eb436",
+     "bytes": 7218
     }
    ]
   },
@@ -389,6 +469,16 @@
      "path": "concept/smith_hammer.webp",
      "sha256": "a2f4c8853e47d3f524016900da4f7a854f006954d82cac6dd80179963cb94dcf",
      "bytes": 107156
+    },
+    {
+     "path": "model/smith_hammer.glb",
+     "sha256": "7606e25d22360e45868ca252ebf3072eb8354eaa8e53964ed978cbc99127f911",
+     "bytes": 1905624
+    },
+    {
+     "path": "snapshots/smith_hammer_0.png",
+     "sha256": "5a4c06eba379fcc96fa981061a8c8ba4d09c2b53275bdfabb66d97e9869a0c51",
+     "bytes": 8602
     }
    ]
   },
@@ -411,6 +501,16 @@
      "path": "concept/wand.webp",
      "sha256": "f4b5f7461dee83979ec2fb100646133d637f4b0518b06079d97d4c1302417f79",
      "bytes": 121036
+    },
+    {
+     "path": "model/wand.glb",
+     "sha256": "d96f18b0d5a7bb86395911dda4de479745b0e5fea8ac001c5980eb947fc33e2e",
+     "bytes": 2720700
+    },
+    {
+     "path": "snapshots/wand_0.png",
+     "sha256": "a1b3804da72302d4d70ea9626f5ec648ebae6b65fdc7551b5c8a210786c29ec4",
+     "bytes": 19102
     }
    ]
   },
@@ -433,6 +533,16 @@
      "path": "concept/war_fork.webp",
      "sha256": "85f33ea7e8f5677e6d2a1cc248b6bafdd578e9d96f65dbdfabb4979b0d981f48",
      "bytes": 41156
+    },
+    {
+     "path": "model/war_fork.glb",
+     "sha256": "b2ca875a2dd0ace77eb93cb1aaa1676b0809e836b848530f3e3e4e8916438fda",
+     "bytes": 2136584
+    },
+    {
+     "path": "snapshots/war_fork_0.png",
+     "sha256": "49d68cd306c738b0fd6dfd7f7f866797deed19ab28e48559d3c7777bd37ee7ed",
+     "bytes": 7886
     }
    ]
   }

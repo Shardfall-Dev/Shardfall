@@ -10,14 +10,14 @@
  "totals": {
   "gear2": 54.0,
   "gear3": 31.5,
-  "look": 5.5,
+  "look": 27.5,
   "clips": 21.0,
   "roster1": 27.0,
   "roster2": 18.0,
   "roster3": 31.5
  },
  "roster_total": 76.5,
- "grand_total": 188.5,
+ "grand_total": 210.5,
  "jobs": [
   {
    "budget": "gear2",
@@ -834,6 +834,70 @@
    "request_id": "sf-roster3-war-fork-model",
    "id": "ac07deeb-9d3c-41e7-820f-52957c98e975",
    "credits": 4.0
+  },
+  {
+   "budget": "look",
+   "item": "common_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-common-a1",
+   "id": "8141364f-e754-4f1e-8e08-ba67633428ef",
+   "credits": 0.5
+  },
+  {
+   "budget": "look",
+   "item": "work_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-work-a1",
+   "id": "3e9f0fd0-4ea3-4542-834a-eaec258a857a",
+   "credits": 0.5
+  },
+  {
+   "budget": "look",
+   "item": "chain_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-chain-a1",
+   "id": "fe308f65-20d6-400b-a62a-510d88cde67d",
+   "credits": 0.5
+  },
+  {
+   "budget": "look",
+   "item": "plate_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-plate-a1",
+   "id": "2ad7d70a-1ddf-4db0-a368-3a5e149e9e7b",
+   "credits": 0.5
+  },
+  {
+   "budget": "look",
+   "item": "common_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-common-a1-model",
+   "id": "6fb5d7c9-3dba-4f8f-9a8a-05b7fa1d01ae",
+   "credits": 5.0
+  },
+  {
+   "budget": "look",
+   "item": "work_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-work-a1-model",
+   "id": "db183420-69c4-45dc-9930-43929749addc",
+   "credits": 5.0
+  },
+  {
+   "budget": "look",
+   "item": "chain_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-chain-a1-model",
+   "id": "fe780e9e-427c-4c46-b6a4-5f25a939049b",
+   "credits": 5.0
+  },
+  {
+   "budget": "look",
+   "item": "plate_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-plate-a1-model",
+   "id": "7ed755df-4078-4c13-9ed2-f3d395afc673",
+   "credits": 5.0
   }
  ]
 }

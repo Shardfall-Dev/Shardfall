@@ -8,6 +8,8 @@ import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 S = json.load(open(os.path.join(HERE, 'configs', 'armor_sets_v1.json')))
+for _k, _D in list(S['ludo_items'].items()):   # variants ("base") inherit, as in make_armor_set.expand_ludo_items
+    if isinstance(_D, dict) and 'base' in _D: _M = dict(S['ludo_items'][_D['base']]); _M.update({x: y for x, y in _D.items() if x != 'base'}); S['ludo_items'][_k] = _M
 LAYERS = {L['id'] for L in json.load(open(os.path.join(HERE, 'configs', 'hero_male.json')))['layers']}
 EQ = open(os.path.join(ROOT, 'src', 'equipment.js'), encoding='utf-8').read()
 SLOTS = set(re.findall(r"\{ id: '(\w+)', n: '", EQ)); ITEMS = set(re.findall(r"^p\('(\w+)'", EQ, re.M))

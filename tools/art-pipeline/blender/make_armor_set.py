@@ -378,6 +378,16 @@ def aim_in_rest(arm, bone, aim):
     return d.normalized()
 
 
+def expand_ludo_items(S):
+    """A ludo_items entry with "base": <key> is a variant (roster way "V", 0 credits): it takes every field of that entry and
+    overrides some, e.g. length_m, width_scale (cross-section only) or haft_stretch {"below": z in m from the grip, "factor"}."""
+    L = S.get('ludo_items', {})
+    for k, D in list(L.items()):
+        if isinstance(D, dict) and 'base' in D:
+            M = dict(L[D['base']]); M.pop('game_items', None); M.update({x: y for x, y in D.items() if x != 'base'}); M['variant_of'] = D['base']; L[k] = M
+    return S
+
+
 def ludo_piece(rig, S, key, layer_override=None):
     D = S['ludo_items'][key]; path = os.path.join(ROOT, D['glb'])
     ob = import_item(path); ob.name = 'ARM_ludo_' + key; me = ob.data
@@ -405,7 +415,17 @@ def ludo_piece(rig, S, key, layer_override=None):
         fitinfo = {'scale': round(s, 4), 'head_bbox_m': [round(x, 3) for x in (hi - lo)]}
     elif fit == 'sword':
         me.transform(Matrix.Translation(Vector((0, 0, -D['grip_y']))))
-        a, b = bb(); me.transform(Matrix.Scale(D['length_m'] / (b.z - a.z), 4))
+        if D.get('spin_deg'): me.transform(Matrix.Rotation(math.radians(D['spin_deg']), 4, 'Z'))   # blade into the swing plane
+        a, b = bb(); s = D['length_m'] / (b.z - a.z)
+        near = [v.co for v in me.vertices if abs(v.co.z) < 0.02 * (b.z - a.z)]   # centre the haft at the grip on the hand axis
+        if near and not D.get('keep_centre'):
+            me.transform(Matrix.Translation(Vector((-(min(p.x for p in near) + max(p.x for p in near)) / 2, -(min(p.y for p in near) + max(p.y for p in near)) / 2, 0))))
+        if 'haft_stretch' in D:   # longer haft: stretch everything below the cut (model units above the grip), the head moves up
+            hs = D['haft_stretch']; zc = hs['below'] / s; f = hs['factor']
+            for v in me.vertices: v.co.z = v.co.z * f if v.co.z < zc else v.co.z + zc * (f - 1)
+            a, b = bb()
+        me.transform(Matrix.Scale(s, 4))
+        if 'width_scale' in D: me.transform(Matrix.Diagonal((D['width_scale'], D['width_scale'], 1.0, 1.0)))
         w0, w1 = H['R_Wrist'], rig.end('R_Wrist'); f = (w0 - H['R_Elbow']).normalized()
         hand = w0 + (w1 - w0).normalized() * 0.07
         fwd = Vector((0, -1, 0)); fwd = (fwd - f * fwd.dot(f)).normalized()
@@ -438,7 +458,7 @@ def resolve(S, ref):
 
 def main():
     global ROOT
-    o = args(); S = json.load(open(o['sets'])); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(o['sets'])))))
+    o = args(); S = expand_ludo_items(json.load(open(o['sets']))); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(o['sets'])))))
     if o['outfit'] not in S['outfits']: raise SystemExit('make_armor_set: no outfit %s (have %s)' % (o['outfit'], ', '.join(S['outfits'])))
     arm = bpy.data.objects['Armature']; body = [x for x in bpy.data.collections['body'].objects if x.type == 'MESH'][0]
     arm.data.pose_position = 'REST'; bpy.context.view_layer.update()

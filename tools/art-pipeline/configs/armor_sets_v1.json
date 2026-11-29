@@ -624,8 +624,7 @@
    "length_m": 1.0,
    "tilt_deg": 35,
    "game_items": [
-    "longsword",
-    "broadsword"
+    "longsword"
    ],
    "classes": [
     {
@@ -720,6 +719,1116 @@
     ],
     "about": "war-mode stance: head up at head height (owner's reference), on the gripping clip"
    }
+  },
+  "knife": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/knife.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.35,
+   "length_m": 0.3,
+   "tilt_deg": 35,
+   "game_items": [
+    "knife"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "kryss": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/kryss.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.38,
+   "length_m": 0.55,
+   "tilt_deg": 35,
+   "game_items": [
+    "kryss"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "mace": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/mace.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.35,
+   "length_m": 0.75,
+   "tilt_deg": 35,
+   "game_items": [
+    "mace"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "war_hammer": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/hammer.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.32,
+   "length_m": 0.85,
+   "tilt_deg": 35,
+   "game_items": [
+    "hammer"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "hatchet": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/hatchet.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.3,
+   "length_m": 0.55,
+   "tilt_deg": 35,
+   "game_items": [
+    "hatchet"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "pickaxe": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/pickaxe.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.3,
+   "length_m": 0.85,
+   "tilt_deg": 35,
+   "game_items": [
+    "pickaxe"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "war_axe": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/waraxe.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.32,
+   "length_m": 0.8,
+   "tilt_deg": 35,
+   "game_items": [
+    "waraxe"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "glaive": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/glaive.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.1,
+   "length_m": 1.9,
+   "tilt_deg": 10,
+   "game_items": [
+    "glaive"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "spear": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/spear.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.1,
+   "length_m": 1.9,
+   "tilt_deg": 10,
+   "game_items": [
+    "spear"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "shortbow": {
+   "glb": "assets/art/ludo/items-batch2/v1.0.0/model/shortbow.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.0,
+   "length_m": 1.2,
+   "tilt_deg": 35,
+   "game_items": [
+    "shortbow"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ],
+   "keep_centre": true
+  },
+  "dagger": {
+   "glb": "assets/art/ludo/items-pilot/v1.0.0/model/dagger.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.38,
+   "length_m": 0.38,
+   "tilt_deg": 35,
+   "game_items": [
+    "dagger"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "battle_axe": {
+   "glb": "assets/art/ludo/items-pilot/v1.0.0/model/battleaxe.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.25,
+   "length_m": 1.1,
+   "tilt_deg": 35,
+   "game_items": [
+    "battleaxe"
+   ],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "cutlass": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/cutlass.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.4,
+   "length_m": 0.85,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "katana": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/katana.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.38,
+   "length_m": 0.95,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "scimitar": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/scimitar.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.4,
+   "length_m": 0.9,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "northern_sword": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/northern_sword.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.38,
+   "length_m": 1.0,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "butcher_knife": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/butcher_knife.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.35,
+   "length_m": 0.4,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "cleaver": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/cleaver.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.32,
+   "length_m": 0.4,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "double_axe": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/double_axe.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.28,
+   "length_m": 1.0,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ],
+   "spin_deg": 90
+  },
+  "executioner_axe": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/executioner_axe.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.2,
+   "length_m": 1.2,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "large_battle_axe": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/large_battle_axe.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.2,
+   "length_m": 1.25,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "bardiche": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/bardiche.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.1,
+   "length_m": 1.8,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "hammer_pick": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/hammer_pick.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.32,
+   "length_m": 0.85,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "smith_hammer": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/smith_hammer.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.3,
+   "length_m": 0.55,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "gnarled_staff": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/gnarled_staff.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.05,
+   "length_m": 1.75,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "wood",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "metal",
+     "sat": [
+      0.0,
+      0.22
+     ]
+    }
+   ],
+   "width_scale": 0.6
+  },
+  "crook": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/crook.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.05,
+   "length_m": 1.8,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "wood",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "metal",
+     "sat": [
+      0.0,
+      0.22
+     ]
+    }
+   ]
+  },
+  "wand": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/wand.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.3,
+   "length_m": 0.45,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "pitchfork": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/pitchfork.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.1,
+   "length_m": 1.7,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "wood",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "metal",
+     "sat": [
+      0.0,
+      0.22
+     ]
+    }
+   ]
+  },
+  "war_fork": {
+   "glb": "assets/art/ludo/items-roster/v1.0.0/model/war_fork.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": -0.1,
+   "length_m": 1.9,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ]
+  },
+  "club": {
+   "glb": "assets/art/blender/roster-simple/v1.0.0/club.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.12,
+   "length_m": 0.8,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "wood",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "metal",
+     "sat": [
+      0.0,
+      0.22
+     ]
+    }
+   ],
+   "about": "Built by blender/build_simple_weapons.py (roster way B, 0 credits)."
+  },
+  "maul": {
+   "glb": "assets/art/blender/roster-simple/v1.0.0/maul.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.25,
+   "length_m": 1.06,
+   "tilt_deg": 35,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "R",
+     "kind": "metal",
+     "default": true
+    },
+    {
+     "ch": "G",
+     "kind": "wood",
+     "sat": [
+      0.25,
+      1.0
+     ],
+     "hue": [
+      10,
+      50
+     ],
+     "val": [
+      0.12,
+      0.85
+     ]
+    }
+   ],
+   "about": "Built by blender/build_simple_weapons.py (roster way B, 0 credits)."
+  },
+  "quarterstaff": {
+   "glb": "assets/art/blender/roster-simple/v1.0.0/quarterstaff.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.7,
+   "length_m": 1.8,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "wood",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "metal",
+     "sat": [
+      0.0,
+      0.22
+     ]
+    }
+   ],
+   "about": "Built by blender/build_simple_weapons.py (roster way B, 0 credits)."
+  },
+  "black_staff": {
+   "glb": "assets/art/blender/roster-simple/v1.0.0/black_staff.glb",
+   "slot": "weapon",
+   "bone": "R_Wrist",
+   "fit": "sword",
+   "grip_y": 0.7,
+   "length_m": 1.79,
+   "tilt_deg": 10,
+   "game_items": [],
+   "classes": [
+    {
+     "ch": "G",
+     "kind": "wood",
+     "default": true
+    },
+    {
+     "ch": "R",
+     "kind": "metal",
+     "val": [
+      0.2,
+      1.0
+     ],
+     "sat": [
+      0.0,
+      0.2
+     ]
+    }
+   ],
+   "about": "Built by blender/build_simple_weapons.py (roster way B, 0 credits)."
+  },
+  "broadsword": {
+   "base": "longsword",
+   "length_m": 0.9,
+   "width_scale": 1.35,
+   "about": "Variant (roster way V, 0 credits)."
+  },
+  "thin_longsword": {
+   "base": "longsword",
+   "length_m": 1.15,
+   "width_scale": 0.75,
+   "about": "Variant (roster way V, 0 credits)."
+  },
+  "axe": {
+   "base": "war_axe",
+   "haft_stretch": {
+    "below": 0.35,
+    "factor": 1.4
+   },
+   "about": "Variant (roster way V, 0 credits)."
+  },
+  "two_handed_axe": {
+   "base": "battle_axe",
+   "haft_stretch": {
+    "below": 0.55,
+    "factor": 1.5
+   },
+   "about": "Variant (roster way V, 0 credits)."
+  },
+  "short_spear": {
+   "base": "spear",
+   "length_m": 1.4,
+   "tilt_deg": 25,
+   "about": "Variant (roster way V, 0 credits)."
   }
  },
  "outfits": {

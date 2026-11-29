@@ -101,3 +101,11 @@ roster3	crook	create3DModel	sf-roster3-crook-model	ea175005-5266-4909-9b43-b1647
 roster3	wand	create3DModel	sf-roster3-wand-model	cdfd8de9-9fd1-4749-94aa-b164c5221304	4
 roster3	pitchfork	create3DModel	sf-roster3-pitchfork-model	a30b1a6b-61ff-41c8-8f82-1f36fa0d30e2	4
 roster3	war_fork	create3DModel	sf-roster3-war-fork-model	ac07deeb-9d3c-41e7-820f-52957c98e975	4
+look	common_a1	create3DModelImage	sf-look-common-a1	8141364f-e754-4f1e-8e08-ba67633428ef	0.5
+look	work_a1	create3DModelImage	sf-look-work-a1	3e9f0fd0-4ea3-4542-834a-eaec258a857a	0.5
+look	chain_a1	create3DModelImage	sf-look-chain-a1	fe308f65-20d6-400b-a62a-510d88cde67d	0.5
+look	plate_a1	create3DModelImage	sf-look-plate-a1	2ad7d70a-1ddf-4db0-a368-3a5e149e9e7b	0.5
+look	common_a1	create3DModel:prop+rig	sf-look-common-a1-model	6fb5d7c9-3dba-4f8f-9a8a-05b7fa1d01ae	5
+look	work_a1	create3DModel:prop+rig	sf-look-work-a1-model	db183420-69c4-45dc-9930-43929749addc	5
+look	chain_a1	create3DModel:prop+rig	sf-look-chain-a1-model	fe780e9e-427c-4c46-b6a4-5f25a939049b	5
+look	plate_a1	create3DModel:prop+rig	sf-look-plate-a1-model	7ed755df-4078-4c13-9ed2-f3d395afc673	5
