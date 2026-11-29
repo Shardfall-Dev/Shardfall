@@ -12,16 +12,30 @@
       skinOk: d && Object.keys(d.skin || {}).every(k => !!S.SF.ITEMS[k]), rareOk: d && (d.rare || []).every(([k]) => !!S.SF.ITEMS[k]) };
   }
   out.log = S.B2_LOG;
-  // 2) art: recoloured sheets decode and differ from the base; procedural variants draw
-  for (let i = 0; i < 80 && ids.some(id => S.MON[id].tint && !S.BSI[id] && !S.MSI[id]); i++) await new Promise(r => setTimeout(r, 50));
+  // 2) art: a variant of a Ludo creature shares its base's sheet through BALIAS and is painted with its own colour (drawn through the game's own
+  //    drawBestiary and compared with the base); a variant of an older sheet gets a recoloured copy; procedural variants draw
+  const wait = async (f, n = 200) => { for (let i = 0; i < n && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
+  const draw = (type, vari) => { const c = document.createElement('canvas'); c.width = 200; c.height = 200; const g = c.getContext('2d', { willReadFrequently: true });
+    const e = { type, sect: 0, speed: 0, id: 1, vari, state: 'idle', kind: 'mon' }; const ok = S.drawBestiary(g, e, 100, 150); return ok ? g.getImageData(0, 0, 200, 200).data : null; };
+  for (const id of ids) { const d = S.MON[id]; if (S.BALIAS[id]) S.bsLoad(id); else if (d.tint && !S.BSI[d.art]) S.bsLoad(d.art); }
+  for (let i = 0; i < 80 && ids.some(id => S.MON[id].tint && !S.BALIAS[id] && !S.BSI[id] && !S.MSI[id]); i++) await new Promise(r => setTimeout(r, 50));
   for (const id of ids) {
-    const d = S.MON[id], im = S.BSI[id] || S.MSI[id], base = S.BSI[d.art] || S.MSI[d.art];
+    const d = S.MON[id];
+    if (S.BALIAS[id]) {
+      const base = S.BALIAS[id]; S.bsLoad(base); S.bsLoad(id);
+      const ready = await wait(() => S.BSR[id] && S.BSR[base] && S.BSM[base] && S.BSM[id], 300);
+      if (!ready) { out.art[id] = { kind: 'alias', loaded: false, base }; continue; }
+      const A = draw(base, 0), B = draw(id), mean = D => { let r = 0, g = 0, b = 0, n = 0; for (let k = 0; D && k < D.length; k += 4) if (D[k + 3] > 200) { r += D[k]; g += D[k + 1]; b += D[k + 2]; n++; } return n ? [r / n, g / n, b / n, n] : [0, 0, 0, 0]; };
+      const ma = mean(A), mb = mean(B);
+      out.art[id] = { kind: 'alias', loaded: true, base, paint: d.paint || null, solid: mb[3], shift: Math.round(Math.abs(ma[0] - mb[0]) + Math.abs(ma[1] - mb[1]) + Math.abs(ma[2] - mb[2])), scale: d.artScale || 1 };
+      continue; }
+    const im = S.BSI[id] || S.MSI[id], base = S.BSI[d.art] || S.MSI[d.art];
     if (!d.tint) { const s = S.beastSprite({ type: id, sect: 0, speed: 0, state: 'idle' }); out.art[id] = { kind: 'procedural', w: s.width, h: s.height }; continue; }
     if (!im || !base) { out.art[id] = { kind: 'sheet', loaded: false }; continue; }
     const w = base.naturalWidth || base.width, h = base.naturalHeight || base.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(base, 0, 0); const A = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); g.drawImage(im, 0, 0); const B = g.getImageData(0, 0, w, h).data;
     let alphaSame = true, changed = 0; for (let k = 0; k < A.length; k += 4) { if (A[k + 3] !== B[k + 3]) alphaSame = false; if (A[k] !== B[k] || A[k + 1] !== B[k + 1] || A[k + 2] !== B[k + 2]) changed++; }
-    out.art[id] = { kind: 'sheet', loaded: true, w: im.width, h: im.height, bw: w, bh: h, alphaSame, changed };
+    out.art[id] = { kind: 'sheet', loaded: true, w: im.width, h: im.height, bw: w, bh: h, alphaSame, changed, rows: !!S.BSR[id] };
   }
   // 3) spawners: every new creature has somewhere to live
   for (const s of S.SPAWNS) if (S.B2[s.type] || s.b2) { const o = out.spawners[s.type] || (out.spawners[s.type] = { n: 0, regions: [], camp: 0, wild: 0 }); o.n++; if (o.regions.length < 4) o.regions.push(s.region); if (s.camp) o.camp++; if (s.eco) o.wild++; }

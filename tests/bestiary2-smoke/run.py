@@ -37,8 +37,11 @@ with sync_playwright() as p:
     if ref.get('community', {}).get('skills', {}).get('Magery'):
       check(f'{id}: casts (UO Magery) through the creature-spell path', bool(d['ranged2'] and d['ranged2']['magic']), d['ranged2'])
     a = out['art'][id]
-    if a['kind'] == 'sheet':
-      check(f'{id}: recoloured sheet decodes at the base size with the base alpha', a['loaded'] and a['w'] == a['bw'] and a['h'] == a['bh'] and a['alphaSame'], a)
+    if a['kind'] == 'alias':
+      check(f'{id}: shares {a["base"]}\'s Ludo sheet through BALIAS and draws it', a['loaded'] and a['solid'] > 300, a)
+      if a['paint']: check(f'{id}: its own paint colour changes the base art ({a["paint"]})', a['shift'] > 8, a)
+    elif a['kind'] == 'sheet':
+      check(f'{id}: recoloured sheet decodes at the base size with the base alpha', a['loaded'] and a['w'] == a['bw'] and a['h'] == a['bh'] and a['alphaSame'] and a['rows'], a)
       check(f'{id}: recolour actually changes pixels', a.get('changed', 0) > 1000, a)
     else:
       check(f'{id}: procedural sprite draws', a['w'] > 0 and a['h'] > 0, a)

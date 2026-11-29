@@ -39,20 +39,20 @@ const B2_REF = {   // mids of the reference ranges: hits, melee damage, melee sk
    · tint [r, g, b] multipliers and lift for sheet art, or col for procedural art · artScale · eco: overrides on the base profile
    · cast: spell circle · sf: Shardfall adjustments, each with its reason */
 const B2 = {
-  great_hart:     { base: 'deer', baseRef: 'hind', n: 'great hart', col: '#6a4428', artScale: 1.15, size: 1.2, eco: { grp: [1, 2] } },
-  black_bear:     { base: 'bear', baseRef: 'brown_bear', n: 'black bear', col: '#2c2622', artScale: .95, size: 1.35, eco: { temper: 'passive' }, why: 'UO black bears only fight back (community FightMode.Aggressor)' },
-  grizzly_bear:   { base: 'bear', baseRef: 'brown_bear', n: 'grizzly bear', col: '#6e5640', artScale: 1.2, size: 1.6, eco: { terr: 34, resp: 420 } },
-  timber_wolf:    { base: 'dire_wolf', baseRef: 'dire_wolf', n: 'timber wolf', tint: [1.08, .92, .78, 6], artScale: .86, size: .95, eco: { temper: 'passive', prey: ['hare', 'deer'], grp: [2, 3], resp: 120 }, why: 'UO timber wolves only fight back (community FightMode.Aggressor); they still hunt' },
+  great_hart:     { base: 'deer', paint: '#6e4a2c', baseRef: 'hind', n: 'great hart', col: '#6a4428', artScale: 1.15, size: 1.2, eco: { grp: [1, 2] } },
+  black_bear:     { base: 'bear', paint: '#2e2a28', baseRef: 'brown_bear', n: 'black bear', col: '#2c2622', artScale: .95, size: 1.35, eco: { temper: 'passive' }, why: 'UO black bears only fight back (community FightMode.Aggressor)' },
+  grizzly_bear:   { base: 'bear', paint: '#8a6a48', baseRef: 'brown_bear', n: 'grizzly bear', col: '#6e5640', artScale: 1.2, size: 1.6, eco: { terr: 34, resp: 420 } },
+  timber_wolf:    { base: 'dire_wolf', paint: '#6b5a45', baseRef: 'dire_wolf', n: 'timber wolf', tint: [1.08, .92, .78, 6], artScale: .86, size: .95, eco: { temper: 'passive', prey: ['hare', 'deer'], grp: [2, 3], resp: 120 }, why: 'UO timber wolves only fight back (community FightMode.Aggressor); they still hunt' },
   grey_wolf:      { base: 'dire_wolf', baseRef: 'dire_wolf', n: 'grey wolf', tint: [.95, .97, 1.02, 14], artScale: .9, size: 1, eco: { temper: 'passive', prey: ['hare', 'deer'], grp: [2, 3], resp: 120 }, why: 'UO grey wolves only fight back (community FightMode.Aggressor); they still hunt' },
   dread_spider:   { base: 'giant_spider', baseRef: 'giant_spider', n: 'dread spider', tint: [.82, .62, 1.05, -6], artScale: 1.12, size: 1.3, cast: 5, poison: [4, .4], eco: { grp: [1, 1], resp: 420 }, why: 'Lethal poison (UO) is capped at Deadly, Shardfall\'s top tier' },
-  orcish_mage:    { base: 'orc', n: 'orcish mage', tint: [.86, .9, 1.12, 0], artScale: .98, cast: 4, eco: { grp: [1, 1] }, loot: { black_pearl: [0, 3], nightshade: [0, 3], ginseng: [0, 2] } },
-  orcish_lord:    { base: 'orc', n: 'orcish lord', tint: [.78, .8, .74, -10], artScale: 1.1, size: 1.12, eco: { grp: [1, 1], call: 20 } },
-  orc_captain:    { base: 'orc', n: 'orc captain', tint: [1.12, .84, .78, 0], artScale: 1.05, size: 1.08, eco: { grp: [1, 1], call: 20 }, rare: [['waraxe', .08]] },
-  skeletal_knight:{ base: 'skeleton', n: 'skeletal knight', tint: [.8, .84, .95, -6, .5], armored: 1, eco: { grp: [1, 1], resp: 240 } },
-  skeletal_mage:  { base: 'skeleton', n: 'skeletal mage', tint: [.86, .78, 1.1, 0], cast: 4, eco: { grp: [1, 1], resp: 240 }, loot: { garlic: [0, 3], black_pearl: [0, 2] } },
+  orcish_mage:    { base: 'orc', paint: '#6f7a8c', n: 'orcish mage', tint: [.86, .9, 1.12, 0], artScale: .98, cast: 4, eco: { grp: [1, 1] }, loot: { black_pearl: [0, 3], nightshade: [0, 3], ginseng: [0, 2] } },
+  orcish_lord:    { base: 'orc', paint: '#8e9189', n: 'orcish lord', tint: [.78, .8, .74, -10], artScale: 1.1, size: 1.12, eco: { grp: [1, 1], call: 20 } },
+  orc_captain:    { base: 'orc', paint: '#9a5a3c', n: 'orc captain', tint: [1.12, .84, .78, 0], artScale: 1.05, size: 1.08, eco: { grp: [1, 1], call: 20 }, rare: [['waraxe', .08]] },
+  skeletal_knight:{ base: 'skeleton', paint: '#4a4440', n: 'skeletal knight', tint: [.8, .84, .95, -6, .5], armored: 1, eco: { grp: [1, 1], resp: 240 } },
+  skeletal_mage:  { base: 'skeleton', paint: '#7d6f96', n: 'skeletal mage', tint: [.86, .78, 1.1, 0], cast: 4, eco: { grp: [1, 1], resp: 240 }, loot: { garlic: [0, 3], black_pearl: [0, 2] } },
   stone_harpy:    { base: 'harpy', n: 'stone harpy', tint: [.9, .92, .94, 10, .2], artScale: 1.08, size: 1.1, armored: 1, eco: { grp: [1, 1], resp: 300 } },
   stone_gargoyle: { base: 'gargoyle', n: 'stone gargoyle', tint: [.86, .88, .9, 14, .15], artScale: 1.1, size: 1.25, armored: 1, eco: { resp: 420 } },
-  lich:           { base: 'lich_lord', n: 'lich', tint: [.8, .95, .88, -8], artScale: .88, size: 1.15, cast: 5, eco: { resp: 600 }, notBoss: 1, adjust: { dmgK: .7 }, why: 'the base is the named boss: a plain lich is not a boss and drops no boss loot. sf: its UO melee (24-26) is twice the Lich Lord\'s; Shardfall keeps a lich\'s danger in its spells and holds its melee below the boss\'s (×0.7)' } };
+  lich:           { base: 'lich_lord', paint: '#2d4a3a', n: 'lich', tint: [.8, .95, .88, -8], artScale: .88, size: 1.15, cast: 5, eco: { resp: 600 }, notBoss: 1, adjust: { dmgK: .7 }, why: 'the base is the named boss: a plain lich is not a boss and drops no boss loot. sf: its UO melee (24-26) is twice the Lich Lord\'s; Shardfall keeps a lich\'s danger in its spells and holds its melee below the boss\'s (×0.7)' } };
 const B2_CAST = { 4: [9, 13], 5: [11, 16], 6: [13, 19] };   // spell damage by circle, before the creature-damage doubling (the wisp is 4, the Lich Lord's bolt 6)
 const B2_LOG = [];   // what the derivation did, for the audit doc and tests (window.__SF.B2_LOG)
 const b2r = (a, b) => (b ? a / b : 1);
@@ -66,6 +66,7 @@ function b2Derive(id) {
   delete d._x2; delete d._t2a; delete d.tame;
   if (v.col) d.col = v.col; else delete d.col;
   if (v.tint) d.tint = v.tint;
+  if (v.paint) d.paint = v.paint;
   if (b.loot) { d.loot = {}; for (const k in b.loot) d.loot[k] = k === 'gold' ? b.loot[k].map(x => Math.round(x * fK)) : b.loot[k].slice(); }
   if (v.loot) Object.assign(d.loot, v.loot);
   if (b.skin) { d.skin = {}; for (const k in b.skin) { const K = k.startsWith('hide') && R1.hides && R0.hides ? cl(R1.hides / R0.hides, .5, 2) : k === 'meat' && R1.meat && R0.meat ? cl(R1.meat / R0.meat, .5, 2) : 1; d.skin[k] = b.skin[k].map(x => Math.max(1, Math.round(x * K))); } }
@@ -115,15 +116,19 @@ function b2TintSheet(im, t) {
   g.putImageData(D, 0, 0); return c;
 }
 let b2ArtTimer = 0;
+/* Art, once the base sheet is known. A base with a colour mask (every Ludo creature, bestiary v1.2.0 on) is shared: the variant gets the base's
+   layout, sheet rows and mask through BALIAS and is painted with its own `paint` colour, the way the pack's own colour variants are. A base
+   without a mask (the older v1 sheets) gets a recoloured copy of its sheet, made once when the base has decoded. Procedural art just reads the colour. */
 function b2Art() {
   let pending = 0;
   for (const id in B2) {
-    const d = MON[id]; if (!d || !d.tint) continue; const a = d.art;
+    const d = MON[id]; if (!d) continue; const a = d.art;
     try {
-      if (BESTIARY.src[a]) {
-        if (BMOB[a] && !BMOB[id]) BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: undefined });   // v1.2.0+ creatures carry their own animation layout: a variant shares its base's (no mask variants of its own; the tint is the colour)
-        if (!BSI[id]) { if (BSI[a]) BSI[id] = b2TintSheet(BSI[a], d.tint); else pending++; } }
-      else if (MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (!MSI[id]) { if (MSI[a]) MSI[id] = b2TintSheet(MSI[a], d.tint); else pending++; } }
+      if (BESTIARY.src[a] && BESTIARY.mask && BESTIARY.mask[a] && BMOB[a]) {
+        if (!BALIAS[id]) { BALIAS[id] = a; BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: d.paint ? [{ id: 'natural' }, { id, primary: d.paint }] : undefined }); d.bsVari = d.paint ? 1 : 0; }
+      } else if (d.tint && BESTIARY.src[a]) {
+        if (!BSI[id]) { if (BSI[a]) { BSI[id] = b2TintSheet(BSI[a], d.tint); BSR[id] = bsRows(BSI[id]); } else pending++; } }
+      else if (d.tint && MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (!MSI[id]) { if (MSI[a]) MSI[id] = b2TintSheet(MSI[a], d.tint); else pending++; } }
     } catch (err) { console.warn('bestiary2: could not recolour', id, err); }
   }
   if (pending && !b2ArtTimer) b2ArtTimer = setInterval(() => { b2ArtTimer && clearInterval(b2ArtTimer); b2ArtTimer = 0; b2Art(); }, 400);
