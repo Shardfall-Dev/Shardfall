@@ -30,7 +30,9 @@ const node = { kind: 'node', x: face.x, y: face.y, t: S.T.RK, skill: 'mining', n
 for (let k = 0; k < 40 && SF.count(P.pack, 'ore') - oreBefore < 3; k++) { if (!P.task) S.startGather(node); step(2.2); }
 out.mined = SF.count(P.pack, 'ore') - oreBefore;
 out.oreToForge = walk(adit.slice().reverse().concat([L(589, 285.6), L(579, 291), L(567, 301), FORGE]));
-const barsBefore = SF.count(P.pack, 'ironbar'); for (let k = 0; k < 6 && SF.count(P.pack, 'ironbar') === barsBefore; k++) { S.startCraft('ironbar', 1); step(4); }
+const barsBefore = SF.count(P.pack, 'ironbar'); S.setRng(() => 0);   // the smelt roll is forced: a new character can fail it, and a failed attempt loses ore, leaving too little for a second try (this checks the walk, not the dice)
+for (let k = 0; k < 6 && SF.count(P.pack, 'ironbar') === barsBefore; k++) { S.startCraft('ironbar', 1); step(4); }
+S.setRng(null);
 out.smelted = SF.count(P.pack, 'ironbar') - barsBefore;
 out.forgeToBank = walk([L(559, 288), L(558.5, 282), L(558.5, 279.2)]);
 talkTo('Hobb'); out.bankPanel = S.PANEL_K; const bar = P.pack.items.find(i => i.id === 'ironbar'); if (bar) S.ACT.dep({ u: bar.uid }); out.deposited = SF.count(P.bank, 'ironbar'); S.ACT.close();
