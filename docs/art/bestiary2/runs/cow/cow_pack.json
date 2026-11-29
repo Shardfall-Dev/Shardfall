@@ -13,8 +13,8 @@
  ],
  "supersample": 2,
  "elevation_deg": 30,
- "figure_height_m": 1.3,
- "figure_px": 52,
+ "figure_height_m": 1.05,
+ "figure_px": 42,
  "facing_offset_deg": 2.3,
  "outline": "#1c140e",
  "alpha_cut": 0,
@@ -106,7 +106,7 @@
   "walk": {
    "frames": 24,
    "duty": 0.6,
-   "stride_m": 0.9,
+   "stride_m": 0.73,
    "lift_m": 0.104,
    "bob_m": 0.015,
    "sway_deg": 3,
@@ -157,7 +157,7 @@
    "action": "Death",
    "frames": 8,
    "loop": false,
-   "drift_back_m": 0.7
+   "drift_back_m": 0.35
   }
  ],
  "bestiary": {
@@ -174,7 +174,7 @@
    "walk": {
     "action": "Walk",
     "pick": "all",
-    "strideTiles": 0.795,
+    "strideTiles": 0.645,
     "loop": true
    },
    "attack": {
@@ -230,10 +230,10 @@
   ],
   "weapon_drop_px": 8
  },
- "scale_note": "1.3 m (52 px) at 40 px per metre. Batch 2: check the attack and death rows for cell-edge problems in bestiary_pack output.",
+ "scale_note": "1.05 m (42 px) at 40 px per metre; shrunk because the lying corpse spanned the cell at the first size.",
  "pipeline": {
   "glb": "assets/art/ludo/cow/v1.0.0/model/cow_rigged.glb",
-  "height_m": 1.3,
+  "height_m": 1.05,
   "centre": "bbox",
   "quadruped": true,
   "anims": [],
