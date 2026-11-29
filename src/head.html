@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.85</title>
+<title>Shardfall v0.90</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -294,8 +294,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .subtabs{margin-top:-2px}.subtabs .btn{min-height:30px;font-size:11.5px}
 
 /* M4 HUD states */
-#b-run{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:58px;height:58px;border-radius:50%;z-index:6}
-.mirror #b-run{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
 #b-say{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 80px);width:42px;height:42px;z-index:6;display:none}
 @media (pointer:coarse){#b-say{display:flex}}
 .mirror #b-say{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
@@ -314,8 +312,9 @@ body.pan-open #b-say,body.scr-open #b-say{display:none}
 .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:620px;margin:auto;width:100%}
 .mgrid button{height:64px;border-radius:10px;background:linear-gradient(#1c2a48,#0e1628);border:1px solid var(--edge);font:600 14px var(--px)}
 #mapc{flex:1;width:100%;min-height:0;border-radius:10px;touch-action:none;border:1px solid var(--edge)}
-body.scr-open #act,body.scr-open #b-run,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
-body.pan-open #act,body.pan-open #b-run,body.pan-open #obj{display:none}
+body.scr-open #act,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
+body.pan-open #act{z-index:12}
+body.pan-open #obj{display:none}   /* v0.90: windows no longer hide the action buttons (hotbar, Sprint, Peace...) */
 #b-int[hidden],#b-cancel[hidden]{display:none}
 
 /* v0.14 crafting and guild panels */
@@ -609,9 +608,9 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <button class="round" id="b-page" data-a="page" style="--x:150px;--y:4px">Bar</button>
  <button class="round" id="b-war" data-a="war" style="--x:150px;--y:58px" aria-pressed="false" title="War / peace mode (Tab): only in war mode do you attack">Peace</button>
  <button class="round" id="b-int" data-a="interact" style="--x:0px;--y:146px;width:66px">Interact</button>
+ <button class="round" id="b-run" data-a="sprint" style="--x:150px;--y:112px">Sprint</button>
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
 </div>
-<button class="round" id="b-run" data-a="sprint">Sprint</button>
 <button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
 <form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>
 <div id="menuScr" role="dialog" aria-label="Game menu" hidden>

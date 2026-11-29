@@ -80,6 +80,13 @@ with sync_playwright() as p:
     check(ev("() => window.__t._nh > 40 && window.__t._npF === __SF.NPM.frame"), 'its overhead name height is still measured', ev("() => [window.__t._nh, window.__t._npF, __SF.NPM.frame]"))
     ev("() => __SF.toggleArm()"); pg.wait_for_timeout(250)
     check(red_px() < arm_red / 3, 'disarming removes the outline', red_px())
+    # v0.90: windows keep the action buttons on screen and never take WASD away
+    ev(OPEN); ev(CALM); ev("() => __SF.openPanel('bag')"); pg.wait_for_timeout(300)
+    vis = ev("() => ['#b-run', '#b-war', '#b-atk', '.slot'].every(s => { const e = document.querySelector(s), r = e.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return getComputedStyle(e).display !== 'none' && r.width > 0 && !!top && e.contains(top); })")
+    check(vis, 'with the backpack open Sprint, Peace, Attack and the hotbar stay visible and on top')
+    a = pos(); pg.keyboard.down('d'); pg.wait_for_timeout(700); pg.keyboard.up('d'); m = pos()
+    check(((m[0] - a[0]) ** 2 + (m[1] - a[1]) ** 2) ** .5 > 1.5, 'WASD walks with the backpack open', [a, m])
+    ev("() => __SF.closePanel()")
     check(not errs, 'no page errors', errs[:3])
     b.close()
 print(('FAILED: ' + str(len(fails))) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
