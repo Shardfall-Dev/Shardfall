@@ -22,7 +22,7 @@ with sync_playwright() as p:
   pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'net::' not in m.text else None)
   new_char(pg); o = run(pg, PLAY); print(json.dumps(o, indent=1))
   W = lambda k: o[k]['ok'] if isinstance(o.get(k), dict) and 'ok' in o[k] else False
-  K = 1.5 / pg.evaluate('() => __SF.SF.MOVE_SCALE')   # walk times below were measured at MOVE_SCALE 1.5 (walk 6.15 tiles/s); v0.80 slowed the world to 1.0
+  K = 1.5 / pg.evaluate('() => __SF.SF.MOVE_SCALE')   # walk times below were measured at MOVE_SCALE 1.5 (walk 6.15 tiles/s); v0.82 slowed the world to 1.0
   rng = lambda k, a, b: W(k) and a * K <= o[k]['t'] <= b * K
   check(o['start']['zone'] == 'quay' and o['start']['quaywarden'], 'new characters still start at Saltmarsh Quay with the Quaywarden')
   check(o['packetOut']['zone'] == 'vespar', 'Quay packet sails to Vespar')

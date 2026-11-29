@@ -269,7 +269,7 @@ function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
   if (JOY.on && !P.dead) { const jx = JOY.x - JOY.x0, jy = JOY.y - JOY.y0, m = Math.hypot(jx, jy); if (m > 10) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = Math.min(1, m / 56); JOY.sprint = !!P.sprintOn || (SETTINGS.stickSprint && m > 70); } }
-  else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.80): hold the right button and walk toward the cursor; hold Shift to run */
+  else if (RMB.on && !P.dead && !CHAT.open) {   /* UO-style mouse walking (v0.82): hold the right button and walk toward the cursor; hold Shift to run */
     const ps = { x: (SX(P.x, P.y) - CAM.x) / CAM.f, y: (SY(P.x, P.y) - CAM.y) / CAM.f }, jx = RMB.x - ps.x, jy = RMB.y - ps.y, m = Math.hypot(jx, jy);
     if (m > RMB_DEAD) { const tx = jx / HW + jy / HH, ty = jy / HH - jx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
   else if (KEYS.any) { const sx = (KEYS.r ? 1 : 0) - (KEYS.l ? 1 : 0), sy = (KEYS.d ? 1 : 0) - (KEYS.u ? 1 : 0); if (sx || sy) { const tx = sx / HW + sy / HH, ty = sy / HH - sx / HW, tm = Math.hypot(tx, ty); vx = tx / tm; vy = ty / tm; want = 1; JOY.sprint = !!KEYS.shift || !!P.sprintOn; } }
@@ -2426,7 +2426,7 @@ function drawEnt(e) {
   e._npF = NPM.frame; if (NPM.minY === Infinity) return;
   const h = cl(SY(e.x, e.y) - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
-/* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.80); a target you only selected
+/* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.82); a target you only selected
    keeps the ground ring. The sprite is drawn into a scratch canvas with the back buffer's own transform, its silhouette is laid
    down in red one back-buffer pixel out in all eight directions, then the sprite goes on top. Overhead-name heights are still measured (offset back). */
 const OUTL = { c: null, g: null, s: null, sg: null, ox: 0, oy: 0, W: 384, H: 384, col: '#ff2a1a', k: [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] };

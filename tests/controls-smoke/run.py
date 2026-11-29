@@ -1,11 +1,11 @@
-# Browser checks for v0.80 movement and targeting: the one world speed constant (walk 4.1, run 5.3 tiles/s), the lower sprint drain,
+# Browser checks for v0.82 movement and targeting: the one world speed constant (walk 4.1, run 5.3 tiles/s), the lower sprint drain,
 # UO-style mouse walking (hold the right button to walk toward the pointer, Shift to run, release stops, no browser menu over the
 # world), keyboard walking unchanged, and the red outline on the creature you are attacking (a selected target keeps its ring only).
 # usage: python3 tests/controls-smoke/run.py Shardfall_vX.html [/path/to/chrome] [--shots DIR]
 import sys, os, json
 from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.80.html'); chrome = args[1] if len(args) > 1 else '/usr/bin/google-chrome'
+f = os.path.abspath(args[0] if args else 'Shardfall_v0.82.html'); chrome = args[1] if len(args) > 1 else '/usr/bin/google-chrome'
 shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 if shots and shots in args: args.remove(shots)
 fails, errs = [], []

@@ -50,6 +50,7 @@ The creature data the rules need (atk, def, dmg, tele, rec, armour, ward, reach,
 | Client → server | |
 | --- | --- |
 | `target { nid }` / `target { nid: null }` | arm on a creature / stand down; a refusal comes back as `combat { k: 'refused', reason }` with your request id |
+| `war { on: true \| false }` (v8, v0.81) | take or leave the combat stance; leaving it stands the attack down. Arming with `target` takes it too. Nothing is swung from peace; ghosts are always at peace; peace on entering the world, never saved |
 | `resurrect { at: 'shrine' \| 'bound' }` | as a ghost |
 
 | Server → client | |
@@ -59,7 +60,7 @@ The creature data the rules need (atk, def, dmg, tele, rec, armour, ward, reach,
 | `combat { k: 'whiff', a, t }` | a creature's blow that found nobody in reach |
 | `combat { k: 'death', t, by, name }` / `combat { k: 'res', t, name }` | a death (creature or character) / a character restored |
 | `gain { skill, value }` / `gain { skill, value, stat, statValue }` | what you learned (only to you) |
-| `state.you { …, hp, hpMax, ghost, armed }` | your health, ghost and target |
+| `state.you { …, hp, hpMax, ghost, armed, war }` | your health, ghost, target and stance (`war` since v8) |
 
 `attack`, `damage`, `loot`, `skill`, `stat` and the rest are still refused as `not_authoritative`.
 

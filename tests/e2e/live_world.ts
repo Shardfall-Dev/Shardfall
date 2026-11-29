@@ -72,6 +72,7 @@ async function main() {
     let why: string | null = null;
     if (m.type === 'move') world.input(cid, m.p.inputs as any);
     else if (m.type === 'target') why = world.target(cid, m.p.nid as any);
+    else if (m.type === 'war') why = world.setWar(cid, m.p.on === true);
     else if (m.type === 'item') why = world.item(cid, m.p as any);
     else if (m.type === 'counter') why = world.counter(cid, m.p as any);
     else if (m.type === 'resurrect') why = world.resurrect(cid, m.p.at as any);
@@ -149,6 +150,13 @@ async function run(page: any, w: World, me: () => Actor, shots: string | null, p
   check(await page.evaluate((v: number) => (window as any).__ONLINE.player.skills.parrying.v === v, a.ch.skills.parrying.v), 'the client’s skill follows the server');
   check(await page.evaluate(() => /teaches you Parrying/.test(document.querySelector('#log')?.textContent || document.body.textContent || '')), 'the lesson is told in the journal');
   await shot('6-lesson-done');
+  // v0.81: war mode is the server's. Tab (desktop) or the Peace/War button takes and leaves the stance on the server too
+  await page.evaluate(() => { const b = document.querySelector('[data-a=close]') as HTMLElement | null; if (b) b.click(); }); await wait(300);
+  const toggle = async () => { if (phone) await page.evaluate(() => (document.querySelector('[data-a=war]') as HTMLElement).click()); else await page.keyboard.press('Tab'); await wait(400); };
+  check(a.war === false, 'peace on entering the world (server)');
+  await toggle(); check(a.war === true && await page.evaluate(() => (window as any).__ONLINE.player.war === true), 'War mode: the server takes the stance and the client shows it');
+  await wait(1700); check(await page.evaluate(() => (window as any).__ONLINE.player.war === true), 'the server’s state keeps the client in war mode');
+  await toggle(); check(a.war === false && a.armed === 0 && await page.evaluate(() => (window as any).__ONLINE.player.war === false), 'back to Peace on the server and the client');
   return { lesson: { parrying: a.ch.skills.parrying.v }, gold: SF.count(a.ch.pack, 'gold'), bank: a.ch.bank.items.map((i: any) => i.id + '×' + i.qty) };
 }
 

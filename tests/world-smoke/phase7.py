@@ -68,7 +68,7 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); T.depart(); S.AMB.at = S.GT + 1e9;   // no raid on this leg
     h.x = t.x + 25; h.y = t.y; if (!S.canStand(h, h.x, h.y)) h.x = t.x - 25; h._px = h.x; h._py = h.y; h.nav = null; h.life.goal = null;
     const waited = T.run(60, () => L.phase === 'travel'); const gapAtStart = Math.round(S.dist(h, t));
-    let worst = 0, sum = 0, n = 0; const end = T.run(260 * 1.5 / S.SF.MOVE_SCALE, () => {   /* a leg timed at MOVE_SCALE 1.5; the world walks slower since v0.80 */ const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
+    let worst = 0, sum = 0, n = 0; const end = T.run(260 * 1.5 / S.SF.MOVE_SCALE, () => {   /* a leg timed at MOVE_SCALE 1.5; the world walks slower since v0.82 */ const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
     return { waited, gapAtStart, why0: L.mind.why, worst: Math.round(worst * 10) / 10, mean: Math.round(sum / n * 10) / 10, end, town: L.town } }""")
   check(r['waited'] > 1 and r['gapAtStart'] < 10, f"Tobin waits for Hale ({r['waited']} s) and sets out with him beside him", r)
   check(r['end'] > 0 and r['town'] == 'vespar' and r['mean'] < 4 and r['worst'] < 9, f"Hale keeps beside him all the way to Vespar (mean {r['mean']} m, at most {r['worst']} m)", r)
@@ -98,11 +98,14 @@ with sync_playwright() as p:
     const tw = T.run(120, () => Rd.phase === 'wait'); const hidden = Rd.members.every(m => m.hidden), atSpot = Rd.members.every(m => Math.hypot(m.x - Rd.spot.x, m.y - Rd.spot.y) < 4);
     const ts = T.run(200, () => Rd.phase === 'strike'); const dStrike = Math.round(Math.hypot(t.x - Rd.spot.x, t.y - Rd.spot.y)), unhidden = Rd.members.every(m => !m.hidden), onHim = Rd.members.filter(m => m.target === t).length, shock = L.shock > S.GT;
     const tf = T.run(240, () => !S.AMB.raid); const fights = T.ev('CombatStarted', s0, e => e.actor === h.actorId).length;
-    return { party, cargo, tw, hidden, atSpot, ts, dStrike, unhidden, onHim, shock, tf, fights, last: S.AMB.last, stats: Object.assign({}, S.AMB.stats), home: T.band().filter(m => !m.raid).every(m => Math.hypot(m.x - T.camp().x, m.y - T.camp().y) < 20), errs: S.FRAME_ERR && S.FRAME_ERR.n } }""")
+    return { party, cargo, tw, hidden, atSpot, ts, dStrike, unhidden, onHim, shock, tf, fights, last: S.AMB.last, stats: Object.assign({}, S.AMB.stats), home: Rd.members.filter(m => !m.gone && !m.dead && m.hp > 0).every(m => Math.hypot(m.x - T.camp().x, m.y - T.camp().y) < 20), errs: S.FRAME_ERR && S.FRAME_ERR.n } }""")
   check(r.get('party', 0) >= 2 and r['cargo'] > 0, f"Tobin sets out with {r.get('cargo')} kinds of goods and the camp sends {r.get('party')} raiders", r)
   check(r['tw'] >= 0 and r['hidden'] and r['atSpot'], f"they reach the ambush point and lie hidden ({r['tw']} s)", r)
   check(r['ts'] > 0 and r['dStrike'] <= 8 and r['unhidden'] and r['onHim'] >= 1 and r['shock'], f"they rise when Tobin is {r['dStrike']} m away and go for him; he freezes for a moment", r)
   check(r['tf'] > 0 and r['fights'] >= 1, f"Hale fights them ({r['fights']} fights) and the raid ends: {r['last'] and r['last']['why']}", r)
+  # 'home' covers the raiders who survived (none when Hale kills all three). It used to cover every camp member not on the raid,
+  # which failed whenever one of them was off fighting at that moment (v0.74, seed 11: a bandit who stayed home was 33 m out,
+  # chasing Hale, as the last raider fell). A camp member answering a guard is the game working; it is not a raider coming home.
   check(r['stats']['strikes'] >= 1 and (r['stats']['drops'] + r['stats']['escaped'] + r['stats']['kills'] + r['stats']['lost']) >= 1 and r['home'], f"an outcome, the survivors back at the camp: {r['stats']}", r)
 
   # 5. without the escort: Tobin abandons the cart; the raiders carry the real goods home
