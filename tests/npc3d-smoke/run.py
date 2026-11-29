@@ -48,7 +48,7 @@ with sync_playwright() as p:
     civ = [r for r in looks if r['L']['outfit'] == 'common']
     ok(len({(r['L']['shirt'], r['L']['trous']) for r in civ}) >= 6, 'common clothes vary by palette (%d colourings)' % len({(r['L']['shirt'], r['L']['trous']) for r in civ}))
     # draw a sample of each outfit once its sheets load
-    for outfit in ('common', 'work', 'leather', 'chain', 'plate'):
+    for outfit in ('common', 'work', 'leather', 'chain', 'plate', 'robe', 'tabard', 'cloak'):
         s = next((r for r in looks if r['L']['outfit'] == outfit), None)
         if not s: continue
         n = None
