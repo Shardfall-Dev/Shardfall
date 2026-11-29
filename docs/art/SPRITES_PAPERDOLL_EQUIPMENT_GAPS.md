@@ -109,10 +109,10 @@ NPCs are drawn from the HERO3D sheets (`assets/art/blender/hero3d/v1.0.0/`, `src
 | Fitted leather, studded, ring (M12) | leather outfit | studded / ring patterns |
 | Mail (M13) | chain outfit (chain and ringmail) | — |
 | Plate (M15) | plate outfit | plate arms over mail (mixed sets) |
-| Robe (M08) | **missing**: common clothes in the robe colour | robe outfit (new mesh; no Ludo model owned) |
-| Surcoat / tabard (M09), heraldry | **missing** | tabard overlay sheet, recoloured to the regional primary |
-| Cloak (M10) | **missing** | cloak overlay sheet |
-| Helmets (M16) | **missing** | overlay sheets from owned GLBs: open_helm, closed_helm, norse_helm, bascinet, plate_helm (`assets/art/ludo/items-batch2`, `items-pilot`) |
-| Shields (M17) | **missing** | overlay sheets from owned GLBs: metal_shield, heater_shield, kite_shield, wooden_shield, buckler |
+| Robe (M08) | robe outfit (Ludo v1.1.0), recoloured to the robe colour | robe trims |
+| Surcoat / tabard (M09), heraldry | tabard outfit over mail (Ludo v1.1.0), recoloured to the regional colour | heraldry crest |
+| Cloak (M10) | hooded cloak outfit over leather (Ludo v1.1.0) | female cloak drape; cloak on the player |
+| Helmets (M16) | overlay sheets: open_helm, closed_helm, norse_helm, bascinet, plate_helm | caps, hoods, hats |
+| Shields (M17) | overlay sheets: metal_shield, heater_shield, kite_shield, wooden_shield | buckler, heraldic shield |
 | Weapons | the 15 rendered game weapons; the guard's or bandit's wardrobe weapon | staff (owned: gnarled_staff), smith hammer (owned) |
 | Props | pickaxe, hatchet, knife (rendered weapons) | fishing rod, book, tankard, lantern and the rest |

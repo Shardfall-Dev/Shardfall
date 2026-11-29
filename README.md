@@ -166,7 +166,9 @@ Every townsperson, guard, NPC adventurer, the hireling Wren and the human enemie
 - **Held.** Guards and human enemies hold their wardrobe weapon (mace, sword, spear, glaive, shortbow, dagger), and miners and woodcutters at work their pickaxe or hatchet, drawn like the player's weapon.
 - **Motion.** NPCs walk, run, take the war stance, swing with their weapon's attack, flinch when hit and lie down when knocked down, all from the simulation's own timing.
 - **Unchanged.** NPC names, save ids, rules, combat and the save format are untouched. Nothing an NPC wears is an item: no loot, no stats. `?npc3d=0` brings back the old sprites, and a page opened from disk keeps them (as with the 3D player).
-- **Not yet.** Helmets and caps, shields, cloaks, tabards and heraldry, and robes are not rendered yet: robed roles (mages, priests, healers, scholars, bankers, nobles) wear the common clothes in their robe colour for now, and the wardrobe still records every missing piece. These come in the next armour batch, rendered in Blender on the owner's PC from models already bought (no new Ludo spend for helmets and shields).
+- **Helmets and shields.** Five helmets (open, closed, norse, bascinet, plate) and four shields (metal, heater, kite, wooden) are rendered as their own sheets from models already owned and drawn over the outfit. Most guards wear their wardrobe helmet and many carry a shield, never beside a two-handed spear, glaive or bow. The 3D player wears them too.
+- **Robes, tabards and cloaks.** Three new outfits from Ludo (33 credits, both bodies): robed roles (mages, priests, healers, scholars, bankers, nobles) wear a robe in their robe colour, guards in mail wear a tabard over it in their regional colour, and rangers, outlaws, boat folk and leather-clad guards wear a hooded cloak.
+- **Not yet.** Heraldry on the tabard, caps, hoods and hats, aprons other than the work clothes, and most props (fishing rod, book, lantern). The female cloak hangs a little stiff and wide. The wardrobe still records every missing piece.
 
 ## v0.85 — The 3D player: dressed armour sets on both bodies, with every weapon
 
@@ -178,7 +180,7 @@ The player is now drawn from 3D renders instead of the Scout sheets.
 - **Fallback.** A missing sheet falls back to the Scout sheets. `?hero3d=0` turns the 3D player off, and a page opened straight from disk (file://) uses the Scout sheets, because sheets loaded from disk would block the canvas reads that nameplates and picking need.
 - **Pipeline.** `tools/art-pipeline/build_hero3d.py` rebuilds everything from the committed inputs. On the owner's RTX 4090 that took about 30 minutes for both bodies.
 - **Unchanged.** There is no save format change, no rules change, and NPCs keep their current sprites.
-- **Not yet.** Per-piece armour mixing (for example a plate chest with leather legs) shows the chest's whole set. Helmets, shields and cloaks are not drawn on the 3D player yet.
+- **Not yet.** Per-piece armour mixing (for example a plate chest with leather legs) shows the chest's whole set. Cloaks are not drawn on the 3D player yet (helmets and shields are, since v0.88).
 
 
 

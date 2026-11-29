@@ -1,6 +1,6 @@
 # Shardfall NPC look assignments v1.0
 
-Status: **production plan** (2026-11-28). **In game since v0.88** on the 3D sprites (`src/npc3d.js`): base family, palette and weapon are drawn; helmets, shields, cloaks, tabards, robes and most props wait for the next Blender batch (see §NPC 3D coverage in `docs/art/SPRITES_PAPERDOLL_EQUIPMENT_GAPS.md`). The default look of each NPC role, built from the armour bible (`docs/art/ARMOR_BIBLE.md`) and the costume matrix (`docs/art/NPC_COSTUME_MATRIX.md`). Documentation only: no game code, data or art changes.
+Status: **production plan** (2026-11-28). **In game since v0.88** on the 3D sprites (`src/npc3d.js`): base family, palette, weapon, helmets, shields, robes, tabards and cloaks are drawn; heraldry, caps, hoods and most props wait for a later batch (see §NPC 3D coverage in `docs/art/SPRITES_PAPERDOLL_EQUIPMENT_GAPS.md`). The default look of each NPC role, built from the armour bible (`docs/art/ARMOR_BIBLE.md`) and the costume matrix (`docs/art/NPC_COSTUME_MATRIX.md`). Documentation only: no game code, data or art changes.
 
 How to read it:
 
