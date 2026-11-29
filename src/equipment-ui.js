@@ -311,16 +311,17 @@ function bagItems(all) {
   return items;
 }
 /* rows of the grid: group headers (category sort) and rows of up to BAG.cols cells, each with a known height */
-function bagRows(items) {
-  const rows = []; let y = 0, cur = null, group;
+function bagRows(items) {   // v0.68: one continuous grid; a category label is a small tile inside the flow, so a single-item category no longer takes a whole line
+  const rows = [], tags = new Map(); let y = 0, cur = null, group;
+  const cnt = {}; for (const it of items) { const c = SF.ITEMS[it.id].cat || 'other'; cnt[c] = (cnt[c] || 0) + 1; }
+  const put = x => { if (!cur || cur.items.length >= BAG.cols) { cur = { items: [], y, h: CELL_H }; rows.push(cur); y += CELL_H; } cur.items.push(x); };
   for (const it of items) { const c = SF.ITEMS[it.id].cat || 'other';
-    if (bagSort === 'Category' && c !== group) { group = c; rows.push({ head: c, y, h: HEAD_H }); y += HEAD_H; cur = null; }
-    if (!cur || cur.items.length >= BAG.cols) { cur = { items: [], y, h: CELL_H }; rows.push(cur); y += CELL_H; }
-    cur.items.push(it); }
-  return { rows, h: y };
+    if (bagSort === 'Category' && c !== group) { group = c; if (cnt[c] > 1) { if (cur && cur.items.length >= BAG.cols - 1) cur = null; put({ head: c, n: cnt[c] }); } else tags.set(it, c); }   // a label never ends a row alone; a lone item carries its category as a small tag
+    put(it); }
+  return { rows, h: y, tags };
 }
-function bagCell(it, selected) {   // v0.29: the tile carries its tooltip key; the information popup (src/hud-ui.js) replaces the inline card and per-tile copies
-  return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}">${bagIcon(it, 34)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
+function bagCell(it, selected, tag) {   // v0.29: the tile carries its tooltip key; the information popup (src/hud-ui.js) replaces the inline card and per-tile copies
+  return `<button class="bagcell" data-a="baginspect" data-u="${it.uid}" data-tip="pack:${it.uid}" data-drag="pack:${it.uid}" data-drop="pack:${it.uid}" aria-pressed="${selected === it}" aria-haspopup="dialog" aria-label="${esc(iname(it))}">${tag ? `<u class="bagtag">${esc(cap1(tag))}</u>` : ''}${bagIcon(it, 34)}<small>${esc(SF.itemName(it))}</small>${it.qty > 1 ? '<strong>' + it.qty + '</strong>' : ''}${it.cond !== undefined && SF.WEARABLE(it.id) && it.cond < .2 * (it.maxc || 100) ? `<em class="wornmark">${it.cond <= 0 ? 'broken' : 'worn'}</em>` : ''}</button>`;
 }
 
 /* ---------- Classic view (v0.64): the same backpack, items placed freely on a leather bag ----------
@@ -406,10 +407,10 @@ function bagPanel2() {
   const selected = findU(P.pack, bagUid);   // v0.29: selection only highlights its tile; nothing is inserted above the grid, so it never moves
   if (style === 'classic') h += bagClassic(items, selected);
   else {
-    const { rows, h: total } = bagRows(items), [a, b] = items.length > BAG_VIRT_MIN ? BAG.rows : [0, 1e9];   // small packs draw every row
+    const { rows, h: total, tags } = bagRows(items), [a, b] = items.length > BAG_VIRT_MIN ? BAG.rows : [0, 1e9];   // small packs draw every row
     let out = '', top = null;
     for (const r of rows) { if (r.y + r.h < a * CELL_H || r.y > b * CELL_H) continue; if (top === null) top = r.y;
-      out += r.head ? `<b class="baggroup">${esc(cap1(r.head))}</b>` : `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => bagCell(it, selected)).join('')}</div>`; }
+      out += `<div class="bagrow" style="grid-template-columns:repeat(${BAG.cols},minmax(0,1fr))">${r.items.map(it => it.head ? `<b class="baggroup" data-n="${it.n}">${esc(cap1(it.head))}</b>` : bagCell(it, selected, tags.get(it))).join('')}</div>`; }
     h += `<div class="bagv" data-drop="pack" style="height:${total}px"><div class="bagwin" style="top:${top || 0}px">${out}</div></div>`;
   }
   if (!items.length) h += `<p class="note">${all.length ? 'Nothing matches.' : 'Your backpack is empty.'}</p>`;
