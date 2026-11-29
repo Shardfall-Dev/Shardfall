@@ -120,7 +120,9 @@ function b2Art() {
   for (const id in B2) {
     const d = MON[id]; if (!d || !d.tint) continue; const a = d.art;
     try {
-      if (BESTIARY.src[a]) { if (!BSI[id]) { if (BSI[a]) BSI[id] = b2TintSheet(BSI[a], d.tint); else pending++; } }
+      if (BESTIARY.src[a]) {
+        if (BMOB[a] && !BMOB[id]) BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: undefined });   // v1.2.0+ creatures carry their own animation layout: a variant shares its base's (no mask variants of its own; the tint is the colour)
+        if (!BSI[id]) { if (BSI[a]) BSI[id] = b2TintSheet(BSI[a], d.tint); else pending++; } }
       else if (MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (!MSI[id]) { if (MSI[a]) MSI[id] = b2TintSheet(MSI[a], d.tint); else pending++; } }
     } catch (err) { console.warn('bestiary2: could not recolour', id, err); }
   }

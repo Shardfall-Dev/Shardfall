@@ -93,7 +93,7 @@ function ecoEnemy(m, c) {
 }
 /* the player check aiMon makes every step while idle: perception rules, not omniscience (night, sleep, Hiding) */
 function ecoSeesPlayer(m) {
-  if (P.ghost || P.hidden || m.pacified > GT || (protAt(P.x, P.y) && !m.quest)) return false;
+  if (P.ghost || P.hidden || (typeof gmUnseen === 'function' && gmUnseen()) || m.pacified > GT || (protAt(P.x, P.y) && !m.quest)) return false;
   if (!ecoEnemy(m, P)) return false; const dd = dist(m, P); const r = SIM.senseRange(ecoSenseOf(m), ecoSenseCtx(m));
   return dd < r.sight && los(m, P);
 }
