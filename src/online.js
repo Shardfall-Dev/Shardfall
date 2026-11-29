@@ -107,6 +107,7 @@ function onConnect() {
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log('Game Master: ' + m.p.text, '#ffd27a'); }
+    else if (m.type === 'say') { if (typeof chatHear === 'function') chatHear(m.p); }
     else if (m.type === 'pong') { if (typeof m.p.t === 'number') L.rtt = Math.round(performance.now() - m.p.t); L.tick = m.p.tick; }
     else if (m.type === 'kicked') { L.stop = true; L.status = 'ended'; L.note = ({ taken_over: 'This character was opened in another window or device.', another_character: 'Another of your characters joined this realm.', session_ended: 'You were signed out.', character_deleted: 'This character was deleted.', account_closed: 'This account was closed.', server_restart: 'The server is restarting. Try again in a moment.', gm_kick: 'A Game Master removed you from the realm.' })[m.p.reason] || 'Disconnected by the server.'; if (m.p.reason === 'server_restart') L.stop = false; }
     else if (m.type === 'error' && m.id === 'hello') { L.stop = true; L.status = 'ended'; L.note = m.p.message; }
@@ -123,6 +124,9 @@ function onConnect() {
   };
   clearInterval(L.pingT); L.pingT = setInterval(() => { if (L.ws && L.ws.readyState === 1 && L.character) L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: performance.now() } })); }, 5000);
 }
+/* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
+   sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
+if (typeof CHAT !== 'undefined') CHAT.net = t => { const L = ON.lobby; if (!ONP || !L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
