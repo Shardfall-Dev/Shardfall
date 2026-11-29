@@ -121,6 +121,12 @@ with sync_playwright() as p:
     nd = pg.evaluate("() => { const S = __SF, m = __m.rat; S.render(); m._npF = -1; const vis = S.NPL.visible({ drawn: m._npF === S.NPM.frame }); return vis; }")
     check(nd is False, 'an actor not drawn this frame gets no label')
 
+    # another player online (v0.47 shared movement): named, cleaned, blue, measured like a person, still named with Names off
+    rm = pg.evaluate("""() => { const S = __SF, P = S.P, e = { kind: 'remote', id: 'r9', nid: 9, characterId: 'c9', name: 'Bob\u202e the\u0007 Brave', title: '', look: P.look, equip: P.equip, x: P.x + 1.5, y: P.y - 1.5, sect: 0, speed: 0, hp: 1, max: 1, buf: [] };
+      S.ents.push(e); for (let i = 0; i < 6; i++) S.render(); const l = S.NPM.pool.find(l => l.e === e); const r = l ? { t: l.text, c: l.color, nh: Math.round(e._nh || 0), bar: l.bar } : null;
+      S.openPanel('menu'); document.querySelector('[data-a=names]').click(); S.closePanel(); S.render(); r.off = S.NPM.pool.some(l => l.e === e && l.text);
+      S.openPanel('menu'); document.querySelector('[data-a=names]').click(); S.closePanel(); S.ents.splice(S.ents.indexOf(e), 1); S.render(); return r; }""")
+    check(rm and rm['t'] == 'Bob the Brave' and rm['c'] == '#5aa8ff' and 40 <= rm['nh'] <= 110 and not rm['bar'] and rm['off'], 'another player online: cleaned name, blue, a person\'s height, shown even with Names off', rm)
     # law state: a criminal player is grey and tagged; an outlaw is red and tagged murderer
     law = pg.evaluate("""() => { const S = __SF; const r = {}; const ox = S.NPL.relation({ noto: 'murderer' }); r.out = [ox.color, ox.tag];
       const c = S.NPL.relation({ self: true, noto: 'criminal' }); r.crim = [c.color, c.tag]; r.me = S.npRel(S.P).color;
