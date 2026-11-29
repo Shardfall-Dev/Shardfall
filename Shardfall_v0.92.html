@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.88</title>
+<title>Shardfall v0.92</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -4096,7 +4096,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged'];   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded'];   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -4961,7 +4961,8 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
   cfg = cfg || SIM.PATROL_CFG; const rng = o.rng, hit = o.hit || (() => .5), mit = o.mit || (v => v);
   const F = (Array.isArray(fighters) ? fighters : []).filter(f => f && (f.side === 'a' || f.side === 'b') && f.hp > 0)
     .map(f => ({ id: f.id, side: f.side, hp: f.hp, max: f.max || f.hp, atk: f.atk || 40, def: f.def || 30, dmg: f.dmg || [1, 2], every: Math.max(.4, f.every || 1.5), speed: f.speed || 3,
-      flee: f.flee || 0, timid: !!f.timid, target: f.target || null, out: null, killer: null, blows: 0, next: (f.every || 1.5) * rng(), src: f }));
+      flee: f.flee || 0, timid: !!f.timid, target: f.target || null, out: null, killer: null, blows: 0, next: (f.every || 1.5) * rng(), src: f,
+      heal: f.heal && f.heal.uses > 0 ? { amt: f.heal.amt || [5, 10], every: Math.max(1, f.heal.every || 8), uses: f.heal.uses, at: f.heal.at || .7, next: f.heal.every || 8 } : null, used: 0 }));
   const active = f => !f.out, foes = f => F.filter(g => g.side !== f.side && active(g));
   let t = 0;
   const done = () => !F.some(f => f.side === 'a' && active(f)) || !F.some(f => f.side === 'b' && active(f));
@@ -4969,6 +4970,7 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
     t += cfg.encTick;
     for (const f of F) {
       if (!active(f)) continue; const opp = foes(f); if (!opp.length) break;
+      if (f.heal && f.heal.uses > 0 && t >= f.heal.next && f.hp < f.max * f.heal.at) { f.heal.next = t + f.heal.every; f.heal.uses--; f.used++; f.hp = Math.min(f.max, f.hp + f.heal.amt[0] + Math.floor(rng() * (f.heal.amt[1] - f.heal.amt[0] + 1))); }   // v0.92: a bandage between blows
       if (f.timid || (f.flee > 0 && f.hp < f.max * f.flee)) {   // running: away if faster than the quickest pursuer, or by luck
         const fast = Math.max(...opp.map(g => g.timid ? 0 : g.speed)), p = Math.min(.9, cfg.escape * Math.pow(f.speed / Math.max(.1, fast), 2));
         if (fast <= 0 || (t >= (f.tryAt || 0) && rng() < p)) { f.out = 'fled'; continue; }
@@ -4983,8 +4985,161 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
     }
   }
   const alive = s => F.some(f => f.side === s && active(f)), winner = alive('a') && !alive('b') ? 'a' : alive('b') && !alive('a') ? 'b' : null;
-  return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows })) };
+  return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows, used: f.used })) };
 };
+
+/* ================= Living World phase 7, the last steps (v0.92): recovery, the market, road trips, expeditions =================
+   Pure rules, like the rest of this file: no DOM, no timers, no Math.random (the caller hands in its seeded stream). Everything
+   here works from elapsed simulation time and plain state rows, so the same functions can run on the server later, where the
+   world goes on whether or not anybody is playing (a shop that nobody visited for six hours is simply brought up to date). */
+
+/* ---------- NPC healing and recovery (§29 G "NPC healing and recovery", §18 "rest and recover") ----------
+   regen: health per second, as a fraction of the maximum, for a person out of combat. Resting (asleep, at home, at the inn,
+   being looked after) is much faster than going about one's work; on the road it is slow, as for you.
+   careAt: below this a townsperson or guard leaves work to see the town's healer (or goes home to rest if there is none),
+   and stays until fitAt. tendAt: a medic (a healer, a caravan guard with bandages, the healer adventurer) treats a person
+   below this. tendGap: seconds between treatments; tendRange: how close a medic must be. */
+SIM.REC_VERSION = 1;
+SIM.REC_CFG = { regen: { rest: .012, work: .003, road: .0015 }, careAt: .5, fitAt: .9, tendAt: .75, tendRange: 2.6, tendGap: 5, seek: 40, look: 14, healerSkill: 80 };
+SIM.recoverRate = (ctx, cfg) => { const r = (cfg || SIM.REC_CFG).regen; if (!ctx || ctx.fight || ctx.poisoned) return 0; return ctx.rest ? r.rest : ctx.road ? r.road : r.work; };
+/* does this person need care? 'cure' (poisoned), 'heal' (hurt below careAt), or null. Once seeking care, keep at it until fitAt */
+SIM.needsCare = (s, cfg) => { cfg = cfg || SIM.REC_CFG; if (!s || s.dead || s.ghost || !(s.max > 0)) return null; if (s.poisoned) return 'cure'; const f = s.hp / s.max; return f < (s.seeking ? cfg.fitAt : cfg.careAt) ? 'heal' : null; };
+/* the patient a medic treats next: poisoned first, then the most hurt (lowest fraction) below tendAt, then the nearest; never
+   someone fighting, a ghost, or out of reach. cands: [{ id, hp, max, d, poisoned, fight }] */
+SIM.tendPick = (cands, range, cfg) => {
+  cfg = cfg || SIM.REC_CFG; let best = null, bs = -1;
+  for (const c of cands || []) { if (!c || c.fight || c.dead || !(c.max > 0) || !(c.d <= range)) continue; const f = c.hp / c.max; if (!c.poisoned && f >= cfg.tendAt) continue;
+    const s = (c.poisoned ? 2 : 0) + (1 - f) - c.d / 1000; if (s > bs) { bs = s; best = c; } }
+  return best;
+};
+
+/* ---------- the market (§21 dynamic economy foundations) ----------
+   Every shopkeeper keeps a stock of each thing they sell and a purse. Stock is real: you buy it down, you and the adventurers sell
+   it up, the travelling merchant's cargo restocks the shops of the town he reaches (and cargo lost to raiders never arrives), and
+   the town's workers' hauls (ore, logs, fish) are what the smith, the bowyer and the fishmonger make their goods from.
+     · target: the stock a keeper aims for: cheap stackables many, costly pieces few (SIM.mktTarget).
+     · restock: per game hour a keeper brings stock up by a share of its target (a quarter: empty to full in four game hours); goods
+       made from a raw material use the town's stores of it, and without them restock to a trickle. Stock above its target is sold
+       off to the world slowly. The purse refills toward its baseline the same way, and never grows past its cap, so selling to a
+       shop can never print gold.
+     · price: within bounds around the baseline price (SF.PRICES): scarce is dearer (up to hi), plentiful cheaper (down to lo); what
+       the keeper pays you follows the same curve (a glut pays less, a shortage a little more).
+     · essentials (bandages, arrows, bolts, reagents, food, vials, the basic tools) never run out: below `min` the keeper draws on
+       emergency stock, at the top price. Important items stay available to the player (§21). */
+SIM.MKT_VERSION = 1;
+SIM.MKT_CFG = { restock: .25, decay: .1, lo: .85, hi: 1.5, slope: .5, sellLo: .6, sellHi: 1.1, sellSlope: .4, min: 3, minStack: 10, trickle: .2,
+  purse: 600, purseCap: 1500, purseRefill: .2, perInput: 4 };
+SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1 };
+/* raw material each kind of good is made from (the town's stores, LIFE.stock): ore → metal goods, pine → wood goods, fish → fish */
+SIM.mktInput = (it) => { if (!it) return null; if (it.id === 'fish' || it.id === 'cookedfish') return 'fish'; if (it.mat === 'metal' || it.metal || it.id === 'ironbar') return 'ore'; if (it.mat === 'wood' || it.ammo || it.id === 'pine' || it.id === 'arrow' || it.id === 'bolt') return 'pine'; return null; };
+SIM.mktTarget = (price, stack) => { const p = Math.max(1, price || 1); return stack ? Math.max(10, Math.min(120, Math.round(240 / p))) : Math.max(1, Math.min(6, Math.round(60 / p))); };
+SIM.mktEssential = (id, isReagent) => !!SIM.MKT_ESSENTIAL[id] || !!isReagent;
+SIM.newShop = (items, cfg) => { cfg = cfg || SIM.MKT_CFG; const s = { t: null, g: cfg.purse, s: {} }; for (const it of items || []) s.s[it.id] = SIM.mktTarget(it.price, it.stack); return s; };
+/* bring a shop up to `now` (seconds) at `hourLen` seconds per game hour. items: [{ id, price, stack, input, ess }] (what it sells).
+   stores: the town's raw materials ({ ore: n, … }); used (consumed) as goods are made, so the caller's ledger stays true. */
+SIM.mktTouch = (shop, items, now, hourLen, stores, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; if (!shop) return { made: 0, used: {} };
+  if (shop.t === null || shop.t === undefined || !Number.isFinite(shop.t)) { shop.t = now; return { made: 0, used: {} }; }
+  const h = Math.max(0, Math.min(48, (now - shop.t) / Math.max(1, hourLen))); shop.t = now; const used = {}; let made = 0;
+  if (h > 0) {
+    for (const it of items || []) {
+      const tg = SIM.mktTarget(it.price, it.stack), n = shop.s[it.id] ?? tg;
+      if (n < tg) { let add = tg * cfg.restock * h;
+        if (it.input) { const have = Math.max(0, (stores && stores[it.input]) || 0) - (used[it.input] || 0), can = have * cfg.perInput / Math.max(1, Math.ceil((it.price || 1) / 8));
+          const full = Math.min(add, can), rest = (add - full) * cfg.trickle; if (full > 0) used[it.input] = (used[it.input] || 0) + Math.ceil(full * Math.max(1, Math.ceil((it.price || 1) / 8)) / cfg.perInput); add = full + rest; }
+        const nn = Math.min(tg, n + add); made += nn - n; shop.s[it.id] = nn; }
+      else if (n > tg) shop.s[it.id] = Math.max(tg, n - (n - tg) * Math.min(1, cfg.decay * h));
+      else shop.s[it.id] = n;
+    }
+    if (shop.g < cfg.purse) shop.g = Math.min(cfg.purse, shop.g + cfg.purse * cfg.purseRefill * h);
+  }
+  if (stores) for (const k in used) stores[k] = Math.max(0, (stores[k] || 0) - used[k]);
+  return { made, used };
+};
+/* whole units on the shelf (emergency stock for essentials) */
+SIM.mktHave = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const n = Math.floor((shop && shop.s[it.id]) ?? SIM.mktTarget(it.price, it.stack)); return it.ess ? Math.max(n, it.stack ? cfg.minStack : cfg.min) : Math.max(0, n); };
+SIM.mktMul = (n, tg, cfg) => { cfg = cfg || SIM.MKT_CFG; const f = tg > 0 ? n / tg : 1; return Math.max(cfg.lo, Math.min(cfg.hi, 1 + cfg.slope * (1 - f))); };
+/* the price of one unit to buy now (whole gold, never below 1) */
+SIM.mktPrice = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), raw = Math.floor((shop && shop.s[it.id]) ?? tg);
+  const m = it.ess && raw <= 0 ? cfg.hi : SIM.mktMul(Math.max(0, raw), tg, cfg); return Math.max(1, Math.round((it.price || 1) * m)); };
+/* what the keeper pays for one unit, as a multiplier on the usual buy-back rate (a glut pays less, a shortage a little more) */
+SIM.mktSellMul = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), n = Math.max(0, (shop && shop.s[it.id]) ?? tg), f = tg > 0 ? n / tg : 1;
+  return Math.max(cfg.sellLo, Math.min(cfg.sellHi, 1 - cfg.sellSlope * (f - 1))); };
+/* buying qty from the shop: refused beyond what is on the shelf; the gold goes into the keeper's purse (up to its cap: the rest
+   pays the keeper's suppliers and leaves the economy). Returns { ok, qty, cost, reason } and changes the shop only when ok. */
+SIM.mktBuy = (shop, it, qty, gold, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); if (!(qty > 0)) return { ok: false, reason: 'bad quantity' };
+  const have = SIM.mktHave(shop, it, cfg); if (have < qty) return { ok: false, reason: have ? 'only ' + have + ' left' : 'sold out', have };
+  let cost = 0; const n0 = (shop.s[it.id] ?? SIM.mktTarget(it.price, it.stack));
+  for (let i = 0; i < qty; i++) { cost += SIM.mktPrice(shop, it, cfg); shop.s[it.id] = Math.max(0, ((shop.s[it.id] ?? n0) - 1)); }
+  if (gold !== undefined && gold < cost) { shop.s[it.id] = n0; return { ok: false, reason: 'not enough gold', cost }; }
+  shop.g = Math.min(cfg.purseCap, (shop.g || 0) + cost); return { ok: true, qty, cost };
+};
+/* selling qty to the shop at `each` gold apiece (the caller's buy-back price): limited by the keeper's purse */
+SIM.mktSell = (shop, it, qty, each, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); if (!(qty > 0) || !(each >= 0)) return { ok: false, reason: 'bad quantity' };
+  const afford = each > 0 ? Math.floor((shop.g || 0) / each) : qty; const n = Math.min(qty, afford); if (n <= 0) return { ok: false, reason: 'cannot afford it', qty: 0 };
+  shop.g = Math.max(0, (shop.g || 0) - n * each); shop.s[it.id] = (shop.s[it.id] ?? SIM.mktTarget(it.price, it.stack)) + n; return { ok: true, qty: n, gold: n * each };
+};
+/* deliveries (the merchant's cargo): stock up to twice the target, the rest is not wanted */
+SIM.mktDeliver = (shop, it, qty) => { const tg = SIM.mktTarget(it.price, it.stack), n = shop.s[it.id] ?? tg, room = Math.max(0, tg * 2 - n), q = Math.min(room, Math.max(0, qty | 0)); shop.s[it.id] = n + q; return q; };
+/* the save: one row per shop, only known items with finite counts; bad rows are dropped, missing shops start full */
+SIM.mktRows = (shops, valid) => { const out = []; for (const k in shops || {}) { const s = shops[k]; if (!s || !s.s) continue; const st = {}; for (const id in s.s) { const n = +s.s[id]; if (Number.isFinite(n) && n >= 0 && (!valid || valid(id))) st[id] = Math.round(n * 100) / 100; }
+  out.push({ k, t: Number.isFinite(s.t) ? Math.round(s.t * 10) / 10 : null, g: Number.isFinite(s.g) ? Math.round(s.g) : null, s: st }); } return out; };
+SIM.mktLoad = (rows, valid, cfg) => { cfg = cfg || SIM.MKT_CFG; const out = {}; let dropped = 0; if (!Array.isArray(rows)) return { shops: out, dropped };
+  for (const r of rows) { if (!r || typeof r.k !== 'string' || !r.s || typeof r.s !== 'object') { dropped++; continue; } const s = { t: Number.isFinite(r.t) ? r.t : null, g: Number.isFinite(r.g) ? Math.max(0, Math.min(cfg.purseCap, r.g)) : cfg.purse, s: {} };
+    for (const id in r.s) { const n = +r.s[id]; if (Number.isFinite(n) && n >= 0 && n < 1e5 && (!valid || valid(id))) s.s[id] = n; else dropped++; } out[r.k] = s; }
+  return { shops: out, dropped }; };
+
+/* ---------- camp road trips (§16, §22): which camps travel, and how far ----------
+   kind 'patrol' walks a stretch of the nearest road and back (orcs since v0.53, lizardmen now); 'lurk' (bandits) walks down to the
+   road and waits hidden beside it for a while before going home; 'haunt' (the dead, at night). Camps not listed keep their
+   territory: harpies on their cliffs, trolls and ettins at their gate, spiders in their web (they never leave on a road trip). */
+SIM.ROADTRIP = { orc: { kind: 'patrol', along: 120 }, lizardman: { kind: 'patrol', along: 100 }, bandit: { kind: 'lurk', along: 30, wait: 60 }, skeleton: { kind: 'haunt', along: 80 } };
+SIM.ROADTRIP_KEEP = { harpy: 'its cliffs', troll: 'its gate', ettin: 'its gate', giant_spider: 'its web' };
+
+/* ---------- distant fights with people in them (§25 tier C "bounded encounter resolution") ----------
+   An adventurer row may carry heal: { amt: [lo, hi], every, uses, at } (bandages: below `at` of its health it treats itself every
+   `every` seconds while it has uses). SIM.resolveEncounter reads it; rows report `used`. */
+
+/* ---------- dungeon expeditions (§17, §22 "dungeon expedition") ----------
+   Two adventurers of one town go together: they buy extra supplies, travel to a dungeon from the registry, go down level by level
+   while both are fit, fight and loot their own kills, and retreat to town when one of them is badly hurt, the supplies run low,
+   the haul is full, or the time is up. Bounded so the world is not stripped (§17): one party per dungeon at a time, a rest
+   between expeditions to the same dungeon, a kill cap, never the boss, never a chest (those are yours), never near you.
+   EXP_CFG.power: the least weapon or magery skill (the stronger of the two) for each level of a dungeon, by its depth. */
+SIM.EXP_VERSION = 1;
+SIM.EXP_CFG = { every: 600, rest: 1800, kills: 12, levelKills: 4, time: 900, levelTime: 300, retreatAt: .45, supplies: { bandage: 4, reagent: 4, arrow: 20 }, extra: { bandage: 20, draught: 3, arrow: 120, reagent: 18 },
+  power: [55, 65, 75, 85], follow: 4.5, haul: 450, chance: .35, overrun: 1500 };
+/* may this pair go now? s: { a: { power, hpF, inTown, ghost, crim, mode }, b: {…}, dungeon: { levels, busy, restUntil }, now } */
+SIM.expReady = (s, cfg) => {
+  cfg = cfg || SIM.EXP_CFG; if (!s || !s.a || !s.b || !s.dungeon) return { ok: false, why: 'nobody' };
+  for (const m of [s.a, s.b]) { if (m.ghost || m.crim) return { ok: false, why: 'not fit to go' }; if (!m.inTown || m.mode !== 'town') return { ok: false, why: 'not in town' }; if (m.hpF < .9) return { ok: false, why: 'still hurt' }; }
+  const D = s.dungeon; if (D.busy) return { ok: false, why: 'another party is inside' }; if (s.now < (D.restUntil || 0)) return { ok: false, why: 'the dungeon was visited lately' };
+  const deep = SIM.expDepth(Math.min(s.a.power, s.b.power), D.levels, cfg); if (deep < 1) return { ok: false, why: 'not strong enough' };
+  return { ok: true, deep };
+};
+/* how many levels this party can take on (0: none). levels: number of levels or an array of { power } */
+SIM.expDepth = (power, levels, cfg) => { cfg = cfg || SIM.EXP_CFG; const L = Array.isArray(levels) ? levels : Array.from({ length: Math.max(0, levels | 0) }, (_, i) => ({ power: cfg.power[Math.min(i, cfg.power.length - 1)] })); let d = 0;
+  for (let i = 0; i < L.length; i++) { const need = L[i] && Number.isFinite(L[i].power) ? L[i].power : cfg.power[Math.min(i, cfg.power.length - 1)]; if (power >= need) d = i + 1; else break; } return d; };
+/* what the party does next: 'retreat' (and why), 'deeper', or 'stay'. s: { members: [{ hpF, bandages, draughts, reagents, caster, archer, arrows, ghost }], level, deep, kills, haul, t, levelT } */
+/* s.levelKills: kills on this level (a level counts as worked after levelKills kills, levelTime seconds, or nothing left to fight) */
+SIM.expNext = (s, cfg) => {
+  cfg = cfg || SIM.EXP_CFG; const M = (s && s.members) || []; if (!M.length) return { act: 'retreat', why: 'nobody left' };
+  if (M.some(m => m.ghost)) return { act: 'retreat', why: 'one of us fell' };
+  const hurt = M.find(m => m.hpF < cfg.retreatAt && !(m.draughts > 0)); if (hurt) return { act: 'retreat', why: 'one of us is badly hurt' };
+  const low = M.find(m => (m.caster ? m.reagents < cfg.supplies.reagent : m.bandages < cfg.supplies.bandage) || (m.archer && m.arrows < cfg.supplies.arrow)); if (low) return { act: 'retreat', why: 'supplies running low' };
+  if (s.kills >= cfg.kills) return { act: 'retreat', why: 'enough for one trip' };
+  if (s.haul >= cfg.haul) return { act: 'retreat', why: 'packs full' };
+  if (s.t >= cfg.time) return { act: 'retreat', why: 'time to head back' };
+  const worked = s.levelT >= cfg.levelTime || s.cleared || (s.levelKills || 0) >= cfg.levelKills;
+  if (s.level < s.deep && worked && M.every(m => m.hpF > .7)) return { act: 'deeper', why: 'on to level ' + (s.level + 1) };
+  if (s.level >= s.deep && (s.levelT >= cfg.levelTime || s.cleared)) return { act: 'retreat', why: 'as deep as we dare' };
+  return { act: 'stay', why: 'exploring level ' + s.level };
+};
+/* the save's row for one expedition record (the dungeon's rest timer and the counters); live parties are not saved: a reload
+   sends them home like a patrol */
+SIM.expRows = (D) => { const out = []; for (const k in D || {}) { const d = D[k]; if (d && Number.isFinite(d.restUntil)) out.push({ k, restUntil: Math.round(d.restUntil), trips: d.trips | 0, kills: d.kills | 0 }); } return out; };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SIM; else root.SIM = SIM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -8023,7 +8178,7 @@ function devRender() {
   paths: queue ${NAV.jobs.length} (+${NAV.low.length} background) · cache ${NAV.cache.size} · searched ${NAV.searches} · failed ${NAV.failed} · cache hits ${NAV.hits}<br>
   AI ${DEV.aiMs.toFixed(3)} ms/step · audio voices ${SFXA.stats.voices} · save ${saveKB} · last save ${ls ? (ls.ok ? 'ok' : 'FAILED') + ' at ' + Math.round(ls.at) + ' s' : '—'}<br>
   ${devEco()}<br>
-  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}<br>${patDev()}
+  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}<br>${patDev()}<br>${recDev()}<br>${mktDev()}<br>${expDev()}
   <hr style="border-color:#334">
   ${B('hour', 'Dawn', 'data-h="5.5"')}${B('hour', 'Noon', 'data-h="12"')}${B('hour', 'Dusk', 'data-h="17.8"')}${B('hour', 'Midnight', 'data-h="0"')}${B('shift', '−1 h', 'data-h="-1"')}${B('shift', '+1 h', 'data-h="1"')}${B('daynight', 'Day/night')}<br>
   ${B('pause', SIMPAUSE ? 'Resume' : 'Pause')}${B('step', 'Step')}${B('adv', 'Run +1 min', 'data-s="60"')}${B('adv', 'Run +10 min', 'data-s="600"')}${DEV.advance ? ' running… ' + Math.ceil(DEV.advance) + ' s' : ''}${B('save', 'Save now')}<br>
@@ -8049,7 +8204,7 @@ function devInspect(e) {
   return SIM.inspect(e, Object.assign({ goal: n ? (n.goal.name || Math.round(n.goal.x) + ',' + Math.round(n.goal.y)) + ' · ' + n.state + (n.reason ? ' (' + n.reason + ')' : '') : null,
     destination: n && n.legs && n.legs[n.li] ? Math.round(n.legs[n.li].x) + ',' + Math.round(n.legs[n.li].y) + ' leg ' + (n.li + 1) + '/' + n.legs.length : null,
     territory: d ? 'territory ' + ecoP(e.type).terr + ' m, pursuit ' + (ecoP(e.type).pur || d.leash) + ' m, aggro ' + d.aggro + ' m' : null, reason: e.state ? 'state ' + e.state + (e.target ? ' → ' + aidOf(e.target) : '') : null,
-    notoriety: notoOf(e), murderCounts: lawHuman(e) ? LAW.counts(aidOf(e), GT) : null }, ecoInspect(e), lifeInspect(e), advInspect(e), e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null));
+    notoriety: notoOf(e), murderCounts: lawHuman(e) ? LAW.counts(aidOf(e), GT) : null }, ecoInspect(e), lifeInspect(e), advInspect(e), recInspect(e), expInspect(e), e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null));
 }
 /* world-space debug overlays, drawn after the light so they read at night */
 function devDraw(camX, camY) {
@@ -8115,7 +8270,7 @@ const ECO = {
   smuggler:    { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .6, int: .6, nv: .3, hear: 8, terr: 12, social: 'camp', grp: [1, 2], call: 12, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only' },
   bandit:      { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .5, int: .6, nv: .3, hear: 8, terr: 14, social: 'camp', grp: [2, 2], call: 14, flee: .3, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only', sortie: { kind: 'scout', every: [140, 240], size: 2, wait: 45 } },
   orc:         { f: 'orcs', hab: ['camp', 'hills'], hours: 'always', temper: 'hostile', agg: .7, cour: .75, int: .5, nv: .6, hear: 10, terr: 18, prey: ['deer', 'boar', 'hare'], social: 'camp', grp: [2, 2], call: 16, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no orc take yet (backlog)', sortie: { kind: 'patrol', every: [160, 280], size: 2 } },
-  lizardman:   { f: 'lizardfolk', hab: ['swamp', 'camp'], hours: 'always', temper: 'hostile', agg: .65, cour: .7, int: .45, nv: .7, hear: 9, terr: 18, prey: ['hare'], social: 'camp', grp: [2, 2], call: 14, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
+  lizardman:   { f: 'lizardfolk', hab: ['swamp', 'camp'], hours: 'always', temper: 'hostile', agg: .65, cour: .7, int: .45, nv: .7, hear: 9, terr: 18, prey: ['hare'], social: 'camp', grp: [2, 2], call: 14, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)', sortie: { kind: 'patrol', every: [180, 300], size: 2 } },   // v0.92: Scalemire's lizardmen patrol the nearest road (src/patrols.js, SIM.ROADTRIP)
   harpy:       { f: 'harpies', hab: ['cliffs'], hours: 'day', temper: 'hostile', agg: .65, cour: .6, int: .3, nv: .4, hear: 10, terr: 22, prey: ['hare', 'deer'], social: 'camp', grp: [2, 2], call: 16, sated: 400, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   troll:       { f: 'giants', hab: ['forest', 'mountain pass'], hours: 'always', temper: 'territorial', agg: .7, cour: .9, int: .25, nv: .6, hear: 8, terr: 18, prey: ['deer', 'boar'], social: 'solo', grp: [1, 1], call: 12, sated: 600, resp: 300, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   ettin:       { f: 'giants', hab: ['forest', 'mountain pass'], hours: 'always', temper: 'territorial', agg: .7, cour: .95, int: .2, nv: .6, hear: 8, terr: 18, social: 'solo', grp: [1, 1], call: 12, resp: 360, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
@@ -8362,6 +8517,7 @@ function ecoSpot(s, boot) {
     if (levelAt(tx, ty) !== levelAt(Math.floor(s.x), Math.floor(s.y))) continue;
     if (!canStand({ kind: 'mon' }, x, y)) continue;
     if (P && Math.hypot(x - P.x, y - P.y) < (s.boss ? 4 : boot ? 12 : ECO_SPAWN_GAP)) continue;
+    if (!boot && expNearParty(x, y, ECO_SPAWN_GAP)) continue;   // v0.92: nor beside an expedition, which a quick dungeon respawn would otherwise hold in one room for ever (src/expeditions.js)
     let crowd = false; ECOS.grid.query(x, y, 1.2, () => { crowd = true; }); if (crowd) continue;
     return [x, y];
   }
@@ -8399,7 +8555,8 @@ function ecoCampTick() {
     if (c.sortie && (c.sortie.gone || c.sortie.dead || !(c.sortie.sortie || c.sortie.raid))) c.sortie = null;   // a leader that died, sank or was tamed (a raid holds the camp's sortie slot too, v0.46)
     if (c.sortie || GT < c.sortieAt || (c.site && c.site.raids)) continue; const s = c.site; c.sortieAt = GT + 200;   // a raiding camp sends raids, not scouts (src/ambush.js)
     const mem = ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c && e.state === 'idle' && !e.sortie && !e.gone && !(e.pacified > GT));
-    if (!mem.length) { c.sortieAt = GT + 30; continue; } const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
+    if (!mem.length) { c.sortieAt = GT + 30; continue; } { const lead = mem.find(o => ecoP(o.type).sortie); if (lead && lead !== mem[0]) { const same = mem.filter(o => o.type === lead.type); mem.length = 0; mem.push(...same); } }   // v0.92: a mixed camp (Scalemire's lizardmen and slimes) sends the kind that travels
+    const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
     c.sortieAt = GT + so.every[0] + R() * (so.every[1] - so.every[0]);
     if (so.kind === 'hunt' && ecoActivity(mem[0]) !== 'active') continue;
     if (so.kind === 'haunt' && !PATROL.on) continue;   // ?patrol=off: the dead stay by their graves, as before v0.53
@@ -8421,7 +8578,8 @@ function ecoTick() {
   for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); }
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
-  patEncTick();   // v0.53: fights between creatures far from the player are settled, not stepped (src/patrols.js)
+  patEncTick(); recTick(); mktTick(); expTick();   // v0.92: medics treat people (src/recovery.js), shops restock (src/market.js), expeditions plan (src/expeditions.js)
+  // v0.53: fights between creatures far from the player are settled, not stepped (src/patrols.js)
 }
 /* push-apart through the index (was every entity against every other) */
 function ecoSeparate(m) { ECOS.grid.query(m.x, m.y, .7, o => { if (o === m || (o.kind !== 'mon' && o.kind !== 'pet') || o.gone) return; const dx = m.x - o.x, dy = m.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .7) moveBy(m, dx / l * .02, dy / l * .02); }); }
@@ -8872,6 +9030,7 @@ function lifeDanger(e, r) {
   return th;
 }
 function lifeThink(e) {
+  if (recSeek(e)) return;   // v0.92: hurt or poisoned, and nothing in sight: to the healer (src/recovery.js)
   const L = e.life, h = hourOfDay(), b = SIM.scheduleAt(L.sched, h), opts = [];
   if (b) opts.push({ act: b.act + '@' + b.place + '#' + b.i, a: b.act, place: b.place, score: .5, why: 'schedule: ' + b.act + ' (' + SIM.fmtHour(b.from) + '–' + SIM.fmtHour(b.to) + ')' });
   const th = lifeDanger(e, 12);
@@ -8921,6 +9080,7 @@ function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || 
 /* guards: patrol the town's doors and shrine by day; at night the watch stands at its post (gate) and the rest keep walking */
 function guardThink(e) {
   if (e.life.escort) return escortThink(e);   // the caravan guard walks with the merchant (v0.46, src/ambush.js)
+  if (recGuardSeek(e)) return;   // v0.92: between fights a hurt guard sees the healer (src/recovery.js)
   const L = e.life, G = lifeTownGeo(L.town);
   if (L.watch && lifeNight()) { if (!L.goal || L.goal.act !== 'watch') { L.goal = { act: 'watch', place: 'post', x: L.post.x, y: L.post.y }; L.mind.why = 'night watch at the post'; lifeGo(e, L.goal); } else if (!e.nav || e.nav.state !== 'moving') L.doing = 'watch'; return; }
   if (!L.goal || L.goal.act === 'watch') { const p = G.patrol[L.wp % G.patrol.length]; L.goal = { act: 'patrol', x: p.x, y: p.y, wait: 0 }; L.mind.why = 'patrolling (' + (L.wp % G.patrol.length + 1) + '/' + G.patrol.length + ')'; lifeGo(e, L.goal); return; }
@@ -8951,6 +9111,7 @@ function traderThink(e) {
 /* arriving: the cargo is sold at the market (a ledger, like the townsfolk's hauls: shop stock is phase 7) */
 function traderUnload(e) {
   const L = e.life, c = L.cargo || []; if (!c.length) return; const v = c.reduce((a, it) => a + (SF.PRICES[it.id] || 0) * it.qty, 0);
+  mktDeliver(L.dest || L.town, c);   // v0.92: the goods go onto the shelves of the town's keepers (src/market.js)
   L.cargo = []; L.gold = Math.min(400, (L.gold || 0) + Math.floor(v * .25)); simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold cargo', value: v } });
 }
 /* v0.61.3: goods the merchant abandoned on the road (src/ambush.js ambMerchantHit) through a reload. The pile itself is a saved pile
@@ -9006,10 +9167,11 @@ function lifeDev() {
    Positions are not saved: a load places everyone where the clock says (lifeResume). */
 function lifeSave() {
   const npcs = {}; for (const e of LIFE.npcs) { if (!e.actorId || e.gone) continue; const L = e.life; npcs[e.actorId] = { needs: L.needs, mem: L.mem.save(), carry: L.carry || 0, gold: L.gold ?? null }; const f = npcSave(e); if (f) npcs[e.actorId].fight = f; }
-  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [], phase: t.phase, dest: t.dest || null, lost: lifeLostSave(t) } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave() };   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
+  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [], phase: t.phase, dest: t.dest || null, lost: lifeLostSave(t) } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave(), mkt: mktSave(), exp: expSave() };   // mkt, exp: v0.92 shop stock and purses, the dungeons' expedition records, additive   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
 }
 function lifeLoad(saved) {
   lawLoad(saved && saved.law);   // a new character starts with a clean record
+  mktLoad(saved && saved.mkt); expLoad(saved && saved.exp);   // v0.92: shop stock and purses (src/market.js), expedition records (src/expeditions.js); before: every shop full
   ambLoad(saved && saved.amb);   // v0.46: raids, the next raid and what the raiders carry (src/ambush.js); before: no raids
   npcdLoad(saved && saved.npcd);   // v0.39: who is dead, for how long, and their bodies (src/npcdeath.js); a new character: nobody
   if (!saved || !saved.npcs) return;
@@ -9483,7 +9645,7 @@ function npcCombatTick(e, dt) {
   if (e.downed) { e.speed = 0; e.nav = null; if (GT - e.downAt >= NPC_DOWN_TIME) npcRise(e); return true; }
   const fight = GT - (e.lastCombat || -99) < 6;
   if (GT - (e.lastHit || -99) > .75) e.stam = Math.min(e.dex, e.stam + (fight ? SF.STAM_REGEN_COMBAT : SF.STAM_REGEN) * dt);
-  if (!fight && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * .004 * dt);   // about four minutes from a third back to full
+  if (!fight && e.hp < e.max) e.hp = Math.min(e.max, e.hp + recRegen(e) * dt);   // v0.92: rest heals faster than work (src/recovery.js); was a flat .004 (about four minutes from a third back to full)
   if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageNpc(e, SF.POISON[e.poison.tier], null, 'poison'); if (e.poison && --e.poison.ticks <= 0) e.poison = null; if (e.downed) return true; }
   SF.swingTick(e.sw, GT, e.stam, weaponOfActor(e), dexOf(e), maxStamOf(e));
   if (!e.npcFight.fights) return false;
@@ -9783,12 +9945,15 @@ function advTick(e, dt) {
   advReflex(e);
   if (advStuck(e)) return;
   if (GT >= A.thinkAt) { A.thinkAt = GT + .8 + (e.id % 10) * .02; advThink(e); }
+  if (recAdvStep(e, dt)) { lifeSeparate(e); return; }   // v0.92: the healer walks over to a hurt townsperson (src/recovery.js)
+  if (expStep(e, dt)) { lifeSeparate(e); return; }      // v0.92: on a dungeon expedition (src/expeditions.js)
   switch (A.mode) {
     case 'fight': advFight(e, dt); break;
     case 'flee': advFlee(e, dt); break;
     case 'town': advTown(e, dt); break;
     case 'loot': advLoot(e, dt); break;
     case 'reclaim': advReclaim(e, dt); break;
+    case 'exp': advTown(e, dt); break;   // v0.92: an expedition's shopping before it sets out (src/expeditions.js expStep has the rest)
     default: advTravel(e, dt);
   }
   lifeSeparate(e);
@@ -9867,6 +10032,7 @@ function advThink(e) {
     const b = crimBodyFor(e); if (b) { advSet(e, 'loot', ['robbing ' + b.name]); A.lootQ = b; return; } }
   if (d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {          // its own kills to loot, before moving on
     const c = advLootable(e); if (c) { advSet(e, 'loot', ['looting the ' + c.name.replace(/ remains$/, '')]); A.lootQ = c; return; } }
+  if (A.exp && expThink(e, d)) return;   // v0.92: on a dungeon expedition, the party decides where to go (src/expeditions.js)
   if (d.act === 'fight') { if (e.foe !== foe.c) { e.foe = foe.c; e.nav = null; A.foeAt = GT; if (A.mode !== 'fight') A.was = A.mode; simEmit('CombatStarted', { actor: aidOf(e), target: aidOf(foe.c), x: e.x, y: e.y, detail: { why: foe.prey ? 'preying' : foe.c.kind !== 'mon' ? 'self-defence' : foe.onMe ? 'attacked' : foe.onFriend ? 'helping' : 'hunting' } });
       if (foe.prey) advSay(e, ['Your purse or your life. Both, then.', 'Nobody will hear you out here.', 'Should have stayed in town.'], 4);
       else if (foe.onFriend && foe.c.target === P) advSay(e, ['I have it!', 'Hold on, friend!', 'Over here, beast!']); else if (foe.c === P) advSay(e, ['You will regret that!', 'Thief! Murderer!', 'Guards! Guards!'], 4); }
@@ -10107,7 +10273,7 @@ function advTown(e, dt) {
   if (e.max !== SF.maxHp(e)) e.max = SF.maxHp(e);
 }
 function advSell(e) {
-  let g = 0; for (const it of e.pack.items.slice()) { if (ADV_KEEP[it.id] || it.id === 'gold') continue; g += Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); e.pack.items.splice(e.pack.items.indexOf(it), 1); }
+  let g = 0; for (const it of e.pack.items.slice()) { if (ADV_KEEP[it.id] || it.id === 'gold') continue; g += mktAdvSell(e.adv.town, it); e.pack.items.splice(e.pack.items.indexOf(it), 1); }   // v0.92: into the town's shelves, paid from the keepers' purses (src/market.js)
   if (!g) return false; e.pack.ver++; advGive(e, 'gold', g); ADV.stats.sold++; simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold loot', gold: g } }); return true;
 }
 function advRepair(e) {
@@ -10128,8 +10294,8 @@ function advRekit(e) {
 }
 function advShop(e) {
   const A = e.adv, have = {}; for (const it of e.pack.items) have[it.id] = (have[it.id] || 0) + it.qty;
-  const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, SF.PRICES, advRegsOf(e), ADV.cfg); if (!r.buys.length) return false;
-  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); } ADV.stats.bought++;
+  const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, mktTownPrices(A.town), advRegsOf(e), expShopCfg(e) || ADV.cfg); if (!r.buys.length) return false;   // v0.92: today's prices in its town; more for an expedition (src/expeditions.js)
+  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); mktAdvBuy(A.town, b.id, b.qty); } ADV.stats.bought++;
   simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: r.buys.map(b => b.qty + ' ' + b.id).join(', ') } }); return true;
 }
 function advBank(e) { const p = advPurse(e); if (p <= 80) return false; SF.removeQty(e.pack, 'gold', p - 60); e.adv.bank += p - 60; return true; }
@@ -10164,7 +10330,7 @@ function advProvoked(e, src) {
 
 /* ---------- death, the ghost, resurrection, reclaiming the body (the player's rules) ---------- */
 function advDies(e, src) {
-  if (e.ghost) return; const A = e.adv;
+  if (e.ghost) return; const A = e.adv; expDied(e);   // v0.92: the partner turns for home
   simEmit('ActorKilled', { actor: aidOf(e), killer: aidOf(src), x: e.x, y: e.y });
   lawDowned(e, src);   // an innocent killed by someone with no right over them reports a murder (src/law.js)
   const look = gearSnapOf(e);   // taken before the items move
@@ -10282,7 +10448,7 @@ function advLoad(s) {
 function advScanItems(s, scan) { if (!s) return; for (const a of s.list) { Object.values(a.equip || {}).forEach(scan); (a.pack || []).forEach(scan); for (const b of a.bodies || (a.body ? [a.body] : [])) b.items.forEach(scan); } }
 
 /* ---------- developer panel, inspector, target frame ---------- */
-function advStatus(e) { const A = e.adv; if (!A) return ''; if (e.ghost) return 'ghost'; return { hunt: 'hunting', fight: 'fighting', flee: 'fleeing', return: 'heading home', town: advNight() && A.courage < .8 ? 'resting for the night' : 'in town', loot: 'looting', reclaim: 'going back for the body' }[A.mode] || A.mode; }
+function advStatus(e) { const A = e.adv; if (!A) return ''; if (e.ghost) return 'ghost'; return { hunt: 'hunting', fight: 'fighting', flee: 'fleeing', return: 'heading home', town: advNight() && A.courage < .8 ? 'resting for the night' : 'in town', loot: 'looting', reclaim: 'going back for the body', exp: A.exp ? (A.exp.party.phase === 'in' ? 'exploring ' : A.exp.party.phase === 'home' ? 'back from ' : 'off to ') + A.exp.party.D.n : 'on an expedition' }[A.mode] || A.mode; }
 function advInspect(e) {
   const A = e && e.adv; if (!A) return {};
   const top = Object.entries(e.skills).filter(([, s]) => s.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 4).map(([k, s]) => k + ' ' + (s.v / 10).toFixed(1)).join(', ');
@@ -10721,7 +10887,7 @@ function ambDev() {
    ecoRestore). ?patrol=off restores the phase 3 sorties and steps every fight. */
 
 const PATROL = { on: !/[?&#]patrol=off\b/.test(location.search + location.hash), cfg: SIM.PATROL_CFG, roads: null, grounds: new Map(),
-  stats: { patrols: 0, haunts: 0, hunts: 0, completed: 0, fought: 0, fallen: 0, skipped: 0, noRoute: 0 },
+  stats: { patrols: 0, haunts: 0, hunts: 0, lurks: 0, trips: {}, completed: 0, fought: 0, fallen: 0, skipped: 0, noRoute: 0 },
   enc: { at: 0, settled: 0, dead: 0, fled: 0, secs: 0, aborted: 0, last: null } };
 const PATROL_ALONG = { patrol: 120, haunt: 80 };   // metres along the road per kind of trip
 /* the trips and the settled fights draw from their own seeded stream (SIM.stream), so adding them shifts no other system's dice */
@@ -10732,11 +10898,11 @@ const patLive = m => !!m && !m.gone && !m.dead && m.hp > 0;
 function patRoads() { if (!PATROL.roads) PATROL.roads = Object.entries(ANN.roads || {}).map(([k, v]) => ({ k, pts: SIM.densify(v, 4) })).filter(r => r.pts.length > 1); return PATROL.roads; }
 function patBlocked(x, y) { const tx = Math.floor(x), ty = Math.floor(y), t = tAt(tx, ty); return protAt(tx, ty) || !!BLK[t] || t === T.WA; }
 /* the route for one trip from camp c: the road nearest the trail end, a random direction; the waypoints snapped to walkable ground */
-function patRoute(c, kind) {
+function patRoute(c, kind, along) {
   const s = c.site, j = s && s.join ? { x: s.join[0] + .5, y: s.join[1] + .5 } : null; if (!j) return null;
   let best = null, bd = Infinity; for (const r of patRoads()) for (const p of r.pts) { const d = Math.hypot(p[0] - j.x, p[1] - j.y); if (d < bd) { bd = d; best = r; } }
   if (!best) return null;
-  const rt = SIM.patrolRoute(best.pts, j, PATROL_ALONG[kind] || 100, patR() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
+  const rt = SIM.patrolRoute(best.pts, j, along || PATROL_ALONG[kind] || 100, patR() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
   const pts = []; for (const p of rt.pts) { const sp = navSnap(Math.floor(p.x), Math.floor(p.y), 4), q = { x: sp[0] + .5, y: sp[1] + .5 }; if (!patBlocked(q.x, q.y) && canStand({ kind: 'mon' }, q.x, q.y)) pts.push(q); }
   return pts.length > 1 ? { road: best.k, pts, dir: rt.dir } : null;
 }
@@ -10755,17 +10921,19 @@ function patPlan(c, so, L, grp) {
   if (!PATROL.on) return false;
   if (so.night && !ecoNight()) return true;   // the dead walk only at night: no trip now, and no daytime stand-in either
   let s = null;
-  if (so.kind === 'patrol' || so.kind === 'haunt') {
-    const rt = patRoute(c, so.kind); if (!rt) { PATROL.stats.noRoute++; return so.kind === 'haunt'; }   // no road: an orc camp keeps its old short patrol
-    s = { kind: so.kind, route: rt.pts, road: rt.road, i: 0, legAt: GT, phase: 'out', wait: so.wait || 12, camp: c, gx: rt.pts[rt.pts.length - 1].x, gy: rt.pts[rt.pts.length - 1].y };
-    PATROL.stats[so.kind === 'haunt' ? 'haunts' : 'patrols']++;
+  const trip = SIM.ROADTRIP[L.type];   // v0.92: road trips by species (lizardmen patrol, bandits lurk by the road)
+  if (so.kind === 'patrol' || so.kind === 'haunt' || (so.kind === 'scout' && trip && trip.kind === 'lurk')) {
+    const kind = so.kind === 'scout' ? 'lurk' : so.kind;
+    const rt = patRoute(c, kind, trip && trip.along); if (!rt) { PATROL.stats.noRoute++; return so.kind === 'haunt'; }   // no road: an orc camp keeps its old short patrol, bandits their old scouting
+    s = { kind, route: rt.pts, road: rt.road, i: 0, legAt: GT, phase: 'out', wait: kind === 'lurk' ? trip.wait || 60 : so.wait || 12, camp: c, gx: rt.pts[rt.pts.length - 1].x, gy: rt.pts[rt.pts.length - 1].y };
+    PATROL.stats[kind === 'haunt' ? 'haunts' : kind === 'lurk' ? 'lurks' : 'patrols']++; if (L.type !== 'orc' && kind === 'patrol') PATROL.stats.trips[L.type] = (PATROL.stats.trips[L.type] || 0) + 1;
   } else if (so.kind === 'hunt') {
     const g = patGround(c, L); if (!g) return false;
     s = { kind: 'hunt', ground: true, route: [{ x: g.x, y: g.y }], i: 0, legAt: GT, phase: 'out', wait: so.wait || 45, camp: c, gx: g.x, gy: g.y };
     PATROL.stats.hunts++;
   } else return false;
   L.sortie = s; c.sortie = L; ECOS.sorties++; for (const o of grp) if (o !== L) o.leader = L;
-  simEmit('CombatStarted', { actor: aidOf(L), x: L.x, y: L.y, detail: { why: s.kind === 'hunt' ? 'hunting trip' : s.kind === 'haunt' ? 'the dead walk the road' : 'patrol on the ' + s.road + ' road', party: grp.map(aidOf), waypoints: s.route.length } });
+  simEmit('CombatStarted', { actor: aidOf(L), x: L.x, y: L.y, detail: { why: s.kind === 'hunt' ? 'hunting trip' : s.kind === 'haunt' ? 'the dead walk the road' : s.kind === 'lurk' ? 'lying in wait by the ' + s.road + ' road' : 'patrol on the ' + s.road + ' road', party: grp.map(aidOf), waypoints: s.route.length } });
   return true;
 }
 /* may a creature on a trip hunt prey? only a pack at its hunting ground (or within 30 m of it) */
@@ -10777,7 +10945,7 @@ function patSortieStep(m, dt) {
   if (s.kind === 'haunt' && !ecoNight() && s.phase !== 'back') patBack(m, s);   // dawn: the dead turn for their graves
   if (s.phase === 'out' || s.phase === 'back') {
     const list = s.phase === 'out' ? s.route : s.back, g = list[s.i];
-    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; m.act = s.kind === 'hunt' ? 'on the hunting ground' : s.kind === 'haunt' ? 'haunting the road' : 'looking around'; return; } return patHome(m, dt); }
+    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; m.act = patWaitAct(s); if (s.kind === 'lurk') for (const o of ecoFollowers(m).concat([m])) o.hidden = true; return; } return patHome(m, dt); }   // v0.92: bandits hide beside the road
     if (Math.hypot(g.x - m.x, g.y - m.y) < 3) { s.i++; s.legAt = GT; m.nav = null; return; }
     if (GT - s.legAt > PATROL.cfg.legTime) { s.i++; s.legAt = GT; m.nav = null; PATROL.stats.skipped++; return; }   // a waypoint it cannot reach never strands the patrol
     if (!m.nav || m.nav.goal.name !== 'wp' + s.phase + s.i || m.nav.state === 'done' || (m.nav.state === 'failed' && GT > (m.navRetry || 0))) {
@@ -10785,9 +10953,10 @@ function patSortieStep(m, dt) {
     if (m.nav && m.nav.state === 'moving') navStep(m, dt);
     m.act = s.kind + (s.phase === 'out' ? ' (out)' : ' (home)'); m.anchor = { x: m.x, y: m.y }; return;
   }
-  if (s.phase === 'wait') { m.act = s.kind === 'hunt' ? 'on the hunting ground' : s.kind === 'haunt' ? 'haunting the road' : 'looking around'; if (GT > s.until) patBack(m, s); return; }
+  if (s.phase === 'wait') { m.act = patWaitAct(s); if (GT > s.until) patBack(m, s); return; }
   if (s.phase === 'home') return patHome(m, dt);
 }
+const patWaitAct = s => s.kind === 'hunt' ? 'on the hunting ground' : s.kind === 'haunt' ? 'haunting the road' : s.kind === 'lurk' ? 'lying in wait by the road' : 'looking around';
 function patBack(m, s) { const from = s.phase === 'wait' ? s.route.length - 1 : s.i; s.back = s.route.slice(0, Math.max(0, from)).reverse(); s.phase = 'back'; s.i = 0; s.legAt = GT; m.nav = null; for (const o of ecoFollowers(m).concat([m])) o.hidden = false; }
 /* the last stretch: off the road and up the trail to its home spot, in legs */
 function patHome(m, dt) {
@@ -10812,6 +10981,7 @@ function patEncTick() {
     if (!g) { PATROL.enc.aborted++; continue; }
     patSettle(m, g); n++;
   }
+  if (typeof ADV !== 'undefined' && ADV.on) for (const e of ADV.list) { if (n >= PATROL.cfg.encMax) break; if (seen.has(e)) continue; const g = patGatherAdv(e, far, seen); if (!g) continue; patSettleAdv(e, g); n++; }   // v0.92: an adventurer's fight far away
 }
 /* everyone in the fight: who strikes whom (and who runs from whom) within cfg.encGroup of the first. null if the fight is not
    ours to settle: a member near the player, or anyone not a free creature in it or around it */
@@ -10851,6 +11021,59 @@ function patSettle(seed, g) {
   simEmit('CombatEnded', { actor: aidOf(seed), x: seed.x, y: seed.y, detail: { outcome: 'settled at a distance', secs: res.secs, fighters: rows.length, dead, fled, winner: res.winner } });
 }
 
+/* ---------- distant fights with adventurers in them (v0.92, §25 tier C) ----------
+   An adventurer fighting creatures far from the player (everyone in the fight beyond tier B) is settled the same way: its accuracy,
+   defence, weapon damage scaled by Tactics, Anatomy and Strength (or its attack spell for a mage), armour, the bandages and draughts
+   it has (used between blows below its bandage threshold, and spent), and its courage (it runs at the health it would run at).
+   The dead die through the real death: killMon for creatures (its own kill, so it may loot it), advDies for the adventurer (its
+   body with everything it carried, its ghost to the healer). Never settled: an outlaw, an adventurer on an expedition with its
+   partner out of the fight, a fight with you, a pet, the hireling, a townsperson, another person or a quest creature in it or near
+   it, a creature also fighting another creature, protected ground, or anyone within tier B. */
+function patGatherAdv(e, far, seen) {
+  const A = e.adv; if (!A || A.crim || e.ghost || !npcUp(e) || A.mode !== 'fight' || !e.foe || e.foe.kind !== 'mon' || !patLive(e.foe) || A.prep) return null;
+  if (GT - (e.patSettled ?? -99) < 15 || Math.hypot(e.x - P.x, e.y - P.y) <= far || protAt(e.x, e.y)) return null;
+  const R2 = PATROL.cfg.encGroup, people = new Set([e]), mons = new Set();
+  if (A.exp && A.exp.mate) { const o = advById(A.exp.mate); if (o && !o.ghost) { if (dist(o, e) > R2 || o.adv.mode !== 'fight') return null; people.add(o); } }
+  for (const m of ents) { if (m.kind !== 'mon' || !patLive(m) || Math.hypot(m.x - e.x, m.y - e.y) > R2 + 15) continue;
+    if (people.has(m.target) || [...people].some(p => p.foe === m)) mons.add(m); else if (m.target && m.target.kind !== 'mon' && Math.hypot(m.x - e.x, m.y - e.y) < R2) return null; }   // a creature after somebody else nearby: not ours
+  for (const p of people) if (p.foe && p.foe.kind === 'mon') mons.add(p.foe);
+  if (!mons.size) return null;
+  for (const m of mons) if (m.raid || m.quest || m.dev || m.pacified > GT || m.taming > GT || m.lured || protAt(m.x, m.y) || Math.hypot(m.x - P.x, m.y - P.y) <= far || (m.target && m.target.kind === 'mon') || Math.hypot(m.x - e.x, m.y - e.y) > R2) return null;
+  for (const o of ents) { if (o.gone || o.kind === 'mon' || people.has(o) || o === P) continue; if ((o.target && mons.has(o.target)) || (o.foe && mons.has(o.foe))) return null; }   // a pet, the hireling, a guard, another person has a hand in it
+  for (const p of people) if (p.foe && p.foe.kind !== 'mon') return null;
+  const list = [...people, ...mons]; for (const o of list) seen.add(o);
+  return { list, people, mons };
+}
+function patAdvRow(e) {
+  const A = e.adv, F = fighter(e), w = F.w, sc = SF.damageScale({ tactics: skOf(e, 'tactics'), anatomy: skOf(e, 'anatomy'), str: e.str }), M = skOf(e, 'magery'), caster = advCaster(e) && e.mana > 15;
+  const dmg = caster ? [Math.round(5 + M * .08), Math.round(9 + M * .12)] : [Math.max(1, Math.round(w.dmg[0] * sc)), Math.max(1, Math.round(w.dmg[1] * sc))];
+  const band = skOf(e, 'healing') > 0 ? Math.min(6, advCount(e, 'bandage')) : 0, pots = Math.min(2, advCount(e, 'draught')), hr = band ? SF.healRange(skOf(e, 'healing'), skOf(e, 'anatomy')) : [12, 20];
+  return { id: e.actorId, side: 'a', hp: e.hp, max: e.max, atk: caster ? Math.max(F.atk, M) : F.atk, def: F.def, dmg, every: caster ? 3.2 : Math.max(1.2, (w.int || 2.5)), speed: SF.WALK || 4,
+    flee: ADV.cfg.fleeAt * (1.6 - A.courage), heal: band + pots ? { amt: hr, every: band ? 12 : 10, uses: band + pots, at: ADV.cfg.bandageAt } : null, ent: e, band, pots };
+}
+function patSettleAdv(seed, g) {
+  const ids = new Map(), rows = [];
+  for (const e of g.people) { const r = patAdvRow(e); ids.set(r.id, e); rows.push(r); }
+  for (const o of g.mons) { const d = MON[o.type], pr = ecoP(o.type), A = fighter(o), id = o.actorId || 'm' + o.id; ids.set(id, o);
+    rows.push({ id, side: 'b', hp: o.hp, max: o.max, atk: A.atk, def: A.def, dmg: d.dmg, every: (d.tele || .6) + (d.rec || 1.2), speed: d.speed || 3, flee: pr.flee || 0, timid: pr.temper === 'timid', target: o.target ? o.target.actorId || null : null, ent: o }); }
+  const res = SIM.resolveEncounter(rows, { rng: patR, hit: SF.hitChance, mit: (v, f) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: fighter(f.ent).armorAR, player: false, mace: false }, patR).final }, PATROL.cfg);
+  const E = PATROL.enc; E.settled++; E.adv = (E.adv || 0) + 1; E.secs += res.secs; let dead = 0, fled = 0;
+  for (const r of res.rows) { const o = ids.get(r.id), row = rows.find(x => x.id === r.id); if (!o) continue;
+    if (o.adv) {   // spend what it used: bandages first, then draughts
+      let u = r.used || 0; const b = Math.min(u, row.band || 0); if (b) SF.removeQty(o.pack, 'bandage', b); u -= b; if (u > 0) SF.removeQty(o.pack, 'draught', Math.min(u, row.pots || 0));
+      if (r.out === 'dead') { const k = ids.get(r.killer); o.hp = 0; advDies(o, k && patLive(k) ? k : null); E.advDead = (E.advDead || 0) + 1; dead++; continue; }
+      o.hp = Math.max(1, Math.min(o.max, r.hp)); o.patSettled = GT; o.foe = null; o.nav = null; o.lastCombat = GT - 5; if (r.hp < row.hp) o.lastHit = GT;
+      if (r.out === 'fled') { fled++; patAway(o, g.list); o.adv.thinkAt = 0; advSet(o, 'flee', ['got away from a fight']); o.adv.safeAt = GT; }
+      else { o.adv.thinkAt = 0; advSet(o, o.adv.exp ? 'exp' : 'hunt', ['won a fight']); }
+      continue; }
+    if (r.out === 'dead') { if (!patLive(o)) continue; const k = ids.get(r.killer); o.hp = 0; killMon(o, k && (k.adv ? !k.ghost : patLive(k)) ? k : null); dead++; continue; }
+    if (!patLive(o)) continue; o.hp = Math.max(1, r.hp); o.patSettled = GT; o.target = null; o.threat = null; o.nav = null; if (o.mind) { o.mind.act = null; o.mind.at = GT; }
+    if (r.out === 'fled') { fled++; patAway(o, g.list); } o.state = 'return'; }
+  E.dead += dead; E.fled += fled;
+  E.last = { at: GT, n: rows.length, secs: res.secs, winner: res.winner, dead, fled, who: [...g.people].map(advFirst).join(' & ') + ' v ' + [...new Set([...g.mons].map(o => o.type))].join('/') };
+  simEmit('CombatEnded', { actor: aidOf(seed), x: seed.x, y: seed.y, detail: { outcome: 'settled at a distance', secs: res.secs, fighters: rows.length, dead, fled, winner: res.winner, adventurers: g.people.size } });
+}
+
 /* a creature that got away is put down out of reach of the fight (off screen: everyone in it is beyond tier B), facing home */
 function patAway(o, list) {
   const foes = list.filter(f => f !== o && patLive(f)); let cx = 0, cy = 0; for (const f of foes) { cx += f.x; cy += f.y; } if (foes.length) { cx /= foes.length; cy /= foes.length; } else { cx = o.x - 1; cy = o.y; }
@@ -10864,7 +11087,400 @@ function patAway(o, list) {
 function patDev() {
   const S = PATROL.stats, E = PATROL.enc, trips = [...ECOS.camps.values()].filter(c => c.sortie && c.sortie.sortie && c.sortie.sortie.route).map(c => { const s = c.sortie.sortie; return c.name + ' ' + s.kind + ' ' + s.phase + (s.phase === 'out' || s.phase === 'back' ? ' ' + s.i + '/' + (s.phase === 'out' ? s.route : s.back).length : ''); });
   return `patrols: ${!PATROL.on ? 'off (?patrol=off)' : (trips.join(' · ') || 'none out')}<br>
-  road patrols ${S.patrols}, night walks ${S.haunts}, hunting trips ${S.hunts}, back home ${S.completed}, broke off to fight ${S.fought}, leader fell ${S.fallen}, waypoints skipped ${S.skipped} · distant fights settled ${E.settled} (${E.dead} dead, ${E.fled} fled${E.last ? '; last: ' + E.last.who + ', ' + E.last.secs + ' s, ' + E.last.dead + ' dead' : ''})`;
+  road patrols ${S.patrols}${Object.keys(S.trips).length ? ' (' + Object.entries(S.trips).map(([k, v]) => v + ' ' + k).join(', ') + ')' : ''}, bandits lying in wait ${S.lurks}, night walks ${S.haunts}, hunting trips ${S.hunts}, keep their ground: ${Object.entries(SIM.ROADTRIP_KEEP).map(([k, v]) => k + ' (' + v + ')').join(', ')}, back home ${S.completed}, broke off to fight ${S.fought}, leader fell ${S.fallen}, waypoints skipped ${S.skipped} · distant fights settled ${E.settled} (${E.dead} dead, ${E.fled} fled; with adventurers ${E.adv || 0}, adventurers fallen ${E.advDead || 0}${E.last ? '; last: ' + E.last.who + ', ' + E.last.secs + ' s, ' + E.last.dead + ' dead' : ''})`;
+}
+/* ================= NPC HEALING AND RECOVERY (Living World phase 7, step 3, v0.92; master spec §18, §29 G) =================
+   Until now a hurt townsperson simply ticked back up wherever they stood, and nobody looked after anybody. Now:
+     · Rest heals, work heals slowly (SIM.recoverRate): asleep, at home, at the inn or being treated a person recovers about four
+       times as fast as at work, and on the road slower still. The adventurers already rested like this (src/adventurers.js).
+     · Seeing the healer (SIM.needsCare): a townsperson or a guard below half health, or poisoned, leaves the day's routine as soon
+       as no creature is in sight and walks to the town's healer (Brother Lune, Old Rowan, Sister Moira, Mynoc's Quiet Ward),
+       or home to bed in a town without one, and stays until nine tenths. The guards of the four towns do the same between fights.
+     · Medics treat people (SIM.tendPick): the town healers at their posts (First Aid at 80/80, the bandages are their trade), Hale
+       the caravan guard (he patches up Tobin and himself after a raid), and the healer adventurer, who in town walks over to anyone
+       hurt nearby. One bandage every few seconds on the player's First Aid rules (SF.firstAidResolve): poison is cured first.
+     · Never during a fight: nobody treats or is treated while blows are being exchanged (lastCombat within 6 s).
+   Its dice are its own seeded stream (SIM.stream(seed, 'recovery')), so it shifts no other system's random numbers. Nothing is saved:
+   health already is. ?rec=off restores the old flat regeneration and leaves everyone to it. */
+
+const REC = { on: !/[?&#]rec=off\b/.test(location.search + location.hash), cfg: SIM.REC_CFG, at: 0, healers: null,
+  stats: { treated: 0, cured: 0, failed: 0, hp: 0, seekers: 0, visits: 0, recovered: 0, byHale: 0, byAdv: 0, byHealer: 0 } };
+const recR = () => (REC.rng || (REC.rng = SIM.stream(WS ? WS.seed : 1, 'recovery')))();
+const recFight = e => GT - (e.lastCombat ?? -99) < 6 || !!e.foe;
+const recLive = e => !!e && !e.gone && !e.npcDead && !e.ghost && !e.downed && e.max > 0 && e.hp > 0;
+
+/* ---------- the town healers (found once: an NPC with the healer role within 90 m of a town's centre) ---------- */
+function recHealers() {
+  if (REC.healers) return REC.healers; REC.healers = {};
+  for (const t in LIFE_TOWNS) { const G = lifeTownGeo(t); if (!G) continue; let best = null, bd = 90;
+    for (const h of ents) { if (h.kind !== 'npc' || h.role !== 'healer' || h.gone) continue; const d = Math.hypot(h.x - G.center.x, h.y - G.center.y); if (d < bd) { bd = d; best = h; } }
+    if (best) REC.healers[t] = best; }
+  return REC.healers;
+}
+const recHealerOf = town => { const h = recHealers()[town]; return h && !h.gone && !h.npcDead ? h : null; };
+
+/* ---------- how fast a person heals out of combat (src/npcfight.js npcCombatTick asks; the old flat rate with ?rec=off) ---------- */
+function recRegen(e) {
+  if (!REC.on) return e.max * .004;
+  const L = e.life, home = L && L.home && Math.hypot(L.home.x - e.x, L.home.y - e.y) < 3;
+  const rest = !!L && (L.doing === 'sleep' || L.doing === 'heal' || L.doing === 'eat' || home || (L.seek && L.seek.at && GT - L.seek.at < 8));
+  const road = !!L && (L.prof === 'trader' ? L.phase === 'travel' : !!L.escort && LIFE.trader && LIFE.trader.life && LIFE.trader.life.phase === 'travel');
+  return e.max * SIM.recoverRate({ rest, road, fight: false, poisoned: !!e.poison }, REC.cfg);
+}
+
+/* ---------- a person seeks care (lifeThink and guardThink ask first; true: this thought is spoken for) ---------- */
+function recSeek(e) {
+  if (!REC.on) return false; const L = e.life; if (!L || L.escort || L.prof === 'trader' || e.dev) return false;
+  const need = recLive(e) && !recFight(e) ? SIM.needsCare({ hp: e.hp, max: e.max, poisoned: !!e.poison, seeking: !!L.seek }, REC.cfg) : null;
+  if (!need) { if (L.seek) { L.seek = null; REC.stats.recovered++; if (L.goal && L.goal.act === 'heal') { L.goal = null; L.mind.act = null; } L.doing = 'idle'; } return false; }
+  if (lifeDanger(e, 12)) return false;   // a creature in sight: shelter first (the routine's own danger response)
+  const h = recHealerOf(L.town);
+  if (!L.seek) { L.seek = { since: GT, to: h ? h.actorId : 'home' }; REC.stats.seekers++; if (P && dist(e, P) < 16) say(e, h ? pick(['I need a healer.', 'Off to see ' + h.name.split(',')[0] + '.', 'That needs seeing to.']) : pick(['I need to lie down.', 'Home to rest, I think.'])); }
+  const spot = h ? lifeSpot(e, { x: h.x, y: h.y }, 1.8, e.id) : L.home;
+  if (!L.goal || L.goal.act !== 'heal') { L.goal = { act: 'heal', place: h ? 'healer' : 'home', x: spot.x, y: spot.y, key: 'heal@' + (h ? 'healer' : 'home'), near: h || null }; L.doing = 'walk'; L.mind.act = L.goal.key; L.mind.at = GT; L.mind.why = (need === 'cure' ? 'poisoned' : 'hurt (' + Math.round(e.hp / e.max * 100) + '%)') + ': ' + (h ? 'to the healer' : 'home to rest'); lifeGo(e, L.goal); }
+  else if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 2.6) { if (L.doing !== 'heal') { L.doing = 'heal'; REC.stats.visits++; L.seek.at = GT; } }
+  else if (!e.nav || e.nav.state === 'done' || e.nav.state === 'failed') lifeGo(e, L.goal);
+  return true;
+}
+/* guards: the same, between fights and never at night on watch duty far from the healer */
+function recGuardSeek(e) { return !e.life.escort && recSeek(e); }
+
+/* ---------- medics ---------- */
+/* who may treat whom: { e, heal, ana, range, walk, bandages(): count or Infinity, use(), why } */
+function recMedics() {
+  const out = [], H = recHealers();
+  for (const t in H) { const h = H[t]; if (h && !h.gone && !h.npcDead) out.push({ e: h, heal: REC.cfg.healerSkill, ana: REC.cfg.healerSkill, range: REC.cfg.tendRange + 1, walk: false, inf: true, by: 'byHealer' }); }
+  const hale = typeof AMB !== 'undefined' && LIFE.escort; if (hale && recLive(hale)) out.push({ e: hale, heal: 60, ana: 60, range: REC.cfg.tendRange, walk: false, inf: true, self: true, by: 'byHale' });
+  if (typeof ADV !== 'undefined') for (const a of ADV.list) if (a.adv && a.adv.style === 'healer' && recLive(a) && !a.adv.crim && (a.adv.mode === 'town' || a.adv.mode === 'exp')) out.push({ e: a, heal: skOf(a, 'healing'), ana: skOf(a, 'anatomy'), range: REC.cfg.tendRange, walk: a.adv.mode === 'town', inf: false, by: 'byAdv' });
+  return out;
+}
+/* the people a medic could treat: townsfolk, guards, the merchant and escort, adventurers (lawful), and the medic itself if it may */
+function recPatients(m) {
+  const me = m.e, out = [], look = m.walk ? REC.cfg.look : m.range + 1;
+  ECOS.grid.query(me.x, me.y, look, o => {
+    if (o.kind !== 'npc' || o.gone || o.dev || (o === me && !m.self) || !recLive(o)) return; if (o.adv && o.adv.crim) return;   // outlaws get no care
+    if (!o.life && !o.adv && o !== LIFE.trader) return; if (o.hp >= o.max && !o.poison) return;
+    out.push({ id: o.actorId || o.id, ent: o, hp: o.hp, max: o.max, d: o === me ? 0 : dist(o, me), poisoned: !!o.poison, fight: recFight(o) }); });
+  return out;
+}
+function recTend(m, c) {
+  const me = m.e, o = c.ent; if (!m.inf && advCount(me, 'bandage') <= 0) return false;
+  if (!m.inf) SF.removeQty(me.pack, 'bandage', 1);
+  const kind = o.poison ? 'cure' : 'heal', r = SF.firstAidResolve({ kind, heal: m.heal, ana: m.ana, slips: 0, missing: o.max - o.hp }, recR);
+  me.recAt = GT + REC.cfg.tendGap; faceToward(me, o.x, o.y); if (o !== me) faceToward(o, me.x, me.y);
+  if (!r.success) { REC.stats.failed++; if (P && dist(me, P) < 18) floater(o.x, o.y, 'no effect', '#c8c8c8'); return true; }
+  REC.stats.treated++; REC.stats[m.by]++;
+  if (kind === 'cure') { o.poison = null; REC.stats.cured++; if (P && dist(me, P) < 18) floater(o.x, o.y, 'cured', '#7ee08a'); }
+  else { const b = o.hp; o.hp = Math.min(o.max, o.hp + r.amount); REC.stats.hp += o.hp - b; if (P && dist(me, P) < 18) floater(o.x, o.y, '+' + Math.round(o.hp - b), '#7ee08a'); }
+  if (P && dist(me, P) < 16 && GT > (me.recSayAt || 0)) { me.recSayAt = GT + 14; say(me, o === me ? pick(['Just a scratch.', 'Hold still, hands…']) : pick(['Hold still.', 'This will sting.', 'There. Rest a while.', 'Keep that clean.'])); }
+  sndAt('item.bandage', o, { gain: .4 });
+  simEmit('ActorHealed', { actor: aidOf(o), source: aidOf(me), amount: Math.round(r.amount || 0), x: o.x, y: o.y, detail: { how: kind === 'cure' ? 'cured by a medic' : 'bandaged by a medic' } });
+  return true;
+}
+/* once a second: every medic that is free and not fighting treats the most urgent person in reach */
+function recTick() {
+  if (!REC.on || GT < REC.at) return; REC.at = GT + 1;
+  for (const m of recMedics()) {
+    const me = m.e; if (GT < (me.recAt || 0) || recFight(me) || (me.adv && (me.adv.prep || me.adv.tend))) continue;
+    const c = SIM.tendPick(recPatients(m), m.walk ? REC.cfg.look : m.range, REC.cfg); me.recPatient = c ? c.ent : null; if (!c) continue;
+    if (c.d <= m.range) recTend(m, c);
+  }
+}
+/* the healer adventurer walks over to its patient in town (src/adventurers.js advTick asks; true: this step is spoken for) */
+function recAdvStep(e, dt) {
+  if (!REC.on || e.adv.style !== 'healer' || e.adv.mode !== 'town') return false; const o = e.recPatient;
+  if (!o || !recLive(o) || o.hp >= o.max * REC.cfg.tendAt && !o.poison || recFight(e)) { e.recPatient = null; return false; }
+  const d = dist(e, o); if (d <= REC.cfg.tendRange * .8 || d > REC.cfg.look + 4) { e.speed = 0; return d <= REC.cfg.tendRange * .8; }
+  if (los(e, o)) { e.nav = null; allyStep(e, o.x, o.y, dt); } else { if (!e.nav || e.nav.state !== 'moving') advGo(e, o.x, o.y, 'to a patient'); if (e.nav && e.nav.state === 'moving') navStep(e, dt); }
+  e.adv.spot = null; return true;
+}
+
+function recInspect(e) { const L = e && e.life; return L && L.seek ? { care: 'seeking care since ' + Math.round(GT - L.seek.since) + ' s (' + L.seek.to + ')' } : e && e.recPatient ? { care: 'treating ' + e.recPatient.name } : {}; }
+function recDev() { if (!REC.on) return 'recovery: off'; const S = REC.stats, seeking = LIFE.npcs.filter(e => e.life && e.life.seek && !e.gone).length;
+  return `recovery: treated ${S.treated} (+${Math.round(S.hp)} hp, ${S.cured} cured, ${S.failed} failed; healers ${S.byHealer}, Hale ${S.byHale}, adventurer ${S.byAdv}) · seeking care now ${seeking}, visits ${S.visits}, recovered ${S.recovered} · healers in ${Object.keys(recHealers()).join('/') || '—'}`; }
+/* ================= THE MARKET: SHOP STOCK, PRICES AND PURSES (Living World phase 7, step 4, v0.92; master spec §21) =================
+   Shops used to sell anything in any number at one fixed price and buy anything at a fixed rate with bottomless gold. Now every
+   shopkeeper has a real stock and a purse (the rules are pure, in src/world.js: SIM.mktTouch, mktPrice, mktBuy, mktSell, …):
+     · Buying takes from the shelf; selling adds to it. A keeper only has so many swords: when they are gone they are gone until
+       the smith makes more (essentials such as bandages, arrows, reagents, food and the basic tools never run out; below a few
+       the keeper sells from emergency stock at the top price).
+     · Prices move within bounds around the usual price (×0.85 to ×1.5): scarce goods cost more, a glut less. What a keeper pays
+       you follows the same curve, and only out of the purse: sell a shop forty hides and it runs out of gold and wants no more.
+     · Restocking takes time (a quarter of the target per game hour) and, for goods made from a raw material, the town's own
+       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Skara Bryn and
+       Mynoc's woodcutters, Vespar's fish. A town whose miners are dead or idle soon runs short of metal goods.
+     · The travelling merchant's cargo restocks the shops of the town he reaches; cargo lost to raiders never arrives.
+     · The NPC adventurers buy their supplies from these shelves at these prices and sell their loot into them.
+   Saved as rows in the save's life.mkt (additive: an older save starts with every shop full; an older build ignores the rows).
+   ?mkt=off brings back the fixed prices and endless shelves. */
+
+const MKT = { on: !/[?&#]mkt=off\b/.test(location.search + location.hash), cfg: SIM.MKT_CFG, shops: {}, keepers: null, at: 0, defs: {},
+  stats: { bought: 0, sold: 0, soldOut: 0, broke: 0, delivered: 0, advBought: 0, advSold: 0, made: 0, used: {} } };
+const MKT_ORE = /^(ringmail|chain|plate|bascinet|open_helm|closed_helm|metal_shield|kite_shield|ironbar|hammer|tongs|pickaxe|repairkit)/;
+const MKT_WOOD = /^(pine|arrow|bolt|wooden_shield|buckler|shortbow|crossbow|heavycrossbow|strap)/;
+/* what a good is made from: the town's stores key it consumes (Mynoc's smith works from the forge's output) */
+function mktInputOf(id, town) {
+  const w = SF.WEAPONS && SF.WEAPONS[id]; let k = null;
+  if (id === 'fish' || id === 'cookedfish') k = 'fish'; else if (w) k = w.ammo || w.mat !== 'metal' ? 'pine' : 'ore'; else if (MKT_ORE.test(id)) k = 'ore'; else if (MKT_WOOD.test(id)) k = 'pine';
+  if (!k) return null; const S = LIFE.stock && LIFE.stock[town]; if (!S) return null;
+  if (k === 'ore' && town === 'mynoc' && typeof MYP !== 'undefined' && MYP.on) { if (S.forge === undefined) S.forge = 0; return 'forge'; }
+  return S[k] !== undefined ? k : null;   // a town without that trade in its ledger is supplied from afar
+}
+const mktTownOf = n => n.town || (n.life && n.life.town) || 'quay';
+const mktKey = n => n.actorId || ('npc:' + n.id);
+/* the shop's item rows (cached per keeper): { id, price, stack, input, ess } */
+function mktDefs(n) {
+  const k = mktKey(n); let d = MKT.defs[k]; if (d) return d; const town = mktTownOf(n), reg = SF.MAGERY && SF.MAGERY.REAGENTS || {};
+  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]) }));
+  return d;
+}
+const mktDef = (n, id) => mktDefs(n).find(d => d.id === id) || null;
+/* a keeper's shop brought up to now (created full the first time) */
+function mktShop(n) {
+  const k = mktKey(n); let s = MKT.shops[k]; if (!s) s = MKT.shops[k] = SIM.newShop(mktDefs(n), MKT.cfg);
+  const town = mktTownOf(n), r = SIM.mktTouch(s, mktDefs(n), GT, WS ? WS.clock.secondsPerHour() : 300, LIFE.stock && LIFE.stock[town], MKT.cfg);
+  if (r.made) MKT.stats.made += r.made; for (const i in r.used) MKT.stats.used[i] = (MKT.stats.used[i] || 0) + r.used[i];
+  return s;
+}
+/* every shopkeeper, by town (found once) */
+function mktKeepers() { if (MKT.keepers) return MKT.keepers; MKT.keepers = {}; for (const n of ents) if (n.kind === 'npc' && SHOPS[n.role] && !n.gone && !n.adv) (MKT.keepers[mktTownOf(n)] || (MKT.keepers[mktTownOf(n)] = [])).push(n); return MKT.keepers; }
+/* every 20 s every shop catches up, so the town's stores are drawn on as goods are made even with nobody shopping */
+function mktTick() { if (!MKT.on || GT < MKT.at) return; MKT.at = GT + 20; const K = mktKeepers(); for (const t in K) for (const n of K[t]) mktShop(n); }
+
+/* ---------- the shop panel and counter (src/game.js) ---------- */
+function mktPriceOf(n, id) { if (!MKT.on) return SF.PRICES[id]; const d = mktDef(n, id); return d ? SIM.mktPrice(mktShop(n), d, MKT.cfg) : SF.PRICES[id]; }
+/* the label beside the price: how many are left (only when few), or sold out */
+function mktLeft(n, id) { if (!MKT.on) return ''; const d = mktDef(n, id); if (!d) return ''; const have = SIM.mktHave(mktShop(n), d, MKT.cfg), tg = SIM.mktTarget(d.price, d.stack);
+  if (have <= 0) return 'sold out'; if (d.ess && have <= (d.stack ? MKT.cfg.minStack : MKT.cfg.min)) return 'last stock'; return have <= Math.max(2, tg * .34) ? have + ' left' : ''; }
+/* buying: { ok, cost, reason } (does not move items: the caller does that only when ok, and calls mktBuyUndo if the pack refuses) */
+function mktBuy(n, id, qty, gold) {
+  if (!MKT.on) { const cost = SF.PRICES[id] * qty; return gold < cost ? { ok: false, reason: 'Not enough gold.' } : { ok: true, cost }; }
+  const d = mktDef(n, id); if (!d) return { ok: false, reason: 'That is not for sale here.' };
+  const s = mktShop(n), snap = { n: s.s[id], g: s.g }, r = SIM.mktBuy(s, d, qty, gold, MKT.cfg);
+  if (!r.ok) { if (r.reason === 'sold out' || /left/.test(r.reason)) MKT.stats.soldOut++; return { ok: false, reason: r.reason === 'not enough gold' ? 'Not enough gold.' : r.reason === 'sold out' ? 'Sold out. Come back later.' : 'There ' + (r.have === 1 ? 'is' : 'are') + ' only ' + r.have + ' left.' }; }
+  MKT.stats.bought += qty; return { ok: true, cost: r.cost, undo: () => { s.s[id] = snap.n; s.g = snap.g; MKT.stats.bought -= qty; } };
+}
+/* what the keeper pays for one of it (the usual buy-back rate × the market's curve) */
+function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
+  return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
+/* selling: how many the keeper takes (its purse limits it) */
+function mktSell(n, it, qty) {
+  const each = mktSellPrice(n, it); if (!MKT.on) return { ok: true, qty, gold: each * qty };
+  const s = mktShop(n), d = mktDef(n, it.id) || { id: it.id, price: SF.PRICES[it.id] || 1, stack: !!SF.ITEMS[it.id].stack, untracked: true };
+  const st = d.untracked ? s.s[it.id] : undefined, r = SIM.mktSell(s, d, qty, each, MKT.cfg); if (d.untracked) { if (st === undefined) delete s.s[it.id]; else s.s[it.id] = st; }   // only what the keeper sells is tracked
+  if (!r.ok) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
+  MKT.stats.sold += r.qty; return { ok: true, qty: r.qty, gold: r.gold, short: r.qty < qty };
+}
+function mktPurse(n) { return MKT.on ? Math.floor(mktShop(n).g) : null; }
+
+/* ---------- the town as one market (the adventurers, the merchant) ---------- */
+/* the keeper in town with the best price for id (null if nobody there sells it) */
+function mktSeller(town, id) { let best = null, bp = Infinity; for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead) continue; const d = mktDef(n, id); if (!d) continue; const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } } return best; }
+/* today's prices in a town, for SIM.advShopping (what nobody there sells keeps the usual price) */
+function mktTownPrices(town) { if (!MKT.on) return SF.PRICES; const out = Object.create(SF.PRICES); for (const n of (mktKeepers()[town] || [])) for (const d of mktDefs(n)) { const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (!(out.hasOwnProperty(d.id)) || p < out[d.id]) out[d.id] = p; } return out; }
+/* an adventurer buys qty of id in town: from the shelves when someone sells it there (true), otherwise the old flat way (false) */
+function mktAdvBuy(town, id, qty) { if (!MKT.on) return false; const n = mktSeller(town, id); if (!n) return false; const d = mktDef(n, id), s = mktShop(n); const q = Math.min(qty, SIM.mktHave(s, d, MKT.cfg)); if (q > 0) { SIM.mktBuy(s, d, q, undefined, MKT.cfg); MKT.stats.advBought += q; } return true; }
+/* an adventurer sells loot in town: to a keeper who deals in it (gold from the purse), else at half price to the general market */
+function mktAdvSell(town, it) {
+  const half = Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); if (!MKT.on) return half;
+  for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; return r.gold + Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); } }
+  return half;
+}
+/* the merchant arrives: his cargo goes onto the shelves of the town's keepers who sell those goods */
+function mktDeliver(town, cargo) {
+  if (!MKT.on || !cargo) return 0; let n = 0;
+  for (const it of cargo) for (const k of (mktKeepers()[town] || [])) { const d = mktDef(k, it.id); if (!d) continue; const q = SIM.mktDeliver(mktShop(k), d, it.qty); n += q; break; }
+  MKT.stats.delivered += n; return n;
+}
+
+/* ---------- save ---------- */
+function mktSave() { if (!MKT.on) return undefined; for (const t in mktKeepers()) for (const n of MKT.keepers[t]) mktShop(n); return SIM.mktRows(MKT.shops, id => !!SF.ITEMS[id]); }
+function mktLoad(rows) { MKT.shops = {}; MKT.defs = {}; MKT.keepers = null; if (!rows) return; const r = SIM.mktLoad(rows, id => !!SF.ITEMS[id], MKT.cfg); MKT.shops = r.shops; MKT.dropped = r.dropped; }
+
+function mktDev() {
+  if (!MKT.on) return 'market: off (fixed prices)'; const S = MKT.stats, K = mktKeepers(); let low = 0, n = 0; for (const t in K) for (const k of K[t]) { const s = MKT.shops[mktKey(k)]; if (!s) continue; n++; for (const d of mktDefs(k)) if (!d.ess && SIM.mktHave(s, d, MKT.cfg) <= 0) low++; }
+  return `market: ${n} shops · bought ${S.bought}, sold ${S.sold} (sold out ${S.soldOut}, purse empty ${S.broke}) · adventurers bought ${S.advBought}, sold ${S.advSold} · cargo delivered ${S.delivered} · made ${Math.round(S.made)} from ${Object.entries(S.used).map(([k, v]) => v + ' ' + k).join('/') || 'nothing'} · goods sold out now ${low}`;
+}
+/* ================= NPC DUNGEON EXPEDITIONS (Living World phase 7, step 5, v0.92; master spec §17, §22 "dungeon expedition") =================
+   "Two NPC adventurers purchase supplies. They travel to a dungeon. They enter, fight and collect loot. One becomes injured. They
+   retreat towards town." Now they do, with the adventurers' own rules (src/adventurers.js) and the pure decisions in src/world.js
+   (SIM.expReady, expDepth, expNext):
+     · Forming a party: now and then two lawful adventurers resting in the same town, both fit and both strong enough for the first
+       level, set out together (a leader and a partner). They buy extra bandages, draughts, arrows or reagents at today's prices.
+     · The journey: the travel graph takes them there by road, boat and stairs; the partner keeps close behind the leader.
+     · Inside: the leader walks from creature to creature on the level; both fight what they meet (each picks its own target and
+       helps the other) and loot their own kills. They go a level deeper while both are well and the level has been worked, as deep
+       as the weaker of them can take.
+     · Retreat (SIM.expNext): one of them badly hurt with no draught left, supplies low, a full haul, enough kills, the time up, or one
+       of them dead. Both walk back to town, where the expedition ends and the usual selling, banking and resting take over.
+     · Bounded (§17): one party per dungeon at a time; the dungeon then rests (EXP_CFG.rest seconds) before the next; at most
+       EXP_CFG.kills kills per trip; never the boss, never a chest (those are yours), never a creature within 50 m of you.
+   The generic hook: any dungeon can join with expRegister({ id, n, levels: [{ power, entry: { x, y }, has(x, y) }], open() }).
+   The Sunken Bell (three levels) registers itself; Hollowdeep and the other dungeon mouths add theirs when they are built.
+   Saved: each dungeon's rest timer and counters (the save's life.exp, additive). A party in progress is not saved: a reload sends
+   them home, like a patrol. ?exp=off leaves expeditions out. */
+
+const EXP = { on: !/[?&#]exp=off\b/.test(location.search + location.hash), cfg: SIM.EXP_CFG, dungeons: new Map(), at: 0, parties: [],
+  stats: { formed: 0, entered: 0, deeper: 0, retreats: {}, home: 0, kills: 0, deaths: 0, refused: {} } };
+const expLevelOf = (D, x, y) => { for (let i = 0; i < D.levels.length; i++) if (D.levels[i].has(x, y)) return i + 1; return 0; };
+
+/* ---------- the registry (the hook for any dungeon) ---------- */
+function expRegister(def) {
+  if (!def || !def.id || !Array.isArray(def.levels) || !def.levels.length) return false;
+  const old = EXP.dungeons.get(def.id) || {};
+  EXP.dungeons.set(def.id, { id: def.id, n: def.n || def.id, levels: def.levels.map((L, i) => ({ power: Number.isFinite(L.power) ? L.power : EXP.cfg.power[Math.min(i, EXP.cfg.power.length - 1)], entry: L.entry, has: L.has })),
+    open: typeof def.open === 'function' ? def.open : () => true, party: null, restUntil: old.restUntil || 0, trips: old.trips || 0, kills: old.kills || 0 });
+  return true;
+}
+/* the Sunken Bell: its three levels and where each one's way down lands (from the stairs the world builder laid) */
+function expRegisterBell() {
+  if (typeof LEVELS === 'undefined' || !STAIRS.length) return;
+  const lv = (x, y) => levelAt(Math.floor(x), Math.floor(y)), levels = [];
+  for (const L of LEVELS) { const from = L.id === 1 ? 0 : L.id - 1, s = STAIRS.find(o => lv(o.to.x, o.to.y) === L.id && lv(o.x + .5, o.y + .5) === from); if (!s) return;
+    levels.push({ entry: { x: s.to.x, y: s.to.y + .4 }, has: (x, y) => lv(x, y) === L.id }); }
+  expRegister({ id: 'bell', n: 'the Sunken Bell', levels });
+}
+
+/* ---------- forming a party (every 30 s, at most one new party per call) ---------- */
+function expTick() {
+  if (!EXP.on || typeof ADV === 'undefined' || !ADV.on || GT < EXP.at) return; EXP.at = GT + 30;
+  if (!EXP.dungeons.size) expRegisterBell();
+  for (const D of EXP.dungeons.values()) if (D.party && !expPartyLive(D.party)) expEnd(D.party, 'the party broke up');
+    else if (D.party && GT - D.party.t0 > EXP.cfg.time + EXP.cfg.overrun) expEnd(D.party, 'took too long: each finds the way home');
+    else if (D.party && expStalled(D.party)) expEnd(D.party, 'stuck on the way: each finds the way home');   // v0.92: nobody has moved for two minutes outside a fight (seen in the soak: a leader waiting at the door with no path); the adventurers' own stuck recovery takes over   // a party that cannot get home in time never holds the dungeon (the usual journey home and its fallbacks take over)
+  for (const D of EXP.dungeons.values()) {
+    if (D.party || GT < D.restUntil || !D.open() || GT < (D.tryAt || 0)) continue; D.tryAt = GT + EXP.cfg.every * (.5 + expR());
+    if (expR() > EXP.cfg.chance) continue;
+    const pool = ADV.list.filter(e => e.adv && !e.adv.exp && !e.adv.crim && !e.ghost && npcUp(e) && e.adv.mode === 'town' && !advBodyOf(e));
+    let best = null;
+    for (const a of pool) for (const b of pool) { if (a === b || a.adv.town !== b.adv.town || a.id > b.id) continue;
+      const m = o => ({ power: advPower(o), hpF: o.hp / o.max, inTown: advInTown(o), ghost: o.ghost, crim: !!o.adv.crim, mode: o.adv.mode });
+      const r = SIM.expReady({ a: m(a), b: m(b), dungeon: { levels: D.levels, busy: !!D.party, restUntil: D.restUntil }, now: GT }, EXP.cfg);
+      if (!r.ok) { EXP.stats.refused[r.why] = (EXP.stats.refused[r.why] || 0) + 1; continue; }
+      const sc = r.deep + (advPower(a) + advPower(b)) / 200; if (!best || sc > best.sc) best = { a, b, deep: r.deep, sc }; }
+    if (best) { expStart(D, best.a, best.b, best.deep); return; }
+  }
+}
+function expStart(D, a, b, deep) {
+  const lead = advPower(a) >= advPower(b) ? a : b, mate = lead === a ? b : a;
+  const party = { D, lead, mate, deep, level: 0, phase: 'shop', t0: GT, levelT0: GT, kills: 0, haul0: advLootValue(lead) + advLootValue(mate), why: 'buying supplies', goal: null };
+  for (const e of [lead, mate]) { e.adv.exp = { party, role: e === lead ? 'lead' : 'mate', mate: (e === lead ? mate : lead).actorId, kills0: e.adv.rec.kills }; e.adv.thinkAt = 0; e.nav = null; advSet(e, 'exp', ['setting out for ' + D.n + ' with ' + advFirst(e === lead ? mate : lead)]); }
+  D.party = party; EXP.parties.push(party); EXP.stats.formed++;
+  simEmit('ExpeditionStarted', { actor: aidOf(lead), x: lead.x, y: lead.y, detail: { dungeon: D.id, with: aidOf(mate), deep } });
+  advSay(lead, ['To ' + D.n + '! Bring bandages.', advFirst(mate) + ', you and I. ' + D.n + '.', 'Gold in the deep places, they say.']);
+}
+const expPartyLive = p => !!p && EXP.parties.includes(p) && [p.lead, p.mate].some(e => e && !e.gone && e.adv && e.adv.exp && e.adv.exp.party === p);
+/* the expedition is over (home, or broken up): both go back to their normal lives; the dungeon rests */
+/* nobody in the party has moved 4 m in 120 s, and nobody is fighting */
+function expStalled(p) {
+  const ms = [p.lead, p.mate].filter(m => m && !m.ghost && !m.gone && m.adv); if (!ms.length) return false;
+  if (ms.some(m => m.adv.mode === 'fight' || recFight(m))) { p.stall = null; return false; }
+  const at = ms.map(m => ({ x: m.x, y: m.y }));
+  if (!p.stall || at.some((q, i) => !p.stall.at[i] || Math.hypot(q.x - p.stall.at[i].x, q.y - p.stall.at[i].y) > 4)) { p.stall = { t: GT, at }; return false; }
+  return GT - p.stall.t > 120;
+}
+function expEnd(p, why) {
+  const D = p.D; for (const e of [p.lead, p.mate]) if (e && e.adv && e.adv.exp && e.adv.exp.party === p) { e.adv.exp = null; if (e.adv.mode === 'exp') { e.nav = null; e.adv.thinkAt = 0; advSet(e, advInTown(e) ? 'town' : 'return', [why]); } }
+  const i = EXP.parties.indexOf(p); if (i >= 0) EXP.parties.splice(i, 1); if (D.party === p) { D.party = null; D.restUntil = GT + EXP.cfg.rest; D.trips++; D.kills += p.kills; }
+  simEmit('ExpeditionEnded', { actor: aidOf(p.lead), x: p.lead.x, y: p.lead.y, detail: { dungeon: D.id, why, kills: p.kills, level: p.level } });
+}
+const expR = () => (EXP.rng || (EXP.rng = SIM.stream(WS ? WS.seed : 1, 'expeditions')))();
+
+/* ---------- the extra shopping before setting out (src/adventurers.js advShop asks) ---------- */
+function expShopCfg(e) { const x = e.adv && e.adv.exp; if (!x || x.party.phase !== 'shop') return null; return Object.assign({}, ADV.cfg, { stock: Object.assign({}, ADV.cfg.stock, EXP.cfg.extra) }); }
+
+/* ---------- thinking (src/adventurers.js advThink hands over when it is not fighting or running) ---------- */
+function expThink(e, d) {
+  const x = e.adv.exp; if (!x) return false; const p = x.party;
+  if (!expPartyLive(p)) { e.adv.exp = null; return false; }
+  if (d.act === 'fight') { if (x.role === 'lead' && p.phase === 'in') expLeadThink(p, d); return false; }   // the fight comes first, wherever they are (but a trip's limits still count: a room that keeps filling never holds them)
+  if (d.act === 'flee' && p.phase !== 'in') { if (x.role === 'lead' && p.phase === 'travel') { p.phase = 'home'; p.why = 'retreating: hurt on the road'; } return false; }   // outside the dungeon a flight is the usual run for town
+  if (x.role === 'lead') expLeadThink(p, d);
+  if (e.adv.mode !== 'exp') { e.nav = null; advSet(e, 'exp', [p.why]); } else e.adv.why = [p.why];
+  return true;
+}
+function expMember(o) { return { hpF: o.ghost ? 0 : o.hp / o.max, bandages: advCount(o, 'bandage'), draughts: advCount(o, 'draught'), reagents: advRegMin(o), caster: advCaster(o), archer: o.adv.style === 'archer', arrows: advCount(o, 'arrow'), ghost: !!o.ghost }; }
+function expLeadThink(p, d) {
+  const D = p.D, L = p.lead;
+  if (p.phase === 'shop') { if (GT - p.t0 > 12) { p.phase = 'travel'; p.why = 'travelling to ' + D.n; } return; }
+  if (p.phase === 'travel') { const lv = expLevelOf(D, L.x, L.y); if (lv) { p.phase = 'in'; p.level = lv; p.levelT0 = GT; p.why = 'exploring level ' + lv; EXP.stats.entered++; advSay(L, ['Torches up.', 'Stay close.', 'Quietly now.']); } return; }
+  if (p.phase === 'home') { if (advInTown(L)) { EXP.stats.home++; advSay(L, ['Home, and richer for it.', 'Never again. Until next week.', 'Drinks are on me.']); expEnd(p, 'back from ' + D.n); } return; }
+  // inside
+  const lv = expLevelOf(D, L.x, L.y); if (lv && lv !== p.level) { p.level = lv; p.levelT0 = GT; } if (lv && lv >= (p.want || 1)) p.want = 0;
+  p.kills = [p.lead, p.mate].reduce((a, o) => a + Math.max(0, o.adv.rec.kills - (o.adv.exp ? o.adv.exp.kills0 : o.adv.rec.kills)), 0);
+  const going = !!(p.want && lv && lv < p.want);   // on the way down: only a reason to turn back counts until there
+  if (p.levelKills0 === undefined || p.levelAt !== p.level) { p.levelAt = p.level; p.levelKills0 = p.kills; }
+  const prey = expPrey(p), s = { members: [p.lead, p.mate].map(expMember), level: p.level, deep: p.deep, kills: p.kills, levelKills: p.kills - p.levelKills0, haul: advLootValue(p.lead) + advLootValue(p.mate) - p.haul0, t: GT - p.t0, levelT: GT - p.levelT0, cleared: !prey };
+  let n = SIM.expNext(s, EXP.cfg); if (d.act === 'flee' || d.act === 'town' || d.act === 'return') n = { act: 'retreat', why: d.act === 'flee' ? 'too hurt to go on' : (d.why && d.why[0]) || 'time to go home' };
+  if (going && n.act !== 'retreat') { p.why = 'going down to level ' + p.want; return; }
+  if (n.act === 'retreat') { p.phase = 'home'; p.why = 'retreating: ' + n.why; p.goal = null; for (const o of [p.lead, p.mate]) o.nav = null; EXP.stats.retreats[n.why] = (EXP.stats.retreats[n.why] || 0) + 1; advSay(L, ['Back to town, now!', 'Fall back to the stairs!', 'That is enough for one day.'], 4); return; }
+  if (n.act === 'deeper') { p.want = Math.min(p.deep, p.level + 1); p.goal = null; L.nav = null; p.why = 'going down to level ' + p.want; EXP.stats.deeper++; return; }
+  p.goal = prey; p.why = prey ? 'hunting a ' + prey.name + ' on level ' + p.level : 'exploring level ' + p.level;
+}
+/* the next creature to go after on the party's level: alive, not a boss, within the weaker one's means, not near you */
+function expPrey(p) {
+  const D = p.D, cap = Math.min(advPower(p.lead), advPower(p.mate)) + 5, L = p.lead; let best = null, bd = 1e9;
+  for (const m of ents) { if (m.kind !== 'mon' || !alive(m) || m.quest || m.dev) continue; const d = MON[m.type]; if (!d || d.boss || m.boss || (m.sp && m.sp.boss)) continue;
+    if (expLevelOf(D, m.x, m.y) !== p.level || (d.diff || 30) > cap) continue; if (P && !P.ghost && Math.hypot(m.x - P.x, m.y - P.y) < 50) continue;
+    const dd = Math.hypot(m.x - L.x, m.y - L.y); if (dd < bd) { bd = dd; best = m; } }
+  return best;
+}
+
+/* ---------- moving (src/adventurers.js advTick asks each step; true: this step is spoken for) ---------- */
+function expStep(e, dt) {
+  const A = e.adv, x = A.exp; if (!EXP.on || !x || A.mode !== 'exp') return false; const p = x.party;
+  if (!expPartyLive(p)) { A.exp = null; return false; }
+  if (x.role === 'lead' && expWaitMate(e, p)) { e.speed = 0; return true; }   // the leader lets its partner catch up on the way
+  if (e.nav && e.nav.state === 'moving') { navStep(e, dt); return true; }
+  if (e.nav && e.nav.state === 'failed') { e.nav = null; A.retryAt = GT + 2; A.failN++; if (A.failN > 8) { A.failN = 0; if (x.role === 'lead' && p.phase !== 'home') { p.phase = 'home'; p.why = 'retreating: lost the way'; } } }
+  if (GT < (A.retryAt || 0)) { e.speed = 0; return true; }
+  const D = p.D;
+  if (x.role === 'mate') return expFollow(e, p, dt);
+  if (p.phase === 'shop') { e.speed = 0; return false; }   // let advTown do the shopping
+  if (p.phase === 'travel') { const t = D.levels[0].entry; if (!e.nav || e.nav.state === 'done') { if (Math.hypot(t.x - e.x, t.y - e.y) < 3) { e.speed = 0; A.thinkAt = 0; return true; } navTo(e, t.x, t.y, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .6, name: 'to ' + D.n })); } return true; }
+  if (p.phase === 'home') { const G = advTownGeo(e); if (advInTown(e)) { A.thinkAt = 0; e.speed = 0; return true; } if (!e.nav || e.nav.state === 'done') navTo(e, G.center.x, G.center.y + 2, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .7, name: 'home from ' + D.n })); return true; }
+  // inside: down to the next level, or after the next creature (advThink turns it into a fight once in sight)
+  const lv = expLevelOf(D, e.x, e.y);
+  if (lv && p.want && lv < p.want) { const t = D.levels[p.want - 1].entry; if (!e.nav || e.nav.state === 'done') navTo(e, t.x, t.y, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .6, name: 'down to level ' + p.want })); return true; }
+  if (!lv) { const t = D.levels[Math.max(0, (p.want || p.level || 1) - 1)].entry; if (!e.nav || e.nav.state === 'done') navTo(e, t.x, t.y, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .6, name: 'back into ' + D.n })); return true; }   // pushed out of the dungeon (up the stairs in a fight): back in
+  const mate = advById(x.mate); if (mate && !mate.ghost && dist(mate, e) > 12 && !(mate.adv.mode === 'fight')) { e.speed = 0; e.nav = null; return true; }   // wait for the partner to catch up
+  const g = p.goal; if (!g || !alive(g)) { e.speed = 0; A.thinkAt = Math.min(A.thinkAt, GT + .3); return true; }
+  if (dist(e, g) > 5 && (!e.nav || e.nav.state === 'done' || Math.hypot(e.nav.goal.x - g.x, e.nav.goal.y - g.y) > 6)) navTo(e, g.x, g.y, Object.assign({}, ADV_NAV, { speed: SF.WALK * .55, name: 'after a ' + g.name }));
+  else e.speed = 0;
+  return true;
+}
+/* on the road there and back, the leader waits (up to 25 s at a time) for a partner that has fallen behind or not yet come up the stairs */
+function expWaitMate(e, p) {
+  if (p.phase !== 'travel' && p.phase !== 'home') return false; const m = p.mate; if (!m || m.ghost || m.gone || !m.adv || !m.adv.exp || GT < (p.noWait || 0)) return false;
+  const far = dist(m, e) > 18 || levelAt(Math.floor(m.x), Math.floor(m.y)) !== levelAt(Math.floor(e.x), Math.floor(e.y)); if (!far) { p.waitAt = 0; return false; }
+  if (!p.waitAt) p.waitAt = GT; if (GT - p.waitAt < 25) return true; p.waitAt = 0; p.noWait = GT + 30; return false;
+}
+/* the partner keeps close behind the leader (and helps in its fights: advThink picks the leader's attackers as its own foes) */
+function expFollow(e, p, dt) {
+  const L = p.lead; if (!L || L.ghost || L.gone) { e.speed = 0; return false; }
+  if (p.phase === 'shop' && L.adv.mode !== 'fight') { e.speed = 0; return false; }   // let advTown do its shopping too
+  const d = dist(e, L), same = levelAt(Math.floor(e.x), Math.floor(e.y)) === levelAt(Math.floor(L.x), Math.floor(L.y));
+  if (d <= EXP.cfg.follow && same) { e.nav = null; e.speed = 0; return true; }
+  if (same && d < 10 && los(e, L)) { e.nav = null; allyStep(e, L.x, L.y, dt); return true; }
+  if (!e.nav || e.nav.state === 'done' || Math.hypot(e.nav.goal.x - L.x, e.nav.goal.y - L.y) > 8) navTo(e, L.x, L.y, Object.assign({}, ADV_NAV, { direct: same && d < 60, speed: SF.WALK * (d > 8 ? .75 : .6), name: 'after ' + advFirst(L) }));
+  return true;
+}
+/* an adventurer on an expedition died: the other turns for home (expLeadThink sees the ghost through SIM.expNext) */
+function expDied(e) { const x = e.adv && e.adv.exp; if (!x) return; EXP.stats.deaths++; const p = x.party; e.adv.exp = null; if (p.lead === e) { const m = p.mate; if (m && m.adv && m.adv.exp && m.adv.exp.party === p) { m.adv.exp.role = 'lead'; p.lead = m; p.mate = e; } } if (p.phase !== 'home') { p.phase = 'home'; p.why = 'retreating: one of us fell'; EXP.stats.retreats['one of us fell'] = (EXP.stats.retreats['one of us fell'] || 0) + 1; } }
+
+/* is anyone on an expedition within r of (x, y)? (src/ecology.js ecoSpot: no creature appears beside them, as none appears beside you) */
+function expNearParty(x, y, r) { for (const p of EXP.parties) for (const o of [p.lead, p.mate]) if (o && !o.ghost && Math.abs(o.x - x) < r && Math.abs(o.y - y) < r && Math.hypot(o.x - x, o.y - y) < r) return true; return false; }
+
+/* ---------- save: the dungeons' rest timers and counters ---------- */
+function expSave() { const o = {}; for (const D of EXP.dungeons.values()) o[D.id] = { restUntil: D.restUntil, trips: D.trips, kills: D.kills }; return SIM.expRows(o); }
+function expLoad(rows) { EXP.parties.length = 0; for (const D of EXP.dungeons.values()) { D.party = null; D.restUntil = 0; } EXP.saved = {}; if (!Array.isArray(rows)) return;
+  if (!EXP.dungeons.size) expRegisterBell(); for (const r of rows) { if (!r || typeof r.k !== 'string') continue; const D = EXP.dungeons.get(r.k); const v = { restUntil: Number.isFinite(r.restUntil) ? r.restUntil : 0, trips: r.trips | 0, kills: r.kills | 0 }; if (D) Object.assign(D, v); EXP.saved[r.k] = v; } }
+
+function expInspect(e) { const x = e && e.adv && e.adv.exp; return x ? { expedition: x.role + ' · ' + x.party.D.n + ' · ' + x.party.phase + ' · ' + x.party.why } : {}; }
+function expDev() {
+  if (!EXP.on) return 'expeditions: off (?exp=off)'; const S = EXP.stats;
+  const now = EXP.parties.map(p => advFirst(p.lead) + ' & ' + advFirst(p.mate) + ' → ' + p.D.n + ' (' + p.phase + (p.level ? ', level ' + p.level + '/' + p.deep : '') + ', ' + p.kills + ' kills)').join(' · ') || 'none out';
+  return `expeditions: ${now} · dungeons ${[...EXP.dungeons.values()].map(D => D.n + (D.party ? ' (busy)' : GT < D.restUntil ? ' (resting ' + Math.round(D.restUntil - GT) + ' s)' : '') + ' trips ' + D.trips).join(', ') || '—'} · formed ${S.formed}, entered ${S.entered}, went deeper ${S.deeper}, home ${S.home}, fell ${S.deaths}; retreats: ${Object.entries(S.retreats).map(([k, v]) => v + ' ' + k).join(', ') || '—'}`;
 }
 /* ================= SIMULATION TIERS (Living World phase 6, v0.34; master spec §25) =================
    Replaces the phase 3 stopgap (idle creatures beyond 80 m thought at a quarter rate) with the spec's three tiers. The pure
@@ -13816,11 +14432,11 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || []; const tab = PTAB || 'buy'; let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold</span></div>`;
+  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || []; const tab = PTAB || 'buy'; let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && mktPurse(n) !== null ? ' · keeper has ' + mktPurse(n) : ''}</span></div>`;
     if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
-    else if (tab === 'buy') for (const id of stock) { const p = SF.PRICES[id]; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}</span><span class="v">${p} gp</span>${btn('buy', 'Buy', { id, n: 1 })}${st ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }
-    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = SF.sellPrice(it, mypSellRate(n.role, it.id)); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
+    else if (tab === 'buy') for (const id of stock) { const p = mktPriceOf(n, id), left = mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js)
+    else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = mktSellPrice(n, it); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
     return [n.name, h]; },
   trainer: () => trainerPanel(),
   log: () => ['Combat and system log', LOG.slice(-150).reverse().map(l => `<div style="color:${l.c};padding:2px 0">${esc(l.t)}</div>`).join('')],
@@ -13884,10 +14500,10 @@ const ACT = {
   depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const r = SF.transfer(P.bank, P.pack, it.uid, it.qty, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
-  buy: d => { const p = SF.PRICES[d.id] * +d.n; if (SF.count(P.pack, 'gold') < p) return log('Not enough gold.', '#ffb070'); const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); const r = SF.addItem(P.pack, it, cap()); if (!r.ok) return log(r.reason, '#ffb070'); SF.removeQty(P.pack, 'gold', p); snd('loot.coin'); renderPanel(); },
+  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); const r = SF.addItem(P.pack, it, cap()); if (!r.ok) { if (q.undo) q.undo(); return log(r.reason, '#ffb070'); } SF.removeQty(P.pack, 'gold', p); snd('loot.coin'); renderPanel(); },   // v0.92: from the keeper's real stock at today's price (src/market.js)
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
-  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const n = d.all ? it.qty : 1, g = SF.sellPrice(it, mypSellRate(P.talkTo && P.talkTo.role, it.id)) * n; it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
+  sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
     const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free); if (!q.ok) return log(q.reason, '#ffb070');
     if (q.price) SF.removeQty(P.pack, 'gold', q.price); else P.freeLessons--;
@@ -14650,7 +15266,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D, drawNpc3D };
+window.__SF = { EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D , drawNpc3D };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)

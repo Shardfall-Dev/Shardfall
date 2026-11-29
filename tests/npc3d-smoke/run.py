@@ -1,11 +1,11 @@
 """NPCs on the 3D sprites in Chrome (v0.88): every townsperson, guard, adventurer and human enemy gets a 3D look from the wardrobe
 (outfit from the chest piece, work clothes for apron trades and labourers, palette recolour on cloth, the guard's weapon), draws
 from the HERO3D sheets once they load, and ?npc3d=0 turns it off.
-    python3 tests/npc3d-smoke/run.py Shardfall_v0.88.html [chrome]   (serves the repo folder; screenshots in $NPC3D_SHOTS, default /tmp/npc3d-shots)"""
+    python3 tests/npc3d-smoke/run.py Shardfall_v0.92.html [chrome]   (serves the repo folder; screenshots in $NPC3D_SHOTS, default /tmp/npc3d-shots)"""
 import http.server, os, socketserver, sys, threading, json
 from playwright.sync_api import sync_playwright
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); BUILD = os.path.relpath(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.88.html'), ROOT).replace(os.sep, '/')
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); BUILD = os.path.relpath(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.92.html'), ROOT).replace(os.sep, '/')
 CHROME = os.environ.get('CHROME') or (sys.argv[2] if len(sys.argv) > 2 else ('/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None))
 SHOTS = os.environ.get('NPC3D_SHOTS', '/tmp/npc3d-shots'); os.makedirs(SHOTS, exist_ok=True)
 class Quiet(http.server.SimpleHTTPRequestHandler):
