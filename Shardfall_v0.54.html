@@ -4095,6 +4095,99 @@ SIM.crimBody = (cands, cfg) => {
   return best;
 };
 
+/* ---------------- Merchant ambushes (§22 "caravan attack"; Living World phase 7, step 1) ----------------
+   The bandits of Brigand's Rest, a camp in the rocks above the cart road, watch the road. When the travelling merchant sets out
+   with a full cart, the camp may send a raiding party down to the road ahead of him: they lie in wait, rise when he comes into
+   sight, and go for the cargo. Tobin runs (a merchant prefers escape to combat), and when he is badly hurt he abandons the cart
+   to save his life. His escort fights; adventurers near enough hear the cry; the player may join, ignore it or pick over the
+   aftermath. Whatever the raiders carry off is real (the same items, saved with them) and lies in their remains if they fall.
+   The game side is src/ambush.js; these are the data and pure decisions. */
+SIM.AMB_VERSION = 1;
+SIM.AMB_CFG = {
+  gap: [900, 1500],     // seconds between raids from one camp (a fresh roll after each)
+  first: [300, 600],    // the first raid of a session waits this long
+  size: 3, minSize: 2,  // raiding party: up to `size` healthy members, never fewer than `minSize`
+  shock: 1.5,           // seconds the merchant stands frozen as they burst from cover
+  sight: 6,             // lying in wait: they rise when the merchant is this close (and in sight): right on top of them
+  wait: 600,            // seconds they lie in wait before giving up
+  reach: 40,            // the merchant is safe once he is this far from the ambush point (or on protected ground)
+  drop: .45,            // the merchant abandons the cart when hurt below this fraction while raiders are on him
+  clear: 80,            // the ambush point is at least this far from any town's centre (outside the guards' jurisdiction)
+  escortR: 24,          // the escort defends this far around the merchant (his jurisdiction travels with the cart)
+  escortWait: 150,      // the merchant waits this long for his escort before setting out without him
+  help: 45,             // adventurers this close hear the merchant's cry and come
+  recover: 40,          // the merchant goes back for his abandoned goods within this distance once the raiders are gone
+  hurt: .5 };           // a raider below this fraction of health counts as out of the fight when the party weighs a withdrawal
+/* the ambush point: the point of the merchant's road nearest the camp that is at least cfg.clear from every town centre.
+   road: [[x, y], …] in travel order; camp: { x, y }; towns: [{ x, y }]. Returns { x, y, i } or null */
+SIM.ambushSpot = (road, camp, towns, cfg) => {
+  cfg = cfg || SIM.AMB_CFG; let best = null, bd = Infinity;
+  (Array.isArray(road) ? road : []).forEach((p, i) => {
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return;
+    if ((towns || []).some(t => Math.hypot(p[0] - t.x, p[1] - t.y) < cfg.clear)) return;
+    const d = Math.hypot(p[0] - camp.x, p[1] - camp.y); if (d < bd) { bd = d; best = { x: p[0], y: p[1], i }; }
+  });
+  return best;
+};
+/* does the camp send a raid now? s: { now, at (next raid allowed), members (healthy idle), cargo (value on the cart), leaving (the
+   merchant has just set out), escortNear, cleared } → { go, why } */
+SIM.raidReady = (s, cfg) => {
+  cfg = cfg || SIM.AMB_CFG;
+  if (s.cleared) return { go: false, why: 'the camp is cleared' };
+  if (!(s.now >= s.at)) return { go: false, why: 'not yet (' + Math.ceil(s.at - s.now) + ' s)' };
+  if (!s.leaving) return { go: false, why: 'no cart on the road' };
+  if (!(s.cargo > 0)) return { go: false, why: 'an empty cart is not worth it' };
+  if (!(s.members >= cfg.minSize)) return { go: false, why: 'too few at the camp (' + (s.members | 0) + ')' };
+  return { go: true, why: 'a full cart on the road (' + Math.round(s.cargo) + ' gold of goods)' + (s.escortNear ? ', escort and all' : ', and no escort') };
+};
+/* should the party call it off? s: { phase, start, alive, fit (alive and above cfg.hurt), waited, merchantDist (from the ambush
+   point; Infinity when he is dead or gone), merchantSafe (on protected ground), plunder (loot left to take), carrying } → reason or null */
+SIM.raidWithdraw = (s, cfg) => {
+  cfg = cfg || SIM.AMB_CFG;
+  if (!(s.alive > 0)) return 'all fallen';
+  if (s.phase === 'wait') return s.fit * 2 < s.start ? 'too many down' : s.waited > cfg.wait ? 'he never came' : null;   // lost half the party before he came: no ambush
+  if (s.phase === 'strike' || s.phase === 'plunder') {
+    if (s.fit * 2 < s.start) return 'too many down';
+    if (s.phase === 'plunder') return s.plunder > 0 ? null : s.carrying ? 'away with the goods' : 'nothing left to take';
+    if (s.plunder > 0) return null;   // the cart was dropped: go for it (the caller moves the party to 'plunder')
+    if (s.merchantSafe || s.merchantDist > cfg.reach) return 'he got away';
+  }
+  return null;
+};
+/* does the merchant abandon his cart? hpF: his health fraction; cargo: value aboard; raiders: how many are on him */
+SIM.cargoDrop = (hpF, cargo, raiders, cfg) => { cfg = cfg || SIM.AMB_CFG; return cargo > 0 && raiders > 0 && hpF < cfg.drop; };
+/* how the plunder is shared out: items [{ uid, … }] over n carriers, dearest first, round robin. Returns n arrays (no item twice) */
+SIM.shareLoot = (items, n, price) => {
+  const out = Array.from({ length: Math.max(1, n | 0) }, () => []);
+  (Array.isArray(items) ? items : []).slice().sort((a, b) => ((price && price(b)) || 0) * (b.qty || 1) - ((price && price(a)) || 0) * (a.qty || 1) || (a.uid || 0) - (b.uid || 0))
+    .forEach((it, i) => out[i % out.length].push(it));
+  return out;
+};
+/* saved raid state: { v, in (seconds until the next raid), stats, raid: { phase, members: [{ id, hx, hy }] } | null, carry: [{ id, items }] }.
+   validMember(id) → is that creature alive in the world; validItem(it) → a real item. Returns { inSec, stats, members, carry, dropped } */
+SIM.ambushRows = (s, o) => {
+  const dropped = {}; const drop = k => { dropped[k] = (dropped[k] || 0) + 1; };
+  const res = { inSec: null, stats: {}, members: [], carry: [], dropped };
+  if (!s || typeof s !== 'object' || s.v !== SIM.AMB_VERSION) return res;
+  if (Number.isFinite(s.in)) res.inSec = Math.max(0, s.in);
+  if (s.stats && typeof s.stats === 'object') for (const k in s.stats) if (Number.isFinite(s.stats[k])) res.stats[k] = s.stats[k];
+  const seen = new Set();
+  for (const m of (s.raid && Array.isArray(s.raid.members)) ? s.raid.members : []) {
+    if (!m || typeof m.id !== 'string' || !o.validMember(m.id)) { drop('member'); continue; }
+    if (seen.has(m.id)) { drop('duplicate'); continue; } if (![m.hx, m.hy].every(Number.isFinite)) { drop('number'); continue; }
+    seen.add(m.id); res.members.push({ id: m.id, hx: m.hx, hy: m.hy });
+  }
+  const held = new Set(), uids = new Set();
+  for (const c of Array.isArray(s.carry) ? s.carry : []) {
+    if (!c || typeof c.id !== 'string' || !Array.isArray(c.items)) { drop('shape'); continue; }
+    if (held.has(c.id)) { drop('duplicate'); continue; } held.add(c.id);
+    const items = c.items.filter(it => { if (!it || !o.validItem(it) || uids.has(it.uid)) { drop('item'); return false; } uids.add(it.uid); return true; });
+    if (!o.validMember(c.id)) { res.carry.push({ id: null, items }); drop('carrier'); continue; }   // the carrier is gone: the goods are kept, the caller puts them down at the camp
+    res.carry.push({ id: c.id, items });
+  }
+  return res;
+};
+
 if (typeof module !== 'undefined' && module.exports) module.exports = SIM; else root.SIM = SIM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
@@ -5465,7 +5558,11 @@ const FRONT_SITES = [
   { id: 'wyrmhold', k: 'dungeon', n: 'Wyrmhold', theme: 'Destard', at: [1985, 1206], art: 'cave', guard: [['gargoyle', 2]] },
   { id: 'liarskeep', k: 'dungeon', n: "Liar's Keep", theme: 'Deceit', local: [1268, 392], art: 'keep' },
   { id: 'sorrowstone', k: 'dungeon', n: 'Sorrowstone', theme: 'Shame', at: [842, 1428], art: 'crypt' },
-  { id: 'giltmaw', k: 'dungeon', n: 'Gilt Maw', theme: 'Covetous', local: [962, 424], art: 'cave' }];
+  { id: 'giltmaw', k: 'dungeon', n: 'Gilt Maw', theme: 'Covetous', local: [962, 424], art: 'cave' },
+  /* v0.46 (Living World phase 7): a bandit camp in the rocks above the Mynoc–Vespar cart road, outside both towns' jurisdiction.
+     Its bandits do not send scouts: they raid the travelling merchant (src/ambush.js). Last in the list, so every other site,
+     spawner and trail is laid out exactly as before. */
+  { id: 'brigands', k: 'camp', n: "Brigand's Rest", at: [1662, 575], camp: 'bandit', raids: true, spawn: [['bandit', 4, 2]] }];
 
 function genFrontier(carve, disc) {
   /* a road bandit: the brine smuggler's rules and look in road leathers (provisional; phase 3 gives bandits their own profile) */
@@ -5845,7 +5942,7 @@ function devRender() {
   paths: queue ${NAV.jobs.length} (+${NAV.low.length} background) · cache ${NAV.cache.size} · searched ${NAV.searches} · failed ${NAV.failed} · cache hits ${NAV.hits}<br>
   AI ${DEV.aiMs.toFixed(3)} ms/step · audio voices ${SFXA.stats.voices} · save ${saveKB} · last save ${ls ? (ls.ok ? 'ok' : 'FAILED') + ' at ' + Math.round(ls.at) + ' s' : '—'}<br>
   ${devEco()}<br>
-  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}
+  ${lifeDev()}<br>${npcFightDev()}<br>${lawDev()}<br>${advDev()}<br>${npcdDev()}<br>${ambDev()}
   <hr style="border-color:#334">
   ${B('hour', 'Dawn', 'data-h="5.5"')}${B('hour', 'Noon', 'data-h="12"')}${B('hour', 'Dusk', 'data-h="17.8"')}${B('hour', 'Midnight', 'data-h="0"')}${B('shift', '−1 h', 'data-h="-1"')}${B('shift', '+1 h', 'data-h="1"')}${B('daynight', 'Day/night')}<br>
   ${B('pause', SIMPAUSE ? 'Resume' : 'Pause')}${B('step', 'Step')}${B('adv', 'Run +1 min', 'data-s="60"')}${B('adv', 'Run +10 min', 'data-s="600"')}${DEV.advance ? ' running… ' + Math.ceil(DEV.advance) + ' s' : ''}${B('save', 'Save now')}<br>
@@ -6016,6 +6113,7 @@ function ecoThink(m) {
     if (!cur) opts.push({ act: key, c: m.target, kind: m.chaseKind || 'attack', score: .55, why: 'still after ' + (m.target.name || aidOf(m.target)) }); else cur.score += .1; }
   // badly hurt: a creature with a retreat rule runs from whatever is hurting it
   if (pr.flee && hpF < pr.flee && m.target && !m.fleeDone) opts.push({ act: 'flee:' + aidOf(m.target), c: m.target, kind: 'flee', score: 2, force: true, why: 'badly wounded (' + Math.round(hpF * 100) + '%)' });
+  if (m.raid) ambThinkOpts(m, opts);   // a raider goes for the merchant (v0.46, src/ambush.js)
   m.seen = seen; const pick = SIM.decide(mind, opts, GT, { commit: 1.8, margin: .15 }); mind.kind = pick && pick.kind;
   if (pick && pick.c) ecoApply(m, pick);
   if (DEV.on) ECOS.thinkMs += performance.now() - t0;
@@ -6038,6 +6136,7 @@ function ecoCall(m, c, flee, kind) {
   ECOS.grid.query(m.x, m.y, pr.call, o => {
     if (o === m || o.kind !== 'mon' || o.gone || o.dead || o.pacified > GT) return; if (!(o.type === m.type || (o.sp && m.sp && o.sp.camp && o.sp.camp === m.sp.camp))) return;
     if (o.state !== 'idle' && o.state !== 'return') return;
+    if (o.raid && (o.raid.phase === 'out' || o.raid.phase === 'wait')) return;   // a raider on the way or lying in wait keeps to the plan (v0.46, src/ambush.js)
     if (flee) { if (ecoP(o.type).temper === 'timid') { o.state = 'flee'; o.threat = c; o.fleeUntil = GT + 5 + R() * 3; } return; }
     if (!ecoTargetable(o, c)) return; o.target = c; o.state = 'chase'; o.alertUntil = GT + 10; o.nav = null; o.mind = o.mind || {}; kind = kind || 'attack'; o.mind.act = kind + ':' + aidOf(c); o.mind.at = GT; o.mind.kind = kind; o.chaseKind = kind; o.mind.why = 'answered ' + (m.name || 'a call');
   });
@@ -6066,6 +6165,7 @@ function ecoCampCleared(c) {
 function ecoIdle(m, dt, step) {
   const d = MON[m.type], pr = ecoP(m.type), act = ecoActivity(m); m.act = act;
   if (m.feed) { if (GT > m.feed.until) m.feed = null; else { if (Math.hypot(m.feed.x - m.x, m.feed.y - m.y) > .9) step(m.feed.x, m.feed.y, d.speed * .4); m.act = 'feeding'; return; } }
+  if (m.raid) return ambRaidStep(m, dt, step);   // a raiding party on the move (v0.46, src/ambush.js)
   if (m.sortie) return ecoSortieStep(m, dt);
   const L = m.leader; if (L && L !== m && !L.gone && !L.dead && L.kind === 'mon') {                          // packs and herds keep together behind their leader
     const ox = ((m.id % 3) - 1) * 1.6, oy = 1.4 + (m.id % 2) * .8, gx = L.x + ox, gy = L.y + oy, dd = Math.hypot(gx - m.x, gy - m.y);
@@ -6208,8 +6308,8 @@ function ecoSinkTick() {
 /* camps send members out: orc patrols down the trail to the road, bandits to watch the road, wolf packs on hunting trips */
 function ecoCampTick() {
   for (const c of ECOS.camps.values()) {
-    if (c.sortie && (c.sortie.gone || c.sortie.dead || !c.sortie.sortie)) c.sortie = null;   // a leader that died, sank or was tamed
-    if (c.sortie || GT < c.sortieAt) continue; const s = c.site; c.sortieAt = GT + 200;
+    if (c.sortie && (c.sortie.gone || c.sortie.dead || !(c.sortie.sortie || c.sortie.raid))) c.sortie = null;   // a leader that died, sank or was tamed (a raid holds the camp's sortie slot too, v0.46)
+    if (c.sortie || GT < c.sortieAt || (c.site && c.site.raids)) continue; const s = c.site; c.sortieAt = GT + 200;   // a raiding camp sends raids, not scouts (src/ambush.js)
     const mem = ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c && e.state === 'idle' && !e.sortie && !e.gone && !(e.pacified > GT));
     if (!mem.length) { c.sortieAt = GT + 30; continue; } const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
     c.sortieAt = GT + so.every[0] + R() * (so.every[1] - so.every[0]);
@@ -6593,6 +6693,7 @@ function lifePopulate(npc) {
   if (!SHOPS.trader) SHOPS.trader = ['bandage', 'cookedmeat', 'lanternoil', 'arrow', 'bolt', 'cloth', 'vial', 'pine', 'ironbar', 'hatchet', 'pickaxe', 'rod'].filter(id => SF.ITEMS[id] && SF.PRICES[id] !== undefined);
   { const G = LIFE.towns.mynoc, p = lifeSpot({ id: 77 }, G.market, 5), e = npc('trader', 'Tobin, travelling merchant', p.x, p.y); e.town = 'mynoc';
     e.life = { prof: 'trader', town: 'mynoc', needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0, phase: 'selling', until: 0, route: ['mynoc', 'vespar'], legs: 0, gold: 120 }; e.home = { x: p.x, y: p.y }; LIFE.trader = e; LIFE.npcs.push(e); }
+  ambPopulate(npc);   // v0.46: Hale, the merchant's caravan guard (src/ambush.js); ?amb=off leaves him out
   for (const e of LIFE.npcs) { npcArm(e); lifeResume(e); }   // phase 5: everyone with a life can be hurt and (guards) fight back
 }
 function lifeAdopt(e, prof, town, home, work) {
@@ -6602,6 +6703,7 @@ function lifeAdopt(e, prof, town, home, work) {
 /* after a load (or at boot): stand where the schedule says right now, not where the day started */
 function lifeResume(e) {
   const L = e.life; L.goal = null; L.thinkAt = 0; e.nav = null;
+  if (L.escort) return ambEscortPlace(e);   // the caravan guard stands by the merchant (v0.46)
   if (L.prof === 'guard') { const p = L.watch && lifeNight() ? L.post : lifeTownGeo(L.town).patrol[L.wp % lifeTownGeo(L.town).patrol.length]; lifeTeleport(e, p); return; }
   if (L.prof === 'trader') return;
   const b = SIM.scheduleAt(L.sched, hourOfDay()); if (!b) return; const p = lifePlace(e, b.place); lifeTeleport(e, p);
@@ -6614,6 +6716,8 @@ const lifeNight = () => { const h = hourOfDay(); return h >= 19 || h < 6; };
 function lifeTick(e, dt) {
   const L = e.life; if (!L || e.dev) return townTick(e, dt);
   if (npcCombatTick(e, dt)) return;   // knocked down, or a guard in a fight (src/npcfight.js)
+  if (L.escort && ambEscortStep(e, dt)) return;   // the caravan guard keeps beside the merchant on the road (v0.46)
+  if (L.shock > GT) { e.speed = 0; return; }   // frozen for a moment as an ambush bursts on him (v0.46, src/ambush.js)
   L.needs = SIM.needsTick(L.needs, dt / WS.clock.secondsPerHour(), e.nav && e.nav.state === 'moving' ? 'walk' : L.doing);
   if (GT >= L.thinkAt) { const t0 = DEV.on ? performance.now() : 0; L.thinkAt = GT + .9 + (e.id % 10) * .02; if (L.prof === 'guard') guardThink(e); else if (L.prof === 'trader') traderThink(e); else lifeThink(e); if (DEV.on) LIFE.thinkMs += performance.now() - t0; }
   if (e.nav && e.nav.state === 'moving') {
@@ -6680,6 +6784,7 @@ function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || 
 
 /* guards: patrol the town's doors and shrine by day; at night the watch stands at its post (gate) and the rest keep walking */
 function guardThink(e) {
+  if (e.life.escort) return escortThink(e);   // the caravan guard walks with the merchant (v0.46, src/ambush.js)
   const L = e.life, G = lifeTownGeo(L.town);
   if (L.watch && lifeNight()) { if (!L.goal || L.goal.act !== 'watch') { L.goal = { act: 'watch', place: 'post', x: L.post.x, y: L.post.y }; L.mind.why = 'night watch at the post'; lifeGo(e, L.goal); } else if (!e.nav || e.nav.state !== 'moving') L.doing = 'watch'; return; }
   if (!L.goal || L.goal.act === 'watch') { const p = G.patrol[L.wp % G.patrol.length]; L.goal = { act: 'patrol', x: p.x, y: p.y, wait: 0 }; L.mind.why = 'patrolling (' + (L.wp % G.patrol.length + 1) + '/' + G.patrol.length + ')'; lifeGo(e, L.goal); return; }
@@ -6694,10 +6799,12 @@ function traderThink(e) {
   const L = e.life, h = hourOfDay();
   if (L.phase === 'selling') { L.doing = lifeNight() ? 'sleep' : h >= 12 && h < 13 ? 'eat' : 'trade';   // overnight at the inn; a midday meal if (!L.until) L.until = GT + WS.clock.secondsPerHour();
     L.mind.why = 'selling at ' + (L.town === 'mynoc' ? 'Mynoc' : 'Vespar') + ' market';
-    if (GT > L.until && h >= 6 && h < 17) { L.phase = 'travel'; const to = L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(to), p = lifeSpot(e, G.market, 5); L.dest = to; L.goal = { act: 'travel', x: p.x, y: p.y };
+    if (GT > L.until && h >= 6 && h < 17 && !ambWaitEscort(e)) { L.phase = 'travel'; const to = L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(to), p = lifeSpot(e, G.market, 5); L.dest = to; L.goal = { act: 'travel', x: p.x, y: p.y };
       L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road
-      L.mem.note(GT, 'set out for ' + to, null, null, 0); lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); say(e, 'On to ' + (to === 'vespar' ? 'Vespar' : 'Mynoc') + '!'); }
+      L.mem.note(GT, 'set out for ' + to, null, null, 0); lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); say(e, 'On to ' + (to === 'vespar' ? 'Vespar' : 'Mynoc') + '!');
+      L.lost = null; ambOnDepart(e); }   // v0.46: the bandits of Brigand's Rest may see the cart set out (src/ambush.js)
     return; }
+  if (ambTraderDetour(e)) return;   // v0.46: back for the goods he had to abandon, once the raiders are gone
   L.doing = 'walk'; L.mind.why = 'on the road to ' + (L.dest === 'vespar' ? 'Vespar' : 'Mynoc');
   const th = lifeDanger(e, 14); L.hurry = !!th; if (th) { if (L.needs.safety < .5) { LIFE.events.frights++; L.mem.note(GT, 'hurried past', aidOf(th), { x: Math.round(e.x), y: Math.round(e.y) }, 120); } SIM.frighten(L.needs, 1); L.mind.why = 'hurrying past a ' + th.name; }
   if (e.nav && e.nav.state === 'failed' && GT > (L.retryAt || 0)) { L.retryAt = GT + 8; lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); }
@@ -6711,13 +6818,14 @@ function traderUnload(e) {
   L.cargo = []; L.gold = Math.min(400, (L.gold || 0) + Math.floor(v * .25)); simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold cargo', value: v } });
 }
 /* item uids the save must count: the merchant's cargo (src/game.js saveData) */
-function lifeScanItems(scan) { const t = LIFE.trader; if (t && t.life && t.life.cargo) t.life.cargo.forEach(scan); }
+function lifeScanItems(scan) { const t = LIFE.trader; if (t && t.life && t.life.cargo) t.life.cargo.forEach(scan); ambScanItems(scan); }   // and what raiders carry off (v0.46)
 
 /* ---------- talking to someone with a life ---------- */
 function lifeTalk(n) {
   const L = n.life; if (!L || P.ghost) return false;
   if (n.downed) { log(n.name.split(',')[0] + ' lies wounded and cannot talk.', '#b6a68a'); return true; }
   if (L.prof === 'trader') { if (L.phase === 'selling') return false; say(n, 'On the road to ' + (L.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return true; }
+  if (L.escort) { const t = LIFE.trader; say(n, t && t.npcDead ? 'Tobin is gone. I wait for him at the market.' : t && t.life.phase === 'travel' ? pick(['Keep moving, friend. Bandits work this road.', 'Eyes on the rocks. That is where they hide.']) : pick(['I keep Tobin alive between the towns.', 'The road between Mynoc and Vespar is not safe. Brigands in the rocks.'])); return true; }
   if (L.prof === 'guard') return false;
   if (L.doing === 'sleep' && L.goal && L.goal.act === 'sleep') { say(n, 'Zzz…'); log(n.name.split(',')[0] + ' is asleep.', '#b6a68a'); return true; }
   const met = L.mem.knows('talked with', aidOf(P)), first = (P.name || 'friend').split(' ')[0]; L.mem.note(GT, 'talked with', aidOf(P), null, 600);
@@ -6731,7 +6839,7 @@ function lifeTalk(n) {
 function lifeInspect(e) {
   const L = e && e.life; if (!L) return {};
   const b = L.sched ? SIM.scheduleAt(L.sched, hourOfDay()) : null, n = L.needs, r2 = v => Math.round(v * 100) / 100;
-  return { profession: L.prof + ' · ' + L.town, schedule: b ? b.act + ' at ' + b.place + ' until ' + SIM.fmtHour(b.to) : (L.prof === 'trader' ? L.phase : L.watch && lifeNight() ? 'night watch' : 'patrol'),
+  return { profession: L.prof + ' · ' + L.town, schedule: b ? b.act + ' at ' + b.place + ' until ' + SIM.fmtHour(b.to) : (L.prof === 'trader' ? L.phase : L.escort ? 'escorting the merchant' : L.watch && lifeNight() ? 'night watch' : 'patrol'),
     doing: L.doing, decision: L.mind && L.mind.why || '—', needs: { hunger: r2(n.hunger), fatigue: r2(n.fatigue), social: r2(n.social), safety: r2(n.safety) },
     home: L.home ? Math.round(L.home.x) + ',' + Math.round(L.home.y) : null, work: L.work ? Math.round(L.work.x) + ',' + Math.round(L.work.y) : null,
     carry: L.carry !== undefined && LIFE_ITEM[L.prof] ? L.carry + ' ' + LIFE_ITEM[L.prof] : null, gold: L.gold ?? null,
@@ -6748,10 +6856,11 @@ function lifeDev() {
    Positions are not saved: a load places everyone where the clock says (lifeResume). */
 function lifeSave() {
   const npcs = {}; for (const e of LIFE.npcs) { if (!e.actorId || e.gone) continue; const L = e.life; npcs[e.actorId] = { needs: L.needs, mem: L.mem.save(), carry: L.carry || 0, gold: L.gold ?? null }; const f = npcSave(e); if (f) npcs[e.actorId].fight = f; }
-  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [] } : null, law: lawSave(), npcd: npcdSave() };   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
+  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [] } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave() };   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
 }
 function lifeLoad(saved) {
   lawLoad(saved && saved.law);   // a new character starts with a clean record
+  ambLoad(saved && saved.amb);   // v0.46: raids, the next raid and what the raiders carry (src/ambush.js); before: no raids
   npcdLoad(saved && saved.npcd);   // v0.39: who is dead, for how long, and their bodies (src/npcdeath.js); a new character: nobody
   if (!saved || !saved.npcs) return;
   for (const e of LIFE.npcs) { const r = e.actorId && saved.npcs[e.actorId]; if (!r) continue; const L = e.life; L.needs = SIM.newNeeds(r.needs); L.mem = SIM.newMemory(8, r.mem); if (r.carry !== undefined) L.carry = r.carry; if (r.gold !== null && r.gold !== undefined) L.gold = r.gold; if (r.fight) npcLoad(e, r.fight); }
@@ -6813,6 +6922,7 @@ function damageNpc(e, amt, kind, src, hx) {
   if (e.adv) return advDamaged(e, amt, kind, src, hx);   // NPC adventurers take blows, fight back and die by the player's rules (src/adventurers.js)
   if (!npcUp(e) || !(amt > 0)) return;
   if (src && lawSide(src)) lawAggress(src, e);   // the law (src/law.js): the swing already recorded it; this catches every other path
+  if (e === LIFE.trader && src && src.raid) ambMerchantHit(e, amt, src);   // v0.46: raiders on the merchant: he may abandon the cart (src/ambush.js)
   e.hp -= amt; e.lastHit = GT; e.lastCombat = GT; NPCF.hitsTaken++;
   simEmit('ActorDamaged', { actor: aidOf(e), source: aidOf(src), amount: amt, kind: kind || 'phys', x: e.x, y: e.y });
   floater(e.x, e.y, '-' + Math.round(amt), kind === 'poison' ? '#7be07b' : '#ff8a6a'); hitSound(e, kind, src, hx, e.hp <= 0);
@@ -6880,7 +6990,7 @@ function npcCombatTick(e, dt) {
   return guardFightTick(e, dt);
 }
 /* is the creature inside the guard's town's jurisdiction? (slack: extra metres before letting it go) */
-function npcInJurisdiction(g, c, slack) { const G = lifeTownGeo(g.life.town); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
+function npcInJurisdiction(g, c, slack) { if (g.life && g.life.escort) return ambEscortReach(g, c, slack); const G = lifeTownGeo(g.life.town); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
 /* a creature is a threat a guard acts on when it is fighting a person, or when it is hostile to townsfolk and right beside the guard */
 function npcThreat(g, c) {
   if (c.kind !== 'mon' || !alive(c) || c.hidden || c.pacified > GT) return false;
@@ -7794,6 +7904,260 @@ function npcdDev() {
   return `npc death: ${NPCD.dead.length} dead now (${NPCD.dead.map(npcdFirst).slice(0, 6).join(', ') || '—'}) · deaths ${S.deaths}, back ${S.returns}, bodies ${S.bodies}, illegal loots ${S.illegal} · back after ${NPCD.cfg.back} s (${NPCD.cfg.policy})<br>
   outlaws: ${outl} · preyed ${C.preys}, murders ${C.murders}, crimes ${C.crimes}`;
 }
+/* ================= MERCHANT AMBUSHES (Living World phase 7, step 1, v0.46; master spec §22 "caravan attack", §29 G) =================
+   The first emergent encounter, built only from actors that already live in the world:
+     · Brigand's Rest (src/frontier.js) is a bandit camp in the rocks above the Mynoc–Vespar cart road. Its bandits do not send
+       scouts; when the travelling merchant sets out with a full cart, the camp may send a raiding party (2–3 healthy members) down
+       to the road ahead of him. Raids are at least AMB.cfg.gap apart, and never from a cleared camp (SIM.raidReady).
+     · The party walks to the ambush point (the point of the merchant's road nearest the camp that lies outside both towns'
+       jurisdiction, SIM.ambushSpot), hides, and waits. When Tobin comes into sight they rise and go for him (and his cart).
+     · Tobin runs (a merchant prefers escape to combat) and cries for help. Badly hurt with raiders on him, he abandons the cart
+       to save his life: the cargo, real items, lies on the road. The raiders pick it up (or rob his body if he falls) and carry it
+       back to the camp. What they carry is saved with them and lies in their remains if they are killed.
+     · Hale, his caravan guard (a guard whose jurisdiction travels with the cart, AMB.cfg.escortR), walks beside him on every
+       leg and fights anyone who attacks him. Tobin waits for Hale before setting out (at most escortWait), and goes without him
+       when Hale is dead. Hale dies and comes back like any guard (src/npcdeath.js).
+     · Adventurers close enough hear the cry and make the road their hunting ground; the player may join, ignore it or pick over
+       the aftermath. Once the raiders are gone, Tobin goes back for whatever of his goods still lies on the road.
+     · The party calls it off when Tobin gets away, when too many of them are down, when they have the goods, or when he never
+       comes (SIM.raidWithdraw). Raiders on the move are always simulated (src/tiers.js busy), so a raid far from the player plays
+       out exactly as it would beside him: no fight is faked or resolved by dice.
+   Saved (the life block's `amb`, additive): when the next raid may come, the counters, the party (a raid in progress is called
+   off by a reload: the members go home) and every item a raider carries (with its real uid). ?amb=off leaves out raids and escort. */
+
+const AMB = { on: !/[?&#]amb=off\b/.test(location.search + location.hash), cfg: SIM.AMB_CFG, raid: null, at: null, n: 0, road: null, spot: null, checkAt: 0, loadDropped: null,
+  stats: { raids: 0, strikes: 0, drops: 0, robbed: 0, value: 0, escaped: 0, lost: 0, recovered: 0, called: 0, kills: 0, fruitless: 0 } };
+const AMB_CAMP = 'brigands';
+const ambCamp = () => (typeof ECOS !== 'undefined' && ECOS.camps.get(AMB_CAMP)) || null;
+const ambEscort = () => LIFE.escort || null;
+const ambCargoValue = c => (c || []).reduce((a, it) => a + (SF.PRICES[it.id] || 0) * (it.qty || 1), 0);
+const ambLive = m => !!m && !m.gone && !m.dead && m.hp > 0;
+const ambNear = (p, r) => P && p && Math.hypot(p.x - P.x, p.y - P.y) < (r || 26);
+
+/* ---------- the escort: Hale walks beside the merchant ---------- */
+function ambPopulate(npc) {
+  LIFE.escort = null; if (!AMB.on || !LIFE.trader) return;
+  const t = LIFE.trader, p = lifeSpot({ id: 78 }, { x: t.x, y: t.y }, 2.5) || { x: t.x + 1, y: t.y }, e = npc('guard', 'Hale, caravan guard', p.x, p.y); e.town = 'mynoc';
+  e.life = { prof: 'guard', escort: true, town: 'mynoc', post: { x: p.x, y: p.y }, watch: false, wp: 0, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0 };
+  e.home = { x: p.x, y: p.y }; LIFE.escort = e; LIFE.npcs.push(e);
+}
+/* where the escort stands by the merchant (a step behind him) */
+function ambBeside(e, t) {
+  const L = t.life, g = L && L.phase === 'travel' && L.goal ? L.goal : null; let dx = 1.4, dy = .8;
+  if (g) { const l = Math.hypot(g.x - t.x, g.y - t.y) || 1; dx = -(g.x - t.x) / l * 1.6 + (g.y - t.y) / l * .9; dy = -(g.y - t.y) / l * 1.6 - (g.x - t.x) / l * .9; }
+  for (const k of [1, .6, -1]) { const x = t.x + dx * k, y = t.y + dy * k; if (canStand(e, x, y)) return { x, y }; }
+  return { x: t.x, y: t.y };
+}
+function ambEscortPlace(e) { const t = LIFE.trader; if (!t || t.npcDead) return; const p = ambBeside(e, t); lifeTeleport(e, p); e.life.post = { x: t.x, y: t.y }; }
+function escortThink(e) {
+  const L = e.life, t = LIFE.trader;
+  if (!t || t.npcDead || t.gone) {   // the merchant is dead: wait where he will come back (his market), as a guard does
+    const G = lifeTownGeo('mynoc'), p = L.post || G.market; L.mind.why = 'waiting for Tobin to come back'; if (Math.hypot(p.x - e.x, p.y - e.y) > 2.5) { if (!e.nav || e.nav.state !== 'moving') { L.goal = { act: 'escort', x: p.x, y: p.y }; lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .7 }); } } else L.doing = 'watch'; return; }
+  const T = t.life, d = dist(e, t);
+  if (T.phase === 'selling') {
+    L.post = { x: t.x, y: t.y }; L.mind.why = 'standing guard over Tobin at ' + (T.town === 'mynoc' ? 'Mynoc' : 'Vespar') + ' market';
+    if (d > 45 && !npcdSeen(e) && !npcdSeen(t)) { e.nav = null; L.goal = null; ambEscortPlace(e); return; }   // back from the dead at the other market: nobody sees him cross the country
+    if (d > 3.5) { if (!e.nav || e.nav.state !== 'moving' || !L.goal || Math.hypot(L.goal.x - t.x, L.goal.y - t.y) > 4) { const p = ambBeside(e, t); L.goal = { act: 'escort', x: p.x, y: p.y }; lifeGo(e, L.goal, d > 60 ? { maxNodes: 400000, speed: SF.WALK * .8, direct: false } : { speed: SF.WALK * .7 }); } return; }
+    e.nav = null; L.goal = null; L.doing = 'watch'; faceToward(e, t.x + 3, t.y + 1); return; }
+  // on the road: keep a step behind him, faster when he has got ahead (close by, ambEscortStep walks him straight there every step)
+  L.mind.why = 'escorting Tobin to ' + (T.dest === 'vespar' ? 'Vespar' : 'Mynoc'); L.doing = 'walk'; L.hurry = d > 6;
+  if (d < 16 && los(e, t)) { e.nav = null; L.goal = null; return; }
+  if (d > 2.4) { const p = ambBeside(e, t); if (!e.nav || e.nav.state !== 'moving' || !L.goal || Math.hypot(L.goal.x - p.x, L.goal.y - p.y) > 2.5) { L.goal = { act: 'escort', x: p.x, y: p.y }; lifeGo(e, L.goal, d > 60 ? { maxNodes: 400000, speed: SF.WALK * .85, direct: false } : { speed: SF.WALK * (d > 8 ? .85 : .66), maxNodes: 60000 }); } }
+  else { e.nav = null; L.goal = null; }
+}
+/* each step on the road (lifeTick asks this; true: the step is spoken for): within sight of the merchant, walk straight to the spot
+   beside him, a little faster than he walks when behind, so the escort never lags on a re-planned path */
+function ambEscortStep(e, dt) {
+  const t = LIFE.trader; if (!t || t.npcDead || t.gone || !t.life || t.life.phase !== 'travel' || e.foe) return false;
+  const d = dist(e, t); if (d >= 16 || !los(e, t)) return false;
+  const p = ambBeside(e, t), dx = p.x - e.x, dy = p.y - e.y, l = Math.hypot(dx, dy); if (l < .3) { e.speed = 0; faceToward(e, t.x + (t.x - e.x), t.y + (t.y - e.y)); return true; }
+  const v = SF.WALK * (l > 4 ? 1 : l > 1.5 ? .85 : .6), s = Math.min(l, v * MOVE_SCALE * dt), mv = moveBy(e, dx / l * s, dy / l * s); if (mv < s * .3) moveBy(e, -dy / l * s, dx / l * s);
+  e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy); lifeSeparate(e); return true;
+}
+/* the merchant waits for his escort before a leg (true: keep waiting) */
+function ambWaitEscort(t) {
+  const L = t.life, es = ambEscort(); if (!es || es.npcDead || es.gone || !npcUp(es)) { L.waitFrom = null; return false; }
+  if (dist(es, t) < 10) { L.waitFrom = null; return false; }
+  if (L.waitFrom === null || L.waitFrom === undefined) L.waitFrom = GT;
+  if (GT - L.waitFrom > AMB.cfg.escortWait) { L.waitFrom = null; return false; }
+  L.mind.why = 'waiting for Hale before the road'; return true;
+}
+/* the escort's jurisdiction travels with the cart (src/npcfight.js npcInJurisdiction asks this) */
+function ambEscortReach(g, c, slack) { const t = LIFE.trader, o = t && !t.npcDead && !t.gone ? t : g; return Math.hypot(c.x - o.x, c.y - o.y) < AMB.cfg.escortR + (slack || 0); }
+
+/* ---------- the road and the ambush point ---------- */
+function ambRoad() {
+  if (AMB.road) return AMB.road; const A = LIFE.towns.mynoc.market, B = LIFE.towns.vespar.market, pts = [[A.x, A.y]];
+  const add = (x, y) => { const [px, py] = pts[pts.length - 1], k = Math.max(1, Math.ceil(Math.hypot(x - px, y - py) / 4)); for (let i = 1; i <= k; i++) pts.push([px + (x - px) * i / k, py + (y - py) * i / k]); };
+  const cart = ANN.roads && ANN.roads.cart;   // the cart road itself, as laid out by the map (no travel graph to build for it)
+  if (cart && cart.length > 1) { const seq = Math.hypot(cart[0][0] - A.x, cart[0][1] - A.y) <= Math.hypot(cart[cart.length - 1][0] - A.x, cart[cart.length - 1][1] - A.y) ? cart : cart.slice().reverse(); for (const [x, y] of seq) add(x, y); }
+  else { const G = navGraph(), a = G.nearest(A.x, A.y), b = G.nearest(B.x, B.y), r = a && b && G.route(a.id, b.id); if (r) for (const l of r.legs) if (l.kind !== 'travel') { const n = G.node(l.to); add(n.x, n.y); } }
+  add(B.x, B.y); return AMB.road = pts;
+}
+function ambSpot() {
+  if (AMB.spot) return AMB.spot; const c = ambCamp(); if (!c) return null;
+  const towns = Object.values(LIFE.towns).map(G => G.center).concat(ANN.towns.map(t => ({ x: t.x, y: t.y })));
+  const s = SIM.ambushSpot(ambRoad(), c, towns, AMB.cfg); if (!s) return null; const sp = navSnap(Math.floor(s.x), Math.floor(s.y), 4);
+  return AMB.spot = { x: sp[0] + .5, y: sp[1] + .5, i: s.i };
+}
+
+/* ---------- planning: the merchant sets out (traderThink calls this) ---------- */
+function ambOnDepart(t) {
+  if (!AMB.on || AMB.raid) return; const c = ambCamp(); if (!c) return; if (AMB.at === null) ambSchedule(true);
+  const mem = ents.filter(m => m.kind === 'mon' && m.sp && m.sp.camp === c && ambLive(m) && m.state === 'idle' && !m.target && !m.sortie && !m.raid && !(m.pacified > GT) && m.hp >= m.max * .9 && Math.hypot(m.x - c.x, m.y - c.y) < 30);
+  const es = ambEscort(), go = SIM.raidReady({ now: GT, at: AMB.at, members: mem.length, cargo: ambCargoValue(t.life.cargo), leaving: true, escortNear: !!es && npcUp(es) && dist(es, t) < 12, cleared: !!c.cleared }, AMB.cfg);
+  AMB.lastWhy = go.why; if (!go.go) return;
+  ambStart(c, mem.slice(0, AMB.cfg.size), go.why);
+}
+function ambSchedule(first) { const g = first ? AMB.cfg.first : AMB.cfg.gap; AMB.at = GT + g[0] + R() * (g[1] - g[0]); }
+function ambStart(c, mem, why) {
+  const spot = ambSpot(); if (!spot || !mem.length) return null;
+  const Rd = { id: ++AMB.n, phase: 'out', spot, members: mem.slice(), start: mem.length, t0: GT, phaseAt: GT, camp: c, loot: null, why: [why] };
+  mem.forEach((m, i) => { m.raid = Rd; m.raidHome = { x: m.home.x, y: m.home.y }; m.raidAt = { x: spot.x + ((i % 3) - 1) * 1.7, y: spot.y + (i % 2 ? -1.2 : 1) * (1 + (i >> 1)) };
+    if (!canStand(m, m.raidAt.x, m.raidAt.y)) m.raidAt = { x: spot.x, y: spot.y }; m.home = { x: m.raidAt.x, y: m.raidAt.y }; m.hidden = false; m.nav = null; m.anchor = null; m.leader = null; });
+  AMB.raid = Rd; c.sortie = mem[0]; AMB.stats.raids++; ambSchedule(false);
+  simEmit('CombatStarted', { actor: aidOf(mem[0]), target: aidOf(LIFE.trader), x: mem[0].x, y: mem[0].y, detail: { why: 'raid: ' + why, party: mem.map(aidOf) } });
+  return Rd;
+}
+function ambPhase(Rd, ph, why) { if (Rd.phase === ph) return; Rd.phase = ph; Rd.phaseAt = GT; if (why) Rd.why.unshift(why); if (Rd.why.length > 6) Rd.why.length = 6; }
+
+/* ---------- each raider, while idle (src/ecology.js ecoIdle asks this): walk out, plunder, walk home ---------- */
+function ambRaidStep(m, dt, step) {
+  const Rd = m.raid, d = MON[m.type];
+  if (Rd.phase === 'wait') { if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 2) return ambWalk(m, dt, m.raidAt, 'raid'); m.hidden = true; m.act = 'lying in wait'; return; }
+  if (Rd.phase === 'out' || Rd.phase === 'strike') { m.act = Rd.phase === 'out' ? 'raid (out)' : 'raid'; if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 1.6) return ambWalk(m, dt, m.raidAt, 'raid'); m.nav = null; return; }
+  if (Rd.phase === 'plunder') { const c = Rd.loot; m.act = 'plundering';
+    if (!c || c.gone || m.raidTook) { m.act = 'guarding the haul'; return; }
+    if (dist(m, c) > 1.3) { if (dist(m, c) > 3) return ambWalk(m, dt, c, 'loot'); step(c.x, c.y, d.speed * .6); return; }
+    return ambTake(m, c); }
+  if (Rd.phase === 'home') { m.act = 'raid (home)'; if (Math.hypot(m.raidHome.x - m.x, m.raidHome.y - m.y) > 3) return ambWalk(m, dt, m.raidHome, 'home'); ambDone(m); }
+}
+function ambWalk(m, dt, g, name) {
+  const n = m.nav, d = MON[m.type];
+  if (!n || n.goal.name !== name || Math.hypot(n.goal.x - g.x, n.goal.y - g.y) > 2 || (n.state === 'failed' && GT > (m.navRetry || 0)) || n.state === 'done') {
+    if (n && n.state === 'failed' && GT <= (m.navRetry || 0)) return; m.navRetry = GT + 3;
+    navTo(m, g.x, g.y, { direct: true, doors: false, avoidProt: true, speed: d.speed * (name === 'home' ? .55 : .75), name, maxNodes: 80000 }); }
+  if (m.nav && m.nav.state === 'moving') navStep(m, dt);
+}
+/* a raider takes its share of what lies on the road (or on Tobin's body) */
+function ambTake(m, c) {
+  const Rd = m.raid, left = Rd.members.filter(o => ambLive(o) && !o.raidTook).length, items = c.cont.items, n = Math.ceil(items.length / Math.max(1, left));
+  const mine = SIM.shareLoot(items, Math.max(1, left), it => SF.PRICES[it.id] || (it.id === 'gold' ? 1 : 0))[0].slice(0, Math.max(n, 0));
+  const pk = npcPack(m); for (const it of mine) { const i = items.indexOf(it); if (i >= 0) items.splice(i, 1); pk.items.push(it); } pk.ver = (pk.ver || 0) + 1; if (c.cont.ver !== undefined) c.cont.ver++;
+  m.raidTook = true; m.carryN = (m.carryN || 0) + mine.length; AMB.stats.robbed += mine.length; const v = ambCargoValue(mine.filter(it => it.id !== 'gold')) + mine.filter(it => it.id === 'gold').reduce((a, it) => a + it.qty, 0); AMB.stats.value += v;
+  if (mine.length) simEmit('ItemTransferred', { actor: aidOf(m), x: m.x, y: m.y, detail: { what: c.npcBody ? 'robbed the body' : 'took the cargo', items: mine.length, value: v } });
+  if (mine.length && ambNear(m)) say(m, pick(['Grab it and go!', 'That is ours now.', 'Load up, quick!']));
+}
+function ambDone(m) { const Rd = m.raid; m.raid = null; m.raidTook = false; m.home = { x: m.raidHome.x, y: m.raidHome.y }; m.nav = null; m.hidden = false; m.state = 'idle'; m.anchor = null; if (Rd) Rd.members = Rd.members.filter(o => o !== m); }
+
+/* ---------- a raider's decisions (src/ecology.js ecoThink asks this): striking, it goes for the merchant ---------- */
+function ambThinkOpts(m, opts) {
+  const Rd = m.raid, t = LIFE.trader; if (!Rd || Rd.phase !== 'strike' || !t || !ecoTargetable(m, t) || dist(m, t) > 30) return;
+  opts.push({ act: 'attack:' + aidOf(t), c: t, kind: 'attack', score: m.target && m.target !== t && m.target.target === m && dist(m, m.target) < 3 ? .6 : 1.1, why: 'raiding the merchant' });   // one already locked in a fight with the escort keeps at it
+}
+
+/* ---------- the merchant is struck (damageNpc calls this before his health is checked) ---------- */
+function ambMerchantHit(e, amt, src) {
+  const Rd = AMB.raid, L = e.life; if (!Rd || !src || src.raid !== Rd || !L) return;
+  if (!Rd.cried) { Rd.cried = true; ambCallHelp(e, src); }
+  const raiders = Rd.members.filter(o => ambLive(o) && o.target === e).length;
+  if (!SIM.cargoDrop((e.hp - amt) / Math.max(1, e.max), ambCargoValue(L.cargo), raiders, AMB.cfg) || e.hp - amt <= 0) return;
+  const cont = SF.newContainer('pile'); cont.items = L.cargo; L.cargo = []; cont.owner = e.actorId;
+  const pile = addEnt({ kind: 'corpse', pile: true, cargo: e.actorId, name: "Tobin's cargo", x: e.x, y: e.y, cont, expires: GT + 900 });
+  Rd.loot = pile; L.lost = { pile, back: L.goal ? { x: L.goal.x, y: L.goal.y } : null }; AMB.stats.drops++;
+  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'abandoned the cargo', items: cont.items.length, value: ambCargoValue(cont.items) } });
+  say(e, pick(['Take it! Take the goods!', 'Take the cart, just let me go!', 'It is yours, all of it!'])); if (ambNear(e, 30)) log('Tobin abandons his cargo on the road and runs.', '#ff8a6a');
+}
+/* the cry reaches adventurers close enough: they make the road their hunting ground (their own decisions do the rest) */
+function ambCallHelp(victim, foe) {
+  let n = 0; for (const a of ADV.list) { const A = a.adv; if (!A || A.crim || a.ghost || a.gone || A.mode === 'town' || A.mode === 'flee' || A.mode === 'reclaim' || a.hp < a.max * .6) continue;
+    if (dist(a, victim) > AMB.cfg.help) continue; A.ground = { x: victim.x, y: victim.y }; A.groundAt = GT; if (A.mode !== 'fight') { a.nav = null; advSet(a, 'hunt', ['heard a cry for help on the road']); } n++; }
+  if (n) AMB.stats.called += n;
+}
+
+/* ---------- the raid, as a whole (every half second) ---------- */
+function ambTick() {
+  if (!AMB.on || GT < AMB.checkAt) return; AMB.checkAt = GT + .5; if (AMB.at === null && ambCamp()) ambSchedule(true);
+  const Rd = AMB.raid; if (!Rd) return;
+  const before = Rd.members.length; Rd.members = Rd.members.filter(m => { if (ambLive(m) && m.raid === Rd && m.kind === 'mon') return true; if (m.dead || m.gone) AMB.stats.lost++; else if (m.raid === Rd) m.raid = null; return false; });   // a raider tamed or turned leaves the party
+  if (!Rd.members.length) return ambEnd(Rd, before ? 'all fallen' : 'all home');
+  if (Rd.phase !== 'wait') for (const m of Rd.members) if (m.hidden) m.hidden = false;   // only lying in wait hides: a raider that walked back to its post after a fight (the post is its home for the raid) would otherwise hide there and never plunder
+  const t = LIFE.trader, alive = Rd.members.length, fit = Rd.members.filter(m => m.hp >= m.max * AMB.cfg.hurt).length, sp = Rd.spot;
+  const tUp = !!t && !t.npcDead && !t.gone, tDist = tUp ? Math.hypot(t.x - sp.x, t.y - sp.y) : Infinity;
+  if (Rd.phase === 'home') { for (const m of Rd.members.slice()) if (Math.hypot(m.raidHome.x - m.x, m.raidHome.y - m.y) < 4 && (m.state === 'idle' || m.state === 'return')) ambDone(m); if (!Rd.members.length) ambEnd(Rd, 'all home'); return; }
+  if (Rd.phase === 'out') {
+    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) ambPhase(Rd, 'wait', 'in position');
+    else if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && fit * 2 >= Rd.start) ambStrike(Rd, t);   // he got there first: go for him anyway
+    return; }
+  if (Rd.phase === 'wait') {
+    if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);
+    const why = SIM.raidWithdraw({ phase: 'wait', start: Rd.start, alive, fit, waited: GT - Rd.phaseAt }, AMB.cfg); if (why) { AMB.stats.fruitless++; ambHome(Rd, why); } return; }
+  if (Rd.phase === 'strike' && !Rd.loot && t && t.npcDead) { const body = ents.find(c => c.kind === 'corpse' && c.npcBody === t.actorId && !c.gone && c.cont && c.cont.items.length && Math.hypot(c.x - sp.x, c.y - sp.y) < AMB.cfg.reach + 10); if (body) { Rd.loot = body; AMB.stats.kills++; } }
+  const plunder = Rd.loot && !Rd.loot.gone ? Rd.loot.cont.items.length : 0, carrying = Rd.members.some(m => m.raidTook && m.carryN > 0);
+  const takers = Rd.members.filter(m => !m.raidTook).length;
+  const why = SIM.raidWithdraw({ phase: Rd.phase, start: Rd.start, alive, fit, merchantDist: tDist, merchantSafe: tUp && protAt(t.x, t.y), plunder: takers ? plunder : 0, carrying }, AMB.cfg);
+  if (why) { if (why === 'he got away') AMB.stats.escaped++; return ambHome(Rd, why); }
+  if (Rd.phase === 'strike' && plunder > 0) { ambPhase(Rd, 'plunder', Rd.loot.npcBody ? 'Tobin is dead: rob the body' : 'the cart is ours'); for (const m of Rd.members) if (m.target === t) { m.target = null; m.state = 'idle'; m.nav = null; if (m.mind) m.mind.act = null; } }
+}
+function ambStrike(Rd, t) {
+  ambPhase(Rd, 'strike', 'Tobin in sight'); AMB.stats.strikes++; if (t.life) { t.life.shock = GT + AMB.cfg.shock; SIM.frighten(t.life.needs, 1); }
+  for (const m of Rd.members) { m.hidden = false; m.nav = null; if (m.state === 'idle' || m.state === 'return') { m.target = t; m.chaseKind = 'attack'; m.state = 'chase'; m.anchor = { x: m.x, y: m.y }; if (m.mind) { m.mind.act = 'attack:' + aidOf(t); m.mind.at = GT; m.mind.why = 'raiding the merchant'; } } }
+  const lead = Rd.members[0]; say(lead, pick(['Your cargo or your life!', 'Hold it right there, merchant!', 'Now! Take the cart!'])); simEmit('CombatStarted', { actor: aidOf(lead), target: aidOf(t), x: lead.x, y: lead.y, detail: { why: 'ambush' } });
+  if (ambNear(t, 40)) log('Bandits burst from cover on the cart road and fall on Tobin!', '#ff8a6a');
+}
+function ambHome(Rd, why) {
+  ambPhase(Rd, 'home', why);
+  for (const m of Rd.members) { m.home = { x: m.raidHome.x, y: m.raidHome.y }; m.hidden = false; m.nav = null; if (m.target === LIFE.trader) { m.target = null; m.state = 'return'; } }
+}
+function ambEnd(Rd, why) {
+  if (AMB.raid !== Rd) return; Rd.why.unshift(why); AMB.last = { id: Rd.id, why: Rd.why.slice(0, 4), at: GT }; AMB.raid = null; if (Rd.camp) Rd.camp.sortie = null;
+  for (const m of Rd.members) if (m.raid === Rd) ambDone(m);
+  simEmit('CombatEnded', { actor: null, x: Rd.spot.x, y: Rd.spot.y, detail: { outcome: 'raid over', why } });
+}
+
+/* ---------- the merchant goes back for his goods once the raiders are gone (traderThink calls this on the road; true: busy) ---------- */
+function ambTraderDetour(t) {
+  const L = t.life, lost = L.lost; if (!lost) return false; const c = lost.pile;
+  const giveUp = () => { L.lost = null; if (lost.back) L.goal = Object.assign(L.goal || { act: 'travel' }, lost.back); lifeGo(t, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); return false; };
+  if (!c || c.gone || !c.cont.items.length || dist(t, c) > AMB.cfg.recover) return giveUp();
+  const danger = ents.some(m => m.kind === 'mon' && ambLive(m) && (m.raid || m.type === 'bandit') && !m.hidden && dist(m, c) < 14);
+  if (danger) return false;
+  L.mind.why = 'going back for his goods'; L.hurry = false;
+  if (dist(t, c) > 1.3) { if (!t.nav || t.nav.state !== 'moving' || t.nav.goal.name !== 'goods') navTo(t, c.x, c.y, { direct: true, doors: true, speed: SF.WALK * .6, name: 'goods', maxNodes: 60000 }); return true; }
+  const n = c.cont.items.length; L.cargo = (L.cargo || []).concat(c.cont.items.splice(0)); rmEnt(c); AMB.stats.recovered += n;
+  simEmit('ItemTransferred', { actor: aidOf(t), x: t.x, y: t.y, detail: { what: 'recovered the cargo', items: n } }); say(t, pick(['Still here, thank the gods.', 'Not all lost, then.', 'Back on the cart with you.']));
+  return giveUp();
+}
+
+/* ---------- save (the life block's `amb`, additive) ---------- */
+function ambSave() {
+  const Rd = AMB.raid, carry = [];
+  for (const m of ents) if (m.kind === 'mon' && ambLive(m) && m.actorId && m.carryN > 0 && m.pack2) carry.push({ id: m.actorId, items: m.pack2.items });
+  return { v: SIM.AMB_VERSION, in: AMB.at === null ? null : Math.max(0, Math.round(AMB.at - GT)), stats: AMB.stats, raid: Rd ? { phase: Rd.phase, members: Rd.members.filter(ambLive).map(m => ({ id: m.actorId, hx: m.raidHome.x, hy: m.raidHome.y })) } : null, carry };
+}
+function ambLoad(s) {
+  AMB.raid = null; AMB.at = null; AMB.loadDropped = null; for (const k in AMB.stats) AMB.stats[k] = 0; if (!AMB.on || !s) return;
+  const byId = id => ents.find(m => m.kind === 'mon' && m.actorId === id && ambLive(m)) || null;
+  const res = SIM.ambushRows(s, { validMember: id => !!byId(id), validItem: it => !!SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0 });
+  if (res.inSec !== null) AMB.at = GT + res.inSec; Object.assign(AMB.stats, res.stats); AMB.loadDropped = Object.keys(res.dropped).length ? res.dropped : null;
+  for (const c of res.carry) {
+    if (c.id) { const m = byId(c.id); m.pack2 = SF.newContainer('pack', m.actorId); m.pack2.items = c.items; m.purse = 0; m.carryN = c.items.length; continue; }
+    const k = ambCamp(); if (!k || !c.items.length) continue; const cont = SF.newContainer('pile'); cont.items = c.items;   // the carrier is gone: the goods are left at the camp
+    addEnt({ kind: 'corpse', pile: true, name: 'stolen goods', x: k.x + 1.5, y: k.y + 1.5, cont, expires: GT + 900 }); }
+  if (res.members.length) {   // a raid in progress is called off by a reload: the party walks home with whatever it has
+    const c = ambCamp(), Rd = { id: ++AMB.n, phase: 'home', spot: ambSpot() || { x: 0, y: 0 }, members: [], start: res.members.length, t0: GT, phaseAt: GT, camp: c, loot: null, why: ['called off by a reload'] };
+    for (const r of res.members) { const m = byId(r.id); m.raid = Rd; m.raidHome = { x: r.hx, y: r.hy }; m.home = { x: r.hx, y: r.hy }; m.raidAt = { x: m.x, y: m.y }; m.raidTook = m.carryN > 0; m.hidden = false; m.leader = null; Rd.members.push(m); }
+    AMB.raid = Rd; if (c) c.sortie = Rd.members[0]; }
+}
+/* item uids the save must count: what the raiders carry (src/townlife.js lifeScanItems) */
+function ambScanItems(scan) { for (const m of ents) if (m.kind === 'mon' && m.carryN > 0 && m.pack2) m.pack2.items.forEach(scan); }
+
+/* ---------- developer panel ---------- */
+function ambDev() {
+  const S = AMB.stats, Rd = AMB.raid, es = ambEscort(), t = LIFE.trader;
+  return `ambushes: ${!AMB.on ? 'off (?amb=off)' : Rd ? 'raid #' + Rd.id + ' ' + Rd.phase + ' · ' + Rd.members.length + '/' + Rd.start + ' (' + Rd.why[0] + ')' : 'no raid · next in ' + (AMB.at === null ? '—' : Math.max(0, Math.round(AMB.at - GT)) + ' s') + (AMB.lastWhy ? ' · last check: ' + AMB.lastWhy : '')}<br>
+  raids ${S.raids}, strikes ${S.strikes}, carts dropped ${S.drops}, Tobin killed ${S.kills}, escaped ${S.escaped}, fruitless ${S.fruitless}, items taken ${S.robbed} (${S.value} g), recovered ${S.recovered}, raiders lost ${S.lost}, adventurers called ${S.called} · escort: ${es ? (es.npcDead ? 'dead' : Math.round(dist(es, t)) + ' m from Tobin' + (es.foe ? ', fighting' : '')) : '—'}`;
+}
 /* ================= SIMULATION TIERS (Living World phase 6, v0.34; master spec §25) =================
    Replaces the phase 3 stopgap (idle creatures beyond 80 m thought at a quarter rate) with the spec's three tiers. The pure
    rules are in src/world.js (SIM.tierOf, SIM.tierRadii, SIM.tierDue); this file decides each actor's tier every step, just
@@ -7807,7 +8171,7 @@ function npcdDev() {
        spot is near the player, in which case it walks there.
    Always tier A, whatever the distance: the player, pets, summons and the hireling (they follow the player), quest creatures,
    developer travellers, and anyone busy: a creature that is fighting, chasing, fleeing, hurt, poisoned, on a camp sortie or
-   following one; an NPC that is knocked down, fighting, hurt or poisoned. So a fight never runs at a reduced rate.
+   following one, on a raid (v0.46); an NPC that is knocked down, fighting, hurt or poisoned. So a fight never runs at a reduced rate.
    Never below B: the guards (they must answer a fight in their town) and the travelling merchant (his journey is the content).
    An actor's id, state and position never change on a tier change except by that schedule rule, so nothing is duplicated:
    the tests move the player across the world and check the registry, the spawner counts and the actor list.
@@ -7821,7 +8185,7 @@ function tierMeasure() {
   const vw = cv.width / DP, vh = cv.height / DP; TIER.view = SIM.viewRadius(vw / 2 + 100, vh / 2 + 120, HW, HH); TIER.radii = SIM.tierRadii(TIER.view);
 }
 function tierBusy(e) {
-  if (e.kind === 'mon') return e.state !== 'idle' || !!e.target || !!e.sortie || !!(e.leader && e.leader.sortie) || e.hp < e.max || !!e.poison;
+  if (e.kind === 'mon') return e.state !== 'idle' || !!e.target || !!e.sortie || !!e.raid || !!(e.leader && e.leader.sortie) || e.hp < e.max || !!e.poison;
   if (e.kind === 'npc') return !!e.downed || !!e.foe || GT - (e.lastCombat ?? -99) < 6 || !!e.poison || (e.max > 0 && e.hp < e.max);
   return false;
 }
@@ -8380,7 +8744,7 @@ function aiMon(m, dt) {
   const d = MON[m.type], pr = ecoP(m.type); m.speed = 0; let t = m.target;
   if (t && (t.gone || t.dead || t.ghost || (t === P && (P.ghost || P.hidden)) || (t.kind === 'npc' && !ecoTargetable(m, t)) || (m.provoked && GT > m.provoked && t.kind === 'mon' && !ecoEnemy(m, t)))) { m.target = t = null; m.provoked = 0; if (m.state !== 'idle' && m.state !== 'flee') m.state = 'return'; }
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
-  let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt'; pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
+  let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
   const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); const mv = moveBy(m, dx / l * s, dy / l * s); if (mv < s * .3) moveBy(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
@@ -8400,7 +8764,7 @@ function aiMon(m, dt) {
       else step(t.x, t.y, d.speed * (hunting ? 1.25 : 1));   // a hunting predator puts on a burst
     } break;
     case 'tele': { const tt = m.mode === 'r2' ? d.ranged2.tele : d.tele; if (t && m.mode !== 'aoe') faceToward(m, t.x, t.y);
-      if (hunting && t && t.kind === 'mon' && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey only; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
+      if (hunting && t && (t.kind === 'mon' || (m.raid && t.kind === 'npc')) && m.mode === 'melee' && dist(m, t) > d.reach * .6) { step(t.x, t.y, d.speed * 1.25); faceToward(m, t.x, t.y); }   /* a pounce: a hunter keeps after fleeing prey through its wind-up (creature prey, and a raider's NPC quarry since v0.46; the player can still sidestep a telegraph) */ if (m.atkSt !== m.st) { m.atkSt = m.st; m.atkRow = m.sect || 0; } if (GT - m.st >= tt) { m.state = 'strike'; m.st = GT; m.impactT = GT; monStrike(m, t); } } break;
     case 'strike': if (GT - m.st > .15) { m.state = 'rec'; m.st = GT; } break;
     case 'rec': if (GT - m.st >= d.rec * (monT2A(d).dex + 100) / (stamOf(m) + 100)) m.state = m.target ? 'chase' : 'return'; break;   // a winded creature recovers slower (same stamina term as the swing formula)
     case 'flee': {   // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
@@ -8787,7 +9151,7 @@ function update(dt) {
     if (!inCombat() && !P.poison) P.hp = Math.min(SF.maxHp(P), P.hp + (P.fed > GT ? 1 : .1) * dt);
     if (P.poison && GT >= P.poison.next) { P.poison.next = GT + SF.POISON_GAP; damagePlayer(SF.POISON[P.poison.tier], null, 'poison'); if (P.poison && --P.poison.ticks <= 0) P.poison = null; }
   }
-  lawTick(); advWorldTick(); npcdTick(); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
+  lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e.gone || e === P) continue;
     if (e.kind === 'corpse') { if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
@@ -11097,7 +11461,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
+window.__SF = { B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
