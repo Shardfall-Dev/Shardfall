@@ -1,0 +1,172 @@
+{
+ "about": "Orc pilot (bestiary replacement): the Ludo orc (assets/art/ludo/orc/v1.0.0) with Ludo clips made for it (assets/art/ludo/orc-clips/v1.0.0), rendered in Blender in 8 directions in the bestiary contract (160 px cells, feet at 80,137) at the same world scale as the humans (46.2 px per metre). One layer, no equipment layers: creatures get colour variants through the R mask (skin), not armour. mask_classes is read by blender/creature_masks.py.",
+ "pack_name": "Shardfall_Orc3D",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [
+  160,
+  160
+ ],
+ "anchor": [
+  80,
+  137
+ ],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 1.8,
+ "figure_px": 72,
+ "facing_offset_deg": 0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "look": {
+  "matte": true,
+  "max_specular": 0.15,
+  "min_roughness": 0.7
+ },
+ "out": "render_out/orc",
+ "mask_classes": [
+  {
+   "kind": "primary",
+   "hue": [
+    42,
+    165
+   ],
+   "sat": [
+    0.16,
+    1.0
+   ],
+   "val": [
+    0.1,
+    1.0
+   ],
+   "about": "olive-green skin"
+  }
+ ],
+ "layers": [
+  {
+   "id": "body",
+   "masks": true
+  }
+ ],
+ "actions": [
+  {
+   "name": "Idle",
+   "action": "Idle",
+   "frames": 4,
+   "fps": 4
+  },
+  {
+   "name": "Walk",
+   "action": "Walk0",
+   "frames": 8,
+   "fps": 10,
+   "about": "the walk embedded in the orc GLB (Ludo, walk_loop_quaternius): a clean loop with planted feet. The bought walk_forward clip (WalkLudo) is mocap that never closes (best seam 3 cm) and slides its feet sideways ten times more (docs/art/orc-pilot/walk.json)."
+  },
+  {
+   "name": "Attack",
+   "action": "Attack",
+   "frames": 22,
+   "range": [
+    7,
+    59
+   ],
+   "loop": false,
+   "about": "1h_slash_diagonal, 0.29 s to 2.46 s at 24 fps, every 0.103 s: windup peaks ~1.0 s, the blade lands ~1.22-1.32 s; frame 10 (1.32 s) is the contact column: frame 9 is the full forward reach and leaves the cell in W/E (attack_bboxes.json)"
+  },
+  {
+   "name": "Hit",
+   "action": "Hit",
+   "frames": 5,
+   "loop": false
+  },
+  {
+   "name": "Death",
+   "action": "Death",
+   "frames": 8,
+   "range": [
+    0,
+    36
+   ],
+   "loop": false,
+   "about": "death01_quaternius imported with #pin_root; settled on the ground by 1.33 s (frame 32), the last frame is the corpse; drift_back_m 0.6 lifts the corpse ~12 px in the cell so its near end clears the bottom",
+   "drift_back_m": 0.6
+  }
+ ],
+ "bestiary": {
+  "id": "orc",
+  "name": "Orc",
+  "replaces": "1.0.0",
+  "pack_version": "1.2.0",
+  "animations": {
+   "idle": {
+    "action": "Idle",
+    "pick": "all",
+    "durationMs": 300,
+    "loop": true
+   },
+   "walk": {
+    "action": "Walk",
+    "pick": "all",
+    "strideTiles": 1.071,
+    "loop": true
+   },
+   "attack": {
+    "action": "Attack",
+    "pick": [
+     1,
+     3,
+     5,
+     7,
+     8,
+     10,
+     11,
+     15
+    ],
+    "durationMs": [
+     150,
+     150,
+     150,
+     100,
+     80,
+     120,
+     150,
+     200
+    ],
+    "contactIndex": 5,
+    "loop": false
+   },
+   "hit": {
+    "action": "Hit",
+    "pick": "all",
+    "durationMs": 70,
+    "loop": false
+   },
+   "death": {
+    "action": "Death",
+    "pick": "all",
+    "durationMs": 110,
+    "loop": false
+   }
+  },
+  "variants": [
+   {
+    "id": "olive"
+   },
+   {
+    "id": "ash",
+    "primary": "#8e9189"
+   },
+   {
+    "id": "rust",
+    "primary": "#9a5a3c"
+   },
+   {
+    "id": "moss",
+    "primary": "#4f6b3a"
+   }
+  ],
+  "weapon_drop_px": 10
+ },
+ "scale_note": "1.8 m tall (72 px, the humans' height): at 2.0 m / 80 px the overhead swing left the top of the 160 px cell (orc run 3). The v1 orc was 80 px tall; in game the new orc still reads as the bigger figure."
+}
