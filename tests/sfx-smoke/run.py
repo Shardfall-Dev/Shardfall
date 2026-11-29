@@ -228,6 +228,8 @@ with sync_playwright() as pw:
 
     # ---------- mute, background ----------
     clear(page); J(page, "__SF.ACT.mute()"); page.wait_for_timeout(250)
+    try: page.wait_for_function("SFXA.stats.voices === 0", timeout=3000)   # mute fades out, then stops every voice on a 120 ms timer: a busy runner fires it late (CI saw 6 voices at 250 ms)
+    except Exception: pass
     m1 = J(page, "[SFXA.muted, JSON.parse(localStorage.getItem('shardfall.settings')).muted, SFXA.play('ui.open') === null, SFXA.stats.voices]")
     check('mute: persisted, silent, voices stopped', m1 == [True, True, True, 0], m1)
     J(page, "__SF.ACT.mute()"); page.wait_for_timeout(100)
