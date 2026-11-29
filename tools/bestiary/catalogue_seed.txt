@@ -3,7 +3,7 @@
 # era: classic t2a uor lbr aos se ml sa hs tol. ERA TAGS ARE UNVERIFIED (team recollection); confirm against official publish notes
 #   before a creature's activation is announced as era-accurate. The builder marks every era as unverified unless a source says otherwise.
 # status: live = a Shardfall creature plays this role today; b1 = added in Bestiary 2.0 batch 1 (variant on existing art);
-#   b2/b3/... = planned art batch; gated:<reason> = catalogued, activation waits for a missing system or habitat.
+#   art1 = added in Bestiary 2.0 with its own Ludo+Blender sheet (v0.66.x); b2/b3/... = planned art batch; gated:<reason> = catalogued, activation waits for a missing system or habitat.
 # Shardfall-original creatures (no UO archetype) are listed at the end with UO reference '-'.
 #
 # --- wildlife ---
@@ -17,16 +17,16 @@ bird | Bird | Bird | animal | bird | classic | - | b3
 eagle | Eagle | Eagle | animal | bird | classic | - | b3
 cat | Cat | Cat | animal | quadruped-feline | classic | - | b3
 dog | Dog | Dog | animal | quadruped-canine | classic | - | b3
-cow | Cow | Cow | animal | quadruped-ungulate | classic | - | b3
+cow | Cow | Cow | animal | quadruped-ungulate | classic | cow | art1
 bull | Bull | Bull | animal | quadruped-ungulate | classic | - | b3
-sheep | Sheep | Sheep | animal | quadruped-ungulate | classic | - | b3
+sheep | Sheep | Sheep | animal | quadruped-ungulate | classic | sheep | art1
 goat | Goat | Goat | animal | quadruped-ungulate | classic | - | b3
 mountain_goat | Mountain Goat | MountainGoat | animal | quadruped-ungulate | classic | - | b3
 pig | Pig | Pig | animal | quadruped-ungulate | classic | - | b3
 boar | Boar | Boar | animal | quadruped-ungulate | classic | boar | live
 hind | Hind | Hind | animal | quadruped-cervid | classic | deer | live
 great_hart | Great Hart | GreatHart | animal | quadruped-cervid | classic | great_hart | b1
-horse | Horse | Horse | animal | quadruped-ungulate | classic | - | gated:mounts
+horse | Horse | Horse | animal | quadruped-ungulate | classic | horse | art1
 pack_horse | Pack Horse | PackHorse | animal | quadruped-ungulate | classic | - | gated:pack animals
 llama | Llama | Llama | animal | quadruped-ungulate | classic | - | gated:mounts
 pack_llama | Pack Llama | PackLlama | animal | quadruped-ungulate | classic | - | gated:pack animals
@@ -38,7 +38,7 @@ grey_wolf | Grey Wolf | GreyWolf | animal | quadruped-canine | classic | grey_wo
 timber_wolf | Timber Wolf | TimberWolf | animal | quadruped-canine | classic | timber_wolf | b1
 dire_wolf | Dire Wolf | DireWolf | animal | quadruped-canine | classic | dire_wolf | live
 white_wolf | White Wolf | WhiteWolf | animal | quadruped-canine | classic | - | gated:snow habitat
-cougar | Cougar | Cougar | animal | quadruped-feline | classic | - | b2
+cougar | Cougar | Cougar | animal | quadruped-feline | classic | cougar | art1
 panther | Panther | Panther | animal | quadruped-feline | classic | - | b2
 snow_leopard | Snow Leopard | SnowLeopard | animal | quadruped-feline | classic | - | gated:snow habitat
 walrus | Walrus | Walrus | animal | quadruped-pinniped | classic | - | gated:snow habitat
@@ -59,7 +59,7 @@ frenzied_ostard | Frenzied Ostard | FrenziedOstard | animal | biped-bird-mount |
 slime | Slime | Slime | monster | blob | classic | slime | live
 mongbat | Mongbat | Mongbat | monster | bat-flyer | classic | - | b2
 greater_mongbat | Greater Mongbat | GreaterMongbat | monster | bat-flyer | classic | - | b2
-headless_one | Headless One | HeadlessOne | monster | biped-humanoid | classic | - | b2
+headless_one | Headless One | HeadlessOne | monster | biped-humanoid | classic | headless_one | art1
 giant_scorpion | Scorpion | Scorpion | monster | arachnid | classic | - | b2
 giant_spider | Giant Spider | GiantSpider | monster | arachnid | classic | giant_spider | live
 dread_spider | Dread Spider | DreadSpider | monster | arachnid | classic | dread_spider | b1
@@ -80,17 +80,17 @@ orcish_mage | Orcish Mage | OrcishMage | humanoid | biped-humanoid | classic | o
 orcish_lord | Orcish Lord | OrcishLord | humanoid | biped-humanoid | classic | orcish_lord | b1
 orc_captain | Orc Captain | OrcCaptain | humanoid | biped-humanoid | classic | orc_captain | b1
 lizardman | Lizardman | Lizardman | humanoid | biped-humanoid | classic | lizardman | live
-ratman | Ratman | Ratman | humanoid | biped-humanoid | classic | - | b2
+ratman | Ratman | Ratman | humanoid | biped-humanoid | classic | ratman | art1
 ratman_archer | Ratman Archer | RatmanArcher | humanoid | biped-humanoid | classic | - | b2
 ratman_mage | Ratman Mage | RatmanMage | humanoid | biped-humanoid | classic | - | b2
 harpy | Harpy | Harpy | monster | biped-winged | classic | harpy | live
 stone_harpy | Stone Harpy | StoneHarpy | monster | biped-winged | classic | stone_harpy | b1
-ogre | Ogre | Ogre | giant | biped-large | classic | - | b2
+ogre | Ogre | Ogre | giant | biped-large | classic | ogre | art1
 ogre_lord | Ogre Lord | OgreLord | giant | biped-large | classic | - | b2
 ettin | Ettin | Ettin | giant | biped-large | classic | ettin | live
 troll | Troll | Troll | giant | biped-large | classic | troll | live
 frost_troll | Frost Troll | FrostTroll | giant | biped-large | classic | - | gated:snow habitat
-cyclops | Cyclops | Cyclops | giant | biped-large | t2a | - | b3
+cyclops | Cyclops | Cyclops | giant | biped-large | t2a | cyclops | art1
 titan | Titan | Titan | giant | biped-large | t2a | - | b3
 brigand | Brigand | Brigand | humanoid | biped-humanoid | classic | smuggler,bandit | live
 evil_mage | Evil Mage | EvilMage | humanoid | biped-humanoid | classic | - | gated:human npc art
@@ -119,12 +119,12 @@ skeletal_knight | Skeletal Knight | SkeletalKnight | undead | biped-humanoid | c
 skeletal_mage | Skeletal Mage | SkeletalMage | undead | biped-humanoid | classic | skeletal_mage | b1
 bone_knight | Bone Knight | BoneKnight | undead | biped-humanoid | classic | - | alias:skeletal_knight
 bone_magi | Bone Magi | BoneMagi | undead | biped-humanoid | classic | - | alias:skeletal_mage
-zombie | Zombie | Zombie | undead | biped-humanoid | classic | - | b2
+zombie | Zombie | Zombie | undead | biped-humanoid | classic | zombie | art1
 ghoul | Ghoul | Ghoul | undead | biped-humanoid | classic | - | b2
-mummy | Mummy | Mummy | undead | biped-humanoid | classic | - | b2
+mummy | Mummy | Mummy | undead | biped-humanoid | classic | mummy | art1
 spectre | Spectre | Spectre | undead | floating | classic | - | b3
 shade | Shade | Shade | undead | floating | classic | - | b3
-wraith | Wraith | Wraith | undead | floating | classic | - | b3
+wraith | Wraith | Wraith | undead | floating | classic | wraith | art1
 bogle | Bogle | Bogle | undead | floating | classic | - | b3
 lich | Lich | Lich | undead | biped-humanoid | classic | lich | b1
 lich_lord | Lich Lord | LichLord | undead | biped-humanoid | classic | lich_lord | live

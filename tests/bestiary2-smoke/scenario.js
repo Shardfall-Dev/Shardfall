@@ -17,10 +17,13 @@
   const wait = async (f, n = 200) => { for (let i = 0; i < n && !f(); i++) await new Promise(r => setTimeout(r, 50)); return f(); };
   const draw = (type, vari) => { const c = document.createElement('canvas'); c.width = 200; c.height = 200; const g = c.getContext('2d', { willReadFrequently: true });
     const e = { type, sect: 0, speed: 0, id: 1, vari, state: 'idle', kind: 'mon' }; const ok = S.drawBestiary(g, e, 100, 150); return ok ? g.getImageData(0, 0, 200, 200).data : null; };
-  for (const id of ids) { const d = S.MON[id]; if (S.BALIAS[id]) S.bsLoad(id); else if (d.tint && !S.BSI[d.art]) S.bsLoad(d.art); }
+  for (const id of ids) { const d = S.MON[id]; if (S.BALIAS[id] || d.art === id) S.bsLoad(id); else if (d.tint && !S.BSI[d.art]) S.bsLoad(d.art); }
   for (let i = 0; i < 80 && ids.some(id => S.MON[id].tint && !S.BALIAS[id] && !S.BSI[id] && !S.MSI[id]); i++) await new Promise(r => setTimeout(r, 50));
   for (const id of ids) {
     const d = S.MON[id];
+    if (d.art === id) {   // own sheet from the pack
+      const ready = await wait(() => S.BSR[id], 300); const D = ready ? draw(id) : null; let solid = 0; for (let k = 3; D && k < D.length; k += 4) if (D[k] > 200) solid++;
+      out.art[id] = { kind: 'own', loaded: !!ready, solid, variants: S.BMOB[id] && S.BMOB[id].variants ? S.BMOB[id].variants.length : 0, layout: !!(S.BMOB[id] && S.BMOB[id].layout) }; continue; }
     if (S.BALIAS[id]) {
       const base = S.BALIAS[id]; S.bsLoad(base); S.bsLoad(id);
       const ready = await wait(() => S.BSR[id] && S.BSR[base] && S.BSM[base] && S.BSM[id], 300);
@@ -63,9 +66,11 @@
     S.killMon(m, P); const c = S.ents.find(e => e.kind === 'corpse' && e.mon === id); out.kills[id] = { corpse: !!c, items: c && c.cont ? c.cont.items.length : null };
   }
   clear();
-  // 5) lineup screenshot setup: every new creature beside its base, in a row, facing the camera
-  const row = []; ids.forEach((id, i) => { const base = S.B2[id].base, dx = -9 + (i % 7) * 3, dy = Math.floor(i / 7) * 5 - 3;
-    for (const [t, ox] of [[base, -1.1], [id, .4]]) { const m = S.spawnMon(t, dx + ox, dy); if (m) { m.state = 'idle'; m.sect = 0; m.pacified = S.GT + 999; m.taming = S.GT + 999; m.target = null; m.home = { x: m.x, y: m.y }; row.push(m.id); } } });
-  out.lineup = row.length; S.closePanel();
+  // 5) lineup screenshot setup: window.__lineup('variants' | 'own') puts each new creature beside its base in a row (own-art creatures beside the nearest creature of the same kind)
+  window.__lineup = which => { clear(); const list = ids.filter(id => which === 'own' ? S.B2[id].own : !S.B2[id].own), row = [];
+    list.forEach((id, i) => { const base = S.B2[id].base, dx = -9 + (i % 7) * 3, dy = Math.floor(i / 7) * 5 - 3;
+      for (const [t, ox] of [[base, -1.1], [id, .4]]) { const m = S.spawnMon(t, dx + ox, dy); if (m) { m.state = 'idle'; m.sect = 0; m.pacified = S.GT + 999; m.taming = S.GT + 999; m.target = null; m.home = { x: m.x, y: m.y }; row.push(m.id); } } });
+    S.closePanel(); return row.length; };
+  out.lineup = window.__lineup('variants');
   return out;
 })()

@@ -24,7 +24,7 @@ with sync_playwright() as p:
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior'}); pg.wait_for_timeout(1200)
   out = pg.evaluate(open(os.path.join(here, 'scenario.js')).read())
   ids = list(out['defs'].keys())
-  check('fourteen batch-1 creatures', len(ids) == 14, ids)
+  check('the 14 variants and the 11 own-art creatures are all there', len(ids) == 25, ids)
   for id in ids:
     d = out['defs'][id]
     check(f'{id}: defined, doubled once, has a profile', d['has'] and d['x2'] == 1 and d['eco'], d)
@@ -37,7 +37,9 @@ with sync_playwright() as p:
     if ref.get('community', {}).get('skills', {}).get('Magery'):
       check(f'{id}: casts (UO Magery) through the creature-spell path', bool(d['ranged2'] and d['ranged2']['magic']), d['ranged2'])
     a = out['art'][id]
-    if a['kind'] == 'alias':
+    if a['kind'] == 'own':
+      check(f'{id}: its own Ludo sheet (pack v1.3.0) loads and draws, with its own layout and colour variants', a['loaded'] and a['solid'] > 300 and a['layout'] and a['variants'] >= 2, a)
+    elif a['kind'] == 'alias':
       check(f'{id}: shares {a["base"]}\'s Ludo sheet through BALIAS and draws it', a['loaded'] and a['solid'] > 300, a)
       if a['paint']: check(f'{id}: its own paint colour changes the base art ({a["paint"]})', a['shift'] > 8, a)
     elif a['kind'] == 'sheet':
@@ -61,7 +63,10 @@ with sync_playwright() as p:
   print('derivation:'); [print('  ', json.dumps(r)) for r in out['log']]
   if shots:
     os.makedirs(shots, exist_ok=True)
-    pg.evaluate('() => { const S = window.__SF; for (let i = 0; i < 25; i++) S.update(.02); S.render(); }'); pg.wait_for_timeout(300)
-    pg.screenshot(path=os.path.join(shots, 'bestiary2_lineup_native.png'))
+    for which in ['variants', 'own']:
+      pg.evaluate("w => window.__lineup(w)", which); pg.wait_for_timeout(1500)   # the Ludo sheets decode on first sight
+      pg.evaluate('() => { const S = window.__SF; for (let i = 0; i < 25; i++) S.update(.02); S.render(); }'); pg.wait_for_timeout(2500)
+      pg.evaluate('() => { const S = window.__SF; S.update(.02); S.render(); }'); pg.wait_for_timeout(300)
+      pg.screenshot(path=os.path.join(shots, f'bestiary2_lineup_{which}_native.png'))
   b.close()
 print(f"\n{len(fails)} FAILED" if fails else '\nall bestiary 2.0 batch 1 checks passed'); sys.exit(1 if fails else 0)
