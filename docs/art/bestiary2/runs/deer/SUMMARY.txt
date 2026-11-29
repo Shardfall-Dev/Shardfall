@@ -1,5 +1,5 @@
-SUMMARY deer (bestiary id "deer"), 2026-11-29 05:53
-make_creature: exit 0, 85 s
+SUMMARY deer (bestiary id "deer"), 2026-11-29 05:57
+make_creature: exit 0, 94 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
@@ -12,9 +12,9 @@ clip lines:
 bestiary_pack: deer, 35 columns x 8 rows (5600x1280), with mask -> C:/Users/pitre/AppData/Local/Temp/claude/530bb6e9f750f9c8/32e900f6-8617-440d-b887-1d66f9588c7d/scratchpad\pack_check\deer
 bestiary_pack result: 3 problem(s)
 FAIL lines (full, from the pack with the 20-line limit lifted; same sheet):
-  FAIL death/E/Death05: touches the cell border (51, 117, 107, 160) (no room)
-  FAIL death/E/Death06: touches the cell border (51, 118, 108, 160) (no room)
-  FAIL death/E/Death07: touches the cell border (51, 117, 108, 160) (no room)
+  FAIL death/W/Death05: touches the cell border (52, 117, 109, 160) (no room)
+  FAIL death/W/Death06: touches the cell border (52, 118, 109, 160) (no room)
+  FAIL death/W/Death07: touches the cell border (52, 117, 109, 160) (no room)
 
 strideTiles used: strideTiles from the keyed walk: 0.707
 render frame count: 288
