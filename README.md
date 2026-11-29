@@ -102,7 +102,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/combat.test.js` — combat and First Aid rules tests: `node tests/combat.test.js Shardfall_v0.61.html`
 - `tests/procs.test.js` — Weapon System V1.1: 49 weapons and procs, damage types, metals, proc chance and cooldowns, swap and logout exploits, no recursion, crowd-control resistance, boss immunity, the v10 migration and a reduced seeded balance check: `node tests/procs.test.js Shardfall_v0.61.html`
 - `tests/magery-smoke/run.py` — in-browser Magery scenarios (Playwright + Chrome): `python3 tests/magery-smoke/run.py Shardfall_v0.61.html`
-- `tests/combat-smoke/run.py` — in-browser combat, archery, First Aid, reload, old-save and phone play-test scenarios: `python3 tests/combat-smoke/run.py Shardfall_v0.61.html` (screenshots in `$COMBAT_SHOTS`, default `/tmp/combat-shots`)
+- `tests/combat-smoke/run.py` — in-browser combat, archery, First Aid, war mode (v0.56), reload, old-save and phone play-test scenarios: `python3 tests/combat-smoke/run.py Shardfall_v0.61.html` (screenshots in `$COMBAT_SHOTS`, default `/tmp/combat-shots`)
 - `tests/backpack-smoke/run.py` — in-browser backpack checks (saved character, three sorts, desktop hover, phone tap, actions after sorting): `python3 tests/backpack-smoke/run.py Shardfall_v0.61.html`
 - `tests/backpack-smoke/panels.py` — the seven v1.0.1 icons everywhere items are listed (backpack tile, tooltip and tap card, Character, vendor buy and sell, loot, bank, crafting rows and inputs), weapon profiles unchanged, the wick still lights the Shore Beacon; desktop and two landscape phones: `python3 tests/backpack-smoke/panels.py Shardfall_v0.61.html`
 - `tests/backpack-smoke/icons.py` — backpack icon checks (all 161 ids resolve, slot / tooltip / tap card use the same tile, stack counts readable after every sort, desktop and two landscape phones): `python3 tests/backpack-smoke/icons.py Shardfall_v0.61.html`
@@ -134,7 +134,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.61.html [chrome] [--shots DIR]`
 
-## v0.61 — Weapon System V1.1: 49 weapons, automatic procs
+## v0.61 — Classic combat: Weapon System V1.1 and war mode
+
+Two combat changes ship together because they touch the same code: every weapon gets an automatic proc and a passive trait (nothing to press), and attacks happen only from war mode, as in the classic game.
+
+### Weapon System V1.1: 49 weapons, automatic procs
 
 Every weapon now has its own identity, and there is still nothing to press. Spec: `docs/combat/WEAPON_SYSTEM_V1_1.md`.
 
@@ -150,6 +154,19 @@ Every weapon now has its own identity, and there is still nothing to press. Spec
 **Saves.** Save version 10. Nothing is renamed or deleted; a shield next to the now two-handed pickaxe moves to the pack; a copy of the old save is kept (`.prev9`). See `docs/combat/WEAPON_V1_1_MIGRATION.md`.
 
 **Not in this build.** New weapon art: the 33 new weapons use the closest existing icon and sprite (`docs/combat/WEAPON_V1_1_ART.md`, no Ludo credits spent). The server stack still needs to adopt the procs in its own combat PR. Mounts for the lance's bonus do not exist yet.
+
+### War mode: the combat stance (folded in from the v0.56 PR)
+
+Owner decision (2026-11-28): you only attack from the combat stance, as in the classic game. Peace mode and war mode are back.
+
+- **Peace mode** is how every session starts. The weapon is held low, the character stands and walks relaxed, and tapping or double-tapping a creature or person only selects it. Nothing you do in peace mode swings a weapon.
+- **War mode** raises the weapon: the stance clip plays when standing (each family's ready pose today) and the armed walk when moving. In war mode Attack engages your target, the second tap on a selected creature attacks it (the classic double-click), and a creature that strikes you while you have no target becomes your target. Back to peace ends the attack and lowers the weapon.
+- **Controls.** Desktop: **Tab** toggles war and peace (the classic key). Target cycling, which used Tab, moves to **Q**. **Space** (Attack) still works from peace: it takes the stance first, then engages. Phone: a **Peace / War** button above the hotbar, and the same button on the paperdoll. The status line shows "war mode", and your health frame gets a red edge.
+- **Creatures and townsfolk** show their stance while they are engaged: human NPCs use the rig's ready pose, and a creature pack that ships a `ready` (or `stance`) clip and a `stancewalk` clip uses them while it fights. Packs without them keep idle and walk.
+- **Art hooks.** When the armour batch delivers dedicated stance clips, the game picks them up by name: `<Family>_Stance` sheets for the player, a `stance` or `stancewalk` rig animation (`SF.GEAR.stanceAnim`, `SF.GEAR.stanceWalk`) for the layered renderer, and `stance`/`ready`/`stancewalk` in a bestiary layout. Until then it falls back to the current ready poses.
+- **Not changed:** spells, skills, bandages and pet commands work in either mode. Swing timers, damage and the law rules are untouched (attacking an innocent still asks first). War mode is never saved, so the save format is unchanged and old saves load as they did.
+- **Online:** the server is still a presence lobby, so there is nothing to mirror yet. When server combat lands (#60, stacked), the server should keep the war flag per character and refuse swings from peace mode; that is noted as a follow-up.
+- Test: `tests/combat-smoke/warmode.js` (in `tests/combat-smoke/run.py`): peace taps never attack, Tab and the stance clip, the second tap engages in war mode, peace stops the swings, Attack from peace, auto-defend only in war mode, nothing saved, clip fallback.
 
 ## v0.48 — Server Creatures v1: the wildlife lives on the server (alpha)
 

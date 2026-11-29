@@ -170,12 +170,18 @@ Object.assign(GEAR.WEAPON_RIG, { broadsword: ['slash1h', 'broadsword'], vikingsw
   compositebow: ['bow', 'longbow'], repeatingcrossbow: ['crossbow', 'crossbow'], cleaver: ['chop1h', 'hatchet'], butcherknife: ['slash1h', 'dagger'] });
 GEAR.attackAnim = wid => (GEAR.WEAPON_RIG[wid] || GEAR.WEAPON_RIG.unarmed)[0];
 GEAR.castAnim = wid => { const w = SF.WEAPONS[wid]; return !w || wid === 'unarmed' ? 'cast2h' : w.two ? 'caststaff' : 'cast1h'; };
+/* the combat stance (war mode): a dedicated stance animation when the rig or art provides one, else the ready pose, else idle.
+   The same order for walking in war mode: a stance walk when one exists, else the plain walk or run. New clips slot in by name. */
+GEAR.STANCE_ORDER = ['stance', 'ready', 'idle']; GEAR.STANCE_WALK_ORDER = ['stancewalk'];
+GEAR.stanceAnim = (anims) => GEAR.STANCE_ORDER.find(a => (anims || GEAR.RIG_ANIMS)[a]) || 'idle';
+GEAR.stanceWalk = (anims, run) => run ? 'run' : GEAR.STANCE_WALK_ORDER.find(a => (anims || GEAR.RIG_ANIMS)[a]) || 'walk';
 /* the player's clip (from the painted traveller sheets, src/game.js playerClip) → rig action and frame */
 GEAR.fromClip = (clip, f, wid, speed) => {
   const n = c => GEAR.RIG_ANIMS[c], scale = (a, of) => Math.min(n(a) - 1, Math.floor(f * n(a) / Math.max(1, of)));
   if (clip === 'Idle') return ['idle', 0];
-  if (clip === 'Walk' || /_Walk$/.test(clip)) { const a = speed > 5.6 ? 'run' : 'walk'; return [a, f % n(a)]; }
-  if (/_Ready$/.test(clip)) return ['ready', 0];
+  if (clip === 'Walk') { const a = speed > 5.6 ? 'run' : 'walk'; return [a, f % n(a)]; }
+  if (/_Walk$/.test(clip)) { const a = GEAR.stanceWalk(null, speed > 5.6); return [a, f % n(a)]; }   // walking in war mode
+  if (/_(Ready|Stance)$/.test(clip)) { const a = GEAR.stanceAnim(); return [a, f % n(a)]; }
   if (clip === 'CastPrepare') { const a = GEAR.castAnim(wid); return [a, Math.min(3, Math.floor(f * 4 / 6))]; }
   if (clip === 'CastHold') { const a = GEAR.castAnim(wid); return [a, 3]; }
   if (clip === 'CastRelease') { const a = GEAR.castAnim(wid); return [a, Math.min(7, 4 + Math.floor(f * 4 / 6))]; }

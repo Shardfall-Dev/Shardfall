@@ -166,7 +166,7 @@ function tgtInvalid(t) {
 /* clearing the selection always ends the armed attack on it: the swing only ever hits the selected creature, so a
    cleared frame never keeps attacking something you can no longer see (same as the × button since v0.18c) */
 function tgtClear(reason) {
-  if (!P || !P.sel) return; if (P.armed) P.armed = false;
+  if (!P || !P.sel) return; if (P.armed) { P.calmOn = P.sel; P.armed = false; }   // and no war-mode auto-defend re-arms on it (v0.56)
   P.sel = null; TGT.ref = null; TGT.more = false; TGT.reason = reason || 'manual';
   const el = $('#tgt'); el.hidden = true; el._h = ''; TGT.h = '';
 }

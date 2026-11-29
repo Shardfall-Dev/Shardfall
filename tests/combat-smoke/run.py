@@ -22,6 +22,10 @@ EXPECT = {
                   'cure': {'dur': 6.0, 'low': {'cured': False, 'log': 'Curing poison needs 60 Healing and 60 Anatomy. The bandage does nothing.'}, 'at60': {'cured': True, 'hpSame': True, 'log': 'You cure Wren of poison.'}, 'fail60': 'You fail to cure the poison.', 'selfDur': 18.0, 'selfCured': True},
                   'ghost': {'ghost': True, 'body': True, 'armorOnBody': True, 'button': 'Resurrect', 'dur': 10.0, 'low': {'still': True, 'log': 'Resurrection needs 80 Healing and 80 Anatomy. The ghost stays a ghost.'}, 'fail80': True,
                             'res': {'alive': True, 'hp': 20, 'max': 80, 'armor': 'leather_tunic', 'weapon': 'sword', 'bodyGone': True}}},
+  'warmode.js': {'start': {'war': False, 'clip': 'Idle'}, 'peaceTaps': {'selected': True, 'armed': False, 'war': False, 'swings': 0, 'hp': True},
+                 'tab': {'war': True, 'clip': 'Sword_Ready', 'armed': False, 'chip': True, 'button': 'War'}, 'warTaps': {'firstSelects': True, 'secondArms': True, 'swings': True},
+                 'peace': {'war': False, 'armed': False, 'clip': 'Idle', 'swings': 0}, 'attackFromPeace': {'war': True, 'armed': True},
+                 'autoDefend': {'armed': True, 'onRat': True}, 'calledOff': {'armed': False, 'war': True}, 'peaceDefend': {'armed': False}, 'saveHasWar': False, 'stanceFallback': ['Sword_Ready', 'Unarmed_Ready']},
 }
 def sub(exp, got, path=''):
   bad = []
