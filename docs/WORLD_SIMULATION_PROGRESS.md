@@ -451,7 +451,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
-## Fix — Standing about at home; orphaned path searches (v0.47.1) — **Tested**
+## Fix — Standing about at home; orphaned path searches (v0.52.1) — **Tested**
 
 The soak's stuck check still flaked after v0.43.2. The actors it named were home (Mynoc square, the outlaw camp), cycling hunt → return → town on the spot after every hunting ground failed to path. Giving up the hunt at home now rests in town for five minutes (`advGiveUp`). An adventurer more than 240 m from home (beyond its hunting grounds) heads home first, by the travel graph (`advFar`). A badly hurt adventurer in town rests to 90% before going back for its body, which ends a flee/reclaim loop. A town counts at least as far as its inn (Moonglen's is 51 m out), which ends a shuffle on the 40 m line. The path queue drops searches whose walker no longer waits for them; those orphans starved the queue, so real searches timed out. The sfx smoke waits on conditions instead of fixed pauses, and the creation smoke's bandage check waits out the 15 s self-bandage. Check-build, rules suites, sfx smoke, adventurer world smoke and two 1-day soaks pass.
 
