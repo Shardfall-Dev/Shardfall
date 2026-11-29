@@ -1,4 +1,76 @@
-# Server Foundation v1 — status
+# Server status
+
+## Phase 5 — Server Items v1 (branch `feature/server-items-v1`, build v0.50)
+
+Items are the server's: backpack, equipment and bank held and saved by the server, every change through the shared `SF.EQ`
+commands, creature remains with loot, a dead character's body, dropped piles, wear and arrows. Details: [ITEMS.md](ITEMS.md).
+
+| Area | State |
+| --- | --- |
+| Commands | equip, unequip, drop, take, take all, split, merge, merge all — `SF.EQ` / `SF.transfer`, items named by server id |
+| Remains | Creature loot (tables exported from the build), death bodies (`SF.deathTransaction`, owner only online), piles; decay |
+| Saving | At once after every command, in one ordered queue; wear and arrows with the periodic save; the ground is not saved |
+| Protocol | v5: `item` from clients; `inv`, `remains`, remains in `actor.enter`; look / broke / arrow events |
+| Client | The game's backpack, paper doll and loot panel routed to the server; B / C keys and Bag / Gear in the online bar |
+| Not yet | Banker, vendors, crafting, repair, using items, skinning, trading, looting others' bodies |
+
+---
+
+## Phase 4 — Server Combat v1 (branch `feature/server-combat-v1`, build v0.49)
+
+Characters and creatures fight online, and the server decides every blow with the game's rules: arming, the swing timer, hit
+chance, damage and armour, creature wind-up → strike → recover, death as a ghost, resurrection at shrines, regeneration, and the
+skills and stats a fight teaches — all saved. Details: [COMBAT.md](COMBAT.md).
+
+| Area | State |
+| --- | --- |
+| Rules | `server/src/world/combat.ts` on `SF.hitChance`, `SF.rawDamage`, `SF.mitigate`, `SF.EQ.regionArmor`, `SF.SK.use/check` |
+| Protocol | v4: `target`, `resurrect` from clients; `combat` and `gain` events; health, ghost and target in `state.you` |
+| Persistence | Health, mana, ghost, skills and stats with the position save; migration `…000002_server_combat_v1.sql` |
+| Client | Attack / Space / tap to select, the game's animations, floaters, target frame, ghost panel and shrine arrow |
+| Not yet | Items and loot, item wear, ammunition, magic, PvP, healers |
+
+---
+
+## Phase 3 — Server Creatures v1 (branch `feature/server-creatures-v1`, build v0.48)
+
+The wildlife and monsters live on the server: one population per realm from the game's own 417 spawners, one world clock,
+roaming, herds bolting, hostile creatures stalking players to striking distance and giving up at their limits. Nobody is
+attacked yet (combat is next). Details: [CREATURES.md](CREATURES.md).
+
+| Area | State |
+| --- | --- |
+| Data | `population.json` + `ground.bin.gz` exported from the build; deterministic; creature footing equal to the game's on 102 000 points; checked in CI |
+| Simulation | Tiers (56 tiles), idle by activity hours, packs, senses by `SIM`, flee, stalk, return, graveyards by night, separation; seeded per realm |
+| Protocol | v3: `actor.enter` with `kind` (`player` / `creature`), the world clock in the welcome |
+| Client | Creatures drawn with the game's art and interpolated; the HUD clock and light follow the server |
+| Cost | ~890 creatures, about 0.1 ms per tick with one player; 120 spread-out players under 8 ms (unit test) |
+| Not yet | Combat, creature-vs-creature hunting, feeding, sorties, camp clearance, creature persistence, NPCs |
+
+---
+
+## Phase 2 — Server Movement v1 (branch `feature/server-movement-v1.1`, build v0.47)
+
+Online characters walk the real Anniabreen map together in the game's renderer. Walking is server-authoritative: the client
+sends intents and predicts, and the server moves everyone with the shared rules and collision. Details:
+[MOVEMENT.md](MOVEMENT.md).
+
+| Area | State |
+| --- | --- |
+| World on the server | Exported from the build (`tools/export-world.py`), verified deterministic and collision-equal to the game on 316 000 points, checked in CI |
+| Movement | Intents only; one per tick on average (credit cap 3); the game's speeds, stamina, encumbrance, shallows, slide and facing (`shared/movement.js`) |
+| Client | Online mode in the game: prediction, reconciliation (zero corrections in the e2e), others interpolated 120 ms behind; no local save, no taps, only walking keys and Sprint |
+| Interest | 16-tile grid, 40-tile radius plus a 4-tile leave margin, deltas only |
+| Persistence | Every 30 s, on leaving the world, and on shutdown |
+| Load | 150 bots, half crowded in one town: about 3 ms average tick, 0 overruns, about 14 KB/s per bot, 157 MB (CI runner) |
+| Phone | CI's phone player runs in WebKit (Safari's engine) with the iPhone 13 profile |
+| Screenshots | [shots-movement/](shots-movement/) (from the CI run) |
+
+Not online yet: creatures, NPCs, combat, gathering, crafting, items, trading, doors (always open online), chat.
+
+---
+
+## Phase 1 — Server Foundation v1
 
 Branch `feature/server-foundation-v1`, build **v0.36**. Specification: [SERVER_FOUNDATION_V1.md](SERVER_FOUNDATION_V1.md).
 Online play is an **alpha foundation**: accounts, a persistent roster and an authenticated realtime lobby. Gameplay is not yet

@@ -2,7 +2,7 @@
 
 > v0.30.0: skill gains for every combat skill now come from the classic check (`docs/skills/STATUS.md`): weapon skills learn from the swing's own hit chance, Tactics and Anatomy from every hit, Parrying from every block roll, Healing from every treatment up to 100.0. Braced Guard is an explicit Shardfall extension, switched off in parity mode.
 
-> v0.56: **war mode.** Only the combat stance attacks. `P.war` (never saved) gates the player's swing: `attackTick` swings only while armed, and arming (`armOn`, `toggleArm`, the second tap in war mode, `warDefend`) always takes the stance first; leaving war mode ends the attack. Peace taps only select. Tab toggles it, target cycling is on Q. Swing timers and damage are unchanged. Server combat must mirror the flag (follow-up).
+> v0.56: **war mode.** Only the combat stance attacks. `P.war` (never saved) gates the player's swing: `attackTick` swings only while armed, and arming (`armOn`, `toggleArm`, the second tap in war mode, `warDefend`) always takes the stance first; leaving war mode ends the attack. Peace taps only select. Tab toggles it, target cycling is on Q. Swing timers and damage are unchanged. Online (`src/online.js`), arming takes the stance and peace clears the server target; a server-side war flag is the follow-up.
 
 Build: `Shardfall_v0.18.html`. Rules live in `src/rules.js` (pure, tested in node); the world adapter is the
 "physical combat" block in `src/game.js`. Every physical blow — your touch or keyboard attack, the ally, pets,
