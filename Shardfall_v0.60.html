@@ -12636,7 +12636,7 @@ function chatSay(raw) {
 /* a line the server delivered: { characterId, name, t, ms }; shown over that character's head */
 function chatHear(l) {
   if (!P || !l || typeof l.t !== 'string') return; const t = SF_CHAT.clean(l.t); if (!t) return;
-  const e = P.charId === l.characterId ? P : ents.find(x => !x.gone && x.charId === l.characterId); if (e) say(e, t, Math.min(SF_CHAT.SHOW_MAX, (l.ms || 4000) / 1000), true);
+  const e = P.charId === l.characterId ? P : ents.find(x => !x.gone && (x.characterId || x.charId) === l.characterId); if (e) say(e, t, Math.min(SF_CHAT.SHOW_MAX, (l.ms || 4000) / 1000), true);
 }
 document.addEventListener('submit', e => { if (e.target.id !== 'chatbox') return; e.preventDefault(); const v = $('#chatin').value; chatClose(); chatSay(v); });
 addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); chatClose(); }, true);
@@ -14601,7 +14601,7 @@ function onConnect() {
 }
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */
-if (typeof CHAT !== 'undefined') CHAT.net = t => { const L = ON.lobby; if (!ONP || !L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
+if (typeof CHAT !== 'undefined') CHAT.net = t => { if (!ONP) return false; if (typeof ONW !== 'undefined' && ONW) return owSend('say', { t }); const L = ON.lobby; if (!L || !L.ws || L.ws.readyState !== 1 || !L.character) return false; L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'say', p: { t } })); return true; };
 function onRetry() { const L = ON.lobby; if (!L || L.stop) return; L.tries++; L.status = 'reconnecting'; onLobbyPaint(); clearTimeout(L.timer); L.timer = setTimeout(onConnect, Math.min(15000, 500 * 2 ** Math.min(5, L.tries)) + Math.random() * 300); }
 function onLobbyClose(quiet) { const L = ON.lobby; if (!L) return; L.stop = true; clearTimeout(L.timer); clearInterval(L.pingT); try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } ON.lobby = null; if (!quiet) onLoadRoster(); }
 
