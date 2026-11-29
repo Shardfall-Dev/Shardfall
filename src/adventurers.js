@@ -135,11 +135,15 @@ function advStuck(e) {
    chased off) used to go on hunting: grounds are picked around its home town, hundreds of metres away, and the one direct search
    meant to fail fast on an unreachable ground failed on every one, so it stood still for game hours (the flaky soak check). The
    stuck watchdog's 'return' was undone by its next thought, which chose 'hunt' again. Far from home it now heads home first, and a
-   journey that long follows the roads (the travel graph) instead of one direct search that always ran out of time. */
+   journey that long follows the roads (the travel graph) instead of one direct search that always ran out of time. A ground it
+   already stands on (a merchant's cry for help on the road, src/ambush.js) it works out first, then goes home. */
 const advFar = e => { const G = advTownGeo(e); return Math.hypot(e.x - G.center.x, e.y - G.center.y) > ADV.cfg.hunt.max + 60; };
 /* the town it calls home: inside its jurisdiction counts as in town */
 const advTownGeo = e => advGeo(e.adv.town);
-const advInTown = e => { const G = advTownGeo(e); return Math.hypot(e.x - G.center.x, e.y - G.center.y) < Math.min(NPC_JURISDICTION, 40); };
+/* v0.46.1: the town reaches at least past its inn. Moonglen's inn stands 51 m from the square, beyond the 40 m: an adventurer walking
+   to it for the night left 'town' at 40 m, its next thought sent it home, back inside it was in town again, and it shuffled on that
+   line for game hours (the flaky soak check). */
+const advInTown = e => { const G = advTownGeo(e), h = G.hall, R = Math.max(Math.min(NPC_JURISDICTION, 40), h ? Math.hypot(h.x - G.center.x, h.y - G.center.y) + (h.r || 2) + 4 : 0); return Math.hypot(e.x - G.center.x, e.y - G.center.y) < R; };
 const advNight = () => { const h = hourOfDay(); return h >= ADV.cfg.nightAt || h < ADV.cfg.dayStart; };
 function advSay(e, lines, gap) { if (!advNear(e) || GT < (e.adv.sayAt || 0)) return; e.adv.sayAt = GT + (gap || 8); say(e, typeof lines === 'string' ? lines : pick(lines)); }
 
@@ -173,7 +177,8 @@ function advThink(e) {
   if (A.mode === 'flee') { const chased = ents.some(c => c.kind === 'mon' && alive(c) && c.target === e && dist(c, e) < 18) || (e.foe === P && LAW.rights(aidOf(e), aidOf(P), GT) && dist(e, P) < 14);
     if (chased) A.safeAt = GT; if (GT - (A.safeAt || 0) < 6 && !(s.inTown && !chased)) return; }
   let d = SIM.advChoose(s, C);
-  if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e) && !(s.inTown && s.hpF < .6 && d.act === 'town')) { if (A.mode !== 'reclaim') { e.nav = null; advSet(e, 'reclaim', ['going back for my body']); } return; }   // first, its own body (also after running from a fight); v0.45.1: but badly hurt in town it rests first, not straight back to what killed it
+  if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e) && s.inTown && s.hpF < .9) { if (A.mode !== 'town') { A.spot = null; e.nav = null; } advSet(e, 'town', ['resting before going back for my body']); return; }   // v0.46.1: badly hurt, it heals in town first, not straight back to what killed it
+  if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e)) { if (A.mode !== 'reclaim') { e.nav = null; advSet(e, 'reclaim', ['going back for my body']); } return; }   // first, its own body (also after running from a fight)
   if (A.crim && d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {   // an outlaw robs the dead it has no right to (src/npcdeath.js)
     const b = crimBodyFor(e); if (b) { advSet(e, 'loot', ['robbing ' + b.name]); A.lootQ = b; return; } }
   if (d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {          // its own kills to loot, before moving on
@@ -187,7 +192,7 @@ function advThink(e) {
   if (d.act === 'town') { if (A.mode !== 'town') { if (A.mode === 'return' || A.mode === 'flee') { A.rec.trips++; ADV.stats.trips++; } A.spot = null; e.nav = null; } advSet(e, 'town', d.why); return; }
   if (d.act === 'return') { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', d.why); return; }
   if (A.mode === 'town' && GT < (A.huntAt || 0)) { advSet(e, 'town', ['resting: no game to be found']); return; }   // v0.45.1: see advGiveUp
-  if (!s.inTown && advFar(e)) { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', ['far from home']); return; }   // v0.45.1: hunting grounds lie within C.hunt.max of home
+  if (!s.inTown && advFar(e) && !(A.ground && A.groundAt && Math.hypot(A.ground.x - e.x, A.ground.y - e.y) < 60)) { if (A.mode !== 'return') { e.nav = null; A.ground = null; } advSet(e, 'return', ['far from home']); return; }   // v0.45.1: hunting grounds lie within C.hunt.max of home
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
   if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
