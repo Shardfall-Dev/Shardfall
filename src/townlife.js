@@ -98,7 +98,7 @@ function lifePlace(e, place) {
   switch (place) {
     case 'home': return L.home;
     case 'work': return L.work;
-    case 'hall': return lifeSpot(e, G.hall, G.hall.r);
+    case 'hall': return L.town === 'mynoc' && typeof mypHall === 'function' && MYP.on ? mypHall(e) : lifeSpot(e, G.hall, G.hall.r);   // Mynoc spreads its crowd (src/mynoc-people.js)
     case 'market': return lifeSpot(e, G.market, G.market.r);
     case 'field': return lifeField(e);
     case 'buyer': return lifeBuyer(e);
