@@ -86,3 +86,40 @@ python3 tools/abeerdoom/stone_sheet2.py              # comparison sheet (copy to
 - Wall tops are flat with the same texture (reads as paving); a hand-painted walkway top is a possible Ludo texture job (0.5 credit).
 - Diagonal-only neighbours (an inside corner where just the diagonal tile is open) are not specially handled.
 - The four v1 calibration pieces were not redone with weathering (optional); v1 stays as is.
+
+---
+
+# Buildings v1 (`abgrey`, `abtomb`)
+
+Town building modules in the castle's weathered grey ashlar, so Abeerdoom's stone buildings read as the capital's own and the Mynoc granite look stays Mynoc's. 30 sprites in `assets/art/abeerdoom/buildings-v1/` (`atlas_abgrey.png`, `manifest.json` with sizes, pivots, colliders and the atlas sha256), embedded as `src/envkit-art-abeerdoom.js` (merges into `ENV_ATLAS` / `ENV_SPR` / `ENV_COL`, built right after `src/envkit-art-cemetery.js`).
+
+## Names (same module contract as the granite set: walls 1 m long, 2.35 m high, 0.15 m thick; door opening 0.16 to 0.84; gables on RIDGE 3.25 m)
+
+| material | modules |
+|---|---|
+| `abgrey` | `wall_abgrey_x/_z`, `wall_abgrey_window_x/_z`, `wall_abgrey_doorframe_x/_z` (each also `_b`, the texture's other phase for odd tiles), `corner_abgrey`, `gable_abgrey_far_x`, `gable_abgrey_near_x` |
+| `abtomb` | the same set; darker, heavier moss and damp, windows are narrow slits (Royal Mausoleum) |
+
+Roofs, chimneys and door leaves are reused (`roof_slate_*`, `chimney_cottage`): grey slate over grey stone reads right. Windows have dressed-stone lintel, sill, jambs, mullion and transom and a dark glazed pane; the door frame has dressed jambs and a lintel. Colliders are the granite ones, so collision (and `server/data`) is unchanged.
+
+## Wiring
+
+`KIT_MAT.abgrey` / `abtomb` and `KIT_TOWN_SKIN.abeerdoom` in `src/envkit.js`: `kitTownMat('abeerdoom', 'stone', role)` gives `abgrey` (`abtomb` for role `ab_mausoleum`). If any needed sprite is missing it returns the old `stone`, so the fallback is the previous look. Timber homes are unchanged.
+
+## How it was made / rebuild
+
+`tools/abeerdoom/buildings_v1.py` extends the stone_v2 SDF ray-marcher (envkit camera contract, Ludo ashlar texture, weathering, shared palette) with building geometry, crops each sprite and stores its anchor. No Blender needed (about 10 s).
+
+```sh
+python3 tools/abeerdoom/buildings_v1.py            # renders, packs the atlas, manifest and src/envkit-art-abeerdoom.js (--only name,name)
+python3 tools/abeerdoom/buildings_preview.py       # preview sheet (default /mnt/project-files/abeerdoom/buildings-v1-preview.png)
+./build.sh <version>
+```
+
+## Credits
+
+0 credits spent: the v1 textures (`stone-v1/ludo/tex_ashlar_a.webp`) were reused; no new Ludo job. Ledger total stays 1.5 of the approved 20 (`stone-v1/ludo/LEDGER.json` note updated).
+
+## Quality notes
+
+The stone is paler than the Mynoc granite on purpose (it matches the castle). Block joints come from the texture and do not follow lintels; gables and walls are plain slabs with a coping, no carved detail. A Blender version could replace the sprites under the same names and pivots.
