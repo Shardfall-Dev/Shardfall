@@ -659,6 +659,13 @@ def i_shelf(seed):
         x = -0.44
         while x < 0.4:
             w = rnd.uniform(0.07, 0.15); h = rnd.uniform(0.22, 0.4); box(x, 0.06, z0, x + w, 0.3, z0 + h, hexcol(rnd.choice(['#a07a4a', '#7a8a6a', '#b98a5a', '#6a6a7a', '#8a3a2a', '#c9b78a']), 0.06, rnd), bevel=0.01); x += w + rnd.uniform(0.01, 0.05)
+def i_signpost(seed):
+    ok = _oak(); box(-0.3, -0.3, 0, 0.3, 0.3, 0.1, hexcol(PAL['granite'][1]), bevel=0.03)
+    box(-0.06, -0.06, 0.1, 0.06, 0.06, 1.75, hexcol('#5a3e22'), bevel=0.012); box(-0.09, -0.09, 1.72, 0.09, 0.09, 1.78, ok, bevel=0.01)
+    for z, rz, c in ((1.45, 20, '#a07444'), (1.12, -30, '#8a6038')):
+        box(-0.5, -0.04, z, 0.5, 0.04, z + 0.24, hexcol(c, 0.04, random.Random(int(z * 100))), bevel=0.015, rz=rz)
+        for sx in (-0.4, 0.4):
+            a = math.radians(rz); box(sx * math.cos(a) - .02, -sx * math.sin(a) * -1 - .02, z + 0.1, sx * math.cos(a) + .02, sx * math.sin(a) + .02, z + 0.14, hexcol(PAL['iron']))
 def i_counter(seed):
     ok = _oak(); box(0, -0.2, 0, 1.0, 0.2, 0.82, hexcol('#5c3a20'), bevel=0.01); box(-0.005, -0.24, 0.82, 1.005, 0.24, 0.9, hexcol('#8c5a30'), bevel=0.012)
     for x in (0.0, 0.5): box(x + 0.03, -0.205, 0.07, x + 0.47, -0.19, 0.76, hexcol('#7c4e2c'), bevel=0.008)   # two panels per tile
@@ -753,7 +760,7 @@ def kit_mining_v1():
                                  ('grindstone', i_grindstone, 72, 76, 36, 56), ('dummy', i_dummy, 72, 104, 36, 84), ('herbs', i_herbs, 80, 80, 40, 58),
                                  ('desk', i_desk, 80, 84, 40, 62), ('table', i_table, 72, 76, 36, 56), ('table_long', i_table_long, 120, 100, 60, 66),
                                  ('bed', i_bed, 96, 84, 48, 60), ('workbench', i_workbench, 88, 92, 44, 68), ('shelf', i_shelf, 72, 108, 36, 84),
-                                 ('counter', i_counter, 56, 66, 14, 44)):
+                                 ('counter', i_counter, 56, 66, 14, 44), ('signpost', i_signpost, 80, 120, 40, 100)):
         K['int_' + nm] = ((lambda f=fn, n=nm: f(hash(n) & 0xffff)), W, H, ax, ay, 'prop')
     K['boulder_granite'] = (lambda: boulder_granite(64), 80, 64, 40, 44, 'prop')
     return K
