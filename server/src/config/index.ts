@@ -22,6 +22,7 @@ export interface Config {
   trustProxy: boolean | string;
   logLevel: string;
   rateLimit: { globalPerMin: number; authPerMin: number };
+  viewRadius: number;
   gm: { hash: GmHash | null; accounts: Set<string> | null; sessionMs: number; loginPerWindow: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
 }
 
@@ -79,6 +80,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     trustProxy: e.TRUST_PROXY ? (/^(1|true)$/i.test(e.TRUST_PROXY) ? true : e.TRUST_PROXY) : false,
     logLevel: e.LOG_LEVEL || (env === 'test' ? 'warn' : 'info'),
+    viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
       loginPerWindow: num(e.GM_LOGIN_ATTEMPTS_PER_15_MINUTES, 5, 1, 1000, 'GM_LOGIN_ATTEMPTS_PER_15_MINUTES') },
