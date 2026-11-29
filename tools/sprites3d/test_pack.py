@@ -6,7 +6,7 @@ fails = 0
 def check(ok, msg):
     global fails; print(('ok   ' if ok else 'FAIL ') + msg); fails += 0 if ok else 1
 
-def fake_render(root, feet_off=0, bob=0, drop_dir=None):
+def fake_render(root, feet_off=0, bob=0, drop_dir=None, step=0):
     k = 2; cell = (128, 128); c = {'cell': list(cell), 'anchor': [64, 106], 'supersample': k, 'figure_px': 72, 'figure_height_m': 1.8, 'pack_name': 'Test_Human3D', 'version': '0.0.1',
         'layers': [{'id': 'body'}, {'id': 'plate_chest', 'slot': 'chest', 'items': ['plate_chest'], 'z': 4, 'holdout': ['body']}],
         'actions': [{'name': 'Idle', 'frames': 4}, {'name': 'Walk', 'frames': 8}]}
@@ -15,12 +15,12 @@ def fake_render(root, feet_off=0, bob=0, drop_dir=None):
             for d in DIRS:
                 for f in range(A['frames']):
                     if L['id'] == 'plate_chest' and d == drop_dir: continue
-                    im = Image.new('RGBA', (cell[0] * k, cell[1] * k)); dr = ImageDraw.Draw(im); y0 = (106 + feet_off) * k + k - 1; b = (f % 2) * bob * k
-                    if L['id'] == 'body': dr.rounded_rectangle([54 * k, y0 - 72 * k + 1 - b, 74 * k, y0], 8 * k, fill=(200, 150, 120, 255))   # bob: a frame that stretches taller
-                    else: dr.rectangle([55 * k, y0 - 56 * k, 73 * k, y0 - 32 * k], fill=(140, 140, 135, 255))
+                    im = Image.new('RGBA', (cell[0] * k, cell[1] * k)); dr = ImageDraw.Draw(im); yb = (106 + feet_off) * k + k - 1; y0 = yb + (f % 2) * step * k; b = (f % 2) * bob * k   # step: odd frames move the lowest foot, not the head
+                    if L['id'] == 'body': dr.rounded_rectangle([54 * k, yb - 72 * k + 1 - b, 74 * k, y0], 8 * k, fill=(200, 150, 120, 255))   # bob: a frame that stretches taller
+                    else: dr.rectangle([55 * k, yb - 56 * k, 73 * k, yb - 32 * k], fill=(140, 140, 135, 255))
                     p = os.path.join(root, L['id'], A['name'], d, '%02d.png' % f); os.makedirs(os.path.dirname(p), exist_ok=True); im.save(p)
                     if L['id'] != 'body':
-                        m = Image.new('RGBA', im.size); ImageDraw.Draw(m).rectangle([55 * k, y0 - 56 * k, 73 * k, y0 - 32 * k], fill=(255, 0, 0, 255)); m.save(p[:-4] + '.mask.png')
+                        m = Image.new('RGBA', im.size); ImageDraw.Draw(m).rectangle([55 * k, yb - 56 * k, 73 * k, yb - 32 * k], fill=(255, 0, 0, 255)); m.save(p[:-4] + '.mask.png')
     json.dump({'pipeline': '1.0.0', 'config': c}, open(os.path.join(root, 'render.json'), 'w'))
 
 def run(root, out):
@@ -37,11 +37,23 @@ with tempfile.TemporaryDirectory() as t:
     check(fr.getpixel((64, 107))[:3] == (0x1c, 0x14, 0x0e), 'the outline is the painted style dark brown')
     check(os.path.exists(os.path.join(out, 'preview.png')) and os.path.exists(os.path.join(out, 'Test_Human3D_v0.0.1.zip')), 'preview and versioned ZIP written')
 with tempfile.TemporaryDirectory() as t:
+    src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, step=6); rc, m = run(src, out)
+    check(rc == 0, 'a stepping foot 6 px below the anchor (30 deg view) passes ' + str(m['checks']['problems'][:2]))
+with tempfile.TemporaryDirectory() as t:
+    src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, feet_off=-7); rc, m = run(src, out)
+    check(rc == 1 and any('feet on row' in p for p in m['checks']['problems']), 'feet floating above the anchor are reported')
+with tempfile.TemporaryDirectory() as t:
+    src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, step=-3); rc, m = run(src, out)
+    check(rc == 0, 'both feet lifted 3 px at mid-stride (a stylised clip) passes ' + str(m['checks']['problems'][:2]))
+with tempfile.TemporaryDirectory() as t:
+    src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, feet_off=14); rc, m = run(src, out)
+    check(rc == 1 and any('feet on row' in p for p in m['checks']['problems']), 'feet sunk past the foot reach are reported')
+with tempfile.TemporaryDirectory() as t:
     src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, feet_off=6); rc, m = run(src, out)
-    check(rc == 1 and any('feet on row' in p for p in m['checks']['problems']), 'feet off the anchor are reported')
+    check(rc == 1 and any('never come back to the anchor row' in p for p in m['checks']['problems']), 'a walk whose feet never return to the anchor is reported')
 with tempfile.TemporaryDirectory() as t:
     src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, bob=6); rc, m = run(src, out)
-    check(rc == 1 and any('height varies' in p for p in m['checks']['problems']), 'an unsteady figure height is reported')
+    check(rc == 1 and any('top of the figure moves' in p for p in m['checks']['problems']), 'an unsteady figure height is reported')
 with tempfile.TemporaryDirectory() as t:
     src, out = os.path.join(t, 'r'), os.path.join(t, 'p'); fake_render(src, drop_dir='NE'); rc, m = run(src, out)
     check(rc == 1 and any('plate_chest/Idle/NE/00: missing' in p for p in m['checks']['problems']), 'missing frames are reported')

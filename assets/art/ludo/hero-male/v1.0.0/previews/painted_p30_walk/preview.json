@@ -1,0 +1,22 @@
+{
+ "tool": "Ludo previewDirectionalSprites (free, synchronous, nothing saved to the Ludo history)",
+ "made": "2026-11-28",
+ "credits": 0,
+ "request": {
+  "model": "https://storage.googleapis.com/ludo-assets/2debb4c0c240cb4793994465a528f53d.glb  (generation b030ae44, model/hero_male_rigged.glb here)",
+  "model_animation": "walk_loop_quaternius",
+  "style_id": "painted",
+  "perspective": 30,
+  "directions": ["S", "SW", "W", "NW", "N", "NE", "E", "SE"],
+  "target_frame_size": 256
+ },
+ "result": { "frame_size": [192, 192], "frames_per_direction": 6, "fps": 4.5 },
+ "render_3d": {
+  "style_id": "painted", "style_version": 1, "perspective": "30",
+  "style_params": { "bake_lighting": true, "brush": "medium", "brush_type": "flat", "contrast": "normal", "ink": "bold",
+   "light_tint": "white", "rim": "subtle", "saturation": "natural", "shadow_tint": "neutral", "softness": "hard" },
+  "fps": 4.5, "keep_horizontal_travel": false, "keep_vertical_travel": true
+ },
+ "files": "<direction>_<frame>.webp, frames 0-5 per direction; contact_sheet.png rows S SW W NW N NE E SE",
+ "note": "A preview, not a production render: 6 sampled frames at 192 px. createDirectionalSprites takes render_3d back as it is, so a paid render reproduces this look exactly."
+}

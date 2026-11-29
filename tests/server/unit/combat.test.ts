@@ -75,7 +75,7 @@ test('a character armed on a creature swings on the swing timer, only in reach, 
   const { w, out } = world(12); const o = openPatch(12); const a = join(w, 'Blade', o.x, o.y); pop(w).clear();
   const boar = pop(w).spawnAt(keyOf('boar'), o.x + 6, o.y)!; assert.ok(boar);
   assert.equal(w.target('Blade', boar.nid), null); assert.equal(a.armed, boar.nid);
-  for (let i = 0; i < 40; i++) w.step();
+  for (let i = 0; i < 40 && Math.hypot(boar.s.x - a.s.x, boar.s.y - a.s.y) > 3; i++) w.step();   // the boar may wander or stalk closer: watch only while it is out of reach
   assert.equal(events(out, a).filter(e => e.a === a.nid && (e.k === 'hit' || e.k === 'miss')).length, 0, 'out of reach: no swing, still armed'); assert.equal(a.armed, boar.nid);
   // walk up to it
   let s = 0; for (let i = 0; i < 200 && Math.hypot(boar.s.x - a.s.x, boar.s.y - a.s.y) > 1.2; i++) { const dx = boar.s.x - a.s.x, dy = boar.s.y - a.s.y, l = Math.hypot(dx, dy); w.input('Blade', [{ s: s++, x: dx / l, y: dy / l, w: 1 }]); w.step(); }

@@ -1,0 +1,52 @@
+{
+ "action": "Walk",
+ "frame_range": [
+  0.0,
+  32.0
+ ],
+ "fps": 24.0,
+ "cycle_s": 1.3333,
+ "feet_bones": [
+  "L_Foot",
+  "R_Foot"
+ ],
+ "pelvis": "Pelvis",
+ "root_travel_m": [
+  0.0197,
+  0.0245
+ ],
+ "root_range_m": [
+  0.0417,
+  0.039,
+  0.0503
+ ],
+ "feet": {
+  "L_Foot": {
+   "lowest_z_m": 0.0281,
+   "planted_pct": 45.4,
+   "planted_speed_y_m_s": 1.152,
+   "planted_speed_y_spread": 0.671,
+   "planted_side_slip_m_s": 0.279,
+   "planted_vertical_m_s": 0.29
+  },
+  "R_Foot": {
+   "lowest_z_m": 0.0194,
+   "planted_pct": 46.4,
+   "planted_speed_y_m_s": 1.091,
+   "planted_speed_y_spread": 1.0,
+   "planted_side_slip_m_s": 0.337,
+   "planted_vertical_m_s": 0.345
+  }
+ },
+ "ground_speed_m_s": 1.122,
+ "root_motion": false,
+ "stride_m": 1.495,
+ "stride_tiles": 1.526,
+ "seam_max_bone_m": 0.0934,
+ "verdict": [
+  "SEAM: the last pose is 9.3 cm from the first (hitch at the loop point)",
+  "L_Foot planted speed is uneven",
+  "R_Foot slides sideways while planted",
+  "R_Foot planted speed is uneven"
+ ]
+}

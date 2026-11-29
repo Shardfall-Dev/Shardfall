@@ -20,6 +20,7 @@ gameplay itself is server-authoritative.
 
 - Local setup: [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md)
 - Hosting, Google / Apple sign-in, backups, rollback: [DEPLOYMENT.md](DEPLOYMENT.md)
+- Game Master accounts and the GM password secret: [GAME_MASTER.md](GAME_MASTER.md)
 - What was built against the specification, test results and blockers: [STATUS.md](STATUS.md)
 
 ## Architecture

@@ -81,8 +81,12 @@ test('tiers: creatures far from every player wait unchanged; near ones live', ()
   const before = new Map([...p.creatures].map(c => [c, `${c.s.x},${c.s.y}`]));
   for (let i = 0; i < 600; i++) w.step();
   let farMoved = 0, nearMoved = 0;
-  for (const c of p.creatures) { const moved = before.has(c) && before.get(c) !== `${c.s.x},${c.s.y}`; const d = Math.hypot(c.s.x - 330, c.s.y - 300);
-    if (d > ACTIVE_RADIUS + 32) { if (moved) farMoved++; } else if (moved) nearMoved++; }
+  // the world wakes whole 16-tile grid cells within ACTIVE_RADIUS of a player, so "far" is measured in cells, not as a circle
+  const CELL = 16, span = Math.ceil(ACTIVE_RADIUS / CELL), cell = (v: number) => Math.floor(v / CELL);
+  for (const c of p.creatures) { const moved = before.has(c) && before.get(c) !== `${c.s.x},${c.s.y}`;
+    const far = (x: number, y: number) => Math.abs(cell(x) - cell(330)) > span + 1 || Math.abs(cell(y) - cell(300)) > span + 1;   // +1: a creature may stray one cell while active
+    const [x0, y0] = (before.get(c) || '').split(',').map(Number);
+    if (before.has(c) && far(x0, y0)) { if (moved) farMoved++; } else if (moved) nearMoved++; }
   assert.equal(farMoved, 0, 'nothing beyond the active radius moved'); assert.ok(nearMoved > 0, 'something near the player moved');
   assert.ok(p.stats.active > 0 && p.stats.active < p.creatures.size / 4, 'active ' + p.stats.active);
 });
