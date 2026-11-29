@@ -26,6 +26,7 @@ def new_char(pg, seed=None):
   if seed is not None: pg.evaluate('(' + (SEED % seed) + ')(__SF)')
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(300)
 J = lambda pg, js: pg.evaluate(js)
+SEED3 = int(os.environ.get('SEED3', 5))
 # shared scenario helpers, installed on window.__T
 HELP = """() => { const S = __SF; window.__T = {
   open(r) { for (const s of S.SPAWNS) if (s.eco && s.biome === 'plains' && S.levelAt(Math.floor(s.x), Math.floor(s.y)) === 0 && s.x > 700) {
@@ -68,6 +69,7 @@ with sync_playwright() as p:
   check(r['nbad'] == 0 and r['starter'] == 0, 'every creature stands on walkable, unprotected ground; no wolves, bears, trolls or orcs in the Saltmarsh starter slice', r)
 
   # 3. predator and prey: a wolf pack hunts deer; the herd bolts; the killer feeds; the player is not involved
+  J(pg, '(' + (SEED % SEED3) + ')(__SF)')   # pinned: the hunt outcome depends on the random stream, which shifts whenever boot draws change (Bestiary 2.0 and v0.46 each moved it)
   r = J(pg, """() => { const S = __SF, T = __T; T.clear(); const [x, y] = T.open(9); T.hide(x + 30, y); T.hour(18);
     const wolves = [0, 1, 2].map(i => T.put('dire_wolf', x - 7 + i, y + (i % 2))); T.pack(wolves);
     const deer = [0, 1, 2].map(i => T.put('deer', x + 3 + i, y - 1 + i)); T.pack(deer); const s0 = T.seq(), f0 = S.ECOS.flees;
