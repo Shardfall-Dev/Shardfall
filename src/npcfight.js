@@ -113,7 +113,7 @@ function npcCombatTick(e, dt) {
   if (e.downed) { e.speed = 0; e.nav = null; if (GT - e.downAt >= NPC_DOWN_TIME) npcRise(e); return true; }
   const fight = GT - (e.lastCombat || -99) < 6;
   if (GT - (e.lastHit || -99) > .75) e.stam = Math.min(e.dex, e.stam + (fight ? SF.STAM_REGEN_COMBAT : SF.STAM_REGEN) * dt);
-  if (!fight && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * .004 * dt);   // about four minutes from a third back to full
+  if (!fight && e.hp < e.max) e.hp = Math.min(e.max, e.hp + recRegen(e) * dt);   // v0.85: rest heals faster than work (src/recovery.js); was a flat .004 (about four minutes from a third back to full)
   if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageNpc(e, SF.POISON[e.poison.tier], null, 'poison'); if (e.poison && --e.poison.ticks <= 0) e.poison = null; if (e.downed) return true; }
   SF.swingTick(e.sw, GT, e.stam, weaponOfActor(e), dexOf(e), maxStamOf(e));
   if (!e.npcFight.fights) return false;

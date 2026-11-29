@@ -1,0 +1,103 @@
+/* ================= THE MARKET: SHOP STOCK, PRICES AND PURSES (Living World phase 7, step 4, v0.85; master spec §21) =================
+   Shops used to sell anything in any number at one fixed price and buy anything at a fixed rate with bottomless gold. Now every
+   shopkeeper has a real stock and a purse (the rules are pure, in src/world.js: SIM.mktTouch, mktPrice, mktBuy, mktSell, …):
+     · Buying takes from the shelf; selling adds to it. A keeper only has so many swords: when they are gone they are gone until
+       the smith makes more (essentials such as bandages, arrows, reagents, food and the basic tools never run out; below a few
+       the keeper sells from emergency stock at the top price).
+     · Prices move within bounds around the usual price (×0.85 to ×1.5): scarce goods cost more, a glut less. What a keeper pays
+       you follows the same curve, and only out of the purse: sell a shop forty hides and it runs out of gold and wants no more.
+     · Restocking takes time (a quarter of the target per game hour) and, for goods made from a raw material, the town's own
+       stores: the ore Mynoc's crews dig, haul and forge (its smith works from the forge's output), the logs of Skara Bryn and
+       Mynoc's woodcutters, Vespar's fish. A town whose miners are dead or idle soon runs short of metal goods.
+     · The travelling merchant's cargo restocks the shops of the town he reaches; cargo lost to raiders never arrives.
+     · The NPC adventurers buy their supplies from these shelves at these prices and sell their loot into them.
+   Saved as rows in the save's life.mkt (additive: an older save starts with every shop full; an older build ignores the rows).
+   ?mkt=off brings back the fixed prices and endless shelves. */
+
+const MKT = { on: !/[?&#]mkt=off\b/.test(location.search + location.hash), cfg: SIM.MKT_CFG, shops: {}, keepers: null, at: 0, defs: {},
+  stats: { bought: 0, sold: 0, soldOut: 0, broke: 0, delivered: 0, advBought: 0, advSold: 0, made: 0, used: {} } };
+const MKT_ORE = /^(ringmail|chain|plate|bascinet|open_helm|closed_helm|metal_shield|kite_shield|ironbar|hammer|tongs|pickaxe|repairkit)/;
+const MKT_WOOD = /^(pine|arrow|bolt|wooden_shield|buckler|shortbow|crossbow|heavycrossbow|strap)/;
+/* what a good is made from: the town's stores key it consumes (Mynoc's smith works from the forge's output) */
+function mktInputOf(id, town) {
+  const w = SF.WEAPONS && SF.WEAPONS[id]; let k = null;
+  if (id === 'fish' || id === 'cookedfish') k = 'fish'; else if (w) k = w.ammo || w.mat !== 'metal' ? 'pine' : 'ore'; else if (MKT_ORE.test(id)) k = 'ore'; else if (MKT_WOOD.test(id)) k = 'pine';
+  if (!k) return null; const S = LIFE.stock && LIFE.stock[town]; if (!S) return null;
+  if (k === 'ore' && town === 'mynoc' && typeof MYP !== 'undefined' && MYP.on) { if (S.forge === undefined) S.forge = 0; return 'forge'; }
+  return S[k] !== undefined ? k : null;   // a town without that trade in its ledger is supplied from afar
+}
+const mktTownOf = n => n.town || (n.life && n.life.town) || 'quay';
+const mktKey = n => n.actorId || ('npc:' + n.id);
+/* the shop's item rows (cached per keeper): { id, price, stack, input, ess } */
+function mktDefs(n) {
+  const k = mktKey(n); let d = MKT.defs[k]; if (d) return d; const town = mktTownOf(n), reg = SF.MAGERY && SF.MAGERY.REAGENTS || {};
+  d = MKT.defs[k] = (SHOPS[n.role] || []).filter(id => SF.ITEMS[id] && SF.PRICES[id] > 0).map(id => ({ id, price: SF.PRICES[id], stack: !!SF.ITEMS[id].stack, input: mktInputOf(id, town), ess: SIM.mktEssential(id, !!reg[id]) }));
+  return d;
+}
+const mktDef = (n, id) => mktDefs(n).find(d => d.id === id) || null;
+/* a keeper's shop brought up to now (created full the first time) */
+function mktShop(n) {
+  const k = mktKey(n); let s = MKT.shops[k]; if (!s) s = MKT.shops[k] = SIM.newShop(mktDefs(n), MKT.cfg);
+  const town = mktTownOf(n), r = SIM.mktTouch(s, mktDefs(n), GT, WS ? WS.clock.secondsPerHour() : 300, LIFE.stock && LIFE.stock[town], MKT.cfg);
+  if (r.made) MKT.stats.made += r.made; for (const i in r.used) MKT.stats.used[i] = (MKT.stats.used[i] || 0) + r.used[i];
+  return s;
+}
+/* every shopkeeper, by town (found once) */
+function mktKeepers() { if (MKT.keepers) return MKT.keepers; MKT.keepers = {}; for (const n of ents) if (n.kind === 'npc' && SHOPS[n.role] && !n.gone && !n.adv) (MKT.keepers[mktTownOf(n)] || (MKT.keepers[mktTownOf(n)] = [])).push(n); return MKT.keepers; }
+/* every 20 s every shop catches up, so the town's stores are drawn on as goods are made even with nobody shopping */
+function mktTick() { if (!MKT.on || GT < MKT.at) return; MKT.at = GT + 20; const K = mktKeepers(); for (const t in K) for (const n of K[t]) mktShop(n); }
+
+/* ---------- the shop panel and counter (src/game.js) ---------- */
+function mktPriceOf(n, id) { if (!MKT.on) return SF.PRICES[id]; const d = mktDef(n, id); return d ? SIM.mktPrice(mktShop(n), d, MKT.cfg) : SF.PRICES[id]; }
+/* the label beside the price: how many are left (only when few), or sold out */
+function mktLeft(n, id) { if (!MKT.on) return ''; const d = mktDef(n, id); if (!d) return ''; const have = SIM.mktHave(mktShop(n), d, MKT.cfg), tg = SIM.mktTarget(d.price, d.stack);
+  if (have <= 0) return 'sold out'; if (d.ess && have <= (d.stack ? MKT.cfg.minStack : MKT.cfg.min)) return 'last stock'; return have <= Math.max(2, tg * .34) ? have + ' left' : ''; }
+/* buying: { ok, cost, reason } (does not move items: the caller does that only when ok, and calls mktBuyUndo if the pack refuses) */
+function mktBuy(n, id, qty, gold) {
+  if (!MKT.on) { const cost = SF.PRICES[id] * qty; return gold < cost ? { ok: false, reason: 'Not enough gold.' } : { ok: true, cost }; }
+  const d = mktDef(n, id); if (!d) return { ok: false, reason: 'That is not for sale here.' };
+  const s = mktShop(n), snap = { n: s.s[id], g: s.g }, r = SIM.mktBuy(s, d, qty, gold, MKT.cfg);
+  if (!r.ok) { if (r.reason === 'sold out' || /left/.test(r.reason)) MKT.stats.soldOut++; return { ok: false, reason: r.reason === 'not enough gold' ? 'Not enough gold.' : r.reason === 'sold out' ? 'Sold out. Come back later.' : 'There ' + (r.have === 1 ? 'is' : 'are') + ' only ' + r.have + ' left.' }; }
+  MKT.stats.bought += qty; return { ok: true, cost: r.cost, undo: () => { s.s[id] = snap.n; s.g = snap.g; MKT.stats.bought -= qty; } };
+}
+/* what the keeper pays for one of it (the usual buy-back rate × the market's curve) */
+function mktSellPrice(n, it) { const base = SF.sellPrice(it, mypSellRate(n.role, it.id)); if (!MKT.on) return base; const d = mktDef(n, it.id); if (!d) return base;
+  return Math.max(1, Math.floor(base * SIM.mktSellMul(mktShop(n), d, MKT.cfg))); }
+/* selling: how many the keeper takes (its purse limits it) */
+function mktSell(n, it, qty) {
+  const each = mktSellPrice(n, it); if (!MKT.on) return { ok: true, qty, gold: each * qty };
+  const s = mktShop(n), d = mktDef(n, it.id) || { id: it.id, price: SF.PRICES[it.id] || 1, stack: !!SF.ITEMS[it.id].stack, untracked: true };
+  const st = d.untracked ? s.s[it.id] : undefined, r = SIM.mktSell(s, d, qty, each, MKT.cfg); if (d.untracked) { if (st === undefined) delete s.s[it.id]; else s.s[it.id] = st; }   // only what the keeper sells is tracked
+  if (!r.ok) { MKT.stats.broke++; return { ok: false, reason: 'I cannot afford that. Come back when I have sold some.' }; }
+  MKT.stats.sold += r.qty; return { ok: true, qty: r.qty, gold: r.gold, short: r.qty < qty };
+}
+function mktPurse(n) { return MKT.on ? Math.floor(mktShop(n).g) : null; }
+
+/* ---------- the town as one market (the adventurers, the merchant) ---------- */
+/* the keeper in town with the best price for id (null if nobody there sells it) */
+function mktSeller(town, id) { let best = null, bp = Infinity; for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead) continue; const d = mktDef(n, id); if (!d) continue; const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } } return best; }
+/* today's prices in a town, for SIM.advShopping (what nobody there sells keeps the usual price) */
+function mktTownPrices(town) { if (!MKT.on) return SF.PRICES; const out = Object.create(SF.PRICES); for (const n of (mktKeepers()[town] || [])) for (const d of mktDefs(n)) { const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (!(out.hasOwnProperty(d.id)) || p < out[d.id]) out[d.id] = p; } return out; }
+/* an adventurer buys qty of id in town: from the shelves when someone sells it there (true), otherwise the old flat way (false) */
+function mktAdvBuy(town, id, qty) { if (!MKT.on) return false; const n = mktSeller(town, id); if (!n) return false; const d = mktDef(n, id), s = mktShop(n); const q = Math.min(qty, SIM.mktHave(s, d, MKT.cfg)); if (q > 0) { SIM.mktBuy(s, d, q, undefined, MKT.cfg); MKT.stats.advBought += q; } return true; }
+/* an adventurer sells loot in town: to a keeper who deals in it (gold from the purse), else at half price to the general market */
+function mktAdvSell(town, it) {
+  const half = Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); if (!MKT.on) return half;
+  for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; return r.gold + Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); } }
+  return half;
+}
+/* the merchant arrives: his cargo goes onto the shelves of the town's keepers who sell those goods */
+function mktDeliver(town, cargo) {
+  if (!MKT.on || !cargo) return 0; let n = 0;
+  for (const it of cargo) for (const k of (mktKeepers()[town] || [])) { const d = mktDef(k, it.id); if (!d) continue; const q = SIM.mktDeliver(mktShop(k), d, it.qty); n += q; break; }
+  MKT.stats.delivered += n; return n;
+}
+
+/* ---------- save ---------- */
+function mktSave() { if (!MKT.on) return undefined; for (const t in mktKeepers()) for (const n of MKT.keepers[t]) mktShop(n); return SIM.mktRows(MKT.shops, id => !!SF.ITEMS[id]); }
+function mktLoad(rows) { MKT.shops = {}; MKT.defs = {}; MKT.keepers = null; if (!rows) return; const r = SIM.mktLoad(rows, id => !!SF.ITEMS[id], MKT.cfg); MKT.shops = r.shops; MKT.dropped = r.dropped; }
+
+function mktDev() {
+  if (!MKT.on) return 'market: off (fixed prices)'; const S = MKT.stats, K = mktKeepers(); let low = 0, n = 0; for (const t in K) for (const k of K[t]) { const s = MKT.shops[mktKey(k)]; if (!s) continue; n++; for (const d of mktDefs(k)) if (!d.ess && SIM.mktHave(s, d, MKT.cfg) <= 0) low++; }
+  return `market: ${n} shops · bought ${S.bought}, sold ${S.sold} (sold out ${S.soldOut}, purse empty ${S.broke}) · adventurers bought ${S.advBought}, sold ${S.advSold} · cargo delivered ${S.delivered} · made ${Math.round(S.made)} from ${Object.entries(S.used).map(([k, v]) => v + ' ' + k).join('/') || 'nothing'} · goods sold out now ${low}`;
+}

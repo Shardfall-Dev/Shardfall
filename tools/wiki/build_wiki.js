@@ -243,6 +243,8 @@ const TOWN = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland:
 const townNames = Object.assign({}, TOWN);
 let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>
 <h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Shops and prices</h2><p>Every shopkeeper has real stock and a purse. What you buy leaves the shelf, and when a keeper's swords are gone they are gone until more are made from the town's own ore, logs or fish, so a town whose miners are idle runs short of metal goods. Scarce goods cost up to half again the usual price and a glut sells cheaper. A keeper pays you only from the purse, which refills through the day, so sell a big haul across several shops. Bandages, arrows, reagents, food and basic tools never run out, though they cost more when stock is low. The travelling merchant's cargo restocks the town he reaches, unless raiders take it on the road.</p>
+<h2>Healers and the wounded</h2><p>Townsfolk and guards rest to heal. Badly hurt or poisoned, they walk to the town healer or home to bed, and the healers bandage anyone who needs it. Adventurers of the realm set out in pairs for the dungeons, buy supplies first, and come home hurt or laden with loot.</p>
 <h2>Townsfolk</h2><p>Named townsfolk keep homes, work and daily routines. The ones below are in the current game.</p>`;
 for (const t of Object.keys(townNames)) {
   const list = npcs.filter(n => n.town === t && n.role !== 'guard');

@@ -100,12 +100,15 @@ function advTick(e, dt) {
   advReflex(e);
   if (advStuck(e)) return;
   if (GT >= A.thinkAt) { A.thinkAt = GT + .8 + (e.id % 10) * .02; advThink(e); }
+  if (recAdvStep(e, dt)) { lifeSeparate(e); return; }   // v0.85: the healer walks over to a hurt townsperson (src/recovery.js)
+  if (expStep(e, dt)) { lifeSeparate(e); return; }      // v0.85: on a dungeon expedition (src/expeditions.js)
   switch (A.mode) {
     case 'fight': advFight(e, dt); break;
     case 'flee': advFlee(e, dt); break;
     case 'town': advTown(e, dt); break;
     case 'loot': advLoot(e, dt); break;
     case 'reclaim': advReclaim(e, dt); break;
+    case 'exp': advTown(e, dt); break;   // v0.85: an expedition's shopping before it sets out (src/expeditions.js expStep has the rest)
     default: advTravel(e, dt);
   }
   lifeSeparate(e);
@@ -184,6 +187,7 @@ function advThink(e) {
     const b = crimBodyFor(e); if (b) { advSet(e, 'loot', ['robbing ' + b.name]); A.lootQ = b; return; } }
   if (d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {          // its own kills to loot, before moving on
     const c = advLootable(e); if (c) { advSet(e, 'loot', ['looting the ' + c.name.replace(/ remains$/, '')]); A.lootQ = c; return; } }
+  if (A.exp && expThink(e, d)) return;   // v0.85: on a dungeon expedition, the party decides where to go (src/expeditions.js)
   if (d.act === 'fight') { if (e.foe !== foe.c) { e.foe = foe.c; e.nav = null; A.foeAt = GT; if (A.mode !== 'fight') A.was = A.mode; simEmit('CombatStarted', { actor: aidOf(e), target: aidOf(foe.c), x: e.x, y: e.y, detail: { why: foe.prey ? 'preying' : foe.c.kind !== 'mon' ? 'self-defence' : foe.onMe ? 'attacked' : foe.onFriend ? 'helping' : 'hunting' } });
       if (foe.prey) advSay(e, ['Your purse or your life. Both, then.', 'Nobody will hear you out here.', 'Should have stayed in town.'], 4);
       else if (foe.onFriend && foe.c.target === P) advSay(e, ['I have it!', 'Hold on, friend!', 'Over here, beast!']); else if (foe.c === P) advSay(e, ['You will regret that!', 'Thief! Murderer!', 'Guards! Guards!'], 4); }
@@ -424,7 +428,7 @@ function advTown(e, dt) {
   if (e.max !== SF.maxHp(e)) e.max = SF.maxHp(e);
 }
 function advSell(e) {
-  let g = 0; for (const it of e.pack.items.slice()) { if (ADV_KEEP[it.id] || it.id === 'gold') continue; g += Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); e.pack.items.splice(e.pack.items.indexOf(it), 1); }
+  let g = 0; for (const it of e.pack.items.slice()) { if (ADV_KEEP[it.id] || it.id === 'gold') continue; g += mktAdvSell(e.adv.town, it); e.pack.items.splice(e.pack.items.indexOf(it), 1); }   // v0.85: into the town's shelves, paid from the keepers' purses (src/market.js)
   if (!g) return false; e.pack.ver++; advGive(e, 'gold', g); ADV.stats.sold++; simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold loot', gold: g } }); return true;
 }
 function advRepair(e) {
@@ -445,8 +449,8 @@ function advRekit(e) {
 }
 function advShop(e) {
   const A = e.adv, have = {}; for (const it of e.pack.items) have[it.id] = (have[it.id] || 0) + it.qty;
-  const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, SF.PRICES, advRegsOf(e), ADV.cfg); if (!r.buys.length) return false;
-  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); } ADV.stats.bought++;
+  const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, mktTownPrices(A.town), advRegsOf(e), expShopCfg(e) || ADV.cfg); if (!r.buys.length) return false;   // v0.85: today's prices in its town; more for an expedition (src/expeditions.js)
+  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); mktAdvBuy(A.town, b.id, b.qty); } ADV.stats.bought++;
   simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: r.buys.map(b => b.qty + ' ' + b.id).join(', ') } }); return true;
 }
 function advBank(e) { const p = advPurse(e); if (p <= 80) return false; SF.removeQty(e.pack, 'gold', p - 60); e.adv.bank += p - 60; return true; }
@@ -481,7 +485,7 @@ function advProvoked(e, src) {
 
 /* ---------- death, the ghost, resurrection, reclaiming the body (the player's rules) ---------- */
 function advDies(e, src) {
-  if (e.ghost) return; const A = e.adv;
+  if (e.ghost) return; const A = e.adv; expDied(e);   // v0.85: the partner turns for home
   simEmit('ActorKilled', { actor: aidOf(e), killer: aidOf(src), x: e.x, y: e.y });
   lawDowned(e, src);   // an innocent killed by someone with no right over them reports a murder (src/law.js)
   const look = gearSnapOf(e);   // taken before the items move
@@ -599,7 +603,7 @@ function advLoad(s) {
 function advScanItems(s, scan) { if (!s) return; for (const a of s.list) { Object.values(a.equip || {}).forEach(scan); (a.pack || []).forEach(scan); for (const b of a.bodies || (a.body ? [a.body] : [])) b.items.forEach(scan); } }
 
 /* ---------- developer panel, inspector, target frame ---------- */
-function advStatus(e) { const A = e.adv; if (!A) return ''; if (e.ghost) return 'ghost'; return { hunt: 'hunting', fight: 'fighting', flee: 'fleeing', return: 'heading home', town: advNight() && A.courage < .8 ? 'resting for the night' : 'in town', loot: 'looting', reclaim: 'going back for the body' }[A.mode] || A.mode; }
+function advStatus(e) { const A = e.adv; if (!A) return ''; if (e.ghost) return 'ghost'; return { hunt: 'hunting', fight: 'fighting', flee: 'fleeing', return: 'heading home', town: advNight() && A.courage < .8 ? 'resting for the night' : 'in town', loot: 'looting', reclaim: 'going back for the body', exp: A.exp ? (A.exp.party.phase === 'in' ? 'exploring ' : A.exp.party.phase === 'home' ? 'back from ' : 'off to ') + A.exp.party.D.n : 'on an expedition' }[A.mode] || A.mode; }
 function advInspect(e) {
   const A = e && e.adv; if (!A) return {};
   const top = Object.entries(e.skills).filter(([, s]) => s.v > 0).sort((a, b) => b[1].v - a[1].v).slice(0, 4).map(([k, s]) => k + ' ' + (s.v / 10).toFixed(1)).join(', ');
