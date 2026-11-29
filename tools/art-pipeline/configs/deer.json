@@ -222,7 +222,7 @@
    }
   ],
   "weapon_drop_px": 8,
-  "replaces": "1.1.0"
+  "replaces": "1.1.0-draft01"
  },
  "scale_note": "1.4 m (56 px) at 40 px per metre incl. antlers; was 68 px but the lying corpse spanned the cell.",
  "pipeline": {

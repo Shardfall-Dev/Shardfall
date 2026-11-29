@@ -1920,7 +1920,7 @@
    "atlas": "deer.png",
    "boss": false,
    "mask": "deer.mask.png",
-   "replaces": "1.1.0",
+   "replaces": "1.1.0-draft01",
    "variants": [
     {
      "id": "red"
@@ -2094,7 +2094,7 @@
    "atlas": "boar.png",
    "boss": false,
    "mask": "boar.mask.png",
-   "replaces": "1.1.0",
+   "replaces": "1.1.0-draft01",
    "variants": [
     {
      "id": "dark"

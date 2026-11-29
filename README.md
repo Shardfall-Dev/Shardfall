@@ -35,7 +35,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `assets/music/v1.0.0/` — the Saltmarsh soundtrack: five MIDI sources, MP3 renders and `soundtrack.json`.
 - `src/assets.js` — embedded sprite sheets and art (data URIs; large, not meant for hand-editing).
 - `src/magery-art.js` — the 64 spell signs as one embedded atlas.
-- `src/bestiary-art.js` — the 17 bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
+- `src/bestiary-art.js` — the bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/v1.3.0/` (Bestiary 2.0 creatures),  `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
 - `assets/bestiary/v1.2.0/` — bestiary v1.2.0: creatures rendered in Blender from Ludo models (the orc), each with its own layout, R mask and colour variants; made by `tools/art-pipeline/bestiary_pack.py` (see `docs/art/orc-pilot/`).
 - `assets/bestiary/v1.1.0/` — bestiary v1.1.0 draft01: boar, marsh hound, mud snapper, mire spider, red deer and brown hare, with `manifest.json`, `validation.json` and `README.txt`; extracted from `assets/bestiary/Shardfall_Bestiary_v1.1.0_draft01.zip`.
 - `src/magic.js` — casting in the world: prepare → hold → release, targets, effects, fields, runes, summons, spellbook panel, hotbar signs.
@@ -127,6 +127,19 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.46.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.46.html [chrome] [--shots DIR]`
+
+## v0.62 — Bestiary 2.0 art: Ludo creatures, rendered in Blender (pack v1.3.0)
+
+Owner decision (2026-11-28): Ludo creatures replace the bestiary v1 art. This build embeds the first batches, made with the orc pipeline (`tools/art-pipeline/make_creature.py`, one command per creature).
+
+- **Pack v1.3.0** (`assets/bestiary/v1.3.0/`): one sheet and one greyscale R mask per creature, each with its own layout (idle, walk, attack, hit, death in 8 directions) and colour variants. Creatures get no armour.
+  - Replace the old art under the same ids: dire_wolf, lizardman, troll, ettin, lich_lord, deer, boar.
+  - New sheets (ids ready for gameplay to wire up): rat, skeleton, bear, zombie, ratman, ogre, cougar, horse, cow, sheep, mummy, wraith, headless_one, cyclops (daemon and goat follow when their renders land).
+- **Quadrupeds** have no walk or death in Ludo's library, so `tools/art-pipeline/blender/quadruped_keys.py` keys a lateral-sequence walk and a tip-over death in Blender from the rig map found by `tools/art-pipeline/quadruped_rig_map.py`.
+- **Humanoids** reuse the orc's Ludo clips by bone name (no new clips bought).
+- `tools/embed_bestiary.py` now merges v1.3.0 too; deer and boar take over the v1.1.0-draft01 ones through `replaces`.
+- Ledger of every Ludo job and credit: `docs/art/bestiary2/ludo_ledger.tsv`; per-creature render reports: `docs/art/bestiary2/runs/<id>/SUMMARY.txt`. Source GLBs and clips are under `assets/art/ludo/<creature>/v1.0.0/`.
+- The hare (six-legged rig, needs a hop gait), winged creatures, spiders and serpents are not done yet.
 
 ## v0.46 — Merchant ambushes (Living World phase 7, step 1)
 

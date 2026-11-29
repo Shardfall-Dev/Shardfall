@@ -8,6 +8,7 @@ or a directory holding manifest.json and the atlases. With no PACK the default s
   assets/bestiary/Shardfall_Bestiary_v1.0.0.zip   (the original eleven sheets, unchanged)
   assets/bestiary/v1.1.0                           (draft01: boar, hound, snapper, spider, deer, hare)
   assets/bestiary/v1.2.0                           (Ludo + Blender creatures: the orc, replacing v1.0.0's)
+  assets/bestiary/v1.3.0                           (Bestiary 2.0: Ludo + Blender creatures, one pack per batch)
 
 A creature may carry its own "layout" ({columns, animations}: more frames, hit and death); its sheet is then
 len(layout.columns) cells wide, and a pack whose creatures all have layouts needs no pack-level columns or animations.
@@ -24,7 +25,7 @@ the Lich Lord's rim and its glints stay as painted. Output is deterministic for 
 """
 import base64, io, json, os, struct, sys, zipfile
 
-DEFAULT_PACKS = ['assets/bestiary/Shardfall_Bestiary_v1.0.0.zip', 'assets/bestiary/v1.1.0', 'assets/bestiary/v1.2.0']
+DEFAULT_PACKS = ['assets/bestiary/Shardfall_Bestiary_v1.0.0.zip', 'assets/bestiary/v1.1.0', 'assets/bestiary/v1.2.0', 'assets/bestiary/v1.3.0']
 SHARED = ('frame', 'rows', 'columns', 'animations')
 
 
