@@ -216,7 +216,7 @@ SK.resistMaxFor = circle => circle * 10 + (1 + Math.floor((circle - 1) / 6)) * 2
    (cloth, 100 INT, 100 Meditation); active meditation doubles it, at most 2 mana / s. Metal armor (interference ≥ .10, the studded
    tunic and anything heavier) or a weapon or shield in hand stops active meditation. Starting it is a skill check whose difficulty
    follows how empty you are: it teaches between (90 − skill) % and (120 − skill) % mana. */
-SK.EXT = { bracedGuard: false };   // Shardfall additions that are not Second Age skills; off in parity mode
+SK.EXT = { bracedGuard: false };   // retired with Weapon System V1.1 (no pressed combat abilities); kept false so old code paths stay inert
 SK.MED = { min: 1 / 7, max: 1, activeCap: 2, armorFull: .35, armorBlocks: .10, delay: 5 };
 SK.manaRegen = (int, med, interference, active) => {
   const f = clamp(0, 1, 1 - (interference || 0) / SK.MED.armorFull), r = SK.MED.min + (SK.MED.max - SK.MED.min) * clamp(0, 1, ((int || 0) + (med || 0)) / 200) * f;
@@ -303,7 +303,7 @@ ITEM('clockwork', { n: 'Clockwork movement', kg: 1.5, stack: 1, cat: 'tool' });
 ITEM('mappen', { n: 'Mapmaker\'s pen', kg: .1, cat: 'tool', tool: 'cartography' });
 ITEM('scribepen', { n: 'Scribe\'s pen', kg: .1, cat: 'tool', tool: 'inscription' });
 // carpentry: the shepherd's crook (Herding)
-ITEM('crook', { n: 'Shepherd\'s crook', kg: 2, cat: 'tool', tool: 'herding' });
+ITEM('crook', { n: 'Shepherd\'s crook', kg: 2, cat: 'tool', tool: 'herding', slot: 'weapon', wpn: 'crook', icon: 'spear' });   // V1.1: also a Mace Fighting weapon (SF.WEAPONS.crook)
 // cartography and inscription stock, camping supplies
 ITEM('blankmap', { n: 'Blank map', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('map_local', { n: 'Local map', kg: .05, stack: 1, cat: 'scroll' });

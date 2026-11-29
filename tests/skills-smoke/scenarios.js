@@ -58,7 +58,7 @@
   run('poisoning: a blade takes charges by strength; the potion is used', () => {
     set('poisoning', 60); P.equip.weapon = SF.newItem('dagger', 1, { cond: 100 }); S.weaponChanged && S.weaponChanged(); SF.addItem(P.pack, SF.newItem('venom', 1)); const pot = P.pack.items.find(i => i.id === 'venom');
     rng0(); S.poisonApply(pot.uid, 'weapon'); step(2.2); const w = P.equip.weapon;
-    return { ok: !!w.venom && w.venom.tier === 2 && w.venom.charges === 16 && !SF.count(P.pack, 'venom'), venom: w.venom, log: lastLog(1) }; });
+    return { ok: !!w.venom && w.venom.tier === 2 && w.venom.charges === 18 &&   /* 16 + the V1.1 dagger's 2 extra venom charges */ !SF.count(P.pack, 'venom'), venom: w.venom, log: lastLog(1) }; });
   run('lockpicking: a tinker\'s lockbox at its maker\'s level', () => {
     set('lockpicking', 40); SF.addItem(P.pack, SF.newItem('lockpick', 5)); const box = SF.newItem('lockbox', 1, { locked: true, lockLvl: 45 }); SF.addItem(P.pack, box); rng0(); S.lockUse(box); step(SF.LOCK_TIME + .2);
     return { ok: !box.locked, locked: box.locked, log: lastLog(1) }; });
@@ -72,7 +72,7 @@
   run('tracking: choose a kind, then follow one trail', () => {
     set('tracking', 50); const h = near('hare', 8, 0); rng0(); S.trackStart('animals'); const listed = S.TRACKUI && S.TRACKUI.list.includes(h); S.trackFollow(h); S.update(.05);
     return { ok: listed && S.TRACKS && S.TRACKS.follow && /hare/.test(S.TRACKS.list[0].label), listed, label: S.TRACKS && S.TRACKS.list[0].label }; });
-  run('braced guard is an extension, off in parity mode', () => { P.hotbar[8] = { k: 'act', id: 'brace' }; S.useSlot(8); return { ok: /extension/.test(lastLog(1)[0]), log: lastLog(1) }; });
+  run('braced guard is retired (Weapon System V1.1: no pressed combat abilities); an old hotbar slot only says so', () => { P.hotbar[8] = { k: 'act', id: 'brace' }; S.useSlot(8); return { ok: /retired/.test(lastLog(1)[0]), log: lastLog(1) }; });
 
   /* ---------- Phase D: the ten added skills ---------- */
   const npc = (dx) => S.addEnt({ kind: 'npc', role: 'traveller', name: 'Test traveller', x: P.x + dx, y: P.y, sect: 0, test: true });
