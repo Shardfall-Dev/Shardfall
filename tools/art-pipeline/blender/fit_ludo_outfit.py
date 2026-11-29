@@ -43,9 +43,9 @@ CHILD = {'Pelvis': 'Spine1', 'Spine1': 'Spine2', 'Spine2': 'Spine3', 'Spine3': '
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     o = {'glb': None, 'name': None, 'out': None, 'render_config': None, 'template': None, 'report': None,
-         'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.01, 'max_span': 0.09, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None, 'tuck_body': 0.0, 'mask_body': 0.0}
+         'slots': 'chest,arms,hands,legs,feet,hair', 'lift': 0.01, 'max_span': 0.09, 'skin': 0.16, 'head_slot': 'hair', 'draw_order': None, 'tuck_body': 0.0, 'mask_body': 0.0, 'tear_check': 0.0}
     for i in range(0, len(a), 2):
-        k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin', 'max_span', 'tuck_body', 'mask_body') else a[i + 1]
+        k = a[i].lstrip('-').replace('-', '_'); o[k] = float(a[i + 1]) if k in ('lift', 'skin', 'max_span', 'tuck_body', 'mask_body', 'tear_check') else a[i + 1]
     if o['mask_body'] > 0 and '--skin' not in a: o['skin'] = 0.0   # the dressed figure keeps its own skin when the body is hidden
     if not (o['glb'] and o['name'] and o['out']): raise SystemExit('fit_ludo_outfit: --glb, --name and --out are required')
     return o
@@ -143,6 +143,62 @@ def main():
     for i, v in enumerate(me.vertices): v.co = Vector(Pn[i])
     me.update()
     for g in mesh.vertex_groups: g.name = base_name(g.name)
+    # keep hands and sleeves off the hips: Ludo's auto weights can bind a gripping glove to the pelvis or thigh it touched, which
+    # stretches a strap of faces from hand to hip once the arm swings. A vertex led by an arm joint keeps only its own arm chain
+    # and the upper spine; a vertex led by the legs or lower spine drops any arm joint.
+    LEG = ('Hip', 'Knee', 'Ankle', 'Foot')
+    side = lambda n: n[0] if n[:2] in ('L_', 'R_') else None
+    is_arm = lambda n: side(n) is not None and n[2:] not in LEG
+    for wr in ('L_Wrist', 'R_Wrist'):
+        if wr not in mesh.vertex_groups: mesh.vertex_groups.new(name=wr)
+    gn = {g.index: g.name for g in mesh.vertex_groups}; cleaned = 0; flipped = 0
+    lx = 1.0 if Hd0['L_Shoulder'][0] > Hd0['Pelvis'][0] else -1.0; cx = Hd0['Pelvis'][0]
+    ARMJ = [j for j in Hd0 if is_arm(j) and j[2:] != 'Collar']
+    MB = {b.name for b in arm.data.bones}; orphan = 0
+    for v in me.vertices:
+        # finger joints (bone_N) are numbered per rig, so the dressed rig's bone_20 can be a finger of the master's other hand, and
+        # some do not exist on the master at all: the glove fingers then stretch across to the other hand. Bind finger and unknown
+        # joints to the wrist on the vertex's own side (at 72 px a glove reads the same)
+        miss = [(g.group, g.weight) for g in v.groups if gn[g.group] not in MB or gn[g.group].startswith('bone_')]
+        if miss:
+            wr = ('L' if (v.co.x - cx) * lx > 0 else 'R') + '_Wrist'; w = sum(x for _, x in miss)
+            for gi, _ in miss: mesh.vertex_groups[gi].remove([v.index])
+            (mesh.vertex_groups.get(wr) or mesh.vertex_groups.new(name=wr)).add([v.index], w, 'ADD'); orphan += 1
+        if not v.groups: continue
+        dom = gn.get(max(v.groups, key=lambda x: x.weight).group) or mesh.vertex_groups[max(v.groups, key=lambda x: x.weight).group].name
+        # a vertex out on one side but led by the other arm (Ludo bound part of one glove to the other wrist): rebind it whole
+        # to the nearest joint of its own arm
+        dx = (v.co.x - cx) * lx
+        if is_arm(dom) and abs(dx) > 0.15 and (dom[0] == 'L') != (dx > 0):
+            own = 'L' if dx > 0 else 'R'
+            j = min((j for j in ARMJ if j[0] == own), key=lambda j: (Vector(Hd0[j]) - v.co).length)
+            for g in list(v.groups): mesh.vertex_groups[g.group].remove([v.index])
+            (mesh.vertex_groups.get(j) or mesh.vertex_groups.new(name=j)).add([v.index], 1.0, 'REPLACE'); flipped += 1
+            continue
+        if len(v.groups) < 2: continue
+        if is_arm(dom): bad = [g.group for g in v.groups if not ((is_arm(gn[g.group]) and side(gn[g.group]) == side(dom)) or gn[g.group] in ('Spine3', 'Neck'))]
+        elif dom in ('Pelvis', 'Spine1', 'Spine2') or (side(dom) and dom[2:] in LEG): bad = [g.group for g in v.groups if is_arm(gn[g.group])]
+        else: continue
+        if not bad: continue
+        keep = [(g.group, g.weight) for g in v.groups if g.group not in bad]; t = sum(w for _, w in keep) or 1.0
+        for gi in bad: mesh.vertex_groups[gi].remove([v.index])
+        for gi, w in keep: mesh.vertex_groups[gi].add([v.index], w / t, 'REPLACE')
+        cleaned += 1
+    # a gauntlet cuff or sleeve end that Ludo weighted to the wrist but that sits up the forearm swings round the wrist pivot when a
+    # gripping clip bends the wrist (a strap of leather across the belly): fade wrist weight into the elbow up the forearm
+    faded = 0
+    for sd in 'LR':
+        e, w = Vector(Hd0[sd + '_Elbow']), Vector(Hd0[sd + '_Wrist']); ax = w - e; L2 = ax.length_squared
+        gw, ge = mesh.vertex_groups.get(sd + '_Wrist'), mesh.vertex_groups.get(sd + '_Elbow') or mesh.vertex_groups.new(name=sd + '_Elbow')
+        if gw is None: continue
+        for v in me.vertices:
+            ww = next((g.weight for g in v.groups if g.group == gw.index), 0.0)
+            if ww <= 0: continue
+            t = (v.co - e).dot(ax) / L2; k = min(1.0, max(0.0, (t - 0.80) / 0.17))
+            if k >= 1.0: continue
+            gw.add([v.index], ww * k, 'REPLACE'); ge.add([v.index], ww * (1 - k), 'ADD'); faded += 1
+    print('fit_ludo_outfit: faded wrist weight up the forearm on %d vertices' % faded)
+    print('fit_ludo_outfit: cleaned cross-limb weights on %d vertices, rebound %d to their own arm, %d off unknown joints' % (cleaned, flipped, orphan))
     mats = list(me.materials)
     # skin test: texture colour of each face vs the master's skin colour at the nearest body point
     def tex_of(mat):
@@ -205,6 +261,34 @@ def main():
         md = ob.modifiers.new('Armature', 'ARMATURE'); md.object = arm
         pieces.append({'ref': '%s.%s' % (o['name'], s), 'slot': s, 'kind': 'ludo_dressed', 'object': ob.name,
                        'faces': len(ob.data.polygons), 'channels': {'primary': 'ludo'}, 'game_items': []})
+    # pose check: play a few frames of the master's clips and drop faces that tear (an edge over 6 cm and 3x its rest length):
+    # leftover bindings across limbs show up only once the arms swing
+    acts = [a for a in ('Walk', 'WarWalk', 'WarIdle', 'Bash1h', 'Run') if a in bpy.data.actions] if o['tear_check'] else []
+    if acts and arm.animation_data is None: arm.animation_data_create()
+    if not acts: torn = {}
+    torn = {p['object']: set() for p in pieces} if acts else {}; prev_act = arm.animation_data.action if arm.animation_data else None
+    arm.data.pose_position = 'POSE'
+    for an in acts:
+        A = bpy.data.actions[an]; arm.animation_data.action = A; f0, f1 = (int(x) for x in A.frame_range)
+        for f in sorted(set(int(f0 + (f1 - f0) * t / 4) for t in range(5))):
+            bpy.context.scene.frame_set(f); dg = bpy.context.evaluated_depsgraph_get()
+            for p in pieces:
+                ob = bpy.data.objects[p['object']]; me2 = ob.evaluated_get(dg).to_mesh(); rv = ob.data.vertices
+                for pl in me2.polygons:
+                    vs = list(pl.vertices)
+                    for i in range(len(vs)):
+                        a, b = vs[i], vs[(i + 1) % len(vs)]; L = (me2.vertices[a].co - me2.vertices[b].co).length
+                        if L > 0.06 and L > 3 * (rv[a].co - rv[b].co).length: torn[p['object']].add(pl.index); break
+                ob.evaluated_get(dg).to_mesh_clear()
+    if arm.animation_data: arm.animation_data.action = prev_act
+    arm.data.pose_position = 'REST'; bpy.context.scene.frame_set(1); nt = 0
+    for p in pieces:
+        ids = torn.get(p['object'])
+        if not ids: continue
+        ob = bpy.data.objects[p['object']]; bm = bmesh.new(); bm.from_mesh(ob.data); bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[bm.faces[i] for i in ids], context='FACES'); bm.to_mesh(ob.data); bm.free()
+        p['faces'] = len(ob.data.polygons); nt += len(ids)
+    stats['torn_in_pose'] = nt
     if o['mask_body'] > 0:
         gv, gp = [], []
         for p in pieces:
