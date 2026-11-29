@@ -10,7 +10,7 @@ def check(c, m):
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg = b.new_page(viewport={'width': 844, 'height': 390}, device_scale_factor=2, is_mobile=True, has_touch=True)
-  pg.add_init_script("try { const s = JSON.parse(localStorage.getItem('shardfall.settings') || '{}'); if (!s.bagStyleV) { s.bagStyle = 'grid'; s.bagStyleV = 2; localStorage.setItem('shardfall.settings', JSON.stringify(s)); } } catch (e) { }")   # v0.91: Classic is the default; this play-test taps Grid tiles
+  pg.add_init_script("addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })")   # v0.91: Classic is the default; this play-test taps Grid tiles
   pg.on('pageerror', lambda e: errs.append(str(e)))
   ev = lambda js: pg.evaluate(js)
   def tap_sel(sel):

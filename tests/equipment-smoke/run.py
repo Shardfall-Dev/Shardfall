@@ -4,8 +4,9 @@
 import sys, os, json
 from playwright.sync_api import sync_playwright
 
-# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does
-GRID_VIEW = "try { const s = JSON.parse(localStorage.getItem('shardfall.settings') || '{}'); if (!s.bagStyleV) { s.bagStyle = 'grid'; s.bagStyleV = 2; localStorage.setItem('shardfall.settings', JSON.stringify(s)); } } catch (e) { }"
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
+# (touching localStorage from an init script at document start can read a stale copy during a reload and lose the save)
+GRID_VIEW = "addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })"
 args = [a for a in sys.argv[1:]]
 shots = os.environ.get('EQ_SHOTS', '/tmp/eq-shots')
 if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i:i + 2]
