@@ -288,9 +288,9 @@ export class World {
     if (w.ammo) {   // game.js swingAt for a bow: stand still to aim, one projectile per release, hit or miss
       if (this.now - a.movedAt < SF.ARCHERY.aim) return;
       if (!SF.count(a.ch.pack, w.ammo)) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'shot', reason: 'You have no ' + w.ammo + 's.' }); return; }
-      SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false);
     }
-    SF.swingSpend(a.sw, now); a.lastCombat = now;
+    SF.swingSpend(a.sw, now); a.lastCombat = now;   // spent before anything that can fail, so a repeating fault can't fire (or drain arrows) every tick
+    if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
     const dx = c.s.x - a.s.x, dy = c.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
     const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid);
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
@@ -309,7 +309,7 @@ export class World {
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
   }
-  /* arrows land (game.js arrowLands): the archer must not have moved, the target must still be alive, in range and in sight */
+  /* arrows land (game.js arrowLands): the archer must not have moved, the target must still be alive, in range and in sight. An arrow loosed in war mode still lands after a switch to peace, as offline */
   private shotsStep() {
     if (!this.shots.length) return; const now = this.now, keep: Shot[] = [];
     for (const sh of this.shots) {
