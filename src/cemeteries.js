@@ -1,4 +1,4 @@
-/* ================= TOWN CEMETERIES (v0.78): every town has a graveyard of restless dead, outside its guard zone =================
+/* ================= TOWN CEMETERIES (v0.84): every town has a graveyard of restless dead, outside its guard zone =================
    Owner's rule (2026-11-29): every city has a cemetery with classic undead (skeletons, skeletal knights, ghouls, zombies and,
    now and then, a stronger lich), close to town but outside the guards' protection: the first place a new character goes for
    loot and practice. Each cemetery is data (CEMETERIES, global coordinates after the Anniabreen stretch): a fenced rectangle,

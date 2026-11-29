@@ -27,8 +27,12 @@
   P.x = 140; P.y = 300;
   for (let k = 0; k < 400; k++) { const x = 110 + (k % 20) * 3, y = 270 + Math.floor(k / 20) * 3; let ok = true;
     for (let dx = -6; dx <= 6 && ok; dx++) for (let dy = -6; dy <= 6 && ok; dy++) if (S.BLK[S.tAt(Math.floor(x + dx), Math.floor(y + dy))] || S.protAt(x + dx, y + dy)) ok = false;
+    // no tree, rock or prop collider either: a creature that met one on its way in slid along it and could spend the whole
+    // 30 s window without reaching the player, so its strike checks failed at random (sheep, skeleton, the pets)
+    for (let dx = -7; dx <= 7 && ok; dx += .5) for (let dy = -7; dy <= 7 && ok; dy += .5) if (!S.canStand({ kind: 'mon' }, x + .5 + dx, y + .5 + dy)) ok = false;
     if (ok) { P.x = x + .5; P.y = y + .5; break; } }
   out.spot = [P.x, P.y];
+  const home = () => { P.x = out.spot[0]; P.y = out.spot[1]; };   // back to the clear spot before every creature: the telegraph shuffle below (P.x += .01) used to carry the player metres east over the run, into colliders
   for (const e of S.ents) if (e.kind === 'mon' && e.state !== undefined) { e.gone = true; }   // clear the area of wildlife
   const BIG = 1e6, preTick = () => { P.hp = BIG; }, keepAlive = () => { P.hp = S.SF.maxHp(P); };   // the test player cannot die mid-tick (a death resets creature AI)
 
@@ -36,7 +40,7 @@
   const SECT = [90, 135, 180, 225, 270, 315, 0, 45];
   const timid = id => (S.ECO[id] || {}).temper === 'timid';   // deer and hares never start a fight: tested by fleeing and as pets (section 4)
   out.timidIds = ids.filter(timid);
-  for (const id of ids) { if (timid(id)) continue; const rows = [];
+  for (const id of ids) { if (timid(id)) continue; const rows = []; home();
     for (let s = 0; s < 8; s++) {
       const a = SECT[s] * Math.PI / 180, cx = Math.cos(a), cy = Math.sin(a), vx = (cx + 2 * cy) / 2, vy = (2 * cy - cx) / 2, l = Math.hypot(vx, vy), dist = S.MON[id].reach * .6;
       const m = S.spawnMon(id, -vx / l * dist, -vy / l * dist); m.sect = (s + 4) % 8; m.target = P; m.state = 'chase';
@@ -45,7 +49,7 @@
     out.facing[id] = rows; }
 
   // 3) walk → wind-up → impact → recover in live play, plus the in-game draw call
-  for (const id of ids) { if (timid(id)) continue; const d = S.MON[id], seen = { walkCols: new Set(), windupCol: null, impactCol: null, recoverCol: null, idleCol: null, rowLocked: true, hits: 0, drawn: false };
+  for (const id of ids) { if (timid(id)) continue; home(); const d = S.MON[id], seen = { walkCols: new Set(), windupCol: null, impactCol: null, recoverCol: null, idleCol: null, rowLocked: true, hits: 0, drawn: false };
     const m = S.spawnMon(id, 5, 0); m.sect = 0;
     // idle pose while standing
     preTick(); S.update(.02); keepAlive(); m.speed = 0; m.state = 'idle'; seen.idleCol = S.bestiaryPose(m).col;
@@ -71,7 +75,7 @@
   // 4) timid wildlife (deer, hares): AI unchanged. (a) it bolts from the player on the walk cycle, its row turned away from the player;
   //    (b) tamed and ordered to attack, its strike plays impact → recover on a latched row and lands through combat.
   out.timid = {};
-  for (const id of out.timidIds) { const r = { fleeCols: new Set(), fleeRows: new Set(), away: 0, fleeFrames: 0, fled: false, impactCol: null, recoverCol: null, rowLocked: true, petHits: 0, petStrikes: 0, drawn: false };
+  for (const id of out.timidIds) { home(); const r = { fleeCols: new Set(), fleeRows: new Set(), away: 0, fleeFrames: 0, fled: false, impactCol: null, recoverCol: null, rowLocked: true, petHits: 0, petStrikes: 0, drawn: false };
     const m = S.spawnMon(id, 2.2, 1.2); m.sect = 0;
     for (let i = 0; i < 150; i++) { preTick(); S.update(.02); keepAlive(); const p = S.bestiaryPose(m);
       if (m.state === 'flee') r.fled = true;

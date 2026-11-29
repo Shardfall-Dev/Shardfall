@@ -1220,7 +1220,7 @@ function genWorld() {
   // Homestead Belt lease plots (decor)
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
-  genAnniabreen(carve, disc); genFrontier(carve, disc); genCemeteries();   // v0.78: a cemetery outside every town (src/cemeteries.js)
+  genAnniabreen(carve, disc); genFrontier(carve, disc); genCemeteries();   // v0.84: a cemetery outside every town (src/cemeteries.js)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)

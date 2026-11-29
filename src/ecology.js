@@ -280,7 +280,7 @@ function ecoGenerate() {
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
   b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
-  cemPopulate();   // v0.78: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
+  cemPopulate();   // v0.84: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';

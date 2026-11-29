@@ -1,4 +1,4 @@
-# Cemetery kit v1 (environment art, v0.78)
+# Cemetery kit v1 (environment art, v0.84)
 
 An original graveyard prop kit for the town cemeteries (`src/cemeteries.js`) and Abeerdoom's cemetery. Every piece is
 built from code in Blender and rendered with the game camera, so the kit rebuilds exactly; no Ludo credits were spent.
