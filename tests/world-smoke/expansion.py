@@ -41,7 +41,7 @@ with sync_playwright() as p:
     spawners: S.SPAWNS.filter(s => s.site).map(s => [s.site, s.type, s.max]), shrine: S.SHRINES.find(s => s.id === 'southwatch'), ak: (() => { const s = S.SHRINES.find(s => s.id === 'southwatch'); return s && S.tAt(s.x, s.y) === S.T.AK; })(),
     labels: S.ANN.labels.filter(l => F.sites.some(s => s.n === l.n)).length, bounds: S.ANN_BOUNDS }; }""")
   kinds = [s[1] for s in r['sites']]
-  check(kinds.count('camp') == 8 and kinds.count('dungeon') == 5 and kinds.count('outpost') == 1, '8 camps, 5 dungeon mouths and the Southwatch outpost', r['sites'])
+  check(kinds.count('camp') == 9 and kinds.count('dungeon') == 5 and kinds.count('outpost') == 1, '9 camps (Brigand\'s Rest since v0.46), 5 dungeon mouths and the Southwatch outpost', r['sites'])
   check(all(s[3] == 'site_' + s[0] or (s[1] == 'outpost' and s[3] == 'site_southwatch') for s in r['sites']), 'each site is its own named zone', [s[:4] for s in r['sites']])
   check(all(s[4] > 0 for s in r['sites'] if s[1] != 'outpost'), 'every camp and mouth has a trail to a road or town', [[s[0], s[4]] for s in r['sites']])
   check(len(r['spawners']) >= 10 and r['shrine'] and r['ak'] and r['labels'] >= 13 and r['bounds'][3] > 1450, 'camps have spawners, Southwatch has a shrine, sites are labelled on the map', r)
