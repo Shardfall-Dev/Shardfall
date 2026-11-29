@@ -1,0 +1,2403 @@
+{
+ "atlases": {
+  "mining": "assets/art/envkit/mining-v1/atlas_mining.png"
+ },
+ "colliders": {
+  "anvil_stump": [
+   [
+    -0.26,
+    -0.26,
+    0.26,
+    0.26
+   ]
+  ],
+  "bench_oak": [
+   [
+    -0.6,
+    -0.15,
+    0.6,
+    0.15
+   ]
+  ],
+  "boulder_granite": [
+   [
+    -0.42,
+    -0.32,
+    0.5,
+    0.42
+   ]
+  ],
+  "coal_heap": [
+   [
+    -0.42,
+    -0.36,
+    0.42,
+    0.36
+   ]
+  ],
+  "corner_darktimber": [
+   [
+    -0.105,
+    -0.105,
+    0.105,
+    0.105
+   ]
+  ],
+  "corner_granite": [
+   [
+    -0.105,
+    -0.105,
+    0.105,
+    0.105
+   ]
+  ],
+  "corner_whitewash": [
+   [
+    -0.105,
+    -0.105,
+    0.105,
+    0.105
+   ]
+  ],
+  "forge_hearth": [
+   [
+    -0.8,
+    -0.45,
+    0.8,
+    0.45
+   ],
+   [
+    0.8,
+    -0.3,
+    1.32,
+    0.25
+   ]
+  ],
+  "post_timber": [
+   [
+    -0.1,
+    -0.1,
+    0.1,
+    0.1
+   ]
+  ],
+  "slack_tub": [
+   [
+    -0.32,
+    -0.32,
+    0.32,
+    0.32
+   ]
+  ],
+  "stock_rack": [
+   [
+    -0.5,
+    -0.25,
+    0.5,
+    0.25
+   ]
+  ],
+  "tree_ridge_larch": [
+   [
+    -0.16,
+    -0.16,
+    0.16,
+    0.16
+   ]
+  ],
+  "tree_rowan": [
+   [
+    -0.15,
+    -0.15,
+    0.15,
+    0.15
+   ]
+  ],
+  "wall_darktimber_doorframe_x": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_darktimber_doorframe_x_b": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_darktimber_doorframe_z": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_darktimber_doorframe_z_b": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_darktimber_window_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_darktimber_window_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_darktimber_window_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_darktimber_window_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_darktimber_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_darktimber_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_darktimber_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_darktimber_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_granite_doorframe_x": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_granite_doorframe_x_b": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_granite_doorframe_z": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_granite_doorframe_z_b": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_granite_window_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_granite_window_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_granite_window_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_granite_window_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_granite_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_granite_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_granite_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_granite_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_whitewash_doorframe_x": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_whitewash_doorframe_x_b": [
+   [
+    0,
+    -0.095,
+    0.12,
+    0.095
+   ],
+   [
+    0.88,
+    -0.095,
+    1,
+    0.095
+   ]
+  ],
+  "wall_whitewash_doorframe_z": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_whitewash_doorframe_z_b": [
+   [
+    -0.095,
+    0,
+    0.095,
+    0.12
+   ],
+   [
+    -0.095,
+    0.88,
+    0.095,
+    1
+   ]
+  ],
+  "wall_whitewash_window_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_whitewash_window_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_whitewash_window_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_whitewash_window_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_whitewash_x": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_whitewash_x_b": [
+   [
+    0,
+    -0.075,
+    1,
+    0.075
+   ]
+  ],
+  "wall_whitewash_z": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ],
+  "wall_whitewash_z_b": [
+   [
+    -0.075,
+    0,
+    0.075,
+    1
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "anvil_stump": "prop",
+  "beam_timber_x": "wall",
+  "bench_oak": "prop",
+  "boulder_granite": "prop",
+  "chimney_cottage": "wall",
+  "chimney_forge": "wall",
+  "coal_heap": "prop",
+  "corner_darktimber": "wall",
+  "corner_granite": "wall",
+  "corner_whitewash": "wall",
+  "edge_packed_E": "ground",
+  "edge_packed_N": "ground",
+  "edge_packed_S": "ground",
+  "edge_packed_W": "ground",
+  "edge_scree_E": "ground",
+  "edge_scree_N": "ground",
+  "edge_scree_S": "ground",
+  "edge_scree_W": "ground",
+  "edge_setts_E": "ground",
+  "edge_setts_N": "ground",
+  "edge_setts_S": "ground",
+  "edge_setts_W": "ground",
+  "fill_packed_NE": "ground",
+  "fill_packed_NW": "ground",
+  "fill_packed_SE": "ground",
+  "fill_packed_SW": "ground",
+  "fill_scree_NE": "ground",
+  "fill_scree_NW": "ground",
+  "fill_scree_SE": "ground",
+  "fill_scree_SW": "ground",
+  "fill_setts_NE": "ground",
+  "fill_setts_NW": "ground",
+  "fill_setts_SE": "ground",
+  "fill_setts_SW": "ground",
+  "floor_earth": "ground",
+  "forge_hearth": "prop",
+  "gable_darktimber_far_x": "wall",
+  "gable_darktimber_near_x": "wall",
+  "gable_granite_far_x": "wall",
+  "gable_granite_near_x": "wall",
+  "gable_whitewash_far_x": "wall",
+  "gable_whitewash_near_x": "wall",
+  "ground_hill_1": "ground",
+  "ground_hill_2": "ground",
+  "ground_hill_3": "ground",
+  "ground_hill_q00": "ground",
+  "ground_hill_q01": "ground",
+  "ground_hill_q02": "ground",
+  "ground_hill_q03": "ground",
+  "ground_hill_q10": "ground",
+  "ground_hill_q11": "ground",
+  "ground_hill_q12": "ground",
+  "ground_hill_q13": "ground",
+  "ground_hill_q20": "ground",
+  "ground_hill_q21": "ground",
+  "ground_hill_q22": "ground",
+  "ground_hill_q23": "ground",
+  "ground_hill_q30": "ground",
+  "ground_hill_q31": "ground",
+  "ground_hill_q32": "ground",
+  "ground_hill_q33": "ground",
+  "ground_packed_1": "ground",
+  "ground_packed_2": "ground",
+  "ground_packed_3": "ground",
+  "ground_packed_q00": "ground",
+  "ground_packed_q01": "ground",
+  "ground_packed_q02": "ground",
+  "ground_packed_q03": "ground",
+  "ground_packed_q10": "ground",
+  "ground_packed_q11": "ground",
+  "ground_packed_q12": "ground",
+  "ground_packed_q13": "ground",
+  "ground_packed_q20": "ground",
+  "ground_packed_q21": "ground",
+  "ground_packed_q22": "ground",
+  "ground_packed_q23": "ground",
+  "ground_packed_q30": "ground",
+  "ground_packed_q31": "ground",
+  "ground_packed_q32": "ground",
+  "ground_packed_q33": "ground",
+  "ground_scree_1": "ground",
+  "ground_scree_2": "ground",
+  "ground_scree_3": "ground",
+  "ground_scree_q00": "ground",
+  "ground_scree_q01": "ground",
+  "ground_scree_q02": "ground",
+  "ground_scree_q03": "ground",
+  "ground_scree_q10": "ground",
+  "ground_scree_q11": "ground",
+  "ground_scree_q12": "ground",
+  "ground_scree_q13": "ground",
+  "ground_scree_q20": "ground",
+  "ground_scree_q21": "ground",
+  "ground_scree_q22": "ground",
+  "ground_scree_q23": "ground",
+  "ground_scree_q30": "ground",
+  "ground_scree_q31": "ground",
+  "ground_scree_q32": "ground",
+  "ground_scree_q33": "ground",
+  "ground_setts_1": "ground",
+  "ground_setts_2": "ground",
+  "ground_setts_3": "ground",
+  "ground_setts_q00": "ground",
+  "ground_setts_q01": "ground",
+  "ground_setts_q02": "ground",
+  "ground_setts_q03": "ground",
+  "ground_setts_q10": "ground",
+  "ground_setts_q11": "ground",
+  "ground_setts_q12": "ground",
+  "ground_setts_q13": "ground",
+  "ground_setts_q20": "ground",
+  "ground_setts_q21": "ground",
+  "ground_setts_q22": "ground",
+  "ground_setts_q23": "ground",
+  "ground_setts_q30": "ground",
+  "ground_setts_q31": "ground",
+  "ground_setts_q32": "ground",
+  "ground_setts_q33": "ground",
+  "int_bed": "prop",
+  "int_chest": "prop",
+  "int_counter": "prop",
+  "int_desk": "prop",
+  "int_dummy": "prop",
+  "int_grindstone": "prop",
+  "int_herbs": "prop",
+  "int_shelf": "prop",
+  "int_signpost": "prop",
+  "int_stool": "prop",
+  "int_strongbox": "prop",
+  "int_table": "prop",
+  "int_table_long": "prop",
+  "int_workbench": "prop",
+  "post_timber": "wall",
+  "roof_slate_far_x": "wall",
+  "roof_slate_far_x_b": "wall",
+  "roof_slate_near_x": "wall",
+  "roof_slate_near_x_b": "wall",
+  "roof_slate_verge_far_x": "wall",
+  "roof_slate_verge_near_x": "wall",
+  "round_packed_NE": "ground",
+  "round_packed_NW": "ground",
+  "round_packed_SE": "ground",
+  "round_packed_SW": "ground",
+  "round_scree_NE": "ground",
+  "round_scree_NW": "ground",
+  "round_scree_SE": "ground",
+  "round_scree_SW": "ground",
+  "round_setts_NE": "ground",
+  "round_setts_NW": "ground",
+  "round_setts_SE": "ground",
+  "round_setts_SW": "ground",
+  "shrub_heather": "tree",
+  "slack_tub": "prop",
+  "stock_rack": "prop",
+  "tree_ridge_larch": "tree",
+  "tree_rowan": "tree",
+  "wall_darktimber_doorframe_x": "wall",
+  "wall_darktimber_doorframe_x_b": "wall",
+  "wall_darktimber_doorframe_z": "wall",
+  "wall_darktimber_doorframe_z_b": "wall",
+  "wall_darktimber_window_x": "wall",
+  "wall_darktimber_window_x_b": "wall",
+  "wall_darktimber_window_z": "wall",
+  "wall_darktimber_window_z_b": "wall",
+  "wall_darktimber_x": "wall",
+  "wall_darktimber_x_b": "wall",
+  "wall_darktimber_z": "wall",
+  "wall_darktimber_z_b": "wall",
+  "wall_granite_doorframe_x": "wall",
+  "wall_granite_doorframe_x_b": "wall",
+  "wall_granite_doorframe_z": "wall",
+  "wall_granite_doorframe_z_b": "wall",
+  "wall_granite_window_x": "wall",
+  "wall_granite_window_x_b": "wall",
+  "wall_granite_window_z": "wall",
+  "wall_granite_window_z_b": "wall",
+  "wall_granite_x": "wall",
+  "wall_granite_x_b": "wall",
+  "wall_granite_z": "wall",
+  "wall_granite_z_b": "wall",
+  "wall_whitewash_doorframe_x": "wall",
+  "wall_whitewash_doorframe_x_b": "wall",
+  "wall_whitewash_doorframe_z": "wall",
+  "wall_whitewash_doorframe_z_b": "wall",
+  "wall_whitewash_window_x": "wall",
+  "wall_whitewash_window_x_b": "wall",
+  "wall_whitewash_window_z": "wall",
+  "wall_whitewash_window_z_b": "wall",
+  "wall_whitewash_x": "wall",
+  "wall_whitewash_x_b": "wall",
+  "wall_whitewash_z": "wall",
+  "wall_whitewash_z_b": "wall"
+ },
+ "kit": "mining-v1",
+ "sprites": {
+  "anvil_stump": [
+   "mining",
+   220,
+   422,
+   47,
+   45,
+   15,
+   38
+  ],
+  "beam_timber_x": [
+   "mining",
+   172,
+   649,
+   36,
+   26,
+   2,
+   91
+  ],
+  "bench_oak": [
+   "mining",
+   269,
+   422,
+   65,
+   42,
+   25,
+   31
+  ],
+  "boulder_granite": [
+   "mining",
+   614,
+   422,
+   47,
+   35,
+   20,
+   23
+  ],
+  "chimney_cottage": [
+   "mining",
+   913,
+   217,
+   38,
+   104,
+   19,
+   168
+  ],
+  "chimney_forge": [
+   "mining",
+   297,
+   2,
+   78,
+   154,
+   39,
+   200
+  ],
+  "coal_heap": [
+   "mining",
+   663,
+   422,
+   46,
+   35,
+   21,
+   16
+  ],
+  "corner_darktimber": [
+   "mining",
+   970,
+   217,
+   18,
+   99,
+   9,
+   95
+  ],
+  "corner_granite": [
+   "mining",
+   953,
+   217,
+   15,
+   101,
+   8,
+   98
+  ],
+  "corner_whitewash": [
+   "mining",
+   990,
+   217,
+   18,
+   99,
+   9,
+   95
+  ],
+  "edge_packed_E": [
+   "mining",
+   512,
+   649,
+   40,
+   20,
+   8,
+   -12
+  ],
+  "edge_packed_N": [
+   "mining",
+   554,
+   649,
+   38,
+   20,
+   6,
+   0
+  ],
+  "edge_packed_S": [
+   "mining",
+   594,
+   649,
+   40,
+   20,
+   32,
+   -12
+  ],
+  "edge_packed_W": [
+   "mining",
+   266,
+   683,
+   38,
+   19,
+   32,
+   0
+  ],
+  "edge_scree_E": [
+   "mining",
+   636,
+   649,
+   40,
+   20,
+   8,
+   -12
+  ],
+  "edge_scree_N": [
+   "mining",
+   678,
+   649,
+   38,
+   20,
+   6,
+   0
+  ],
+  "edge_scree_S": [
+   "mining",
+   718,
+   649,
+   40,
+   20,
+   32,
+   -12
+  ],
+  "edge_scree_W": [
+   "mining",
+   306,
+   683,
+   38,
+   19,
+   32,
+   0
+  ],
+  "edge_setts_E": [
+   "mining",
+   760,
+   649,
+   40,
+   20,
+   8,
+   -12
+  ],
+  "edge_setts_N": [
+   "mining",
+   802,
+   649,
+   38,
+   20,
+   6,
+   0
+  ],
+  "edge_setts_S": [
+   "mining",
+   842,
+   649,
+   40,
+   20,
+   32,
+   -12
+  ],
+  "edge_setts_W": [
+   "mining",
+   346,
+   683,
+   38,
+   19,
+   32,
+   0
+  ],
+  "fill_packed_NE": [
+   "mining",
+   306,
+   649,
+   30,
+   24,
+   -2,
+   -4
+  ],
+  "fill_packed_NW": [
+   "mining",
+   386,
+   683,
+   46,
+   15,
+   24,
+   0
+  ],
+  "fill_packed_SE": [
+   "mining",
+   434,
+   683,
+   48,
+   15,
+   24,
+   -17
+  ],
+  "fill_packed_SW": [
+   "mining",
+   210,
+   649,
+   30,
+   25,
+   32,
+   -4
+  ],
+  "fill_scree_NE": [
+   "mining",
+   338,
+   649,
+   30,
+   24,
+   -2,
+   -4
+  ],
+  "fill_scree_NW": [
+   "mining",
+   484,
+   683,
+   46,
+   15,
+   24,
+   0
+  ],
+  "fill_scree_SE": [
+   "mining",
+   532,
+   683,
+   48,
+   15,
+   24,
+   -17
+  ],
+  "fill_scree_SW": [
+   "mining",
+   242,
+   649,
+   30,
+   25,
+   32,
+   -4
+  ],
+  "fill_setts_NE": [
+   "mining",
+   370,
+   649,
+   30,
+   24,
+   -2,
+   -4
+  ],
+  "fill_setts_NW": [
+   "mining",
+   582,
+   683,
+   46,
+   15,
+   24,
+   0
+  ],
+  "fill_setts_SE": [
+   "mining",
+   630,
+   683,
+   48,
+   15,
+   24,
+   -17
+  ],
+  "fill_setts_SW": [
+   "mining",
+   274,
+   649,
+   30,
+   25,
+   32,
+   -4
+  ],
+  "floor_earth": [
+   "mining",
+   711,
+   422,
+   64,
+   32,
+   32,
+   0
+  ],
+  "forge_hearth": [
+   "mining",
+   377,
+   2,
+   120,
+   124,
+   40,
+   100
+  ],
+  "gable_darktimber_far_x": [
+   "mining",
+   336,
+   422,
+   39,
+   42,
+   36,
+   116
+  ],
+  "gable_darktimber_near_x": [
+   "mining",
+   836,
+   329,
+   39,
+   55,
+   35,
+   130
+  ],
+  "gable_granite_far_x": [
+   "mining",
+   418,
+   422,
+   38,
+   41,
+   35,
+   116
+  ],
+  "gable_granite_near_x": [
+   "mining",
+   877,
+   329,
+   38,
+   55,
+   35,
+   130
+  ],
+  "gable_whitewash_far_x": [
+   "mining",
+   377,
+   422,
+   39,
+   42,
+   36,
+   116
+  ],
+  "gable_whitewash_near_x": [
+   "mining",
+   917,
+   329,
+   39,
+   55,
+   35,
+   130
+  ],
+  "ground_hill_1": [
+   "mining",
+   777,
+   422,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_2": [
+   "mining",
+   843,
+   422,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_3": [
+   "mining",
+   909,
+   422,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q00": [
+   "mining",
+   2,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q01": [
+   "mining",
+   68,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q02": [
+   "mining",
+   134,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q03": [
+   "mining",
+   200,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q10": [
+   "mining",
+   266,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q11": [
+   "mining",
+   332,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q12": [
+   "mining",
+   398,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q13": [
+   "mining",
+   464,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q20": [
+   "mining",
+   530,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q21": [
+   "mining",
+   596,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q22": [
+   "mining",
+   662,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q23": [
+   "mining",
+   728,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q30": [
+   "mining",
+   794,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q31": [
+   "mining",
+   860,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q32": [
+   "mining",
+   926,
+   479,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_hill_q33": [
+   "mining",
+   2,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_1": [
+   "mining",
+   68,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_2": [
+   "mining",
+   134,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_3": [
+   "mining",
+   200,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q00": [
+   "mining",
+   266,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q01": [
+   "mining",
+   332,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q02": [
+   "mining",
+   398,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q03": [
+   "mining",
+   464,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q10": [
+   "mining",
+   530,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q11": [
+   "mining",
+   596,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q12": [
+   "mining",
+   662,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q13": [
+   "mining",
+   728,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q20": [
+   "mining",
+   794,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q21": [
+   "mining",
+   860,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q22": [
+   "mining",
+   926,
+   513,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q23": [
+   "mining",
+   2,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q30": [
+   "mining",
+   68,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q31": [
+   "mining",
+   134,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q32": [
+   "mining",
+   200,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_packed_q33": [
+   "mining",
+   266,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_1": [
+   "mining",
+   332,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_2": [
+   "mining",
+   398,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_3": [
+   "mining",
+   464,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q00": [
+   "mining",
+   530,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q01": [
+   "mining",
+   596,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q02": [
+   "mining",
+   662,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q03": [
+   "mining",
+   728,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q10": [
+   "mining",
+   794,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q11": [
+   "mining",
+   860,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q12": [
+   "mining",
+   926,
+   547,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q13": [
+   "mining",
+   2,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q20": [
+   "mining",
+   68,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q21": [
+   "mining",
+   134,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q22": [
+   "mining",
+   200,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q23": [
+   "mining",
+   266,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q30": [
+   "mining",
+   332,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q31": [
+   "mining",
+   398,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q32": [
+   "mining",
+   464,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_scree_q33": [
+   "mining",
+   530,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_1": [
+   "mining",
+   596,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_2": [
+   "mining",
+   662,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_3": [
+   "mining",
+   728,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q00": [
+   "mining",
+   794,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q01": [
+   "mining",
+   860,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q02": [
+   "mining",
+   926,
+   581,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q03": [
+   "mining",
+   2,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q10": [
+   "mining",
+   68,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q11": [
+   "mining",
+   134,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q12": [
+   "mining",
+   200,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q13": [
+   "mining",
+   266,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q20": [
+   "mining",
+   332,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q21": [
+   "mining",
+   398,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q22": [
+   "mining",
+   464,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q23": [
+   "mining",
+   530,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q30": [
+   "mining",
+   596,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q31": [
+   "mining",
+   662,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q32": [
+   "mining",
+   728,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "ground_setts_q33": [
+   "mining",
+   794,
+   615,
+   64,
+   32,
+   32,
+   0
+  ],
+  "int_bed": [
+   "mining",
+   2,
+   422,
+   85,
+   55,
+   37,
+   36
+  ],
+  "int_chest": [
+   "mining",
+   559,
+   422,
+   53,
+   37,
+   21,
+   26
+  ],
+  "int_counter": [
+   "mining",
+   647,
+   329,
+   50,
+   60,
+   8,
+   40
+  ],
+  "int_desk": [
+   "mining",
+   699,
+   329,
+   69,
+   59,
+   29,
+   45
+  ],
+  "int_dummy": [
+   "mining",
+   395,
+   329,
+   56,
+   74,
+   20,
+   64
+  ],
+  "int_grindstone": [
+   "mining",
+   160,
+   422,
+   58,
+   48,
+   22,
+   37
+  ],
+  "int_herbs": [
+   "mining",
+   89,
+   422,
+   69,
+   50,
+   29,
+   35
+  ],
+  "int_shelf": [
+   "mining",
+   2,
+   329,
+   66,
+   91,
+   30,
+   76
+  ],
+  "int_signpost": [
+   "mining",
+   70,
+   329,
+   63,
+   87,
+   23,
+   77
+  ],
+  "int_stool": [
+   "mining",
+   402,
+   649,
+   34,
+   23,
+   10,
+   19
+  ],
+  "int_strongbox": [
+   "mining",
+   505,
+   422,
+   52,
+   39,
+   20,
+   29
+  ],
+  "int_table": [
+   "mining",
+   770,
+   329,
+   64,
+   57,
+   28,
+   44
+  ],
+  "int_table_long": [
+   "mining",
+   283,
+   329,
+   110,
+   80,
+   50,
+   55
+  ],
+  "int_workbench": [
+   "mining",
+   501,
+   329,
+   77,
+   67,
+   33,
+   51
+  ],
+  "post_timber": [
+   "mining",
+   1010,
+   217,
+   12,
+   95,
+   6,
+   93
+  ],
+  "roof_slate_far_x": [
+   "mining",
+   438,
+   649,
+   35,
+   22,
+   -4,
+   94
+  ],
+  "roof_slate_far_x_b": [
+   "mining",
+   475,
+   649,
+   35,
+   22,
+   -4,
+   94
+  ],
+  "roof_slate_near_x": [
+   "mining",
+   135,
+   329,
+   72,
+   82,
+   39,
+   132
+  ],
+  "roof_slate_near_x_b": [
+   "mining",
+   209,
+   329,
+   72,
+   82,
+   39,
+   132
+  ],
+  "roof_slate_verge_far_x": [
+   "mining",
+   680,
+   683,
+   8,
+   9,
+   -4,
+   94
+  ],
+  "roof_slate_verge_near_x": [
+   "mining",
+   453,
+   329,
+   46,
+   68,
+   39,
+   132
+  ],
+  "round_packed_NE": [
+   "mining",
+   860,
+   615,
+   42,
+   32,
+   10,
+   0
+  ],
+  "round_packed_NW": [
+   "mining",
+   884,
+   649,
+   64,
+   20,
+   32,
+   0
+  ],
+  "round_packed_SE": [
+   "mining",
+   950,
+   649,
+   64,
+   20,
+   32,
+   -12
+  ],
+  "round_packed_SW": [
+   "mining",
+   904,
+   615,
+   40,
+   32,
+   32,
+   0
+  ],
+  "round_scree_NE": [
+   "mining",
+   946,
+   615,
+   42,
+   32,
+   10,
+   0
+  ],
+  "round_scree_NW": [
+   "mining",
+   2,
+   683,
+   64,
+   20,
+   32,
+   0
+  ],
+  "round_scree_SE": [
+   "mining",
+   68,
+   683,
+   64,
+   20,
+   32,
+   -12
+  ],
+  "round_scree_SW": [
+   "mining",
+   2,
+   649,
+   40,
+   32,
+   32,
+   0
+  ],
+  "round_setts_NE": [
+   "mining",
+   44,
+   649,
+   42,
+   32,
+   10,
+   0
+  ],
+  "round_setts_NW": [
+   "mining",
+   134,
+   683,
+   64,
+   20,
+   32,
+   0
+  ],
+  "round_setts_SE": [
+   "mining",
+   200,
+   683,
+   64,
+   20,
+   32,
+   -12
+  ],
+  "round_setts_SW": [
+   "mining",
+   88,
+   649,
+   40,
+   32,
+   32,
+   0
+  ],
+  "shrub_heather": [
+   "mining",
+   130,
+   649,
+   40,
+   27,
+   14,
+   17
+  ],
+  "slack_tub": [
+   "mining",
+   458,
+   422,
+   45,
+   40,
+   17,
+   31
+  ],
+  "stock_rack": [
+   "mining",
+   580,
+   329,
+   65,
+   67,
+   25,
+   54
+  ],
+  "tree_ridge_larch": [
+   "mining",
+   2,
+   2,
+   129,
+   213,
+   49,
+   207
+  ],
+  "tree_rowan": [
+   "mining",
+   133,
+   2,
+   162,
+   159,
+   72,
+   148
+  ],
+  "wall_darktimber_doorframe_x": [
+   "mining",
+   433,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_darktimber_doorframe_x_b": [
+   "mining",
+   473,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_darktimber_doorframe_z": [
+   "mining",
+   499,
+   2,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_darktimber_doorframe_z_b": [
+   "mining",
+   539,
+   2,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_darktimber_window_x": [
+   "mining",
+   513,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_darktimber_window_x_b": [
+   "mining",
+   553,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_darktimber_window_z": [
+   "mining",
+   579,
+   2,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_darktimber_window_z_b": [
+   "mining",
+   619,
+   2,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_darktimber_x": [
+   "mining",
+   593,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_darktimber_x_b": [
+   "mining",
+   633,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_darktimber_z": [
+   "mining",
+   659,
+   2,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_darktimber_z_b": [
+   "mining",
+   699,
+   2,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_granite_doorframe_x": [
+   "mining",
+   739,
+   2,
+   36,
+   110,
+   2,
+   93
+  ],
+  "wall_granite_doorframe_x_b": [
+   "mining",
+   777,
+   2,
+   36,
+   110,
+   2,
+   93
+  ],
+  "wall_granite_doorframe_z": [
+   "mining",
+   815,
+   2,
+   36,
+   110,
+   34,
+   93
+  ],
+  "wall_granite_doorframe_z_b": [
+   "mining",
+   853,
+   2,
+   36,
+   110,
+   34,
+   93
+  ],
+  "wall_granite_window_x": [
+   "mining",
+   891,
+   2,
+   37,
+   110,
+   3,
+   93
+  ],
+  "wall_granite_window_x_b": [
+   "mining",
+   930,
+   2,
+   37,
+   110,
+   3,
+   93
+  ],
+  "wall_granite_window_z": [
+   "mining",
+   969,
+   2,
+   37,
+   110,
+   34,
+   93
+  ],
+  "wall_granite_window_z_b": [
+   "mining",
+   2,
+   217,
+   37,
+   110,
+   34,
+   93
+  ],
+  "wall_granite_x": [
+   "mining",
+   41,
+   217,
+   36,
+   110,
+   2,
+   93
+  ],
+  "wall_granite_x_b": [
+   "mining",
+   79,
+   217,
+   36,
+   110,
+   2,
+   93
+  ],
+  "wall_granite_z": [
+   "mining",
+   117,
+   217,
+   36,
+   110,
+   34,
+   93
+  ],
+  "wall_granite_z_b": [
+   "mining",
+   155,
+   217,
+   36,
+   110,
+   34,
+   93
+  ],
+  "wall_whitewash_doorframe_x": [
+   "mining",
+   673,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_whitewash_doorframe_x_b": [
+   "mining",
+   713,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_whitewash_doorframe_z": [
+   "mining",
+   193,
+   217,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_whitewash_doorframe_z_b": [
+   "mining",
+   233,
+   217,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_whitewash_window_x": [
+   "mining",
+   753,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_whitewash_window_x_b": [
+   "mining",
+   793,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_whitewash_window_z": [
+   "mining",
+   273,
+   217,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_whitewash_window_z_b": [
+   "mining",
+   313,
+   217,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_whitewash_x": [
+   "mining",
+   833,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_whitewash_x_b": [
+   "mining",
+   873,
+   217,
+   38,
+   105,
+   3,
+   88
+  ],
+  "wall_whitewash_z": [
+   "mining",
+   353,
+   217,
+   38,
+   110,
+   35,
+   93
+  ],
+  "wall_whitewash_z_b": [
+   "mining",
+   393,
+   217,
+   38,
+   110,
+   35,
+   93
+  ]
+ }
+}
