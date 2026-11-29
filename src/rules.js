@@ -649,6 +649,9 @@ SF.repair = (it, opt) => { opt = opt || {}; const p = SF.repairPlan(it); if (!p.
 SF.WORK_TOOLS = { hatchet: 1, pickaxe: 1, rod: 1, tongs: 1, sewkit: 1, knife: 1 };
 SF.TOOL_USES = 100;
 SF.toolUses = it => it.uses === undefined ? SF.TOOL_USES : it.uses;
+/* what a shopkeeper pays for one of an item (the one figure both the Sell tab shows and the sale pays): `rate` of its price (40% unless the keeper pays more, src/mynoc-people.js mypSellRate),
+   a worn work tool in proportion to the uses it has left, never under 1 gold */
+SF.sellPrice = (it, rate = .4) => Math.max(1, Math.floor((SF.PRICES[it.id] || 1) * rate * (SF.WORK_TOOLS[it.id] && !SF.ITEMS[it.id].stack ? SF.toolUses(it) / SF.TOOL_USES : 1)));
 SF.findTool = (c, id) => c.items.find(it => it.id === id && SF.toolUses(it) > 0) || null;
 SF.spendTool = (c, it) => { if (!it) return false; it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { const i = c.items.indexOf(it); if (i >= 0) c.items.splice(i, 1); c.ver++; return true; } return false; };
 

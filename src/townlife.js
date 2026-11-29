@@ -244,7 +244,7 @@ function traderThink(e) {
   if (L.phase === 'selling') { L.doing = lifeNight() ? 'sleep' : h >= 12 && h < 13 ? 'eat' : 'trade';   // overnight at the inn; a midday meal if (!L.until) L.until = GT + WS.clock.secondsPerHour();
     L.mind.why = 'selling at ' + (L.town === 'mynoc' ? 'Mynoc' : 'Vespar') + ' market';
     if (GT > L.until && h >= 6 && h < 17 && !ambWaitEscort(e)) { L.phase = 'travel'; const to = L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(to), p = lifeSpot(e, G.market, 5); L.dest = to; L.goal = { act: 'travel', x: p.x, y: p.y };
-      L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road
+      if (!(L.cargo && L.cargo.length)) L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road. v0.61.3: goods still on the cart (a reload sent him back to the market mid-leg) set out again; only an empty cart is loaded afresh
       L.mem.note(GT, 'set out for ' + to, null, null, 0); lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); say(e, 'On to ' + (to === 'vespar' ? 'Vespar' : 'Mynoc') + '!');
       L.lost = null; ambOnDepart(e); }   // v0.46: the bandits of Brigand's Rest may see the cart set out (src/ambush.js)
     return; }
@@ -260,6 +260,19 @@ function traderThink(e) {
 function traderUnload(e) {
   const L = e.life, c = L.cargo || []; if (!c.length) return; const v = c.reduce((a, it) => a + (SF.PRICES[it.id] || 0) * it.qty, 0);
   L.cargo = []; L.gold = Math.min(400, (L.gold || 0) + Math.floor(v * .25)); simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold cargo', value: v } });
+}
+/* v0.61.3: goods the merchant abandoned on the road (src/ambush.js ambMerchantHit) through a reload. The pile itself is a saved pile
+   that keeps its link to him (src/game.js saveData / worldItemsLoad); the trader's row says where it lies and where he was going.
+   A reload still calls off the raid (ambLoad), so on load he is back on the road near his goods, heading for the same market, and
+   goes back for them as he would once the raiders were gone (ambTraderDetour); the goods stay lootable until he gets there. */
+function lifeLostSave(L) { const c = L.lost && L.lost.pile; return c && !c.gone && c.cont.items.length ? { x: c.x, y: c.y, back: L.lost.back || null } : null; }
+function lifeLostLoad(t, s) {
+  const L = t.life, lo = s.lost; if (!lo || !Number.isFinite(lo.x) || !Number.isFinite(lo.y) || t.npcDead || t.gone) return;
+  const pile = ents.filter(c => c.kind === 'corpse' && c.pile && c.cargo === t.actorId && !c.gone && c.cont.items.length).sort((a, b) => Math.hypot(a.x - lo.x, a.y - lo.y) - Math.hypot(b.x - lo.x, b.y - lo.y))[0];
+  if (!pile || Math.hypot(pile.x - lo.x, pile.y - lo.y) > 2) return;
+  const dest = LIFE.towns[s.dest] ? s.dest : L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(dest), m = lifeSpot(t, G.market, 5) || G.market;
+  lifeTeleport(t, lifeSpot(t, pile, 6)); L.phase = 'travel'; L.dest = dest; L.goal = { act: 'travel', x: m.x, y: m.y }; L.until = 0; t.nav = null;
+  L.lost = { pile, back: lo.back && Number.isFinite(lo.back.x) && Number.isFinite(lo.back.y) ? { x: lo.back.x, y: lo.back.y } : { x: m.x, y: m.y } };
 }
 /* item uids the save must count: the merchant's cargo (src/game.js saveData) */
 function lifeScanItems(scan) { const t = LIFE.trader; if (t && t.life && t.life.cargo) t.life.cargo.forEach(scan); ambScanItems(scan); }   // and what raiders carry off (v0.46)
@@ -301,7 +314,7 @@ function lifeDev() {
    Positions are not saved: a load places everyone where the clock says (lifeResume). */
 function lifeSave() {
   const npcs = {}; for (const e of LIFE.npcs) { if (!e.actorId || e.gone) continue; const L = e.life; npcs[e.actorId] = { needs: L.needs, mem: L.mem.save(), carry: L.carry || 0, gold: L.gold ?? null }; const f = npcSave(e); if (f) npcs[e.actorId].fight = f; }
-  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [] } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave() };   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
+  const t = LIFE.trader && LIFE.trader.life; return { v: 1, npcs, stock: LIFE.stock, trader: t ? { town: t.town, legs: t.legs, gold: t.gold, cargo: t.cargo || [], phase: t.phase, dest: t.dest || null, lost: lifeLostSave(t) } : null, law: lawSave(), npcd: npcdSave(), amb: ambSave() };   // amb: v0.46 raids and what the raiders carry, additive   // npcd: v0.39 the dead and their bodies, additive   // law: v0.34, additive
 }
 function lifeLoad(saved) {
   lawLoad(saved && saved.law);   // a new character starts with a clean record
@@ -312,4 +325,5 @@ function lifeLoad(saved) {
   if (saved.stock) for (const k in saved.stock) LIFE.stock[k] = Object.assign(LIFE.stock[k] || {}, saved.stock[k]);
   const t = LIFE.trader; if (t && saved.trader && LIFE.towns[saved.trader.town]) { const L = t.life, G = LIFE.towns[saved.trader.town], p = lifeSpot(t, G.market, 5); L.town = t.town = saved.trader.town; L.legs = saved.trader.legs || 0; L.gold = saved.trader.gold ?? L.gold; L.phase = 'selling'; L.until = 0; lifeTeleport(t, p); t.home = { x: p.x, y: p.y }; }
   if (t && saved.trader && Array.isArray(saved.trader.cargo)) t.life.cargo = saved.trader.cargo.filter(it => it && SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid));   // v0.43
+  if (t && saved.trader) lifeLostLoad(t, saved.trader);   // v0.61.3: goods he abandoned on the road
 }

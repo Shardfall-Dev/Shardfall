@@ -67,6 +67,7 @@ jobs:
           run() { echo "::group::$1"; shift; if ! "$@"; then fail=1; echo "::error::$* failed"; fi; echo "::endgroup::"; }
           run stability   python3 tests/stability-smoke/run.py "$G"
           run durability  python3 tests/stability-smoke/durability.py "$G"
+          run fixes       python3 tests/stability-smoke/fixes.py "$G"
           run equipment   python3 tests/equipment-smoke/run.py "$G"
           run combat      python3 tests/combat-smoke/run.py "$G"
           run magery      python3 tests/magery-smoke/run.py "$G"
