@@ -11,9 +11,11 @@
     "dev": "node --import tsx --watch server/src/index.ts",
     "start": "node --import tsx server/src/index.ts",
     "typecheck": "tsc -p server/tsconfig.json",
+    "gm:hash": "node --import tsx tools/gm_hash.ts",
     "migrate": "node --import tsx server/src/db/migrate.ts",
     "test:unit": "node --import tsx --test tests/server/unit/*.test.ts",
     "test:server": "node --import tsx --test --test-concurrency=1 tests/server/*.test.ts",
+    "test:load": "node --import tsx tests/server/load/bots.ts",
     "test": "npm run test:unit && npm run test:server"
   },
   "dependencies": {

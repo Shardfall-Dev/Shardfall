@@ -19,7 +19,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
   app.get('/api/session', async (req, reply) => {
     const s = await guards.loadSession(req, reply);
     if (!s) return { authenticated: false };
-    return { authenticated: true, kind: s.kind, csrfToken: s.csrf_token, account: { displayName: s.display_name, characterSlots: s.character_slots }, recentAuth: sessions.recentlyAuthenticated(s), serverAuthoritative: false, notice };
+    return { authenticated: true, kind: s.kind, csrfToken: s.csrf_token, account: { displayName: s.display_name, characterSlots: s.character_slots }, recentAuth: sessions.recentlyAuthenticated(s), gm: sessions.isGm(s), serverAuthoritative: false, notice };
   });
 
   app.get('/api/account', { preHandler: guards.requireSession() }, async req => {
