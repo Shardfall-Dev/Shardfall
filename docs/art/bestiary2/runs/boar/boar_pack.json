@@ -227,7 +227,7 @@
    }
   ],
   "weapon_drop_px": 6,
-  "replaces": "1.1.0"
+  "replaces": "1.1.0-draft01"
  },
  "scale_note": "0.9 m tall (36 px).",
  "pipeline": {
