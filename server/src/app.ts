@@ -19,6 +19,7 @@ import { World } from './world/world';
 import { loadTerrain } from './world/terrain';
 import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
+import { registerGmRoutes } from './gm/routes';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
@@ -77,6 +78,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
+  registerGmRoutes(app, cfg, db, sessions, guards, gateway);
   gateway.register(app);
 
   app.get('/api/health', { config: { rateLimit: false } }, async () => ({ ok: true }));
