@@ -99,7 +99,7 @@ with sync_playwright() as p:
   check(not errs, 'no page errors through the patrols', errs[:5])
 
   # 6. a reload mid-patrol: the trip is over, members far from home walk back
-  r = J(pg, """() => { const S = __SF, T = __T; T.rest('kragmaw'); S.WS.clock.setHour(S.GT, 10); T.clear('kragmaw', [T.camp('kragmaw')]); const L = T.send('kragmaw'); T.hold(); T.clear('kragmaw', L.sortie.route); T.run(200, () => Math.hypot(L.x - L.home.x, L.y - L.home.y) > 60); const ids = T.band('kragmaw').map(o => o.actorId).sort();
+  r = J(pg, """() => { const S = __SF, T = __T; T.rest('kragmaw'); S.WS.clock.setHour(S.GT, 10); T.clear('kragmaw', [T.camp('kragmaw')]); const L = T.send('kragmaw'); T.hold(); T.clear('kragmaw', L.sortie.route); const band0 = new Set(T.band('kragmaw')); T.run(200, () => { for (const e of S.ents.slice()) if (e.kind === 'mon' && !band0.has(e) && Math.hypot(e.x - L.x, e.y - L.y) < 40) S.rmEnt(e); return Math.hypot(L.x - L.home.x, L.y - L.home.y) > 60; });   /* wildlife wandering onto the road would turn this into a fight */ const ids = T.band('kragmaw').map(o => o.actorId).sort();
     const away = T.band('kragmaw').filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 40).map(o => o.actorId), far = Math.round(Math.max(...T.band('kragmaw').map(o => Math.hypot(o.x - o.home.x, o.y - o.home.y)))); S.save(); return { ids, away, far } }""")
   cont(pg); J(pg, HELP)
   r2 = J(pg, """() => { const S = __SF, T = __T, band = T.band('kragmaw'); const ids = band.map(o => o.actorId).sort(), st = band.filter(o => Math.hypot(o.x - o.home.x, o.y - o.home.y) > 25).map(o => [o.actorId, o.state]);
