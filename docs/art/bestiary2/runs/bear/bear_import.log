@@ -1,6 +1,6 @@
-00:43:32 | INFO: Data are loaded, start creating Blender stuff
-00:43:32 | INFO: Blender create Mesh node geometry_0
-00:43:32 | INFO: glTF import finished in 0.33s
+05:50:13 | INFO: Data are loaded, start creating Blender stuff
+05:50:13 | INFO: Blender create Mesh node geometry_0
+05:50:13 | INFO: glTF import finished in 0.26s
 import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
 import_ludo_base: Idle <- idle.glb: 59 frames at 24 fps, does not repeat
 import_ludo_base: Attack <- attack.glb: 59 frames at 24 fps, does not repeat
