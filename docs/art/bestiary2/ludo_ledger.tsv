@@ -77,3 +77,5 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-29T03:53Z	2	sheep	create3DModel (prop+rig)	f0d9ca6b-889c-4e5b-8ca9-765010432acd	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-sheep-model-1)
 2026-11-29T03:53Z	2	goat	create3DModel (prop+rig)	5068eec4-8d14-4f08-975b-3e53fe1ab11a	5	succeeded	models2 (reconstructed from listApiJobs; request id sf-b2-goat-model-1)
 2026-11-29T03:53Z	2	(11 creatures)	create3DModelImage concepts	(see Ludo job list, request ids sf-b2-*-concept)	5.5	succeeded	concepts2 (0.5 each; alligator included)
+2026-11-29T03:55Z	2	boar	animate3DModel attack re-roll a (chosen: Forward Gore)	40cb6e6a-ef77-4080-b84a-35f82883979f	0.5	succeeded	reroll
+2026-11-29T03:55Z	2	boar	animate3DModel attack re-roll b (not used)	99c061be-093a-41e7-8e13-b8c50c5405bc	0.5	succeeded	reroll
