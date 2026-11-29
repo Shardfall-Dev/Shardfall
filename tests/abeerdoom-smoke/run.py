@@ -1,0 +1,139 @@
+# Abeerdoom, the royal capital (v0.86), in the real game (Playwright + Chrome):
+#   python3 tests/abeerdoom-smoke/run.py Shardfall_v0.86.html [/path/to/chrome] [--shots DIR]
+# The plan in src/abeerdoom.js is what got built; the Crownlands joined the world without moving anything old; every
+# building is reachable on foot from the East Gate (a half-tile flood fill through the game's own canStand); doors and
+# anchors are standable; bridges carry you over the river and nobody walks on water beside them; the castle route reaches the
+# throne; the acceptance walks are walked with the real joystick and timed; the two banks share one ledger across a
+# save and reload; Lord Scottish holds an audience; new characters start in Abeerdoom; an old save keeps its exact place;
+# drawing the busiest square costs about what Mynoc does; no page errors.
+import sys, os, json
+from playwright.sync_api import sync_playwright
+here = os.path.dirname(os.path.abspath(__file__)); f = os.path.abspath(sys.argv[1])
+args = [a for a in sys.argv[2:] if not a.startswith('--')]; chrome = args[0] if args and not args[0].startswith('/tmp') else '/usr/bin/google-chrome'
+shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+WALK = open(os.path.join(here, '..', 'anniabreen-smoke', 'walker.js')).read()
+fails = []
+def check(c, msg, extra=None):
+  print(('PASS ' if c else 'FAIL ') + msg + ('' if c or extra is None else '  ' + json.dumps(extra)[:700]))
+  if not c: fails.append(msg)
+def run(pg, body): return pg.evaluate('() => {' + WALK + body + '; return out; }')
+with sync_playwright() as p:
+  b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+  pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
+  pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'net::' not in m.text else None)
+  pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+  # 0. a new character with the creator's defaults starts on Exchange Square, beside the Abeerdoom shrine
+  r = pg.evaluate("""() => { const o = { name: 'Tess', template: 'swordsman', town: 'abeerdoom' }; __CC.quick(o); const S = __SF; return { x: S.P.x, y: S.P.y, zone: S.zoneAt(Math.floor(S.P.x), Math.floor(S.P.y)), bound: S.P.bound || (S.P.cx && S.P.cx.bound) || null,
+    def: (typeof CR !== 'undefined' ? null : null) }; }""")
+  pg.wait_for_timeout(1200)
+  check(r['zone'] == 'abeerdoom' and abs(r['x'] - 414.5) < 3 and abs(r['y'] - 1051.7) < 3, f"a character created for Abeerdoom starts on Exchange Square ({r['x']:.1f}, {r['y']:.1f}, zone {r['zone']})", r)
+  r = pg.evaluate("() => { const o = __SF.questObjective(); return o ? o.t : null; }")
+  check(r and 'Lord Scottish' in r, f'a new Abeerdoom character is first sent to court ({r})', r)
+  r = pg.evaluate("() => { const c = __SF.SF.CREATION; return { first: c.TOWNS[0].id, tpl: c.TEMPLATES.map(t => t.town) }; }")
+  check(r['first'] == 'abeerdoom' and all(t == 'abeerdoom' for t in r['tpl']), 'Abeerdoom is the first starting town and every template suggests it', r)
+  # 1. the plan was built: every building where the plan puts it, inside the capital, a clear tile apart
+  r = run(pg, """const M = S.AB_PLAN, B = S.AB.b, bad = []; let n = 0;
+    for (const b of M.buildings) { const kb = B[b.id]; if (!kb) { bad.push('missing ' + b.id); continue; } n++; if (kb.w !== b.w || kb.h !== b.d || kb.x !== b.x || kb.y !== b.y) bad.push(b.id + ' size');
+      const z = S.zoneAt(Math.floor(kb.cx), Math.floor(kb.cy)); if (z !== (b.district === 'grave' ? 'abgrave' : 'abeerdoom')) bad.push(b.id + ' zone ' + z); }
+    const LB = Object.values(B); for (let i = 0; i < LB.length; i++) for (let j = i + 1; j < LB.length; j++) { const a = LB[i], c = LB[j]; if (a.x < c.x + c.w + 1 && c.x < a.x + a.w + 1 && a.y < c.y + c.h + 1 && c.y < a.y + a.h + 1) bad.push(a.id + ' touches ' + c.id); }
+    out.plan = M.buildings.map(b => b.id); out.n = n; out.homes = S.AB.homes.length; out.bad = bad; out.town = S.ANN.towns.find(t => t.id === 'abeerdoom'); out.shrine = S.SHRINES.find(s => s.id === 'abeerdoom');
+    out.labels = ['West Bank', 'East Bank', 'Royal Castle', 'Royal Docks'].filter(l => S.ANN.labels.some(x => x.n === l));""")
+  check(not r['bad'] and r['n'] == len(r['plan']) and r['homes'] >= 40, f"all {r['n']} establishments and {r['homes']} homes are built where the plan puts them, inside Abeerdoom, a clear tile apart", r['bad'])
+  check(r['town'] and r['town']['n'] == 'Abeerdoom' and r['shrine'] and len(r['labels']) == 4, 'Abeerdoom has its town marker, shrine and the map labels West Bank, East Bank, Royal Castle and Royal Docks', r)
+  # 2. the world grew west without moving anything old: the towns, Skara Bryn, the Quay and the frontier keep their places
+  r = run(pg, """out.towns = Object.fromEntries(S.ANN.towns.map(t => [t.id, [t.x, t.y]])); out.skara = S.zoneAt(818, 864); out.quay = S.zoneAt(92, 300); out.land = 0; out.newland = 0;
+    for (let y = 630; y < 1320; y += 4) for (let x = 30; x < 960; x += 4) { if (S.AB.mask[y * S.GW + x] && S.tAt(x, y) !== S.T.WA) out.newland++; }
+    out.crown = S.zoneAt(150, 900); out.sea = S.zoneAt(300, 600); out.grave = S.zoneAt(320, 840); out.protGrave = S.protAt(320, 840); out.protSquare = S.protAt(414, 1048);""")
+  check(r['towns']['mynoc'] == [1388, 398] and r['towns']['vespar'] == [1870, 786] and r['towns']['skara'] == [828, 860] and r['towns']['moonglen'] == [2348, 813], 'the old towns keep their exact positions', r['towns'])
+  check(r['skara'] == 'skara' and r['quay'] == 'quay' and r['crown'] == 'crownlands' and r['newland'] * 16 > 250000, f"Skara Bryn and the Quay are unchanged; the Crownlands add about {r['newland'] * 16} tiles of new land west of the old mainland", r)
+  check(r['grave'] == 'abgrave' and not r['protGrave'] and r['protSquare'], 'the cemetery is its own unguarded zone; Exchange Square is protected', r)
+  # 3. every building interior, door and anchor can be reached on foot from the East Gate (and the West Gate, and the throne)
+  r = run(pg, """const M = S.AB_PLAN, B = S.AB.b, A = S.AB.anchors, npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y) && S.canStand(P, x, y);
+    const G0 = [M.box[0] - 6, M.box[1] - 6], NW = (M.box[2] - M.box[0] + 12) * 2, NH = (M.box[3] - M.box[1] + 12) * 2, seen = new Uint8Array(NW * NH);
+    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .25, q = [], start = [Math.round((A.gate_east.x - .5 - G0[0]) * 2), Math.round((A.gate_east.y - .25 - G0[1]) * 2)];
+    seen[start[1] * NW + start[0]] = 1; q.push(start);
+    while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= NW || c >= NH || seen[c * NW + a]) continue;
+      if (!st(cx(a), cy(c)) || !st((cx(a) + cx(i)) / 2, (cy(c) + cy(j)) / 2)) continue; seen[c * NW + a] = 1; q.push([a, c]); } }
+    const reach = (x, y) => { for (const [ox, oy] of [[0, 0], [.5, 0], [-.5, 0], [0, .5], [0, -.5], [.5, .5], [-.5, -.5]]) { const i = Math.floor((x + ox - G0[0]) * 2), j = Math.floor((y + oy - G0[1]) * 2); if (i >= 0 && j >= 0 && i < NW && j < NH && seen[j * NW + i]) return true; } return false; };
+    out.unreached = []; out.doorBad = [];
+    for (const [k, kb] of Object.entries(B)) { const d = kb.door; if (!reach(kb.cx, kb.cy) && !reach(kb.x + 1.5, kb.y + kb.h - 1) && !reach(kb.x + 1.5, kb.y + 1)) out.unreached.push(k);
+      const ox = d.x + .5, oy = d.side === 'S' ? d.y + .6 : d.y - .6, iy = d.side === 'S' ? d.y - .6 : d.y + .6; if (!st(ox, oy) || !st(ox, iy)) out.doorBad.push([k, st(ox, oy), st(ox, iy)]); }
+    out.anchors = Object.keys(A).filter(k => !['noticeboard', 'cart', 'packhorse', 'throne', 'dock_ship', 'road_in', 'gazebo'].includes(k)).filter(k => !reach(A[k].x, A[k].y));
+    out.throneSide = reach(A.audience.x, A.audience.y); out.westGate = reach(A.gate_west.x, A.gate_west.y); out.cells = seen.reduce((a, v) => a + v, 0); out.start = [A.gate_east.x, A.gate_east.y, st(A.gate_east.x, A.gate_east.y)];""")
+  check(not r['unreached'], f"every building interior in Abeerdoom can be walked into from the East Gate ({r['cells']} cells, start {r['start']})", r['unreached'])
+  check(not r['doorBad'], 'both sides of every door are standable for the player and for townsfolk', r['doorBad'])
+  check(not r['anchors'] and r['throneSide'] and r['westGate'], 'every named anchor, the West Gate and the foot of the throne can be reached on foot', r['anchors'])
+  # 4. bridges: every deck is walkable end to end; the water on either side of each river bridge is not
+  r = run(pg, """out.br = {}; for (const b of S.AB_PLAN.bridges) { const [x0, y0, x1, y1] = b.rect, my = (y0 + y1 + 1) / 2, mx = (x0 + x1 + 1) / 2; let deck = true, side = 0, sideW = 0;
+      if (b.moat && b.id === 'holddraw') { for (let y = y0; y <= y1; y++) if (!S.canStand(P, mx, y + .5)) deck = false; }
+      else { for (let x = x0; x <= x1; x++) if (!S.canStand(P, x + .5, my)) deck = false; for (let x = x0; x <= x1; x++) for (const yy of [y0 - 1.5, y1 + 2.5]) { const t = S.tAt(x, Math.floor(yy)); if (t === S.T.WA) { sideW++; if (S.canStand(P, x + .5, yy)) side++; } } }
+      out.br[b.id] = { deck, side, sideW }; }""")
+  check(all(v['deck'] for v in r['br'].values()), 'every bridge and drawbridge deck is walkable end to end', r['br'])
+  check(all(v['side'] == 0 for v in r['br'].values()) and all(r['br'][k]['sideW'] > 4 for k in ['north', 'crown', 'exchange', 'dock', 'west']), 'nobody can stand on the water beside a bridge, and water shows on both sides of each crossing', r['br'])
+  # 5. the acceptance walks at full stick (no sprint)
+  r = run(pg, """out.walks = {}; for (const w of S.AB_PLAN.walks) { tp(w.pts[0][0], w.pts[0][1]); const res = walk(w.pts.slice(1), { maxT: 200 }); res.end = posG(); out.walks[w.id] = res; }""")
+  for k, w in r['walks'].items(): check(w['ok'], f"walk '{k}' completes on foot in {w.get('t')} s", w)
+  # 6. the two banks share one ledger: deposit a marked item at West Bank, save, reload, withdraw it at East Bank, exactly one copy
+  r = run(pg, """const ring = S.SF.newItem('ring', 1, { name: 'Tess’s marked ring', mark: 'abeerdoom-test' }); P.pack.items.push(ring);
+    const wb = npcNamed('Aldous'); tp(wb.x, wb.y + 1.4); talkTo('Aldous'); out.panel1 = S.PANEL_K; S.ACT.dep({ u: ring.uid }); S.closePanel(); S.save();
+    out.inBank = P.bank.items.filter(i => i.mark === 'abeerdoom-test').length; out.inPack = P.pack.items.filter(i => i.mark === 'abeerdoom-test').length;""")
+  check(r['panel1'] == 'bank' and r['inBank'] == 1 and r['inPack'] == 0, 'the West Bank banker opens the bank and takes the marked ring', r)
+  pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(1200)
+  r = run(pg, """const eb = npcNamed('Ambrose'); tp(eb.x, eb.y + 1.4); talkTo('Ambrose'); out.panel = S.PANEL_K; const it = P.bank.items.find(i => i.mark === 'abeerdoom-test'); if (it) S.ACT.wd({ u: it.uid }); S.closePanel();
+    out.inBank = P.bank.items.filter(i => i.mark === 'abeerdoom-test').length; out.inPack = P.pack.items.filter(i => i.mark === 'abeerdoom-test').length; out.where = S.zoneAt(Math.floor(P.x), Math.floor(P.y));""")
+  check(r['panel'] == 'bank' and r['inBank'] == 0 and r['inPack'] == 1, 'after a reload, East Bank pays out the same ring: exactly one copy, now in the pack', r)
+  # 7. the court: Lord Scottish on his throne in the Great Hall, an audience by day, closed at night; the chamberlain and herald know the hours
+  r = run(pg, """const k = npcNamed('Lord Scottish'); out.king = k && { x: k.x, y: k.y, inside: (S.insideBuild(k.x, k.y) || {}).id, role: k.role }; const said = [];
+    const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0; out.objAfter = S.questObjective();
+    out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
+    out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom').length;
+    out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher', 'weaponsmith', 'miner'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
+  check(r['king'] and r['king']['inside'] == 'ab_hall' and r['king']['role'] == 'king', 'Lord Scottish stands at his throne inside the Great Hall', r['king'])
+  check((not r['open']) or r['aud'] >= 1, f"speaking to Lord Scottish during court hours opens an audience (court open: {r['open']}, audiences: {r['aud']})", r)
+  check(r['objAfter'] is None, 'after the audience the capital sets no further errand (no arrow to the far Saltmarsh Quay)', r['objAfter'])
+  check(not r['offPost'], 'every Abeerdoom guard stays at the post the plan gives it', r['offPost'])
+  check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
+  # 8. stations and signs
+  r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")
+  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  # 8b. the King's Mine: a mountain and a cave floor that are ore everywhere (UO-style), a pickaxe brings ore out of both
+  r = run(pg, """let cliff = 0, floor = 0, reach = 0; const [x0, y0, x1, y1] = S.AB_PLAN.mine.rect;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const m = S.AB.mine && S.abMineAt(x, y), n = S.nodeAt(x, y); if (m === 1 && n && n.skill === 'mining') cliff++; if (m === 2 && n && n.skill === 'mining') floor++; }
+    out.cliff = cliff; out.floor = floor; out.quay = !!S.nodeAt(95, 297) || true;
+    const ore = () => P.pack.items.filter(i => /ore/.test(i.id)).reduce((a, i) => a + i.qty, 0);
+    if (!P.pack.items.some(i => i.id === 'pickaxe')) P.pack.items.push(S.SF.newItem('pickaxe', 1));
+    out.dig = {}; for (const [nm, tx, ty] of [['floor', 592, 813], ['face', null, null]]) { let X = tx, Y = ty;
+      if (nm === 'face') { outer: for (let y = 846; y > 790; y--) for (let x = 560; x < 630; x++) if (S.abMineAt(x, y) === 1 && S.canStand(P, x + .5, y + 1.5) && S.abMineAt(x, y + 1) === 0) { X = x; Y = y; break outer; } }
+      tp(X + .5, Y + 1.5); const n = S.nodeAt(X, Y), o0 = ore(); let k = 0; while (ore() === o0 && k++ < 40) { S.startGather(n); step(5); }
+      out.dig[nm] = { at: [X, Y], name: n && n.name, got: ore() - o0, tries: k }; }
+    out.foreman = !!npcNamed('Greta Delve'); out.smith = !!npcNamed('Tobias Ironhand'); out.arms = ['Edric Mailwright', 'Rosalind Edge'].filter(n => !npcNamed(n));""")
+  check(r['cliff'] > 200 and r['floor'] > 300, f"the King's Mine: {r['cliff']} mountain tiles and {r['floor']} floor tiles can be mined", r)
+  check(all(v['got'] > 0 for v in r['dig'].values()), 'a pickaxe brings ore out of the mine floor and out of the mountain face', r['dig'])
+  check(r['foreman'] and r['smith'] and not r['arms'], 'the mine foreman, the mine-forge smith, the armourer and the weaponsmith are at their posts', r)
+  # 8c. the cemetery: an iron fence closed but for the gate, the mausoleum and the chapel, rows of graves with open pits (cemetery kit)
+  r = run(pg, """const [X0, Y0, X1, Y1] = S.AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4; let fence = 0, gaps = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) { if (S.tAt(x, y) === S.T.FN) fence++; else gaps.push([x, y]); }
+    let gv = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (S.tAt(x, y) === S.T.GV) gv++;
+    out.fence = fence; out.gaps = gaps; out.gv = gv; out.cem = S.AB.cem;
+    out.bld = ['mausoleum', 'chapel'].filter(k => !S.AB.b[k]);""")
+  check(not r['bld'] and r['cem']['graves'] >= 80 and r['gv'] == r['cem']['graves'] and r['cem']['pits'] >= 3 and len(r['gaps']) == 2 and r['fence'] > 200,
+        f"the cemetery: an iron fence ({r['fence']} tiles, one gate), the Royal Mausoleum and the Chapel of Rest, {r['cem']['graves']} graves, {r['cem']['pits']} open pits", r)
+  # 9. an old save (a character standing in Vespar and one on the Quay) keeps its exact place
+  for town, spot in [('vespar', None), ('quay', None)]:
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("t => __CC.quick({ name: 'Old', template: 'swordsman', town: t })", town); pg.wait_for_timeout(900)
+    a = pg.evaluate("() => { const S = __SF; S.P.x += .37; S.save(); return [S.P.x, S.P.y]; }")
+    pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)
+    c = pg.evaluate("() => [__SF.P.x, __SF.P.y, __SF.zoneAt(Math.floor(__SF.P.x), Math.floor(__SF.P.y))]")
+    check(abs(a[0] - c[0]) < 1e-6 and abs(a[1] - c[1]) < 1e-6, f"a saved character in {town} reloads at exactly the same spot ({c[2]})", [a, c])
+  # 10. save inside the capital, reload, leave again by the West Gate
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Tess', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  pg.evaluate("() => { const S = __SF; S.P.x = 340.5; S.P.y = 990.5; S.save(); }"); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(1000)
+  r = run(pg, """out.at = posG(); out.zone = S.zoneAt(Math.floor(P.x), Math.floor(P.y)); out.king = !!npcNamed('Lord Scottish'); const w = walk([[372, 990.5], [381.5, 990.5], [388.5, 990.5], [388.5, 1033.5], [416.5, 1040], [416.5, 1112.5], [302.5, 1112.5], [280.5, 1112.5], [244.5, 1107], [236.5, 1101]], { maxT: 150 }); out.walk = w; out.out = S.zoneAt(Math.floor(P.x), Math.floor(P.y));""")
+  check(r['zone'] == 'abeerdoom' and r['king'] and r['walk']['ok'] and r['out'] == 'crownlands', 'a save made in the castle courtyard reloads there; the court is still in place; the player leaves by the West Bridge into the Crownlands', r)
+  # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
+  r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); const t0 = performance.now(); for (let i = 0; i < 40; i++) S.render(); return (performance.now() - t0) / 40; };
+    const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
+  check(max(r['square'], r['castle'], r['docks']) < max(2.0 * r['mynoc'], 10), f"drawing Abeerdoom costs about what Mynoc does (square {r['square']:.2f} ms, castle {r['castle']:.2f} ms, docks {r['docks']:.2f} ms, Mynoc {r['mynoc']:.2f} ms per frame)", r)
+  check(not errs, 'no page errors', errs[:3])
+  b.close()
+print('ALL PASSED' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

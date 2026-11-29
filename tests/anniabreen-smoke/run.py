@@ -73,7 +73,7 @@ with sync_playwright() as p:
   pg.mouse.move(150, 250); pg.mouse.down(); pg.mouse.move(96, 223, steps=5); pg.wait_for_timeout(int(5200 * K)); pg.mouse.up(); x2 = pg.evaluate('() => __SF.annUnwarp(__SF.P.x, __SF.P.y)[0]')
   check(x2 < 864, f'mouse-drag stick carries the player back west over the bridge ({x2:.1f})')
   pg.evaluate('() => { const S = __SF, g = S.ANN.gates[0]; S.P.x = g.x; S.P.y = g.y; S.update(.05); S.update(.05); }'); pg.wait_for_timeout(200)
-  btns = pg.locator('#panel [data-a=mgto]'); check(btns.count() == 2, 'moongate picker lists the two other gates')
+  btns = pg.locator('#panel [data-a=mgto]'); ng = pg.evaluate('() => __SF.ANN.gates.length'); check(btns.count() == ng - 1, f'moongate picker lists the {ng - 1} other gates (Abeerdoom has one too)')
   if shots: pg.screenshot(path=os.path.join(shots, 'phone_picker.png'))
   btns.nth(0).tap(); pg.wait_for_timeout(200); z = pg.evaluate('() => __SF.zoneAt(Math.floor(__SF.P.x), Math.floor(__SF.P.y))'); check(z == 'skara', f'tapping a destination travels ({z})')
   pg.evaluate('() => { __SF.ACT.map(); }'); pg.wait_for_timeout(400)
