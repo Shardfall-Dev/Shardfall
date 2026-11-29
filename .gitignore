@@ -13,3 +13,6 @@ server/dist/
 # art pipeline scratch (rebuilt from committed sources)
 work/
 render_out/
+
+__pycache__/
+*.pyc
