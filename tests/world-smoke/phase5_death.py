@@ -149,7 +149,7 @@ with sync_playwright() as p:
     const mt = T.mott(); S.LAW.crime(mt.actorId, S.GT, 'looting'); T.stage(mt, { x: G.center.x + 3, y: G.center.y + 2 }); mt.adv.thinkAt = 1e12; mt.adv.mode = 'town'; T.run(3, () => g.foe === mt); const grey = g.foe === mt;
     const s0 = T.seq(); S.swingAt(S.P, mt); const lawful = T.ev('AggressionRecorded', s0, x => x.actor === S.P.actorId && x.target === mt.actorId).every(x => x.detail.lawful); const pc = S.notoOf(S.P);
     g.foe = null; S.LAW.clear(mt.actorId); T.put(mt, T.spot());
-    const a = T.A('Aldric'), p = T.spot(); T.stage(a, p); a.adv.thinkAt = 0; T.put(v, { x: p.x + 1.2, y: p.y }); v.foe = a; v.adv.mode = 'fight'; v.adv.thinkAt = 1e12; S.swingAt(v, a); T.run(1); const back = a.foe === v;
+    const a = T.A('Aldric'), p = T.spot(); T.stage(a, p); a.adv.thinkAt = 0; T.put(v, { x: p.x + 1.2, y: p.y }); v.foe = a; v.adv.mode = 'fight'; v.adv.thinkAt = 1e12; v.sw.ready = true; S.swingAt(v, a); T.run(1); const back = a.foe === v;
     v.foe = null; a.foe = null; S.LAW.clear(v.actorId); return { red, onSight, grey, lawful, pc, back } }""")
   check(r['red'] == 'murderer' and r['onSight'], 'a red outlaw in town: the guard attacks him on sight', r)
   check(r['grey'], 'a grey outlaw (a looter) in town: the guard comes for him', r)

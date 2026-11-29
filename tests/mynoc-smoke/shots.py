@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
     pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'blacksmith'}); pg.wait_for_timeout(1500)
     pg.evaluate('() => { for (const sp of __SF.SPAWNS) sp.next = 1e12; }')
-    for name, x, y, h in (SHOTS if label == 'desktop' else [s for s in SHOTS if s[0] in ('02_charter_square', '03_working_forge', '06_tavern_evening')]):
+    for name, x, y, h in (SHOTS if label == 'desktop' else [s for s in SHOTS if s[0] in ('01_arrival_road', '02_charter_square', '03_working_forge', '04_mine_approach', '05_shop_roof_hidden', '06_tavern_evening')]):
       pg.evaluate(f'() => {{ const S = __SF; [S.P.x, S.P.y] = S.annWarp({x}, {y}); S.WS.clock.setHour(S.GT, {h}); for (let i = 0; i < 20; i++) S.update(.05); }}')
       pg.wait_for_timeout(500); pg.screenshot(path=os.path.join(out, f'{label}_{name}.png'))
     print(label, 'errors:', errs[:3]); ctx.close()

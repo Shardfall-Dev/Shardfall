@@ -208,7 +208,7 @@ with sync_playwright() as p:
     check(r['base'] == {'str': 60, 'dex': 50, 'int': 40} and r['eff'] == [60, 50, 40], 'old 150-point stats kept, not clamped to creation limits', r)
     check(r['sk'] == 873 and r['tl'] == 'lower' and r['gold'] == 4321 and r['w'] == 'sword', 'skills, locks, gold and gear kept; no kit regranted', r)
     check(r['look']['cloak'] == 'crimson' and r['look']['body'] == 'male' and r['sl'] == {'str': 'raise', 'dex': 'raise', 'int': 'raise'} and r['id'] and r['prev'], 'v7 → v9: skills reformed, look normalized (cloak colour → id), locks added, id given, backup kept', r)
-    J(pg, "__SF.save()"); v = J(pg, "JSON.parse(localStorage.getItem('shardfall.save.v1')).v"); check(v == 9, 'saved as v9', v)
+    J(pg, "__SF.save()"); v = J(pg, "JSON.parse(localStorage.getItem('shardfall.save.v1')).v"); check(v == 10, 'saved as v10', v)
     pg.reload(); pg.wait_for_selector('[data-c=cont]'); pg.click('[data-c=cont]'); pg.wait_for_function('window.__SF && __SF.P')
     check(P(pg, "[P.base.str, P.skills.swordsmanship.v, SF.count(P.pack, 'gold')]") == [60, 873, 4321], 'migration idempotent across a second load')
     J(pg, "__SF.P.talkTo = { name: 'Master Vey', x: __SF.P.x, y: __SF.P.y, role: 'trainer' }; window.PTAB = 'stats'");
