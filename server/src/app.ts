@@ -20,11 +20,13 @@ import { loadTerrain } from './world/terrain';
 import { loadEconomy } from './world/economy';
 import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
+import { Living } from './world/living';
+import { PgWorldStore } from './world/store';
 import { registerGmRoutes } from './gm/routes';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
-export interface App { app: FastifyInstance; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; close(): Promise<void> }
+export interface App { app: FastifyInstance; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; close(): Promise<void> }
 
 /* the newest committed browser build (Shardfall_vX.Y[.Z].html), the same file GitHub Pages publishes */
 export function latestBuild(root: string): string | null {
@@ -50,6 +52,20 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null });
   const gateway = new Gateway(cfg, sessions, chars, world, app.log);
+  /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
+     character joins, and restored from game.world_state. If its rows cannot be read the server does not start: a saved
+     world is never replaced by a fresh one because the database was away. */
+  let living: Living | null = null;
+  if (cfg.creatures) {
+    living = new Living(world, new PgWorldStore(db), { log: (level, msg, extra) => app.log[level](extra || {}, 'living world: ' + msg) });
+    try {
+      const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
+      await living.boot(realms);
+    } catch (e) {
+      if (!opts.db) await db.end().catch(() => {});
+      throw new Error('the living world could not be restored (' + (e as Error).message + '). Is the database reachable and migrated (npm run migrate)?');
+    }
+  }
 
   await app.register(cookie);
   // the API and the WebSocket upgrade are rate limited; the game page and its ~250 audio files are not (one page load would
@@ -86,14 +102,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
      Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */
   app.get('/api/health', { config: { rateLimit: false } }, async (_req, reply) => {
-    const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000;
-    return reply.code(stalled ? 503 : 200).send({ ok: !stalled, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors });
+    const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000, fenced = !!(living && living.stats.fenced);   // fenced: a newer process owns the realm
+    return reply.code(stalled || fenced ? 503 : 200).send({ ok: !stalled && !fenced, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors, fenced: fenced || undefined });
   });
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
     const out: Record<string, unknown> = { db: false, auth: false };
     try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
     try { await auth.health(); out.auth = true; } catch { /* reported below */ }
-    out.realtime = gateway.stats(); out.world = world.stats;
+    out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
     return reply.code(out.db && out.auth ? 200 : 503).send(out);
   });
 
@@ -112,10 +128,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   }
 
   world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');
-  world.start();
+  world.start(); if (living) living.start();
   const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); }, 3600_000); purge.unref();
   return {
-    app, db, sessions, chars, gateway, world,
-    async close() { clearInterval(purge); world.stop(); await gateway.shutdown(); await app.close(); if (!opts.db) await db.end(); },
+    app, db, sessions, chars, gateway, world, living,
+    async close() { clearInterval(purge); world.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },
   };
 }

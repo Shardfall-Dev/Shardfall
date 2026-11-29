@@ -65,6 +65,18 @@ supported topology for now — presence lives in memory, so a second Machine wou
 Release order: `npm run migrate` (migrations are additive and run under an advisory lock) → deploy the new image. On shutdown
 the server tells connected clients it is restarting (`kicked: server_restart`) and they reconnect.
 
+**The living world (step 1, [LIVING_WORLD.md](LIVING_WORLD.md)).** The server keeps the world's own state in
+`game.world_state` and restores it at start, so:
+
+- Run `npm run migrate` before the first deploy of this version. Without the table the server refuses to start (it never
+  starts a fresh world over a saved one it cannot read).
+- Run **exactly one Machine per realm**. A newer process takes the realm's epoch at boot; the older one is fenced at its next
+  save, stops saving the world and reports 503 on `/api/health` so the host stops it. During a deploy that is the wanted
+  hand-over; two Machines left running would keep replacing each other.
+- The world lives only while a process runs. For "the world goes on with nobody playing" the Machine must be always on
+  (no auto-stop, `min_machines_running = 1`). Time the server was down is caught up at the next start, within caps.
+- Shutdown saves the world last, after every character.
+
 ## 5. Operations
 
 - **TLS**: terminated by Fly (or your proxy). `PUBLIC_URL` must be `https://` in production; the server refuses otherwise, sets

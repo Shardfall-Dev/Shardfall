@@ -37,9 +37,10 @@ W.REGIONS = {
   vespar:    { n: 'Vespar',      faction: 'vespar',    p: '#284663', s: '#d6d1bd', a: '#858f99', heraldry: 'river_bridge',    zone: 'vespar' },
   skara:     { n: 'Skara Bryn',  faction: 'skara',     p: '#3e573a', s: '#786746', a: '#49382a', heraldry: 'oak_arrow',       zone: 'skara' },
   moonglen:  { n: 'Moonglen',    faction: 'moonglen',  p: '#514269', s: '#c8c5d0', a: '#777e8c', heraldry: 'crescent',        zone: 'moonglen' },
+  abeerdoom: { n: 'Abeerdoom',   faction: 'abeerdoom', p: '#6a1f2b', s: '#d8cfb8', a: '#c9a646', heraldry: 'crown_stag',      zone: 'abeerdoom' },   // v0.77: the royal capital (burgundy, crown-and-stag)
   saltmarsh: { n: 'Saltmarsh Quay', faction: 'saltmarsh', p: '#783d37', s: '#655443', a: '#85827a', heraldry: 'anchor',      zone: 'quay' } };
 // the game's own place ids → a wardrobe region (explicit; anything else has no regional palette)
-W.REGION_ALIAS = { mynoc: 'mynoc', vespar: 'vespar', skara: 'skara', skaraland: 'skara', moonglen: 'moonglen', quay: 'saltmarsh', saltmarsh: 'saltmarsh' };
+W.REGION_ALIAS = { abeerdoom: 'abeerdoom', mynoc: 'mynoc', vespar: 'vespar', skara: 'skara', skaraland: 'skara', moonglen: 'moonglen', quay: 'saltmarsh', saltmarsh: 'saltmarsh' };
 
 /* ---------------- guard uniforms: region × rank, real item ids and material ids only ---------------- */
 // piece: [slot, itemId, material?, dye?]. dye is a region key (p/s/a) or a dye name; only cloth pieces are dyed.
@@ -67,6 +68,11 @@ W.UNIFORMS = {
     { recruit: { set: [['chest', 'ringmail_tunic', 'iron'], ['legs', 'leather_leggings', 'regular'], ['head', 'cloth_cap', null, 'p']] },
       sergeant: { set: [['head', 'bascinet', 'iron'], ['arms', 'plate_arms', 'iron']], overlays: ['trim'] },
       captain: { set: [['chest', 'plate_chest', 'iron'], ['arms', 'plate_arms', 'iron'], ['head', 'plate_helm', 'iron'], ['cloak', 'cloak', null, 'p']], overlays: ['trim', 'crest'] } }),
+  abeerdoom: G({ pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'charcoal'], ['chest', 'chain_tunic', 'iron'], ['arms', 'plate_arms', 'iron'], ['legs', 'chain_leggings', 'iron'], ['hands', 'plate_gauntlets', 'iron'], ['feet', 'boots', 'thick'], ['head', 'closed_helm', 'iron'], ['tunic', 'tabard', null, 'p'], ['belt', 'belt', 'thick']],
+      arms: [{ weapon: 'bardiche' }, { weapon: 'sword', shield: 'heater_shield', shieldMat: 'iron' }] },
+    { recruit: { set: [['chest', 'ringmail_tunic', 'iron'], ['arms', 'leather_sleeves', 'regular'], ['head', 'cloth_cap', null, 'p']], drop: ['hands'] },
+      sergeant: { set: [['head', 'plate_helm', 'iron']], overlays: ['trim'] },
+      captain: { set: [['chest', 'plate_chest', 'iron'], ['legs', 'plate_leggings', 'iron'], ['neck', 'plate_gorget', 'iron'], ['head', 'plate_helm', 'iron'], ['cloak', 'cloak', null, 'p']], overlays: ['trim', 'crest'] } }),
   saltmarsh: G({ pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 's'], ['chest', 'ringmail_tunic', 'iron'], ['arms', 'ringmail_sleeves', 'iron'], ['legs', 'leather_leggings', 'regular'], ['hands', 'leather_gloves', 'regular'], ['feet', 'boots', 'regular'], ['head', 'bascinet', 'iron'], ['tunic', 'tabard', null, 'p'], ['belt', 'belt', 'regular']],
       arms: [{ weapon: 'spear' }, { weapon: 'sword', shield: 'wooden_shield', shieldMat: 'pine' }] },
     { recruit: { set: [['chest', 'leather_tunic', 'regular'], ['arms', 'leather_sleeves', 'regular'], ['head', 'cloth_cap', null, 'p']] },
@@ -140,6 +146,8 @@ W.ROLES = {
   villager:   C({ n: 'Villager / laborer', pieces: BASE, overlays: [['skirt', 'p', 'female']], palettes: [['oatmeal', 'rust', 'dustyblue'], ['dustyblue', 'oatmeal', 'rust'], ['rust', 'linen', 'brown'], ['brown', 'oatmeal', 'dustyblue'], ['oatmeal', 'dirt', 'moss']], prop: null }),
   elder:      C({ n: 'Village elder', pieces: [...BASE.slice(0, 2), ['feet', 'shoes', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [], palettes: [['brown', 'oatmeal', 'moss'], ['warmgrey', 'linen', 'brown'], ['oatmeal', 'brown', 'slate']], prop: null }),
   assayer:    C({ n: 'Assaymaster (guild official)', pieces: [...BASE.slice(0, 3), ['belt', 'belt', 'thick']], overlays: [['vest', 'p'], ['apron_short', 'a'], ['pouch']], palettes: [['slate', 'cream', 'ochre'], ['charcoal', 'linen', 'ochre'], ['stone', 'cream', 'goldbrown']], prop: 'book' }),
+  // Lord Scottish (v0.77): the royal outfit. HOOK: his unique top-tier armour, worn by nobody else, is a later owner task (see AB_ROYAL in src/abeerdoom.js)
+  royal:      C({ n: 'King (royal outfit)', pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['feet', 'boots', 'thick'], ['robe', 'robe', null, 'p'], ['cloak', 'cloak', null, 'a'], ['belt', 'belt', 'thick']], overlays: [['trim', 's'], ['mantle', 'a']], palettes: [['burgundy', 'goldbrown', 'wine'], ['wine', 'goldbrown', 'burgundy'], ['burgundy', 'cream', 'goldbrown']], prop: null }),
   noble:      C({ n: 'Noble / official', pieces: [['shirt', 'shirt', null, 's'], ['trousers', 'trousers', null, 'p'], ['feet', 'boots', 'thick'], ['robe', 'robe', null, 'p'], ['cloak', 'cloak', null, 'a']], overlays: [['trim', 's']], palettes: [['wine', 'ivory', 'indigo'], ['indigo', 'ivory', 'wine'], ['wine', 'cream', 'goldbrown']], prop: null }),
   beggar:     C({ n: 'Beggar / refugee', pieces: [...BASE.slice(0, 2), ['feet', 'shoes', 'regular'], ['cloak', 'cloak', null, 'a']], overlays: [['wear']], palettes: [['fadedtan', 'charcoal', 'dirt'], ['charcoal', 'fadedtan', 'grey'], ['fadedtan', 'dirt', 'charcoal']], prop: null }),
   prisoner:   C({ n: 'Prisoner / captive', pieces: [['shirt', 'shirt', null, 'p'], ['trousers', 'trousers', null, 's']], overlays: [['wear']], palettes: [['oatmeal', 'grey', 'grey'], ['grey', 'oatmeal', 'grey'], ['linen', 'grey', 'stone']], prop: null }),
@@ -178,7 +186,9 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   healer: 'healer', apothecary: 'healer', trainer: 'trainer', assay: 'assayer', boat: 'captain_sea', packet: 'captain_sea', ferry: 'sailor', stable: 'farmer',
   outlaw: 'fence', trader: 'trader', traveller: 'traveller', guard: 'guard', quaywarden: 'guard',
   // Mynoc's establishments (src/mynoc-people.js)
-  armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar' };
+  armourer: 'blacksmith', butcher: 'cook', outfitter: 'merchant', tanner: 'tanner', musician: 'musician', weighmaster: 'assayer', shiftboss: 'miner', clerk: 'scholar', counsellor: 'elder', architect: 'scholar',
+  // Abeerdoom (v0.77, src/abeerdoom.js)
+  king: 'royal', chamberlain: 'noble', herald: 'noble', carpenter: 'woodcutter', jeweller: 'merchant', customs: 'assayer', shipwright: 'woodcutter', harbour: 'captain_sea', royalboat: 'captain_sea', priest: 'priest' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
 W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
   crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager' };

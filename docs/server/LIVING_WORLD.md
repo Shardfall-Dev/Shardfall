@@ -1,0 +1,109 @@
+# Server Living World — design
+
+Owner decision (Asmax, 2026-11-29): after Living World phase 7, the focus is the server, so that **the whole world simulates
+online even when nobody is playing**. This document is the contract for that work. It is built in small pull requests, one
+system at a time, each tested before the next starts (the same rule as `docs/WORLD_SIMULATION_MASTER.md`). Progress is the
+table at the end and `docs/server/STATUS.md`.
+
+## Where we start
+
+| | Offline (browser) | Online (server) before this work |
+| --- | --- | --- |
+| World clock | Simulation seconds, paused while the game is closed | Wall clock since a fixed epoch: already runs with nobody online |
+| Creatures | Living World phases 3, 6, 7: spawners, packs, camps, patrols, hunting, saved one by one | One population per realm, **made when the first character enters**, never saved: a restart repopulates the world |
+| Townsfolk, guards, adventurers, the trader | Phases 4, 5, 7: homes, schedules, needs, fights, law, death | Only bankers, shopkeepers and teachers, standing at their posts |
+| Market | Phase 7 (PR #118): stock, prices, purses | Unlimited stock at list price |
+| Expeditions, ambushes, healers | Phase 7 | None |
+| World state through a restart | The save file | Characters and their items only |
+
+## The contract
+
+These ten rules are the part that is expensive to change later. Every later pull request follows them.
+
+1. **The server owns the world.** Clock, creatures, townsfolk, market, camps, expeditions, bodies on the ground. A client is a
+   window: it sends intents and validated commands, as today, and draws what the server tells it. The offline game is
+   unchanged, and an offline save is never read by the server.
+2. **A realm is always on.** Every open realm is booted with the server process, before any character joins, and ticks whether
+   or not anyone is connected.
+3. **World time is the wall clock.** `wt` is seconds since `CLOCK_EPOCH_MS` (a 120-minute day, as offline). Time the server
+   was down still passed: at boot every system is told how long it was `away` and catches up by its own rule, with its own cap.
+   Fights and other second-by-second timers keep using tick time and simply end at a restart.
+4. **Two speeds of life.**
+   - **Live**: within 56 tiles of a character. Stepped every 50 ms tick with the full rules. Nothing a player can see is
+     ever simulated more coarsely than this.
+   - **Abstract**: everything else, which with nobody online is the whole world. Not stepped. Advanced by the **world
+     pulse** (every 5 s) with cheap rules: timers, schedules as a function of the hour, lazy catch-up by timestamps
+     (`SIM.mktTouch`, `SIM.needsTick`), distant fights settled by `SIM.resolveEncounter`. Target cost: under 1 ms a pulse per
+     realm, so an empty world costs almost nothing.
+   - Going from abstract to live never happens in sight: an actor is put where its abstract state says it is only if no
+     character can see that spot; otherwise it walks there (the offline `tierWake` rule).
+5. **One module per system.** Each living system is a `WorldSystem` (`server/src/world/living.ts`): `key`, `version`,
+   `restore(saved, away)`, optional `pulse(dt)`, `snapshot()`. The rules themselves stay in `src/world.js` (`SIM`) and the
+   other shared modules, loaded through `shared/game-rules-adapter.js`. Nothing is re-implemented on the server. Every call
+   into a system goes through `World.guard`, so a failing system is skipped and counted and never freezes the world.
+6. **World state is rows.** Table `game.world_state (realm_id, key, version, data jsonb, saved_at)`, one row per system per
+   realm. Saved every 60 s and at shutdown, only the rows that changed, all rows of a realm in one transaction so systems
+   never disagree with each other. A row is capped at 2 MB.
+   - A row carries its `version`. A system reads every version it has shipped, or knowingly starts fresh.
+   - If a row cannot be restored (bad data, a thrown error), the row is copied to `<key>.rejected`, the system starts fresh,
+     and the error is counted. One bad row never blocks the boot.
+   - If the rows cannot be **read at all** (database down), the server does not start the world. It never starts fresh and
+     then overwrites a saved world.
+7. **A player's value is written at once, the world's value may lag.** Anything that belongs to a character (items, gold,
+   later a body's belongings, houses, vendors) is written in the existing immediate item queue. World-owned state (shop
+   stock, a keeper's purse, where a deer stands) is written with the next world save, so a crash can roll the world back by
+   up to a minute but can never duplicate or lose a character's property.
+8. **Stable ids.** Every actor that persists carries the offline game's actor id (`npc:odile-banker`, `mon:rat:42`), issued
+   by `SIM.newIds` from a counter saved in the realm's `core` row, never reused. `nid` stays the short per-process handle on
+   the wire.
+9. **Saved dice.** Each system draws from its own seeded stream per realm, and the stream's state is saved with the system.
+   A restart never replays the same loot or the same decisions.
+10. **One writer per realm.** At boot a process takes the realm's next **epoch** (a counter in `world_state`). Every world save
+    checks it in the same transaction. A process that finds a newer epoch has been replaced: it stops saving, reports
+    `fenced`, and `/api/health` turns 503 so the host stops it. Run exactly one server machine per realm.
+
+What a client may learn follows the existing rule: only what is within its view radius, plus whatever a counter or a
+conversation shows. Abstract state is never sent.
+
+## Build order
+
+Each step is one pull request that ends with the same proof, the **nobody-online test**: boot the server with no clients, let
+world time pass, check that the system moved by its rules, restart, check that the state came back and caught up.
+
+| # | Step | What goes online | Depends on | State |
+| --- | --- | --- | --- | --- |
+| 1 | **Foundation** | Realms boot with the server; the pulse; `game.world_state`; epochs; the `core` row (ids, dice); the creature **population** survives restarts and catches up on downtime; creatures left mid-chase far from everyone settle at home | none | **Tested** (this PR) |
+| 2 | Living market | Shop stock, prices that follow stock, keepers' purses, restock on the world clock (`SIM.mkt*`) | PR #118 merged | Planned |
+| 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Planned |
+| 4 | Townsfolk | The build's named NPCs with homes and schedules: abstract by the hour, walking when live. Needs the navigation graph, homes and schedules exported by `tools/export-world.py` | 1 | Planned |
+| 5 | Guards and law | Guards patrol and answer fights; notoriety and criminal flags online | 4 | Planned |
+| 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Planned |
+| 7 | Adventurers and events | NPC adventurers, healers, the travelling merchant and ambushes, dungeon expeditions with their timers and deliveries to the market | 2, 4, 6 | Planned |
+| 8 | Always-on hosting | One always-on machine and database for the realm, a metrics endpoint, a staging realm. **Hosting is the owner's decision** (`DEPLOYMENT.md`); until then the world lives only while a server process runs | owner | Waiting for the owner |
+
+Steps 2, 3, 4 and 6 do not depend on each other and can run in separate threads, one task per thread.
+
+## Step 1 — Foundation (what this PR builds)
+
+- **`supabase/migrations/20261129000001_world_state.sql`**: the table, RLS on with no policies like the rest of the schema.
+- **`server/src/world/store.ts`**: `PgWorldStore` (claim an epoch, load a realm's rows, save changed rows under the epoch
+  check) and `MemoryWorldStore` for unit tests.
+- **`server/src/world/living.ts`**: `Living` boots realms, restores systems in order, runs the pulse and the saves, and holds
+  the two first systems:
+  - `core`: the realm's actor id counter and the combat dice.
+  - `population`: every creature as a `SIM.packCreatures` row (the offline save's own format and validator,
+    `SIM.unpackCreatures`), each spawner's time to its next spawn, and the population's dice.
+- **Catch-up for the population**: a spawner's timer runs down by the time away, and a spawner with vacancies gets the
+  respawns it was owed, never above its cap and never in a character's sight. A creature whose saved spot is no longer
+  standable (the map changed in a new build) is dropped and its spawner refills.
+- **Settling**: a creature that was chasing, fleeing or hurt when the last character left its region used to freeze like that
+  until someone came back. Now, after 30 s with nobody within the live radius of it or of its home, it is home, healed and
+  idle.
+- **`World.openRealm`**: makes a realm's population and keepers without a character. `Gateway`'s join path is unchanged.
+- **`/api/ready`** reports `living`: realms, epoch, systems, last save, bytes, pulse cost, restore errors, `fenced`.
+- No protocol change, no client change, no new build number.
+
+### Not in step 1
+
+Townsfolk, the market, bodies, camps and everything else in the table above. Creatures far from everyone still do not roam
+(the offline game holds them too): they keep their place, their spawners and their graveyards keep their hours.

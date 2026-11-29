@@ -6,7 +6,7 @@
 const CR = SF.CREATION;
 const CC_STEPS = ['Identity', 'Profession', 'Stats & Skills', 'Town & Review'];
 const CC_GROUPS = SF.SKILL_GROUPS;   // the classic skill-window groups (src/rules.js)
-const CCD = { screen: 'home', step: 0, name: '', look: CR.defaultLook('male'), tpl: 'swordsman', edited: false, pending: null, stats: [35, 20, 10], skills: [], town: 'quay', replace: false, facing: 0, guide: '', creating: false, err: '', tried: false };
+const CCD = { screen: 'home', step: 0, name: '', look: CR.defaultLook('male'), tpl: 'swordsman', edited: false, pending: null, stats: [35, 20, 10], skills: [], town: 'abeerdoom', replace: false, facing: 0, guide: '', creating: false, err: '', tried: false };
 function ccSetTemplate(id) { const a = CR.template(id); if (!a) return; CCD.tpl = id; CCD.stats = a.stats; CCD.skills = a.skills; CCD.edited = false; CCD.pending = null; }
 ccSetTemplate('swordsman');
 const ccSkillName = k => (SF.SKILL[k] || SF.SKILL[SF.skillKey(k)] || { n: String(k) }).n;   // drafts may hold any spelling (tests, old links)
@@ -123,7 +123,7 @@ function ccStepHtml() {
   return `<h2>Starting town &amp; review</h2>
     <div class="cctowns" role="radiogroup" aria-label="Starting town">${CR.TOWNS.map(t => { const on = CCD.town === t.id, rec = CR.TEMPLATES.filter(x => x.town === t.id && !x.advanced).map(x => x.n);
       return `<button type="button" role="radio" aria-checked="${on}" class="cctown ${on ? 'on' : ''}" data-c="town" data-t="${t.id}"><b>${esc(t.n)}</b>${t.tutorial ? '<span class="ccbadge">Tutorial · recommended</span>' : ''}<span class="ccnote">${esc(t.d)}</span><span class="cctk">${t.services.map(esc).join(' · ')}</span>${rec.length ? `<span class="ccnote">Suits: ${esc(rec.join(', '))}</span>` : ''}</button>`; }).join('')}</div>
-    ${CCD.town !== 'quay' ? '<p class="ccnote">The Quay\'s tutorial (Wren and the Shore Beacon) stays at Saltmarsh Quay; you can sail there from Vespar.</p>' : ''}
+    ${CCD.town !== 'quay' ? '<p class="ccnote">The Quay\'s tutorial (Wren and the Shore Beacon) stays at Saltmarsh Quay; you can sail there from Vespar (the royal packet from Abeerdoom goes to Vespar).</p>' : ''}
     <div class="ccsec ccrev"><div class="cchd"><span>Review</span></div>
     <div class="cckv"><span>Name</span><b>${esc(CR.cleanName(CCD.name) || '—')}</b><span>Body</span><b>${CCD.look.body === 'female' ? 'Female' : 'Male'}</b><span>Template</span><b>${esc(ccTplName())}</b>
     <span>Attributes</span><b>STR ${CCD.stats[0]} · DEX ${CCD.stats[1]} · INT ${CCD.stats[2]}</b><span>Skills</span><b>${CCD.skills.filter(r => r[0] && r[1] > 0).map(r => esc(ccSkillName(r[0])) + ' ' + r[1]).join(' · ') || '—'}</b><span>Town</span><b>${esc(CR.TOWN[CCD.town].n)}</b>
