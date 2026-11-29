@@ -69,7 +69,7 @@ SIM.newRegistry = newRegistry;
    without bound. Movement is transient: it is never kept. */
 SIM.EVENT_TYPES = ['ActorSpawned', 'ActorRemoved', 'ActorMoved', 'ActorDamaged', 'ActorHealed', 'ActorKilled', 'CombatStarted', 'CombatEnded',
   'ItemTransferred', 'ItemCrafted', 'CrimeCommitted', 'CrimeWitnessed', 'ResourceGathered', 'MerchantArrived', 'CampCleared', 'PopulationReplenished', 'AppearanceChanged',
-  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged'];   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
+  'StatChanged', 'CharacterCreated', 'AggressionRecorded', 'MurderReported', 'NotorietyChanged', 'SpellCast', 'ActorResurrected', 'CorpseLooted', 'ActorReturned', 'ShiftChanged', 'ExpeditionStarted', 'ExpeditionEnded'];   // Expedition*: v0.92 NPC dungeon expeditions (phase 7)   // ShiftChanged: Mynoc's mine crews hand over (src/mynoc-people.js)   // ActorReturned: v0.39 a dead townsperson back home (phase 5 step 4);   // SpellCast, ActorResurrected, CorpseLooted: v0.36 NPC adventurers (phase 5 step 3); AggressionRecorded … NotorietyChanged: v0.34 law (phase 5 step 2); AppearanceChanged: v0.25 equipment, for the future layered sprites; StatChanged, CharacterCreated: v0.30 natural attributes and creation
 SIM.TRANSIENT = { ActorMoved: 1 };
 function newBus(opt) {
   opt = opt || {}; const cap = opt.cap || 256, clock = opt.clock || (() => 0), known = new Set(SIM.EVENT_TYPES);
@@ -934,7 +934,8 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
   cfg = cfg || SIM.PATROL_CFG; const rng = o.rng, hit = o.hit || (() => .5), mit = o.mit || (v => v);
   const F = (Array.isArray(fighters) ? fighters : []).filter(f => f && (f.side === 'a' || f.side === 'b') && f.hp > 0)
     .map(f => ({ id: f.id, side: f.side, hp: f.hp, max: f.max || f.hp, atk: f.atk || 40, def: f.def || 30, dmg: f.dmg || [1, 2], every: Math.max(.4, f.every || 1.5), speed: f.speed || 3,
-      flee: f.flee || 0, timid: !!f.timid, target: f.target || null, out: null, killer: null, blows: 0, next: (f.every || 1.5) * rng(), src: f }));
+      flee: f.flee || 0, timid: !!f.timid, target: f.target || null, out: null, killer: null, blows: 0, next: (f.every || 1.5) * rng(), src: f,
+      heal: f.heal && f.heal.uses > 0 ? { amt: f.heal.amt || [5, 10], every: Math.max(1, f.heal.every || 8), uses: f.heal.uses, at: f.heal.at || .7, next: f.heal.every || 8 } : null, used: 0 }));
   const active = f => !f.out, foes = f => F.filter(g => g.side !== f.side && active(g));
   let t = 0;
   const done = () => !F.some(f => f.side === 'a' && active(f)) || !F.some(f => f.side === 'b' && active(f));
@@ -942,6 +943,7 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
     t += cfg.encTick;
     for (const f of F) {
       if (!active(f)) continue; const opp = foes(f); if (!opp.length) break;
+      if (f.heal && f.heal.uses > 0 && t >= f.heal.next && f.hp < f.max * f.heal.at) { f.heal.next = t + f.heal.every; f.heal.uses--; f.used++; f.hp = Math.min(f.max, f.hp + f.heal.amt[0] + Math.floor(rng() * (f.heal.amt[1] - f.heal.amt[0] + 1))); }   // v0.92: a bandage between blows
       if (f.timid || (f.flee > 0 && f.hp < f.max * f.flee)) {   // running: away if faster than the quickest pursuer, or by luck
         const fast = Math.max(...opp.map(g => g.timid ? 0 : g.speed)), p = Math.min(.9, cfg.escape * Math.pow(f.speed / Math.max(.1, fast), 2));
         if (fast <= 0 || (t >= (f.tryAt || 0) && rng() < p)) { f.out = 'fled'; continue; }
@@ -956,8 +958,161 @@ SIM.resolveEncounter = (fighters, o, cfg) => {
     }
   }
   const alive = s => F.some(f => f.side === s && active(f)), winner = alive('a') && !alive('b') ? 'a' : alive('b') && !alive('a') ? 'b' : null;
-  return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows })) };
+  return { secs: Math.round(t * 10) / 10, winner, rows: F.map(f => ({ id: f.id, hp: Math.max(0, Math.round(f.hp)), out: f.out || 'stood', killer: f.killer, blows: f.blows, used: f.used })) };
 };
+
+/* ================= Living World phase 7, the last steps (v0.92): recovery, the market, road trips, expeditions =================
+   Pure rules, like the rest of this file: no DOM, no timers, no Math.random (the caller hands in its seeded stream). Everything
+   here works from elapsed simulation time and plain state rows, so the same functions can run on the server later, where the
+   world goes on whether or not anybody is playing (a shop that nobody visited for six hours is simply brought up to date). */
+
+/* ---------- NPC healing and recovery (§29 G "NPC healing and recovery", §18 "rest and recover") ----------
+   regen: health per second, as a fraction of the maximum, for a person out of combat. Resting (asleep, at home, at the inn,
+   being looked after) is much faster than going about one's work; on the road it is slow, as for you.
+   careAt: below this a townsperson or guard leaves work to see the town's healer (or goes home to rest if there is none),
+   and stays until fitAt. tendAt: a medic (a healer, a caravan guard with bandages, the healer adventurer) treats a person
+   below this. tendGap: seconds between treatments; tendRange: how close a medic must be. */
+SIM.REC_VERSION = 1;
+SIM.REC_CFG = { regen: { rest: .012, work: .003, road: .0015 }, careAt: .5, fitAt: .9, tendAt: .75, tendRange: 2.6, tendGap: 5, seek: 40, look: 14, healerSkill: 80 };
+SIM.recoverRate = (ctx, cfg) => { const r = (cfg || SIM.REC_CFG).regen; if (!ctx || ctx.fight || ctx.poisoned) return 0; return ctx.rest ? r.rest : ctx.road ? r.road : r.work; };
+/* does this person need care? 'cure' (poisoned), 'heal' (hurt below careAt), or null. Once seeking care, keep at it until fitAt */
+SIM.needsCare = (s, cfg) => { cfg = cfg || SIM.REC_CFG; if (!s || s.dead || s.ghost || !(s.max > 0)) return null; if (s.poisoned) return 'cure'; const f = s.hp / s.max; return f < (s.seeking ? cfg.fitAt : cfg.careAt) ? 'heal' : null; };
+/* the patient a medic treats next: poisoned first, then the most hurt (lowest fraction) below tendAt, then the nearest; never
+   someone fighting, a ghost, or out of reach. cands: [{ id, hp, max, d, poisoned, fight }] */
+SIM.tendPick = (cands, range, cfg) => {
+  cfg = cfg || SIM.REC_CFG; let best = null, bs = -1;
+  for (const c of cands || []) { if (!c || c.fight || c.dead || !(c.max > 0) || !(c.d <= range)) continue; const f = c.hp / c.max; if (!c.poisoned && f >= cfg.tendAt) continue;
+    const s = (c.poisoned ? 2 : 0) + (1 - f) - c.d / 1000; if (s > bs) { bs = s; best = c; } }
+  return best;
+};
+
+/* ---------- the market (§21 dynamic economy foundations) ----------
+   Every shopkeeper keeps a stock of each thing they sell and a purse. Stock is real: you buy it down, you and the adventurers sell
+   it up, the travelling merchant's cargo restocks the shops of the town he reaches (and cargo lost to raiders never arrives), and
+   the town's workers' hauls (ore, logs, fish) are what the smith, the bowyer and the fishmonger make their goods from.
+     · target: the stock a keeper aims for: cheap stackables many, costly pieces few (SIM.mktTarget).
+     · restock: per game hour a keeper brings stock up by a share of its target (a quarter: empty to full in four game hours); goods
+       made from a raw material use the town's stores of it, and without them restock to a trickle. Stock above its target is sold
+       off to the world slowly. The purse refills toward its baseline the same way, and never grows past its cap, so selling to a
+       shop can never print gold.
+     · price: within bounds around the baseline price (SF.PRICES): scarce is dearer (up to hi), plentiful cheaper (down to lo); what
+       the keeper pays you follows the same curve (a glut pays less, a shortage a little more).
+     · essentials (bandages, arrows, bolts, reagents, food, vials, the basic tools) never run out: below `min` the keeper draws on
+       emergency stock, at the top price. Important items stay available to the player (§21). */
+SIM.MKT_VERSION = 1;
+SIM.MKT_CFG = { restock: .25, decay: .1, lo: .85, hi: 1.5, slope: .5, sellLo: .6, sellHi: 1.1, sellSlope: .4, min: 3, minStack: 10, trickle: .2,
+  purse: 600, purseCap: 1500, purseRefill: .2, perInput: 4 };
+SIM.MKT_ESSENTIAL = { bandage: 1, arrow: 1, bolt: 1, cookedmeat: 1, fish: 1, vial: 1, draught: 1, pickaxe: 1, hatchet: 1, knife: 1, rod: 1, tongs: 1, sewkit: 1, blankscroll: 1, reagent: 1 };
+/* raw material each kind of good is made from (the town's stores, LIFE.stock): ore → metal goods, pine → wood goods, fish → fish */
+SIM.mktInput = (it) => { if (!it) return null; if (it.id === 'fish' || it.id === 'cookedfish') return 'fish'; if (it.mat === 'metal' || it.metal || it.id === 'ironbar') return 'ore'; if (it.mat === 'wood' || it.ammo || it.id === 'pine' || it.id === 'arrow' || it.id === 'bolt') return 'pine'; return null; };
+SIM.mktTarget = (price, stack) => { const p = Math.max(1, price || 1); return stack ? Math.max(10, Math.min(120, Math.round(240 / p))) : Math.max(1, Math.min(6, Math.round(60 / p))); };
+SIM.mktEssential = (id, isReagent) => !!SIM.MKT_ESSENTIAL[id] || !!isReagent;
+SIM.newShop = (items, cfg) => { cfg = cfg || SIM.MKT_CFG; const s = { t: null, g: cfg.purse, s: {} }; for (const it of items || []) s.s[it.id] = SIM.mktTarget(it.price, it.stack); return s; };
+/* bring a shop up to `now` (seconds) at `hourLen` seconds per game hour. items: [{ id, price, stack, input, ess }] (what it sells).
+   stores: the town's raw materials ({ ore: n, … }); used (consumed) as goods are made, so the caller's ledger stays true. */
+SIM.mktTouch = (shop, items, now, hourLen, stores, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; if (!shop) return { made: 0, used: {} };
+  if (shop.t === null || shop.t === undefined || !Number.isFinite(shop.t)) { shop.t = now; return { made: 0, used: {} }; }
+  const h = Math.max(0, Math.min(48, (now - shop.t) / Math.max(1, hourLen))); shop.t = now; const used = {}; let made = 0;
+  if (h > 0) {
+    for (const it of items || []) {
+      const tg = SIM.mktTarget(it.price, it.stack), n = shop.s[it.id] ?? tg;
+      if (n < tg) { let add = tg * cfg.restock * h;
+        if (it.input) { const have = Math.max(0, (stores && stores[it.input]) || 0) - (used[it.input] || 0), can = have * cfg.perInput / Math.max(1, Math.ceil((it.price || 1) / 8));
+          const full = Math.min(add, can), rest = (add - full) * cfg.trickle; if (full > 0) used[it.input] = (used[it.input] || 0) + Math.ceil(full * Math.max(1, Math.ceil((it.price || 1) / 8)) / cfg.perInput); add = full + rest; }
+        const nn = Math.min(tg, n + add); made += nn - n; shop.s[it.id] = nn; }
+      else if (n > tg) shop.s[it.id] = Math.max(tg, n - (n - tg) * Math.min(1, cfg.decay * h));
+      else shop.s[it.id] = n;
+    }
+    if (shop.g < cfg.purse) shop.g = Math.min(cfg.purse, shop.g + cfg.purse * cfg.purseRefill * h);
+  }
+  if (stores) for (const k in used) stores[k] = Math.max(0, (stores[k] || 0) - used[k]);
+  return { made, used };
+};
+/* whole units on the shelf (emergency stock for essentials) */
+SIM.mktHave = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const n = Math.floor((shop && shop.s[it.id]) ?? SIM.mktTarget(it.price, it.stack)); return it.ess ? Math.max(n, it.stack ? cfg.minStack : cfg.min) : Math.max(0, n); };
+SIM.mktMul = (n, tg, cfg) => { cfg = cfg || SIM.MKT_CFG; const f = tg > 0 ? n / tg : 1; return Math.max(cfg.lo, Math.min(cfg.hi, 1 + cfg.slope * (1 - f))); };
+/* the price of one unit to buy now (whole gold, never below 1) */
+SIM.mktPrice = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), raw = Math.floor((shop && shop.s[it.id]) ?? tg);
+  const m = it.ess && raw <= 0 ? cfg.hi : SIM.mktMul(Math.max(0, raw), tg, cfg); return Math.max(1, Math.round((it.price || 1) * m)); };
+/* what the keeper pays for one unit, as a multiplier on the usual buy-back rate (a glut pays less, a shortage a little more) */
+SIM.mktSellMul = (shop, it, cfg) => { cfg = cfg || SIM.MKT_CFG; const tg = SIM.mktTarget(it.price, it.stack), n = Math.max(0, (shop && shop.s[it.id]) ?? tg), f = tg > 0 ? n / tg : 1;
+  return Math.max(cfg.sellLo, Math.min(cfg.sellHi, 1 - cfg.sellSlope * (f - 1))); };
+/* buying qty from the shop: refused beyond what is on the shelf; the gold goes into the keeper's purse (up to its cap: the rest
+   pays the keeper's suppliers and leaves the economy). Returns { ok, qty, cost, reason } and changes the shop only when ok. */
+SIM.mktBuy = (shop, it, qty, gold, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); if (!(qty > 0)) return { ok: false, reason: 'bad quantity' };
+  const have = SIM.mktHave(shop, it, cfg); if (have < qty) return { ok: false, reason: have ? 'only ' + have + ' left' : 'sold out', have };
+  let cost = 0; const n0 = (shop.s[it.id] ?? SIM.mktTarget(it.price, it.stack));
+  for (let i = 0; i < qty; i++) { cost += SIM.mktPrice(shop, it, cfg); shop.s[it.id] = Math.max(0, ((shop.s[it.id] ?? n0) - 1)); }
+  if (gold !== undefined && gold < cost) { shop.s[it.id] = n0; return { ok: false, reason: 'not enough gold', cost }; }
+  shop.g = Math.min(cfg.purseCap, (shop.g || 0) + cost); return { ok: true, qty, cost };
+};
+/* selling qty to the shop at `each` gold apiece (the caller's buy-back price): limited by the keeper's purse */
+SIM.mktSell = (shop, it, qty, each, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); if (!(qty > 0) || !(each >= 0)) return { ok: false, reason: 'bad quantity' };
+  const afford = each > 0 ? Math.floor((shop.g || 0) / each) : qty; const n = Math.min(qty, afford); if (n <= 0) return { ok: false, reason: 'cannot afford it', qty: 0 };
+  shop.g = Math.max(0, (shop.g || 0) - n * each); shop.s[it.id] = (shop.s[it.id] ?? SIM.mktTarget(it.price, it.stack)) + n; return { ok: true, qty: n, gold: n * each };
+};
+/* deliveries (the merchant's cargo): stock up to twice the target, the rest is not wanted */
+SIM.mktDeliver = (shop, it, qty) => { const tg = SIM.mktTarget(it.price, it.stack), n = shop.s[it.id] ?? tg, room = Math.max(0, tg * 2 - n), q = Math.min(room, Math.max(0, qty | 0)); shop.s[it.id] = n + q; return q; };
+/* the save: one row per shop, only known items with finite counts; bad rows are dropped, missing shops start full */
+SIM.mktRows = (shops, valid) => { const out = []; for (const k in shops || {}) { const s = shops[k]; if (!s || !s.s) continue; const st = {}; for (const id in s.s) { const n = +s.s[id]; if (Number.isFinite(n) && n >= 0 && (!valid || valid(id))) st[id] = Math.round(n * 100) / 100; }
+  out.push({ k, t: Number.isFinite(s.t) ? Math.round(s.t * 10) / 10 : null, g: Number.isFinite(s.g) ? Math.round(s.g) : null, s: st }); } return out; };
+SIM.mktLoad = (rows, valid, cfg) => { cfg = cfg || SIM.MKT_CFG; const out = {}; let dropped = 0; if (!Array.isArray(rows)) return { shops: out, dropped };
+  for (const r of rows) { if (!r || typeof r.k !== 'string' || !r.s || typeof r.s !== 'object') { dropped++; continue; } const s = { t: Number.isFinite(r.t) ? r.t : null, g: Number.isFinite(r.g) ? Math.max(0, Math.min(cfg.purseCap, r.g)) : cfg.purse, s: {} };
+    for (const id in r.s) { const n = +r.s[id]; if (Number.isFinite(n) && n >= 0 && n < 1e5 && (!valid || valid(id))) s.s[id] = n; else dropped++; } out[r.k] = s; }
+  return { shops: out, dropped }; };
+
+/* ---------- camp road trips (§16, §22): which camps travel, and how far ----------
+   kind 'patrol' walks a stretch of the nearest road and back (orcs since v0.53, lizardmen now); 'lurk' (bandits) walks down to the
+   road and waits hidden beside it for a while before going home; 'haunt' (the dead, at night). Camps not listed keep their
+   territory: harpies on their cliffs, trolls and ettins at their gate, spiders in their web (they never leave on a road trip). */
+SIM.ROADTRIP = { orc: { kind: 'patrol', along: 120 }, lizardman: { kind: 'patrol', along: 100 }, bandit: { kind: 'lurk', along: 30, wait: 60 }, skeleton: { kind: 'haunt', along: 80 } };
+SIM.ROADTRIP_KEEP = { harpy: 'its cliffs', troll: 'its gate', ettin: 'its gate', giant_spider: 'its web' };
+
+/* ---------- distant fights with people in them (§25 tier C "bounded encounter resolution") ----------
+   An adventurer row may carry heal: { amt: [lo, hi], every, uses, at } (bandages: below `at` of its health it treats itself every
+   `every` seconds while it has uses). SIM.resolveEncounter reads it; rows report `used`. */
+
+/* ---------- dungeon expeditions (§17, §22 "dungeon expedition") ----------
+   Two adventurers of one town go together: they buy extra supplies, travel to a dungeon from the registry, go down level by level
+   while both are fit, fight and loot their own kills, and retreat to town when one of them is badly hurt, the supplies run low,
+   the haul is full, or the time is up. Bounded so the world is not stripped (§17): one party per dungeon at a time, a rest
+   between expeditions to the same dungeon, a kill cap, never the boss, never a chest (those are yours), never near you.
+   EXP_CFG.power: the least weapon or magery skill (the stronger of the two) for each level of a dungeon, by its depth. */
+SIM.EXP_VERSION = 1;
+SIM.EXP_CFG = { every: 600, rest: 1800, kills: 12, levelKills: 4, time: 900, levelTime: 300, retreatAt: .45, supplies: { bandage: 4, reagent: 4, arrow: 20 }, extra: { bandage: 20, draught: 3, arrow: 120, reagent: 18 },
+  power: [55, 65, 75, 85], follow: 4.5, haul: 450, chance: .35, overrun: 1500 };
+/* may this pair go now? s: { a: { power, hpF, inTown, ghost, crim, mode }, b: {…}, dungeon: { levels, busy, restUntil }, now } */
+SIM.expReady = (s, cfg) => {
+  cfg = cfg || SIM.EXP_CFG; if (!s || !s.a || !s.b || !s.dungeon) return { ok: false, why: 'nobody' };
+  for (const m of [s.a, s.b]) { if (m.ghost || m.crim) return { ok: false, why: 'not fit to go' }; if (!m.inTown || m.mode !== 'town') return { ok: false, why: 'not in town' }; if (m.hpF < .9) return { ok: false, why: 'still hurt' }; }
+  const D = s.dungeon; if (D.busy) return { ok: false, why: 'another party is inside' }; if (s.now < (D.restUntil || 0)) return { ok: false, why: 'the dungeon was visited lately' };
+  const deep = SIM.expDepth(Math.min(s.a.power, s.b.power), D.levels, cfg); if (deep < 1) return { ok: false, why: 'not strong enough' };
+  return { ok: true, deep };
+};
+/* how many levels this party can take on (0: none). levels: number of levels or an array of { power } */
+SIM.expDepth = (power, levels, cfg) => { cfg = cfg || SIM.EXP_CFG; const L = Array.isArray(levels) ? levels : Array.from({ length: Math.max(0, levels | 0) }, (_, i) => ({ power: cfg.power[Math.min(i, cfg.power.length - 1)] })); let d = 0;
+  for (let i = 0; i < L.length; i++) { const need = L[i] && Number.isFinite(L[i].power) ? L[i].power : cfg.power[Math.min(i, cfg.power.length - 1)]; if (power >= need) d = i + 1; else break; } return d; };
+/* what the party does next: 'retreat' (and why), 'deeper', or 'stay'. s: { members: [{ hpF, bandages, draughts, reagents, caster, archer, arrows, ghost }], level, deep, kills, haul, t, levelT } */
+/* s.levelKills: kills on this level (a level counts as worked after levelKills kills, levelTime seconds, or nothing left to fight) */
+SIM.expNext = (s, cfg) => {
+  cfg = cfg || SIM.EXP_CFG; const M = (s && s.members) || []; if (!M.length) return { act: 'retreat', why: 'nobody left' };
+  if (M.some(m => m.ghost)) return { act: 'retreat', why: 'one of us fell' };
+  const hurt = M.find(m => m.hpF < cfg.retreatAt && !(m.draughts > 0)); if (hurt) return { act: 'retreat', why: 'one of us is badly hurt' };
+  const low = M.find(m => (m.caster ? m.reagents < cfg.supplies.reagent : m.bandages < cfg.supplies.bandage) || (m.archer && m.arrows < cfg.supplies.arrow)); if (low) return { act: 'retreat', why: 'supplies running low' };
+  if (s.kills >= cfg.kills) return { act: 'retreat', why: 'enough for one trip' };
+  if (s.haul >= cfg.haul) return { act: 'retreat', why: 'packs full' };
+  if (s.t >= cfg.time) return { act: 'retreat', why: 'time to head back' };
+  const worked = s.levelT >= cfg.levelTime || s.cleared || (s.levelKills || 0) >= cfg.levelKills;
+  if (s.level < s.deep && worked && M.every(m => m.hpF > .7)) return { act: 'deeper', why: 'on to level ' + (s.level + 1) };
+  if (s.level >= s.deep && (s.levelT >= cfg.levelTime || s.cleared)) return { act: 'retreat', why: 'as deep as we dare' };
+  return { act: 'stay', why: 'exploring level ' + s.level };
+};
+/* the save's row for one expedition record (the dungeon's rest timer and the counters); live parties are not saved: a reload
+   sends them home like a patrol */
+SIM.expRows = (D) => { const out = []; for (const k in D || {}) { const d = D[k]; if (d && Number.isFinite(d.restUntil)) out.push({ k, restUntil: Math.round(d.restUntil), trips: d.trips | 0, kills: d.kills | 0 }); } return out; };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = SIM; else root.SIM = SIM;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
