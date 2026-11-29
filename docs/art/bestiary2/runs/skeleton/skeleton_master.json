@@ -1,0 +1,76 @@
+{
+ "source_glb": "assets/art/ludo/skeleton/v1.0.0/model/skeleton_rigged.glb",
+ "source_glb_sha256": "4660ae60292d3e28f2d64f90d6bec99bce0a31a774f39ae8a50edef803dbc914",
+ "blender": "5.3.0",
+ "height_m": 1.8,
+ "scale": 1.796633,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 27,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Walk0",
+  "Idle",
+  "Attack",
+  "Hit",
+  "Death"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "root",
+ "clips": {
+  "Idle": {
+   "frames": 61,
+   "fps": 24.0,
+   "cycle_frames": 30,
+   "cycle_start": 15,
+   "cycles": 2.0,
+   "pin_root": false,
+   "source": "idle_idle_loop_quaternius.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 84,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack_1h_slash_diagonal.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 9,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit_hit_chest_quaternius.glb",
+   "mode": "converted"
+  },
+  "Death": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "corpse_shift_m": [
+    0.011,
+    -0.131
+   ],
+   "corpse_size_m": [
+    1.205,
+    2.7
+   ],
+   "pin_root": true,
+   "source": "death_death01_quaternius.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
+}

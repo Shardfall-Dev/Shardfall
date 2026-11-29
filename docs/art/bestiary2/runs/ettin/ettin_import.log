@@ -1,0 +1,22 @@
+06:04:48 | INFO: Data are loaded, start creating Blender stuff
+06:04:48 | INFO: Blender create Mesh node geometry_0
+06:04:48 | INFO: glTF import finished in 0.25s
+import_ludo_base: clip conversion check on Walk0: 0.0000 m
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/idle_idle_loop_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_26, bone_27, bone_28, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37 (left at rest)
+import_ludo_base: Idle <- idle_idle_loop_quaternius.glb: 61 frames at 24 fps, one cycle = frames 16-46 (2.00 cycles in the clip)
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/attack_1h_slash_diagonal.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_26, bone_27, bone_28, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37 (left at rest)
+import_ludo_base: Attack <- attack_1h_slash_diagonal.glb: 84 frames at 24 fps, does not repeat
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/hit_hit_chest_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_26, bone_27, bone_28, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37 (left at rest)
+import_ludo_base: Hit <- hit_hit_chest_quaternius.glb: 9 frames at 24 fps, does not repeat
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/death_death01_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_26, bone_27, bone_28, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37 (left at rest)
+import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/death_death01_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_26, bone_27, bone_28, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37 (left at rest)
+import_ludo_base: Death <- death_death01_quaternius.glb: 59 frames at 24 fps, does not repeat
+Info: Saved as "ettin.blend"
+import_ludo_base: saved C:\Users\pitre\Projects\Shardfall-blender\work\ettin.blend
+  armature "Armature", 46 bones, scale 2.1232, height 2.000 m, feet z 0.0000
+  layers: body
+  actions: Walk0, Idle, Attack, Hit, Death
+  next: blender -b C:\Users\pitre\Projects\Shardfall-blender\work\ettin.blend -P tools/sprites3d/sf_render.py -- --config <config.json> --preview
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit
