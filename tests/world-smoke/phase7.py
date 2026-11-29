@@ -136,10 +136,12 @@ with sync_playwright() as p:
   J(pg, '(' + (SEED % 7) + ')(__SF)')
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); if (!h.npcDead) S.npcDies(h, null); for (const m of T.band()) m.carryN = 0;
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy }; const cargo = T.uids(L.cargo);
-    T.run(300, () => Rd.loot || !S.AMB.raid); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
-    for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
-    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
-  check(r.get('tr', -1) > 0 and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
+    /* every step, not T.run's every other one: a raider standing beside Tobin when he drops the cart can grab a share in the very next
+       step (seen when the dice changed with v0.93), and what a raider carries goes into its remains, not back onto the road */
+    for (let i = 0; i < 6000 && !Rd.loot && S.AMB.raid; i++) S.update(.05); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
+    const left = T.uids(Rd.loot.cont.items); for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
+    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, left, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
+  check(r.get('tr', -1) > 0 and r['left'] == r['cargo'] and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
   r = J(pg, "() => { const L = __T.t().life; const t = __T.run(200, () => L.phase === 'selling'); return { t, town: L.town } }")
   check(r['t'] > 0, f"and carries on to {r['town']}", r)
 
