@@ -14,10 +14,12 @@
   "clips": 21.0,
   "roster1": 27.0,
   "roster2": 18.0,
-  "roster3": 31.5
+  "roster3": 31.5,
+  "look_f": 27.5,
+  "fclips": 7.0
  },
  "roster_total": 76.5,
- "grand_total": 210.5,
+ "grand_total": 245.0,
  "jobs": [
   {
    "budget": "gear2",
@@ -898,6 +900,198 @@
    "request_id": "sf-look-plate-a1-model",
    "id": "7ed755df-4078-4c13-9ed2-f3d395afc673",
    "credits": 5.0
+  },
+  {
+   "budget": "look_f",
+   "item": "f_leather_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-f-leather-a1",
+   "id": "f15798ea-2117-46ef-9094-a752e4b89434",
+   "credits": 0.5
+  },
+  {
+   "budget": "look_f",
+   "item": "f_chain_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-f-chain-a1",
+   "id": "8dd4acdb-ebb1-4bda-86f2-7a8e72b94c8f",
+   "credits": 0.5
+  },
+  {
+   "budget": "look_f",
+   "item": "f_plate_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-f-plate-a1",
+   "id": "238df469-6d7b-48e7-952b-bce67a747a04",
+   "credits": 0.5
+  },
+  {
+   "budget": "look_f",
+   "item": "f_common_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-f-common-a1",
+   "id": "1a1e8a9f-50b5-4855-b6c7-64dd2abc6fd9",
+   "credits": 0.5
+  },
+  {
+   "budget": "look_f",
+   "item": "f_work_a1",
+   "tool": "create3DModelImage",
+   "request_id": "sf-look-f-work-a1",
+   "id": "a03b3833-3f8a-4086-bd41-2a279bbf0aaa",
+   "credits": 0.5
+  },
+  {
+   "budget": "look_f",
+   "item": "f_common_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-f-common-a1-model",
+   "id": "42c50d8e-e34c-4f44-94aa-771fab547870",
+   "credits": 5.0
+  },
+  {
+   "budget": "look_f",
+   "item": "f_work_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-f-work-a1-model",
+   "id": "74e7777a-d0bc-40d9-92d1-d0f31c0a5b97",
+   "credits": 5.0
+  },
+  {
+   "budget": "look_f",
+   "item": "f_leather_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-f-leather-a1-model",
+   "id": "8b2a9914-331e-4b52-92b6-bca3d180a6d7",
+   "credits": 5.0
+  },
+  {
+   "budget": "look_f",
+   "item": "f_chain_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-f-chain-a1-model",
+   "id": "f0c1f118-d232-49fe-b003-484dbc22ca18",
+   "credits": 5.0
+  },
+  {
+   "budget": "look_f",
+   "item": "f_plate_a1",
+   "tool": "create3DModel:prop+rig",
+   "request_id": "sf-look-f-plate-a1-model",
+   "id": "d35106f5-9890-46b1-9c09-fce744bb0c4e",
+   "credits": 5.0
+  },
+  {
+   "budget": "fclips",
+   "item": "bash1h_overhead",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-bash1h_overhead",
+   "id": "7fb73d11-72c8-4ff7-9405-bcf80de86cd5",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "block",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-block",
+   "id": "a1f257a4-09ac-4750-9bfd-86b498c461f9",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "bow",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-bow",
+   "id": "eb1dc3ae-22ad-46ca-88ef-6d243438609b",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "crossbow",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-crossbow",
+   "id": "e68e851c-c478-48a1-bed9-932a53a2eff9",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "overhead2h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-overhead2h",
+   "id": "f3d29494-0bd1-4fda-98ea-0c465be84561",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "peace_idle",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-peace_idle",
+   "id": "6ccd28d7-971c-4d92-b2d3-d28e6aaef5a7",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "peace_run",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-peace_run",
+   "id": "60167cb9-3322-4d64-baf3-742d68c779a6",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "peace_walk",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-peace_walk",
+   "id": "db19c840-450b-4fd0-80d0-62d70a3216b9",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "polearm",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-polearm",
+   "id": "a0fef395-0949-415b-bdb8-6987a14cd4a2",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "slash1h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-slash1h",
+   "id": "b3513ab0-3800-4b23-b065-ea89e4950c8d",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "thrust1h",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-thrust1h",
+   "id": "c7648eff-dd68-40bd-9a12-ba8c065e1261",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "war_idle_mace",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-war_idle_mace",
+   "id": "04d4e98c-6cc7-453f-89e1-39c7bf1bfd4c",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "war_run",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-war_run",
+   "id": "95f6d4de-23db-4a37-ab70-ca645cf9c8e6",
+   "credits": 0.5
+  },
+  {
+   "budget": "fclips",
+   "item": "war_walk",
+   "tool": "animate3DModelPreset",
+   "request_id": "sf-fclip-war_walk",
+   "id": "422bcf76-5a2b-421b-92f3-3b98f701c156",
+   "credits": 0.5
   }
  ]
 }

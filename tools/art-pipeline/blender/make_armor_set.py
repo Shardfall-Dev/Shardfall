@@ -414,6 +414,9 @@ def ludo_piece(rig, S, key, layer_override=None):
         me.transform(Matrix.Translation(Vector(((lo.x + hi.x) / 2 - (a.x + b.x) / 2, (lo.y + hi.y) / 2 - (a.y + b.y) / 2 + 0.004, lo.z - 0.02 - a.z))))
         fitinfo = {'scale': round(s, 4), 'head_bbox_m': [round(x, 3) for x in (hi - lo)]}
     elif fit == 'sword':
+        if D.get('pre_rot_deg'):   # a model whose length is not its z (a crossbow lies along y): turn it upright first
+            for ax, deg in zip('XYZ', D['pre_rot_deg']):
+                if deg: me.transform(Matrix.Rotation(math.radians(deg), 4, ax))
         me.transform(Matrix.Translation(Vector((0, 0, -D['grip_y']))))
         if D.get('spin_deg'): me.transform(Matrix.Rotation(math.radians(D['spin_deg']), 4, 'Z'))   # blade into the swing plane
         a, b = bb(); s = D['length_m'] / (b.z - a.z)
@@ -459,6 +462,8 @@ def resolve(S, ref):
 def main():
     global ROOT
     o = args(); S = expand_ludo_items(json.load(open(o['sets']))); ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(o['sets'])))))
+    if o['outfit'].startswith('ludo.') and o['outfit'] not in S['outfits']:   # one Ludo item on its own (a weapon over a dressed figure)
+        S['outfits'][o['outfit']] = {'about': 'single item', 'pieces': [o['outfit']]}
     if o['outfit'] not in S['outfits']: raise SystemExit('make_armor_set: no outfit %s (have %s)' % (o['outfit'], ', '.join(S['outfits'])))
     arm = bpy.data.objects['Armature']; body = [x for x in bpy.data.collections['body'].objects if x.type == 'MESH'][0]
     arm.data.pose_position = 'REST'; bpy.context.view_layer.update()

@@ -46,6 +46,8 @@ def main():
     cols = int(o['cols']); gap = 0.42; rows = (len(keys) + cols - 1) // cols; row_h = 2.3
     for i, k in enumerate(keys):
         D = L[k]; ob = load(D); me = ob.data; ob.name = k
+        for ax, deg in zip('XYZ', D.get('pre_rot_deg', (0, 0, 0))):
+            if deg: me.transform(Matrix.Rotation(math.radians(deg), 4, ax))
         me.transform(Matrix.Translation(Vector((0, 0, -D['grip_y']))))
         if D.get('spin_deg'): me.transform(Matrix.Rotation(math.radians(D['spin_deg']), 4, 'Z'))
         zs = [v.co.z for v in me.vertices]; s = D['length_m'] / (max(zs) - min(zs))

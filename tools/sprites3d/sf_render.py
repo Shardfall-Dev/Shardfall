@@ -326,7 +326,8 @@ def main():
                     times = frame_times(act, A)
                 if o['preview']: times = times[:1]
                 for d in dirs:
-                    table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg']))
+                    # "turn_deg": a clip that aims off the figure's facing (the crossbow and bow clips shoot along the right arm)
+                    table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg'] + A.get('turn_deg', 0.0)))
                     for fi, t in enumerate(times):
                         sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
                         # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
