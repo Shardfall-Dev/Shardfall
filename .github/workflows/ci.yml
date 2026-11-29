@@ -89,6 +89,7 @@ jobs:
           run gear        python3 tests/gear-smoke/run.py "$G"
           run painted     python3 tests/painted-smoke/run.py "$G"
           run hero3d      python3 tests/hero3d-smoke/run.py "$G"
+          run npc3d       python3 tests/npc3d-smoke/run.py "$G"
           run ui-shell    python3 tests/ui-shell-smoke/run.py "$G"
           run keys        python3 tests/keys-smoke/run.py "$G"
           run controls    python3 tests/controls-smoke/run.py "$G"

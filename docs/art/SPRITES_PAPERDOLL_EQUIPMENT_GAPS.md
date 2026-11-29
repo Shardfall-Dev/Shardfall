@@ -96,3 +96,23 @@ Source: `SF.WARDROBE.OVERLAYS` and `SF.WARDROBE.PROPS`. #39 drew these on its ow
 5. A sign-off pass, then turn on the new art by default (§6).
 6. World: a clean male base body in the 9-animation set, as one test direction first (S), then all 8. After that, the female body, then the overlays (§3).
 7. Wardrobe heraldry and aprons (§5), plus the code to draw overlays.
+
+
+## NPC 3D coverage (v0.88)
+
+NPCs are drawn from the HERO3D sheets (`assets/art/blender/hero3d/v1.0.0/`, `src/npc3d.js`). What each look-assignment role gets today, and what is still missing:
+
+| Piece (bible master) | v0.88 | Next |
+|---|---|---|
+| Shirt, trousers (M01, M02) | common clothes, recoloured to the wardrobe palette | — |
+| Work clothes / long apron | work outfit (shirt + apron), shirt recoloured | short apron, vest as their own looks |
+| Fitted leather, studded, ring (M12) | leather outfit | studded / ring patterns |
+| Mail (M13) | chain outfit (chain and ringmail) | — |
+| Plate (M15) | plate outfit | plate arms over mail (mixed sets) |
+| Robe (M08) | **missing**: common clothes in the robe colour | robe outfit (new mesh; no Ludo model owned) |
+| Surcoat / tabard (M09), heraldry | **missing** | tabard overlay sheet, recoloured to the regional primary |
+| Cloak (M10) | **missing** | cloak overlay sheet |
+| Helmets (M16) | **missing** | overlay sheets from owned GLBs: open_helm, closed_helm, norse_helm, bascinet, plate_helm (`assets/art/ludo/items-batch2`, `items-pilot`) |
+| Shields (M17) | **missing** | overlay sheets from owned GLBs: metal_shield, heater_shield, kite_shield, wooden_shield, buckler |
+| Weapons | the 15 rendered game weapons; the guard's or bandit's wardrobe weapon | staff (owned: gnarled_staff), smith hammer (owned) |
+| Props | pickaxe, hatchet, knife (rendered weapons) | fishing rod, book, tankard, lantern and the rest |

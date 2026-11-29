@@ -1,0 +1,120 @@
+/* ================= NPCs ON THE 3D SPRITES (v0.88) =================
+   Townsfolk, guards, NPC adventurers, the hireling and human enemies are drawn from the same Blender-rendered sheets as the
+   player (src/hero3d-art.js, HERO3D; drawPlayer3D in src/game.js), dressed by the wardrobe (src/wardrobe.js, SF.WARDROBE),
+   which follows docs/art/NPC_LOOK_ASSIGNMENTS.md and the costume matrix. Cosmetic only: nothing here is an item anyone owns.
+
+   What an NPC looks like (n3Look):
+     · body: the wardrobe identity (male or female, stable per actor id);
+     · outfit sheet from the chest piece, exactly like the player: plate → plate, chain or ringmail → chain, leather, studded
+       or bone → leather; otherwise the work clothes (shirt and apron) for apron trades and labourers, else the common clothes;
+     · colour: the common and work clothes take the wardrobe palette (shirt, or robe, colour on the cloth between shoulders
+       and hem; trouser colour on the dark cloth below it) through a luminance-keeping recolour, so a crowd varies without new art; armour keeps its rendered look;
+     · held: the wardrobe weapon (guards, bandits) or the working prop when it is one of the rendered tools (pickaxe, hatchet,
+       knife), drawn as the second sheet like the player's weapon.
+   Not rendered yet (the wardrobe still records them; next armour batch on the owner's PC): helmets and caps, shields, cloaks,
+   tabards and heraldry, robes (drawn as recoloured common clothes), aprons on non-work outfits, and the props without a model.
+
+   Pose comes from the simulation (walking, running, war stance, lunges, mob strikes, hits, knocked down); timings stay the
+   simulation's. Recoloured strips (one canvas per look × clip × direction) are built a few per frame and kept in a bounded
+   cache; until a strip is ready the uncoloured sheet is drawn, and until a sheet is loaded the previous sprite is drawn.
+   Off with ?npc3d=0, and whenever the 3D player is off (?hero3d=0, or the page opened from disk). */
+const N3 = { strips: new Map(), px: 0, MAXPX: 8e6, frame: -1, built: 0, PER_FRAME: 2,
+  off: (() => { try { return new URLSearchParams(location.search).get('npc3d') === '0'; } catch (_) { return false; } })() };
+// roles whose look-assignment base family is the work clothes (docs/art/NPC_LOOK_ASSIGNMENTS.md §2), besides the apron trades
+const N3_WORK = new Set(['blacksmith', 'farmer', 'fisher', 'fishmonger', 'sailor', 'miner', 'woodcutter', 'tanner']);
+const N3_PROP = { pickaxe: 'pickaxe', hatchet: 'hatchet', knife: 'knife' };   // wardrobe props that are rendered game tools → HERO3D.weapons key
+function n3OutfitOf(chestId, work) {
+  const ch = chestId || '';
+  if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone)/.test(ch)) return 'leather';
+  return work ? 'work' : 'common';
+}
+function n3WeaponJob(id) {
+  if (!id) return null; const m = HERO3D.weapons[id]; if (m) return 'weapon_' + m[0];
+  const d = SF.WEAPONS && SF.WEAPONS[id], fam = d && d.fam; if (!fam) return null;   // an unlisted weapon: its family's look (a staff has none)
+  const alt = Object.keys(HERO3D.weapons).find(k => HERO3D.weapons[k][1] === fam); return alt ? 'weapon_' + HERO3D.weapons[alt][0] : null;
+}
+const n3Hex = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null;
+/* the look of an actor, re-checked twice a second (activity changes slowly); null → not a human this renderer draws */
+function n3Look(e) {
+  if (e._n3 !== undefined && GT - (e._n3T || 0) < .5) return e._n3; e._n3T = GT;
+  let L = null;
+  if ((e.kind === 'ally' || e.adv) && e.equip) {   // real equipment: exactly what they wear (the hireling, NPC adventurers)
+    const id = e.actorId || e.aid || e.name || 'ally', body = e.kind === 'ally' ? 'female' : (SF.WARDROBE ? SF.WARDROBE.identityFor(id, {}).body : 'male');
+    const q = e.equip, w = q.weapon, wid = w && ((SF.ITEMS[w.id] && SF.ITEMS[w.id].wpn) || w.id);
+    L = { body, outfit: n3OutfitOf(q.chest && q.chest.id, !!q.tunic), wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null, shirt: null, trous: null };
+  } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
+    const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
+    if (e._n3 !== undefined && e._n3Sig === sig) return e._n3; e._n3Sig = sig;
+    const D = SF.WARDROBE.resolve(e, c);
+    if (D) {
+      const pc = D.pieces, apron = D.overlays.some(o => /^apron/.test(o.id)), work = apron || N3_WORK.has(D.role);
+      const outfit = n3OutfitOf(pc.chest && pc.chest.id, work), cloth = outfit === 'common' || outfit === 'work';
+      const top = pc.robe || pc.shirt, wid = D.weapon ? D.weapon.id : (D.prop && N3_PROP[D.prop]) || null;
+      L = { body: D.body === 'female' ? 'female' : 'male', outfit, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
+        shirt: cloth ? n3Hex(top && top.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null };
+    }
+  }
+  if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || ''); }
+  return e._n3 = L;
+}
+/* the simulation's state → the 3D clip and frame (visual only) */
+function n3Clip(e, L) {
+  const n = c => (HERO3D.clips[c] || { n: 1 }).n, seed = ((e.id || 0) * .37) % 1, atk = HERO3D.families[L.fam] || 'Bash1h';
+  if (e.downed) return ['Death', n('Death') - 1];
+  if (e.kind === 'mon') { if (e.state === 'tele') return [atk, 2]; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return [atk, 5]; }
+  if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];
+  if (e.hitT && GT - e.hitT < .3) return ['Hit', Math.min(n('Hit') - 1, Math.floor((GT - e.hitT) / .3 * n('Hit')))];
+  const foe = !!(e.foe || (e.kind === 'mon' && e.target));
+  if (e.speed > .3) { const c = foe ? 'WarWalk' : e.speed > 5.6 ? 'Run' : 'Walk'; return [c, Math.floor(GT * (HERO3D.clips[c].fps || 10) + seed * 8) % n(c)]; }
+  if (foe) return ['WarIdle', Math.floor(GT * 4 + seed * 4) % n('WarIdle')];
+  return ['Idle', Math.floor(GT * 4 + seed * 4) % n('Idle')];
+}
+/* the palette recolour: cloth from the shoulders to the hem (cell rows 44 to the hem, 73 male / 76 female; both bodies' figures stand on 64,106 at 72 px) →
+   the shirt colour (light cloth and its neutral shadows), neutral dark cloth below the hem → the trouser colour. Skin, hair,
+   leather, the outline and the apron are saturated or out of band and keep their pixels; lightness is kept, so folds stay.
+   w = the strip width (a strip is one 128-px row of cells). */
+const N3_TOP = 44, N3_HEM = { male: 74, female: 77 };   // the female body is 1.72 m and her shirt runs a little longer
+function n3Tint(a, shirt, trous, w, hem) {
+  const H = hem || N3_HEM.male;
+  const S = shirt && [parseInt(shirt.slice(1, 3), 16), parseInt(shirt.slice(3, 5), 16), parseInt(shirt.slice(5, 7), 16)];
+  const T = trous && [parseInt(trous.slice(1, 3), 16), parseInt(trous.slice(3, 5), 16), parseInt(trous.slice(5, 7), 16)];
+  const put = (i, C, k) => { for (let j = 0; j < 3; j++) { const v = k > 1 ? C[j] + (255 - C[j]) * Math.min(1, (k - 1) * .5) : C[j] * k; a[i + j] = v > 255 ? 255 : v; } };
+  for (let i = 0; i < a.length; i += 4) {
+    if (!a[i + 3]) continue; const y = w ? ((i >> 2) / w | 0) % 128 : 60;
+    if (y < N3_TOP) continue;
+    const r = a[i], g = a[i + 1], b = a[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = (mx - mn) / (mx + 1), l = r * .299 + g * .587 + b * .114;
+    if (l < 28) continue;
+    const neutral = sat < .2 && r - b <= 10 && b - r <= 12;
+    if (y < H) { if (S && (l >= 88 ? sat < .3 : neutral)) put(i, S, l / 200); }
+    else if (T && l < 88 && neutral) put(i, T, l / 50);
+  }
+}
+function n3Strip(L, clip, dir, im) {
+  const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
+  if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
+  if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++;
+  const C = HERO3D.cell[0], w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
+  g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
+  try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body]); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
+  N3.strips.set(k, s); N3.px += w * C;
+  while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
+  return s;
+}
+/* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
+function drawNpc3D(g, e, x, y) {
+  if (N3.off || H3.off || typeof HERO3D === 'undefined') return false;
+  if (!(e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
+  const L = n3Look(e); if (!L) return false;
+  if (e._n3Pre !== L.key + L.wj) { e._n3Pre = L.key + L.wj; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death']) { h3Sheet(L.body, L.job, c, false); if (L.wj) h3Sheet(L.body, L.wj, c, false); } }
+  const [clip, fr] = n3Clip(e, L), im = h3Sheet(L.body, L.job, clip, false) || h3Sheet(L.body, L.job, 'Idle', false); if (!im) return false;
+  const useClip = im === h3Sheet(L.body, L.job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
+  const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
+  if (e.ghost) g.globalAlpha = .75;
+  g.imageSmoothingEnabled = false;
+  const st = (L.shirt || L.trous) && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
+  if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
+  const wi = L.wj && !e.downed && h3Sheet(L.body, L.wj, useClip, false); if (wi) g.drawImage(wi, f * C, dir * C, C, C, X, Y, C, C);
+  return true;
+}
+/* test and developer access */
+globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint };
