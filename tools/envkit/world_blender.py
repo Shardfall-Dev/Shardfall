@@ -123,13 +123,14 @@ def stump(seed):
 # ---------------------------------------------------------------- cliffs
 CLIFF_H = 1.35
 def cliff(mask, v):
+    CH = CLIFF_H if v == 1 else CLIFF_H + .3      # variant 2 stands a little taller so a mass of tiles has a ragged skyline and faces
     """one tile of cliff rock: a block subdivided and displaced by 3D noise on its exposed faces; edges shared with
     another cliff tile stay flat and full height so neighbours join; strata ledges in the face"""
     seed = Vector((v * 17.3, mask * 3.1, 0)); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=9, use_grid_fill=True)
     nb = [(mask >> i) & 1 for i in range(4)]   # N E S W
     for vt in bm.verts:
-        x, y, z = vt.co.x + .5, -vt.co.y + .5, (vt.co.z + .5) * CLIFF_H        # game coordinates in the tile
+        x, y, z = vt.co.x + .5, -vt.co.y + .5, (vt.co.z + .5) * CH        # game coordinates in the tile
         # exposed sides: push in/out by noise, tapered to 0 at a side shared with a cliff neighbour
         p = Vector((x * 2.6, y * 2.6, z * 2.2)) + seed; n = noise.noise(p) * .5 + noise.noise(p * 2.7) * .3 + noise.noise(p * 6.1) * .12
         strata = math.sin(z * 9.0 + noise.noise(p * .7) * 2) * .035
@@ -142,10 +143,13 @@ def cliff(mask, v):
         if (x < .01 and nb[3]) or (x > .99 and nb[1]): dy *= 0
         if (y < .01 and nb[0]) or (y > .99 and nb[2]): dx *= 0
         dz = 0.0
-        if z > CLIFF_H - .01:
+        if z > CH - .01:
             edge = min(x if not nb[3] else 1, 1 - x if not nb[1] else 1, y if not nb[0] else 1, 1 - y if not nb[2] else 1)
             inner = min(x, 1 - x, y, 1 - y)
             dz = noise.noise(p * 1.4) * .05 * min(1, edge * 4) - max(0, .25 - edge) * .5   # flat where it meets a neighbour
+            # relief on the rock top so a mass of cliff tiles reads as raised rock, not a flat plateau: a low bump that is zero on
+            # every tile edge (neighbours join level) and a little taller where the noise is high
+            dz += (noise.noise(p * .9 + Vector((5, 5, 5))) * .5 + .55) * .24 * min(1, inner * 4.5) * min(1, inner * 4.5)
         if z < .01: dx *= .3; dy *= .3
         vt.co.x = (x + dx) - .5; vt.co.y = -((y + dy) - .5); vt.co.z = z + dz
     bmesh.ops.translate(bm, vec=Vector((.5, -.5, 0)), verts=bm.verts)
