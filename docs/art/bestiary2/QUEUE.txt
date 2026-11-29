@@ -11,3 +11,12 @@ ettin
 lich
 deer
 boar
+cougar
+horse
+cow
+sheep
+mummy
+wraith
+headless_one
+cyclops
+daemon

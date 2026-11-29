@@ -63,3 +63,6 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-28T23:54Z	2	sheep	animate3DModel attack	00141a4a-3edb-4572-a812-00be08e9139e	0.5	submitted	clips2
 2026-11-28T23:54Z	2	sheep	animate3DModel hit	e3fb7e54-3b90-43d2-9ec7-c8c4b83072be	0.5	submitted	clips2
 2026-11-28T23:54Z	2	alligator	create3DModel (failed, 500, 0 charged)	fce9fdb0-57dc-4037-a179-0d943f1ac873	0	failed	models2
+2026-11-29T00:07Z	2	goat	animate3DModel idle	355c78c9-30de-4128-9f24-aef056f38d1c	0.5	submitted	clips2
+2026-11-29T00:07Z	2	goat	animate3DModel attack	ea40fdab-8b9a-4b6f-bbc1-b1a797a00a08	0.5	submitted	clips2
+2026-11-29T00:07Z	2	goat	animate3DModel hit	789dd158-d544-4edc-9f8f-7826aa6c636a	0.5	submitted	clips2
