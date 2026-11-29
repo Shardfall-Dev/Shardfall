@@ -184,6 +184,8 @@ SK.TRAINERS = {
   scholar: ['cartography', 'itemidentification', 'inscription'],
   innkeeper: ['cooking', 'musicianship', 'peacemaking', 'provocation', 'enticement'],
   provisioner: ['camping', 'cooking'],
+  armourer: ['blacksmithy', 'armslore'], musician: ['musicianship', 'peacemaking', 'provocation', 'enticement'], weighmaster: ['mining', 'itemidentification'],   // Mynoc's trades (v0.55, src/mynoc-people.js)
+  butcher: ['cooking'], tanner: ['tailoring'],
   outlaw: ['hiding', 'stealth', 'stealing', 'snooping', 'lockpicking', 'poisoning', 'removetrap', 'detectinghidden', 'begging', 'fencing'] };
 SK.REQUIRES = { stealth: [['hiding', 80]], removetrap: [['lockpicking', 50], ['detectinghidden', 50]] };   // real skill
 SK.meetsReq = (ch, k) => (SK.REQUIRES[k] || []).every(([r, n]) => SK.base(ch, r) >= n);

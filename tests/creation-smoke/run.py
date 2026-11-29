@@ -186,7 +186,7 @@ with sync_playwright() as p:
     # ================= play: a smith mines, smelts and forges in Mynoc =================
     ctx, pg, errs = page(b); quick(pg, {'name': 'Tess', 'template': 'blacksmith', 'town': 'mynoc'})
     r = J(pg, """(() => { const S = __SF, P = S.P, SF = S.SF; const step = (sec) => { for (let i = 0; i < Math.round(sec / .05); i++) S.update(.05); }; S.setRng(() => .1);
-      const FG = S.annWarp(556.5, 291.9); let face = null, fd = 1e9; for (let y = S.ANN.mine.y0 - 1; y <= S.ANN.mine.y1 + 1; y++) for (let x = S.ANN.mine.x0 - 1; x <= S.ANN.mine.x1 + 1; x++) if (S.tAt(x, y) === S.T.RK) { let spot = null; for (const [dx, dy] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) if (S.canStand(P, x + .5 + dx, y + .5 + dy)) { spot = [x + .5 + dx, y + .5 + dy]; break; } if (spot) { const d = Math.hypot(x - FG[0], y - FG[1]); if (d < fd) { fd = d; face = { x, y, spot }; } } }
+      const FG = S.annWarp(562.5, 296.9); let face = null, fd = 1e9; for (let y = S.ANN.mine.y0 - 1; y <= S.ANN.mine.y1 + 1; y++) for (let x = S.ANN.mine.x0 - 1; x <= S.ANN.mine.x1 + 1; x++) if (S.tAt(x, y) === S.T.RK) { let spot = null; for (const [dx, dy] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) if (S.canStand(P, x + .5 + dx, y + .5 + dy)) { spot = [x + .5 + dx, y + .5 + dy]; break; } if (spot) { const d = Math.hypot(x - FG[0], y - FG[1]); if (d < fd) { fd = d; face = { x, y, spot }; } } }
       P.x = face.spot[0]; P.y = face.spot[1]; const node = { kind: 'node', x: face.x, y: face.y, t: S.T.RK, skill: 'mining', name: 'rock face' }; P.sel = node;
       for (let k = 0; k < 40 && SF.count(P.pack, 'ore') < 6; k++) { if (!P.task) S.startGather(node); step(2.2); }
       const ore = SF.count(P.pack, 'ore'); P.x = FG[0]; P.y = FG[1]; P.sel = null;

@@ -118,7 +118,7 @@ function ambPhase(Rd, ph, why) { if (Rd.phase === ph) return; Rd.phase = ph; Rd.
 /* ---------- each raider, while idle (src/ecology.js ecoIdle asks this): walk out, plunder, walk home ---------- */
 function ambRaidStep(m, dt, step) {
   const Rd = m.raid, d = MON[m.type];
-  if (Rd.phase === 'wait') { if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 2) return ambWalk(m, dt, m.raidAt, 'raid'); m.hidden = true; m.act = 'lying in wait'; return; }
+  if (Rd.phase === 'wait') { if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 2.5) return ambWalk(m, dt, m.raidAt, 'raid'); m.hidden = true; m.act = 'lying in wait'; return; }
   if (Rd.phase === 'out' || Rd.phase === 'strike') { m.act = Rd.phase === 'out' ? 'raid (out)' : 'raid'; if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) > 1.6) return ambWalk(m, dt, m.raidAt, 'raid'); m.nav = null; return; }
   if (Rd.phase === 'plunder') { const c = Rd.loot; m.act = 'plundering';
     if (!c || c.gone || m.raidTook) { m.act = 'guarding the haul'; return; }
