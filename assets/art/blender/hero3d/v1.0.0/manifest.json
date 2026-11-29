@@ -263,6 +263,22 @@
     "WarIdle",
     "WarWalk"
    ],
+   "outfit_cloak": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "outfit_common": [
     "Bash1h",
     "Bow",
@@ -296,6 +312,38 @@
     "WarWalk"
    ],
    "outfit_plate": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_robe": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_tabard": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -597,6 +645,22 @@
     "WarIdle",
     "WarWalk"
    ],
+   "outfit_cloak": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "outfit_common": [
     "Bash1h",
     "Bow",
@@ -630,6 +694,38 @@
     "WarWalk"
    ],
    "outfit_plate": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_robe": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "outfit_tabard": [
     "Bash1h",
     "Bow",
     "Cast1h",
