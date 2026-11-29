@@ -1,13 +1,13 @@
-00:50:09 | INFO: Data are loaded, start creating Blender stuff
-00:50:09 | INFO: Blender create Mesh node geometry_0
-00:50:09 | INFO: glTF import finished in 0.18s
+04:55:43 | INFO: Data are loaded, start creating Blender stuff
+04:55:43 | INFO: Blender create Mesh node geometry_0
+04:55:44 | INFO: glTF import finished in 0.17s
 import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
 import_ludo_base: Idle <- idle.glb: 59 frames at 24 fps, does not repeat
 import_ludo_base: Attack <- attack.glb: 59 frames at 24 fps, does not repeat
 import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
 Info: Saved as "deer.blend"
 import_ludo_base: saved C:\Users\pitre\Projects\Shardfall-blender\work\deer.blend
-  armature "Armature", 29 bones, scale 1.6921, height 1.700 m, feet z 0.0000
+  armature "Armature", 29 bones, scale 1.3935, height 1.400 m, feet z 0.0000
   layers: body
   actions: Idle, Attack, Hit
   next: blender -b C:\Users\pitre\Projects\Shardfall-blender\work\deer.blend -P tools/sprites3d/sf_render.py -- --config <config.json> --preview

@@ -13,8 +13,8 @@
  ],
  "supersample": 2,
  "elevation_deg": 30,
- "figure_height_m": 1.7,
- "figure_px": 68,
+ "figure_height_m": 1.4,
+ "figure_px": 56,
  "facing_offset_deg": -0.0,
  "outline": "#1c140e",
  "alpha_cut": 0,
@@ -99,7 +99,7 @@
   "walk": {
    "frames": 24,
    "duty": 0.6,
-   "stride_m": 1.2,
+   "stride_m": 1.0,
    "lift_m": 0.12,
    "bob_m": 0.02,
    "sway_deg": 3,
@@ -150,7 +150,7 @@
    "action": "Death",
    "frames": 8,
    "loop": false,
-   "drift_back_m": 0.8
+   "drift_back_m": 0.5
   }
  ],
  "bestiary": {
@@ -167,7 +167,7 @@
    "walk": {
     "action": "Walk",
     "pick": "all",
-    "strideTiles": 1.06,
+    "strideTiles": 0.883,
     "loop": true
    },
    "attack": {
@@ -222,12 +222,12 @@
    }
   ],
   "weapon_drop_px": 8,
-  "replaces": "1.1.0"
+  "replaces": "1.1.0-draft01"
  },
- "scale_note": "1.7 m tall (68 px).",
+ "scale_note": "1.4 m (56 px) at 40 px per metre incl. antlers; was 68 px but the lying corpse spanned the cell.",
  "pipeline": {
   "glb": "assets/art/ludo/deer/v1.0.0/model/deer_rigged.glb",
-  "height_m": 1.7,
+  "height_m": 1.4,
   "centre": "bbox",
   "quadruped": true,
   "anims": [],
