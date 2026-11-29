@@ -46,7 +46,7 @@ with sync_playwright() as p:
     const ids = S.ents.filter(e => !e.gone && e.actorId).map(e => e.actorId), dup = ids.length - new Set(ids).size;
     const W = S.SF ? S.SF.WARDROBE : SF.WARDROBE, wd = R.map(n => { const e = S.ents.find(x => x.name === n); const ro = e && W.roleOf ? W.roleOf(e) : null; return [n, ro && ro.role]; });
     const valid = Object.entries(S.LIFE_SCHED).filter(([k, s]) => !S.SIM.validSchedule(s)).map(([k]) => k);
-    const wardens = S.ents.filter(e => e.role === 'guard' && e.town === 'mynoc').map(e => [e.actorId, !!(e.life && e.life.watch)]);
+    const wardens = S.ents.filter(e => e.role === 'guard' && e.town === 'mynoc' && /^npc:mynoc-warden/.test(e.actorId)).map(e => [e.actorId, !!(e.life && e.life.watch)]);
     return { got, kept, dup, wd, valid, wardens, n: T.mynoc().length }; }""", {'roster': ROSTER, 'kept': KEPT})
   check(all(x[1] and x[1].startswith('npc:') and x[2] and x[3] == 'mynoc' for x in r['got']), f"all {len(ROSTER)} new Mynoc people exist with stable ids and a life in Mynoc ({r['n']} townsfolk with routines there)", r['got'])
   check(all(k for _, k in r['kept']) and r['dup'] == 0, 'the existing Mynoc people keep their names and ids; no id is used twice', r)
