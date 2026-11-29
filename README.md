@@ -17,6 +17,8 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 Progress saves to the browser's local storage. If a save cannot be read, the start screen says why and offers to restore the last good save, export the save or delete it; nothing is overwritten silently (copies: `shardfall.save.v1.lastgood`, `.replaced`, `.damaged`). Open the game in one tab at a time: a second tab takes over saving, and a tab whose character was deleted or replaced in another tab stops saving instead of bringing it back. If the browser refuses to store the game (storage full or blocked), a **Not saved** notice stays on screen with **Export** (the current game as a file) and **Retry**; a new character is never shown as saved when it is not.
 
+**Player wiki:** `https://shardfall-dev.github.io/Shardfall/wiki/`, a static guide for players (skills, magery, weapons, armour, crafting, bestiary, taming, towns, controls). `tools/wiki/build_wiki.js` generates it at deploy time from the game's own tables (`tools/wiki/load.js` reads the latest `Shardfall_v*.html` and the creature table in `src/game.js`), so it never needs a version bump and cannot drift from the build; prose pages are in the script. Build it locally with `node tools/wiki/build_wiki.js _site/wiki`. Features not in `main` are marked "coming soon". The weapon page grows columns by itself when weapons gain `hands`, `dmgType`, `innate`, `proc` or `ppm` fields.
+
 ## Layout
 
 - `src/head.html` — page markup and CSS (HUD, panels).
