@@ -31,8 +31,8 @@ The model is built by `tools/art-pipeline/blender/build_war_mace.py`, which outp
   `tools/art-pipeline/icons/` (three.js in headless Chromium, head to the upper right, lit from the upper left; 0 credits).
 - 3D player: the `war_mace` weapon sheets of `assets/art/blender/hero3d/v1.0.0/` (idle, walk, run, war idle, war walk, Bash1h).
 - Paper doll ("New art") and older sprite rig: the `warmace` geometry in `src/human-rig.js`.
-- Still to do: the standing pose holds the mace hanging low; the target below is upright at shoulder height. That needs the
-  `aim` of the war mace's `ludo_items` entry changed and the war mace sheets re-rendered on the owner's PC.
+- Owner, 2026-11-29: the mace is held low in peace mode and raised only in war mode (the WarIdle/WarWalk sheets already do this),
+  so the peace pose stays as rendered.
 
 ### How it is held (target poses)
 

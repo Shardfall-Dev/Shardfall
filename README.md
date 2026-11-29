@@ -170,7 +170,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 **The backpack is a UO container.** The Classic view (items lying freely on the leather bag, dragged anywhere, the last one touched on top) is now the default, and items have no square, frame or tile behind them: a picked item glows, a stack shows its count as plain text. Drag and drop, stacks, tooltips, the tap card, Tidy and the sort and filter chips work as before on desktop and phone. The Grid view is still in the view buttons and Options; a Grid choice saved before v0.91 is reset to Classic once (settings flag `bagStyleV`). Positions stay device-local (`shardfall.bagpos.v1.*`).
 
-Not changed: no save format change (still save v10), no item ids, weapon numbers or procs. Still missing: the plain Mace and the Club share the war mace model until they get models of their own; the standing (peace) pose still holds the war mace hanging low, where the reference holds it upright at shoulder height (that needs a re-render of the war mace sheets on the owner's PC); a front-facing paperdoll figure from the 3D body is still the plan in `docs/art/WAR_MACE_SPEC.md`.
+Not changed: no save format change (still save v10), no item ids, weapon numbers or procs. Still missing: the plain Mace and the Club share the war mace model until they get models of their own; the war mace hangs low in peace mode and is raised at head height in war mode, as the owner wants (2026-11-29); a front-facing paperdoll figure from the 3D body is still the plan in `docs/art/WAR_MACE_SPEC.md`.
 
 ## v0.86 — Abeerdoom, the royal capital (phase 1)
 
