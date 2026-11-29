@@ -1,0 +1,168 @@
+"""Build the 3D player sprites end to end from the repo's inputs (configs/hero3d_v1.json): Ludo bases, clips and dressed figures
+in, packed sheets and the game's table out. Every step skips work whose output already exists, so a stopped run resumes.
+
+    python3 tools/art-pipeline/build_hero3d.py [--blender PATH] [--work work/hero3d] [--bodies male,female]
+        [--outfits common,...] [--weapons longsword,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
+        [--dirs S,SW,...] [--clips Walk,...] [--preview] [--force]
+
+Steps (each per body):
+  master   import_ludo_base.py: the body GLB with every clip as an action          -> WORK/<body>_master.blend
+  fit      fit_ludo_outfit.py --mask-body 0.06, clean_hands.py, merge_outfit.py   -> WORK/<body>_outfit_<set>.blend
+  weapons  make_armor_set.py --outfit ludo.<key> on the master                     -> WORK/<body>_weapon_<key>.blend
+  render   sf_render.py: outfit layer alone; weapon layer with the body as holdout -> WORK/render/<body>/<job>/...
+  pack     one sheet per clip (rows S SW W NW N NE E SE, 128 px cells, outline, 256 colours) -> OUT/<body>/<job>/<Clip>.png
+  embed    src/hero3d-art.js: the HERO3D table the game reads (paths, clips, families, game weapons)
+Outfit jobs render every clip in the config; a weapon job renders WarIdle, WarWalk and its family's attack clip.
+Blender: --blender, else $BLENDER, else "blender" on PATH. pack needs Pillow and numpy."""
+import json, os, subprocess, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+BL = os.path.join(HERE, 'blender')
+DIRS = ['S', 'SW', 'W', 'NW', 'N', 'NE', 'E', 'SE']
+
+
+def args():
+    a = sys.argv[1:]; o = {'blender': os.environ.get('BLENDER', 'blender'), 'work': 'work/hero3d', 'bodies': None, 'outfits': None,
+                          'weapons': None, 'steps': 'master,fit,weapons,render,pack,embed', 'jobs': '1', 'dirs': None, 'clips': None,
+                          'preview': False, 'force': False, 'config': 'tools/art-pipeline/configs/hero3d_v1.json', 'embed_to': 'src/hero3d-art.js'}
+    i = 0
+    while i < len(a):
+        k = a[i].lstrip('-').replace('-', '_')
+        if k in ('preview', 'force'): o[k] = True; i += 1; continue
+        if k not in o: raise SystemExit('build_hero3d: unknown option %s\n%s' % (a[i], __doc__))
+        o[k] = a[i + 1]; i += 2
+    return o
+
+
+def run(cmd, log=None):
+    t = time.time(); print('build_hero3d: $ %s' % ' '.join(cmd if len(' '.join(cmd)) < 400 else cmd[:8] + ['...']), flush=True)
+    if log:
+        with open(log, 'w') as f: r = subprocess.run(cmd, cwd=ROOT, stdout=f, stderr=subprocess.STDOUT)
+    else: r = subprocess.run(cmd, cwd=ROOT)
+    if r.returncode: raise SystemExit('build_hero3d: failed (%d) after %.0f s%s' % (r.returncode, time.time() - t, ', see ' + log if log else ''))
+    print('build_hero3d:   done in %.0f s' % (time.time() - t), flush=True)
+
+
+def blender(o, blend, script, rest, log=None):
+    cmd = [o['blender'], '-b'] + ([blend] if blend else ['--factory-startup']) + ['--python-exit-code', '1', '-P', os.path.join(BL, script) if not os.path.isabs(script) and os.sep not in script and '/' not in script else script, '--'] + rest
+    run(cmd, log)
+
+
+def stale(out, o):
+    return o['force'] or not os.path.exists(os.path.join(ROOT, out))
+
+
+def jobs_for(C, o, body):
+    outfits = o['outfits'].split(',') if o['outfits'] else list(C['outfits'])
+    keys = sorted({v[0] for k, v in C['weapons'].items() if k != 'about'})
+    if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
+    fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
+    J = [('outfit_' + s, 'outfit', list(C['clips'])) for s in outfits]
+    J += [('weapon_' + k, 'weapon', ['WarIdle', 'WarWalk', C['families'][fam[k]]]) for k in keys]
+    if o['clips']: J = [(n, L, [c for c in cl if c in o['clips'].split(',')]) for n, L, cl in J]
+    return [j for j in J if j[2]]
+
+
+def render_config(C, o, body, job, layer, clips):
+    cfg = dict(C['render']); W = o['work']
+    cfg['layers'] = [{'id': 'body'}, {'id': 'outfit', 'slot': 'outfit', 'z': 5, 'holdout': []}] if layer == 'outfit' else \
+                    [{'id': 'body'}, {'id': 'weapon', 'slot': 'weapon', 'z': 16, 'holdout': ['body']}]
+    cfg['actions'] = []
+    for c in clips:
+        A = C['clips'][c]; a = {'name': c, 'action': c, 'frames': A['n'], 'fps': A.get('fps', 10), 'loop': A.get('loop', True)}
+        if A.get('turn_deg'): a['turn_deg'] = A['turn_deg']
+        cfg['actions'].append(a)
+    cfg['out'] = os.path.abspath(os.path.join(ROOT, W, 'render', body, job)); cfg['pack_name'] = 'Shardfall_Hero3D_%s_%s' % (body, job)
+    p = os.path.join(ROOT, W, 'cfg_%s_%s.json' % (body, job)); json.dump(cfg, open(p, 'w'), indent=1)
+    return p, cfg
+
+
+def frames_done(cfg, layer, dirs):
+    for A in cfg['actions']:
+        for d in dirs:
+            for f in range(A['frames']):
+                if not os.path.exists(os.path.join(cfg['out'], layer, A['name'], d, '%02d.png' % f)): return False
+    return True
+
+
+def main():
+    o = args(); C = json.load(open(os.path.join(ROOT, o['config']))); W = o['work']; os.makedirs(os.path.join(ROOT, W, 'logs'), exist_ok=True)
+    steps = o['steps'].split(','); bodies = o['bodies'].split(',') if o['bodies'] else list(C['bodies'])
+    dirs = o['dirs'].split(',') if o['dirs'] else DIRS; t0 = time.time()
+    for body in bodies:
+        B = C['bodies'][body]; master = os.path.join(W, '%s_master.blend' % body)
+        if 'master' in steps and stale(master, o):
+            rest = ['--glb', B['glb'], '--layers', 'tools/art-pipeline/configs/hero_male.json', '--height', str(B['height']), '--anim', 'Ref=' + B['ref_anim'], '--out', master]
+            for n, f in B['clips'].items(): rest += ['--anim-glb', '%s=%s' % (n, f)]
+            blender(o, None, 'import_ludo_base.py', rest, os.path.join(ROOT, W, 'logs', '%s_master.log' % body))
+        J = jobs_for(C, o, body)
+        for job, layer, clips in J:
+            blend = os.path.join(W, '%s_%s.blend' % (body, job))
+            if layer == 'outfit' and 'fit' in steps and stale(blend, o):
+                s = job[len('outfit_'):]; S = C['outfits'][s]; fit = os.path.join(W, '%s_%s_fit.blend' % (body, job)); hands = os.path.join(W, '%s_%s_hands.blend' % (body, job))
+                lg = os.path.join(ROOT, W, 'logs', '%s_%s' % (body, job))
+                blender(o, master, 'fit_ludo_outfit.py', ['--glb', B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
+                blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
+                blender(o, hands, 'merge_outfit.py', [os.path.abspath(os.path.join(ROOT, blend))], lg + '_merge.log')
+            if layer == 'weapon' and 'weapons' in steps and stale(blend, o):
+                blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', 'ludo.' + job[len('weapon_'):], '--out', blend],
+                        os.path.join(ROOT, W, 'logs', '%s_%s.log' % (body, job)))
+            if 'render' in steps:
+                cfgp, cfg = render_config(C, o, body, job, layer, clips)
+                if not o['force'] and not o['preview'] and frames_done(cfg, layer, dirs): print('build_hero3d: %s %s rendered already' % (body, job)); continue
+                n = max(1, int(o['jobs'])); groups = [dirs[i::n] for i in range(n)]; procs = []; tj = time.time()
+                for gi, g in enumerate(groups):
+                    if not g: continue
+                    cmd = [o['blender'], '-b', blend, '--python-exit-code', '1', '-P', os.path.join(ROOT, 'tools', 'sprites3d', 'sf_render.py'), '--', '--config', cfgp,
+                           '--only', layer, '--no-masks', '--dirs', ','.join(g)] + (['--preview'] if o['preview'] else [])
+                    lf = open(os.path.join(ROOT, W, 'logs', 'render_%s_%s_%d.log' % (body, job, gi)), 'w')
+                    procs.append((subprocess.Popen(cmd, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT), lf))
+                for p, lf in procs:
+                    p.wait(); lf.close()
+                    if p.returncode: raise SystemExit('build_hero3d: render %s %s failed, see %s' % (body, job, lf.name))
+                nf = sum(C['clips'][c]['n'] for c in clips) * len(dirs)
+                print('build_hero3d: rendered %s %s: %d frames in %.0f s (%.2f s/frame), %.0f min since start' % (body, job, nf, time.time() - tj, (time.time() - tj) / max(1, nf), (time.time() - t0) / 60), flush=True)
+            if 'pack' in steps: pack(C, o, body, job, layer, clips)
+    if 'embed' in steps: embed(C, o)
+
+
+def pack(C, o, body, job, layer, clips):
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'sprites3d'))
+    from PIL import Image
+    from sf_pack import downscale, outline, hexrgb
+    R = C['render']; cell = tuple(R['cell']); oc = hexrgb(R.get('outline', '#1c140e'))
+    src = os.path.join(ROOT, o['work'], 'render', body, job, layer); dst = os.path.join(ROOT, C['out'], body, job); os.makedirs(dst, exist_ok=True)
+    for c in clips:
+        n = C['clips'][c]['n']; sheet = Image.new('RGBA', (cell[0] * n, cell[1] * 8)); got = 0
+        for r, d in enumerate(DIRS):
+            for f in range(n):
+                p = os.path.join(src, c, d, '%02d.png' % f)
+                if not os.path.exists(p): continue
+                im = outline(downscale(Image.open(p).convert('RGBA'), cell, 'color'), oc); sheet.alpha_composite(im, (f * cell[0], r * cell[1])); got += 1
+        if not got: continue
+        out = os.path.join(dst, c + '.png')
+        sheet.quantize(colors=255, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).convert('RGBA').save(out, optimize=True)
+        print('build_hero3d: packed %s/%s/%s %d/%d frames, %d KB' % (body, job, c, got, n * 8, os.path.getsize(out) // 1024))
+
+
+def embed(C, o):
+    have = {}
+    for body in C['bodies']:
+        bd = os.path.join(ROOT, C['out'], body)
+        if not os.path.isdir(bd): continue
+        for job in sorted(os.listdir(bd)):
+            cl = sorted(f[:-4] for f in os.listdir(os.path.join(bd, job)) if f.endswith('.png'))
+            if cl: have.setdefault(body, {})[job] = cl
+    T = {'version': C['version'], 'base': C['out'].rstrip('/') + '/', 'cell': C['render']['cell'], 'anchor': C['render']['anchor'],
+         'clips': {k: {'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)} for k, v in C['clips'].items()},
+         'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'}, 'have': have}
+    js = ('/* generated by tools/art-pipeline/build_hero3d.py from configs/hero3d_v1.json: the 3D player sprites. Sheets live beside the build '
+          'at base + body/job/Clip.png (rows S SW W NW N NE E SE, 128 px cells, feet at 64,106); jobs are outfit_<set> and weapon_<model>. */\n'
+          'const HERO3D = %s;\n') % json.dumps(T, separators=(',', ':'))
+    os.makedirs(os.path.join(ROOT, C['out']), exist_ok=True)
+    open(os.path.join(ROOT, o['embed_to']), 'w').write(js); json.dump(T, open(os.path.join(ROOT, C['out'], 'manifest.json'), 'w'), indent=1)
+    print('build_hero3d: wrote %s (%d bodies, %d sheets)' % (o['embed_to'], len(have), sum(len(c) for b in have.values() for c in b.values())))
+
+
+if __name__ == '__main__':
+    main()
