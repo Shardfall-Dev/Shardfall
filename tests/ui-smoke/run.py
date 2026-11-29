@@ -110,7 +110,7 @@ with sync_playwright() as p:
     # ---- hover tooltip ----
     pg.evaluate("() => { const pb = document.querySelector('#panel .pb'); pb.scrollTop = 0; }"); pg.wait_for_timeout(200)
     pg.click('#panel [data-a=bagsort][data-s="Name"]'); pg.wait_for_timeout(150)
-    bb = pg.locator(cell('Iron Quay sword')).bounding_box(); r = [bb['x'] + 20, bb['y'] + 20]
+    bb = pg.locator(cell('Quay sword')).bounding_box(); r = [bb['x'] + 20, bb['y'] + 20]
     # v0.33.1: timed in the page (the pointer entering the tile → the moment #itip appears), so a slow runner between Playwright calls cannot make
     # the check fail (or pass) by accident; the tooltip must never appear sooner than its 300 ms delay after the pointer enters the tile
     pg.evaluate("""() => { const el = document.querySelector('#itip'); window.__tipMove = 0; window.__tipShown = 0;
@@ -159,20 +159,20 @@ with sync_playwright() as p:
     check(settled, 'the backpack shows the split stack (two bandage tiles)')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(80)
     check(pg.evaluate(IPOP) is None and pg.evaluate("__SF.PANEL") == 'bag', 'Escape closes the bandage popup (backpack stays open)')
-    pg.click(cell('Iron chainmail tunic')); pg.wait_for_timeout(120)
+    pg.click(cell('Chainmail tunic')); pg.wait_for_timeout(120)
     pop = pg.evaluate(IPOP)
     check(pop and all(k in pop['kv'] for k in ['Armor family', 'Material', 'Armor protection', 'Weight', 'Quality']) and ('Durability' in pop['kv']) == pg.evaluate("() => __SF.P.pack.items.find(i => i.id === 'chain_tunic').cond !== undefined") and 'Equip' in pop['acts'] and 'Compare' in pop['acts'], 'armor popup: family, material, protection, weight, quality (durability only when tracked), Equip, Compare', pop)
     pg.click('#ipop button:text-is("Compare")'); pg.wait_for_timeout(100)
     check('protection' in pg.inner_text('#ipop .cmp') and 'vs' in pg.inner_text('#ipop .cmp'), 'Compare compares with what is worn', pg.inner_text('#ipop .cmp'))
     pg.click('#ipop button:text-is("Equip")'); pg.wait_for_timeout(150)
     check(pg.evaluate("() => __SF.P.equip.chest && __SF.P.equip.chest.id") == 'chain_tunic' and pg.evaluate(IPOP) is None, 'Equip wears the tunic and closes the popup')
-    pg.click(cell('Iron Quay sword')); pg.wait_for_timeout(100); pg.click('#ipop button:text-is("Compare")'); pg.wait_for_timeout(80)
+    pg.click(cell('Quay sword')); pg.wait_for_timeout(100); pg.click('#ipop button:text-is("Compare")'); pg.wait_for_timeout(80)
     check('avg damage' in pg.inner_text('#ipop .cmp'), 'weapon compare shows damage against the hand that holds it', pg.inner_text('#ipop .cmp'))
     pg.click('#ipop button:text-is("Equip")'); pg.wait_for_timeout(150)
     check(pg.evaluate("() => __SF.P.equip.weapon && __SF.P.equip.weapon.id") == 'sword', 'Equip wields the sword')
     # double-click still equips straight from the grid
     pg.evaluate("() => { __SF.P.pack.items.push(__SF.SF.newItem('chain_tunic', 1)); }"); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(120)
-    pg.dblclick(cell('Iron chainmail tunic')); pg.wait_for_timeout(200)
+    pg.dblclick(cell('Chainmail tunic')); pg.wait_for_timeout(200)
     check(pg.evaluate("() => __SF.P.pack.items.filter(i => i.id === 'chain_tunic').length") == 1 and pg.evaluate(IPOP) is None, 'double-click equips (swapping the worn tunic back) and leaves no popup')
     # ---- drop: valuable asks, cheap does not ----
     pg.click(cell('Gold')); pg.wait_for_timeout(100); pg.click('#ipop button:text-is("Drop")'); pg.wait_for_timeout(100)
@@ -183,7 +183,7 @@ with sync_playwright() as p:
     check('gold' not in pack(pg) and pg.evaluate(IPOP) is None, 'confirmed drop removes the gold and closes the popup')
     pg.click(cell('Pine log')); pg.wait_for_timeout(100); pg.click('#ipop button:text-is("Drop")'); pg.wait_for_timeout(150)
     check('pine' not in pack(pg), 'a cheap log drops without asking')
-    pg.click(cell('Iron chainmail tunic'), button='right'); pg.wait_for_timeout(100); pg.click('#ctxm button:text-is("Drop")'); pg.wait_for_timeout(100)
+    pg.click(cell('Chainmail tunic'), button='right'); pg.wait_for_timeout(100); pg.click('#ctxm button:text-is("Drop")'); pg.wait_for_timeout(100)
     check(pg.is_visible('#ipop .ipconfirm') and pg.evaluate("document.querySelector('#ctxm').hidden") is True, 'context-menu drop of armor also asks')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(80)
     check(pack(pg).get('chain_tunic') == 1, 'Escape on the confirmation keeps the item')
