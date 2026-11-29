@@ -21,3 +21,8 @@ headless_one
 cyclops
 daemon
 goat
+hare
+alligator
+giant_spider
+giant_serpent
+harpy

@@ -1,0 +1,56 @@
+{
+ "source_glb": "assets/art/ludo/hare/v1.0.0/model/hare_rigged.glb",
+ "source_glb_sha256": "3d1ff6964cbd0a61540d73c0449eb688bd20b94d367bc0168c4f08026a06772f",
+ "blender": "5.3.0",
+ "height_m": 0.6,
+ "scale": 0.598916,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 21,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Idle",
+  "Attack",
+  "Hit"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "bbox",
+ "clips": {
+  "Idle": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "idle.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": null
+}

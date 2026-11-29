@@ -10,6 +10,7 @@ The config is the creature's render config (as orc.json) plus a "pipeline" block
     "anims": ["Walk0=walk_loop_quaternius"],                # --anim: actions that come inside the GLB
     "anim_glb": ["Idle=assets/art/ludo/wolf/v1.0.0/clips/idle_a.glb#nocycle", ...],   # --anim-glb; flags #pin_root, #nocycle
     "quadruped": true                      # key Walk and Death with blender/quadruped_keys.py (needs the config's "quadruped" block)
+    "keys_script": "tools/art-pipeline/blender/motion_keys.py"   # with "quadruped": true, another keyer (slither, flap; "motion" block)
   }
 Everything lands in --work (gitignored). Each step prints what it ran; the first failure stops the run with its log tail.
 Blender is found from --blender, $BLENDER, PATH, or the usual Windows / macOS / Linux install folders."""
@@ -57,7 +58,7 @@ def main():
         for l in txt.splitlines():
             if 'WARNING' in l or 'conversion check' in l or 'one cycle' in l or 'does not repeat' in l: print('   ', l.strip())
     if 'keys' in steps and P.get('quadruped'):
-        out = B('_keyed'); run([bl, '-b', cur, '-P', 'tools/art-pipeline/blender/quadruped_keys.py', '--', '--config', cfgp, '--out', out, '--report', os.path.join(work, cid + '_keys.json')],
+        out = B('_keyed'); run([bl, '-b', cur, '-P', P.get('keys_script', 'tools/art-pipeline/blender/quadruped_keys.py'), '--', '--config', cfgp, '--out', out, '--report', os.path.join(work, cid + '_keys.json')],
                                os.path.join(logs, cid + '_keys.log')); cur = out
     elif P.get('quadruped') and os.path.exists(B('_keyed')): cur = B('_keyed')
     if 'masks' in steps:

@@ -1,5 +1,20 @@
 # Server status
 
+## Server Stability v1 (build v0.81)
+
+Launch stability for what is already online. Details: README v0.81.
+
+| Area | State |
+| --- | --- |
+| World tick | Every system runs guarded (`World.guard`): a failing creature population, fight, arrow, decay, movement or view update is skipped for that tick, counted (`world.errors` in `/api/ready`) and logged (first 20, then 1 in 100); the loop always schedules its next tick |
+| Health | `/api/health` is 503 when the tick has stalled for 5 s; reports `tick`, `sinceTickMs`, `errors` |
+| Process | Uncaught exception: log, save everyone, exit 1 for the host to restart. Unhandled rejection: logged |
+| War mode | Protocol v8 `war { on }`; `target` takes the stance; no swing from peace; `state.you.war`; peace by default, never saved |
+| Load | 150 bots, a third armed on creatures in war mode: 3.5 ms average tick, 11.5 ms worst, 0 overruns, 0 world errors (local) |
+| Not yet | Crash-safe gold and item writes inside one transaction per trade (items already save on every change), a phone reconnect e2e, a metrics endpoint for hosting |
+
+---
+
 ## Phase 7 — Server Trainers v1 (build v0.52)
 
 The townsfolk who teach keep their posts online, and every lesson is the game's own rule on the server. Details: [TRAINERS.md](TRAINERS.md).

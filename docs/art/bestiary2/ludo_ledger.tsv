@@ -79,3 +79,22 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-29T03:53Z	2	(11 creatures)	create3DModelImage concepts	(see Ludo job list, request ids sf-b2-*-concept)	5.5	succeeded	concepts2 (0.5 each; alligator included)
 2026-11-29T03:55Z	2	boar	animate3DModel attack re-roll a (chosen: Forward Gore)	40cb6e6a-ef77-4080-b84a-35f82883979f	0.5	succeeded	reroll
 2026-11-29T03:55Z	2	boar	animate3DModel attack re-roll b (not used)	99c061be-093a-41e7-8e13-b8c50c5405bc	0.5	succeeded	reroll
+2026-11-29T08:55Z	3	giant_spider	create3DModelImage	5fa54da5-ab4f-4567-a253-5b8b92653ab9	0.5	succeeded	concepts3
+2026-11-29T08:55Z	3	giant_serpent	create3DModelImage	0a8d2cdb-ba65-446c-82c5-cd97785beb61	0.5	succeeded	concepts3
+2026-11-29T08:55Z	3	harpy	create3DModelImage	39b05014-b2c1-472f-b2aa-790583ebdfbc	0.5	succeeded	concepts3
+2026-11-29T08:55Z	3	alligator	create3DModel prop+rig	55417c9d-5cd6-47a8-ae2f-777ca068a4f5	5	succeeded	models3
+2026-11-29T08:55Z	3	giant_spider	create3DModel prop+rig	00b94105-a4a8-4bf7-814a-8fdd06c956b9	5	succeeded	models3
+2026-11-29T08:55Z	3	giant_serpent	create3DModel prop+rig	982883ef-5d21-4769-8b0c-00d541def291	5	succeeded	models3
+2026-11-29T08:55Z	3	harpy	create3DModel prop+rig	9973a73a-e5d6-4a88-ae06-61bfc117ac6e	5	succeeded	models3
+2026-11-29T08:55Z	3	alligator	animate3DModel idle	38aa2371-8d8c-41c5-be28-b5bb90cd54ba	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	alligator	animate3DModel attack	0e9280f9-dfc2-4d39-ad1f-c7f2d7fff19d	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	alligator	animate3DModel hit	3ba30e57-b24d-458a-86fd-a3a4e20208d3	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	giant_spider	animate3DModel idle	3e08fa35-cac2-48b1-9b9a-f27239936381	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	giant_spider	animate3DModel attack	1a25cc3f-3423-4d50-821c-f84ce4dd7f5c	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	giant_spider	animate3DModel hit	1b814ebd-9db8-4267-b258-0f2cedc8dfb1	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	giant_serpent	animate3DModel idle	be6c43d9-b467-4957-93ef-0a6476ee8f9d	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	giant_serpent	animate3DModel attack	04702f57-bf6b-4c4d-9a01-2e4cc708a16e	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	giant_serpent	animate3DModel hit	60da1fcd-ce25-4c32-b105-fabc20eade49	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	harpy	animate3DModel idle	a540d1a5-6da4-4c20-8d3a-98b8cdec8fce	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	harpy	animate3DModel attack	9761ee56-174f-4b54-b8cb-bc6f4f71f29c	0.5	succeeded	clips3
+2026-11-29T08:55Z	3	harpy	animate3DModel hit	d15e46d0-e456-4058-87ed-723d80005de0	0.5	succeeded	clips3
