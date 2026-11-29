@@ -360,7 +360,7 @@ function onPopulationSource() {
 const OW_INTERP_MS = 120, OW_MAX_PENDING = 40;
 const OW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'Shift', 'Escape']);
 const OW_ACTIONS = new Set(['sprint', 'map', 'mapfit', 'mapall', 'scrclose', 'rotok']);
-const OW_KEYS_FIGHT = new Set([' ', 'Escape']);
+const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
 const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper doll, B / I the backpack
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart']);
@@ -468,7 +468,7 @@ function owMessage(m) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; P.hp = y.hp; if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed;
+  const W = ONW, was = P.ghost; P.hp = y.hp; if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; if (P.armed) P.war = true; if (P.ghost) P.war = false;
   if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
   if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
@@ -487,7 +487,7 @@ function owCombat(p) {
     return;
   }
   if (p.k === 'death') {
-    if (me) { P.hp = 0; P.ghost = true; P.armed = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. Online your belongings stay with you. Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { P.hp = 0; P.ghost = true; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. Online your belongings stay with you. Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (p.name || t.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) log(`${p.name || t.name} has died${p.by ? ' to a ' + p.by : ''}.`, '#ffb070');
     return;
@@ -583,6 +583,13 @@ function owCounterAct(a, d) {
   if (a === 'train') { if (d.k) send({ op: 'train', skill: d.k }); return; }   // a lesson: the server decides how far the purse goes
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
 }
+/* war mode online (v0.67): the stance is shown here; the server swings only while you are armed, and arming always takes the
+   stance. Going back to peace stands the server down (target null). A server-side war flag is a follow-up (CLAUDE.md). */
+function owToggleWar() {
+  if (!ONW || !ONW.combat || P.ghost) return; P.war = !P.war; P.drawn = P.war;
+  if (!P.war && P.armed) { P.armed = false; owSend('target', { nid: null }); }
+  log(P.war ? 'War mode.' : 'Peace mode.', P.war ? '#ff9a7a' : '#9fd0ff'); refreshHud();
+}
 /* Attack (or Space): arm on the selected creature, else the nearest one in sight; again to stand down. The server decides the rest. */
 function owToggleArm() {
   if (!ONW || !ONW.combat) return; if (P.ghost) return log('You cannot fight now.', '#ffb070');
@@ -590,7 +597,7 @@ function owToggleArm() {
   let t = P.sel && P.sel.kind === 'mon' && P.sel.online && ONW.remotes.get(P.sel.nid) === P.sel ? P.sel : null;
   if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
   if (!t) return log('No creature in sight to attack.', '#ffb070');
-  P.sel = t; t.nameUntil = GT + 3; P.armed = true; owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
+  P.sel = t; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; owSend('target', { nid: t.nid });   // arming takes the combat stance (war mode) log('Attack armed on ' + t.name + '.'); refreshHud();
 }
 /* a tap online: select a creature or person under the finger (the offline tap does much more; online only selection exists) */
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
@@ -617,10 +624,11 @@ function owEnded(note) {
 function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L.ws) L.ws.close(1000, 'leave'); } catch (e) { } } location.assign('/?online=roster'); }
 /* online, only walking is live: other keys and HUD actions are held back here, before the offline handlers see them */
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
-  if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Escape') { P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
+  if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); return; }
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
+  if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs

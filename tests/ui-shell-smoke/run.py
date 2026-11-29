@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:]]
 shots = os.environ.get('UI_SHELL_SHOTS', '/tmp/ui-shell-shots')
 if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i:i + 2]
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.68.html')
+f = os.path.abspath(args[0] if args else 'Shardfall_v0.70.html')
 chrome = args[1] if len(args) > 1 else '/usr/bin/google-chrome'
 os.makedirs(shots, exist_ok=True)
 fails = []

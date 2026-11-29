@@ -451,6 +451,10 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
+## Fix — Camp patrol fixes after the terrain update (v0.66) — **Tested**
+
+On v0.57 (the new terrain) `phase7b.py` failed twice. (1) A distant fight that ended in a draw was settled again a second later: `patAway` found no free spot for the one breaking away among the new trees, so the pair met again at the next encounter tick. Settled fighters now get `patSettled` and are skipped for 15 s, and `patAway` tries more distances and angles. (2) A patrol's `act` read 'active' on the step it reached the end of its road, because the waiting phase set no activity on that step; it now says 'looking around' at once. Test robustness: the near-player fight check fights until a blow lands (up to 8 s) instead of 3 s, since four blows can all miss (The ambush smoke's scene 7 refill, `T.refill`, merged earlier in #99.)
+
 ## Phase 7, step 2 — Camp patrols on the roads (v0.53) — **Tested**
 
 Branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66). The spec's camps (§16: "Orcs should leave their camp to patrol", "Wolves should travel between hunting grounds and their den", "Undead should roam around graveyards more actively at night"), the "orc patrol", "predator hunting" and "graveyard disturbance" encounters (§22), and tier C's "bounded encounter resolution" (§25). The game side is `src/patrols.js`; the pure rules are in `src/world.js`.
