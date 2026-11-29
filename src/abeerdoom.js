@@ -51,7 +51,8 @@ const AB_PLAN = {
     { id: 'north', n: 'Lute Quarter', rect: [384, 866, 472, 924] },
     { id: 'east', n: 'East Abeerdoom', rect: [498, 866, 636, 1080] },
     { id: 'docks', n: 'Royal Docks', rect: [300, 1080, 590, 1124] },
-    { id: 'gates', n: 'West Gate', rect: [268, 1086, 308, 1124] } ],
+    { id: 'gates', n: 'West Gate', rect: [268, 1086, 308, 1124] },
+    { id: 'mine', n: 'The King’s Mine', rect: [540, 786, 640, 864] } ],
   buildings: [
     // royal precinct (inside the castle)
     { id: 'hall', role: 'ab_hall', n: 'Great Hall of Abeerdoom', x: 298, y: 946, w: 30, d: 18, door: 'S', mat: 'stone', district: 'royal', kind: 'throne' },
@@ -104,7 +105,9 @@ const AB_PLAN = {
     { id: 'fishhall', role: 'ab_fishhall', n: 'Netmenders’ Fish Hall', x: 504, y: 1098, w: 12, d: 8, door: 'S', mat: 'timber', district: 'east', kind: 'shop', svc: 'fishmonger' },
     { id: 'ware3', role: 'ab_ware3', n: 'East Quay Warehouse', x: 520, y: 1096, w: 16, d: 10, door: 'S', mat: 'stone', district: 'east', kind: 'works' },
     { id: 'ware4', role: 'ab_ware4', n: 'Spice Warehouse', x: 552, y: 1096, w: 16, d: 10, door: 'S', mat: 'stone', district: 'east', kind: 'works' },
-    { id: 'harbour', role: 'ab_harbour', n: 'Harbourmaster’s House', x: 572, y: 1098, w: 10, d: 8, door: 'S', mat: 'stone', district: 'east', kind: 'hall', svc: 'harbour' } ],
+    { id: 'harbour', role: 'ab_harbour', n: 'Harbourmaster’s House', x: 572, y: 1098, w: 10, d: 8, door: 'S', mat: 'stone', district: 'east', kind: 'hall', svc: 'harbour' },
+    // the King's Mine (owner, 2026-11-29): the armour and weapon shop below the mountain
+    { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', district: 'mine', kind: 'shop' } ],
   /* homes: [x, y, w, d, door] — plaster-and-timber houses between the stone civic buildings */
   homes: [[436, 874, 8, 6, 'N'], [448, 874, 8, 6, 'N'], [460, 874, 8, 6, 'N'], [434, 916, 8, 6, 'N'], [446, 916, 8, 6, 'N'], [458, 916, 8, 6, 'N'], [448, 930, 8, 6, 'S'], [460, 930, 8, 6, 'S'],
     [448, 944, 8, 6, 'N'], [460, 944, 8, 6, 'N'], [420, 978, 8, 6, 'S'], [432, 978, 8, 6, 'S'], [420, 996, 8, 6, 'N'], [432, 996, 8, 6, 'N'], [438, 1066, 8, 6, 'N'],
@@ -115,6 +118,7 @@ const AB_PLAN = {
     [524, 1036, 8, 8, 'S'], [536, 1036, 8, 8, 'S'], [588, 1036, 8, 8, 'S'], [506, 1054, 8, 6, 'N'], [518, 1054, 8, 6, 'N'], [530, 1054, 8, 6, 'N'], [612, 1036, 8, 8, 'S'] ],
   /* streets: t 'RD' grey cobbles, 'DI' packed earth; w = half width (annAlong radius) */
   streets: [
+    { id: 'mineroad', n: 'Mine Road', t: 'RD', w: 1.6, pts: [[591, 866], [591, 848]] },
     { id: 'north', n: 'North Road', t: 'RD', w: 1.6, pts: [[362, 867], [400, 867], [470, 867], [530, 867], [606, 867], [640, 866], [690, 858]] },
     { id: 'kings', n: 'King’s Way', t: 'RD', w: 1.6, pts: [[416, 867], [416, 1114]] },
     { id: 'lute', n: 'Lute Lane', t: 'RD', w: 1.1, pts: [[388, 912], [474, 912]] },
@@ -136,6 +140,7 @@ const AB_PLAN = {
     { id: 'east', n: 'East Road', t: 'RD', w: 1.5, pts: [[632, 990], [652, 980], [668, 940], [684, 880], [700, 830], [730, 790], [800, 774], [870, 776], [949, 792], [949, 870]] },
     { id: 'gatespur', n: 'Moongate path', t: 'DI', w: 1, pts: [[642, 990], [652, 1004]] } ],
   areas: [
+    { id: 'mineyard', n: 'the mine forge yard', t: 'RD', rect: [554, 849, 597, 862] },
     { id: 'green', n: 'Crown Green', t: 'RD', rect: [385, 976, 404, 1004] },
     { id: 'square', n: 'Exchange Square', t: 'RD', rect: [384, 1033, 444, 1062] },
     { id: 'quayside', n: 'Royal Docks quay', t: 'RD', rect: [300, 1114, 474, 1122] },
@@ -157,25 +162,32 @@ const AB_PLAN = {
     post_square: [446.5, 1043.5], post_exchange_br: [466.5, 1052.4], post_crown_br: [495.5, 993.5], post_north_br: [520.5, 870.5], post_dock: [466.5, 1116.5], post_west_n: [305.5, 1109.5], post_west_s: [305.5, 1115.5],
     post_east_n: [628.5, 986.5], post_east_s: [628.5, 994.5], post_hold: [463.5, 866.5], post_grave: [358.5, 842.5],
     dock_ship: [393.5, 1124.5], customs_door: [395.5, 1107.4], warehouse_door: [334.5, 1107.4], market_drop: [436.5, 1056.5], conservatory_door: [402.5, 907.4], gazebo: [570.5, 914.5],
+    mine_mouth: [591.5, 846.6], mine_floor: [592.5, 813.5], mine_back: [600.5, 803.5], mine_forge: [566.5, 855.6], mine_smith: [567.5, 856.8], mine_foreman: [595.5, 849.6], arms_door: [609.5, 858.6],
     lute_inn: [426.5, 876.5], gull_inn: [429.5, 1100.5], drawbridge_inn: [454.5, 980.5], east_quay: [540.5, 1118.5] },
   labels: [['West Bank', 400, 1018, false], ['East Bank', 562, 1031, false], ['Royal Castle', 318, 935, false], ['Royal Docks', 404, 1132, false], ['Exchange Square', 414, 1060, true],
     ['Crown Green', 394, 1002, true], ['Lute Quarter', 430, 892, true], ['Guild Street', 452, 942, true], ['Greymantle Hold', 464, 796, true], ['Abeerdoom Cemetery', 324, 806, true],
     ['Hall of Lanterns', 567, 964, true], ['Gazebo Garden', 579, 944, true], ['King’s Mews', 291, 1090, true], ['West Bridge', 316, 1118, true], ['Exchange Bridge', 482, 1054, true],
-    ['Crown Bridge', 482, 985, true], ['North Bridge', 504, 862, true], ['Dock Bridge', 484, 1118, true], ['River Abbe', 500, 930, true], ['East Gate', 630, 1000, true], ['Westwatch', 118, 976, true], ['The Crownlands', 300, 760, false] ],
+    ['The King’s Mine', 592, 800, false], ['Crown Bridge', 482, 985, true], ['North Bridge', 504, 862, true], ['Dock Bridge', 484, 1118, true], ['River Abbe', 500, 930, true], ['East Gate', 630, 1000, true], ['Westwatch', 118, 976, true], ['The Crownlands', 300, 760, false] ],
+  /* the King's Mine: a mountain of cliff (T.CL) with a cave hollowed out of it (T.CF) and an adit to the south face. UO-style
+     mining: every mountain tile and every tile of the mine floor can be mined (abMineNode), not only loose rocks */
+  mine: { c: [592, 816], rx: 46, ry: 28, cave: { c: [592, 810], rx: 28, ry: 14 }, adit: [589, 822, 594, 847], rect: [540, 784, 640, 850] },
   /* the acceptance walks (tests/abeerdoom-smoke times them at full stick) */
   walks: [
+    { id: 'mine', n: 'North Road → Mine Road → the mine mouth → the cave floor', pts: [[591.5, 867.5], [591.5, 852.5], [591.5, 846.5], [591.5, 830.5], [592.5, 813.5]] },
     { id: 'arrival', n: 'East Road → East Gate → Exchange Bridge → West Bank counter', pts: [[700.5, 830.5], [684, 880], [668, 940], [652, 980], [634, 990.5], [606.5, 990.5], [606.5, 1047.5], [470, 1047.5], [444, 1047.5], [400.5, 1047.5], [400.5, 1033.5], [400.5, 1026]] },
     { id: 'banks', n: 'West Bank → Exchange Bridge → East Bank', pts: [[400.5, 1033.5], [400.5, 1047.5], [444, 1047.5], [496, 1047.5], [562.5, 1047.5], [562.5, 1044.2], [562.5, 1038]] },
     { id: 'return', n: 'East Bank → Bell Street → Crown Bridge → Guild Street market', pts: [[562.5, 1038], [562.5, 1047.5], [548.5, 1047.5], [548.5, 990.5], [494, 990.5], [470, 990.5], [416.5, 990.5], [416.5, 940.5], [426.5, 940.5], [426.5, 945.5]] },
     { id: 'king', n: 'West Bank → Castle Lane → Crown Green → drawbridge → courtyard → throne', pts: [[400.5, 1033.5], [389.5, 1033.5], [388.5, 1004], [388.5, 990.5], [381.5, 990.5], [372, 990.5], [340.5, 990.5], [313.5, 980], [313.5, 967], [313.5, 958], [313.5, 952.5]] },
     { id: 'cargo', n: 'Dock → Customs House → King’s Warehouse → Exchange Square market', pts: [[393.5, 1121.5], [393.5, 1112.5], [395.5, 1112.5], [395.5, 1108.5], [395.5, 1112.5], [334.5, 1112.5], [334.5, 1108.5], [334.5, 1112.5], [416.5, 1112.5], [416.5, 1055.5], [436.5, 1055.5]] } ]
 };
-const AB = { built: false, mask: null, b: {}, anchors: {}, homes: [], spawns: [] };
+const AB = { built: false, mask: null, b: {}, anchors: {}, homes: [], spawns: [], mine: null };   // mine: 1 = mountain face, 2 = mine floor (AB_PLAN.mine.rect)
 Object.assign(ANN_ZONE_NAME, { abeerdoom: 'Abeerdoom · protected', abgrave: 'Abeerdoom Cemetery · unguarded', crownlands: 'The Crownlands · wilderness' });
 Object.assign(ANN_ZONE_MUSIC, { abeerdoom: '02-lanterns-on-the-quay', abgrave: '04-the-empty-watch', crownlands: '05-beyond-the-tidegate' });
 Object.assign(ANN_SHOPS, {
   jeweller: ['ring', 'bracelet', 'necklace'],
-  carpenter: ['hatchet', 'pine', 'wooden_shield', 'buckler', 'repairkit', 'strap'] });
+  carpenter: ['hatchet', 'pine', 'wooden_shield', 'buckler', 'repairkit', 'strap'],
+  weaponsmith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'bardiche'] });   // Hammer & Mail by the King's Mine
+if (typeof SK !== 'undefined' && SK.TRAINERS && !SK.TRAINERS.weaponsmith) SK.TRAINERS.weaponsmith = ['blacksmithy', 'armslore'];
 
 const abIn = (r, x, y) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
 /* zone of a global tile, or null outside the capital and the Crownlands */
@@ -227,6 +239,8 @@ function genAbeerdoom(carve, disc) {
   const ring = (o, i) => { const [ox0, oy0, ox1, oy1] = o, [ix0, iy0, ix1, iy1] = i; for (let y = oy0; y <= oy1; y++) for (let x = ox0; x <= ox1; x++) { if (abIn(i, x, y)) continue; const e = Math.min(x - ox0, ox1 - x, y - oy0, oy1 - y); S(x, y, e === 0 ? T.SH : T.WA); mark(x, y); } void ix0; void iy0; void ix1; void iy1; };
   ring(M.moat.outer, M.moat.inner); water(M.ditch, M.ditchHw); ring(M.holdMoat.outer, M.holdMoat.inner);
   { const [px, py, rx, ry] = M.pond; for (let y = py - ry - 1; y <= py + ry + 1; y++) for (let x = px - rx - 1; x <= px + rx + 1; x++) { const d = Math.hypot((x - px) / rx, (y - py) / ry); if (d < 1) S(x, y, T.WA); else if (d < 1.25) S(x, y, T.SH); } }
+  // 2b. the King's Mine: the mountain, the cave inside it, the adit, pillars and loose boulders
+  abMineCarve(r, S, Gt, mark);
   // 3. the castle and the hold: curtain walls (castle stone), the gate gaps, paved court, gardens, yards
   const C = M.castle, curtain = (wr, thick, gaps) => { const [x0, y0, x1, y1] = wr; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const e = Math.min(x - x0, x1 - x, y - y0, y1 - y); if (e >= thick) continue; if (gaps.some(g => abIn(g, x, y))) { S(x, y, T.RD); continue; } S(x, y, T.CW); } };
   fill([C.wall[0], C.wall[1], C.wall[2], C.wall[3]], T.G);
@@ -240,7 +254,9 @@ function genAbeerdoom(carve, disc) {
   for (const st of M.streets) annAlong(st.pts, st.w, (x, y) => { const t = Gt(x, y); if (t === T.WA || t === T.SH || t === T.CW || t === T.WL || t === T.FL) return; S(x, y, T[st.t]); mark(x, y); });
   for (const b of M.bridges) { const [x0, y0, x1, y1] = b.rect, t = T[b.t];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = Gt(x, y); S(x, y, k === T.WA || k === T.SH || k === T.BR || k === T.SBR ? t : T.RD); }
-    if (b.t === 'SBR') for (let x = x0; x <= x1; x++) for (const yy of [y0 - 1, y1 + 1]) if (Gt(x, yy) === T.WA || Gt(x, yy) === T.SH) place('fence_stone_x', x, yy + (yy === y0 - 1 ? 1 : 0), { d: x + yy + .5 }); }
+    if (b.t === 'SBR') for (const yy of [y0 - 1, y1 + 1]) { const ey = yy + (yy === y0 - 1 ? 1 : 0); let run = 0;
+      for (let x = x0; x <= x1; x++) if (Gt(x, yy) === T.WA || Gt(x, yy) === T.SH) { const p = place('ab_parapet', x, ey, { d: x + yy + .5 }); p.draw = abParapet; run++; }
+      if (run) for (const px of [x0, x1 + 1]) { const p = place('ab_bridgepost', px, ey, { d: px + yy + .6 }); p.draw = abBridgePost; } } }
   // 5. buildings (kit modules: grey granite for civic stone, limewash plaster homes, dark timber workshops), then door paths
   const mat = (m, role) => kitTownMat('abeerdoom', m, role);
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
@@ -256,7 +272,10 @@ function genAbeerdoom(carve, disc) {
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });
-    const c = AB.b.mint; void c; }
+    const c = AB.b.mint; void c;
+    // the King's Mine forge yard: a smelting forge and an anvil in the open, under the mountain
+    const A = M.anchors, [mfx, mfy] = [Math.floor(A.mine_forge[0]) - 1, Math.floor(A.mine_forge[1]) - 2]; S(mfx, mfy, T.FG); S(mfx + 2, mfy, T.AN);
+    STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' }); }
   S(M.shrine[0], M.shrine[1], T.AK); SHRINES.push({ id: 'abeerdoom', n: 'Abeerdoom shrine', x: M.shrine[0], y: M.shrine[1] });
   // 7. lamps along the main routes, on the bridges' ends and at the gates
   for (const [x, y] of [[412, 1036], [446, 1036], [412, 1061], [446, 1060], [384, 986], [384, 995], [418, 986], [418, 942], [418, 914], [418, 870], [466, 1044], [466, 1052], [498, 1044], [498, 1052],
@@ -318,8 +337,69 @@ function genAbeerdoom(carve, disc) {
   for (const s of [{ type: 'skeleton', max: 4, r: 18 }, { type: 'zombie', max: 2, r: 16 }, { type: 'ghoul', max: 2, r: 16 }, { type: 'skeletal_knight', max: 1, r: 14 }, { type: 'lich', max: 1, r: 6, delay: 1800, rare: 1 }]) {
     if (!MON[s.type] && !(typeof B2 !== 'undefined' && B2[s.type])) continue;
     const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1 }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
+  // the King's Mine: the portal at the adit, spoil, ore cart and rails, lanterns inside, the forge yard's chimney and tub
+  { const A = M.anchors, mx = A.mine_mouth[0], my = A.mine_mouth[1];
+    lm('portal', mx, my - 1.6, { d: Math.floor(mx) + Math.floor(my) }); lm('spoil', mx + 7, my + .4, { col: .8 }); lm('ore_cart', mx + 4.2, my + 2.2, { col: .45 }); lm('timber', mx - 5.6, my + 1.2, { col: .4 });
+    lm('lantern', mx - 2.2, my - .4); lm('lantern', mx + 2.2, my - .4);
+    for (const [x, y] of [[mx, 836], [mx, 824], [580, 810], [604, 810], [592, 802], [612, 806], [574, 804]]) { if (abMineAt(Math.floor(x), Math.floor(y)) === 2) lm('lantern', x, y); LIGHTS.push({ x, y, r: 4.5 }); }
+    const fx = Math.floor(A.mine_forge[0]) - 1, fy = Math.floor(A.mine_forge[1]) - 2;
+    lm('chimney', fx + .5, fy - .7, { d: fx + fy + .2 }); lm('bellows', fx - .5, fy + .3); lm('slack_tub', fx + 3.6, fy + 1.2, { col: .3 }); lm('rack', fx - 2.4, fy + .4); lm('ore_bin', fx + 6.2, fy + .6, { col: .4 });
+    lm('awning', fx + 1.5, fy + 1.4); LIGHTS.push({ x: fx + .5, y: fy + .5, r: 5 });
+    sign(588.5, 864.6, ['The King’s Mine', '↑ the mine: mine the mountain and the cave floor (bring a pickaxe)', '← the mine forge · Tobias Ironhand', '→ Hammer & Mail · armour and weapons']); }
+  abArtWarm();
   AB.built = true;
 }
+
+
+/* ---------------- the King's Mine (owner, 2026-11-29) ---------------- */
+function abMineCarve(r, S, Gt, mark) {
+  const Mi = AB_PLAN.mine, [rx0, ry0, rx1, ry1] = Mi.rect, mw = rx1 - rx0 + 1, M8 = AB.mine = new Uint8Array(mw * (ry1 - ry0 + 1));
+  const set = (x, y, v) => { M8[(y - ry0) * mw + (x - rx0)] = v; };
+  const n = (x, y, k) => ((hash(x * 3 + k, y * 5 - k) % 1000) / 1000 - .5);   // tile noise for a ragged mountain and cave edge
+  const [cx, cy] = Mi.c, cv = Mi.cave, [ax0, ay0, ax1, ay1] = Mi.adit;
+  for (let y = ry0; y <= ry1; y++) for (let x = rx0; x <= rx1; x++) {
+    const t = Gt(x, y); if (t === T.WA || t === T.SH) continue;
+    const d = Math.hypot((x - cx) / Mi.rx, (y - cy) / Mi.ry) + n(x >> 1, y >> 1, 1) * .16;
+    if (d >= 1) continue;
+    const dc = Math.hypot((x - cv.c[0]) / cv.rx, (y - cv.c[1]) / cv.ry) + n(x >> 1, y >> 1, 2) * .22, adit = x >= ax0 && x <= ax1 && y >= ay0 && y <= ay1;
+    if (dc < 1 || adit) { S(x, y, T.CF); set(x, y, 2); } else { S(x, y, T.CL); set(x, y, 1); }
+    mark(x, y);
+  }
+  // stone pillars that hold the roof up, and loose boulders on the floor (T.RK: mineable as before)
+  for (const [px, py] of [[576, 806], [604, 804], [586, 816], [610, 814], [596, 802]]) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (abMineAt(px + ox, py + oy) === 2) { S(px + ox, py + oy, T.CL); set(px + ox, py + oy, 1); }
+  for (const [bx, by] of [[570, 812], [582, 803], [600, 818], [615, 808], [592, 799], [578, 818]]) if (abMineAt(bx, by) === 2) S(bx, by, T.RK);
+  // keep the adit and a clear lane from it to the middle of the cave
+  for (let y = 808; y <= ay1; y++) for (let x = ax0; x <= ax1; x++) if (abMineAt(x, y)) { S(x, y, T.CF); set(x, y, 2); }
+}
+/* 1 = a mountain tile, 2 = a mine-floor tile, 0 = neither */
+function abMineAt(x, y) { const M8 = AB.mine; if (!M8) return 0; const [rx0, ry0, rx1, ry1] = AB_PLAN.mine.rect; if (x < rx0 || y < ry0 || x > rx1 || y > ry1) return 0; return M8[(y - ry0) * (rx1 - rx0 + 1) + (x - rx0)]; }
+/* UO-style mining: the mountain itself and the whole mine floor are ore (src/game.js nodeAt asks here for tiles NODE does not know) */
+function abMineNode(x, y, t) {
+  const m = abMineAt(x, y); if (!m) return null;
+  if (m === 1 && t === T.CL) return { kind: 'node', x, y, t, skill: 'mining', name: 'mountainside' };
+  if (m === 2 && t === T.CF) return { kind: 'node', x, y, t, skill: 'mining', name: 'mine floor' };
+  return null;
+}
+/* ore grade in the mine: the outer faces and the front of the cave are iron (tier 0, for beginners); the back of the cave is
+   richer (tier 1), with the odd better seam (tier 2). -1 = not the mine */
+function abMineTier(x, y) {
+  const m = abMineAt(x, y); if (!m) return -1; const h = hash(x, y);
+  if (m === 1) return h % 19 === 0 ? 1 : 0;
+  return y >= AB_PLAN.mine.cave.c[1] ? (h % 13 === 0 ? 1 : 0) : (h % 23 === 0 ? 2 : 1);
+}
+
+/* ---------------- castle stone art (src/abeerdoom-art.js, tools/abeerdoom/stone_v2.py) ---------------- */
+const AB_IMG = {};
+function abImg(n) {
+  if (typeof AB_ART === 'undefined' || !AB_ART[n] || typeof Image === 'undefined') return null;
+  let i = AB_IMG[n]; if (!i) { i = AB_IMG[n] = new Image(); i.src = AB_ART[n]; }
+  return i.complete && i.naturalWidth ? i : null;
+}
+/* draw a stone piece whose footprint's north corner is tile corner (x0, y0); false while the image is not ready */
+function abSpr(g, n, x0, y0) { const im = abImg(n); if (!im) return false; const p = AB_ART_PIV[n]; g.drawImage(im, Math.round(SX(x0, y0) - p[0]), Math.round(SY(x0, y0) - p[1])); return true; }
+function abArtWarm() { if (typeof AB_ART !== 'undefined') for (const n in AB_ART) abImg(n); }
+function abParapet(g, p) { if (!abSpr(g, 'parapet_x_v' + (hash(p.x, p.y) % 3), p.x, p.y)) envDraw(g, 'fence_stone_x', p.x, p.y); }
+function abBridgePost(g, p) { abSpr(g, 'bridgepost_v0', p.x, p.y); }
 
 /* interiors: furniture by building kind (the Mynoc rules for shops and homes; the royal rooms here) */
 function abFurnish(b, lm) {
@@ -357,6 +437,8 @@ const AB_PEOPLE = [
   ['scholar', 'Quill Ambry, scribe', 'scribe', 3.0, 1.6], ['priest', 'Mother Anselm, Hall of Lanterns', 'temple', 11.0, 2.6], ['stable', 'Rolf Tanager, stablemaster', 'mews', 4.5, 2.6],
   ['shipwright', 'Bram Keelson, shipwright', 'shipwright', 6.0, 3.0], ['customs', 'Customs-reeve Helga Marr', 'customs', 7.0, 3.0], ['harbour', 'Harbourmaster Teague Dunmore', 'harbour', 5.0, 2.6],
   ['royalboat', 'Captain Orla Wavecrest, royal packet', null, 393.5, 1123.2], ['clerk', 'Pell Ashby, Crown Office clerk', 'office', 10.0, 2.6], ['trainer', 'Sergeant-at-arms Roderic Hale', 'barracks', 18.0, 5.0],
+  ['smith', 'Tobias Ironhand, mine-forge smith', null, 567.5, 856.8], ['miner', 'Greta Delve, mine foreman', null, 595.5, 849.6],
+  ['armourer', 'Edric Mailwright, armourer', 'arms', 3.5, 2.6], ['weaponsmith', 'Sabine Edge, weaponsmith', 'arms', 10.5, 2.6],
   ['herald', 'Herald Wyn Colbert', null, 441.5, 1036.6], ['chamberlain', 'Chamberlain Aldric Vane', null, 310.2, 951.2], ['king', 'Lord Scottish', null, 313.5, 948.9] ];
 const AB_GUARD_POSTS = ['post_draw_n', 'post_draw_s', 'post_gate_n', 'post_gate_s', 'post_hall_w', 'post_hall_e', 'post_square', 'post_exchange_br', 'post_crown_br', 'post_north_br', 'post_dock', 'post_west_n', 'post_west_s', 'post_east_n', 'post_east_s', 'post_hold', 'post_grave'];
 function abPeople() {
@@ -436,6 +518,8 @@ function abEcoGenerate() {
 /* ---------------- castle walls (tile T.CW) and the capital's landmark art (procedural, classic grey stone; Ludo art replaces by id) ---------------- */
 const ABC = { stone: '#a7a59f', stoneL: '#c2c0b9', stoneD: '#7b7a75', stoneDD: '#5f5e5a', mortar: 'rgba(40,38,36,.35)', burg: '#6a1f2b', burgL: '#8e2c3a', gold: '#c9a646', wood: '#5a3e26', woodL: '#7a5634', iron: '#3c3f44', water: '#2e4f73' };
 function abWallTile(g, x, y) {
+  { const w = (a, b) => tAt(a, b) === T.CW, m = (w(x, y - 1) ? 0 : 1) | (w(x + 1, y) ? 0 : 2) | (w(x, y + 1) ? 0 : 4) | (w(x - 1, y) ? 0 : 8);
+    if (abSpr(g, 'cw_m' + m + '_v' + (hash(x, y) % 3 === 0 ? 1 : 0), x, y)) return; }   // the weathered stone set; the drawing below is the fallback
   const Hh = 96, p = block(g, x, y, Hh, ABC.stoneL, ABC.stone, ABC.stoneD), h = hash(x, y);
   g.strokeStyle = ABC.mortar; g.lineWidth = 1;
   for (let i = 1; i < 8; i++) { const o = Hh * i / 8; g.beginPath(); g.moveTo(p.L[0], p.L[1] - o); g.lineTo(p.B[0], p.B[1] - o); g.lineTo(p.Rr[0], p.Rr[1] - o); g.stroke();
@@ -448,7 +532,8 @@ function abWallTile(g, x, y) {
   if (h % 5 === 0) { g.fillStyle = 'rgba(70,90,60,.35)'; g.fillRect(p.B[0] - 6, p.B[1] - 10, 10, 8); }   // damp at the foot
 }
 const AB_LMD = {
-  ab_tower(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), r = p.small ? 26 : 36, h = p.small ? 120 : 168; annShadow(g, X + 18, Y + 4, r * 1.4, r * .5);
+  ab_tower(g, p) { { const fw = p.small ? 2 : 3, n = (p.small ? 'gatetower_v' : 'tower_v') + (hash(Math.floor(p.x), Math.floor(p.y)) & 1); if (abSpr(g, n, Math.round(p.x - fw / 2), Math.round(p.y - fw / 2))) return; }
+    const X = SX(p.x, p.y), Y = SY(p.x, p.y), r = p.small ? 26 : 36, h = p.small ? 120 : 168; annShadow(g, X + 18, Y + 4, r * 1.4, r * .5);
     g.fillStyle = ABC.stone; g.fillRect(X - r, Y - h, r, h); g.fillStyle = ABC.stoneD; g.fillRect(X, Y - h, r, h);
     g.fillStyle = ABC.stone; g.beginPath(); g.ellipse(X, Y, r, r * .5, 0, 0, Math.PI); g.fill();
     g.fillStyle = ABC.mortar; for (let i = 10; i < h; i += 12) { g.fillRect(X - r, Y - i, 2 * r, 1); g.fillRect(X - r + ((i / 12) % 2) * 9 + 4, Y - i, 1, 12); g.fillRect(X + ((i / 12) % 2) * 9 + 8, Y - i, 1, 12); }
@@ -456,7 +541,7 @@ const AB_LMD = {
     for (let k = 0; k < 6; k++) { const a = Math.PI * (k / 5), mx = X - Math.cos(a) * (r + 2), my = Y - h + Math.sin(a) * (r + 2) * .5; g.fillStyle = k < 3 ? ABC.stone : ABC.stoneD; g.fillRect(mx - 5, my - 14, 10, 14); g.fillStyle = ABC.stoneL; g.fillRect(mx - 5, my - 16, 10, 3); }
     g.fillStyle = '#1e1c1a'; g.fillRect(X - r * .5 - 2, Y - h * .6, 4, 16); g.fillRect(X + r * .4, Y - h * .45, 4, 14);
     if (!p.small) { g.fillStyle = ABC.wood; g.fillRect(X - 1, Y - h - 46, 2, 34); g.fillStyle = ABC.burg; poly(g, [[X + 1, Y - h - 46], [X + 22, Y - h - 41 + Math.sin(GT * 3 + p.x) * 2], [X + 1, Y - h - 34]]); g.fillStyle = ABC.gold; g.fillRect(X + 6, Y - h - 42, 3, 3); } },
-  ab_gatetower(g, p) { AB_LMD.ab_tower(g, Object.assign({}, p, { small: 0 })); },
+  ab_gatetower(g, p) { if (abSpr(g, 'gatetower_v' + (hash(Math.floor(p.x), Math.floor(p.y)) & 1), Math.round(p.x - 1), Math.round(p.y - 1))) return; AB_LMD.ab_tower(g, Object.assign({}, p, { small: 0 })); },
   ab_portcullis(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), sc = p.small ? .7 : 1, w = 46 * sc, h = 96 * sc;   // the arch over the gate, the portcullis raised into it
     g.fillStyle = ABC.stoneD; poly(g, [[X - w, Y - h + 24 * sc], [X + w, Y - h - 8 * sc], [X + w, Y - h - 34 * sc], [X - w, Y - h - 2 * sc]]);
     g.strokeStyle = ABC.iron; g.lineWidth = 3; for (let i = -3; i <= 3; i++) { const x0 = X + i * w / 4, y0 = Y - h + 8 * sc - i * 4 * sc; g.beginPath(); g.moveTo(x0, y0 - 24 * sc); g.lineTo(x0, y0 + 6 * sc); g.stroke(); }

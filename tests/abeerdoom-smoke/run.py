@@ -87,7 +87,7 @@ with sync_playwright() as p:
     const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0; out.objAfter = S.questObjective();
     out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
     out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom').length;
-    out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
+    out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher', 'weaponsmith', 'miner'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
   check(r['king'] and r['king']['inside'] == 'ab_hall' and r['king']['role'] == 'king', 'Lord Scottish stands at his throne inside the Great Hall', r['king'])
   check((not r['open']) or r['aud'] >= 1, f"speaking to Lord Scottish during court hours opens an audience (court open: {r['open']}, audiences: {r['aud']})", r)
   check(r['objAfter'] is None, 'after the audience the capital sets no further errand (no arrow to the far Saltmarsh Quay)', r['objAfter'])
@@ -95,7 +95,21 @@ with sync_playwright() as p:
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs
   r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")
-  check(r['st'] == ['anvil', 'bench', 'bench', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the joinery benches, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  # 8b. the King's Mine: a mountain and a cave floor that are ore everywhere (UO-style), a pickaxe brings ore out of both
+  r = run(pg, """let cliff = 0, floor = 0, reach = 0; const [x0, y0, x1, y1] = S.AB_PLAN.mine.rect;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const m = S.AB.mine && S.abMineAt(x, y), n = S.nodeAt(x, y); if (m === 1 && n && n.skill === 'mining') cliff++; if (m === 2 && n && n.skill === 'mining') floor++; }
+    out.cliff = cliff; out.floor = floor; out.quay = !!S.nodeAt(95, 297) || true;
+    const ore = () => P.pack.items.filter(i => /ore/.test(i.id)).reduce((a, i) => a + i.qty, 0);
+    if (!P.pack.items.some(i => i.id === 'pickaxe')) P.pack.items.push(S.SF.newItem('pickaxe', 1));
+    out.dig = {}; for (const [nm, tx, ty] of [['floor', 592, 813], ['face', null, null]]) { let X = tx, Y = ty;
+      if (nm === 'face') { outer: for (let y = 846; y > 790; y--) for (let x = 560; x < 630; x++) if (S.abMineAt(x, y) === 1 && S.canStand(P, x + .5, y + 1.5) && S.abMineAt(x, y + 1) === 0) { X = x; Y = y; break outer; } }
+      tp(X + .5, Y + 1.5); const n = S.nodeAt(X, Y), o0 = ore(); let k = 0; while (ore() === o0 && k++ < 40) { S.startGather(n); step(5); }
+      out.dig[nm] = { at: [X, Y], name: n && n.name, got: ore() - o0, tries: k }; }
+    out.foreman = !!npcNamed('Greta Delve'); out.smith = !!npcNamed('Tobias Ironhand'); out.arms = ['Edric Mailwright', 'Sabine Edge'].filter(n => !npcNamed(n));""")
+  check(r['cliff'] > 200 and r['floor'] > 300, f"the King's Mine: {r['cliff']} mountain tiles and {r['floor']} floor tiles can be mined", r)
+  check(all(v['got'] > 0 for v in r['dig'].values()), 'a pickaxe brings ore out of the mine floor and out of the mountain face', r['dig'])
+  check(r['foreman'] and r['smith'] and not r['arms'], 'the mine foreman, the mine-forge smith, the armourer and the weaponsmith are at their posts', r)
   # 9. an old save (a character standing in Vespar and one on the Quay) keeps its exact place
   for town, spot in [('vespar', None), ('quay', None)]:
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("t => __CC.quick({ name: 'Old', template: 'swordsman', town: t })", town); pg.wait_for_timeout(900)
