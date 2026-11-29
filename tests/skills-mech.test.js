@@ -19,7 +19,8 @@ eq([SK.detectRadius(0), SK.detectRadius(100)], [1, 11], 'detect radius grows wit
 eq(SK.detectBeats(80, 44, () => 0), true, 'a skilled searcher beats a middling hider');
 eq([SK.trackRange(0), SK.trackRange(100)], [25, 50], 'tracking range 10 + skill/10 classic tiles');
 /* Animal Taming */
-eq([SK.TAME_MIN.boar, SK.TAME_MIN.dire_wolf], [35, 83.1], 'UOSA minimums where creatures match (boar 35, dire wolf 83.1)');
+eq([SK.TAME_MIN.boar, SK.TAME_MIN.bear, SK.TAME_MIN.giant_spider, SK.TAME_MIN.dire_wolf], [29.1, 41.1, 59.1, 83.1], 'official uo.com first-owner minimums where creatures match (v0.54 easier taming)');
+eq([SK.TAME_MIN_UOSA.boar, SK.TAME_MIN_UOSA.bear], [35, 59.1], 'the old T2A community table is kept as a reference');
 eq(SK.tameWindow(83.1)[1] > 100, true, 'dire wolves teach Animal Taming to 100');
 eq(SK.controlChance(0, 0, 45), 1, '45 and under obey anyone');
 near(SK.controlChance(83.1, 83.1, 83.1, 10), .70, 'at par: 70%');

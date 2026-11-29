@@ -216,7 +216,7 @@ SK.resistMaxFor = circle => circle * 10 + (1 + Math.floor((circle - 1) / 6)) * 2
    (cloth, 100 INT, 100 Meditation); active meditation doubles it, at most 2 mana / s. Metal armor (interference ≥ .10, the studded
    tunic and anything heavier) or a weapon or shield in hand stops active meditation. Starting it is a skill check whose difficulty
    follows how empty you are: it teaches between (90 − skill) % and (120 − skill) % mana. */
-SK.EXT = { bracedGuard: false };   // Shardfall additions that are not Second Age skills; off in parity mode
+SK.EXT = { bracedGuard: false };   // retired with Weapon System V1.1 (no pressed combat abilities); kept false so old code paths stay inert
 SK.MED = { min: 1 / 7, max: 1, activeCap: 2, armorFull: .35, armorBlocks: .10, delay: 5 };
 SK.manaRegen = (int, med, interference, active) => {
   const f = clamp(0, 1, 1 - (interference || 0) / SK.MED.armorFull), r = SK.MED.min + (SK.MED.max - SK.MED.min) * clamp(0, 1, ((int || 0) + (med || 0)) / 200) * f;
@@ -236,8 +236,11 @@ SK.detectBeats = (det, hide, rng) => det + Math.floor(rng() * 21) - 10 >= hide +
 /* Tracking: classic range 10 + skill/10 tiles; Shardfall's terrain is drawn at about 2.5 m per classic tile for this purpose */
 SK.trackRange = s => (10 + s / 10) * 2.5;
 SK.TRACK_KINDS = { animals: 'Animals', monsters: 'Monsters', people: 'People' };
-/* Animal Taming (UOSA table where a Shardfall creature matches a classic one; the rest are placed between them) */
-SK.TAME_MIN = { hare: 0, rat: 0, deer: 23.6, hound: 35.1, boar: 35, wreckcrab: 41.1, bear: 59.1, spider: 59.1, giant_spider: 71.1, snapper: 77.1, dire_wolf: 83.1 };
+/* Animal Taming. v0.54 (owner's decision, 2026-11-28: easier taming): creatures with a UO match use the current official uo.com
+   first-owner minimum (docs/bestiary/sources/uo-com_tameable-creatures_2026-11-28.tsv; below 0 counts as 0); Shardfall originals
+   (hound, wreckcrab, spider, snapper) keep their places. The old T2A community table (UOSA) stays as a reference: SK.TAME_MIN_UOSA. */
+SK.TAME_MIN = { hare: 0, rat: 0, deer: 23.1, hound: 35.1, boar: 29.1, wreckcrab: 41.1, bear: 41.1, spider: 59.1, giant_spider: 59.1, snapper: 77.1, dire_wolf: 83.1 };
+SK.TAME_MIN_UOSA = { hare: 0, rat: 0, deer: 23.6, hound: 35.1, boar: 35, wreckcrab: 41.1, bear: 59.1, spider: 59.1, giant_spider: 71.1, snapper: 77.1, dire_wolf: 83.1 };   // reference only, not used
 SK.tameWindow = min => [min - 25, min + 25];      // you need the minimum to try; it teaches up to 25 points past it
 /* control: creatures needing 45 or less obey anyone; harder ones check 80% Taming + 20% Animal Lore against their minimum
    (RunUO's pre-AoS weighting: 70% at par, ±0.6 / 1.4 points per tenth above / below, 20–99%), minus 1% per loyalty step lost */
@@ -303,7 +306,7 @@ ITEM('clockwork', { n: 'Clockwork movement', kg: 1.5, stack: 1, cat: 'tool' });
 ITEM('mappen', { n: 'Mapmaker\'s pen', kg: .1, cat: 'tool', tool: 'cartography' });
 ITEM('scribepen', { n: 'Scribe\'s pen', kg: .1, cat: 'tool', tool: 'inscription' });
 // carpentry: the shepherd's crook (Herding)
-ITEM('crook', { n: 'Shepherd\'s crook', kg: 2, cat: 'tool', tool: 'herding' });
+ITEM('crook', { n: 'Shepherd\'s crook', kg: 2, cat: 'tool', tool: 'herding', slot: 'weapon', wpn: 'crook', icon: 'spear' });   // V1.1: also a Mace Fighting weapon (SF.WEAPONS.crook)
 // cartography and inscription stock, camping supplies
 ITEM('blankmap', { n: 'Blank map', kg: .05, stack: 1, cat: 'scroll' });
 ITEM('map_local', { n: 'Local map', kg: .05, stack: 1, cat: 'scroll' });
