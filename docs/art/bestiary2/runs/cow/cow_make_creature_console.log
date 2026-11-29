@@ -1,0 +1,18 @@
+make_creature: cow (cow) with C:\Program Files\Blender Foundation\Blender 5.3\blender.exe
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b -P tools/art-pipeline/blender/import_ludo_base.py -- --glb ...
+    import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
+    import_ludo_base: Idle <- idle.glb: 59 frames at 24 fps, does not repeat
+    import_ludo_base: Attack <- attack.glb: 59 frames at 24 fps, does not repeat
+    import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\cow.blend -P tools/art-pipeline/blender/quadruped_keys.py -- ...
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\cow_keyed.blend -P tools/art-pipeline/blender/creature_masks.py -- ...
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\cow_masked.blend -P tools/sprites3d/sf_render.py -- --config C:\Users\pitre\Projects\Shardfall-blender\work\cow_render.json
+  strideTiles from the keyed walk: 0.795
+bestiary_pack: cow, 35 columns x 8 rows (5600x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
+  FAIL walk/E/Walk01: feet on row 132, allowed 133..156
+bestiary_pack: 1 problem(s)
+ 
+make_creature: bestiary_pack reported problems (see above); the sheet was still written
+bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\cow_preview.gif
+
+make_creature: cow done
