@@ -142,7 +142,7 @@ Owner decision (2026-11-28): Ludo creatures replace the bestiary v1 art. This bu
 
 - **Pack v1.3.0** (`assets/bestiary/v1.3.0/`): one sheet and one greyscale R mask per creature, each with its own layout (idle, walk, attack, hit, death in 8 directions) and colour variants. Creatures get no armour.
   - Replace the old art under the same ids: dire_wolf, lizardman, troll, ettin, lich_lord, deer, boar.
-  - New sheets (ids ready for gameplay to wire up): rat, skeleton, bear, zombie, ratman, ogre, cougar, horse, cow, sheep, mummy, wraith, headless_one, cyclops (daemon and goat follow when their renders land).
+  - New sheets (ids ready for gameplay to wire up): rat, skeleton, bear, zombie, ratman, ogre, cougar, horse, cow, sheep, mummy, wraith, headless_one, cyclops, daemon, goat (the boar attack was re-rolled with Ludo's "Forward Gore" clip).
 - **Quadrupeds** have no walk or death in Ludo's library, so `tools/art-pipeline/blender/quadruped_keys.py` keys a lateral-sequence walk and a tip-over death in Blender from the rig map found by `tools/art-pipeline/quadruped_rig_map.py`.
 - **Humanoids** reuse the orc's Ludo clips by bone name (no new clips bought).
 - `tools/embed_bestiary.py` now merges v1.3.0 too; deer and boar take over the v1.1.0-draft01 ones through `replaces`.
