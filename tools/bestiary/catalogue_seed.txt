@@ -1,0 +1,223 @@
+# Bestiary 2.0 catalogue seed (hand-maintained). One archetype per line:
+#   id | UO reference name | ServUO class (community source key, '-' if none) | category | anatomy (rig family) | era | Shardfall MON ids | status
+# era: classic t2a uor lbr aos se ml sa hs tol. ERA TAGS ARE UNVERIFIED (team recollection); confirm against official publish notes
+#   before a creature's activation is announced as era-accurate. The builder marks every era as unverified unless a source says otherwise.
+# status: live = a Shardfall creature plays this role today; b1 = added in Bestiary 2.0 batch 1 (variant on existing art);
+#   b2/b3/... = planned art batch; gated:<reason> = catalogued, activation waits for a missing system or habitat.
+# Shardfall-original creatures (no UO archetype) are listed at the end with UO reference '-'.
+#
+# --- wildlife ---
+rat | Rat | Rat | animal | quadruped-small | classic | rat | live
+sewer_rat | Sewer Rat | - | animal | quadruped-small | classic | - | alias:rat
+giant_rat | Giant Rat | GiantRat | animal | quadruped-small | classic | - | b2
+rabbit | Rabbit | Rabbit | animal | quadruped-small | classic | hare | live
+jack_rabbit | Jack Rabbit | JackRabbit | animal | quadruped-small | classic | - | alias:rabbit
+chicken | Chicken | Chicken | animal | bird | classic | - | b3
+bird | Bird | Bird | animal | bird | classic | - | b3
+eagle | Eagle | Eagle | animal | bird | classic | - | b3
+cat | Cat | Cat | animal | quadruped-feline | classic | - | b3
+dog | Dog | Dog | animal | quadruped-canine | classic | - | b3
+cow | Cow | Cow | animal | quadruped-ungulate | classic | - | b3
+bull | Bull | Bull | animal | quadruped-ungulate | classic | - | b3
+sheep | Sheep | Sheep | animal | quadruped-ungulate | classic | - | b3
+goat | Goat | Goat | animal | quadruped-ungulate | classic | - | b3
+mountain_goat | Mountain Goat | MountainGoat | animal | quadruped-ungulate | classic | - | b3
+pig | Pig | Pig | animal | quadruped-ungulate | classic | - | b3
+boar | Boar | Boar | animal | quadruped-ungulate | classic | boar | live
+hind | Hind | Hind | animal | quadruped-cervid | classic | deer | live
+great_hart | Great Hart | GreatHart | animal | quadruped-cervid | classic | great_hart | b1
+horse | Horse | Horse | animal | quadruped-ungulate | classic | - | gated:mounts
+pack_horse | Pack Horse | PackHorse | animal | quadruped-ungulate | classic | - | gated:pack animals
+llama | Llama | Llama | animal | quadruped-ungulate | classic | - | gated:mounts
+pack_llama | Pack Llama | PackLlama | animal | quadruped-ungulate | classic | - | gated:pack animals
+brown_bear | Brown Bear | BrownBear | animal | quadruped-ursine | classic | bear | live
+black_bear | Black Bear | BlackBear | animal | quadruped-ursine | classic | black_bear | b1
+grizzly_bear | Grizzly Bear | GrizzlyBear | animal | quadruped-ursine | classic | grizzly_bear | b1
+polar_bear | Polar Bear | PolarBear | animal | quadruped-ursine | classic | - | gated:snow habitat
+grey_wolf | Grey Wolf | GreyWolf | animal | quadruped-canine | classic | grey_wolf | b1
+timber_wolf | Timber Wolf | TimberWolf | animal | quadruped-canine | classic | timber_wolf | b1
+dire_wolf | Dire Wolf | DireWolf | animal | quadruped-canine | classic | dire_wolf | live
+white_wolf | White Wolf | WhiteWolf | animal | quadruped-canine | classic | - | gated:snow habitat
+cougar | Cougar | Cougar | animal | quadruped-feline | classic | - | b2
+panther | Panther | Panther | animal | quadruped-feline | classic | - | b2
+snow_leopard | Snow Leopard | SnowLeopard | animal | quadruped-feline | classic | - | gated:snow habitat
+walrus | Walrus | Walrus | animal | quadruped-pinniped | classic | - | gated:snow habitat
+gorilla | Gorilla | Gorilla | animal | biped-ape | classic | - | b3
+alligator | Alligator | Alligator | animal | quadruped-reptile | classic | - | b2
+snake | Snake | Snake | animal | serpent | classic | - | b2
+giant_serpent | Giant Serpent | GiantSerpent | animal | serpent | classic | - | b2
+bullfrog | Bullfrog | BullFrog | animal | amphibian | classic | - | b3
+giant_toad | Giant Toad | GiantToad | animal | amphibian | classic | - | b3
+dolphin | Dolphin | Dolphin | animal | aquatic | classic | - | gated:swimming
+sea_serpent | Sea Serpent | SeaSerpent | monster | aquatic | classic | - | gated:sea travel
+deep_sea_serpent | Deep Sea Serpent | DeepSeaSerpent | monster | aquatic | classic | - | gated:sea travel
+kraken | Kraken | Kraken | monster | aquatic | classic | - | gated:sea travel
+desert_ostard | Desert Ostard | DesertOstard | animal | biped-bird-mount | t2a | - | gated:mounts
+forest_ostard | Forest Ostard | ForestOstard | animal | biped-bird-mount | t2a | - | gated:mounts
+frenzied_ostard | Frenzied Ostard | FrenziedOstard | animal | biped-bird-mount | t2a | - | gated:mounts
+# --- vermin and small monsters ---
+slime | Slime | Slime | monster | blob | classic | slime | live
+mongbat | Mongbat | Mongbat | monster | bat-flyer | classic | - | b2
+greater_mongbat | Greater Mongbat | GreaterMongbat | monster | bat-flyer | classic | - | b2
+headless_one | Headless One | HeadlessOne | monster | biped-humanoid | classic | - | b2
+giant_scorpion | Scorpion | Scorpion | monster | arachnid | classic | - | b2
+giant_spider | Giant Spider | GiantSpider | monster | arachnid | classic | giant_spider | live
+dread_spider | Dread Spider | DreadSpider | monster | arachnid | classic | dread_spider | b1
+frost_spider | Frost Spider | FrostSpider | monster | arachnid | classic | - | gated:snow habitat
+corpser | Corpser | Corpser | monster | plant | classic | - | b3
+whipping_vine | Whipping Vine | WhippingVine | monster | plant | classic | - | b3
+swamp_tentacle | Swamp Tentacle | SwampTentacle | monster | plant | classic | - | b3
+bog_thing | Bog Thing | BogThing | monster | plant | classic | - | b3
+bogling | Bogling | Bogling | monster | plant | classic | - | b3
+reaper | Reaper | Reaper | monster | plant | classic | - | b3
+gazer | Gazer | Gazer | monster | floating | classic | - | b3
+elder_gazer | Elder Gazer | ElderGazer | monster | floating | classic | - | b3
+wisp | Wisp | Wisp | monster | floating | classic | - | b3
+imp | Imp | Imp | monster | biped-winged | classic | - | b3
+# --- humanoids ---
+orc | Orc | Orc | humanoid | biped-humanoid | classic | orc | live
+orcish_mage | Orcish Mage | OrcishMage | humanoid | biped-humanoid | classic | orcish_mage | b1
+orcish_lord | Orcish Lord | OrcishLord | humanoid | biped-humanoid | classic | orcish_lord | b1
+orc_captain | Orc Captain | OrcCaptain | humanoid | biped-humanoid | classic | orc_captain | b1
+lizardman | Lizardman | Lizardman | humanoid | biped-humanoid | classic | lizardman | live
+ratman | Ratman | Ratman | humanoid | biped-humanoid | classic | - | b2
+ratman_archer | Ratman Archer | RatmanArcher | humanoid | biped-humanoid | classic | - | b2
+ratman_mage | Ratman Mage | RatmanMage | humanoid | biped-humanoid | classic | - | b2
+harpy | Harpy | Harpy | monster | biped-winged | classic | harpy | live
+stone_harpy | Stone Harpy | StoneHarpy | monster | biped-winged | classic | stone_harpy | b1
+ogre | Ogre | Ogre | giant | biped-large | classic | - | b2
+ogre_lord | Ogre Lord | OgreLord | giant | biped-large | classic | - | b2
+ettin | Ettin | Ettin | giant | biped-large | classic | ettin | live
+troll | Troll | Troll | giant | biped-large | classic | troll | live
+frost_troll | Frost Troll | FrostTroll | giant | biped-large | classic | - | gated:snow habitat
+cyclops | Cyclops | Cyclops | giant | biped-large | t2a | - | b3
+titan | Titan | Titan | giant | biped-large | t2a | - | b3
+brigand | Brigand | Brigand | humanoid | biped-humanoid | classic | smuggler,bandit | live
+evil_mage | Evil Mage | EvilMage | humanoid | biped-humanoid | classic | - | gated:human npc art
+evil_mage_lord | Evil Mage Lord | EvilMageLord | humanoid | biped-humanoid | classic | - | gated:human npc art
+executioner | Executioner | Executioner | humanoid | biped-humanoid | classic | - | gated:human npc art
+savage | Savage | Savage | humanoid | biped-humanoid | t2a | - | gated:human npc art
+savage_rider | Savage Rider | SavageRider | humanoid | biped-humanoid | t2a | - | gated:mounts
+savage_shaman | Savage Shaman | SavageShaman | humanoid | biped-humanoid | t2a | - | gated:human npc art
+terathan_drone | Terathan Drone | TerathanDrone | humanoid | arachnid | t2a | - | b4
+terathan_warrior | Terathan Warrior | TerathanWarrior | humanoid | arachnid | t2a | - | b4
+terathan_matriarch | Terathan Matriarch | TerathanMatriarch | humanoid | arachnid | t2a | - | b4
+terathan_avenger | Terathan Avenger | TerathanAvenger | humanoid | arachnid | t2a | - | b4
+ophidian_warrior | Ophidian Warrior | OphidianWarrior | humanoid | serpent-humanoid | t2a | - | b4
+ophidian_mage | Ophidian Mage | OphidianMage | humanoid | serpent-humanoid | t2a | - | b4
+ophidian_archmage | Ophidian Archmage | OphidianArchmage | humanoid | serpent-humanoid | t2a | - | b4
+ophidian_knight | Ophidian Knight | OphidianKnight | humanoid | serpent-humanoid | t2a | - | b4
+ophidian_matriarch | Ophidian Matriarch | OphidianMatriarch | humanoid | serpent-humanoid | t2a | - | b4
+centaur | Centaur | Centaur | humanoid | centaur | classic | - | b4
+pixie | Pixie | Pixie | fey | floating | classic | - | b4
+ethereal_warrior | Ethereal Warrior | EtherealWarrior | fey | biped-winged | classic | - | b4
+unicorn | Unicorn | Unicorn | fey | quadruped-ungulate | lbr | - | gated:mounts
+ki_rin | Ki-Rin | Kirin | fey | quadruped-ungulate | lbr | - | gated:mounts
+# --- undead ---
+skeleton | Skeleton | Skeleton | undead | biped-humanoid | classic | skeleton | live
+skeletal_knight | Skeletal Knight | SkeletalKnight | undead | biped-humanoid | classic | skeletal_knight | b1
+skeletal_mage | Skeletal Mage | SkeletalMage | undead | biped-humanoid | classic | skeletal_mage | b1
+bone_knight | Bone Knight | BoneKnight | undead | biped-humanoid | classic | - | alias:skeletal_knight
+bone_magi | Bone Magi | BoneMagi | undead | biped-humanoid | classic | - | alias:skeletal_mage
+zombie | Zombie | Zombie | undead | biped-humanoid | classic | - | b2
+ghoul | Ghoul | Ghoul | undead | biped-humanoid | classic | - | b2
+mummy | Mummy | Mummy | undead | biped-humanoid | classic | - | b2
+spectre | Spectre | Spectre | undead | floating | classic | - | b3
+shade | Shade | Shade | undead | floating | classic | - | b3
+wraith | Wraith | Wraith | undead | floating | classic | - | b3
+bogle | Bogle | Bogle | undead | floating | classic | - | b3
+lich | Lich | Lich | undead | biped-humanoid | classic | lich | b1
+lich_lord | Lich Lord | LichLord | undead | biped-humanoid | classic | lich_lord | live
+ancient_lich | Ancient Lich | AncientLich | undead | biped-humanoid | aos | - | gated:later era
+skeletal_dragon | Skeletal Dragon | SkeletalDragon | undead | dragon | classic | - | gated:dragon rig
+# --- elementals and magical ---
+earth_elemental | Earth Elemental | EarthElemental | elemental | elemental-humanoid | classic | earth_elemental | live
+air_elemental | Air Elemental | AirElemental | elemental | elemental-humanoid | classic | - | b3
+fire_elemental | Fire Elemental | FireElemental | elemental | elemental-humanoid | classic | - | b3
+water_elemental | Water Elemental | WaterElemental | elemental | elemental-humanoid | classic | - | b3
+blood_elemental | Blood Elemental | BloodElemental | elemental | elemental-humanoid | classic | - | b3
+poison_elemental | Poison Elemental | PoisonElemental | elemental | elemental-humanoid | classic | - | b3
+ice_elemental | Ice Elemental | IceElemental | elemental | elemental-humanoid | uor | - | gated:snow habitat
+snow_elemental | Snow Elemental | SnowElemental | elemental | elemental-humanoid | uor | - | gated:snow habitat
+efreet | Efreet | Efreet | elemental | floating | classic | - | b4
+gargoyle | Gargoyle | Gargoyle | monster | biped-winged | classic | gargoyle | live
+stone_gargoyle | Stone Gargoyle | StoneGargoyle | monster | biped-winged | classic | stone_gargoyle | b1
+fire_gargoyle | Fire Gargoyle | FireGargoyle | monster | biped-winged | classic | - | b4
+daemon | Daemon | Daemon | daemon | biped-winged | classic | - | b4
+ice_fiend | Ice Fiend | IceFiend | daemon | biped-winged | classic | - | gated:snow habitat
+balron | Balron | Balron | daemon | biped-winged | classic | - | gated:boss systems
+hell_hound | Hell Hound | HellHound | daemon | quadruped-canine | t2a | - | b3
+hell_cat | Hell Cat | HellCat | daemon | quadruped-feline | t2a | - | b3
+predator_hellcat | Predator Hellcat | PredatorHellCat | daemon | quadruped-feline | t2a | - | b3
+nightmare | Nightmare | Nightmare | daemon | quadruped-ungulate | classic | - | gated:mounts
+fire_steed | Fire Steed | FireSteed | daemon | quadruped-ungulate | lbr | - | gated:mounts
+lava_lizard | Lava Lizard | LavaLizard | monster | quadruped-reptile | t2a | - | b4
+lava_snake | Lava Snake | LavaSnake | monster | serpent | t2a | - | b4
+lava_serpent | Lava Serpent | LavaSerpent | monster | serpent | t2a | - | b4
+silver_serpent | Silver Serpent | SilverSerpent | monster | serpent | t2a | - | b4
+ice_snake | Ice Snake | IceSnake | monster | serpent | classic | - | gated:snow habitat
+ice_serpent | Ice Serpent | IceSerpent | monster | serpent | classic | - | gated:snow habitat
+ridgeback | Ridgeback | Ridgeback | animal | biped-bird-mount | lbr | - | gated:mounts
+# --- dragons ---
+drake | Drake | Drake | dragon | dragon | classic | - | b4
+dragon | Dragon | Dragon | dragon | dragon | classic | - | b4
+wyvern | Wyvern | Wyvern | dragon | dragon | classic | - | b4
+white_wyrm | White Wyrm | WhiteWyrm | dragon | dragon | classic | - | gated:snow habitat
+shadow_wyrm | Shadow Wyrm | ShadowWyrm | dragon | dragon | uor | - | gated:later era
+ancient_wyrm | Ancient Wyrm | AncientWyrm | dragon | dragon | classic | - | gated:boss systems
+serpentine_dragon | Serpentine Dragon | SerpentineDragon | dragon | dragon | aos | - | gated:later era
+swamp_dragon | Swamp Dragon | SwampDragon | dragon | quadruped-reptile | aos | - | gated:mounts
+# --- summons (player magic) ---
+energy_vortex | Energy Vortex | - | summon | floating | classic | - | gated:summon spells
+blade_spirits | Blade Spirits | - | summon | floating | classic | - | gated:summon spells
+summoned_daemon | Daemon (summoned) | - | summon | biped-winged | classic | - | alias:daemon
+# --- Lost Lands / later classic-adjacent (era unverified, catalogued for completeness) ---
+golem | Golem | Golem | construct | biped-large | aos | - | gated:later era
+juggernaut | Juggernaut | Juggernaut | construct | biped-large | lbr | - | gated:later era
+juka_warrior | Juka Warrior | JukaWarrior | humanoid | biped-humanoid | lbr | - | gated:later era
+juka_mage | Juka Mage | JukaMage | humanoid | biped-humanoid | lbr | - | gated:later era
+juka_lord | Juka Lord | JukaLord | humanoid | biped-humanoid | lbr | - | gated:later era
+meer_warrior | Meer Warrior | MeerWarrior | humanoid | biped-humanoid | lbr | - | gated:later era
+meer_mage | Meer Mage | MeerMage | humanoid | biped-humanoid | lbr | - | gated:later era
+sand_vortex | Sand Vortex | SandVortex | elemental | floating | lbr | - | gated:later era
+agapite_elemental | Agapite Elemental | AgapiteElemental | elemental | elemental-humanoid | lbr | - | gated:later era
+dull_copper_elemental | Dull Copper Elemental | DullCopperElemental | elemental | elemental-humanoid | lbr | - | gated:later era
+valorite_elemental | Valorite Elemental | ValoriteElemental | elemental | elemental-humanoid | lbr | - | gated:later era
+giant_beetle | Giant Beetle | - | animal | insect | lbr | - | gated:pack animals
+fire_beetle | Fire Beetle | FireBeetle | animal | insect | se | - | gated:later era
+rune_beetle | Rune Beetle | RuneBeetle | animal | insect | se | - | gated:later era
+ravager | Ravager | Ravager | monster | biped-large | aos | - | gated:later era
+wanderer_of_the_void | Wanderer of the Void | WandererOfTheVoid | monster | floating | aos | - | gated:later era
+abysmal_horror | Abysmal Horror | AbysmalHorror | monster | biped-large | aos | - | gated:later era
+rotting_corpse | Rotting Corpse | RottingCorpse | undead | biped-humanoid | aos | - | gated:later era
+plague_beast | Plague Beast | PlagueBeast | monster | biped-large | aos | - | gated:later era
+devourer | Devourer of Souls | Devourer | monster | biped-large | aos | - | gated:later era
+flesh_golem | Flesh Golem | FleshGolem | construct | biped-large | aos | - | gated:later era
+gore_fiend | Gore Fiend | GoreFiend | monster | biped-large | aos | - | gated:later era
+moloch | Moloch | Moloch | daemon | biped-large | aos | - | gated:later era
+kappa | Kappa | Kappa | monster | biped-humanoid | se | - | gated:later era
+oni | Oni | Oni | daemon | biped-large | se | - | gated:later era
+bake_kitsune | Bake Kitsune | BakeKitsune | monster | quadruped-canine | se | - | gated:later era
+hiryu | Hiryu | Hiryu | dragon | dragon | se | - | gated:later era
+lesser_hiryu | Lesser Hiryu | LesserHiryu | dragon | dragon | se | - | gated:later era
+cu_sidhe | Cu Sidhe | CuSidhe | animal | quadruped-canine | ml | - | gated:later era
+reptalon | Reptalon | Reptalon | dragon | dragon | ml | - | gated:later era
+lion | Lion | Lion | animal | quadruped-feline | sa | - | gated:later era
+wild_tiger | Wild Tiger | WildTiger | animal | quadruped-feline | tol | - | gated:later era
+sabre_toothed_tiger | Sabre Toothed Tiger | SabreToothedTiger | animal | quadruped-feline | tol | - | gated:later era
+triceratops | Triceratops | Triceratops | animal | quadruped-reptile | tol | - | gated:later era
+dimetrosaur | Dimetrosaur | Dimetrosaur | animal | quadruped-reptile | tol | - | gated:later era
+raptor | Raptor | Raptor | animal | biped-reptile | tol | - | gated:later era
+gallusaurus | Gallusaurus | Gallusaurus | animal | biped-reptile | tol | - | gated:later era
+najasaurus | Najasaurus | Najasaurus | animal | quadruped-reptile | tol | - | gated:later era
+tsuki_wolf | Tsuki Wolf | TsukiWolf | animal | quadruped-canine | se | - | gated:later era
+phoenix | Phoenix | Phoenix | monster | bird | uor | - | gated:later era
+# --- Shardfall originals (no UO archetype; keep ids, quests and names) ---
+hound | - | - | animal | quadruped-canine | shardfall | hound | live
+snapper | - | - | animal | quadruped-reptile | shardfall | snapper | live
+wreckcrab | - | - | animal | crustacean | shardfall | wreckcrab | live
+spider | - | - | monster | arachnid | shardfall | spider | live
+ash_wisp | - | - | elemental | floating | shardfall | wisp | live
+sentinel | - | - | construct | biped-large | shardfall | sentinel | live
+captain | - | - | undead | biped-humanoid | shardfall | captain | live
+bellkeeper | - | - | construct | biped-large | shardfall | bellkeeper | live
