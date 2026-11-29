@@ -1,5 +1,5 @@
-SUMMARY skeleton (bestiary id "skeleton"), 2026-11-29 00:26
-make_creature: exit 0, 92 s
+SUMMARY skeleton (bestiary id "skeleton"), 2026-11-29 06:23
+make_creature: exit 0, 105 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/idle_idle_loop_quaternius.glb has no joint for bone(s) bone_5, bone_15, bone_16, bone_25, bone_26 (left at rest)
