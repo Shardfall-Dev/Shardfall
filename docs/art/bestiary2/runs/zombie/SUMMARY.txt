@@ -1,5 +1,5 @@
-SUMMARY zombie (bestiary id "zombie"), 2026-11-29 00:46
-make_creature: exit 0, 76 s
+SUMMARY zombie (bestiary id "zombie"), 2026-11-29 05:50
+make_creature: exit 0, 88 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/hit_hit_chest_quaternius.glb has no joint for bone(s) bone_15, bone_16, bone_17, bone_18, bone_24, bone_29, bone_30, bone_31, bone_32, bone_33, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43 (left at rest)
