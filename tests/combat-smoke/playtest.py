@@ -14,6 +14,12 @@ with sync_playwright() as p:
   ev = lambda js: pg.evaluate(js)
   def tap_sel(sel):
     pg.locator(sel).first.tap(); pg.wait_for_timeout(250)          # a touch tap (scrolled into view when needed)
+  def equip_from_bag(text):   # tap the bag cell until its item popup shows Equip (a tap during a busy frame can be lost), then Equip
+    for _ in range(4):
+      pg.locator('.bagcell', has_text=text).first.tap()
+      try: pg.locator('#ipop [data-a=equip]').first.wait_for(state='visible', timeout=3000); break
+      except Exception: pg.wait_for_timeout(300)
+    pg.locator('#ipop [data-a=equip]').first.tap(); pg.wait_for_timeout(300); tap_sel('[data-a=close]')
   def tap_ent(js_ent):
     xy = ev(f"(() => {{ const e = {js_ent}; return e ? __SF.screenOf(e) : null; }})()"); pg.touchscreen.tap(xy['x'], xy['y'] - 18); pg.wait_for_timeout(250); return xy
   def shot(n): pg.screenshot(path=os.path.join(shots, n))
@@ -48,7 +54,7 @@ with sync_playwright() as p:
   ev("() => { const S = __SF, P = S.P; const n = S.ents.find(e => e.role === 'workshop'); P.x = n.x + 1; P.y = n.y + 1; P.talkTo = n; S.openPanel('shop'); }"); pg.wait_for_timeout(400)
   tap_sel('[data-a=buy][data-id=shortbow]'); tap_sel('[data-a=buy][data-id=arrow][data-n="10"]'); shot('3-bowyer.png')
   tap_sel('[data-a=close]'); tap_sel('[data-a=hudmenu]'); tap_sel('[data-a=mgo][data-p=bag]'); pg.wait_for_timeout(300)
-  pg.locator('.bagcell', has_text='Shortbow').first.tap(); pg.wait_for_timeout(200); pg.locator('#ipop [data-a=equip]').first.tap(); pg.wait_for_timeout(300); tap_sel('[data-a=close]')
+  equip_from_bag('Shortbow')
   out['bow'] = ev("() => ({ weapon: __SF.W.n, arrows: __SF.SF.count(__SF.P.pack, 'arrow') })")
   ev("""() => { const S = __SF, P = S.P; P.x = 84.5; P.y = 262.5; for (let r = 0; r < 30; r++) for (let k = 0; k < 24; k++) { const x = 84 + Math.cos(k / 24 * 6.28) * r, y = 258 + Math.sin(k / 24 * 6.28) * r; if (!S.BLK[S.tAt(Math.floor(x), Math.floor(y))] && S.tAt(Math.floor(x), Math.floor(y)) !== S.T.WA && !S.protAt(Math.floor(x), Math.floor(y))) { P.x = Math.floor(x) + .5; P.y = Math.floor(y) + .5; return; } } }""")
   pg.wait_for_timeout(1200)
@@ -58,7 +64,7 @@ with sync_playwright() as p:
   check(out['bow']['weapon'] == 'Bow' and out['bow']['arrows'] == 10 and 1 <= 10 - out['bow']['after']['arrows'] <= 3, 'bought a shortbow and 10 arrows, equipped from the pack, each release spends one arrow')
   # swap to the glaive mid-fight from the pack
   tap_sel('[data-a=hudmenu]'); tap_sel('[data-a=mgo][data-p=bag]'); pg.wait_for_timeout(300)
-  pg.locator('.bagcell', has_text='glaive').first.tap(); pg.wait_for_timeout(200); pg.locator('#ipop [data-a=equip]').first.tap(); pg.wait_for_timeout(300); tap_sel('[data-a=close]')
+  equip_from_bag('glaive')
   out['swap'] = ev("() => ({ weapon: __SF.W.n, ready: __SF.P.sw.ready, armed: __SF.P.armed, arrowsKept: __SF.SF.count(__SF.P.pack, 'arrow') })")
   pg.wait_for_timeout(3500); shot('6-swap-glaive.png')
   check(out['swap']['weapon'] == 'Halberd', 'swapped back to the glaive mid-fight from the pack')
