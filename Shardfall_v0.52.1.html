@@ -7208,8 +7208,9 @@ function advThink(e) {
     foe: foe ? { ratio: foe.ratio } : null, cur: A.mode, skip: { shop: GT - (A.noShop ?? -1e9) < 120, repair: GT - (A.noRepair ?? -1e9) < 120 } };
   // hysteresis: once running, keep running until nothing has been after it for 6 s
   if (A.mode === 'flee') { const chased = ents.some(c => c.kind === 'mon' && alive(c) && c.target === e && dist(c, e) < 18) || (e.foe === P && LAW.rights(aidOf(e), aidOf(P), GT) && dist(e, P) < 14);
-    if (chased) A.safeAt = GT; if (GT - (A.safeAt || 0) < 6 && !(s.inTown && !chased)) return; }
+    if (chased) A.safeAt = GT; if (GT - (A.safeAt || 0) < 6 && !(s.inTown && !chased) && !advCornered(e, s)) return; }
   let d = SIM.advChoose(s, C);
+  const cor = d.act === 'flee' && advCornered(e, s); if (cor) { foe = { c: cor, ratio: ecoPower(cor) / Math.max(1, ecoPower(e)) }; d = { act: 'fight', why: ['cornered at home'] }; }
   if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e) && s.inTown && s.hpF < .9) { if (A.mode !== 'town') { A.spot = null; e.nav = null; } advSet(e, 'town', ['resting before going back for my body']); return; }   // v0.46.1: badly hurt, it heals in town first, not straight back to what killed it
   if (d.act !== 'fight' && d.act !== 'flee' && advBodyOf(e)) { if (A.mode !== 'reclaim') { e.nav = null; advSet(e, 'reclaim', ['going back for my body']); } return; }   // first, its own body (also after running from a fight)
   if (A.crim && d.act !== 'fight' && d.act !== 'flee' && A.mode !== 'town') {   // an outlaw robs the dead it has no right to (src/npcdeath.js)
@@ -7232,6 +7233,14 @@ function advThink(e) {
     if (to) { A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; } }   // v0.43.2: every other town hunted out (dry): it stays (to was undefined and lifeTownGeo threw)
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
   advSet(e, 'hunt', d.why);
+}
+/* v0.47.2: run home, and at home with nowhere left to run, turn and fight. An outlaw's camp has no guards: one that fled home from a
+   hound kept stepping away from it on the camp's square for minutes, struck again and again, never hitting back (found while
+   chasing the soak flake). */
+function advCornered(e, s) {
+  if (!s.inTown) return null; const G = advTownGeo(e); if (Math.hypot(e.x - G.center.x, e.y - G.center.y) > 12) return null;
+  let best = null, bd = 6; for (const c of ents) { if (c.kind !== 'mon' || !alive(c) || c.target !== e) continue; const d = dist(c, e); if (d < bd) { bd = d; best = c; } }
+  return best;
 }
 function advSet(e, mode, why) { const A = e.adv; if (A.mode !== mode) { A.modeAt = GT; A.mode = mode; } A.why = why; }
 
@@ -7315,7 +7324,7 @@ function advFight(e, dt) {
   if (!fighterAlive(t) || (t !== P && t.hidden) || (t === P && P.hidden) || dist(e, t) > C.leash) { if (t && !fighterAlive(t) && t.kind === 'mon') advSay(e, ['Got it.', 'That is done.', 'Next!'], 10); e.foe = null; advSet(e, A.was && A.was !== 'fight' ? A.was : 'hunt', ['fight over']); A.thinkAt = 0; return; }
   if (A.prep) { e.speed = 0; return; }
   if (GT - Math.max(e.lastCombat ?? -99, A.modeAt || 0, A.foeAt || 0) > 10) {   // ten seconds without a blow either way: out of reach (water, a wall, it fled). Leave it for a minute
-    (A.ignore || (A.ignore = {}))[t.id] = GT + 60; e.foe = null; advSet(e, A.was && A.was !== 'fight' ? A.was : 'hunt', ['could not reach it']); A.thinkAt = 0; return; }
+    advUnreach(e, t); e.foe = null; advSet(e, A.was && A.was !== 'fight' ? A.was : 'hunt', ['could not reach it']); A.thinkAt = 0; return; }
   e.nav = null; const w = weaponOfActor(e), d = dist(e, t), ranged = !!w.ammo, sees = los(e, t);
   if (A.style === 'mage') {                                         // a mage keeps its distance and wrestles only when cornered
     if (d < 2.2 && t.kind === 'mon') { if (d <= w.reach * .9 && sees) { e.speed = 0; faceToward(e, t.x, t.y); swingAt(e, t); } else allyStep(e, e.x - (t.x - e.x), e.y - (t.y - e.y), dt); return; }
@@ -7324,6 +7333,16 @@ function advFight(e, dt) {
   if (ranged && t.kind === 'mon' && d < 3.2 && t.target === e) { allyStep(e, e.x - (t.x - e.x), e.y - (t.y - e.y), dt); return; }   // an archer gives ground
   if (d > w.reach * .9 || !sees) { allyStep(e, t.x, t.y, dt); return; }
   e.speed = 0; faceToward(e, t.x, t.y); swingAt(e, t);
+}
+/* v0.47.2: leaving a creature it cannot reach for longer each time. One it can see but not walk to (a wisp over the ash pits, a
+   smuggler behind a fence) was left alone for a minute, then picked again from the same spot: fight 10 s, hunt, fight again, for
+   game hours by its camp (the flaky soak check: mott-cutpurse, vesk-cutthroat). The stuck watchdog never fired because each
+   short walk at it and back reset its clock. Now the second miss leaves it 4 minutes, the third 16, then 30. */
+function advUnreach(e, t) {
+  const A = e.adv, ig = A.ignore || (A.ignore = {}), un = A.unreach || (A.unreach = {}), n = Math.min(4, (un[t.id] && un[t.id].n || 0) + 1);
+  un[t.id] = { n, at: GT }; ig[t.id] = GT + Math.min(1800, 60 * Math.pow(4, n - 1));
+  const ks = Object.keys(un); if (ks.length > 24) { ks.sort((a, b) => un[a].at - un[b].at); for (const k of ks.slice(0, ks.length - 24)) delete un[k]; }   // bounded: creatures respawn with new ids
+  for (const k in ig) if (ig[k] <= GT) delete ig[k];
 }
 function advFlee(e, dt) {
   const A = e.adv, G = advTownGeo(e);
@@ -7959,7 +7978,7 @@ function ambTick() {
   const tUp = !!t && !t.npcDead && !t.gone, tDist = tUp ? Math.hypot(t.x - sp.x, t.y - sp.y) : Infinity;
   if (Rd.phase === 'home') { for (const m of Rd.members.slice()) if (Math.hypot(m.raidHome.x - m.x, m.raidHome.y - m.y) < 4 && (m.state === 'idle' || m.state === 'return')) ambDone(m); if (!Rd.members.length) ambEnd(Rd, 'all home'); return; }
   if (Rd.phase === 'out') {
-    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) ambPhase(Rd, 'wait', 'in position');
+    if (Rd.members.every(m => Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) || GT - Rd.phaseAt > 120) { ambPhase(Rd, 'wait', 'in position'); for (const m of Rd.members) if (Math.hypot(m.raidAt.x - m.x, m.raidAt.y - m.y) < 2.5) { m.hidden = true; m.act = 'lying in wait'; } }   // v0.47.2: those in place hide now, not on their next idle turn (tier B steps one in four: a raider could be seen standing at the spot)
     else if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && fit * 2 >= Rd.start) ambStrike(Rd, t);   // he got there first: go for him anyway
     return; }
   if (Rd.phase === 'wait') {
