@@ -1,5 +1,5 @@
-SUMMARY ratman (bestiary id "ratman"), 2026-11-29 00:48
-make_creature: exit 0, 103 s
+SUMMARY ratman (bestiary id "ratman"), 2026-11-29 06:20
+make_creature: exit 0, 107 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/idle_idle_loop_quaternius.glb has no joint for bone(s) bone_6, bone_7, bone_8, bone_9, bone_18, bone_24, bone_25, bone_26, bone_27, bone_28, bone_29, bone_34, bone_35, bone_36, bone_37, bone_38, bone_39, bone_40, bone_41, bone_42, bone_43, bone_44, bone_45, bone_46, bone_50, bone_52, bone_53, bone_54, bone_55, bone_59 (left at rest)
