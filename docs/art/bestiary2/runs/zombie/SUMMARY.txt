@@ -25,3 +25,8 @@ preview gif: bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardf
 
 odd:
   nothing from the numbers
+
+Re-render 2026-11-29 (Blender 5.3.0, owner's PC): bestiary_pack result: all checks pass with foot_lift_px 5.
+Why: walk/NW/Walk07 stayed on row 132 even with the mesh put on the ground on every frame (a trial, not kept), so the
+pixel comes from the 30 deg view of a stance with both feet behind the pivot, not from floating feet. The new sheet
+matches the shipped assets/bestiary/v1.3.0/zombie.png (no channel differs by more than 16 of 255), so it is unchanged.

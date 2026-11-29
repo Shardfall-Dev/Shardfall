@@ -1,5 +1,5 @@
 {
- "about": "Bestiary 2.0 batch 1. Rigged Ludo model (assets/art/ludo/zombie/v1.0.0), SMPL-named humanoid rig, animated with the orc's Ludo clips (assets/art/ludo/orc-clips/v1.0.0) converted onto its bones by name (no new clips bought), except idle, walk and attack, which are Ludo zombie presets bought for this model (1.5 cr). Attack contact frame is a guess at mid-clip: check it. Walk0 is the walk_loop_quaternius that came with the model. Same render contract as the orc (160 px cells, feet at 80,137, 40 px per metre); creatures get colour variants through the R mask, no armour.",
+ "about": "foot_lift_px 5 (default 4): in NW/Walk07 the lowest pixel is on row 132 because both feet of this wide shuffling stance are behind the pivot as seen from that side (30 deg projection), not because the zombie floats (putting the mesh on the ground on every frame left the row unchanged, 2026-11-29). Bestiary 2.0 batch 1. Rigged Ludo model (assets/art/ludo/zombie/v1.0.0), SMPL-named humanoid rig, animated with the orc's Ludo clips (assets/art/ludo/orc-clips/v1.0.0) converted onto its bones by name (no new clips bought), except idle, walk and attack, which are Ludo zombie presets bought for this model (1.5 cr). Attack contact frame is a guess at mid-clip: check it. Walk0 is the walk_loop_quaternius that came with the model. Same render contract as the orc (160 px cells, feet at 80,137, 40 px per metre); creatures get colour variants through the R mask, no armour.",
  "pack_name": "Shardfall_Zombie3D",
  "version": "0.1.0",
  "armature": "Armature",
@@ -12,6 +12,7 @@
   137
  ],
  "supersample": 2,
+ "foot_lift_px": 5,
  "elevation_deg": 30,
  "figure_height_m": 1.7,
  "figure_px": 68,
