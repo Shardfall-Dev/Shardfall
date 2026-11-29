@@ -1,4 +1,4 @@
-SUMMARY boar (bestiary id "boar"), 2026-11-29 04:58
+SUMMARY boar (bestiary id "boar"), 2026-11-29 05:54
 make_creature: exit 0, 88 s
 
 clip-conversion warnings (missing bones etc.):
