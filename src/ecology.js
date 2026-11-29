@@ -243,7 +243,7 @@ function ecoGenerate() {
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
     const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
     for (let y = y0 + 1; y < Math.min(H, y0 + C); y += 3) for (let x = x0 + 1; x < Math.min(W, x0 + C); x += 3) {
-      tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA) continue; land++;
+      tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA || (AB.mask && AB.mask[y * W + x])) continue; land++;
       if (protAt(x, y)) { prot++; continue; } const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway')) { site++; continue; }
       if (t === T.TR) tree++; else if (t === T.G) { grass++; if (hash(x, y) % 7 === 0) (tAt(x + 3, y) === T.TR || tAt(x - 3, y) === T.TR || tAt(x, y + 3) === T.TR ? spots.forest : spots.plains).push([x, y]); }
       else if (t === T.SH || t === T.MR) { swamp++; } else if (t === T.RK || t === T.CL) rock++;
@@ -280,6 +280,7 @@ function ecoGenerate() {
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
   b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
