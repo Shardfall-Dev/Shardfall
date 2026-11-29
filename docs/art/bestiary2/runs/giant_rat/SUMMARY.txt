@@ -1,5 +1,5 @@
-SUMMARY giant_rat (bestiary id "rat"), 2026-11-29 00:25
-make_creature: exit 0, 78 s
+SUMMARY giant_rat (bestiary id "rat"), 2026-11-29 06:09
+make_creature: exit 0, 86 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
