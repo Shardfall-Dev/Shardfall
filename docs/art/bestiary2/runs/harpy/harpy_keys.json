@@ -1,0 +1,12 @@
+{
+ "height_m": 1.7,
+ "px_per_m": 40.0,
+ "walk": {
+  "action": "Walk",
+  "frames": 24,
+  "type": "flap",
+  "hover_m": 0.3,
+  "stride_m": 1.6,
+  "stride_tiles": 1.414
+ }
+}

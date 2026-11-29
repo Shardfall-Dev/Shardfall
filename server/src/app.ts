@@ -83,7 +83,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerGmRoutes(app, cfg, db, sessions, guards, gateway);
   gateway.register(app);
 
-  /* liveness (v0.75): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
+  /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
      Before the world starts (tests that never start it) lastTickAt is 0 and only the process is reported. */
   app.get('/api/health', { config: { rateLimit: false } }, async (_req, reply) => {
     const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000;

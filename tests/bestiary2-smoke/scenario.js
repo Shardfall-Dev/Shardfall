@@ -18,7 +18,8 @@
   const draw = (type, vari) => { const c = document.createElement('canvas'); c.width = 200; c.height = 200; const g = c.getContext('2d', { willReadFrequently: true });
     const e = { type, sect: 0, speed: 0, id: 1, vari, state: 'idle', kind: 'mon' }; const ok = S.drawBestiary(g, e, 100, 150); return ok ? g.getImageData(0, 0, 200, 200).data : null; };
   for (const id of ids) { const d = S.MON[id]; if (S.BALIAS[id] || d.art === id) S.bsLoad(id); else if (d.tint && !S.BSI[d.art]) S.bsLoad(d.art); }
-  for (let i = 0; i < 80 && ids.some(id => S.MON[id].tint && !S.BALIAS[id] && !S.BSI[id] && !S.MSI[id]); i++) await new Promise(r => setTimeout(r, 50));
+  // up to 20 s (was 4 s): on a busy CI runner the tinted sheets sometimes took longer, and then every recoloured creature failed at once
+  await wait(() => !ids.some(id => S.MON[id].tint && !S.BALIAS[id] && !S.BSI[id] && !S.MSI[id]), 400);
   for (const id of ids) {
     const d = S.MON[id];
     if (d.art === id) {   // own sheet from the pack

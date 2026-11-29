@@ -1,0 +1,76 @@
+{
+ "source_glb": "assets/art/ludo/harpy/v1.0.0/model/harpy_rigged.glb",
+ "source_glb_sha256": "ebaa09604760c27cca0b2ae7d803600ebef69a533a2b9ab12d82d861c6cf892c",
+ "blender": "5.3.0",
+ "height_m": 1.7,
+ "scale": 2.161486,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 48,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Walk",
+  "Idle",
+  "Attack",
+  "Hit",
+  "Death"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "root",
+ "clips": {
+  "Idle": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "idle.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit.glb",
+   "mode": "converted"
+  },
+  "Death": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "corpse_shift_m": [
+    -0.028,
+    -0.396
+   ],
+   "corpse_size_m": [
+    1.164,
+    2.05
+   ],
+   "pin_root": true,
+   "source": "death_death01_quaternius.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": 0.0
+}

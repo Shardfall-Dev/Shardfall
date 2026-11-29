@@ -43,7 +43,7 @@ export interface Actor {
   /* combat (null ch: no combat for this character, e.g. a world without rules) */
   ch: any | null; hp: number; mana: number; ghost: boolean; ghostAt: number; bound: string | null;
   sw: { t: number; ready: boolean }; armed: number; lastCombat: number;
-  /* war mode (v0.75): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
+  /* war mode (v0.81): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
   war: boolean;
   movedAt: number; invDirty: boolean;
 }
@@ -117,7 +117,7 @@ export class World {
 
   start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
   stop() { if (this.timer) clearTimeout(this.timer); this.timer = null; }
-  /* v0.75 (Server Stability v1): one system that throws must not stop the world. Before, an exception in step() left the loop
+  /* v0.81 (Server Stability v1): one system that throws must not stop the world. Before, an exception in step() left the loop
      without its next setTimeout: the world froze for everyone until a restart. Now the failing part is skipped for this tick, the
      error is counted (stats.errors, /api/ready) and logged (the first 20, then one in a hundred), and the tick goes on. */
   onError: (where: string, e: Error) => void = (where, e) => console.error('world ' + where + ' failed:', e && e.stack || e);

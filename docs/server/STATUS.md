@@ -1,8 +1,8 @@
 # Server status
 
-## Server Stability v1 (build v0.75)
+## Server Stability v1 (build v0.81)
 
-Launch stability for what is already online. Details: README v0.75.
+Launch stability for what is already online. Details: README v0.81.
 
 | Area | State |
 | --- | --- |

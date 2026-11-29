@@ -2,7 +2,7 @@
    worst case for interest management), half spread over the other towns — sending intents the way the client does.
    The bots' accounts and sessions are written straight into the test database (no Supabase Auth round trips); everything else
    is the real server: HTTP character creation, the WebSocket gateway, the world tick.
-   Since v0.75 (Server Stability v1) a third of the bots also fight: they take war mode and arm on the nearest creature they were
+   Since v0.81 (Server Stability v1) a third of the bots also fight: they take war mode and arm on the nearest creature they were
    shown, every few seconds, so the combat path (swings, creature blows, deaths, remains) runs under load. Any world system error
    during the run fails it.
    usage: BOTS=150 DURATION=20 node --import tsx tests/server/load/bots.ts   (needs server/dev/docker-compose.yml) */
