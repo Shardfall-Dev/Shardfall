@@ -1,0 +1,139 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "generations": {
+  "4d47af98-4b28-4d4a-b7d9-c04a35bafbbf": {
+   "id": "4d47af98-4b28-4d4a-b7d9-c04a35bafbbf",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "idle_loop_quaternius",
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/idle_idle_loop_quaternius_video.mp4",
+     "sha256": "f15b7c61dfcb0a57cecdab31cd8d0d58997b431b2d9462254aeca039bcef28d7",
+     "bytes": 116292,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-2b54013c507fe8943e6b50749c407179.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/idle_idle_loop_quaternius.glb",
+     "sha256": "1ef07bc449e02e02c737c9110b373b34e9dc6ea1cfbac77c021d40322fef5c05",
+     "bytes": 88344,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/14c057a72d6202cdc6e465a43927a11c.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "0a5a4df3-e735-4342-9307-4294fe17698a": {
+   "id": "0a5a4df3-e735-4342-9307-4294fe17698a",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "walk_forward",
+   "in_place": true,
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/walk_walk_forward_video.mp4",
+     "sha256": "7d19587dbdb48e2f63ce06fefd836fbad708b9780d33d3cb9ad71e0ffd801714",
+     "bytes": 337370,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-70639c9e3581b028279758e8219eb080.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/walk_walk_forward.glb",
+     "sha256": "f729862a98375aa2afda0bac8ded0fdc5aca073c2bc061dd43a58ef12851ee1d",
+     "bytes": 128944,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/62419cee4f52e9482d951e0649a0283c.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "4eeee3e6-82e2-4894-992d-99f564bd1e3b": {
+   "id": "4eeee3e6-82e2-4894-992d-99f564bd1e3b",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "1h_slash_diagonal",
+   "in_place": true,
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/attack_1h_slash_diagonal_video.mp4",
+     "sha256": "52d3be08fdb93c7f05d9055c480a86d4e8e96ebeeb03e7a2c7ae482ef7951753",
+     "bytes": 193087,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-362be82ddc574ab75bb3eb172455dafd.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/attack_1h_slash_diagonal.glb",
+     "sha256": "e91cd6c1c28089f89a24299e5331518443f615fcb89c0165d6a67df8c5605a38",
+     "bytes": 114556,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/9992fbad54bb6d72916c9d85df47d6a8.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "d892c3f4-f38e-4c6b-87a8-09a888780042": {
+   "id": "d892c3f4-f38e-4c6b-87a8-09a888780042",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "hit_chest_quaternius",
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/hit_hit_chest_quaternius_video.mp4",
+     "sha256": "5d54ed16ad75e941f581a036a896d9afa5e1fd164828412f22ca2b7a2188c04e",
+     "bytes": 38462,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-6068d5505f09ab3dfadf992a0917ed61.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/hit_hit_chest_quaternius.glb",
+     "sha256": "8d017407cf4334671f5e8a20aef27dac19638b0db5167cb804c7a143a62c70f4",
+     "bytes": 29764,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ce52e4d20b5a0a17177e6912f6ff4465.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "f79a7497-b87c-4224-8484-bfcbac887033": {
+   "id": "f79a7497-b87c-4224-8484-bfcbac887033",
+   "type": "animation",
+   "task_type": "animate3DModelPreset",
+   "preset_id": "death01_quaternius",
+   "in_place": false,
+   "model": "orc/v1.0.0/model/orc_rigged.glb",
+   "credits_charged": 0.5,
+   "files": [
+    {
+     "field": "video_url",
+     "path": "clips/death_death01_quaternius_video.mp4",
+     "sha256": "fef723cb04ee15b36695d89bfd04546a158380f319257e6a29b8356564622b20",
+     "bytes": 126921,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-c69d4be603c942aa6a17e48e3a47c518.mp4",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "glb_url",
+     "path": "clips/death_death01_quaternius.glb",
+     "sha256": "7fddaf270af12791542f513de1bf81de8b5e8bd49ecf4a913eb38778223940d1",
+     "bytes": 85656,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/4ef0516b7342c990895d22276af3d2c4.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  }
+ },
+ "recovered_at": "2026-11-28T19:21:43Z"
+}

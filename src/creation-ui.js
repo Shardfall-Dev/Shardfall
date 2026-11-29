@@ -162,7 +162,7 @@ function ccHomeHtml() {
     <div class="ccmenu">${sv0 ? ccBtn('cont', `Continue as ${esc(sv0.char.name)}${sv0.char.ghost ? ' (ghost)' : ''}`, {}, 'pri big') : ''}${ccBtn('new', 'New character', {}, (sv0 ? '' : 'pri ') + 'big')}</div>
     ${sv0 ? '<p class="ccnote">Your character saves in this browser. Starting a new one asks before it replaces the old one.</p>' : '<p class="ccnote">Your character saves in this browser.</p>'}</section>
     <section class="ccmode" aria-labelledby="ccm-on"><h3 id="ccm-on">Play Online <span class="ccbadge">Alpha</span></h3><div class="ccmenu">${ccBtn('online', 'Play Online', {}, 'big')}</div>
-    <p class="ccnote">An account and characters kept on the Shardfall server. Separate from your offline save, which is never uploaded.</p></section></div></div>`;
+    <p class="ccnote">An account and characters kept on the Shardfall server. Separate from your offline save, which is never uploaded.</p></section></div>${typeof gmTitleHtml === 'function' ? gmTitleHtml() : ''}</div>`;
 }
 function ccWizHtml() {
   const v = ccValidate();
@@ -224,6 +224,8 @@ $('#cc').addEventListener('click', ev => {
   const b = ev.target.closest('[data-c]'); if (!b || b.disabled || b.tagName === 'SELECT' || b.tagName === 'INPUT') return; const c = b.dataset.c; const d = b.dataset;
   if (c === 'cont') return ccContinue();
   if (c === 'online') { snd('ui.page'); ONLINE.open(); return; }
+  if (c === 'gm') { snd('ui.page'); gmOpenLogin(); return; }
+  if (c === 'gm-off') { gmSignOut(); ccRender(); return; }
   if (c.startsWith('on-')) { if (c !== 'on-prov') ev.preventDefault(); ONLINE.click(c, d); return; }
   if (c === 'new') { CCD.screen = 'wiz'; CCD.step = 0; CCD.replace = false; CCD.err = ''; ccRender('#ccn'); snd('ui.page'); return; }
   if (c === 'back') { if (CCD.step) ccGoStep(CCD.step - 1); else if (CCD.online) ONLINE.leaveWizard(); else { CCD.screen = 'home'; ccRender('[data-c=new]'); } return; }

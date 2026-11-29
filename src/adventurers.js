@@ -23,7 +23,7 @@
    ?adv=off leaves them out (for comparison). Tiers: never below B, like the guards (src/tiers.js). */
 
 const ADV = { on: !/[?&#]adv=off\b/.test(location.search + location.hash), list: [], next: 0, gone: [], waiting: [], cfg: SIM.ADV_CFG,
-  stats: { kills: 0, deaths: 0, rises: 0, casts: 0, fizzles: 0, interrupts: 0, bandages: 0, potions: 0, loots: 0, trips: 0, sold: 0, bought: 0, repaired: 0, reclaimed: 0, lost: 0, flees: 0, moves: 0, replaced: 0, gains: 0 } };
+  stats: { kills: 0, deaths: 0, rises: 0, casts: 0, fizzles: 0, interrupts: 0, bandages: 0, potions: 0, loots: 0, trips: 0, sold: 0, bought: 0, repaired: 0, reclaimed: 0, lost: 0, flees: 0, moves: 0, replaced: 0, gains: 0, unstuck: 0, sentHome: 0 } };
 const ADV_REAGENTS = Object.keys(SF.MAGERY.REAGENTS);
 const ADV_KEEP = { gold: 1, bandage: 1, draught: 1, arrow: 1, spellbook: 1, garment: 1, journal: 1 };   // never sold
 for (const r of ADV_REAGENTS) ADV_KEEP[r] = 1;
@@ -98,6 +98,7 @@ function advTick(e, dt) {
   SF.swingTick(e.sw, GT, e.stam, weaponOfActor(e));
   advTendTick(e); advPrepTick(e); if (e.ghost) return;
   advReflex(e);
+  if (advStuck(e)) return;
   if (GT >= A.thinkAt) { A.thinkAt = GT + .8 + (e.id % 10) * .02; advThink(e); }
   switch (A.mode) {
     case 'fight': advFight(e, dt); break;
@@ -108,6 +109,27 @@ function advTick(e, dt) {
     default: advTravel(e, dt);
   }
   lifeSeparate(e);
+}
+/* v0.43.2: the stuck watchdog. Away from town, an adventurer that has neither moved 1.5 m nor exchanged a blow for a minute is
+   stuck, whatever its mode says. It happened in long runs: one picks a creature it can see but cannot walk to (wedged, or across
+   water), gives up after 10 s, and at once picks the next one it cannot reach, so the 10 s rule in advFight never ends the fight
+   and the path to its hunting ground is cancelled each time before it is found. The first minute it drops the fight, leaves every
+   creature it can see alone for two minutes, gives up that hunting ground and heads home; a second minute still stuck and it is
+   put back in its town, only where nobody sees it happen (the same rule as advTravel's failed journeys). */
+function advStuck(e) {
+  const A = e.adv, s = A.stuck;
+  if (A.mode === 'town' || A.prep || A.tend || GT - (e.lastCombat ?? -1e9) < 10 || !s || Math.hypot(e.x - s.x, e.y - s.y) > 1.5) {
+    A.stuck = { x: e.x, y: e.y, t: GT, n: s && A.mode !== 'town' && GT - s.t < 120 && Math.hypot(e.x - s.x, e.y - s.y) <= 1.5 ? s.n : 0 }; return false; }
+  if (GT - s.t < 60) return false;
+  s.t = GT; s.n++; ADV.stats.unstuck++;
+  const seen = q => P && Math.hypot(q.x - P.x, q.y - P.y) < TIER.radii.a + 10;
+  if (s.n >= 2) { const p = lifeSpot(e, advTownGeo(e).market, 6);
+    if (!seen(e) && !seen(p)) { lifeTeleport(e, p); e.foe = null; e.nav = null; A.lootQ = null; A.ground = null; A.failN = 0; A.stuck = null; ADV.stats.sentHome++; advSet(e, 'town', ['found my way home']); A.thinkAt = 0; return true; } }
+  if (e.foe) simEmit('CombatEnded', { actor: aidOf(e), target: aidOf(e.foe), x: e.x, y: e.y, detail: { outcome: 'disengaged' } });
+  e.foe = null; e.nav = null; A.lootQ = null; A.retryAt = 0;
+  const ig = A.ignore || (A.ignore = {}); ECOS.grid.query(e.x, e.y, ADV.cfg.sight + 4, c => { if (c.kind === 'mon') ig[c.id] = GT + 120; });
+  if (A.ground) { A.bad = (A.bad || []).filter(b => GT < b.until).slice(-15); A.bad.push({ x: A.ground.x, y: A.ground.y, until: GT + 1800 }); A.ground = null; }
+  advSet(e, 'return', ['stuck: heading home']); A.thinkAt = GT + 1; return true;
 }
 /* the town it calls home: inside its jurisdiction counts as in town */
 const advTownGeo = e => advGeo(e.adv.town);
@@ -161,7 +183,7 @@ function advThink(e) {
   // hunt: leaving town now and then means moving on to another town (§8: travelling between cities)
   if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5) {
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
-    A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; }
+    if (to) { A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; } }   // v0.43.2: every other town hunted out (dry): it stays (to was undefined and lifeTownGeo threw)
   if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
   advSet(e, 'hunt', d.why);
 }
@@ -342,10 +364,17 @@ function advLoot(e, dt) {
 /* ---------- in town: sell, repair, re-kit, restock, bank, rest ---------- */
 function advTown(e, dt) {
   const A = e.adv, G = advTownGeo(e), night = advNight() && A.courage < .8;
-  const want = night ? 'hall' : 'market'; if (!A.spot || A.spotKind !== want) { A.spot = want === 'hall' ? lifeSpot(e, G.hall, G.hall.r, e.id) : lifeSpot(e, G.market, 7, e.id); A.spotKind = want; e.nav = null; }
-  if (e.nav && e.nav.state === 'done') { e.nav = null; A.spot = { x: e.x, y: e.y }; }
-  if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) > 1.5) { if (!e.nav || (e.nav.state === 'failed' && GT > (A.retryAt || 0))) { A.retryAt = GT + 4; advGo(e, A.spot.x, A.spot.y, want === 'hall' ? 'the inn' : 'the market'); } if (e.nav && e.nav.state === 'moving') navStep(e, dt); else if (e.nav && e.nav.state === 'failed') A.spot = { x: e.x, y: e.y }; return; }
-  e.nav = null; e.speed = 0; if (GT < A.busyUntil) return;
+  const want = night ? 'hall' : 'market'; if (!A.spot || A.spotKind !== want) { const salt = e.id + (A.spotTry || 0); A.spot = want === 'hall' ? lifeSpot(e, G.hall, G.hall.r, salt) : lifeSpot(e, G.market, 7, salt); A.spotKind = want; e.nav = null; }
+  /* v0.43.2: a walk that ends short of its spot, or fails, no longer makes "here" the spot. It used to: blocked in Vespar's one-tile
+     gate by a guard or another adventurer, it settled in the gate to wait for daylight and blocked everyone else going out (the soak's
+     stuck healer). It tries again, and after a few tries picks another spot. */
+  const spotMiss = () => { e.nav = null; if ((A.spotFails = (A.spotFails || 0) + 1) > 4) { A.spot = null; A.spotFails = 0; A.spotTry = (A.spotTry || 0) + 1; } };
+  if (e.nav && e.nav.state === 'done') { if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) < 4) { e.nav = null; A.spot = { x: e.x, y: e.y }; A.spotFails = 0; } else spotMiss(); }
+  if (!A.spot) return;
+  if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) > 1.5) { if (!e.nav && GT > (A.retryAt || 0)) { A.retryAt = GT + 4; advGo(e, A.spot.x, A.spot.y, want === 'hall' ? 'the inn' : 'the market'); } if (e.nav && e.nav.state === 'moving') navStep(e, dt); else if (e.nav && e.nav.state === 'failed') spotMiss(); else e.speed = 0; return; }
+  e.nav = null; e.speed = 0;
+  if (Math.hypot(A.spot.x - e.x, A.spot.y - e.y) > .35) allyStep(e, A.spot.x, A.spot.y, dt);   // v0.43.2: the last metre too, so it never idles in a doorway (Vespar's hall has one door; one waiting in it shut the others in)
+  if (GT < A.busyUntil) return;
   if (advSell(e) || advRepair(e) || advRekit(e) || advShop(e) || advBank(e)) { A.busyUntil = GT + 2.5; return; }
   if (advWorst(e) < .95) A.noRepair = GT;   // nothing it could pay for: decided on (SIM.advChoose skip)
   const have = { bandage: advCount(e, 'bandage'), arrow: advCount(e, 'arrow'), reg: advRegMin(e) }, St = ADV.cfg.stock;
