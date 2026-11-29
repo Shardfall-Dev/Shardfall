@@ -274,7 +274,7 @@ function ecoGenerate() {
   }
   for (const p of SPAWNS) {
     if (p.region) continue; const lv = levelAt(Math.floor(p.x), Math.floor(p.y));
-    if (lv) { p.region = 'dungeon:bell' + lv; if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'dungeon level', name: 'Sunken Bell ' + lv, x: p.x, y: p.y }); continue; }
+    if (lv) { const L = levelOf(Math.floor(p.x), Math.floor(p.y)); p.region = 'dungeon:' + L.zone; if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'dungeon level', name: L.name, x: p.x, y: p.y }); continue; }
     if (p.type === 'skeleton') { p.region = 'graves:' + Math.round(p.x) + ',' + Math.round(p.y); p.nightMax = p.max + Math.ceil(p.max / 2); ECOS.regions.set(p.region, { id: p.region, kind: 'graveyard', name: 'graves', x: p.x, y: p.y }); continue; }
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });

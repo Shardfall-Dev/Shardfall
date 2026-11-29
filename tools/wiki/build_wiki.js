@@ -243,6 +243,8 @@ const TOWN = { vespar: 'Vespar', mynoc: 'Mynoc', skara: 'Skara Bryn', skaraland:
 const townNames = Object.assign({}, TOWN);
 let wd = `<p>Anniabreen is an original realm: a mainland of forest, ridge and river, a string of river islands, and a handful of towns joined by roads, ferries and packet boats. Towns are protected ground: guards fight there. Wilderness between them is not.</p>
 <h2>Starting towns</h2>${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
+<h2>Dungeons</h2><p>Dungeons go down by stairs, a few levels deep. Each level is harder than the one above it, and the deepest level holds a boss. Dungeon rock faces can be mined, and the deeper you dig, the better the ore. Nothing down there is protected ground.</p>
+${table(['Dungeon', 'Where', 'Levels', 'What waits there'], [['<b>Sunken Bell</b>', 'the drowned ruin east of Saltmarsh Quay, with a second hatch in north Ashfen', '3', 'skeletons, spiders, wisps, bell sentinels and drowned captains; the Bellkeeper'], ['<b>Hollowdeep</b>', 'an abandoned mine in the Northern Ridge', '3: upper galleries, drowned shafts, the hollow heart', 'ratmen and lizardmen, then ogres, trolls and earth elementals; the Hollow Mother. The richest ore in the realm, and a forge and anvil in the old miners\' camp by the stairs']])}
 <h2>Townsfolk</h2><p>Named townsfolk keep homes, work and daily routines. The ones below are in the current game.</p>`;
 for (const t of Object.keys(townNames)) {
   const list = npcs.filter(n => n.town === t && n.role !== 'guard');
@@ -262,6 +264,7 @@ add('coming-soon', 'Coming soon', `
 <li><b>Bestiary 2.0:</b> a larger catalogue of creatures with new art.</li>
 <li><b>Real multiplayer:</b> today the world is not shared between players; the server is being built step by step.</li>
 <li><b>New layered armour art</b> and a rebuilt Mynoc.</li>
+<li><b>Four more dungeons:</b> Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold are still sealed and open one at a time.</li>
 </ul>
 <p>Public launch is planned for later. Watch the game's title screen for news.</p>`);
 

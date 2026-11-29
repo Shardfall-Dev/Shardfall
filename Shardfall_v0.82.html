@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.81</title>
+<title>Shardfall v0.82</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -1307,6 +1307,16 @@ SF.gateFor = (skill, m) => skill === 'mining' ? SF.METAL[m].mine : SF.WOOD[m].fe
 /* which material a successful stroke yields: the node's specialty only at or above its gate, and then 50% */
 SF.strokeMaterial = (skill, spec, sk, rng) => { const com = SF.commonOf(skill); if (!spec || spec === com || sk < SF.gateFor(skill, spec)) return com; return rng() < .5 ? spec : com; };
 SF.STROKE_YIELD = { mining: 3, lumberjacking: 2 };
+/* dungeon ore (v0.82): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
+   mining dungeon, sits above the surface tiers and gets better the deeper you go: level 1 is richer than G2, level 2 matches G3 (the Bell's
+   seams), level 3 is the best ore in Anniabreen. Valorite stays rare: it is one specialty roll in five even at the bottom, a stroke gives it
+   half the time, and only at Mining 99. The mining gates (SF.METAL[m].mine) still apply everywhere. */
+SF.DUNGEON_ORE = {
+  hd1: { stock: 18, ore: { iron: 14, dull_copper: 10, shadow_iron: 12, copper: 18, bronze: 18, golden: 14, agapite: 10, verite: 4 } },
+  hd2: { stock: 20, ore: { iron: 8, copper: 8, bronze: 14, golden: 18, agapite: 22, verite: 20, valorite: 8, mithril: 2 } },
+  hd3: { stock: 24, ore: { iron: 4, bronze: 8, golden: 14, agapite: 22, verite: 28, valorite: 18, mithril: 6 } } };
+/* the mean metal rank (0 iron … 9 mithril) a table rolls: the "better ore deeper" check in tests/rules.test.js */
+SF.oreRank = tab => { const ids = SF.METALS.map(m => m[0]); let s = 0, n = 0; for (const k in tab) { s += ids.indexOf(k) * tab[k]; n += tab[k]; } return n ? s / n : 0; };
 SF.stockLabel = (n, max) => n <= 0 ? 'Exhausted' : n >= max ? 'Fresh' : n > max / 3 ? 'Worked' : 'Nearly empty';
 
 /* ---------------- craft resolution (crafting guide §4) ---------------- */
@@ -7048,7 +7058,7 @@ function frontierZone(x, y) {
 }
 for (const s of FRONT_SITES) { ANN_ZONE_NAME['site_' + s.id] = s.n + (s.k === 'dungeon' ? ' · sealed' : ' · wilderness'); ANN_ZONE_MUSIC['site_' + s.id] = s.k === 'dungeon' || s.camp === 'graves' ? '04-the-empty-watch' : '05-beyond-the-tidegate'; }
 /* a sealed mouth answers when you try it: the interiors come later, and the game says so plainly */
-const frontNearSeal = r => FRONT.sites.find(s => s.k === 'dungeon' && P && Math.hypot(s.x + .5 - P.x, s.y - P.y) <= r);
+const frontNearSeal = r => FRONT.sites.find(s => s.k === 'dungeon' && !s.open && P && Math.hypot(s.x + .5 - P.x, s.y - P.y) <= r);
 function frontierInteract() { const s = frontNearSeal(3); if (!s) return false; log(`The way into ${s.n} is choked with fallen stone. It is sealed for now; its halls open in a later version.`, '#e8d8b0'); snd('door.locked'); return true; }
 const frontierCanInteract = () => !!frontNearSeal(3);
 
@@ -7665,7 +7675,7 @@ function ecoGenerate() {
   }
   for (const p of SPAWNS) {
     if (p.region) continue; const lv = levelAt(Math.floor(p.x), Math.floor(p.y));
-    if (lv) { p.region = 'dungeon:bell' + lv; if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'dungeon level', name: 'Sunken Bell ' + lv, x: p.x, y: p.y }); continue; }
+    if (lv) { const L = levelOf(Math.floor(p.x), Math.floor(p.y)); p.region = 'dungeon:' + L.zone; if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'dungeon level', name: L.name, x: p.x, y: p.y }); continue; }
     if (p.type === 'skeleton') { p.region = 'graves:' + Math.round(p.x) + ',' + Math.round(p.y); p.nightMax = p.max + Math.ceil(p.max / 2); ECOS.regions.set(p.region, { id: p.region, kind: 'graveyard', name: 'graves', x: p.x, y: p.y }); continue; }
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
@@ -10438,7 +10448,7 @@ function swingSound(s) {
 function monSound(m, s0) {
   const sp = CRE[m.type], s = m.state, d = MON[m.type];
   if ((s0 === 'idle' || s0 === 'return') && (s === 'chase' || s === 'tele') && m.target === P && sp && SFXA.has(sp + '.alert')) sndAt(sp + '.alert', m);
-  if (s === 'tele' && s0 !== 'tele') { const ev = d.boss && m.mode === 'aoe' ? 'boss.bell' : m.mode !== 'r2' && sp && SFXA.has(sp + '.attack') ? sp + '.attack' : 'combat.warn'; sndAt(ev, m); }
+  if (s === 'tele' && s0 !== 'tele') { const ev = d.boss && m.mode === 'aoe' ? d.aoeSnd || 'boss.bell' : m.mode !== 'r2' && sp && SFXA.has(sp + '.attack') ? sp + '.attack' : 'combat.warn'; sndAt(ev, m); }
 }
 function surfaceStep(px, py) {
   const x = Math.floor(px), y = Math.floor(py), t = tAt(x, y);
@@ -11381,11 +11391,14 @@ const ZONES = {
   camp: { n: 'Ashfen outlaw camp', cx: 472, cy: 290, r: 13 },
   bell: { n: 'Sunken Bell', cx: 360, cy: 172, r: 12 },
   homes: { n: 'Homestead Belt (leases in M3)', x0: 230, y0: 80, x1: 420, y1: 128 } };
-const LEVELS = [{ id: 1, x0: 6, y0: 6 }, { id: 2, x0: 506, y0: 6 }, { id: 3, x0: 6, y0: 506 }], LV = 90;
-function levelAt(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV && y >= L.y0 && y < L.y0 + LV) return L.id; return 0; }
+/* dungeon levels: sealed 90×90 pockets of the one world map, reached by stairs (no loading screen). dg: which dungeon · zone: its zone id ·
+   grade: the mining grade of its rock faces. The Sunken Bell's three come first; Hollowdeep's are added by src/hollowdeep.js (v0.82). */
+const LEVELS = [{ id: 1, x0: 6, y0: 6, dg: 'bell', zone: 'bell1', name: 'Sunken Bell 1' }, { id: 2, x0: 506, y0: 6, dg: 'bell', zone: 'bell2', name: 'Sunken Bell 2' }, { id: 3, x0: 6, y0: 506, dg: 'bell', zone: 'bell3', name: 'Sunken Bell 3' }], LV = 90;
+function levelOf(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV && y >= L.y0 && y < L.y0 + LV) return L; return null; }
+function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
+  const lv = levelOf(x, y); if (lv) return lv.zone;
   if (x >= SW || y >= SW) return annZone(x, y);
-  const lv = levelAt(x, y); if (lv) return 'bell' + lv;
   const q = ZONES.quay; if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return 'quay';
   if (protAt(x, y)) return Math.hypot(x - LM.beacon.x, y - LM.beacon.y) < 12 ? 'beacon' : 'safe';
   if (Math.hypot(x - LM.cross.x, y - LM.cross.y) < 16) return 'cross';
@@ -11404,6 +11417,7 @@ Object.assign(ZONE_NAME, ANN_ZONE_NAME);
 /* node tier by distance from the Quay: 0 (diff 15), 1 (45), 2 (70), rare 3 (85) */
 function nodeTier(x, y) {
   if (isQuayNode(x, y)) return 0;
+  const dl = levelOf(x, y); if (dl && dl.grade !== undefined) return dl.grade;   // Hollowdeep's faces: their level's grade (src/hollowdeep.js)
   if (x >= SW) return annTier(x, y);
   const h = hash(x, y); if (h % 41 === 0) return 3;
   const z = zoneAt(x, y); const lv = levelAt(x, y); if (lv) return Math.min(3, lv); if (z === 'ashfen' || z === 'camp') return 2;
@@ -11486,6 +11500,7 @@ function genWorld() {
   for (let px = 240; px < 410; px += 26) for (const py of [88, 108]) for (let i = 0; i < 14; i++) for (let j = 0; j < 12; j++) { if (tAt(px + i, py + j) === T.WA) continue; const e = i === 0 || j === 0 || i === 13 || j === 11; if (e && !(i === 6 || i === 7)) tSet(px + i, py + j, T.FN); else if (!e) tSet(px + i, py + j, T.G); }
   placeQuayNodes();
   genAnniabreen(carve, disc); genFrontier(carve, disc);
+  genHollowdeep();   // v0.82: Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
@@ -11500,7 +11515,7 @@ function chestTrapRoll(c) { c.trap = c.tier >= 1 && R() < .5 ? [0, 40, 70][c.tie
 function placeChest(x, y, tier) { for (let k = 0; k < 8; k++) { const xx = x + (k % 3) - 1, yy = y + Math.floor(k / 3) - 1; const t = tAt(xx, yy); if (!BLK[t] && t !== T.WA && t !== T.SD && t !== T.SU) { tSet(xx, yy, T.CH); CHESTS.set(yy * W + xx, chestTrapRoll({ x: xx, y: yy, tier, open: false, refill: 0 })); return; } } }
 function genDungeon(r, carve) {
   const rooms = {};
-  for (const L of LEVELS) {
+  for (const L of LEVELS) { if (L.dg !== 'bell') continue;
     for (let y = L.y0; y < L.y0 + LV; y++) for (let x = L.x0; x < L.x0 + LV; x++) tSet(x, y, T.WL);
     const R2 = []; let tries = 0;
     while (R2.length < 9 && tries++ < 400) { const w = 8 + Math.floor(r() * 8), h = 7 + Math.floor(r() * 7), x = L.x0 + 3 + Math.floor(r() * (LV - w - 6)), y = L.y0 + 3 + Math.floor(r() * (LV - h - 6)); if (R2.some(o => x < o.x + o.w + 3 && x + w + 3 > o.x && y < o.y + o.h + 3 && y + h + 3 > o.y)) continue; R2.push({ x, y, w, h, cx: Math.floor(x + w / 2), cy: Math.floor(y + h / 2) }); }
@@ -11511,7 +11526,7 @@ function genDungeon(r, carve) {
     for (const o of R2) { tSet(o.x + 1, o.y + 1, T.LP); if (r() < .5) tSet(o.x + o.w - 2, o.y + o.h - 2, T.LP); if (!o.boss && r() < .45) for (let k = 0; k < 3; k++) { const x = o.x + 1 + Math.floor(r() * (o.w - 2)), y = o.y + 1 + Math.floor(r() * (o.h - 2)); if (tAt(x, y) === T.CF) tSet(x, y, T.RK); } }
     rooms[L.id] = R2;
   }
-  for (const L of LEVELS) for (let y = L.y0; y < L.y0 + LV; y++) for (let x = L.x0; x < L.x0 + LV; x++) { if (tAt(x, y) !== T.WL) continue; let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tAt(x + dx, y + dy); if (t !== T.WL) { near = true; break; } } if (!near) VOID[y * W + x] = 1; }
+  for (const L of LEVELS) if (L.dg === 'bell') for (let y = L.y0; y < L.y0 + LV; y++) for (let x = L.x0; x < L.x0 + LV; x++) { if (tAt(x, y) !== T.WL) continue; let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tAt(x + dx, y + dy); if (t !== T.WL) { near = true; break; } } if (!near) VOID[y * W + x] = 1; }
   const link = (ax, ay, bx, by) => { STAIRS.push({ x: ax, y: ay, to: { x: bx + .5, y: by + 1.6 } }); };
   const st = (o, t) => { const x = o.cx, y = o.cy; tSet(x, y, t); return [x, y]; };
   const L1 = rooms[1], L2 = rooms[2], L3 = rooms[3];
@@ -12127,7 +12142,7 @@ function interactExtra() {
 function worldTick(dt) {
   // stairs between the surface and the Sunken Bell levels
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
-  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.x = s.to.x; P.y = s.to.y; for (const p of ents) if (p.kind === 'pet') { p.x = P.x - .6; p.y = P.y + .6; } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; P.x = s.to.x; P.y = s.to.y; for (const p of ents) if (p.kind === 'pet') { p.x = P.x - .6; p.y = P.y + .6; } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
@@ -12768,7 +12783,7 @@ function render() {
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && VOID[y * W + x]) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK && !inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = !inDun && PIECES.get(y * W + x); if (pc) for (const p of pc) vis.push({ d: p.d, p }); }
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK && !inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = PIECES.get(y * W + x); if (pc) for (const p of pc) if (!inDun || p.dun) vis.push({ d: p.d, p }); }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
   for (const e of ents) if (e.kind === 'corpse' && !e.gone) drawCorpse(e);
   for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); if (X < camX - 100 || X > camX + vw + 100 || Y < camY - 20 || Y > camY + vh + 120) continue; vis.push({ d: e.x + e.y, e }); }
@@ -12824,6 +12839,7 @@ function drawOverlay(camX, camY) {
   const [px, py] = S(P.x, P.y);
   annOverlay(g, S);
   npOverlay(g, S);
+  { const k = GT - (P.stairT ?? -9); if (k >= 0 && k < .55) { g.fillStyle = `rgba(0,0,0,${(1 - k / .55).toFixed(3)})`; g.fillRect(0, 0, VW, VH); } }   // a short fade from black after a stair (same map, no loading)
   for (const f of FX) { if (f.k !== 'txt') continue; const p = (GT - f.t0) / f.dur; const [x, y] = S(f.x, f.y); g.font = `bold 15px ${PXF}`; g.globalAlpha = 1 - p * p; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(f.t, x, y - 80 - p * 26); g.fillStyle = f.c; g.fillText(f.t, x, y - 80 - p * 26); g.globalAlpha = 1; }
   questMarkers(g, S);
   // ground-aim reticle preview
@@ -13063,7 +13079,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains 7 stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper. Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard: WASD/arrows move, Shift sprints, Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
@@ -13179,7 +13195,8 @@ const QUAY_FORGE = () => STATIONS.find(s => s.k === 'forge');
 /* ---------- node generations (§3): one specialty per generation, stock and refill from the region table ---------- */
 function nodeRegion(x, y) { return SF.REGIONS[nodeTier(x, y)]; }
 function newNode(x, y, kind, gen) {
-  if (kind === 'mining' || kind === 'lumberjacking') { const reg = nodeRegion(x, y); const tab = kind === 'mining' ? reg.ore : reg.wood; return { gen, n: reg.stock, max: reg.stock, t: 0, spec: SF.rollTable(tab, R) }; }
+  if (kind === 'mining' || kind === 'lumberjacking') { const reg = nodeRegion(x, y), dl = kind === 'mining' && levelOf(x, y), dt = dl && SF.DUNGEON_ORE[dl.zone];   // a dungeon level with its own ore table (Hollowdeep: better ore deeper)
+    const tab = dt ? dt.ore : kind === 'mining' ? reg.ore : reg.wood, n = dt ? dt.stock : reg.stock; return { gen, n, max: n, t: 0, spec: SF.rollTable(tab, R) }; }
   const n = 6 + (hash(x, y) % 6); return { gen, n, max: n, t: 0 };
 }
 function nodeStock(x, y) {
@@ -13886,6 +13903,129 @@ Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
+/* ================= HOLLOWDEEP (v0.82): the mining dungeon under the Northern Ridge ================= /
+   The first of the five sealed frontier mouths to open (plan: docs/design/DUNGEONS.md). Despair under the mountain: an abandoned mining
+   deep, dark and wet. Three levels, each harder than the one above, each with more and better ore than the one above:
+     1 · upper galleries  ratmen, lizardmen, one earth elemental. The miners' old camp by the stairs keeps a working forge and anvil.
+     2 · drowned shafts   ogres, trolls, earth elementals, standing water.
+     3 · the hollow heart earth elemental packs, trolls and ogres, and the Hollow Mother in the great cavern.
+   Like the Sunken Bell, the levels are sealed 90×90 pockets of the one world map (out in the empty south-west sea, far from any land) and
+   stairs move you there at once: no loading screen, no separate map, a save is still a spot on the map. Only existing creatures live here:
+   the Hollow Mother is the earth elemental, scaled up, tinted with moss and given the boss flag. No Ludo art; props are procedural
+   placeholders in the mine kit's palette until the Blender kit replaces them.
+   The layout comes from its own seeded stream (mulberry(4093)) and is generated after the rest of the world, so nothing outside the three
+   pockets and the mouth's stair tile moves. Mining: every rock face in a level rolls from that level's table (SF.DUNGEON_ORE in
+   src/rules.js), deeper is better. */
+const HD = { site: null, rooms: {}, veins: {}, stairs: {} };
+LEVELS.push(
+  { id: 4, x0: 10, y0: 1420, dg: 'hollowdeep', zone: 'hd1', name: 'Hollowdeep 1', grade: 2 },
+  { id: 5, x0: 110, y0: 1420, dg: 'hollowdeep', zone: 'hd2', name: 'Hollowdeep 2', grade: 3 },
+  { id: 6, x0: 210, y0: 1420, dg: 'hollowdeep', zone: 'hd3', name: 'Hollowdeep 3', grade: 3 });
+const HD_ZONES = { hd1: 'Hollowdeep · upper galleries', hd2: 'Hollowdeep · drowned shafts', hd3: 'Hollowdeep · the hollow heart' };
+Object.assign(ZONE_NAME, HD_ZONES); for (const z in HD_ZONES) ZONE_MUSIC[z] = '04-the-empty-watch';
+ANN_ZONE_NAME.site_hollowdeep = ZONE_NAME.site_hollowdeep = 'Hollowdeep · wilderness';   // the mouth is open now, no longer "sealed"
+FRONT_SITES.find(s => s.id === 'hollowdeep').open = 1;
+/* per level: rooms, creature mix (type, max, pack), how many rock faces, chest tier. Difficulty rises with depth. */
+const HD_LEVEL = {
+  hd1: { rooms: 10, veins: 8, chest: [0, 1], mix: [['ratman', 2, 2], ['ratman', 2, 2], ['lizardman', 2, 1], ['lizardman', 1, 1]], solo: ['earth_elemental', 1, 1] },
+  hd2: { rooms: 10, veins: 10, chest: [1, 1], mix: [['ogre', 1, 1], ['troll', 1, 1], ['earth_elemental', 1, 1], ['lizardman', 2, 2]] },
+  hd3: { rooms: 8, veins: 12, chest: [2, 2], mix: [['earth_elemental', 2, 2], ['earth_elemental', 2, 2], ['troll', 1, 1], ['ogre', 1, 1]] } };
+
+/* the Hollow Mother: the earth elemental, scaled up and mossed over. Boss numbers sit between the Lich Lord (520) and the planned
+   tier-4 boss (Shardfall tuning, docs/design/DUNGEONS.md); damage is written already doubled like every MON entry (_x2). */
+MON.hollow_mother = Object.assign({}, MON.earth_elemental, {
+  n: 'the Hollow Mother', size: 2.6, h: 175, artScale: 1.75, hp: 700, atk: 86, def: 82, dmg: [40, 56], reach: 2.4, tele: 1.3, rec: 2.0, speed: 2.4, aggro: 12, leash: 16,
+  armor: 50, diff: 96, boss: 1, aoe: 2.8, aoeSnd: 'combat.warn', ward: 30, wardEvery: 24, ranged2: { dmg: [26, 36], range: 8, tele: 1.1 },
+  tint: [.74, .96, .62, -6, .7], fallLine: 'The mountain lets out a long breath, and is still.',
+  loot: { gold: [350, 600], ironbar: [6, 12], ore_verite: [2, 5], ore_valorite: [0, 3] },
+  rare: [['plate_chest', .45], ['plate_leggings', .35], ['great_helm', .25], ['hammer', .3], ['pickaxe', .5]], _x2: 1 });
+ECO.hollow_mother = Object.assign({}, ECO.earth_elemental, { grp: [1, 1], resp: 900, terr: 8, hear: 10, agg: 1, art: 'earth elemental sheet, scaled and moss-tinted (boss)', boss: true });
+if (SF.SK && SF.SK.CREATURE_DIFF) SF.SK.CREATURE_DIFF.hollow_mother = 96;
+
+/* procedural placeholder props for the mine (the Blender kit replaces them); the mine kit's own carts, timber and beams are reused */
+const HDLMD = {
+  fungus(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y), h = hash(Math.floor(p.x * 7), Math.floor(p.y * 7));
+    for (let i = 0; i < 5; i++) { const ox = ((h >>> (i * 3)) % 22) - 11, oy = ((h >>> (i * 3 + 1)) % 9) - 4, s = 2 + ((h >>> (i + 2)) % 4);
+      g.fillStyle = '#d8d0b0'; g.fillRect(Math.round(X + ox - 1), Math.round(Y + oy - s * 2), 2, s * 2);
+      g.fillStyle = `rgba(110,232,196,${(.7 + .3 * Math.sin(GT * 1.7 + i + p.x)).toFixed(2)})`; g.beginPath(); g.ellipse(X + ox, Y + oy - s * 2, s + 1.5, s * .7, 0, 0, 7); g.fill(); } },
+  cage(g, p) { const X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y)); annShadow(g, X, Y + 2, 16, 6); g.fillStyle = '#3a3634'; g.fillRect(X - 14, Y - 2, 28, 3); g.fillRect(X - 14, Y - 40, 28, 3);
+    g.fillStyle = '#5c5854'; for (let k = 0; k < 7; k++) g.fillRect(X - 13 + k * 4, Y - 38, 2, 36); g.fillStyle = '#d8d0b8'; g.fillRect(X - 4, Y - 8, 8, 3); g.fillRect(X - 2, Y - 13, 5, 5); },
+  puddle(g, p) { const X = SX(p.x, p.y), Y = SY(p.x, p.y); g.fillStyle = 'rgba(40,70,90,.55)'; g.beginPath(); g.ellipse(X, Y, 22, 9, 0, 0, 7); g.fill(); g.fillStyle = `rgba(160,200,220,${(.15 + .1 * Math.sin(GT * 2 + p.x)).toFixed(2)})`; g.fillRect(Math.round(X - 8), Math.round(Y - 2), 10, 1); },
+  lamp(g, p) { const X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y)); g.fillStyle = '#4a3a28'; g.fillRect(X - 1, Y - 34, 3, 34); g.fillRect(X - 1, Y - 34, 10, 2); g.fillStyle = '#2a2420'; g.fillRect(X + 6, Y - 32, 6, 7); g.fillStyle = '#ffcf70'; g.fillRect(X + 7, Y - 31, 4, 4); } };
+function hdProp(kind, x, y, o) { o = o || {}; const p = place('__lm', x, y, { d: x + y }); p.draw = HDLMD[kind] || MYNOC_LMD[kind] || FLMD[kind] || LMD[kind]; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {}); if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
+
+function genHollowdeep() {
+  const r = mulberry(4093), pk = a => a[Math.floor(r() * a.length)], Ls = LEVELS.filter(L => L.dg === 'hollowdeep');
+  HD.rooms = {}; HD.veins = {}; HD.stairs = {};
+  // 1. rock, rooms (the boss cavern first, in the far corner of the hollow heart), floors, two-wide galleries between rooms and a few loops
+  for (const L of Ls) {
+    for (let y = L.y0; y < L.y0 + LV; y++) for (let x = L.x0; x < L.x0 + LV; x++) tSet(x, y, T.WL);
+    const C = HD_LEVEL[L.zone], R2 = []; let tries = 0;
+    if (L.zone === 'hd3') { const bx = L.x0 + 60, by = L.y0 + 60; R2.push({ x: bx, y: by, w: 25, h: 23, cx: bx + 12, cy: by + 11, boss: true }); }
+    while (R2.length < C.rooms + (L.zone === 'hd3' ? 1 : 0) && tries++ < 600) { const w = 8 + Math.floor(r() * 8), h = 7 + Math.floor(r() * 7), x = L.x0 + 4 + Math.floor(r() * (LV - w - 8)), y = L.y0 + 4 + Math.floor(r() * (LV - h - 8));
+      if (R2.some(o => x < o.x + o.w + 3 && x + w + 3 > o.x && y < o.y + o.h + 3 && y + h + 3 > o.y)) continue; R2.push({ x, y, w, h, cx: Math.floor(x + w / 2), cy: Math.floor(y + h / 2) }); }
+    R2.sort((a, b) => (a.boss ? 1 : 0) - (b.boss ? 1 : 0) || (a.cx + a.cy) - (b.cx + b.cy));   // the boss cavern is always last
+    for (const o of R2) for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) tSet(x, y, T.CF);
+    const dig = (a, b) => { for (const [x, y] of lpath(a.cx, a.cy, b.cx, b.cy)) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (tAt(x + ox, y + oy) === T.WL) tSet(x + ox, y + oy, T.CF); };
+    for (let i = 0; i < R2.length - 1; i++) dig(R2[i], R2[i + 1]);
+    for (let i = 0; i + 3 < R2.length - 1; i += 3) dig(R2[i], R2[i + 3]);   // loops, so a level is not one long corridor
+    HD.rooms[L.zone] = R2;
+  }
+  for (const L of Ls) for (let y = L.y0; y < L.y0 + LV; y++) for (let x = L.x0; x < L.x0 + LV; x++) { if (tAt(x, y) !== T.WL) continue; let near = false;
+    for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (tAt(x + dx, y + dy) !== T.WL) { near = true; break; } if (!near) VOID[y * W + x] = 1; }
+  // 2. stairs: the ridge mouth → upper galleries → drowned shafts → hollow heart
+  const A = HD.rooms.hd1, B = HD.rooms.hd2, Cc = HD.rooms.hd3, st = (o, t) => { tSet(o.cx, o.cy, t); return [o.cx, o.cy]; };
+  const link = (ax, ay, bx, by) => STAIRS.push({ x: ax, y: ay, to: { x: bx + .5, y: by + 1.6 }, dg: 'hollowdeep' });
+  const s = HD.site = FRONT.sites.find(o => o.id === 'hollowdeep'); tSet(s.x, s.y, T.SD);
+  const e1 = st(A[0], T.SU), d1 = st(A[A.length - 1], T.SD), u2 = st(B[0], T.SU), d2 = st(B[B.length - 1], T.SD), u3 = st(Cc[0], T.SU);
+  link(s.x, s.y, e1[0], e1[1]); link(e1[0], e1[1], s.x, s.y); link(d1[0], d1[1], u2[0], u2[1]); link(u2[0], u2[1], d1[0], d1[1]); link(d2[0], d2[1], u3[0], u3[1]); link(u3[0], u3[1], d2[0], d2[1]);
+  HD.stairs = { mouth: [s.x, s.y], e1, d1, u2, d2, u3 };
+  const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
+  // 3. the miners' camp by the entrance: a working forge and anvil to smelt what you dig, timber, crates and a lamp; nothing spawns here
+  { const o = A[0], fx = o.x + 2, fy = o.y + 1; tSet(fx, fy, T.FG); tSet(fx + 2, fy, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'hollowdeep' }, { k: 'anvil', x: fx + 2, y: fy, town: 'hollowdeep' });
+    hdProp('timber', o.x + o.w - 2.5, o.y + 1.5); hdProp('crates', o.x + o.w - 2.5, o.y + o.h - 1.5, { col: .4 }); hdProp('rack', o.x + 1.5, o.y + o.h - 1.5); tSet(o.x + o.w - 2, o.y + 1 + Math.floor(o.h / 2), T.LP); }
+  // 4. rock faces: on the walls of the rooms, never in a gallery mouth (the galleries meet a room on its centre row and column)
+  const spots = (o) => { const out = []; for (let x = o.x; x < o.x + o.w; x++) for (const y of [o.y, o.y + o.h - 1]) out.push([x, y]); for (let y = o.y + 1; y < o.y + o.h - 1; y++) for (const x of [o.x, o.x + o.w - 1]) out.push([x, y]);
+    return out.filter(([x, y]) => Math.abs(x - o.cx) > 2 && Math.abs(y - o.cy) > 2 && Math.abs(x - (o.cx + 1)) > 2 && Math.abs(y - (o.cy + 1)) > 2 && free(x, y)); };
+  for (const L of Ls) { const R2 = HD.rooms[L.zone], C = HD_LEVEL[L.zone], V = HD.veins[L.zone] = [];
+    const pool = R2.filter((o, i) => i > 0 && !o.boss); let guard = 0;
+    while (V.length < C.veins && guard++ < 400) { const o = pk(pool), c = spots(o); if (!c.length) continue; const [x, y] = pk(c); if (V.some(v => Math.abs(v[0] - x) + Math.abs(v[1] - y) < 3)) continue; tSet(x, y, T.RK); V.push([x, y]); }
+    const boss = R2.find(o => o.boss); if (boss) { let n = 0; for (const [x, y] of spots(boss)) { if (n >= 5) break; if (r() < .12 && !V.some(v => Math.abs(v[0] - x) + Math.abs(v[1] - y) < 4)) { tSet(x, y, T.RK); V.push([x, y]); n++; } } } }
+  // 5. dressing by level: lamps, carts on rails and spoil up top; standing water and fallen beams in the shafts; fungus, cages and bones in the heart
+  for (const L of Ls) { const R2 = HD.rooms[L.zone];
+    R2.forEach((o, i) => { if (i === 0 && L.zone === 'hd1') return;
+      if (free(o.x + 1, o.y + 1)) tSet(o.x + 1, o.y + 1, T.LP);
+      const at = () => { for (let k = 0; k < 12; k++) { const x = o.x + 1 + Math.floor(r() * (o.w - 2)), y = o.y + 1 + Math.floor(r() * (o.h - 2)); if (free(x, y) && Math.abs(x - o.cx) > 1 && Math.abs(y - o.cy) > 1) return [x + .5, y + .5]; } return null; };
+      if (L.zone === 'hd1') { if (r() < .5) { const y = o.y + o.h - 2.5; hdProp('rails', o.x + 1.5, y, { extra: { x1: o.x + o.w - 2.5, y1: y } }); } else { const q = at(); if (q) hdProp('ore_cart', q[0], q[1], { col: .4 }); }
+        const q = at(); if (q) hdProp(pk(['timber', 'cartwheel', 'beam']), q[0], q[1]); }
+      if (L.zone === 'hd2') { if (r() < .55) { const px = o.x + 2 + Math.floor(r() * (o.w - 4)), py = o.y + 2 + Math.floor(r() * (o.h - 4)), rx = 2 + r() * 2.5, ry = 1.5 + r() * 2;
+          for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) if (Math.hypot((x - px) / rx, (y - py) / ry) < 1 && free(x, y)) tSet(x, y, T.SH); }   // standing water: wade through it, nothing drowns the way
+        for (let k = 0; k < 2; k++) { const q = at(); if (q) hdProp(k ? 'puddle' : 'beam', q[0], q[1]); } }
+      if (L.zone === 'hd3') { const n = o.boss ? 7 : 2; for (let k = 0; k < n; k++) { const q = at(); if (q) { hdProp('fungus', q[0], q[1]); LIGHTS.push({ x: Math.floor(q[0]), y: Math.floor(q[1]), r: 3 }); } }
+        if (!o.boss && r() < .4) { const q = at(); if (q) hdProp('cage', q[0], q[1], { col: .45 }); } else if (!o.boss) { const q = at(); if (q) hdProp('bones', q[0], q[1]); } }
+    }); }
+  // 6. creatures and chests (the Sunken Bell's spawner and chest rules); creatures never spawn in the entrance camp or on a stair
+  const mk = (o, [type, max, pack], extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.max(1, Math.min(o.w, o.h) / 2 - 1), max, pack: pack || 1, n: 0, next: 0, dg: 'hollowdeep' }, extra || {}));
+  const chest = (o, tier) => placeChest(o.x + 2, o.y + o.h - 2, tier);
+  for (const L of Ls) { const R2 = HD.rooms[L.zone], C = HD_LEVEL[L.zone], mid = Math.floor(R2.length / 2);
+    R2.forEach((o, i) => { if (i === 0) return;
+      if (o.boss) { mk(o, ['hollow_mother', 1, 1], { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; }
+      mk(o, C.solo && i === mid ? C.solo : C.mix[(i - 1) % C.mix.length]); if (r() < .5) chest(o, C.chest[i % 2]); }); }   // the mix in turn, so every level gets all of its creatures
+  hdArt();
+}
+/* the Hollow Mother's art: the earth elemental's sheet, recoloured once it has decoded (a masked sheet would share the base, like Bestiary 2.0) */
+let hdArtTimer = 0;
+function hdArt() {
+  const id = 'hollow_mother', a = 'earth_elemental', d = MON[id]; if (BSI[id] || BALIAS[id]) return;
+  try {
+    if (BESTIARY.src[a] && BESTIARY.mask && BESTIARY.mask[a] && BMOB[a]) { BALIAS[id] = a; BMOB[id] = Object.assign({}, BMOB[a], { id, name: d.n, variants: [{ id: 'natural' }, { id, primary: '#5e7a44' }] }); d.bsVari = 1; return; }
+    if (BESTIARY.src[a]) { if (BSI[a]) { BSI[id] = b2TintSheet(BSI[a], d.tint); BSR[id] = bsRows(BSI[id]); BSL[id] = 1; return; } bsLoad(a); }
+    else if (MON_SHEETS[a]) { if (!MON_SHEETS[id]) MON_SHEETS[id] = MON_SHEETS[a]; if (MSI[a]) { MSI[id] = b2TintSheet(MSI[a], d.tint); return; } }
+    else return;
+  } catch (err) { console.warn('hollowdeep: could not recolour the Hollow Mother', err); return; }
+  if (!hdArtTimer) hdArtTimer = setTimeout(() => { hdArtTimer = 0; hdArt(); }, 400);
+}
+Object.assign(window.__SF, { HD, HD_LEVEL, levelOf, genHollowdeep, frontierCanInteract });
 
 /* ================= EQUIPMENT UI (v0.25): paper doll window, backpack, item tooltips, drag and drop, armor crafting =================
    Every change to items goes through the validated commands in SF.EQ (equipItem, unequipItem, dropItem, pickupItem, splitStack,
