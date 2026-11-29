@@ -12,6 +12,14 @@ Options after "--":  --config FILE   (required)
                      --dirs S,SW,...        render only these directions
                      --no-masks             skip the mask pass
                      --preview              one frame per action and direction (a quick check)
+                     --depth                also write <frame>.depth.png: 16-bit view depth (white = near), for depth compositing
+                                            and for checking occlusion between layers (tools/art-pipeline/layer_check.py)
+                     --combined             also render every layer of the config together, no holdouts, as layer "_combined":
+                                            the ground truth a layered composite must reproduce
+                     --ground-marker        render only a small disc on the ground at the world origin (layer "_ground"), to
+                                            measure where the feet anchor really lands
+Config extras (optional): an action with "pose": "rest" renders the armature's rest pose (paper-doll stills);
+"look": {"matte": true, "max_specular": 0.15, "min_roughness": 0.7} flattens glossy PBR materials towards a painted look.
 
 How the .blend must be organised (see tools/sprites3d/README.md):
   * One armature (the rig). Every mesh of the character is a child of it (or of a bone, for rigid armour).
@@ -31,7 +39,7 @@ DIR_DEG = {'S': 0, 'SW': -45, 'W': -90, 'NW': -135, 'N': 180, 'NE': 135, 'E': 90
 
 def args():
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    o = {'config': None, 'only': None, 'actions': None, 'dirs': None, 'masks': True, 'preview': False}
+    o = {'config': None, 'only': None, 'actions': None, 'dirs': None, 'masks': True, 'preview': False, 'depth': False, 'combined': False, 'marker': False}
     i = 0
     while i < len(a):
         k = a[i]
@@ -41,6 +49,9 @@ def args():
         elif k == '--dirs': o['dirs'] = a[i + 1].split(','); i += 1
         elif k == '--no-masks': o['masks'] = False
         elif k == '--preview': o['preview'] = True
+        elif k == '--depth': o['depth'] = True
+        elif k == '--combined': o['combined'] = True
+        elif k == '--ground-marker': o['marker'] = True
         i += 1
     if not o['config']: raise SystemExit('sf_render: --config FILE is required')
     return o
@@ -55,7 +66,7 @@ def load_config(path):
     c.setdefault('out', 'render_out'); c.setdefault('engine', 'eevee')
     # sun_dir: the direction the sunlight travels in camera-facing world space (x right, y away from the camera, z up);
     # the default comes from the screen's top left and a little in front, like the painted art
-    c.setdefault('light', {'sun_dir': [1.0, 0.6, -1.2], 'strength': 3.5, 'fill': 0.6})
+    c.setdefault('light', {}); [c['light'].setdefault(k, v) for k, v in (('sun_dir', [1.0, 0.6, -1.2]), ('strength', 3.5), ('fill', 0.6))]
     for L in c['layers']: L.setdefault('holdout', [] if L['id'] == 'body' else ['body'])
     for A in c['actions']: A.setdefault('loop', True)
     base = os.path.dirname(os.path.abspath(path)); c['out'] = os.path.join(base, c['out'])
@@ -91,7 +102,7 @@ def setup_scene(c):
     r = sc.render; k = c['supersample']
     r.resolution_x, r.resolution_y = c['cell'][0] * k, c['cell'][1] * k; r.resolution_percentage = 100
     r.film_transparent = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; r.image_settings.color_depth = '8'
-    r.filter_size = 0.75
+    r.filter_size = 0.75; r.dither_intensity = 0.0     # no dither noise: masks must stay pure R/G/B, depth must stay exact
     try: sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
     except Exception: pass
     if eng == 'CYCLES': sc.cycles.samples = 64
@@ -114,10 +125,13 @@ def setup_scene(c):
         sun = bpy.data.objects.new('SF_Sun', bpy.data.lights.new('SF_Sun', 'SUN')); sc.collection.objects.link(sun)
     L = c['light']
     sun.rotation_euler = Vector(L['sun_dir']).normalized().to_track_quat('-Z', 'Y').to_euler(); sun.data.energy = L['strength']
+    # "shadows": false turns cast shadows off. Layers are rendered apart, so a piece can never shadow another piece (a cloak on
+    # the tunic, a helmet on the face); with shadows on, the combined look and the stacked layers disagree (layer_check.py)
+    sun.data.use_shadow = L.get('shadows', True); sun.data.angle = math.radians(L.get('sun_angle_deg', 0.526))
     fill = bpy.data.objects.get('SF_Fill')
     if not fill:
         fill = bpy.data.objects.new('SF_Fill', bpy.data.lights.new('SF_Fill', 'SUN')); sc.collection.objects.link(fill)
-    fill.rotation_euler = Vector((0.3, 1.0, -0.4)).to_track_quat('-Z', 'Y').to_euler(); fill.data.energy = L['fill']
+    fill.rotation_euler = Vector((0.3, 1.0, -0.4)).to_track_quat('-Z', 'Y').to_euler(); fill.data.energy = L['fill']; fill.data.use_shadow = L.get('shadows', True)
     return sc
 
 
@@ -128,13 +142,82 @@ def layer_objects(sc, name):
 
 
 def show_only(sc, c, layer):
-    """the layer renders; collections in its holdout list render as holdouts (they hide what is behind them); others are off"""
+    """the layer renders; collections in its holdout list render as holdouts (they hide what is behind them); others are off.
+    Pseudo layers: "_combined" turns every config layer on with no holdout, "_ground" turns them all off."""
     vl = sc.view_layers[0]
     for L in c['layers']:
         lc = find_layer_collection(vl.layer_collection, L['id'])
         if not lc: raise SystemExit('sf_render: no collection named "%s"' % L['id'])
+        if layer['id'] == '_combined': lc.exclude = False; lc.holdout = False; continue
         on = L['id'] == layer['id'] or L['id'] in layer['holdout']
         lc.exclude = not on; lc.holdout = L['id'] in layer['holdout']
+
+
+def layer_objects_any(sc, c, L):
+    if L['id'] == '_combined': return [o for X in c['layers'] for o in layer_objects(sc, X['id'])]
+    if L['id'] == '_ground': return []
+    return layer_objects(sc, L['id'])
+
+
+DEPTH_RANGE = 2.5   # metres either side of the camera target (the feet) mapped to 1..0; the camera sits 20 m away
+
+
+def depth_material():
+    m = bpy.data.materials.get('SF_DEPTH')
+    if m: return m
+    m = bpy.data.materials.new('SF_DEPTH'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    cam = nt.nodes.new('ShaderNodeCameraData'); mr = nt.nodes.new('ShaderNodeMapRange')
+    mr.inputs['From Min'].default_value = 20.0 - DEPTH_RANGE; mr.inputs['From Max'].default_value = 20.0 + DEPTH_RANGE
+    mr.inputs['To Min'].default_value = 1.0; mr.inputs['To Max'].default_value = 0.0; mr.clamp = True
+    em = nt.nodes.new('ShaderNodeEmission'); out = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(cam.outputs['View Z Depth'], mr.inputs['Value']); nt.links.new(mr.outputs['Result'], em.inputs['Color'])
+    nt.links.new(em.outputs['Emission'], out.inputs['Surface'])
+    return m
+
+
+def render_depth(sc, path):
+    """view depth through a material override, written linearly (Raw view transform) as a 16-bit GREYSCALE PNG (an RGBA
+    16-bit PNG is silently cut to 8 bits by Pillow: 2 cm steps). No alpha: 0 = nothing; use the colour frame's alpha."""
+    vl = sc.view_layers[0]; vs = sc.view_settings; im = sc.render.image_settings
+    keep = (vl.material_override, vs.view_transform, im.color_depth, im.color_mode)
+    vl.material_override = depth_material(); im.color_mode = 'BW'; im.color_depth = '16'
+    try: vs.view_transform = 'Raw'
+    except TypeError: vs.view_transform = 'Standard'
+    try: render_to(sc, path)
+    finally: vl.material_override, vs.view_transform, im.color_depth, im.color_mode = keep
+
+
+def ground_marker(sc):
+    """a 6 cm emission disc lying on the ground at the world origin, in its own collection"""
+    col = bpy.data.collections.get('_sf_ground') or bpy.data.collections.new('_sf_ground')
+    if col.name not in sc.collection.children: sc.collection.children.link(col)
+    ob = bpy.data.objects.get('SF_GroundMarker')
+    if not ob:
+        import bmesh
+        me = bpy.data.meshes.new('SF_GroundMarker'); bm = bmesh.new()
+        bmesh.ops.create_circle(bm, cap_ends=True, segments=32, radius=0.03); bm.to_mesh(me); bm.free()
+        ob = bpy.data.objects.new('SF_GroundMarker', me); col.objects.link(ob)
+        me.materials.append(mask_material('fixed'))
+    return col
+
+
+def apply_look(c):
+    """optional: flatten glossy PBR materials (Ludo's metallic-roughness maps make skin look wet) towards a painted look"""
+    L = c.get('look') or {}
+    if not L.get('matte'): return
+    ms, mr = L.get('max_specular', 0.15), L.get('min_roughness', 0.7); n = 0
+    for m in bpy.data.materials:
+        if not m.node_tree or m.name.startswith('SF_'): continue
+        for b in [x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED']:
+            sp = b.inputs.get('Specular IOR Level')
+            if sp: sp.default_value = min(sp.default_value, ms)
+            ro = b.inputs['Roughness']
+            if ro.is_linked:                           # roughness from a texture: clamp it from below
+                src = ro.links[0].from_socket; mx = m.node_tree.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'
+                mx.inputs[1].default_value = mr; m.node_tree.links.new(src, mx.inputs[0]); m.node_tree.links.new(mx.outputs[0], ro)
+            else: ro.default_value = max(ro.default_value, mr)
+            n += 1
+    print('sf_render: matte look on %d material(s)' % n)
 
 
 MASK_COL = {'primary': (1, 0, 0, 1), 'secondary': (0, 1, 0, 1), 'fixed': (0, 0, 1, 1)}
@@ -164,9 +247,11 @@ def swap_to_masks(objs):
 
 
 def restore(saved):
+    # slot by slot: materials.clear() also resets every face's material index to 0, which turned a split creature into one
+    # "fixed" material after the first mask (orc run, 2026-11-28: every mask came out blue)
     for o, mats in saved:
-        o.data.materials.clear()
-        for m in mats: o.data.materials.append(m)
+        for i, m in enumerate(mats): o.data.materials[i] = m
+        while len(o.data.materials) > len(mats): o.data.materials.pop()
 
 
 def set_action(arm, action_name):
@@ -212,34 +297,64 @@ def render_to(sc, path):
 
 def main():
     o = args(); c = load_config(o['config']); sc = setup_scene(c); arm = armature(c)
-    attach_rigid(arm)
-    rot0, act0 = arm.rotation_euler.copy(), (arm.animation_data.action if arm.animation_data else None)
+    attach_rigid(arm); apply_look(c)
+    # (Turning the armature's own rotation_euler also failed once: the glTF importer leaves it in QUATERNION mode, where
+    # rotation_euler is ignored and every direction rendered facing S. The turntable avoids both problems.)
+    # Turn the character about the WORLD origin (the feet anchor), not about the armature's own origin: a Ludo orc's
+    # armature origin sits ~0.4 m from its feet, so turning the armature itself swung the body round in a circle (orc run,
+    # 2026-11-28: the N and NE rows stood 20 px below the pivot). The armature is parented to a turntable empty at the
+    # origin for the render and put back afterwards; its own rotation is never touched.
+    act0 = arm.animation_data.action if arm.animation_data else None
+    table = bpy.data.objects.new('SF_Turntable', None); sc.collection.objects.link(table)
+    par0, mw0 = arm.parent, arm.matrix_world.copy(); arm.parent = table; arm.matrix_world = mw0; bpy.context.view_layer.update()
     layers = [L for L in c['layers'] if not o['only'] or L['id'] in o['only']]
+    if o['combined']: layers.append({'id': '_combined', 'holdout': [], 'masks': False})
+    if o['marker']:
+        layers = [{'id': '_ground', 'holdout': [], 'masks': False}]; gcol = ground_marker(sc)
     actions = [A for A in c['actions'] if not o['actions'] or A['name'] in o['actions']]
     dirs = [d for d in DIRS if not o['dirs'] or d in o['dirs']]
     total = 0
     try:
         for L in layers:
-            show_only(sc, c, L); objs = layer_objects(sc, L['id'])
+            show_only(sc, c, L); objs = layer_objects_any(sc, c, L); warm = True
             for A in actions:
-                act = set_action(arm, A.get('action', A['name']))
-                times = frame_times(act, A)
+                rest = A.get('pose') == 'rest'
+                arm.data.pose_position = 'REST' if rest else 'POSE'
+                if rest: times = [sc.frame_current]
+                else:
+                    act = set_action(arm, A.get('action', A['name']))
+                    times = frame_times(act, A)
                 if o['preview']: times = times[:1]
                 for d in dirs:
-                    arm.rotation_euler = rot0.copy(); arm.rotation_euler.z = rot0.z + math.radians(DIR_DEG[d] + c['facing_offset_deg'])
+                    table.rotation_euler = (0.0, 0.0, math.radians(DIR_DEG[d] + c['facing_offset_deg']))
                     for fi, t in enumerate(times):
                         sc.frame_set(int(math.floor(t)), subframe=t - math.floor(t))
+                        # "drift_back_m": a falling body slides away from the camera (up the cell) as it goes down, full by
+                        # half way: a 3 m corpse lying towards the camera had only the 23 px below the pivot (orc run 6)
+                        u = min(1.0, fi / max(1, (len(times) - 1) * 0.5)); u = u * u * (3 - 2 * u)
+                        table.location = (0.0, A.get('drift_back_m', 0.0) * u, 0.0)
                         base = os.path.join(c['out'], L['id'], A['name'], d, '%02d' % fi)
+                        if warm:   # EEVEE's first render after a layer switch can use half-built shaders: the first mask came
+                            warm = False   # out with R/G blends on material seams (Blender 5.3). Render once and throw it away.
+                            tmp = os.path.join(c['out'], '_warmup.png'); render_to(sc, tmp)
+                            if o['masks'] and L.get('masks', L['id'] != 'body'):
+                                saved = swap_to_masks(objs)
+                                try: render_to(sc, tmp)
+                                finally: restore(saved)
+                            os.remove(tmp)
                         render_to(sc, base + '.png'); total += 1
+                        if o['depth'] and L['id'] != '_ground': render_depth(sc, base + '.depth.png')
                         if o['masks'] and L.get('masks', L['id'] != 'body'):
                             saved = swap_to_masks(objs)
                             try: render_to(sc, base + '.mask.png')
                             finally: restore(saved)
                 print('sf_render: %s / %s done' % (L['id'], A['name']), flush=True)
     finally:
-        arm.rotation_euler = rot0
+        table.rotation_euler = (0.0, 0.0, 0.0); table.location = (0.0, 0.0, 0.0); bpy.context.view_layer.update()
+        arm.parent = par0; arm.matrix_world = mw0; bpy.data.objects.remove(table, do_unlink=True); arm.data.pose_position = 'POSE'
+        if o['marker']: bpy.data.collections.remove(gcol)
         if arm.animation_data: arm.animation_data.action = act0
-    json.dump({'pipeline': '1.0.0', 'config': c, 'frames': total}, open(os.path.join(c['out'], 'render.json'), 'w'), indent=1)
+    json.dump({'pipeline': '1.0.0', 'config': c, 'frames': total}, open(os.path.join(c['out'], 'render_ground.json' if o['marker'] else 'render.json'), 'w'), indent=1)
     print('sf_render: %d frames in %s. Next: python3 tools/sprites3d/sf_pack.py %s' % (total, c['out'], c['out']))
 
 
