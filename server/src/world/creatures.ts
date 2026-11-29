@@ -17,15 +17,19 @@
        a creature at 0 health dies once and leaves its spawner a vacancy; ghosts are ignored;
      · tiers: only creatures near a player think and move (the cells within ACTIVE_RADIUS of someone); the rest wait unchanged.
    Movement is the game's creature step: the axis-separated slide on the shared collision plus protected ground, with the
-   sidestep when blocked, MOVE_SCALE and the game's 8-way facing. Creatures are not saved: a server restart repopulates the world
-   from the spawners, as a reload ends fights offline. Nothing a client sends reaches this file. */
+   sidestep when blocked, MOVE_SCALE and the game's 8-way facing. Nothing a client sends reaches this file.
+   Since Server Living World step 1 (docs/server/LIVING_WORLD.md) the population is the realm's, not the first player's: it is
+   made when the server boots, every creature carries the offline game's stable actor id (mon:rat:42), and pack() / unpack()
+   save and restore it as the offline save's own creature rows (SIM.packCreatures / unpackCreatures), with each spawner's time
+   to its next spawn and the dice. A restart ends fights, as a reload does offline, but a thinned region stays thin and refills
+   at its own pace, including for the time the server was down. settle() finishes the business of creatures nobody is near. */
 import fs = require('node:fs');
 import path = require('node:path');
 import zlib = require('node:zlib');
 import crypto = require('node:crypto');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
-import type { SimApi, SimClock, SimFactions } from '../../../shared/game-rules-adapter';
+import type { SimApi, SimClock, SimFactions, SimRng } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 
 export interface Species {
@@ -54,6 +58,10 @@ export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationDa
 export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean }
 export interface CreatureHost {
   nextNid(): number;
+  /* stable actor ids (SIM.newIds, the realm's saved counter): a new one, or one read back from a save (false: already taken) */
+  actorId(realmId: string, prefix: string): string;
+  claimId(realmId: string, id: string): boolean;
+  releaseId(realmId: string, id: string): void;
   place(c: Creature): void;
   unplace(c: Creature): void;
   playersNear(realmId: string, x: number, y: number, r: number, fn: (p: PlayerView) => void): void;
@@ -67,13 +75,17 @@ export interface CreatureHost {
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
 export interface Creature {
-  kind: 'creature'; nid: number; realmId: string; type: string; sp: Spawner; d: Species;
+  kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number;
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number;
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
+  liveTick: number; lone: number;   // the last tick it was stepped (near a character), and how long it has been unsettled with nobody near
 }
+/* the population's row in game.world_state (key 'population', version 1) */
+export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
+export interface Restored { restored: number; dropped: number; why: Record<string, number>; owed: number }
 interface Spawner extends SpawnerDef { n: number; next: number }
 
 const STEP = MV.STEP, MOVE_SCALE = MV.MOVE_SCALE;
@@ -83,6 +95,8 @@ const SINK_GAP = 18;                      // extra night dead sink only this far
 const THINK_TICKS = 9;                    // ~0.45 s between looks (ecoThink)
 const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
+export const SETTLE_AFTER = 30;           // seconds unsettled with nobody near before a creature is simply home, healed and idle
+const OWED_MAX = 8;                       // respawn turns a spawner can be owed for time the server was down
 
 /* the world clock: hour of day from wall-clock seconds since EPOCH, by SIM.newClock (a 120-minute day, 09:00 at the epoch) */
 export const CLOCK_EPOCH_MS = Date.UTC(2026, 10, 28);
@@ -98,11 +112,11 @@ export class Population {
   readonly creatures = new Set<Creature>();
   readonly byNid = new Map<number, Creature>();
   readonly spawners: Spawner[];
-  private rng: () => number;
+  private rng: SimRng;
   private factions: SimFactions;
   private t = 0;           // simulation seconds since this population started
   private ticks = 0;
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0 };
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0 };
   get now() { return this.t; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999) {
@@ -162,37 +176,46 @@ export class Population {
     }
     return null;
   }
+  private born(s: Spawner, x: number, y: number, sect: number, hx: number, hy: number, leader: Creature | null, id?: string): Creature {
+    const d = this.data.species[s.type];
+    const c: Creature = { kind: 'creature', nid: this.host.nextNid(), id: id || this.host.actorId(this.realmId, 'mon:' + s.type), realmId: this.realmId, type: s.type, sp: s, d,
+      s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1,
+      state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
+      st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, liveTick: -1, lone: 0 };
+    this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
+  }
+  /* one spawn at a spawner: a creature, or its pack behind a leader, up to the cap. Returns how many came. */
+  private spawnInto(s: Spawner, boot: boolean, cap: number): number {
+    const at = this.spot(s, boot); if (!at) return 0; const [x, y] = at;
+    const n = Math.min(s.pack || 1, cap - s.n); let leader: Creature | null = null;
+    for (let i = 0; i < n; i++) {
+      const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
+      const c = this.born(s, ok ? px : x, ok ? py : y, Math.floor(this.rng() * 8), x, y, leader);
+      if (!leader && n > 1) leader = c;
+      this.stats.spawned++;
+    }
+    return n;
+  }
+  private capOf(s: Spawner, night: boolean) { return night && s.nightMax ? s.nightMax : s.max; }
+  private respOf(s: Spawner) { return s.delay || ((this.data.species[s.type].resp || 90) * (.6 + this.rng() * .8)); }
   spawnTick(boot = false) {
     const night = isNight(this.clock.period());
     for (const s of this.spawners) {
-      const cap = night && s.nightMax ? s.nightMax : s.max;
+      const cap = this.capOf(s, night);
       if (s.n >= cap || (!boot && this.t < s.next)) continue;
-      const d = this.data.species[s.type];
-      s.next = this.t + (s.delay || ((d.resp || 90) * (.6 + this.rng() * .8)));
-      const at = this.spot(s, boot); if (!at) continue; const [x, y] = at;
-      const n = Math.min(s.pack || 1, cap - s.n); let leader: Creature | null = null;
-      for (let i = 0; i < n; i++) {
-        const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
-        const c: Creature = { kind: 'creature', nid: this.host.nextNid(), realmId: this.realmId, type: s.type, sp: s, d,
-          s: { x: ok ? px : x, y: ok ? py : y, sect: Math.floor(this.rng() * 8) }, home: { x, y }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1,
-          state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, wx: x, wy: y, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
-          st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false };
-        if (!leader && n > 1) leader = c;
-        this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; this.stats.spawned++;
-      }
+      s.next = this.t + this.respOf(s);
+      this.spawnInto(s, boot, cap);
     }
   }
   /* one creature of a spawner's species at a given point (tests, and later game-master tools); null if it cannot stand there */
   spawnAt(key: string, x: number, y: number): Creature | null {
-    const s = this.spawners.find(o => o.key === key); if (!s || !this.stand(x, y)) return null; const d = this.data.species[s.type];
-    const c: Creature = { kind: 'creature', nid: this.host.nextNid(), realmId: this.realmId, type: s.type, sp: s, d, s: { x, y, sect: 0 }, home: { x, y }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1,
-      state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, wx: x, wy: y, wt: 0, wStuck: 0, thinkAt: 0, leader: null, seenAt: -99, why: '', st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false };
-    this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
+    const s = this.spawners.find(o => o.key === key); if (!s || !this.stand(x, y)) return null;
+    return this.born(s, x, y, 0, x, y, null);
   }
   clear() { for (const c of [...this.creatures]) this.remove(c); }
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
-  private remove(c: Creature) { this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.host.unplace(c); for (const o of this.creatures) if (o.leader === c) o.leader = null; }
+  private remove(c: Creature) { this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.host.unplace(c); this.host.releaseId(this.realmId, c.id); for (const o of this.creatures) if (o.leader === c) o.leader = null; }
   /* at dawn the extra dead that rose for the night sink, out of everyone's sight (ecoSinkTick) */
   private sinkTick() {
     if (isNight(this.clock.period())) return;
@@ -213,7 +236,7 @@ export class Population {
     const period = this.clock.period(), dark = this.clock.dark();
     let active = 0;
     this.host.activeCreatures(this.realmId, ACTIVE_RADIUS, c => {
-      active++; const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
+      active++; c.liveTick = this.ticks; c.lone = 0; const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
       if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
       this.act(c, period);
       this.separate(c);
@@ -343,5 +366,72 @@ export class Population {
     return false;
   }
   rand() { return this.rng(); }
+
+  /* ---------- Server Living World step 1: the population through a restart, and creatures nobody is near ---------- */
+  /* the population as the offline save's creature rows, each spawner's seconds to its next spawn, and the dice */
+  pack(): PopulationSave {
+    const packNo = new Map<Creature, number>(); let n = 0;
+    for (const c of this.creatures) if (c.leader && this.creatures.has(c.leader) && !packNo.has(c.leader)) packNo.set(c.leader, ++n);
+    const list = [...this.creatures].map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
+      pack: packNo.get(c.leader && this.creatures.has(c.leader) ? c.leader : c) || 0, lead: packNo.has(c) }));
+    const timers: Record<string, number> = {};
+    for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
+    return { v: 1, world: this.data.world, rows: this.SIM.packCreatures(list), timers, rng: this.rng.state() };
+  }
+  /* restore a saved population into this (empty) one. Rows are validated by SIM.unpackCreatures (unknown species or
+     spawners, broken numbers, repeated ids, more than a spawner holds: dropped and counted, never duplicated); a creature
+     whose spot is no longer standable (the map changed) goes home or is dropped. `away` is the seconds the world was not
+     running: spawner timers run down by it and a spawner with room gets the respawns it was owed. Throws on a row of an
+     unknown shape, leaving the caller to start fresh. */
+  unpack(saved: PopulationSave, away: number): Restored {
+    if (!saved || saved.v !== 1 || !Array.isArray(saved.rows) || typeof saved.timers !== 'object' || !saved.timers) throw new Error('population row: unknown shape');
+    if (this.creatures.size) throw new Error('population row: the population is not empty');
+    const byKey = new Map(this.spawners.map(s => [s.key, s] as [string, Spawner])), species = this.data.species;
+    const res = this.SIM.unpackCreatures(saved.rows, { validType: t => typeof t === 'string' && !!species[t],
+      capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp });
+    const out: Restored = { restored: 0, dropped: res.dropped, why: res.why, owed: 0 };
+    const drop = (k: string) => { out.dropped++; out.why[k] = (out.why[k] || 0) + 1; };
+    const leaders = new Map<number, Creature>(), followers: [Creature, number][] = [];
+    for (const r of res.list) {
+      const s = byKey.get(r.sp)!; if (s.type !== r.type) { drop('species changed'); continue; }
+      let x = r.x, y = r.y; if (!this.stand(x, y)) { if (this.stand(r.hx, r.hy)) { x = r.hx; y = r.hy; } else { drop('footing'); continue; } }
+      if (!this.host.claimId(this.realmId, r.id)) { drop('id taken'); continue; }
+      let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
+      const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
+      c.hp = Math.min(c.max, r.hp); if (c.hp < c.max) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight
+      if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }
+      out.restored++;
+    }
+    for (const [c, p] of followers) c.leader = leaders.get(p) || null;
+    if (Number.isFinite(saved.rng)) this.rng.setState(saved.rng);
+    away = Number.isFinite(away) && away > 0 ? away : 0;
+    const night = isNight(this.clock.period());
+    for (const s of this.spawners) {
+      const left0 = Math.max(0, Number(saved.timers[s.key]) || 0), cap = this.capOf(s, night);
+      s.next = this.t + Math.max(0, left0 - away);
+      if (s.n >= cap || left0 > away) continue;
+      const resp = s.delay || (species[s.type].resp || 90);
+      let turns = Math.min(OWED_MAX, 1 + Math.floor((away - left0) / resp));
+      while (turns-- > 0 && s.n < cap) { const n = this.spawnInto(s, true, cap); if (!n) break; out.owed += n; }
+      s.next = this.t + this.respOf(s);
+    }
+    return out;
+  }
+  /* creatures nobody is near do not step (tiers), so one left chasing, fleeing or hurt when the last character went away
+     would stay like that until someone came back. After SETTLE_AFTER seconds of that it is simply home, healed and idle,
+     as it would have been had it walked. Never in sight: neither it nor its home is within the live radius of anyone. */
+  settle(dt: number, after = SETTLE_AFTER): number {
+    let n = 0;
+    for (const c of this.creatures) {
+      if (c.liveTick === this.ticks) continue;   // stepped this tick: someone is near
+      if (c.state === 'idle' && c.hp >= c.max) { c.lone = 0; continue; }
+      c.lone += dt; if (c.lone < after) continue;
+      let seen = false; this.host.playersNear(this.realmId, c.home.x, c.home.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
+      if (this.stand(c.home.x, c.home.y)) { c.s.x = c.home.x; c.s.y = c.home.y; this.host.place(c); }
+      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0;
+      n++; this.stats.settled++;
+    }
+    return n;
+  }
   count() { let stalking = 0, fleeing = 0; for (const c of this.creatures) { if (c.state === 'stalk') stalking++; else if (c.state === 'flee') fleeing++; } this.stats.stalking = stalking; this.stats.fleeing = fleeing; return this.creatures.size; }
 }

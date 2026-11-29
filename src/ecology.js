@@ -187,7 +187,12 @@ function ecoIdle(m, dt, step) {
   const L = m.leader; if (L && L !== m && !L.gone && !L.dead && L.kind === 'mon') {                          // packs and herds keep together behind their leader
     const ox = ((m.id % 3) - 1) * 1.6, oy = 1.4 + (m.id % 2) * .8, gx = L.x + ox, gy = L.y + oy, dd = Math.hypot(gx - m.x, gy - m.y);
     if (L.state === 'chase' && L.target && ecoTargetable(m, L.target) && (ecoEnemy(m, L.target) || ecoPreys(pr, L.target))) { m.target = L.target; m.state = 'chase'; if (!m.anchor && Math.hypot(m.x - m.home.x, m.y - m.home.y) > 20) m.anchor = { x: m.x, y: m.y };   /* v0.53: out on a trip, it fights from where it stands */ m.mind = m.mind || {}; m.mind.kind = m.chaseKind = L.chaseKind || 'attack'; m.mind.act = m.mind.kind + ':' + aidOf(L.target); m.mind.at = GT; m.mind.why = 'with its leader'; return; }
-    if (dd > 12) { m.nav = null; if (!m.navFollow || GT > m.navFollow) { m.navFollow = GT + 4; ecoNav(m, gx, gy, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'pack' }); } if (m.nav && m.nav.state === 'moving') return navStep(m, dt); }
+    /* v0.86: far behind, it walks a path round fences and walls. The path is kept between re-plans (every 4 s, toward where the leader is
+       now); it used to be dropped every step, so its search was cancelled and the follower walked straight at its leader and could wedge
+       on a camp fence. While the search is still running it keeps walking straight. */
+    if (dd > 12) { if (!m.navFollow || GT > m.navFollow || !m.nav || m.nav.goal.name !== 'pack' || m.nav.state !== 'moving') { if (!m.navFollow || GT > m.navFollow) { m.navFollow = GT + 4; ecoNav(m, gx, gy, { doors: false, avoidProt: true, speed: d.speed * .8, name: 'pack' }); } }
+      const n = m.nav; if (n && n.goal.name === 'pack' && n.state === 'moving' && !(n.job && n.job.status === 'running' && !n.wp)) { navStep(m, dt); m.act = 'following'; return; } }
+    else if (m.nav && m.nav.goal && m.nav.goal.name === 'pack') m.nav = null;
     if (dd > 1.2) step(gx, gy, d.speed * (dd > 5 ? .75 : .4)); m.act = 'following'; return; }
   if (act === 'sleep') { m.act = 'asleep'; return; }
   const rad = (pr.terr || 12) * (act === 'active' ? 1 : .3) * (pr.night && act === 'active' ? 1.6 : 1);
@@ -243,7 +248,7 @@ function ecoGenerate() {
   for (let cy = 0; cy < ny; cy++) for (let cx = 0; cx < nx; cx++) {
     const x0 = cx * C, y0 = cy * C; let land = 0, tree = 0, grass = 0, swamp = 0, rock = 0, prot = 0, site = 0, tot = 0; const spots = { forest: [], plains: [], swamp: [], mountain: [] };
     for (let y = y0 + 1; y < Math.min(H, y0 + C); y += 3) for (let x = x0 + 1; x < Math.min(W, x0 + C); x += 3) {
-      tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA) continue; land++;
+      tot++; if (levelAt(x, y) || VOID[y * W + x]) continue; const t = tAt(x, y); if (t === T.WA || (AB.mask && AB.mask[y * W + x])) continue; land++;
       if (protAt(x, y)) { prot++; continue; } const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway')) { site++; continue; }
       if (t === T.TR) tree++; else if (t === T.G) { grass++; if (hash(x, y) % 7 === 0) (tAt(x + 3, y) === T.TR || tAt(x - 3, y) === T.TR || tAt(x, y + 3) === T.TR ? spots.forest : spots.plains).push([x, y]); }
       else if (t === T.SH || t === T.MR) { swamp++; } else if (t === T.RK || t === T.CL) rock++;
@@ -280,6 +285,7 @@ function ecoGenerate() {
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
   }
   b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
+  abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
