@@ -291,12 +291,13 @@ function damagePlayer(amt, src, kind, hx) {
   if (P.meditating) { P.meditating = null; log('Your meditation is broken.'); }
   if (P.batch || PANEL === 'craft') stopBatch(P.batch ? 'Combat stops your work.' : '');
   if (P.hidden && src && dist(src, P) <= 1) reveal('You are discovered!');
+  if (P.hp > 0 && kind !== 'poison') warDefend(src);
   if (P.hp <= 0) playerDies(src);
 }
 function playerDies(src) {
   if (P.ghost) return;                                                                            // death resolves exactly once
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
-  P.hp = 0; P.ghost = true; P.ghostAt = GT; P.armed = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
+  P.hp = 0; P.ghost = true; P.ghostAt = GT; P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
   const protectedRoad = protAt(P.x, P.y);
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
@@ -445,15 +446,42 @@ function nearestVisibleEnemy(maxD) {
 }
 /* a selected townsperson stays the target; aim assist only ever picks creatures */
 function autoTarget() { if (P.sel && (P.sel.kind === 'mon' && alive(P.sel) || npcUp(P.sel))) return P.sel; const t = nearestVisibleEnemy(); if (t) { P.sel = t; t.nameUntil = GT + 3; } return t; }
+/* ---------- war mode (classic): the combat stance ----------
+   Peace mode is the default (a new session always starts in peace; the flag is never saved). Only in war mode does the
+   player swing: the weapon comes up (the stance clip), Attack and the second tap on a creature engage, and a creature
+   that strikes you while you have no target becomes your target. Peace mode lowers the weapon and ends the attack; taps
+   in peace mode only ever select. Spells, skills and bandages work in either mode. Tab toggles it (the classic key),
+   the War button on the HUD and the paperdoll do the same on a phone. */
+function setWar(on, why) {
+  on = !!on; if (on && P.ghost) return false; if (!!P.war === on) return true;
+  P.war = on; P.warAt = GT;
+  if (on) { const w = wDef(); if (!P.drawn && w.fam !== 'Unarmed') snd('weapon.draw', { key: 'Pdraw', gain: .7 }); P.drawn = true; P.drawing = 0; if (why !== 'quiet') log('War mode.', '#ff9a7a'); }
+  else { P.armed = false; P.armConfirm = null; stowWeapon(); if (why !== 'quiet') log('Peace mode.', '#9fd0ff'); }
+  return true;
+}
+function toggleWar() { if (P.ghost) return; setWar(!P.war); }
+/* engage a chosen target from the combat stance; attacking an innocent is a crime, so it asks once */
+function armOn(t) {
+  if (P.ghost || !t) return false;
+  if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
+    if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
+  }
+  setWar(true, 'quiet'); P.sel = t; P.armConfirm = null; P.armed = true; log('Attack armed on ' + t.name + '.'); return true;
+}
+/* Attack (Space, the HUD button): in peace mode it takes the combat stance first, then engages */
 function toggleArm() {
   if (P.ghost) return;
   if (P.armed) { P.armed = false; log('Attack disarmed.'); return; }
   const t = autoTarget();
   if (!t) { log('No creature in sight to attack.', '#ffb070'); return; }
-  if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {   // attacking an innocent is a crime: ask once
-    if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return; }
-  }
-  P.armConfirm = null; P.armed = true; log('Attack armed on ' + t.name + '.');
+  armOn(t);
+}
+/* a creature that strikes you while you stand in war mode with no target becomes your target (classic auto-defend) */
+function warDefend(src) {
+  if (!P.war || P.armed || P.ghost || !src || src === P || P.prep || P.held) return;
+  if (!(src.kind === 'mon' || src.kind === 'npc') || !fighterAlive(src) || src.hidden || isAlly(src)) return;
+  if (P.sel && P.sel !== src && fighterAlive(P.sel) && P.sel.kind !== 'corpse') return;   // you chose someone else: keep them
+  P.sel = src; P.armed = true;
 }
 /* presentation-only one-shot clip; simulation timing stays authoritative */
 function playOnce(clip, contactIn) { P.once = { clip, t0: GT, tc: GT + (contactIn || 0) }; }
@@ -462,6 +490,7 @@ function weaponChanged() { SF.swingEquip(P.sw, GT, P.stam, wDef()); P.drawn = fa
 function attackTick() {
   SF.swingTick(P.sw, GT, P.stam, wDef());
   if (!P.armed || P.ghost) return; const t = P.sel;
+  if (!P.war) setWar(true, 'quiet');                                                     // armed implies the combat stance: nobody swings from peace
   if (!fighterAlive(t) || (t.kind !== 'mon' && !npcUp(t)) || t.hidden) { P.armed = false; return; }
   if (P.prep || P.opening || P.braced > GT) return;
   swingAt(P, t);
@@ -2017,15 +2046,17 @@ const ANIM = { img: {}, ghost: {} };
 for (const k in ANIM_CLIPS) { const im = new Image(); im.onload = () => { ANIM.img[k] = im; }; im.src = ANIM_CLIPS[k].src; }
 function animSheet(k, ghost) { const im = ANIM.img[k]; if (!im || !ghost) return im; let c = ANIM.ghost[k]; if (c) return c; c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; } g.putImageData(d, 0, 0); ANIM.ghost[k] = c; return c; }
 function weaponFam() { return wDef().fam; }
+/* the combat stance clip: a dedicated stance clip when the art has one, else the family's ready pose, else bare-handed, else idle */
+const stanceClip = fam => [fam + '_Stance', fam + '_Ready', 'Unarmed_Ready'].find(k => ANIM_CLIPS[k]) || 'Idle';
 function playerClip() {
-  const fam = weaponFam(), held = P.drawn || P.drawing;
+  const fam = weaponFam(), held = P.war;                                                  // the combat stance is war mode (weapon raised); peace holds it low
   if (P.once) { const c = ANIM_CLIPS[P.once.clip]; if (c) { const mk = c.mk || 0; let f = GT < P.once.tc ? Math.floor(mk * (GT - P.once.t0) / Math.max(.01, P.once.tc - P.once.t0)) : mk + Math.floor((GT - P.once.tc) * 15); if (f < c.n) return [P.once.clip, Math.max(0, f)]; } P.once = null; }
   if (P.prep && GT >= P.prep.t0) return ['CastPrepare', Math.min(5, Math.floor(6 * (GT - P.prep.t0) / Math.max(.05, P.prep.t1 - P.prep.t0)))];
   const mv = P.speed > .3;
   if (P.held && !held) return ['CastHold', Math.floor(GT * 8) % 4];
   if (mv) { const k = held && fam !== 'Unarmed' ? fam + '_Walk' : 'Walk'; return [k, Math.floor(GT * 12 * Math.min(1.4, Math.max(.7, P.speed / 5))) % 8]; }
-  if (held) return [fam + '_Ready', 0];
-  return [P.armed ? 'Unarmed_Ready' : 'Idle', 0];
+  if (held) return [stanceClip(fam), Math.floor(GT * 4) % ((ANIM_CLIPS[stanceClip(fam)] || { n: 1 }).n || 1)];
+  return ['Idle', 0];
 }
 function drawPlayerAnim(g, e, x, y, col) {
   if (P.ghost) { const im = animSheet('Walk', true); if (!im) return false; const f = e.speed > .3 ? Math.floor(GT * 12) % 8 : 0; g.drawImage(im, f * 128, (e.sect || 0) * 128, 128, 128, Math.round(x - 64), Math.round(y - 106), 128, 128); return true; }
@@ -2106,6 +2137,8 @@ const BA = BESTIARY.animations, BWALK = BA.walk.durationMs.reduce((a, b) => a + 
    reaction and a death whose last frame is the corpse. Their walk advances with the distance actually moved (walk.strideTiles = tiles per
    cycle), so the feet never slide whatever the speed. Colour variants recolour the R-masked pixels (skin) of a cached copy, keeping the
    painted light and shade (luminance-preserving, like the equipment masks); the mask never changes the leather, metal or eyes. */
+/* war mode for anyone: the player's toggle; a creature or townsperson is in its combat stance while it is engaged */
+function warOf(e) { if (!e) return false; if (e === P) return !!P.war; if (e.kind === 'mon') return !!(e.target && e.state !== 'return' && e.state !== 'idle' && alive(e)); return !!e.foe; }
 const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
 function bsVariantOf(e) { const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
@@ -2127,11 +2160,12 @@ function bsLayoutPose(e, L) {
     return { row: e.atkSt === e.st ? e.atkRow : row, col: pre[Math.floor(p * pre.length)], ph: 'windup' }; }
   if (at && e.impactT != null) { let ms = (GT - e.impactT) * 1000; for (let i = at.contactIndex; i < at.frames.length; i++) { if (ms < at.durationMs[i]) return { row: e.atkRow ?? row, col: at.frames[i], ph: i === at.contactIndex ? 'impact' : 'recover' }; ms -= at.durationMs[i]; } }
   if (A.hit && e.hitT != null) { const c = bsTimed(A.hit, (GT - e.hitT) * 1000); if (c != null) return { row, col: c, ph: 'hit' }; }
-  if (A.walk && e.speed > .3) { const w = A.walk, n = w.frames.length;
+  const war = warOf(e);                                                                  // engaged: the stance clips when the pack has them (ready / stancewalk), else idle and walk
+  if (A.walk && e.speed > .3) { const w = (war && A.stancewalk) || A.walk, n = w.frames.length;
     const f = w.strideTiles ? Math.floor((((e._wd || 0) / w.strideTiles) % 1) * n) % n : Math.floor(((GT * 1000 + (e.id || 0) * 37) % w.durationMs.reduce((a, b) => a + b, 0)) / (w.durationMs[0] || 100)) % n;
     return { row, col: w.frames[f], ph: 'walk' }; }
-  const I = A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
-  return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: 'idle' };
+  const I = (war && (A.stance || A.ready)) || A.idle || { frames: [0], durationMs: [1000] }, tot = I.durationMs.reduce((a, b) => a + b, 0);
+  return { row, col: bsTimed(I, (GT * 1000 + (e.id || 0) * 53) % tot, true), ph: war && I !== A.idle ? 'stance' : 'idle' };
 }
 function bestiaryPose(e) {
   const L = bsLayout(e.type);
@@ -2308,11 +2342,12 @@ function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.widt
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
   { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
-  const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
+  const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
   $('#zone').textContent = ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || '';
   { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
   const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
+  { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
   const ab = $('#b-atk'); ab.classList.toggle('on', !!P.armed); ab.querySelector('b').textContent = P.armed ? 'Armed' : 'Attack'; { const w = wDef(), left = SF.swingLeft(P.sw, GT, P.stam, w); ab.querySelector('small').textContent = weaponLabel(P) + (left > 0 ? ' · ' + left.toFixed(1) + ' s' : ' · ready'); }
   P.hbPage = P.hbPage || 0; $('#b-page').textContent = 'Bar ' + (P.hbPage + 1) + '/3';
   document.querySelectorAll('.slot').forEach((b, i0) => { const i = i0 + P.hbPage * 3; const s = P.hotbar[i]; const [a, c] = slotLabel(s); b.querySelector('b').textContent = a; b.querySelector('small').textContent = c; const held = s && s.k === 'spell' && P.held && P.held.sp.id === s.id, prep = s && s.k === 'spell' && P.prep && P.prep.sp.id === s.id; b.classList.toggle('held', !!held); b.classList.toggle('prep', !!prep); let cd = 0; if (s && s.k === 'item' && SF.CONSUMABLES[s.id] && P.cd) cd = Math.max(0, (P.cd[SF.CONSUMABLES[s.id].fam] || 0) - GT); b.querySelector('em').textContent = cd ? Math.ceil(cd) : ''; }); magicSlots();
@@ -2514,7 +2549,7 @@ const ACT = {
   qaccept: () => { if (Q().beacon !== 0) return; Q().beacon = 1; snd('quest.accept'); SF.addItem(P.pack, SF.newItem('wick', 1)); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
   qwick: () => { if (Q().beacon !== 1 || hasWick()) return; SF.addItem(P.pack, SF.newItem('wick', 1)); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
   qturn: () => { if (Q().beacon !== 2) return; Q().beacon = 3; snd('quest.complete'); SF.addItem(P.pack, SF.newItem('bandage', 5)); SF.addItem(P.pack, SF.newItem('gold', 40)); log('Quest complete: A Light for the Quay. +5 bandages, +40 gold.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); closePanel(); save(); },
-  atk: toggleArm, interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
+  atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { P.armed = false; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
   slot: d => useSlot(+d.i + (P.hbPage || 0) * 3), page: () => { P.hbPage = ((P.hbPage || 0) + 1) % 3; },
@@ -3000,7 +3035,10 @@ function tapWorld(sx, sy) {
   if (P.held && heldTap(hits, w)) return;
   if (PICKT && hits.length && pickTap(hits)) return;   // a skill waiting for its target
   if (hits.length > 1 && hits[0].kind !== hits[1].kind && Math.abs(dist(hits[0], hits[1])) < .8) { PICK = hits.slice(0, 5); return openPanel('picker'); }
-  if (hits.length) { if (hits[0].kind === 'corpse') { P.sel = hits[0]; if (dist(hits[0], P) <= 2.2) return interact(); return log('Walk next to the remains to loot them.'); } P.sel = hits[0]; if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3; return; }
+  if (hits.length) { if (hits[0].kind === 'corpse') { P.sel = hits[0]; if (dist(hits[0], P) <= 2.2) return interact(); return log('Walk next to the remains to loot them.'); }
+    const again = P.sel === hits[0]; P.sel = hits[0]; if (P.sel.kind === 'mon') P.sel.nameUntil = GT + 3;
+    if (again && P.war && !P.armed && (hits[0].kind === 'mon' && alive(hits[0]) && !isAlly(hits[0]) || hits[0].kind === 'npc' && npcUp(hits[0]))) armOn(hits[0]);   // war mode: the second tap attacks (the classic double-click); in peace a tap only selects
+    return; }
   const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return useDoor(dr); return log('Walk up to the door.'); }
   const tl = tallAt(w.wx, w.wy); const tx = tl ? tl.x : Math.floor(w.x), ty = tl ? tl.y : Math.floor(w.y);
   const n = nodeAt(tx, ty); if (n) { P.sel = n; return; }
@@ -3022,7 +3060,7 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
   if (SCREEN || PANEL) {
     if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); }
     return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (e.key === 'e' || e.key === 'E') interact(); if (e.key === 'b' || e.key === 'B') firstAid(P); if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { ACT.cycle(); e.preventDefault(); } if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (e.key === 'q' || e.key === 'Q') ACT.cycle(); if (e.key === 'e' || e.key === 'E') interact(); if (e.key === 'b' || e.key === 'B') firstAid(P); if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } if (P && VH > VW && !ROTOK) $('#rot').hidden = false; else $('#rot').hidden = true; });
 
@@ -3176,7 +3214,7 @@ function boot(saved, fresh) {
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
   NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
-  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.sw = SF.newSwing(); P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); remainsLoad(saved && saved.remains); seedTraps();
+  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
@@ -3185,7 +3223,7 @@ function boot(saved, fresh) {
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror);
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
   log('Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a');
-  log('Left stick moves; the Sprint button runs. Tap to target. Attack arms your swings. Interact gathers, loots and talks.', '#b6a68a');
+  log('Left stick moves; the Sprint button runs. Tap to target. You fight only in war mode: War (Tab) raises your weapon, Attack takes the stance and arms your swings. Interact gathers, loots and talks.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Follow the golden arrow to a shrine or healer.', '#ff6a5a');
   if (saved && saved.t2aReform && saved.t2aReform.changed) { log('Your skills now follow the Second Age: 49 classic skills under their own names. Every trained point moved with them.', '#ffe08a'); if (saved.t2aReform.displaced) log(`Skinning and Foraging are activities now, not skills: their ${f1(saved.t2aReform.displaced)} points wait on your Skills page to be placed.`, '#ffe08a'); }
   if (saved && saved.combatReform && saved.combatReform.changed) { log('The combat skills now follow the Second Age: Swordsmanship, Mace Fighting, Fencing, Archery, Wrestling, Parrying and Healing. Your trained points moved with them.', '#ffe08a'); if (P.skillPool > 0) log(`${f1(P.skillPool)} points from merged skills wait on your Skills page.`, '#ffe08a'); }
@@ -3221,7 +3259,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
+window.__SF = { missFx, monCalm, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); } };
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });

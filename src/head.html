@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.45</title>
+<title>Shardfall v0.56</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -47,6 +47,8 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .mirror #log{left:auto;right:calc(env(safe-area-inset-right) + 8px);text-align:right}
 #b-atk{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#5a2a28,#2a1212);border:2px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center}
 #b-atk b{font:700 17px var(--px)}#b-atk small{font:11px var(--px);color:var(--dim)}
+#b-war.on{background:linear-gradient(#7a2418,#3a0e08);border-color:#e0704a;color:#ffd8c8;box-shadow:0 0 10px rgba(255,90,60,.45)}
+body.warmode #me{border-color:#b8452e}
 #b-atk.on{background:radial-gradient(circle at 40% 35%,#c84a32,#6a1a12);box-shadow:0 0 18px rgba(255,90,60,.6)}
 .slot{width:62px;height:56px;border-radius:9px;background:linear-gradient(#22345a,#101a30);border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;position:absolute}
 .slot b{font:600 11px/1.1 var(--px);text-align:center;max-height:2.3em;overflow:hidden}.slot small{font:10px var(--px);color:var(--dim)}
@@ -384,6 +386,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <button class="slot" data-a="slot" data-i="1" style="--x:84px;--y:54px"><b></b><small></small><em></em></button>
  <button class="slot" data-a="slot" data-i="2" style="--x:16px;--y:88px"><b></b><small></small><em></em></button>
  <button class="round" id="b-page" data-a="page" style="--x:150px;--y:4px">Bar</button>
+ <button class="round" id="b-war" data-a="war" style="--x:150px;--y:58px" aria-pressed="false" title="War / peace mode (Tab): only in war mode do you attack">Peace</button>
  <button class="round" id="b-int" data-a="interact" style="--x:0px;--y:146px;width:66px">Interact</button>
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
 </div>

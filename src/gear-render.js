@@ -240,8 +240,8 @@ function gearPose(e, A) {
   }
   if (e.kind === 'mon') { if (e.state === 'tele') return [atk, 2]; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return [atk, 5]; if (e.hitT && GT - e.hitT < .16) return ['hit', 1]; }
   if (e.lunge) return [atk, Math.min(7, Math.floor(e.lunge * 8))];
-  if (e.speed > .3) { const a = e.speed > 5.6 ? 'run' : 'walk'; return [a, Math.floor(GT * 12 + seed * 8) % 8]; }
-  if (e.foe || (e.kind === 'mon' && e.target)) return ['ready', 0];
+  if (e.speed > .3) { const a = (e.foe || (e.kind === 'mon' && e.target)) ? GEAR.stanceWalk(null, e.speed > 5.6) : e.speed > 5.6 ? 'run' : 'walk'; return [a, Math.floor(GT * 12 + seed * 8) % 8]; }
+  if (e.foe || (e.kind === 'mon' && e.target)) return [GEAR.stanceAnim(), 0];   // engaged: the combat stance (war mode)
   return ['idle', Math.floor(GT * 2 + seed) % 4];
 }
 function grDraw(g, strip, f, x, y, ox, oy) { const S = GR.S, W = RIG.CELL.width, H = RIG.CELL.height; g.imageSmoothingEnabled = false; g.drawImage(strip, f * W, 0, W, H, Math.round(x - RIG.CELL.anchorX * S + (ox || 0)), Math.round(y - RIG.CELL.anchorY * S + (oy || 0)), Math.round(W * S), Math.round(H * S)); }
