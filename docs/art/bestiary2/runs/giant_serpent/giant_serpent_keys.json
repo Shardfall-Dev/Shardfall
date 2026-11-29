@@ -1,0 +1,18 @@
+{
+ "height_m": 0.15,
+ "px_per_m": 40.0,
+ "reweighted_vertices": 7153,
+ "walk": {
+  "action": "Walk",
+  "frames": 24,
+  "type": "slither",
+  "waves": 1.6,
+  "length_m": 2.354,
+  "stride_m": 1.0,
+  "stride_tiles": 0.883
+ },
+ "death": {
+  "action": "Death",
+  "frames": 20
+ }
+}

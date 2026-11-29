@@ -17,6 +17,7 @@ cannot make a gait (Ludo docs, "Animating with Prompts"). So the walk and the de
          LF = RF), the body rises "hop_m" over the "air" window of the cycle (and a third as high over "gather") and
          pitches "pitch_deg" nose-up at take-off, nose-down at landing. A hop covers more ground than the paws slide:
          "cycle_m" is the distance per cycle that strideTiles locks to (default stride_m / duty).
+  death  "style": "curl" (the spider): the legs fold in under the body, which sinks to the ground. Otherwise
   death  the whole body rolls onto its side about the line of its feet (like a table tipping over), legs tuck, head
          and tail droop, with a small settle at the end. The last frame is the corpse.
 
@@ -96,6 +97,21 @@ def set_rel_rot(arm, name, axis_arm, ang):
     pb = arm.pose.bones[name]; pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = Quaternion(ax, ang) @ pb.rotation_quaternion
 
 
+def lie_on_ground(arm, act, meshes, root, ground_z):
+    """death "ground": a wide body tipped over its side ends up in the air or beside its cell; move the root on every
+    frame (progressively) so the lowest point is on the ground and the body is centred on the pivot."""
+    arm.animation_data.action = act
+    if hasattr(arm.animation_data, 'action_slot') and act.slots: arm.animation_data.action_slot = act.slots[0]
+    sc = bpy.context.scene; b = arm.data.bones[root]; pb = arm.pose.bones[root]; end = int(act.frame_end)
+    to_bone = b.matrix_local.to_3x3().inverted() @ arm.matrix_world.to_3x3().inverted(); locs = []
+    for f in range(end + 1):
+        sc.frame_set(f); lo, hi = world_bbox(meshes); k = smooth(f / (end * 0.7))
+        d = Vector((-(lo.x + hi.x) / 2 * k, -(lo.y + hi.y) / 2 * k, (ground_z - lo.z) * k))
+        locs.append(pb.location.copy() + to_bone @ d)
+    for f, l in enumerate(locs): pb.location = l; pb.keyframe_insert('location', frame=f, group=root)
+    reset_pose(arm)
+
+
 def reset_pose(arm):
     for pb in arm.pose.bones:
         pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = (1, 0, 0, 0); pb.location = (0, 0, 0)
@@ -110,6 +126,8 @@ def main():
     W = arm.matrix_world; Wi = W.inverted(); W3i = W.to_3x3().normalized().inverted()
     up = (W3i @ Vector((0, 0, 1))).normalized()
     head_w = W @ arm.data.bones[Q['head']].head_local; root_w = W @ arm.data.bones[root].head_local
+    if Q.get('forward_bones'):                                      # [front, back], when head - root does not point forward
+        head_w, root_w = [W @ arm.data.bones[n].head_local for n in Q['forward_bones']]
     fwd_w = Vector((head_w.x - root_w.x, head_w.y - root_w.y, 0)).normalized()   # the way the head points (S = -Y)
     fwd = (W3i @ fwd_w).normalized(); lat = fwd.cross(up).normalized()
     meshes = body_meshes(arm); lo, hi = world_bbox(meshes)
@@ -174,8 +192,20 @@ def main():
     rh = arm.data.bones[root].head_local
     rh_w = W @ rh                                                     # tip over the ground line on the chosen side
     pivot = Wi @ Vector((rh_w.x, rh_w.y, lo.z)) + lat * (side * width * 0.45 * s_arm)
-    death_mats = []
-    for f in range(ND + 1):
+    death_mats = []; curl = DK.get('style') == 'curl'
+    for f in range(ND + 1 if curl else 0):
+        k = smooth(f / (ND * 0.85)); reset_pose(arm); angles = DK.get('angles_deg', [-35, 55, 45])
+        for key, L in legs.items():
+            for i, n in enumerate(L['chain']):
+                bn = arm.data.bones[n]; d = bn.tail_local - arm.data.bones[L['chain'][0]].head_local; d = d - up * d.dot(up)
+                ax = up.cross(d.normalized())                       # + bends the segment down and in, - lifts it
+                set_rel_rot(arm, n, ax, math.radians(angles[min(i, len(angles) - 1)]) * k)
+        for i, n in enumerate(Q.get('tail', [])): set_rel_rot(arm, n, lat, -math.radians(DK.get('tail_deg', 12)) * k)
+        bpy.context.view_layer.update()
+        low, _ = world_bbox(meshes)                                 # sink or lift so the lowest point is on the ground
+        drop = up * ((lo.z - low.z) * s_arm) * k
+        death_mats.append({p.name: Matrix.Translation(drop) @ p.matrix.copy() for p in arm.pose.bones})
+    for f in range(0 if curl else ND + 1):
         u = f / ND; k = smooth(u / 0.7) if u < 0.7 else 1.0 + 0.06 * math.sin(math.pi * (u - 0.7) / 0.3) * (1 - (u - 0.7) / 0.3)
         reset_pose(arm)
         for key, L in legs.items():
@@ -191,6 +221,7 @@ def main():
         death_mats.append(M)
     act = bpy.data.actions.new(Q.get('death_action', 'Death')); act.use_fake_user = True
     key_from_matrices(arm, act, death_mats, root); act.use_frame_range = True; act.frame_start = 0; act.frame_end = ND
+    if DK.get('ground'): lie_on_ground(arm, act, meshes, root, lo.z)
     report['death'] = {'action': act.name, 'frames': ND, 'roll_deg': math.degrees(roll), 'side': 'right' if side > 0 else 'left'}
 
     arm.animation_data.action = bpy.data.actions.get(Q.get('walk_action', 'Walk'))
