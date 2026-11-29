@@ -11,7 +11,7 @@
        spot is near the player, in which case it walks there.
    Always tier A, whatever the distance: the player, pets, summons and the hireling (they follow the player), quest creatures,
    developer travellers, and anyone busy: a creature that is fighting, chasing, fleeing, hurt, poisoned, on a camp sortie or
-   following one; an NPC that is knocked down, fighting, hurt or poisoned. So a fight never runs at a reduced rate.
+   following one, on a raid (v0.46); an NPC that is knocked down, fighting, hurt or poisoned. So a fight never runs at a reduced rate.
    Never below B: the guards (they must answer a fight in their town) and the travelling merchant (his journey is the content).
    An actor's id, state and position never change on a tier change except by that schedule rule, so nothing is duplicated:
    the tests move the player across the world and check the registry, the spawner counts and the actor list.
@@ -25,7 +25,7 @@ function tierMeasure() {
   const vw = cv.width / DP, vh = cv.height / DP; TIER.view = SIM.viewRadius(vw / 2 + 100, vh / 2 + 120, HW, HH); TIER.radii = SIM.tierRadii(TIER.view);
 }
 function tierBusy(e) {
-  if (e.kind === 'mon') return e.state !== 'idle' || !!e.target || !!e.sortie || !!(e.leader && e.leader.sortie) || e.hp < e.max || !!e.poison;
+  if (e.kind === 'mon') return e.state !== 'idle' || !!e.target || !!e.sortie || !!e.raid || !!(e.leader && e.leader.sortie) || e.hp < e.max || !!e.poison;
   if (e.kind === 'npc') return !!e.downed || !!e.foe || GT - (e.lastCombat ?? -99) < 6 || !!e.poison || (e.max > 0 && e.hp < e.max);
   return false;
 }
