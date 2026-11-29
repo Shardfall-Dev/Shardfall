@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.60</title>
+<title>Shardfall v0.60.1</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -9175,7 +9175,7 @@ function ambTick() {
     else if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && fit * 2 >= Rd.start) ambStrike(Rd, t);   // he got there first: go for him anyway
     return; }
   if (Rd.phase === 'wait') {
-    if (tUp && t.life.phase === 'travel' && tDist < AMB.cfg.sight && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);
+    if (tUp && t.life.phase === 'travel' && (tDist < AMB.cfg.sight || Rd.members.some(m => Math.hypot(t.x - m.x, t.y - m.y) < AMB.cfg.sight)) && Rd.members.some(m => los(m, t))) return ambStrike(Rd, t);   // v0.57.1: in sight of the spot or of any raider lying in wait (his path can pass a few metres off the spot)
     const why = SIM.raidWithdraw({ phase: 'wait', start: Rd.start, alive, fit, waited: GT - Rd.phaseAt }, AMB.cfg); if (why) { AMB.stats.fruitless++; ambHome(Rd, why); } return; }
   if (Rd.phase === 'strike' && !Rd.loot && t && t.npcDead) { const body = ents.find(c => c.kind === 'corpse' && c.npcBody === t.actorId && !c.gone && c.cont && c.cont.items.length && Math.hypot(c.x - sp.x, c.y - sp.y) < AMB.cfg.reach + 10); if (body) { Rd.loot = body; AMB.stats.kills++; } }
   const plunder = Rd.loot && !Rd.loot.gone ? Rd.loot.cont.items.length : 0, carrying = Rd.members.some(m => m.raidTook && m.carryN > 0);
