@@ -367,7 +367,7 @@ with sync_playwright() as p:
         check(box[0] >= 0 and box[1] >= 0 and box[2] <= vw and box[3] <= vh, f'phone {vw}x{vh}: popup fits the screen', box)
         check(pg.evaluate("document.querySelector('#itip').hidden") is True, f'phone {vw}x{vh}: no hover tooltip on tap')
         pg.screenshot(path=os.path.join(shots, f'phone-{vw}-popup.png'))
-        pg.touchscreen.tap(*pg.evaluate("() => { const r = document.querySelector('#panel .ph b').getBoundingClientRect(); return [r.left + 5, r.top + 5]; }")); pg.wait_for_timeout(150)
+        pg.touchscreen.tap(*pg.evaluate("() => { const h = document.querySelector('#panel .ph').getBoundingClientRect(); for (let x = h.left + 4; x < h.right; x += 4) { const e = document.elementFromPoint(x, h.top + 5); if (e && e.closest('#panel .ph') && !e.closest('button')) return [x, h.top + 5]; } const r = document.querySelector('#panel .ph b').getBoundingClientRect(); return [r.left + 5, r.top + 5]; }")); pg.wait_for_timeout(150)   # v0.70: a header point the popup does not cover
         check(pg.evaluate(IPOP) is None and pg.evaluate("__SF.PANEL") == 'bag', f'phone {vw}x{vh}: tapping outside closes the popup')
         pg.touchscreen.tap(*lastc); pg.wait_for_timeout(150); pg.tap('#ipop .ipx'); pg.wait_for_timeout(120)
         check(pg.evaluate(IPOP) is None, f'phone {vw}x{vh}: close button closes the popup')
