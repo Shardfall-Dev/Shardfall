@@ -108,7 +108,7 @@
   },
   "death": {
    "frames": 20,
-   "side": "right",
+   "side": "left",
    "roll_deg": 88,
    "tuck_deg": 40,
    "droop_deg": 22
