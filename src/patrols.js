@@ -73,7 +73,7 @@ function patSortieStep(m, dt) {
   if (s.kind === 'haunt' && !ecoNight() && s.phase !== 'back') patBack(m, s);   // dawn: the dead turn for their graves
   if (s.phase === 'out' || s.phase === 'back') {
     const list = s.phase === 'out' ? s.route : s.back, g = list[s.i];
-    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; return; } return patHome(m, dt); }
+    if (!g) { if (s.phase === 'out') { s.phase = 'wait'; s.until = GT + s.wait; m.nav = null; m.act = s.kind === 'hunt' ? 'on the hunting ground' : s.kind === 'haunt' ? 'haunting the road' : 'looking around'; return; } return patHome(m, dt); }
     if (Math.hypot(g.x - m.x, g.y - m.y) < 3) { s.i++; s.legAt = GT; m.nav = null; return; }
     if (GT - s.legAt > PATROL.cfg.legTime) { s.i++; s.legAt = GT; m.nav = null; PATROL.stats.skipped++; return; }   // a waypoint it cannot reach never strands the patrol
     if (!m.nav || m.nav.goal.name !== 'wp' + s.phase + s.i || m.nav.state === 'done' || (m.nav.state === 'failed' && GT > (m.navRetry || 0))) {
@@ -102,7 +102,7 @@ function patEncTick() {
   const far = TIER.radii.b + SIM.TIER.hyst, seen = new Set(); let n = 0;
   for (const m of ents) {
     if (n >= PATROL.cfg.encMax) break;
-    if (m.kind !== 'mon' || seen.has(m) || !patLive(m) || !PAT_FIGHT[m.state] || !m.target || m.target.kind !== 'mon' || !patLive(m.target)) continue;
+    if (m.kind !== 'mon' || seen.has(m) || !patLive(m) || GT - (m.patSettled ?? -99) < 15 /* just settled (a draw): not again at once, even if the one that broke away found nowhere to go */ || !PAT_FIGHT[m.state] || !m.target || m.target.kind !== 'mon' || !patLive(m.target)) continue;
     if (Math.hypot(m.x - P.x, m.y - P.y) <= far) continue;
     const g = patGather(m, far); for (const o of g ? g.list : [m]) seen.add(o);
     if (!g) { PATROL.enc.aborted++; continue; }
@@ -140,7 +140,7 @@ function patSettle(seed, g) {
   // a draw (time ran out): the side worse off breaks away, so the two do not fall on each other again at once
   if (!res.winner) { const frac = sd => { const r = res.rows.filter(x => x.out === 'stood' && rows.find(y => y.id === x.id).side === sd); return r.length ? r.reduce((a, x) => a + x.hp / ids.get(x.id).max, 0) / r.length : 9; };
     const lose = frac('a') <= frac('b') ? 'a' : 'b'; for (const r of res.rows) if (r.out === 'stood' && rows.find(y => y.id === r.id).side === lose) r.out = 'fled'; }
-  for (const r of res.rows) { const o = ids.get(r.id); if (r.out === 'dead' || !patLive(o)) continue; if (r.hp < o.hp) { o.hitT = GT; o.lastHurt = GT; } o.hp = Math.max(1, r.hp); o.target = null; o.threat = null; o.nav = null; if (o.mind) { o.mind.act = null; o.mind.at = GT; }
+  for (const r of res.rows) { const o = ids.get(r.id); if (r.out === 'dead' || !patLive(o)) continue; if (r.hp < o.hp) { o.hitT = GT; o.lastHurt = GT; } o.hp = Math.max(1, r.hp); o.patSettled = GT; o.target = null; o.threat = null; o.nav = null; if (o.mind) { o.mind.act = null; o.mind.at = GT; }
     if (r.out === 'fled') { fled++; patAway(o, g.list); } o.state = o.feed && r.out !== 'fled' ? 'idle' : 'return'; }
   E.dead += dead; E.fled += fled;
   E.last = { at: GT, n: rows.length, secs: res.secs, winner: res.winner, dead, fled, who: [...new Set(g.list.map(o => o.type))].join(' v ') };
@@ -151,7 +151,7 @@ function patSettle(seed, g) {
 function patAway(o, list) {
   const foes = list.filter(f => f !== o && patLive(f)); let cx = 0, cy = 0; for (const f of foes) { cx += f.x; cy += f.y; } if (foes.length) { cx /= foes.length; cy /= foes.length; } else { cx = o.x - 1; cy = o.y; }
   let ax = o.x - cx, ay = o.y - cy; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
-  for (const r of [16, 12, 8]) for (const turn of [0, .5, -.5, 1, -1]) { const c = Math.cos(turn), s = Math.sin(turn), x = o.x + (ax * c - ay * s) * r, y = o.y + (ax * s + ay * c) * r;
+  for (const r of [16, 12, 20, 8, 5]) for (const turn of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const c = Math.cos(turn), s = Math.sin(turn), x = o.x + (ax * c - ay * s) * r, y = o.y + (ax * s + ay * c) * r;
     if (!patBlocked(x, y) && canStand(o, x, y) && levelAt(Math.floor(x), Math.floor(y)) === levelAt(Math.floor(o.x), Math.floor(o.y)) && Math.hypot(x - P.x, y - P.y) > TIER.radii.b) { o.x = x; o.y = y; o._px = x; o._py = y; return true; } }
   return false;
 }
