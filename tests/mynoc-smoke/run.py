@@ -45,7 +45,7 @@ with sync_playwright() as p:
     out.unreached = []; out.doorBad = [];
     for (const [k, kb] of Object.entries(B)) { const d = kb.door; if (!reach(kb.cx, kb.cy) && !reach(kb.x + 1.5, kb.y + kb.h - 1)) out.unreached.push(k);
       const ox = d.x + .5, oy = d.side === 'S' ? d.y + .6 : d.y - .6, iy = d.side === 'S' ? d.y - .6 : d.y + .6; if (!st(ox, oy) || !st(ox, iy)) out.doorBad.push([k, st(ox, oy), st(ox, iy)]); }
-    out.anchors = Object.keys(A).filter(k => !['monument', 'well', 'noticeboard', 'benches', 'benches2', 'weigh_scale', 'ore_bins', 'slack_tub', 'outdoor_anvil', 'arrival_sign', 'petition_sign', 'tinker_wheel', 'tannery_frames', 'cart_pulloff_mine', 'cart_pulloff_forge'].includes(k)).filter(k => !reach(A[k].x, A[k].y));
+    out.anchors = Object.keys(A).filter(k => !k.startsWith('ab_')).filter(k => !['monument', 'well', 'noticeboard', 'benches', 'benches2', 'weigh_scale', 'ore_bins', 'slack_tub', 'outdoor_anvil', 'arrival_sign', 'petition_sign', 'tinker_wheel', 'tannery_frames', 'cart_pulloff_mine', 'cart_pulloff_forge'].includes(k)).filter(k => !reach(A[k].x, A[k].y));
     out.mine = reach(...S.annWarp(589.5, 283)); out.mouthAnchor = A.mine_mouth && reach(A.mine_mouth.x, A.mine_mouth.y);""")
   check(not r['unreached'], 'every building interior can be walked into from the South Gate (doors open, open fronts clear)', r['unreached'])
   check(not r['doorBad'], 'both sides of every door are standable for the player and for townsfolk', r['doorBad'])

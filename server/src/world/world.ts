@@ -21,6 +21,9 @@
    they are bodies in the interest grid (actor.enter kind 'npc'), and every purchase, sale, deposit and withdrawal at their
    counters is a counter command checked by the server with the game's own rules and price list. Since Server Trainers v1 the
    townsfolk who teach keep their posts as well, and every lesson (counter op 'train') is game.js ACT.train on SK.trainQuote.
+   Since Server Living World step 1 (docs/server/LIVING_WORLD.md) a realm does not wait for its first character: openRealm()
+   makes its creatures and keepers when the server boots, the world pulse (every PULSE_TICKS) runs the abstract life of
+   everything nobody is near, and server/src/world/living.ts saves and restores the world's own state.
    Nothing a client sends sets a position, a speed or a stamina value. Combat, NPCs, items and the rest are not simulated here
    yet; they will arrive as further systems in this loop, one at a time. */
 import P = require('../../../shared/protocol');
@@ -28,7 +31,7 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { Terrain } from './terrain';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
-import type { SimApi } from '../../../shared/game-rules-adapter';
+import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import { playerSwing, creatureBlow, weaponOf, type Learned } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
@@ -59,6 +62,9 @@ export interface Trade { characterId: string; op: string; keeper: string; itemDe
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
 const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
+export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
+/* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
+export interface RealmCore { ids: SimIds }
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export class World {
@@ -81,7 +87,10 @@ export class World {
   private creatureOpts: CreatureOpts | null;
   private host: CreatureHost;
   private SF: any = null;
-  private crng: () => number = () => .5;
+  private crng: (() => number) | SimRng = () => .5;
+  private cores = new Map<string, RealmCore>();
+  /* Server Living World: the abstract life of everything nobody is near, run every PULSE_TICKS (set by Living) */
+  living: { pulse(dt: number): void } | null = null;
   private nextNid = 1;
   private sink: Sink = () => {};
   readonly viewRadius: number;
@@ -111,6 +120,9 @@ export class World {
         const list: Creature[] = []; for (const k of cells) { const g = this.grid.get(k); if (g) for (const o of g) if (o.kind === 'creature' && o.realmId === realm) list.push(o); }
         for (const c of list) fn(c);
       },
+      actorId: (realm, prefix) => this.coreOf(realm).ids.seq(prefix),
+      claimId: (realm, id) => this.coreOf(realm).ids.claim(id),
+      releaseId: (realm, id) => this.coreOf(realm).ids.release(id),
       creatureStrikes: (c, nid) => this.creatureHits(c, nid),
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
@@ -121,7 +133,7 @@ export class World {
      without its next setTimeout: the world froze for everyone until a restart. Now the failing part is skipped for this tick, the
      error is counted (stats.errors, /api/ready) and logged (the first 20, then one in a hundred), and the tick goes on. */
   onError: (where: string, e: Error) => void = (where, e) => console.error('world ' + where + ' failed:', e && e.stack || e);
-  private guard(where: string, fn: () => void, undo?: () => void) { try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } }
+  guard(where: string, fn: () => void, undo?: () => void) { try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } }
   private fault(where: string, e: unknown) { const n = ++this.stats.errors; if (n <= 20 || n % 100 === 0) { try { this.onError(where, e as Error); } catch { /* the logger itself */ } } }
   onFlush(f: () => void) { this.flushers.add(f); return () => this.flushers.delete(f); }
   setSink(s: Sink) { this.sink = s; }
@@ -140,12 +152,29 @@ export class World {
     for (const v of this.actors.values()) if (v.known.delete(b.nid) && v.viewing) this.sink(v, 'actor.leave', { nid: b.nid });
   }
   /* the creatures of a realm, made (and filled from the spawners) when its first character enters */
-  population(realmId: string): Population | null {
+  population(realmId: string, fill = true): Population | null {
     if (!this.creatureOpts || !this.terrain) return null;
     let p = this.populations.get(realmId);
-    if (!p) { const o = this.creatureOpts; p = new Population(realmId, this.terrain, o.data, o.sim, o.clock, this.host, o.seed); this.populations.set(realmId, p); p.fill(); this.stats.creatures = this.creatureCount(); }
+    if (!p) { const o = this.creatureOpts; p = new Population(realmId, this.terrain, o.data, o.sim, o.clock, this.host, o.seed); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
     return p;
   }
+  /* Server Living World: a realm is made when the server boots, not by its first character. fill false leaves the population
+     empty for a restore from game.world_state (server/src/world/living.ts). */
+  openRealm(realmId: string, fill = true) { const p = this.population(realmId, fill); this.placeKeepers(realmId); return p; }
+  /* the realm's actor id counter (rule 8): made on first use, or put back from the realm's saved 'core' row before any id is issued */
+  coreOf(realmId: string): RealmCore {
+    let c = this.cores.get(realmId);
+    if (!c) { if (!this.creatureOpts) throw new Error('no world rules: actor ids need SIM'); c = { ids: this.creatureOpts.sim.newIds() }; this.cores.set(realmId, c); }
+    return c;
+  }
+  restoreCore(realmId: string, saved: { ids: { next: number } }) {
+    const had = this.cores.get(realmId); if (had && had.ids.size) throw new Error('core row: ids were already issued in ' + realmId);
+    if (!this.creatureOpts) throw new Error('no world rules: actor ids need SIM');
+    this.cores.set(realmId, { ids: this.creatureOpts.sim.newIds({ next: saved.ids.next }) });
+  }
+  /* the combat and loot dice (rule 9): their state is saved so a restart never replays the same rolls */
+  dice(): number | null { return 'state' in this.crng ? this.crng.state() : null; }
+  setDice(state: number) { if ('setState' in this.crng) this.crng.setState(state); }
   creatureCount() { let n = 0; for (const p of this.populations.values()) n += p.creatures.size; return n; }
   /* the time of day everyone shares (null without creatures) */
   clockInfo() { const c = this.creatureOpts && this.creatureOpts.clock; return c ? { hour: Math.round(c.hour() * 1000) / 1000, dayMinutes: c.dayMinutes, period: c.period() } : null; }
@@ -226,6 +255,8 @@ export class World {
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
+      // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
+      if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
       const R = this.viewRadius, R2 = R * R, L2 = (R + LEAVE_MARGIN) ** 2, span = Math.ceil((R + LEAVE_MARGIN) / CELL);
       for (const v of this.actors.values()) this.guard('interest', () => {
