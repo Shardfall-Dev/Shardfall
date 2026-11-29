@@ -508,7 +508,7 @@ Branch `feature/living-world-phase7a`, on main at v0.43. The spec's "caravan att
 - Dungeon expeditions (the interiors are not built yet).
 - Stolen goods stay with the raiders at the camp; a fence or a camp stash is not modelled.
 
-## Fix — Living World save gaps (v0.46.2) — **Tested**
+## Fix — Living World save gaps (v0.47.2) — **Tested**
 
 From the v0.46 audit. No new behaviour, only what a reload used to lose:
 - **Tobin's cargo** (`src/townlife.js` `traderThink`, `lifeLostSave` / `lifeLostLoad`): saved mid-leg, he sets out again with the same goods instead of replacing them without a sale. Saved just after he abandoned the cart, the pile reloads as his (`piles[].cargo`, owner kept) and he is put back on the road beside it, heading for the same market, so `ambTraderDetour` takes him back for it. A reload still calls off the raid.

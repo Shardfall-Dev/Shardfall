@@ -236,7 +236,7 @@ function traderThink(e) {
   if (L.phase === 'selling') { L.doing = lifeNight() ? 'sleep' : h >= 12 && h < 13 ? 'eat' : 'trade';   // overnight at the inn; a midday meal if (!L.until) L.until = GT + WS.clock.secondsPerHour();
     L.mind.why = 'selling at ' + (L.town === 'mynoc' ? 'Mynoc' : 'Vespar') + ' market';
     if (GT > L.until && h >= 6 && h < 17 && !ambWaitEscort(e)) { L.phase = 'travel'; const to = L.route[(L.route.indexOf(L.town) + 1) % L.route.length], G = lifeTownGeo(to), p = lifeSpot(e, G.market, 5); L.dest = to; L.goal = { act: 'travel', x: p.x, y: p.y };
-      if (!(L.cargo && L.cargo.length)) L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road. v0.46.2: goods still on the cart (a reload sent him back to the market mid-leg) set out again; only an empty cart is loaded afresh
+      if (!(L.cargo && L.cargo.length)) L.cargo = SIM.traderCargo(SHOPS.trader || [], SF.PRICES, R, 160).map(c => SF.newItem(c.id, c.qty));   // real goods on the cart for this leg (v0.43): on his body if he falls on the road. v0.47.2: goods still on the cart (a reload sent him back to the market mid-leg) set out again; only an empty cart is loaded afresh
       L.mem.note(GT, 'set out for ' + to, null, null, 0); lifeGo(e, L.goal, { maxNodes: 400000, speed: SF.WALK * .6 }); say(e, 'On to ' + (to === 'vespar' ? 'Vespar' : 'Mynoc') + '!');
       L.lost = null; ambOnDepart(e); }   // v0.46: the bandits of Brigand's Rest may see the cart set out (src/ambush.js)
     return; }
@@ -253,7 +253,7 @@ function traderUnload(e) {
   const L = e.life, c = L.cargo || []; if (!c.length) return; const v = c.reduce((a, it) => a + (SF.PRICES[it.id] || 0) * it.qty, 0);
   L.cargo = []; L.gold = Math.min(400, (L.gold || 0) + Math.floor(v * .25)); simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'sold cargo', value: v } });
 }
-/* v0.46.2: goods the merchant abandoned on the road (src/ambush.js ambMerchantHit) through a reload. The pile itself is a saved pile
+/* v0.47.2: goods the merchant abandoned on the road (src/ambush.js ambMerchantHit) through a reload. The pile itself is a saved pile
    that keeps its link to him (src/game.js saveData / worldItemsLoad); the trader's row says where it lies and where he was going.
    A reload still calls off the raid (ambLoad), so on load he is back on the road near his goods, heading for the same market, and
    goes back for them as he would once the raiders were gone (ambTraderDetour); the goods stay lootable until he gets there. */
@@ -316,5 +316,5 @@ function lifeLoad(saved) {
   if (saved.stock) for (const k in saved.stock) LIFE.stock[k] = Object.assign(LIFE.stock[k] || {}, saved.stock[k]);
   const t = LIFE.trader; if (t && saved.trader && LIFE.towns[saved.trader.town]) { const L = t.life, G = LIFE.towns[saved.trader.town], p = lifeSpot(t, G.market, 5); L.town = t.town = saved.trader.town; L.legs = saved.trader.legs || 0; L.gold = saved.trader.gold ?? L.gold; L.phase = 'selling'; L.until = 0; lifeTeleport(t, p); t.home = { x: p.x, y: p.y }; }
   if (t && saved.trader && Array.isArray(saved.trader.cargo)) t.life.cargo = saved.trader.cargo.filter(it => it && SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid));   // v0.43
-  if (t && saved.trader) lifeLostLoad(t, saved.trader);   // v0.46.2: goods he abandoned on the road
+  if (t && saved.trader) lifeLostLoad(t, saved.trader);   // v0.47.2: goods he abandoned on the road
 }
