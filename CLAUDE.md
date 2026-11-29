@@ -30,6 +30,7 @@ Every new session follows these rules. Session-by-session usage is the cost that
 - Open PRs reserve their version numbers. Before picking a number, list the open PRs and the `Shardfall_v*.html` files they add, and take the next number that neither `main` nor any open PR uses.
 - When another PR merges first with the same or a higher number, the PR still open renumbers: rebase onto `main`, move to the next free number, rebuild, and update its README section, file names and PR title. Stacked PRs renumber together and stay in order. If the PR that merged had a lower number, rebase and rebuild but keep your number.
 - To ship a build, follow the `shardfall-shipping-checklist` skill. Its only copy is `.claude/skills/shardfall-shipping-checklist/SKILL.md` in this repo. Change the checklist there, in a PR, not in an account or chat copy.
+- CI runs the browser suites in parallel jobs. Add a new suite as one more `run` line in `ci.yml`; add a new world-smoke file to the list in `tests/world-smoke/run.py`. The repo is public, so don't attach a self-hosted runner to it without the owner agreeing to that risk.
 - A merge to `main` publishes the newest build to https://shardfall-dev.github.io/Shardfall/ through `.github/workflows/pages.yml`. The owner's son playtests from that link on a Mac, so it has to keep working.
 - Old saves must keep loading. Change the save format only with a version bump, a migration, a backup and a test.
 
