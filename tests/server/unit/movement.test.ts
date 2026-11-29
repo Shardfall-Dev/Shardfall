@@ -25,22 +25,26 @@ test('the exported world loads, matches its manifest, and every town spawn is st
   assert.equal(COL.hash(COL.decode(COL.encode(W))), T.hash, 'encode/decode round trip');
 });
 
-test('walk and sprint speeds are the game’s: 4.1 and 5.3 m/s × 1.5 tiles per metre', () => {
+test('the world speed constant is one number: shared/movement.js MOVE_SCALE equals SF.MOVE_SCALE (src/rules.js)', () => {
+  assert.equal(MV.MOVE_SCALE, SF.MOVE_SCALE);
+});
+
+test('walk and sprint speeds are the game’s: 4.1 and 5.3 m/s × MOVE_SCALE tiles per metre', () => {
   const p = openStrip(9); const s = { x: p.x, y: p.y, stam: ctx.stamMax, sect: 0, t: 0, lastDrain: -99 };
   for (let i = 0; i < 20; i++) MV.step(W, s, { x: 1, y: 0, want: 1 }, ctx, COL);
-  assert.ok(near(s.x - p.x, 4.1 * 1.5 * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'walked ' + (s.x - p.x));
+  assert.ok(near(s.x - p.x, 4.1 * MV.MOVE_SCALE * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'walked ' + (s.x - p.x));
   const q = { x: p.x, y: p.y, stam: ctx.stamMax, sect: 0, t: 0, lastDrain: -99 };
   for (let i = 0; i < 20; i++) MV.step(W, q, { x: 1, y: 0, want: 1, sprint: true }, ctx, COL);
-  assert.ok(near(q.x - p.x, 5.3 * 1.5 * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'sprinted ' + (q.x - p.x));
+  assert.ok(near(q.x - p.x, 5.3 * MV.MOVE_SCALE * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'sprinted ' + (q.x - p.x));
   assert.ok(near(q.stam, ctx.stamMax - SF.SPRINT_DRAIN * ctx.enc.stam * 1, 1e-9), 'one second of sprint drains SPRINT_DRAIN');
   const g = { x: p.x, y: p.y, stam: ctx.stamMax, sect: 0, t: 0 }; for (let i = 0; i < 20; i++) MV.step(W, g, { x: 1, y: 0, want: .2 }, ctx, COL);
-  assert.ok(near(g.x - p.x, 4.1 * 1.5 * .6 * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'a light push walks at 60 %');
+  assert.ok(near(g.x - p.x, 4.1 * MV.MOVE_SCALE * .6 * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'a light push walks at 60 %');
 });
 
 test('no stamina, no sprint; stamina comes back after the delay', () => {
   const p = openStrip(9); const s = { x: p.x, y: p.y, stam: 0, sect: 0, t: 0, lastDrain: 0 };
   for (let i = 0; i < 10; i++) MV.step(W, s, { x: 1, y: 0, want: 1, sprint: true }, ctx, COL);
-  assert.ok(near(s.x - p.x, 4.1 * 1.5 * .5 * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'walks, does not sprint');
+  assert.ok(near(s.x - p.x, 4.1 * MV.MOVE_SCALE * .5 * (1 - ctx.armourSpd) * ctx.enc.speed, 1e-9), 'walks, does not sprint');
   assert.equal(s.stam, 0, 'no regeneration within the delay');
   for (let i = 0; i < 20; i++) MV.step(W, s, { x: 0, y: 0, want: 0 }, ctx, COL);
   assert.ok(s.stam > 0, 'regenerating after the delay');
@@ -85,7 +89,7 @@ test('at most one intent per tick on average; a short stall may catch up three; 
   const before = w.stats.inputsDropped; w.input('a', Array.from({ length: 30 }, (_, i) => ({ s: 100 + i, x: 1, y: 0, w: 1 }))); assert.ok(w.stats.inputsDropped > before, 'queue bounded');
   w.input('a', [{ s: 3, x: -1, y: 0, w: 1 }]); assert.ok(w.stats.inputsLate > 0, 'old sequence numbers are ignored');
   for (let i = 0; i < 40; i++) w.step();
-  const walked = a.s.x - p.x; const max = 4.1 * 1.5 * .05 * (w.stats.ticks);
+  const walked = a.s.x - p.x; const max = 4.1 * MV.MOVE_SCALE * .05 * (w.stats.ticks);
   assert.ok(walked <= max + 1e-9, `never faster than real time: ${walked} ≤ ${max}`); assert.ok(a.s.x > x6);
 });
 

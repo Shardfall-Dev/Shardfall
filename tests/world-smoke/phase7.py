@@ -68,7 +68,7 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); T.depart(); S.AMB.at = S.GT + 1e9;   // no raid on this leg
     h.x = t.x + 25; h.y = t.y; if (!S.canStand(h, h.x, h.y)) h.x = t.x - 25; h._px = h.x; h._py = h.y; h.nav = null; h.life.goal = null;
     const waited = T.run(60, () => L.phase === 'travel'); const gapAtStart = Math.round(S.dist(h, t));
-    let worst = 0, sum = 0, n = 0; const end = T.run(260, () => { const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
+    let worst = 0, sum = 0, n = 0; const end = T.run(260 * 1.5 / S.SF.MOVE_SCALE, () => {   /* a leg timed at MOVE_SCALE 1.5; the world walks slower since v0.82 */ const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
     return { waited, gapAtStart, why0: L.mind.why, worst: Math.round(worst * 10) / 10, mean: Math.round(sum / n * 10) / 10, end, town: L.town } }""")
   check(r['waited'] > 1 and r['gapAtStart'] < 10, f"Tobin waits for Hale ({r['waited']} s) and sets out with him beside him", r)
   check(r['end'] > 0 and r['town'] == 'vespar' and r['mean'] < 4 and r['worst'] < 9, f"Hale keeps beside him all the way to Vespar (mean {r['mean']} m, at most {r['worst']} m)", r)
@@ -121,7 +121,7 @@ with sync_playwright() as p:
   check(r['tp'] > 0 and r['carried'] == r['cargo'] and len(r['carriers']) >= 1 and r['pileLeft'] == 0, f"the raiders pick up every item (same uids) between {len(r['carriers'])} of them and head home", r)
   # 'back': each carrier finished the raid at home and is now within its camp territory. Once home a bandit roams its
   # territory again (ECO.bandit.terr from its own home spot), so a fixed 20 m from the camp centre failed whenever the first
-  # one home had wandered off before the last arrived (v0.84 cemeteries shifted the seeded stream: 22 m, roaming).
+  # one home had wandered off before the last arrived (v0.92 cemeteries shifted the seeded stream: 22 m, roaming).
   r = J(pg, """() => { const S = __SF, T = __T; const t = T.run(200, () => !S.AMB.raid); const c = T.camp(); const cs = window.__carriers.map(id => S.ents.find(m => m.actorId === id)).filter(Boolean);
     S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')), carry = sv.life.amb.carry;
     return { t, back: cs.every(m => !m.raid && Math.hypot(m.x - m.home.x, m.y - m.home.y) <= S.ECO.bandit.terr + 2 && Math.hypot(m.x - c.x, m.y - c.y) < 30), carry: carry.map(c => [c.id, c.items.length]), uidOk: sv.uid > Math.max(0, ...carry.flatMap(c => c.items.map(i => i.uid))),

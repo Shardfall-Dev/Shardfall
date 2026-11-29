@@ -1,5 +1,5 @@
-# Town cemeteries (v0.84) in the real game (Playwright + Chrome):
-#   python3 tests/cemetery-smoke/run.py Shardfall_v0.84.html [/path/to/chrome]
+# Town cemeteries (v0.92) in the real game (Playwright + Chrome):
+#   python3 tests/cemetery-smoke/run.py Shardfall_v0.92.html [/path/to/chrome]
 # Every starting town has a fenced cemetery outside its guard zone (src/cemeteries.js); the plan was built on open ground;
 # headstones, fence and gate use the cemetery kit; the gate leads back to town on foot; the yard spawns easy undead by day,
 # more at night with a skeletal knight, and a rare lich only at night and never at world fill; a cemetery kill gets the

@@ -101,5 +101,5 @@ test('delete needs the name; the slot frees, the name stays reserved during reco
 
 test('creation options come from the shared rules', async () => {
   const o = (await new Client(srv.base).get('/api/creation-options')).json;
-  assert.equal(o.statPoints, 80); assert.equal(o.skillPoints, 100); assert.equal(o.skillMax, 50); assert.equal(o.towns.length, 5); assert.equal(o.creatable.includes('stealth'), false);
+  assert.equal(o.statPoints, 80); assert.equal(o.skillPoints, 100); assert.equal(o.skillMax, 50); assert.equal(o.towns.length, 6); assert.equal(o.creatable.includes('stealth'), false);
 });

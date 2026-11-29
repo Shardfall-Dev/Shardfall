@@ -2,7 +2,7 @@
    Design reference: the four classic Britannian towns (mining, river trade, rangers and ferry, mages), redrawn with
    original coastlines, streets and footprints. Anniabreen shares the world grid with the Saltmarsh slice: it starts
    AO tiles east of the origin. Coordinates in this file are local (x − AO) unless a name says global.
-   Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE ≈ 6.15 tiles/s at full stick). Since v0.23 the
+   Distances follow the walk speed in game.js (SF.WALK × MOVE_SCALE: 6.15 tiles/s at full stick when it was drawn, 4.1 since v0.82). Since v0.23 the
    wilderness between the towns is stretched ×1.35 (annStretch): forge → first ore face ≈ 19 s (unchanged, inside Mynoc),
    Mynoc → Vespar by cart road ≈ 104 s, Skara landing → fork ≈ 66 s, fork → Mynoc ≈ 91 s, fork → Vespar ≈ 104 s,
    Moonglen harbor → college ≈ 24 s (unchanged) — measured in tests/anniabreen-smoke. */
@@ -351,6 +351,7 @@ function annStretch(carve) {
 
 /* ---------------- zones, node grades ---------------- */
 function annZone(x, y) {
+  const az = abZone(x, y); if (az) return az;   // v0.72: Abeerdoom and the Crownlands (src/abeerdoom.js)
   if (x < SW) return 'sea';
   for (const z of ANN.zones) if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) return z.id;
   const t = tAt(x, y); const fz = typeof frontierZone === 'function' ? frontierZone(x, y) : null; if (fz) return fz;
@@ -381,6 +382,7 @@ function annPopulate(npc) {
   Object.assign(ACT, { mgto: d => annGateTo(+d.i), mgcancel: () => { MGPICK = null; closePanel(); snd('ui.close'); } });
 }
 function annTalk(n) {
+  if (abTalk(n) || abVesparTalk(n)) return true;   // v0.72: the capital's court, herald, packet and trades
   const rt = n.role === 'ferry' ? ANN.routes[0] : n.role === 'boat' ? ANN.routes[1] : n.role === 'packet' ? ANN.routes[2] : null;
   if (rt) { if (P.ghost) return say(n, 'I cannot carry the dead. Find a healer first.'), true; const fromA = Math.hypot(rt.a.x - n.x, rt.a.y - n.y) < Math.hypot(rt.b.x - n.x, rt.b.y - n.y); const to = fromA ? rt.b : rt.a;
     annTravel(to, rt.kind === 'ferry' ? `The ferry carries you across to ${to.n}.` : `You sail to ${to.n}.`); return true; }

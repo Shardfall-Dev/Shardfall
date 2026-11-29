@@ -28,7 +28,7 @@ About 20 s on 4 CPU cores. `--only id,id` re-renders single pieces. Outputs:
 
 `work/` (raw renders, optional `.blend` files from `--save-blend`) is git-ignored and never shipped.
 
-## Cemetery kit (cemetery-v1, v0.84)
+## Cemetery kit (cemetery-v1, v0.92)
 
 Same commands with `--kit cemetery-v1` (about 15 s); pieces and use: `docs/art/ENVKIT_CEMETERY_V1.md`. The embed is `src/envkit-art-cemetery.js`.
 

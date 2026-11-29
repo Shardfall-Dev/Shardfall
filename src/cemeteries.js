@@ -1,4 +1,4 @@
-/* ================= TOWN CEMETERIES (v0.84): every town has a graveyard of restless dead, outside its guard zone =================
+/* ================= TOWN CEMETERIES (v0.92): every town has a graveyard of restless dead, outside its guard zone =================
    Owner's rule (2026-11-29): every city has a cemetery with classic undead (skeletons, skeletal knights, ghouls, zombies and,
    now and then, a stronger lich), close to town but outside the guards' protection: the first place a new character goes for
    loot and practice. Each cemetery is data (CEMETERIES, global coordinates after the Anniabreen stretch): a fenced rectangle,
@@ -18,7 +18,7 @@ const CEMETERIES = [
   { id: 'quay', town: 'quay', n: 'Quayside Cemetery', box: [91, 222, 110, 244], gate: ['E', 232], path: [[111, 232], [116, 232]], crypt: 'NW', tree: [107, 226] },
   { id: 'mynoc', town: 'mynoc', n: 'Mynoc Cemetery', box: [1268, 300, 1300, 328], gate: ['E', 313], path: [[1301, 313], [1326, 313]], crypt: 'NW', tree: [1296, 304] },
   { id: 'vespar', town: 'vespar', n: 'Vespar Cemetery', box: [1735, 714, 1767, 742], gate: ['E', 727], path: [[1768, 727], [1782, 727]], crypt: 'NW', tree: [1763, 738] },
-  { id: 'skara', town: 'skara', n: 'Skara Bryn Cemetery', box: [892, 756, 922, 784], gate: ['S', 906], path: [[906, 785], [906, 810]], crypt: 'NE', tree: [896, 760] },
+  { id: 'skara', town: 'skara', n: 'Skara Bryn Cemetery', box: [892, 746, 922, 774], gate: ['S', 906], path: [[906, 775], [906, 782]], crypt: 'NE', tree: [896, 750] },
   { id: 'moonglen', town: 'moonglen', n: 'Moonglen Cemetery', box: [2214, 700, 2246, 728], gate: ['E', 713], path: [[2247, 713], [2267, 713]], crypt: 'NW', tree: [2242, 704] }];
 // the undead of a town cemetery: [type, day cap, night cap, pack]; the lich is separate (rare)
 const CEM_SPAWNS = [['skeleton', 2, 4, 1], ['zombie', 1, 2, 1], ['ghoul', 1, 2, 1], ['skeletal_knight', 0, 1, 1]];   // by day four easy dead; at night more, and a knight

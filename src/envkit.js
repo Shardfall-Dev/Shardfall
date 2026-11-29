@@ -7,7 +7,9 @@ const KIT_MAT = {
   timber:    { wall: 'timber', corner: 'corner_timber', roofFar: 'roof_far_x', roofNear: 'roof_near_x', gableFar: 'gable_far_x', gableNear: 'gable_near_x', chimney: null, floor: 'floor_timber', door: 'wood' },
   granite:   { wall: 'granite', corner: 'corner_granite', roofFar: 'roof_slate_far_x', roofNear: 'roof_slate_near_x', gableFar: 'gable_granite_far_x', gableNear: 'gable_granite_near_x', chimney: 'chimney_cottage', floor: 'floor_flagstone', door: 'wood' },
   darktimber: { wall: 'darktimber', corner: 'corner_darktimber', roofFar: 'roof_slate_far_x', roofNear: 'roof_slate_near_x', gableFar: 'gable_darktimber_far_x', gableNear: 'gable_darktimber_near_x', chimney: null, floor: 'floor_timber', door: 'wood' },
-  whitewash: { wall: 'whitewash', corner: 'corner_whitewash', roofFar: 'roof_slate_far_x', roofNear: 'roof_slate_near_x', gableFar: 'gable_whitewash_far_x', gableNear: 'gable_whitewash_near_x', chimney: 'chimney_cottage', floor: 'floor_timber', door: 'wood' } };
+  whitewash: { wall: 'whitewash', corner: 'corner_whitewash', roofFar: 'roof_slate_far_x', roofNear: 'roof_slate_near_x', gableFar: 'gable_whitewash_far_x', gableNear: 'gable_whitewash_near_x', chimney: 'chimney_cottage', floor: 'floor_timber', door: 'wood' },
+  abgrey:    { wall: 'abgrey', corner: 'corner_abgrey', roofFar: 'roof_slate_far_x', roofNear: 'roof_slate_near_x', gableFar: 'gable_abgrey_far_x', gableNear: 'gable_abgrey_near_x', chimney: 'chimney_cottage', floor: 'floor_flagstone', door: 'wood' },
+  abtomb:    { wall: 'abtomb', corner: 'corner_abtomb', roofFar: 'roof_slate_far_x', roofNear: 'roof_slate_near_x', gableFar: 'gable_abtomb_far_x', gableNear: 'gable_abtomb_near_x', chimney: null, floor: 'floor_flagstone', door: 'wood' } };
 const kitMat = mat => KIT_MAT[mat] && (KIT_MAT[mat].wall === 'saltstone' || KIT_MAT[mat].wall === 'timber' || ENV_SPR['wall_' + KIT_MAT[mat].wall + '_x']) ? KIT_MAT[mat] : KIT_MAT[mat === 'granite' ? 'stone' : 'timber'];
 
 /* Ground regions: inside a rectangle (global tiles) tile types draw with kit materials instead of the Saltmarsh ground.
@@ -16,9 +18,11 @@ const KIT_REGIONS = [];
 /* towns dressed in the mining kit: their plan's stone/timber become granite/whitewash once the kit art is loaded */
 /* a town's buildings choose a skin by role: granite for halls and the bank, limewash for the Ward, Petition House and cottages, dark timber for
    the workshops, the inn, stable and tannery */
-const KIT_TOWN_SKIN = { mynoc: { wash: ['mynoc_ward', 'mynoc_petition', 'cottage'], dark: 'timber' } };
+/* Abeerdoom: its stone buildings use the castle's weathered grey ashlar (abgrey, src/envkit-art-abeerdoom.js); the Royal Mausoleum a darker, mossier cut (abtomb); timber homes stay as they are */
+const KIT_TOWN_SKIN = { mynoc: { wash: ['mynoc_ward', 'mynoc_petition', 'cottage'], dark: 'timber' }, abeerdoom: { stone: 'abgrey', roles: { ab_mausoleum: 'abtomb' } } };
 function kitTownMat(town, mat, role) {
-  const t = KIT_TOWN_SKIN[town]; if (!t) return mat; let m = mat === 'stone' ? 'granite' : 'darktimber';
+  const t = KIT_TOWN_SKIN[town]; if (!t) return mat;
+  if (t.stone) { if (mat !== 'stone') return mat; const m = t.roles[role] || t.stone; return ENV_SPR['wall_' + m + '_x'] && ENV_SPR['corner_' + m] && ENV_SPR['gable_' + m + '_far_x'] ? m : mat; } let m = mat === 'stone' ? 'granite' : 'darktimber';
   if (t.wash.includes(role)) m = 'whitewash'; else if (mat === 'timber' && ['mynoc_bunkhouse', 'mynoc_music'].includes(role)) m = 'whitewash';
   if (!ENV_SPR['wall_' + m + '_x']) m = ENV_SPR.wall_granite_x && mat === 'stone' ? 'granite' : (ENV_SPR.wall_whitewash_x && mat === 'timber' ? 'whitewash' : mat);
   return m;

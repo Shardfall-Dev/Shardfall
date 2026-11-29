@@ -80,13 +80,13 @@ with sync_playwright() as pw:
     tp(page, door['x'] + .5, door['y'] + 1.1); page.wait_for_timeout(100); clear(page)
     page.keyboard.press('e'); page.keyboard.press('e'); page.wait_for_timeout(150)
     s1 = J(page, f"[{D}.open, {D}.leaf.id]")
-    check('keyboard E closes once; the immediate repeat is debounced', s1 == [False, 'door_closed_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close'], [s1, played(page)])   # random ambience (the forge hearth beside the smithy door) may land here
+    check('keyboard E closes once; the immediate repeat is debounced', s1 == [False, 'door_closed_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close'], [s1, played(page)])
     page.wait_for_timeout(500); clear(page); page.click('#b-int'); page.wait_for_timeout(150)
     check('HUD Interact reopens with door.wood.open and the original open sprite', J(page, f"[{D}.open, {D}.leaf.id]") == [True, 'door_open_left_x'] and [e for e in played(page) if not e.startswith('world.')] == ['door.wood.open'], played(page))
     page.wait_for_timeout(500); clear(page)
     tap = J(page, f"(() => {{ const d = {D}, C = __SF.CAM; const wx = (d.x + .5 - d.y) * 32, wy = (d.x + .5 + d.y) * 16 - 30; return [(wx - C.x) / C.f, (wy - C.y) / C.f]; }})()")
     page.mouse.click(tap[0], tap[1]); page.wait_for_timeout(550); page.mouse.click(tap[0], tap[1]); page.wait_for_timeout(150)
-    check('touch/click on the leaf: second close and open, one cue each', [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close', 'door.wood.open'], played(page))
+    check('touch/click on the leaf: second close and open, one cue each', [e for e in played(page) if not e.startswith('world.')] == ['door.wood.close', 'door.wood.open'], played(page))   # random ambience (a hearth nearby, v0.86) may land in the window
     # walk through the open doorway
     tp(page, door['x'] + .5, door['y'] + 1.4); page.wait_for_timeout(100); clear(page)
     stick(page, *MINUS_Y, 600); y1 = J(page, "__SF.P.y"); pl = played(page)

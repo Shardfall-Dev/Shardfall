@@ -18,6 +18,8 @@ gateway), which is unchanged.
 
 **Update — Server Trainers v1 (v0.52):** the townsfolk who teach keep their posts too, and every lesson is decided by the server with the game's rules; see [TRAINERS.md](TRAINERS.md).
 
+**Update — Server Living World step 1:** every realm is made when the server starts and lives with nobody in it; the world's own state (creatures first) is saved and restored; see [LIVING_WORLD.md](LIVING_WORLD.md), the design for moving the whole Living World to the server.
+
 **What this is not yet:** apart from walking, creatures, combat, items, banks, shops and lessons, the world is not simulated on the server. Crafting, magic, the townsfolk's lives, trading between players and PvP still run
 only in the offline game. The UI says so on every online screen; nothing here should be described as "multiplayer" until the
 gameplay itself is server-authoritative.

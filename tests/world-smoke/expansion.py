@@ -28,8 +28,8 @@ with sync_playwright() as p:
 
   # 1. a bigger world; every Anniabreen town exactly as it was in v0.22
   r = J(pg, """() => { const S = __SF, ann = x => x >= 640, zs = {}, tiles = {};
-    for (const z of S.ANN.zones) { if (z.id.startsWith('cem_')) continue;   /* v0.84 town cemeteries lie outside the towns (tests/cemetery-smoke) */ zs[z.id] = [z.x1 - z.x0, z.y1 - z.y0]; const h = {}; for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) { const t = S.tAt(x, y); h[t] = (h[t] || 0) + 1; } tiles[z.id] = h; }
-    return { W: S.GW, H: S.GH, zones: zs, tiles, builds: S.KBUILD.filter(b => ann(b.x)).length, doors: S.DOORS.filter(d => ann(d.x)).length, npcs: S.ANN.npcs.length, stations: S.STATIONS.filter(s => ann(s.x)).length, gates: S.ANN.gates.length,
+    for (const z of S.ANN.zones) { if (z.id.startsWith('cem_')) continue;   /* town cemeteries lie outside the towns (tests/cemetery-smoke) */ zs[z.id] = [z.x1 - z.x0, z.y1 - z.y0]; const h = {}; for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) { const t = S.tAt(x, y); h[t] = (h[t] || 0) + 1; } tiles[z.id] = h; }
+    return { W: S.GW, H: S.GH, zones: zs, tiles, builds: S.KBUILD.filter(b => ann(b.x)).length, doors: S.DOORS.filter(d => ann(d.x)).length, npcs: S.ANN.npcs.filter(n => n.town !== 'abeerdoom').length, stations: S.STATIONS.filter(s => ann(s.x)).length, gates: S.ANN.gates.filter(g => g.id !== 'abeerdoom').length,   // v0.82: the capital adds its own people and moongate
       towns: S.ANN.towns.map(t => t.n + '@' + Math.round(t.x) + ',' + Math.round(t.y)) }; }""")
   check(r['W'] * r['H'] > 3.8e6 and r['W'] * r['H'] < 4.2e6, f"the world is {r['W']} × {r['H']} tiles, about twice v0.22's 2100 × 900", r['towns'])
   check(r['zones'] == REF['zones'] and [r[k] for k in ['builds', 'doors', 'npcs', 'stations', 'gates']] == [REF[k] for k in ['builds', 'doors', 'npcs', 'stations', 'gates']], 'towns keep their size, buildings, doors, townsfolk, stations and moongates', r)
