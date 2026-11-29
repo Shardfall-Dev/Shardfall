@@ -1,0 +1,89 @@
+# Game Master v0.44 in the built game (Playwright + Chrome): the title-screen GM sign-in (wrong password refused, a test hash
+# accepted, the real hash is never the password), the GM menu on desktop and phone (Spawn grouped by category with sub-groups
+# and search, mobs / NPCs / weapons / armor sets with materials / stackables, Skills with set-all, Stats within the cap,
+# god mode, unseen, heal, gold, teleport), saves that still load, and no page errors.
+# usage: python3 tests/gm-smoke/run.py Shardfall_v0.44.html [chrome] [--shots DIR]
+import base64, hashlib, json, os, sys
+from playwright.sync_api import sync_playwright
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+f = os.path.abspath(args[0]); chrome = args[1] if len(args) > 1 else '/usr/bin/google-chrome'
+shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
+URL = 'file://' + f; fails = 0
+def check(cond, msg, info=None):
+  global fails
+  if cond: print('ok  ', msg)
+  else: fails += 1; print('FAIL', msg, json.dumps(info)[:600] if info is not None else '')
+TEST_PW = 'test-gm-pass-42'; salt = b'0123456789abcdef'
+TEST_HASH = 'pbkdf2-sha256$1000$%s$%s' % (base64.b64encode(salt).decode(), base64.b64encode(hashlib.pbkdf2_hmac('sha256', TEST_PW.encode(), salt, 1000, 32)).decode())
+
+with sync_playwright() as p:
+  b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+  for mobile in (False, True):
+    tag = 'phone' if mobile else 'desktop'
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2) if mobile else b.new_context(viewport={'width': 1280, 'height': 800})
+    pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(URL); pg.wait_for_timeout(300); pg.evaluate('localStorage.clear(); sessionStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
+    real = pg.evaluate('GM_OFFLINE_HASH')
+    check(real.startswith('pbkdf2-sha256$') and int(real.split('$')[1]) >= 100000, f'[{tag}] the build ships a PBKDF2 hash with at least 100k rounds, not a password', real[:24])
+    # wrong password against the real hash: refused, no GM button, no GM state
+    pg.click('[data-c=gm]'); pg.fill('#gmpw', 'definitely-wrong'); pg.click('#gmlgo'); pg.wait_for_function("document.querySelector('#gmlerr').textContent.length > 0", timeout=20000)
+    check(not pg.evaluate('__GM.state.on'), f'[{tag}] a wrong password is refused', pg.inner_text('#gmlerr'))
+    pg.click('#gmlx')
+    # a test hash and its password: accepted from the title screen
+    pg.evaluate('h => { GM_OFFLINE_HASH = h; }', TEST_HASH)
+    pg.click('[data-c=gm]'); pg.fill('#gmpw', TEST_PW); pg.click('#gmlgo'); pg.wait_for_function('__GM.state.on', timeout=10000)
+    check(pg.is_visible('[data-c=gm-off]'), f'[{tag}] the title screen shows Game Master mode on')
+    pg.evaluate("o => __CC.quick(o)", {'name': 'Gamemaster', 'template': 'advanced', 'stats': [35, 10, 35], 'skills': [['swordsmanship', 50], ['magery', 30], ['tactics', 20]]}); pg.wait_for_function('window.__SF && __SF.P')
+    pg.wait_for_selector('#gmb', timeout=5000); pg.click('#gmb'); pg.wait_for_selector('#gmw')
+    if shots: os.makedirs(shots, exist_ok=True); pg.screenshot(path=f'{shots}/gm_spawn_{tag}.png')
+    # Spawn: categories and sub-groups come from the game's tables
+    cat = pg.evaluate("() => { const c = __GM.catalog(); const by = k => c.filter(x => x.cat === k); return { mobs: by('mobs').length, mon: Object.keys(__SF.MON).length, npcs: by('npcs').length, armorSubs: [...new Set(by('armor').map(x => x.sub))], weapons: by('weapons').length, items: c.filter(x => x.kind === 'item').length, total: Object.keys(__SF.SF.ITEMS).length }; }")
+    check(cat['mobs'] == cat['mon'] and cat['npcs'] > 3 and cat['weapons'] > 10 and {'Platemail', 'Leather', 'Chainmail'} <= set(cat['armorSubs']) and cat['items'] > 200, f'[{tag}] every creature, townsfolk role and item is in the menu, armor by material family', cat)
+    # a mob, 3 at once, and removing them
+    pg.click('[data-gm=cat][data-v=mobs]'); pg.click('[data-gm=count][data-v="3"]'); n0 = pg.evaluate("__SF.ents.filter(e => e.kind === 'mon' && e.type === 'orc' && !e.gone).length")
+    pg.click('[data-gm=spawn][data-v=orc]'); n1 = pg.evaluate("__SF.ents.filter(e => e.kind === 'mon' && e.type === 'orc' && !e.gone).length")
+    check(n1 - n0 == 3, f'[{tag}] spawning 3 orcs puts 3 orcs in the world', [n0, n1])
+    pg.click('[data-gm=clearspawn]'); check(pg.evaluate("__SF.ents.filter(e => e.gmSpawned && !e.gone).length") == 0, f'[{tag}] "Remove what I spawned" removes them')
+    pg.click('[data-gm=cat][data-v=npcs]'); pg.click('[data-gm=count][data-v="1"]'); pg.locator('[data-gm=spawn][data-k=npc]').first.click()
+    check(pg.evaluate("__SF.ents.some(e => e.kind === 'npc' && e.gmSpawned)"), f'[{tag}] an NPC can be spawned')
+    # armor: a whole plate set in valorite, exceptional
+    pg.click('[data-gm=cat][data-v=armor]'); pg.select_option('[data-gm=mat]', 'valorite'); pg.select_option('[data-gm=quality]', 'exceptional')
+    pg.click('[data-gm=set][data-v=Platemail]')
+    r = pg.evaluate("() => __SF.P.pack.items.filter(i => i.origin === 'gm' && /^plate_/.test(i.id)).map(i => [i.id, i.material, i.quality])")
+    check(len(r) >= 5 and all(x[1] == 'valorite' and x[2] == 'exceptional' for x in r), f'[{tag}] a whole valorite platemail set, exceptional, lands in the backpack', r)
+    # stackables: 100 bandages; search finds them
+    pg.fill('#gmq', 'bandage'); pg.wait_for_selector('[data-gm=spawn][data-v=bandage]'); pg.click('[data-gm=qty][data-v="100"]'); b0 = pg.evaluate("__SF.SF.count(__SF.P.pack, 'bandage')")
+    pg.click('[data-gm=spawn][data-v=bandage]'); check(pg.evaluate("__SF.SF.count(__SF.P.pack, 'bandage')") - b0 == 100, f'[{tag}] search finds bandages and adds 100')
+    pg.fill('#gmq', '')
+    # Skills: set all to 100, then one to 42.5
+    pg.click('[data-gm=tab][data-v=skills]'); pg.click('[data-gm=skillall][data-v="100"]')
+    sk = pg.evaluate("() => Object.values(__SF.P.skills).every(s => s.v === 1000)"); check(sk, f'[{tag}] "All 100" sets every skill to 100')
+    pg.fill('[data-gm=skill][data-k=magery]', '42.5'); pg.dispatch_event('[data-gm=skill][data-k=magery]', 'change')
+    check(pg.evaluate('__SF.P.skills.magery.v') == 425, f'[{tag}] one skill can be set to any value', pg.evaluate('__SF.P.skills.magery.v'))
+    if shots: pg.screenshot(path=f'{shots}/gm_skills_{tag}.png')
+    # Stats: a preset within the cap; over the cap refused
+    pg.click('[data-gm=tab][data-v=stats]'); pg.click('[data-gm=statpre][data-v="100,100,25"]')
+    st = pg.evaluate("() => { const b = __SF.SF.STATS.natural(__SF.P); return [b.str, b.dex, b.int]; }"); check(st == [100, 100, 25], f'[{tag}] stats preset applied', st)
+    pg.fill('[data-gm=stat][data-k=int]', '100'); pg.dispatch_event('[data-gm=stat][data-k=int]', 'change')
+    check(pg.evaluate("__SF.SF.STATS.total(__SF.P)") == 225 and pg.is_visible('.gmerr'), f'[{tag}] stats above the 225 total are refused with a message')
+    # Player: god mode blocks damage; unseen; heal; gold; teleport
+    pg.click('[data-gm=tab][data-v=player]'); pg.check('[data-gm=god]')
+    hp = pg.evaluate("() => { const P = __SF.P, h = P.hp; __SF.damagePlayer(50, null, 'phys'); return [h, P.hp]; }"); check(hp[0] == hp[1], f'[{tag}] god mode: damage does nothing', hp)
+    pg.check('[data-gm=invis]'); seen = pg.evaluate("() => { const m = __SF.spawnMon('orc', 2, 0); const s = __SF.ecoSeesPlayer(m); __SF.rmEnt(m); return s; }"); check(seen is False, f'[{tag}] unseen: an orc beside you does not notice you')
+    pg.uncheck('[data-gm=god]'); pg.evaluate("__SF.damagePlayer(10, null, 'phys')"); pg.click('[data-gm=heal]')
+    check(pg.evaluate('__SF.P.hp === __SF.SF.maxHp(__SF.P)'), f'[{tag}] heal restores full health')
+    g0 = pg.evaluate("__SF.SF.count(__SF.P.pack, 'gold')"); pg.click('[data-gm=gold][data-v="1000"]'); check(pg.evaluate("__SF.SF.count(__SF.P.pack, 'gold')") - g0 == 1000, f'[{tag}] +1000 gold')
+    places = pg.evaluate('__GM.places()'); far = places[-1]
+    pg.click(f'[data-gm=tp][data-v="{far["id"]}"]'); pos = pg.evaluate('[__SF.P.x, __SF.P.y]')
+    check(len(places) >= 3 and abs(pos[0] - far['x']) < 15 and abs(pos[1] - far['y']) < 15 and pg.evaluate('__SF.canStand(__SF.P, __SF.P.x, __SF.P.y)'), f'[{tag}] teleport to {far["n"]} lands on open ground', [places, pos])
+    if shots: pg.screenshot(path=f'{shots}/gm_player_{tag}.png')
+    # everything saves and loads; GM flags are not in the save
+    pg.click('[data-gm=save]'); raw = pg.evaluate("localStorage.getItem('shardfall.save.v1')")
+    check('"god"' not in raw and 'gmSpawned' not in raw, f'[{tag}] the save holds no GM flags')
+    pg.goto(URL); pg.wait_for_selector('[data-c=cont]', timeout=8000); pg.click('[data-c=cont]'); pg.wait_for_function('window.__SF && __SF.P')
+    after = pg.evaluate("() => ({ mag: __SF.P.skills.magery.v, plate: __SF.P.pack.items.filter(i => i.origin === 'gm' && i.material === 'valorite').length, gm: __GM.state.on })")
+    check(after['mag'] == 425 and after['plate'] >= 5 and after['gm'], f'[{tag}] after a reload the GM changes are kept and GM mode is still on in this tab', after)
+    check(not errs, f'[{tag}] no page errors', errs)
+    ctx.close()
+  b.close()
+print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

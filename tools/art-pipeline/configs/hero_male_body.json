@@ -1,0 +1,36 @@
+{
+ "about": "Stage 1 test render: the recovered male Hero body alone, Walk, 8 directions (sf_render.py renders and sf_pack.py packs it with no missing layers). Make the .blend with import_ludo_base.py --layers configs/hero_male.json, then render with this file.",
+ "pack_name": "Shardfall_HeroMale3D_Body",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [
+  128,
+  128
+ ],
+ "anchor": [
+  64,
+  106
+ ],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 1.8,
+ "figure_px": 72,
+ "facing_offset_deg": 0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "out": "render_out/hero_male_body",
+ "layers": [
+  {
+   "id": "body"
+  }
+ ],
+ "actions": [
+  {
+   "name": "Walk",
+   "action": "Walk",
+   "frames": 8,
+   "fps": 10
+  }
+ ]
+}

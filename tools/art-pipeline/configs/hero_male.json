@@ -1,0 +1,40 @@
+{
+ "about": "sf_render.py / sf_pack.py config for the recovered male Hero base (assets/art/ludo/hero-male/v1.0.0). import_ludo_base.py reads its layers to make the collections. Stage 1 renders only the body (--only body); the other layers are the modular slots equipment is fitted into in Stage 2. Bending pieces (shirt, trousers, robe, tunic, cloak, hair, beard, leather, chain) are skinned to the body; rigid pieces carry sf_bone (bone names: ../bone_map.json, ludo_smpl).",
+ "pack_name": "Shardfall_HeroMale3D",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [128, 128],
+ "anchor": [64, 106],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 1.8,
+ "figure_px": 72,
+ "facing_offset_deg": 0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "out": "render_out/hero_male",
+ "layers": [
+  { "id": "body" },
+  { "id": "feet",     "slot": "feet",     "z": 1 },
+  { "id": "trousers", "slot": "trousers", "z": 2 },
+  { "id": "legs",     "slot": "legs",     "z": 3 },
+  { "id": "shirt",    "slot": "shirt",    "z": 4 },
+  { "id": "robe",     "slot": "robe",     "z": 5 },
+  { "id": "chest",    "slot": "chest",    "z": 6 },
+  { "id": "tunic",    "slot": "tunic",    "z": 7 },
+  { "id": "belt",     "slot": "belt",     "z": 8 },
+  { "id": "arms",     "slot": "arms",     "z": 9 },
+  { "id": "hands",    "slot": "hands",    "z": 10 },
+  { "id": "neck",     "slot": "neck",     "z": 11 },
+  { "id": "hair",     "slot": "hair",     "z": 12 },
+  { "id": "beard",    "slot": "beard",    "z": 13 },
+  { "id": "head",     "slot": "head",     "z": 14 },
+  { "id": "cloak",    "slot": "cloak",    "z": 15 },
+  { "id": "weapon",   "slot": "weapon",   "z": 16 },
+  { "id": "shield",   "slot": "shield",   "z": 17 }
+ ],
+ "actions": [
+  { "name": "Walk", "action": "Walk", "frames": 8, "fps": 10 }
+ ]
+}

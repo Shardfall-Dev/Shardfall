@@ -1,0 +1,17 @@
+{
+ "name": "Stage 2 proposal (approved by the owner 2026-11-28 at 73 credits and run; results and changes in docs/art/ART_PRODUCTION_STAGE2.md)",
+ "notes": "Final layered human frames are rendered locally in Blender (tools/sprites3d), which costs no credits. Ludo is used for what Blender cannot make: animation clips for our own rig, the female base, rigid 3D items and complete monster sprites.",
+ "items": [
+  {"group": "A male clips (first-release set)", "op": "animate3DModelPreset", "count": 8, "what": "idle_loop_quaternius, walk_forward, run_forward, idle_combat (ready), 1h_slash_diagonal, cast_projectile, hit_front_heavy, death_backward -> GLB clips for Blender"},
+  {"group": "B female base", "op": "create3DModelImage", "count": 3, "what": "female base-body starting image from the male prompt (3 tries)"},
+  {"group": "B female base", "op": "create3DModel:hero", "count": 1, "what": "female base body, same Hero model type as the male"},
+  {"group": "B female base", "op": "rig", "count": 1, "what": "humanoid rig (charged only if it comes back rigged)"},
+  {"group": "C female clips", "op": "animate3DModelPreset", "count": 9, "what": "the same 8 clips + walk_loop_quaternius (the male has it embedded)"},
+  {"group": "D rigid items pilot", "op": "create3DModelImage", "count": 6, "what": "starting images: longsword, buckler, plate helm, battleaxe, dagger, heater shield"},
+  {"group": "D rigid items pilot", "op": "create3DModel:prop", "count": 6, "what": "unrigged props, fitted with fitDirectionalAccessory (free) and as sf_bone pieces in Blender"},
+  {"group": "E monster pilot", "op": "create3DModel:prop", "count": 1, "what": "one monster for the bestiary contract (an existing v1 creature id, to compare)"},
+  {"group": "E monster pilot", "op": "rig", "count": 1, "what": "rig"},
+  {"group": "E monster pilot", "op": "createDirectionalSprites", "count": 15, "what": "idle, walk, attack x 5 directions (S SW W NW N; E side mirrored like bestiary v1)"},
+  {"group": "free checks", "op": "free:previewDirectionalSprites", "count": 20, "what": "every style/camera/animation decision previewed first"}
+ ]
+}

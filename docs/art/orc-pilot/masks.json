@@ -1,0 +1,35 @@
+{
+ "config": "orc.json",
+ "classes": [
+  {
+   "kind": "primary",
+   "hue": [
+    42,
+    165
+   ],
+   "sat": [
+    0.16,
+    1.0
+   ],
+   "val": [
+    0.1,
+    1.0
+   ],
+   "about": "olive-green skin"
+  }
+ ],
+ "meshes": {
+  "geometry_0": {
+   "faces": 51151,
+   "by_kind": {
+    "fixed": 37241,
+    "primary": 13910
+   },
+   "texture": "Image_0",
+   "texture_size": [
+    2048,
+    2048
+   ]
+  }
+ }
+}
