@@ -45,3 +45,44 @@ python3 tools/abeerdoom/stone_sheet.py             # calibration sheet (reads th
 - Ludo: another 2 to 4 textures (mossy, dark, roof slate) at 0.5 credit each; optional editImage paint-overs (0.5 credit per piece) once the owner confirms the direction; budget for the full kit roughly 10 credits.
 - Engine side (separate task, art engineer): `kit_pack.py` atlas and embed (`src/envkit-art-*.js`), per-neighbour piece choice in `abWallTile` by mask (as the cliffs do), colliders, and replacing `ab_tower`, `ab_portcullis` and the bridge landmarks in `src/abeerdoom.js`.
 - A Blender (bpy) render of the same pieces would give true geometry detail; keep the names and pivots so the packer and manifest do not change.
+
+---
+
+# Production set v2 (weathered, `stone-v2`)
+
+43 weathered sprites in `assets/art/abeerdoom/stone-v2/pieces/`, packed into `src/abeerdoom-art.js` (about 1 MB, `AB_ART` data URIs and `AB_ART_PIV`). Not yet in `build.sh` or the game; wiring is the owner's. Same renderer approach as v1 with weathering added: chipped and uneven surfaces (value-noise displacement), broken and missing merlons, damp darkening and green tint at the foot, moss and lichen specks, per-course and per-patch tone variation. All sprites share one 72-colour palette so neighbouring blocks never differ in tone. Ludo spend for v2: 0 credits (v1 textures reused; a paint-over was not needed). Ledger total stays 1.5.
+
+## Names
+
+| name | footprint (tiles) | notes |
+|---|---|---|
+| `cw_m<0..15>_v<0\|1>` (32) | 1x1 | solid curtain-wall block, 2.45 m (96 px) of masonry, merlons +0.40 m only on the masked edges; v1 has arrow slits on some exposed E and S faces |
+| `tower_v0`, `tower_v1` | 3x3 | round tower, radius 1.35 m, about 150 px, 12 merlons (some broken), slit windows |
+| `gatetower_v0`, `gatetower_v1` | 2x2 | square gate tower, about 135 px, crenellated, slit windows |
+| `parapet_x_v0..2`, `parapet_y_v0..2` | 1x1 | 0.47 m high, 0.30 m thick, centred on the footprint's north edge line: x pieces on the line y = y0 from (x0, y0) to (x0+1, y0), y pieces on x = x0 from (x0, y0) to (x0, y0+1); a row joins seamlessly |
+| `bridgepost_v0` | 1x1 | 0.9 m post, 0.62 m square cap, **centred on the pivot point** (the tile's north corner), where parapet runs meet |
+
+## Mask convention (cw blocks)
+
+`mask` bit 1 = north edge (neighbour tile y-1), 2 = east (x+1), 4 = south (y+1), 8 = west (x-1). An edge gets merlons, a plinth and a string course when the neighbour is **not** wall (tile-type `T.CW`, or a tower or gate tower footprint counts as wall). Where two adjacent edges are exposed a corner block joins the merlon rows. Hidden faces are solid and unweathered next to a neighbour, so blocks pack without gaps; noise and the mirrored texture repeat every 1 m, so exposed faces also line up between neighbours. Pick the variant by tile hash (v0 plain, v1 with slits).
+
+## Pivot convention
+
+`AB_ART_PIV[name] = [pivotX, pivotY, footprintW, footprintH]`. For a piece whose footprint's north corner (minimum x, minimum y) is the tile corner (x, y), the pixel (pivotX, pivotY) of the PNG lands on screen point (SX(x, y), SY(x, y)) = ((x - y) * 32, (x + y) * 16) in world pixels. Draw at `(SX(x,y) - pivotX, SY(x,y) - pivotY)`; for a 3x3 tower at tile (x, y) the same rule with (x, y) its north-corner tile. Raised decks add the lift (z * 39.19 px) on top. Draw in depth order (a multi-tile piece sorts by its front tile, x + w - 1 + y + h - 1).
+
+## Rebuild
+
+```sh
+python3 tools/abeerdoom/stone_v2.py                  # renders to work/abeerdoom/stone-v2/raw, writes pieces/ + manifest.json (about 25 s on 4 cores; --only name,name, --jobs N)
+python3 tools/abeerdoom/stone_pack.py                # writes src/abeerdoom-art.js
+python3 tools/abeerdoom/stone_pack.py --check        # fails if the committed JS differs from a fresh pack
+python3 tools/abeerdoom/stone_sheet2.py              # comparison sheet (copy to /mnt/project-files/abeerdoom/stone-v2-sheet.png)
+```
+
+## v2 quality notes
+
+- Weathering is moderate on purpose: chips and bumps are about 1 px, broken merlons are random per block and per tower (about 10 to 25 percent missing or stumps), moss and lichen are specks, not patches.
+- Texture courses come from one Ludo ashlar tile mirrored every 1 m on tile pieces: blocks along a face are symmetric about each tile centre, which can read as a faint repeat on long runs. v0 and v1 use different halves and course offsets of the texture.
+- Wall tops are flat with the same texture (reads as paving); a hand-painted walkway top is a possible Ludo texture job (0.5 credit).
+- Diagonal-only neighbours (an inside corner where just the diagonal tile is open) are not specially handled.
+- The four v1 calibration pieces were not redone with weathering (optional); v1 stays as is.
