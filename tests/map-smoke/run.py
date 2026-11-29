@@ -3,7 +3,7 @@
 # usage: python3 tests/map-smoke/run.py Shardfall_vX.html [/path/to/chrome] [screenshot-dir]
 import sys, os, json, math
 from playwright.sync_api import sync_playwright
-f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.93.html'); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
+f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.92.html'); chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else os.environ.get('MAP_SHOTS', '/tmp/map-shots'); os.makedirs(shots, exist_ok=True)
 fails, errs = [], []
 def check(ok, msg, got=None):
