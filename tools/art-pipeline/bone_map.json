@@ -1,0 +1,31 @@
+{
+  "about": "Bone names for the Shardfall human bases. Ludo rigs humanoids with SMPL-style joint names (the GLB says extras.ludo_rig.joint_naming = \"smpl\"); tools/sprites3d/README.md was written for Mixamo names. This file maps between them and says which bone each rigid equipment slot follows (the sf_bone custom property sf_render.py reads).",
+  "version": "1.0.0",
+  "required": {
+    "ludo_smpl": ["Pelvis", "Spine1", "Spine2", "Spine3", "Neck", "Head", "L_Collar", "L_Shoulder", "L_Elbow", "L_Wrist", "R_Collar", "R_Shoulder", "R_Elbow", "R_Wrist", "L_Hip", "L_Knee", "L_Ankle", "L_Foot", "R_Hip", "R_Knee", "R_Ankle", "R_Foot"],
+    "mixamo": ["mixamorig:Hips", "mixamorig:Spine", "mixamorig:Spine1", "mixamorig:Spine2", "mixamorig:Neck", "mixamorig:Head", "mixamorig:LeftShoulder", "mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand", "mixamorig:RightShoulder", "mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand", "mixamorig:LeftUpLeg", "mixamorig:LeftLeg", "mixamorig:LeftFoot", "mixamorig:LeftToeBase", "mixamorig:RightUpLeg", "mixamorig:RightLeg", "mixamorig:RightFoot", "mixamorig:RightToeBase"]
+  },
+  "finger_joint_count": { "ludo_smpl": 30, "mixamo": 30 },
+  "ludo_smpl_to_mixamo": {
+    "Pelvis": "mixamorig:Hips", "Spine1": "mixamorig:Spine", "Spine2": "mixamorig:Spine1", "Spine3": "mixamorig:Spine2",
+    "Neck": "mixamorig:Neck", "Head": "mixamorig:Head",
+    "L_Collar": "mixamorig:LeftShoulder", "L_Shoulder": "mixamorig:LeftArm", "L_Elbow": "mixamorig:LeftForeArm", "L_Wrist": "mixamorig:LeftHand",
+    "R_Collar": "mixamorig:RightShoulder", "R_Shoulder": "mixamorig:RightArm", "R_Elbow": "mixamorig:RightForeArm", "R_Wrist": "mixamorig:RightHand",
+    "L_Hip": "mixamorig:LeftUpLeg", "L_Knee": "mixamorig:LeftLeg", "L_Ankle": "mixamorig:LeftFoot", "L_Foot": "mixamorig:LeftToeBase",
+    "R_Hip": "mixamorig:RightUpLeg", "R_Knee": "mixamorig:RightLeg", "R_Ankle": "mixamorig:RightFoot", "R_Foot": "mixamorig:RightToeBase"
+  },
+  "ludo_smpl_fingers": {
+    "note": "Ludo exports the finger joints unnamed: bone_10..bone_24 are the left hand, bone_29..bone_43 the right hand (5 fingers x 3 joints, children of L_Wrist / R_Wrist). Which finger is which has not been checked yet; check in Blender before posing a grip by hand.",
+    "left": ["bone_10", "bone_11", "bone_12", "bone_13", "bone_14", "bone_15", "bone_16", "bone_17", "bone_18", "bone_19", "bone_20", "bone_21", "bone_22", "bone_23", "bone_24"],
+    "right": ["bone_29", "bone_30", "bone_31", "bone_32", "bone_33", "bone_34", "bone_35", "bone_36", "bone_37", "bone_38", "bone_39", "bone_40", "bone_41", "bone_42", "bone_43"]
+  },
+  "rigid_slot_bone": {
+    "about": "sf_bone for rigid pieces (plate, helmets, shields, weapons). Bending pieces (cloth, leather, chain, robes, cloaks, hair) are skinned to the body instead: Blender Data Transfer -> Vertex Groups from the body mesh.",
+    "ludo_smpl": {
+      "head": "Head", "neck": "Neck", "chest": "Spine3", "belt": "Pelvis",
+      "arm_upper_l": "L_Shoulder", "arm_upper_r": "R_Shoulder", "arm_lower_l": "L_Elbow", "arm_lower_r": "R_Elbow",
+      "hand_l": "L_Wrist", "hand_r": "R_Wrist", "thigh_l": "L_Hip", "thigh_r": "R_Hip", "shin_l": "L_Knee", "shin_r": "R_Knee",
+      "foot_l": "L_Ankle", "foot_r": "R_Ankle", "weapon": "R_Wrist", "shield": "L_Elbow", "back": "Spine3"
+    }
+  }
+}

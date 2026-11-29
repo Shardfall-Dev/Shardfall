@@ -1,0 +1,120 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "generations": {
+  "91927bb1-4b51-48c0-8167-ccf86c951a01": {
+   "id": "91927bb1-4b51-48c0-8167-ccf86c951a01",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "hero",
+   "rig": true,
+   "joint_naming": "smpl",
+   "credits_charged": 16,
+   "role": "THE female base model (Hero 3D, rigged). Do not regenerate.",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/hero_female_rigged.glb",
+     "sha256": "254c19d6c67cd4bad06881e572da59ea959b43feeacbff27127a1b5c969364c0",
+     "bytes": 5253660,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/ffaf0f7c1f6b6ead8a962f1eac51143b.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/hero_female_rigged_source.webp",
+     "sha256": "f5dbd44581628ed2aab9b48e0828f5f9d4c3321b5b657e79e547575173748edf",
+     "bytes": 197156,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/f4410f9368d7ab7af08fcae5a221b4f8.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/hero_female_rigged_snaps0.png",
+     "sha256": "58376e88692d27b78061c1a45c967b7209c6110aeed41d6f59300c0000cd264a",
+     "bytes": 33090,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-217dac6f91fe5cd488c74e91fe9fe356.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/hero_female_rigged_snaps1.png",
+     "sha256": "d7b7088a327521f78f67830b75686942230f99ec84c7d8abb53830741dd82268",
+     "bytes": 27274,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-012c1f25f9994ea372937657591415cd.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/hero_female_rigged_snaps2.png",
+     "sha256": "41b15b06f7b0ff05ce8c2344abafaa8b8646d032b64b82aba7b9a364ad0714c6",
+     "bytes": 26470,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-d18ee85a2e1c0145ed4c9cc43cfe6841.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/hero_female_rigged_snaps3.png",
+     "sha256": "f9214cf9036fe59abe3e410c42b904e781ce04e2f17b67f5dc24e3447847d0e4",
+     "bytes": 23740,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-0c5b9743faac8de1e0d901ec869d75b4.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "b43809e1-ddc7-4653-a218-71f76c087cfc": {
+   "id": "b43809e1-ddc7-4653-a218-71f76c087cfc",
+   "type": "image",
+   "task_type": "create3DModelImage",
+   "credits_charged": 0.5,
+   "chosen": true,
+   "prompt": "(redraw of the male concept 2a5ae942) Make this character an adult woman with the same style, A-pose, camera, lighting, skin tone and medium athletic build. Hair pulled tight into a small low bun close to the head. Add a plain undyed off-white linen chest band wrapped around the bust; keep the same off-white linen braies and bare feet. No other clothing, jewellery or accessories.",
+   "files": [
+    {
+     "field": "url",
+     "path": "concept/try1_chosen.webp",
+     "sha256": "f5dbd44581628ed2aab9b48e0828f5f9d4c3321b5b657e79e547575173748edf",
+     "bytes": 197156,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/f4410f9368d7ab7af08fcae5a221b4f8.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "ef146b79-30b6-4f5d-bf6b-fd93d2d643ff": {
+   "id": "ef146b79-30b6-4f5d-bf6b-fd93d2d643ff",
+   "type": "image",
+   "task_type": "create3DModelImage",
+   "credits_charged": 0.5,
+   "chosen": false,
+   "prompt": "same redraw prompt, second try",
+   "files": [
+    {
+     "field": "url",
+     "path": "concept/try2.webp",
+     "sha256": "d6e502a8d13ac0a5cc1379cf268bd70a6c90e1d6ab764807bf73689f8880e16a",
+     "bytes": 173750,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/4a0fd74d8743b685107427e59f1f94f0.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "98bca90c-995e-4669-8021-b78b28d7a076": {
+   "id": "98bca90c-995e-4669-8021-b78b28d7a076",
+   "type": "image",
+   "task_type": "create3DModelImage",
+   "credits_charged": 0.5,
+   "chosen": false,
+   "prompt": "Full-body game-ready 3D character render, plain grey background, front-on, head to feet. Adult medieval European woman, base body for an isometric MMORPG. Symmetrical A-pose: legs straight, slightly apart, arms straight 45 degrees out, open hands with separated fingers, holding nothing. Medium athletic build, natural proportions, light skin, hair in a tight small low bun, neutral face. Wears only a plain off-white linen chest band and short off-white linen braies ending below the knee; bare feet. No shoes, belt, jewellery, armour or weapons. Soft even studio light, no ground shadow.",
+   "files": [
+    {
+     "field": "url",
+     "path": "concept/try3.webp",
+     "sha256": "c80568e5a8eaf08ae2dd1b4b019b9d3334160d805fa297a41d7d19064ca2daf8",
+     "bytes": 155532,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/1cd18ae2bd22312b4fbe11f393628842.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  }
+ },
+ "recovered_at": "2026-11-28T18:22:42Z"
+}

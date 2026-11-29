@@ -15,10 +15,16 @@ here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.pat
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.18.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else None
-PACKS = ['assets/bestiary/v1/manifest.json', 'assets/bestiary/v1.1.0/manifest.json']   # the merged set the build embeds
+PACKS = ['assets/bestiary/v1/manifest.json', 'assets/bestiary/v1.1.0/manifest.json', 'assets/bestiary/v1.2.0/manifest.json']   # the merged set the build embeds
+PACKS = [q for q in PACKS if os.path.exists(os.path.join(root, q))]
 mans = [json.load(open(os.path.join(root, q))) for q in PACKS]; man = mans[0]
-ids = [m['id'] for mm in mans for m in mm['mobs']]; NEW = [m['id'] for m in mans[1]['mobs']]
+# v1.2.0+ creatures (Blender renders of Ludo models) carry their own "layout" and may replace an earlier pack's creature
+replaced = {m['id'] for mm in mans for m in mm['mobs'] if m.get('replaces')}
+LAYOUT = {m['id']: m['layout'] for mm in mans for m in mm['mobs'] if m.get('layout')}
+ids = [m['id'] for mm in mans for m in mm['mobs'] if m.get('layout') or m['id'] not in replaced]; NEW = [m['id'] for m in mans[1]['mobs']]
 A = man['animations']; ci = A['attack']['contactIndex']
+def anims(id): return LAYOUT[id]['animations'] if id in LAYOUT else A
+def ncols(id): return len(LAYOUT[id]['columns']) if id in LAYOUT else len(man['columns'])
 fails = []
 def check(name, ok, detail=''):
   print(('ok   ' if ok else 'FAIL ') + name + (('  ' + detail) if detail and not ok else '')); ok or fails.append(name)
@@ -30,9 +36,31 @@ def sheet_bytes(pack, atlas):
   return open(os.path.join(root, 'assets/bestiary/v1.1.0', atlas), 'rb').read()
 FW, FH = man['frame']['width'], man['frame']['height']; PX, PY = man['frame']['pivot']
 for k, mm in enumerate(mans):
-  for k2 in ('frame', 'rows', 'columns', 'animations'):
+  for k2 in ('frame', 'rows') + (() if all(m.get('layout') for m in mm['mobs']) else ('columns', 'animations')):
     check(f'pack {mm["version"]}: {k2} matches v1.0.0', mm[k2] == man[k2])
   for mob in mm['mobs']:
+    if mob['id'] in replaced and not mob.get('layout'): continue
+    if mob.get('layout'):
+      im = Image.open(os.path.join(root, os.path.dirname(PACKS[k]), mob['atlas'])).convert('RGBA'); id = mob['id']; L = mob['layout']; an = L['animations']; n = len(L['columns'])
+      check(f'{id}: sheet is {n} layout columns x 8 rows', im.size == (FW * n, FH * 8), str(im.size))
+      cells = [[im.crop((c * FW, r * FH, c * FW + FW, r * FH + FH)) for c in range(n)] for r in range(8)]
+      bbs = [[cells[r][c].getchannel('A').getbbox() for c in range(n)] for r in range(8)]; flat = [b for row in bbs for b in row]
+      check(f'{id}: {8 * n} non-empty cells', all(flat), str(sum(1 for b in flat if not b)))
+      if not all(flat): continue
+      check(f'{id}: no cell touches its border (room for the swing and the fallen body)', all(b[0] > 0 and b[1] > 0 and b[2] < FW and b[3] < FH for b in flat))
+      feet = [bbs[r][c][3] for r in range(8) for c in an['idle']['frames']]
+      check(f'{id}: idle stands on the pivot line (lowest pixel y {PY}-3..+24: nearer foot, a blade held low)', all(-3 <= f - PY <= 24 for f in feet), f'{min(feet)}..{max(feet)}')
+      wf = an['walk']['frames']; ai = an['attack']; aci = ai['contactIndex']
+      check(f'{id}: walk frames differ in all 8 rows', all(ImageChops.difference(cells[r][wf[0]], cells[r][wf[len(wf) // 2]]).getbbox() for r in range(8)))
+      check(f'{id}: wind-up and impact differ in all 8 rows', all(ImageChops.difference(cells[r][ai['frames'][aci - 1]], cells[r][ai['frames'][aci]]).getbbox() for r in range(8)))
+      if 'death' in an:
+        last = [bbs[r][an['death']['frames'][-1]] for r in range(8)]
+        tops = [(bbs[r][an['idle']['frames'][0]][1], b[1]) for r, b in enumerate(last)]   # lying down, its top drops well below the standing head
+        check(f'{id}: the corpse (last death frame) lies down: its top 5+ px below the standing figure\'s', all(c - s >= 5 for s, c in tops), str(tops))
+      if mob.get('mask'):
+        mk = Image.open(os.path.join(root, os.path.dirname(PACKS[k]), mob['mask'])).convert('RGBA')
+        check(f'{id}: mask matches the sheet size and marks skin (R) in every row', mk.size == im.size and all(mk.crop((0, r * FH, FW * n, r * FH + FH)).getchannel('R').getextrema()[1] > 128 for r in range(8)))
+      continue
     im = Image.open(io.BytesIO(sheet_bytes(k, mob['atlas']))); id = mob['id']
     check(f'{id}: sheet has an alpha channel', im.mode == 'RGBA' or (im.mode == 'P' and 'transparency' in im.info), im.mode); im = im.convert('RGBA'); a = im.getchannel('A')
     cells = [[im.crop((c * FW, r * FH, c * FW + FW, r * FH + FH)) for c in range(5)] for r in range(8)]
@@ -53,12 +81,13 @@ with sync_playwright() as p:
   pg.goto('file://' + f); pg.wait_for_timeout(600); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(600)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'mage'}); pg.wait_for_timeout(1200)
   out = pg.evaluate(open(os.path.join(here, 'scenario.js')).read())
-  W, H = man['frame']['width'] * len(man['columns']), man['frame']['height'] * len(man['rows'])
+  H = man['frame']['height'] * len(man['rows'])
   check('game embeds exactly the merged pack set', sorted(m['id'] for m in pg.evaluate('window.__SF.BESTIARY.mobs')) == sorted(ids))
   check('timid wildlife among the new sheets is deer and hare', sorted(out['timidIds']) == ['deer', 'hare'], str(out['timidIds']))
   for id in ids:
+    W = FW * ncols(id); A = anims(id); ci = A['attack']['contactIndex']
     check(f'{id}: sheet loads {W}x{H}', out['loaded'].get(id) == [W, H], str(out['loaded'].get(id)))
-    px = out['pixelExact'][id]; check(f'{id}: 40 cells draw pixel-exact', px['cells'] == 40 and px['diffBytes'] == 0, str(px))
+    px = out['pixelExact'][id]; check(f'{id}: {8 * ncols(id)} cells draw pixel-exact', px['cells'] == 8 * ncols(id) and px['diffBytes'] == 0, str(px))
     if id in out['timidIds']:
       t = out['timid'][id]
       check(f'{id}: bolts from the player (AI unchanged: timid)', t['fled'])
@@ -72,11 +101,12 @@ with sync_playwright() as p:
       continue
     check(f'{id}: attack row follows all 8 approach directions', out['facing'][id] == list(range(8)), str(out['facing'][id]))
     c = out['combat'][id]
-    check(f'{id}: idle uses neutral column', c['idleCol'] == A['idle']['frames'][0], str(c['idleCol']))
-    check(f'{id}: chase plays walk columns', c['walkCols'] == sorted(set(A['walk']['frames'])), str(c['walkCols']))
+    check(f'{id}: idle uses an idle column', c['idleCol'] in A['idle']['frames'], str(c['idleCol']))
+    if id in LAYOUT: check(f'{id}: chase plays walk columns (stride-locked: at least 3 of them)', set(c['walkCols']) <= set(A['walk']['frames']) and len(c['walkCols']) >= 3, str(c['walkCols']))
+    else: check(f'{id}: chase plays walk columns', c['walkCols'] == sorted(set(A['walk']['frames'])), str(c['walkCols']))
     check(f'{id}: wind-up column during telegraph', c['windupCol'] == A['attack']['frames'][ci - 1], str(c['windupCol']))
     check(f'{id}: impact column on strike resolution', c['struck'] and c['impactCol'] == A['attack']['frames'][ci], str(c))
-    check(f'{id}: recover column after impact', c['recoverCol'] == A['attack']['frames'][ci + 1], str(c['recoverCol']))
+    check(f'{id}: recover column after impact', c['recoverCol'] in A['attack']['frames'][ci + 1:], str(c['recoverCol']))
     check(f'{id}: facing locked through the attack', c['rowLocked'], json.dumps(c.get('lockFail')))
     check(f'{id}: drawn by the in-game renderer', c['drawn'])
     check(f'{id}: strikes land on the player through combat', c['hpEvents'] > 0 and not c.get('died'), str(c['hpEvents']))

@@ -1,8 +1,8 @@
 {
  "format": 1,
  "build": "0.49",
- "world": "e85b4bb5",
- "groundSha256": "c793e39ee532ae76cee5a6b3b41718545edad47db94e4d75b61e6feea2ca2a59",
+ "world": "33ddfee3",
+ "groundSha256": "ac1e14fa158d37ef1d949b0b9e5c46c5e5a5b675cc893a1b8868881fa75b5b4d",
  "sightBlock": [
   3,
   7,
@@ -1076,6 +1076,17 @@
    "camp": "wyrmhold"
   },
   {
+   "key": "bandit@1663,576",
+   "type": "bandit",
+   "x": 1662.5,
+   "y": 575.5,
+   "r": 12,
+   "max": 4,
+   "pack": 2,
+   "region": "camp:brigands",
+   "camp": "brigands"
+  },
+  {
    "key": "deer@242,134",
    "type": "deer",
    "x": 241.5,
@@ -2100,31 +2111,21 @@
    "region": "wild:10,3"
   },
   {
-   "key": "hare@1739,467",
+   "key": "hare@1700,467",
    "type": "hare",
-   "x": 1738.5,
+   "x": 1699.5,
    "y": 466.5,
    "r": 26,
    "max": 2,
    "region": "wild:11,3"
   },
   {
-   "key": "hare@1667,482",
+   "key": "hare@1703,479",
    "type": "hare",
-   "x": 1666.5,
-   "y": 481.5,
+   "x": 1702.5,
+   "y": 478.5,
    "r": 26,
    "max": 2,
-   "region": "wild:11,3"
-  },
-  {
-   "key": "deer@1793,569",
-   "type": "deer",
-   "x": 1792.5,
-   "y": 568.5,
-   "r": 26,
-   "max": 2,
-   "pack": 2,
    "region": "wild:11,3"
   },
   {
@@ -2132,6 +2133,16 @@
    "type": "deer",
    "x": 1762.5,
    "y": 562.5,
+   "r": 26,
+   "max": 2,
+   "pack": 2,
+   "region": "wild:11,3"
+  },
+  {
+   "key": "deer@1793,557",
+   "type": "deer",
+   "x": 1792.5,
+   "y": 556.5,
    "r": 26,
    "max": 2,
    "pack": 2,
@@ -2422,9 +2433,9 @@
    "region": "wild:11,4"
   },
   {
-   "key": "deer@1673,686",
+   "key": "deer@1691,686",
    "type": "deer",
-   "x": 1672.5,
+   "x": 1690.5,
    "y": 685.5,
    "r": 26,
    "max": 2,
@@ -2432,28 +2443,28 @@
    "region": "wild:11,4"
   },
   {
-   "key": "deer@1715,677",
+   "key": "deer@1697,680",
    "type": "deer",
-   "x": 1714.5,
-   "y": 676.5,
+   "x": 1696.5,
+   "y": 679.5,
    "r": 26,
    "max": 2,
    "pack": 2,
    "region": "wild:11,4"
   },
   {
-   "key": "rat@1664,653",
+   "key": "rat@1682,653",
    "type": "rat",
-   "x": 1663.5,
+   "x": 1681.5,
    "y": 652.5,
    "r": 26,
    "max": 3,
    "region": "wild:11,4"
   },
   {
-   "key": "rat@1682,689",
+   "key": "rat@1718,689",
    "type": "rat",
-   "x": 1681.5,
+   "x": 1717.5,
    "y": 688.5,
    "r": 26,
    "max": 3,

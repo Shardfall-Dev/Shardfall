@@ -1,0 +1,360 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "generations": {
+  "252a1410-f7d5-4f48-a47e-4d1547628b18": {
+   "id": "252a1410-f7d5-4f48-a47e-4d1547628b18",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits_charged": 4,
+   "from_image_job": "d07c30e6-1cc8-45f2-9df5-6d3869d92cfa",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/longsword.glb",
+     "sha256": "5413eda619008a1d818743a82c4a65d5bddd3cd6e3b96a83b307da594c7a08c7",
+     "bytes": 1915772,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6882bf0987d6c06f93e036a97b381718.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/longsword_source.webp",
+     "sha256": "bacc5dc2c9a4a147a4559abe545a27eab76413ff2917ac84b07caa91ef1219c6",
+     "bytes": 48882,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5e18aa79d6a3a93d5938ace40991ed9f.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/longsword_snaps0.png",
+     "sha256": "9a3e57cce8a23724e17fbff5eef9a749529a7a8ecd120484a96ed313dcf25916",
+     "bytes": 7074,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-bac727e332b43e83f46188a1ed2c9323.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/longsword_snaps1.png",
+     "sha256": "b33da3cd9336cd45d58cd013d0ca3ee35163f6a2edcdad773f5ac5f64384a9fc",
+     "bytes": 6152,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-a33e8d72779c340575cf815a3305f907.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/longsword_snaps2.png",
+     "sha256": "2c2a028e1eb9f8f00c3c3c554db8feab25c2e8d58ffe1f85491a749e3ff68e98",
+     "bytes": 7354,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-c8981469d9a256312b1b8cf1d4a2eb90.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/longsword_snaps3.png",
+     "sha256": "da06fd5cc62942a8be1a1bfc0011f33a9e43653571b8dcf0872e406e5bac4ce3",
+     "bytes": 6770,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-1322aea49a4a98732a1b36c83f541366.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "b02c4ff1-82de-41c6-81c3-1d148eed618c": {
+   "id": "b02c4ff1-82de-41c6-81c3-1d148eed618c",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits_charged": 4,
+   "from_image_job": "d90c64a9-81b6-45a9-81c0-ccd57b6e4ebe",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/buckler.glb",
+     "sha256": "5374784a9cbb3a4cf5f7c38e70b09f701301e3ed944dd4623469e1b92b389133",
+     "bytes": 3115136,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/5031689c64b80c33313304059e39663e.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/buckler_source.webp",
+     "sha256": "b441f217eec589bd234d7d0722c214d5f13e542eed47907f7ffb015118bc390c",
+     "bytes": 394420,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/c8ea0182556c297d006a09a289e6fd23.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/buckler_snaps0.png",
+     "sha256": "8734851ed73e681e531f13a0ddae4637092a513f05d69a5ce7ae215360e91c44",
+     "bytes": 42970,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-75d840b8af2a7cff02af6ea3e9228fd2.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/buckler_snaps1.png",
+     "sha256": "90b9d98d71efcdef57cdc0cbdf58198dad7d4e52b2cc65deff5ca99cebfaef87",
+     "bytes": 29746,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-acaee57a687cb41bc77240f89101c1c2.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/buckler_snaps2.png",
+     "sha256": "4d2d9e15d375b3ee9680ffaa3de4b3db0659434d060454bf7b60c641615d1f94",
+     "bytes": 42134,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-79f0f5974977a92528afc1307eec9ea3.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/buckler_snaps3.png",
+     "sha256": "cc19734313bec38ff18ad1032ad799da5da14a2d51dd2d33d5d66847868535a4",
+     "bytes": 22706,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-d53af83295aeab12c459771c31e8018b.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "399f2e68-8d02-4456-9877-528312163be3": {
+   "id": "399f2e68-8d02-4456-9877-528312163be3",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits_charged": 4,
+   "from_image_job": "4c127854-c569-4e8a-b4a2-6ddc6c775eae",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/plate_helm.glb",
+     "sha256": "5917af9ccee5b88c1d9b1892e117c3f049cb01c0ac6a9e570c648ca9b3c295f2",
+     "bytes": 3085896,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/0356ea5abde7bf726e6d00fae002fd23.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/plate_helm_source.webp",
+     "sha256": "c9283409e3ca80f6d2ae1e942bb2c1c819ecd3ca2e340fbc306bf5061493a11a",
+     "bytes": 275528,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/2cbf65d5190ad7499b60aa84c5722221.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/plate_helm_snaps0.png",
+     "sha256": "624414ae9ee03e830b13300ac4b2a2d57ad68508292c524494accc92ce427599",
+     "bytes": 24950,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-e7601dfca79750c85d5f501e6abf1e92.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/plate_helm_snaps1.png",
+     "sha256": "c7dbeab6c0ff7f1aa92c509e3c983bd957e7d9bbc5f98aa0935928ab66c5bcfb",
+     "bytes": 26520,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-baa059642c6f76a8177bacf4cddc7565.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/plate_helm_snaps2.png",
+     "sha256": "8ae4ddb6704b318e619fe424e8885c9e92be624e13db223074dae937472e0c1b",
+     "bytes": 22962,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-9612450109dca270eed541d797011d1e.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/plate_helm_snaps3.png",
+     "sha256": "f62bf28169b2755a3b5b9c362fe404cbda0b15e65603e6aefa5e500478b18ed5",
+     "bytes": 24918,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-6b19e7a3b03dcb468dbd567118de6318.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "3f393349-2d5c-43af-9777-6eae76daa72d": {
+   "id": "3f393349-2d5c-43af-9777-6eae76daa72d",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits_charged": 4,
+   "from_image_job": "0f87145d-246b-4ff2-a14d-4e7894074a87",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/battleaxe.glb",
+     "sha256": "d7a459ef4900643b31c052805bf4740ee72905bb1897f2d13ec48bc9c0e0cfc4",
+     "bytes": 2038828,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/281392f80082e174da87465ca4823eb8.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/battleaxe_source.webp",
+     "sha256": "597ad937ccc4bf50a5f9685fde280e13a99e5686e240561a2332121bee8bb134",
+     "bytes": 94112,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/e8bc4b714a5136b5e6114ea6f55c7618.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/battleaxe_snaps0.png",
+     "sha256": "e964b0e51890560db3d925ac69e6aa332da7ab138c42ec043f3ef38320c99a14",
+     "bytes": 9566,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-9d5d6feb6f0994bdb02b104d51270083.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/battleaxe_snaps1.png",
+     "sha256": "ec661996c62a15f82a56435ef6d0d631ed4683b3396f4125e949a06372a451d4",
+     "bytes": 8612,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-cea28a6a0ac099df89c2016b13621008.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/battleaxe_snaps2.png",
+     "sha256": "ff92e402403fa02377a86334e209a62a5d2cf786e31a07366ff608eab3e0d613",
+     "bytes": 9368,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-9fc4ab90780afe135c0291e027c79c8c.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/battleaxe_snaps3.png",
+     "sha256": "8dc706425576de680d08eadde2859e40353e5d78b42b50932d042fd7c5794aec",
+     "bytes": 7716,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-a4c9ca47e8bcacb426c1ff9271ea1122.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "5a2474ac-f884-42b0-8c06-63516f3a3099": {
+   "id": "5a2474ac-f884-42b0-8c06-63516f3a3099",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits_charged": 4,
+   "from_image_job": "49da51db-c4c3-4e6a-87b3-a98ca9049df5",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/dagger.glb",
+     "sha256": "584804bf036c744acb4363899e0c83def00497a60ca590108062285a2b7e9a6c",
+     "bytes": 1692424,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/38f2ffcbfe95cc720256f769ff65c16f.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/dagger_source.webp",
+     "sha256": "2b1abae292a72d85d99794104f91c59df7c4bd6a4a9b4e3feb7c3f87769495ed",
+     "bytes": 53954,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/b5394334b3bc8cd6609846b6fef14c53.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/dagger_snaps0.png",
+     "sha256": "107811b2beeab7020abd1b1e349e6bd082b00b08fcecde1750a947fe7fd77aae",
+     "bytes": 6898,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-c52e9f46057265fdbdc446968178e8c9.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/dagger_snaps1.png",
+     "sha256": "fb40d5537cb218bb2e2444a2c899a9298603cac9f036fa7ef729bb7264db12b4",
+     "bytes": 5910,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-1cb00258de3d5fb1f723c38b624fcf09.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/dagger_snaps2.png",
+     "sha256": "2856cbe3e04da56b6389f0735973af92ce19d0f1322e523559be08c74491edd7",
+     "bytes": 6722,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-20a8a6cc301d0144ffd21442661ab2a2.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/dagger_snaps3.png",
+     "sha256": "15942ba8105b0618b72e2889c523a4804aa33b3f2bb79128efec9f7648c4b55a",
+     "bytes": 5896,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-5183d542a2c8cc5bc172797bce9d3ac6.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  },
+  "681b4746-0f2c-41fb-a64f-8db2741edf27": {
+   "id": "681b4746-0f2c-41fb-a64f-8db2741edf27",
+   "type": "3d",
+   "task_type": "create3DModel",
+   "model": "prop",
+   "target_num_faces": 10000,
+   "credits_charged": 4,
+   "from_image_job": "d90cc6e8-2c11-483a-98f1-5fc32871c6ee",
+   "files": [
+    {
+     "field": "model_url",
+     "path": "model/heater_shield.glb",
+     "sha256": "94f673c78ded529aadaacd2cbe0b572b4b94c73e58abb60459c2295cae6002ea",
+     "bytes": 2376832,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/9b0611686fcbd98ceb3af5fd2cfca994.glb",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "source_image_url",
+     "path": "concept/heater_shield_source.webp",
+     "sha256": "1a594bebacc1da93f78f593076a1b0dbfe163936206091446c2373e0d4391381",
+     "bytes": 277070,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/48cc8d877d2354d890ba859a29f992a3.webp",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[0]",
+     "path": "snapshots/heater_shield_snaps0.png",
+     "sha256": "58220c12b01219754e1e91c57e28e581a7b01e91761d2449892fa7dad670c865",
+     "bytes": 23302,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-1814cc7c2333c797c542d0091da15a04.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[1]",
+     "path": "snapshots/heater_shield_snaps1.png",
+     "sha256": "3437eaa5ea188a5b8406f812161b64b5fc321032ad3ec7dceb29b1fc092232ff",
+     "bytes": 19244,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-e3d00ffc334b24b24efd457b2dc41428.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[2]",
+     "path": "snapshots/heater_shield_snaps2.png",
+     "sha256": "09a93e80a390efc5fd0f4717cd3355b0e23103fdf12e44d35171f2fdb4509461",
+     "bytes": 25674,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-58f4a9f47bb25fa02257af71d5c17257.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    },
+    {
+     "field": "snapshots[3]",
+     "path": "snapshots/heater_shield_snaps3.png",
+     "sha256": "c09e7db30d7ef44435e40b4c735aa86bade3e64bd06873596fade3894bd9f32a",
+     "bytes": 17850,
+     "source_url": "https://storage.googleapis.com/ludo-assets/api/6b0a8738de0d693d184d7e17-469532d32e7f1e8be70997d5c62e2de3.png",
+     "source_url_note": "Ludo storage link; may expire. The file in this folder is the reference."
+    }
+   ]
+  }
+ },
+ "recovered_at": "2026-11-28T18:35:54Z"
+}
