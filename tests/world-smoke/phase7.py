@@ -131,7 +131,7 @@ with sync_playwright() as p:
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy }; const cargo = T.uids(L.cargo);
     T.run(300, () => Rd.loot || !S.AMB.raid); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
     for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
-    const tr = T.run(120, () => S.AMB.stats.recovered > 0); return { cargo, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
+    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
   check(r.get('tr', -1) > 0 and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
   r = J(pg, "() => { const L = __T.t().life; const t = __T.run(200, () => L.phase === 'selling'); return { t, town: L.town } }")
   check(r['t'] > 0, f"and carries on to {r['town']}", r)
