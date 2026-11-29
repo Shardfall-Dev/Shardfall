@@ -3148,7 +3148,7 @@ function chatSay(raw) {
 /* a line the server delivered: { characterId, name, t, ms }; shown over that character's head */
 function chatHear(l) {
   if (!P || !l || typeof l.t !== 'string') return; const t = SF_CHAT.clean(l.t); if (!t) return;
-  const e = P.charId === l.characterId ? P : ents.find(x => !x.gone && x.charId === l.characterId); if (e) say(e, t, Math.min(SF_CHAT.SHOW_MAX, (l.ms || 4000) / 1000), true);
+  const e = P.charId === l.characterId ? P : ents.find(x => !x.gone && (x.characterId || x.charId) === l.characterId); if (e) say(e, t, Math.min(SF_CHAT.SHOW_MAX, (l.ms || 4000) / 1000), true);
 }
 document.addEventListener('submit', e => { if (e.target.id !== 'chatbox') return; e.preventDefault(); const v = $('#chatin').value; chatClose(); chatSay(v); });
 addEventListener('keydown', e => { if (!CHAT.open || e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); chatClose(); }, true);
