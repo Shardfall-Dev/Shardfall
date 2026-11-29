@@ -1,5 +1,5 @@
-SUMMARY wolf (bestiary id "dire_wolf"), 2026-11-29 00:28
-make_creature: exit 0, 82 s
+SUMMARY wolf (bestiary id "dire_wolf"), 2026-11-29 00:43
+make_creature: exit 0, 96 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
@@ -10,13 +10,9 @@ clip lines:
   import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
 
 bestiary_pack: dire_wolf, 35 columns x 8 rows (5600x1280), with mask -> C:/Users/pitre/AppData/Local/Temp/claude/530bb6e9f750f9c8/32e900f6-8617-440d-b887-1d66f9588c7d/scratchpad\pack_check\wolf
-bestiary_pack result: 5 problem(s)
+bestiary_pack result: all checks pass
 FAIL lines (full, from the pack with the 20-line limit lifted; same sheet):
-  FAIL death/E/Death05: touches the cell border (50, 125, 108, 160) (no room)
-  FAIL death/E/Death06: touches the cell border (50, 125, 108, 160) (no room)
-  FAIL death/E/Death07: touches the cell border (50, 125, 108, 160) (no room)
-  FAIL death/SE/Death05: touches the cell border (37, 114, 88, 160) (no room)
-  FAIL death/SE/Death06: touches the cell border (36, 115, 87, 160) (no room)
+  none
 
 strideTiles used: strideTiles from the keyed walk: 0.751
 render frame count: 288

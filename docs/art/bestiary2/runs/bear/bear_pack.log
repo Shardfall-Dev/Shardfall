@@ -1,22 +1,2 @@
 bestiary_pack: bear, 35 columns x 8 rows (5600x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
-  FAIL walk/S/Walk01: feet on row 149, allowed 133..148
-  FAIL walk/S/Walk02: feet on row 155, allowed 133..148
-  FAIL walk/S/Walk03: feet on row 152, allowed 133..148
-  FAIL walk/S/Walk05: feet on row 149, allowed 133..148
-  FAIL walk/S/Walk06: feet on row 156, allowed 133..148
-  FAIL walk/S/Walk07: feet on row 152, allowed 133..148
-  FAIL death/S/Death05: touches the cell border (0, 81, 63, 151) (no room)
-  FAIL death/S/Death06: touches the cell border (0, 81, 62, 151) (no room)
-  FAIL death/S/Death07: touches the cell border (0, 80, 63, 151) (no room)
-  FAIL idle/SW/Idle01: lowest pixel on row 149, allowed 134..148
-  FAIL idle/SW/Idle05: lowest pixel on row 149, allowed 134..148
-  FAIL walk/SW/Walk00: feet on row 150, allowed 133..148
-  FAIL walk/SW/Walk06: feet on row 155, allowed 133..148
-  FAIL walk/SW/Walk07: feet on row 152, allowed 133..148
-  FAIL death/SW/Death05: touches the cell border (0, 71, 98, 139) (no room)
-  FAIL death/SW/Death06: touches the cell border (0, 72, 97, 139) (no room)
-  FAIL death/SW/Death07: touches the cell border (0, 71, 98, 139) (no room)
-  FAIL idle/NW/Idle00: lowest pixel on row 152, allowed 134..148
-  FAIL idle/NW/Idle01: lowest pixel on row 154, allowed 134..148
-  FAIL idle/NW/Idle02: lowest pixel on row 152, allowed 134..148
-bestiary_pack: 69 problem(s)
+bestiary_pack: all checks pass

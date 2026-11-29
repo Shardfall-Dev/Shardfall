@@ -1,0 +1,56 @@
+{
+ "source_glb": "assets/art/ludo/boar/v1.0.0/model/boar_rigged.glb",
+ "source_glb_sha256": "5ffa41aed6cf56d1bad778b104a677ddbfe8374b65b51e2fd75625e413793431",
+ "blender": "5.3.0",
+ "height_m": 0.9,
+ "scale": 1.24429,
+ "feet_z": 0.0,
+ "armature": "Armature",
+ "bones": 39,
+ "body_meshes": [
+  "geometry_0"
+ ],
+ "layers": [
+  "body"
+ ],
+ "actions": [
+  "Idle",
+  "Attack",
+  "Hit"
+ ],
+ "removed_bone_display_shapes": 1,
+ "centre": "bbox",
+ "clips": {
+  "Idle": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "idle.glb",
+   "mode": "converted"
+  },
+  "Attack": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "attack.glb",
+   "mode": "converted"
+  },
+  "Hit": {
+   "frames": 59,
+   "fps": 24.0,
+   "cycle_frames": null,
+   "cycle_start": 0,
+   "cycles": 1,
+   "pin_root": false,
+   "source": "hit.glb",
+   "mode": "converted"
+  }
+ },
+ "clip_convert_check_m": null
+}

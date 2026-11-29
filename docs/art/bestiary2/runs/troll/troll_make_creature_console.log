@@ -15,10 +15,8 @@ make_creature: troll (troll) with C:\Program Files\Blender Foundation\Blender 5.
   $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\troll_masked.blend -P tools/art-pipeline/blender/walk_check.py -- --action Walk0 --report C:\Users\pitre\Projects\Shardfall-blender\work\troll_walk.json
   strideTiles from walk_check: 1.234
 bestiary_pack: troll, 32 columns x 8 rows (5120x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
-  FAIL idle/E/Idle00: lowest pixel on row 149, allowed 134..148
-bestiary_pack: 1 problem(s)
+bestiary_pack: all checks pass
  
-make_creature: bestiary_pack reported problems (see above); the sheet was still written
 bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\troll_preview.gif
 
 make_creature: troll done

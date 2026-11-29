@@ -1,4 +1,2 @@
-bestiary_pack: ratman, 33 columns x 8 rows (5280x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
-  FAIL death/W/Death04: touches the cell border (0, 59, 82, 132) (no room)
-  FAIL death/E/Death04: touches the cell border (78, 71, 160, 139) (no room)
-bestiary_pack: 2 problem(s)
+bestiary_pack: ratman, 32 columns x 8 rows (5120x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
+bestiary_pack: all checks pass
