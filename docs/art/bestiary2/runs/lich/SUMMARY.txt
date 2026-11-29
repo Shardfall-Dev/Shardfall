@@ -1,5 +1,5 @@
-SUMMARY lich (bestiary id "lich_lord"), 2026-11-29 00:41
-make_creature: exit 0, 93 s
+SUMMARY lich (bestiary id "lich_lord"), 2026-11-29 06:16
+make_creature: exit 0, 107 s
 
 clip-conversion warnings (missing bones etc.):
   import_ludo_base: WARNING assets/art/ludo/orc-clips/v1.0.0/clips/idle_idle_loop_quaternius.glb has no joint for bone(s) bone_9, bone_15, bone_16 (left at rest)
