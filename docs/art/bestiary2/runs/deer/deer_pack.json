@@ -108,7 +108,7 @@
   },
   "death": {
    "frames": 20,
-   "side": "left",
+   "side": "right",
    "roll_deg": 88,
    "tuck_deg": 40,
    "droop_deg": 22
@@ -150,7 +150,7 @@
    "action": "Death",
    "frames": 8,
    "loop": false,
-   "drift_back_m": 0.35
+   "drift_back_m": 0.7
   }
  ],
  "bestiary": {

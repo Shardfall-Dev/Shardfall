@@ -1,5 +1,5 @@
 00:01.000  blend            | Read blend: "C:\Users\pitre\Projects\Shardfall-blender\work\deer_keyed.blend"
-creature_masks: geometry_0: fixed 4839 (9%), primary 46803 (91%)
+creature_masks: geometry_0: fixed 5549 (11%), primary 46093 (89%)
 Info: Saved as "deer_masked.blend"
 creature_masks: saved C:\Users\pitre\Projects\Shardfall-blender\work\deer_masked.blend
 Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
