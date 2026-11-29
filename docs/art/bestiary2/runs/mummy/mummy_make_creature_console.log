@@ -1,0 +1,17 @@
+make_creature: mummy (mummy) with C:\Program Files\Blender Foundation\Blender 5.3\blender.exe
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b -P tools/art-pipeline/blender/import_ludo_base.py -- --glb ...
+    import_ludo_base: clip conversion check on Walk0: 0.0000 m
+    import_ludo_base: Idle <- idle_idle_loop_quaternius.glb: 61 frames at 24 fps, one cycle = frames 16-46 (2.00 cycles in the clip)
+    import_ludo_base: Attack <- attack_1h_slash_diagonal.glb: 84 frames at 24 fps, does not repeat
+    import_ludo_base: Hit <- hit_hit_chest_quaternius.glb: 9 frames at 24 fps, does not repeat
+    import_ludo_base: Death <- death_death01_quaternius.glb: 59 frames at 24 fps, does not repeat
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\mummy.blend -P tools/art-pipeline/blender/creature_masks.py -- ...
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\mummy_masked.blend -P tools/sprites3d/sf_render.py -- --config C:\Users\pitre\Projects\Shardfall-blender\work\mummy_render.json
+  $ C:\Program Files\Blender Foundation\Blender 5.3\blender.exe -b C:\Users\pitre\Projects\Shardfall-blender\work\mummy_masked.blend -P tools/art-pipeline/blender/walk_check.py -- --action Walk0 --report C:\Users\pitre\Projects\Shardfall-blender\work\mummy_walk.json
+  strideTiles from walk_check: 1.166
+bestiary_pack: mummy, 32 columns x 8 rows (5120x1280), with mask -> C:\Users\pitre\Projects\Shardfall-blender\work/pack_v1.3.0
+bestiary_pack: all checks pass
+ 
+bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\mummy_preview.gif
+
+make_creature: mummy done

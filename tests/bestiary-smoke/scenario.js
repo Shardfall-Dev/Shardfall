@@ -1,9 +1,10 @@
 // In-page bestiary checks against the built game (evaluated by run.py after a character is created).
 (async () => {
-  const S = window.__SF, P = S.P, B = S.BESTIARY, out = { loaded: {}, pixelExact: {}, facing: {}, combat: {} };
-  const ids = B.mobs.map(m => m.id), F = B.frame;
+  const S = window.__SF, P = S.P, B = S.BESTIARY, out = { skipped: B.mobs.map(m => m.id).filter(id => !S.MON[id]), loaded: {}, pixelExact: {}, facing: {}, combat: {} };
+  const ids = B.mobs.map(m => m.id).filter(id => S.MON[id]), F = B.frame;   // sheets whose gameplay is not wired yet (no MON entry) are checked by run.py geometry only
   const step = (sec, keep) => { for (let i = 0; i < Math.round(sec / .02); i++) { S.update(.02); if (keep) keep(); } };
-  // wait for the embedded sheets to decode
+  // wait for the embedded sheets to decode (layout sheets decode on first sight in the game, so ask for them all)
+  for (const m of B.mobs) S.bsLoad(m.id);
   for (let i = 0; i < 100 && ids.some(id => !S.BSI[id]); i++) await new Promise(r => setTimeout(r, 50));
   for (const id of ids) { const im = S.BSI[id]; out.loaded[id] = im ? [im.naturalWidth, im.naturalHeight] : null; }
 
@@ -88,7 +89,7 @@
       if ((p.ph === 'impact' || p.ph === 'recover') && latched !== null && p.row !== latched) r.rowLocked = false;
       if (p.ph === 'impact') r.impactCol = p.col; if (p.ph === 'recover') r.recoverCol = p.col; prev = p.ph;
       if (r.recoverCol !== null && r.petStrikes >= 3) break; }
-    r.petCtrl = pet.ctrl; pet.gone = true; foe.gone = true; r.fleeCols = [...r.fleeCols].sort(); r.fleeRows = [...r.fleeRows].sort(); out.timid[id] = r; }
+    r.petCtrl = pet.ctrl; pet.gone = true; foe.gone = true; r.fleeCols = [...r.fleeCols].sort((a, b) => a - b); r.fleeRows = [...r.fleeRows].sort((a, b) => a - b); out.timid[id] = r; }
 
   // 5) fallback: while a sheet is not decoded the creature is still drawn (procedural art), never invisible
   { const id = out.timidIds[0] || ids[0], keep = S.BSI[id]; delete S.BSI[id]; const m = S.spawnMon(id, 1, 1); let threw = null;

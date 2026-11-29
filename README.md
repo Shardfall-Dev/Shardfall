@@ -37,7 +37,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `assets/music/v1.0.0/` — the Saltmarsh soundtrack: five MIDI sources, MP3 renders and `soundtrack.json`.
 - `src/assets.js` — embedded sprite sheets and art (data URIs; large, not meant for hand-editing).
 - `src/magery-art.js` — the 64 spell signs as one embedded atlas.
-- `src/bestiary-art.js` — the 17 bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
+- `src/bestiary-art.js` — the bestiary sheets and one merged manifest, embedded (generated: `python3 tools/embed_bestiary.py` merges `assets/bestiary/v1.3.0/` (Bestiary 2.0 creatures),  `assets/bestiary/Shardfall_Bestiary_v1.0.0.zip` (11 sheets), `assets/bestiary/v1.1.0/` (6 sheets, draft01) and `assets/bestiary/v1.2.0/` (the Blender orc, which replaces the v1.0.0 one); it rejects duplicate creature ids, wrong sizes, missing alpha and empty cells).
 - `assets/bestiary/v1.2.0/` — bestiary v1.2.0: creatures rendered in Blender from Ludo models (the orc), each with its own layout, R mask and colour variants; made by `tools/art-pipeline/bestiary_pack.py` (see `docs/art/orc-pilot/`).
 - `assets/bestiary/v1.1.0/` — bestiary v1.1.0 draft01: boar, marsh hound, mud snapper, mire spider, red deer and brown hare, with `manifest.json`, `validation.json` and `README.txt`; extracted from `assets/bestiary/Shardfall_Bestiary_v1.1.0_draft01.zip`.
 - `src/magic.js` — casting in the world: prepare → hold → release, targets, effects, fields, runes, summons, spellbook panel, hotbar signs.
@@ -152,7 +152,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.66.html [chrome] [screenshot-dir]`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.66.html [chrome] [--shots DIR]`
 
-- `tests/mynoc-smoke/run.py` — Mynoc v2 in Chrome: the plan was built, every interior reachable from the South Gate (half-tile flood fill through `canStand`), both sides of every door standable, anchors reachable, the roof hides inside, signposts, stations, the three designed walks timed with the real joystick, Hobb/Tollin/Ewe at their counters, an old save on a now-solid spot loads on free ground, drawing cost against Vespar: `python3 tests/mynoc-smoke/run.py Shardfall_v0.66.html [chrome]`. `tests/mynoc-smoke/shots.py Shardfall_v0.66.html OUTDIR` takes the town screenshots (desktop and phone).
 ## v0.66 — Camp patrol fixes after the terrain update (fix)
 
 - **Distant fights no longer settle twice.** When a fight between creatures far from you ended in a draw, the one that broke away is moved off out of reach. On the new terrain it sometimes found nowhere to go, and the same pair was settled again a second later. A pair that has just been settled is now left alone for 15 seconds, and the one breaking away tries more places to go.
@@ -346,6 +345,19 @@ Built on v0.46 (merchant ambushes, #66). Numbered v0.53 because the open server 
 - **Test timing.** The sound smoke waits for the loot panel and for each kill instead of fixed pauses, so "opening the corpse rummages; Take All gives one coin cue" no longer races a slow runner (`tests/sfx-smoke/run.py`) Its mute check also waits for the voices to stop, rather than a fixed 250 ms. The creation smoke's "a new Swordsman kills a rat and bandages himself" now waits out the whole 15 s self-bandage and looks for the heal; at 9 s it only saw the slow natural regen, so one stray hit failed it (`tests/creation-smoke/run.py`). The soak's printout adds each one's town and rest timer.
 
 Tests: check-build, all 15 rules suites, sound smoke (48/48), creation smoke, the adventurer, death, law, phase 5 and 6 and leash world smokes, and 1-day soaks pass (the last one on the final v0.46.1 build, after merging v0.46's merchant ambushes; the ambush rules suite and world smoke pass too). The adventurer smoke's body check now accepts bandages or draughts bought back while resting in town.
+
+## v0.62 — Bestiary 2.0 art: Ludo creatures, rendered in Blender (pack v1.3.0)
+
+Owner decision (2026-11-28): Ludo creatures replace the bestiary v1 art. This build embeds the first batches, made with the orc pipeline (`tools/art-pipeline/make_creature.py`, one command per creature).
+
+- **Pack v1.3.0** (`assets/bestiary/v1.3.0/`): one sheet and one greyscale R mask per creature, each with its own layout (idle, walk, attack, hit, death in 8 directions) and colour variants. Creatures get no armour.
+  - Replace the old art under the same ids: dire_wolf, lizardman, troll, ettin, lich_lord, deer, boar.
+  - New sheets (ids ready for gameplay to wire up): rat, skeleton, bear, zombie, ratman, ogre, cougar, horse, cow, sheep, mummy, wraith, headless_one, cyclops, daemon, goat (the boar attack was re-rolled with Ludo's "Forward Gore" clip).
+- **Quadrupeds** have no walk or death in Ludo's library, so `tools/art-pipeline/blender/quadruped_keys.py` keys a lateral-sequence walk and a tip-over death in Blender from the rig map found by `tools/art-pipeline/quadruped_rig_map.py`.
+- **Humanoids** reuse the orc's Ludo clips by bone name (no new clips bought).
+- `tools/embed_bestiary.py` now merges v1.3.0 too; deer and boar take over the v1.1.0-draft01 ones through `replaces`.
+- Ledger of every Ludo job and credit: `docs/art/bestiary2/ludo_ledger.tsv`; per-creature render reports: `docs/art/bestiary2/runs/<id>/SUMMARY.txt`. Source GLBs and clips are under `assets/art/ludo/<creature>/v1.0.0/`.
+- The hare (six-legged rig, needs a hop gait), winged creatures, spiders and serpents are not done yet.
 
 ## v0.52 — Server Trainers v1: lessons from the townsfolk, on the server (alpha)
 

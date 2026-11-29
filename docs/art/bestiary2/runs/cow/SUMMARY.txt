@@ -1,0 +1,22 @@
+SUMMARY cow (bestiary id "cow"), 2026-11-29 05:59
+make_creature: exit 0, 87 s
+
+clip-conversion warnings (missing bones etc.):
+  import_ludo_base: WARNING no action like "walk_loop_quaternius" in the GLB (found: )
+
+clip lines:
+  import_ludo_base: Idle <- idle.glb: 59 frames at 24 fps, does not repeat
+  import_ludo_base: Attack <- attack.glb: 59 frames at 24 fps, does not repeat
+  import_ludo_base: Hit <- hit.glb: 59 frames at 24 fps, does not repeat
+
+bestiary_pack: cow, 35 columns x 8 rows (5600x1280), with mask -> C:/Users/pitre/AppData/Local/Temp/claude/530bb6e9f750f9c8/32e900f6-8617-440d-b887-1d66f9588c7d/scratchpad\pack_check\cow
+bestiary_pack result: all checks pass
+FAIL lines (full, from the pack with the 20-line limit lifted; same sheet):
+  none
+
+strideTiles used: strideTiles from the keyed walk: 0.645
+render frame count: 288
+preview gif: bestiary_gif: 75 frames, 1326x816 -> C:\Users\pitre\Projects\Shardfall-blender\work\cow_preview.gif
+
+odd:
+  nothing from the numbers
