@@ -212,6 +212,12 @@ export class Population {
     const s = this.spawners.find(o => o.key === key); if (!s || !this.stand(x, y)) return null;
     return this.born(s, x, y, 0, x, y, null);
   }
+  /* a saved place is rounded to 0.1 m (SIM.packCreatures): a creature that stood just inside a collider's edge comes back on the
+     nearest standable point that rounds to the same saved place, instead of being sent home (v0.94) */
+  private nudge(x: number, y: number): [number, number] | null {
+    for (const d of [.04, .02]) for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, d], [d, -d], [-d, -d]]) if (this.stand(x + ox, y + oy)) return [x + ox, y + oy];
+    return null;
+  }
   clear() { for (const c of [...this.creatures]) this.remove(c); }
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
@@ -394,7 +400,7 @@ export class Population {
     const leaders = new Map<number, Creature>(), followers: [Creature, number][] = [];
     for (const r of res.list) {
       const s = byKey.get(r.sp)!; if (s.type !== r.type) { drop('species changed'); continue; }
-      let x = r.x, y = r.y; if (!this.stand(x, y)) { if (this.stand(r.hx, r.hy)) { x = r.hx; y = r.hy; } else { drop('footing'); continue; } }
+      let x = r.x, y = r.y; if (!this.stand(x, y)) { const near = this.nudge(x, y); if (near) [x, y] = near; } if (!this.stand(x, y)) { if (this.stand(r.hx, r.hy)) { x = r.hx; y = r.hy; } else { drop('footing'); continue; } }
       if (!this.host.claimId(this.realmId, r.id)) { drop('id taken'); continue; }
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
