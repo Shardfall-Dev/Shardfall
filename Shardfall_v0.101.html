@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.100</title>
+<title>Shardfall v0.101</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -8150,6 +8150,122 @@ const AB_LMD = {
     g.fillStyle = '#5a7a8a'; poly(g, [[X - 36, Y - 56], [X, Y - 92], [X + 36, Y - 56], [X, Y - 40]]); g.fillStyle = '#486472'; poly(g, [[X, Y - 92], [X + 36, Y - 56], [X, Y - 40]]); },
   ab_bandstand(g, p) { mynBox(g, p.x - 1.4, p.y - 1.4, 2.8, 2.8, 10, '#8a6a48', '#6a4c32', '#4a3424'); AB_LMD.ab_gazebo(g, p); } };
 for (const [k, f] of Object.entries(AB_LMD)) if (!LMD[k]) LMD[k] = f;
+/* ================= TOWN CEMETERIES (v0.92): every town has a graveyard of restless dead, outside its guard zone =================
+   Owner's rule (2026-11-29): every city has a cemetery with classic undead (skeletons, skeletal knights, ghouls, zombies and,
+   now and then, a stronger lich), close to town but outside the guards' protection: the first place a new character goes for
+   loot and practice. Each cemetery is data (CEMETERIES, global coordinates after the Anniabreen stretch): a fenced rectangle,
+   a two-tile gate, the path to town, rows of graves, a crypt and a dead oak. genCemeteries carves it into the map (fence =
+   T.FN, headstones = T.GV, grave plots and paths = T.DI, so the shared collision and the server see it like any fence or
+   grave) and refuses ground that is protected, water or built on (CEM_LOG says what it did; tests/cemetery-smoke checks it).
+   Art: the cemetery kit (assets/art/envkit/cemetery-v1, rendered in Blender by tools/envkit/kit_blender.py --kit cemetery-v1):
+   wrought-iron fence runs, posts and gate arch, eight headstones, grave mounds, an open grave, bones and skulls, a crypt and
+   a dead oak. CEMK marks cemetery tiles so the fence and headstones draw with that kit (cemTall, called from envTall).
+   Spawns (cemPopulate, from ecoGenerate after Bestiary 2.0): region 'cemetery:<id>', kind 'graveyard'. More dead rise at
+   night and sink again at dawn (nightMax, src/ecology.js); the skeletal knight walks only at night and the lich is a rare
+   night visitor (one at most, CEM_LICH_DELAY s between risings). Loot: the creature's own table plus CEM_LOOT, a small
+   chance of bone armour, a plain weapon, bandages and garlic (offline; the online server keeps the creature's own table).
+   Abeerdoom's cemetery is built with the capital (same kit, same spawn table: CEM_SPAWNS). */
+const CEMETERIES = [
+  // id, town, name, fence rectangle [x0, y0, x1, y1], gate: side + first tile along that side, path: waypoints from the gate to town
+  { id: 'quay', town: 'quay', n: 'Quayside Cemetery', box: [91, 222, 110, 244], gate: ['E', 232], path: [[111, 232], [116, 232]], crypt: 'NW', tree: [107, 226] },
+  { id: 'mynoc', town: 'mynoc', n: 'Mynoc Cemetery', box: [1268, 300, 1300, 328], gate: ['E', 313], path: [[1301, 313], [1326, 313]], crypt: 'NW', tree: [1296, 304] },
+  { id: 'vespar', town: 'vespar', n: 'Vespar Cemetery', box: [1735, 714, 1767, 742], gate: ['E', 727], path: [[1768, 727], [1782, 727]], crypt: 'NW', tree: [1763, 738] },
+  { id: 'skara', town: 'skara', n: 'Skara Bryn Cemetery', box: [892, 746, 922, 774], gate: ['S', 906], path: [[906, 775], [906, 782]], crypt: 'NE', tree: [896, 750] },
+  { id: 'moonglen', town: 'moonglen', n: 'Moonglen Cemetery', box: [2214, 700, 2246, 728], gate: ['E', 713], path: [[2247, 713], [2267, 713]], crypt: 'NW', tree: [2242, 704] }];
+// the undead of a town cemetery: [type, day cap, night cap, pack]; the lich is separate (rare)
+const CEM_SPAWNS = [['skeleton', 2, 4, 1], ['zombie', 1, 2, 1], ['ghoul', 1, 2, 1], ['skeletal_knight', 0, 1, 1]];   // by day four easy dead; at night more, and a knight
+const CEM_LICH_DELAY = 1500;   // game seconds between a lich's risings at one cemetery (it rises only at night and sinks at dawn)
+// first loot: extra chances on a cemetery kill, on top of the creature's own table. [item, chance, min, max]
+const CEM_LOOT = {
+  skeleton: [['bone_helm', .04], ['bone_gloves', .04], ['bone_arms', .03], ['bone_legs', .03], ['dagger', .03], ['club', .03], ['garlic', .25, 1, 2], ['bandage', .2, 1, 3]],
+  zombie: [['bandage', .25, 1, 3], ['garlic', .25, 1, 2], ['club', .04], ['knife', .04]],
+  ghoul: [['bandage', .3, 1, 4], ['nightshade', .3, 1, 2], ['bone_gloves', .05], ['mace', .04]],
+  skeletal_knight: [['bone_chest', .12], ['bone_legs', .15], ['bone_arms', .15], ['bone_helm', .15], ['broadsword', .1], ['mace', .1], ['bandage', .4, 2, 5]],
+  lich: [['black_pearl', .8, 2, 5], ['nightshade', .8, 2, 5], ['garlic', .8, 2, 5], ['bone_chest', .3]] };
+let CEMK = null;   // W×H, 1 = a cemetery tile (fence and headstones draw with the cemetery kit); made by genCemeteries
+const CEM_LOG = [];
+const CEM_NATURAL = () => [T.G, T.TR, T.MR, T.RB, T.HB, T.DI, T.RK];   // open ground the yard may replace (trees, shrubs and boulders are cleared)
+for (const c of CEMETERIES) if (c.town !== 'quay') {   // the Quay's lies in the Saltmarsh slice (zoneAt, src/game.js)
+  ANN_ZONE_NAME['cem_' + c.id] = c.n + ' · wilderness'; ANN_ZONE_MUSIC['cem_' + c.id] = '04-the-empty-watch'; }
+const cemAt = (x, y) => { for (const c of CEMETERIES) { const b = c.box; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return c; } return null; };
+const cemZoneAt = (x, y) => { const c = cemAt(x, y); return c ? 'cem_' + c.id : null; };
+function genCemeteries() {
+  const nat = CEM_NATURAL(); CEMK = new Uint8Array(W * H);
+  for (const c of CEMETERIES) {
+    const [x0, y0, x1, y1] = c.box, bad = [];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (protAt(x, y)) bad.push('protected ' + x + ',' + y); else if (!nat.includes(tAt(x, y))) bad.push('tile ' + tAt(x, y) + ' at ' + x + ',' + y); }
+    if (bad.length) { CEM_LOG.push({ id: c.id, ok: false, bad: bad.slice(0, 6), n: bad.length }); console.warn('cemetery ' + c.id + ' not built:', bad.slice(0, 6)); continue; }
+    const [side, g0] = c.gate, gate = new Set();
+    for (const k of [g0, g0 + 1]) gate.add(side === 'E' ? x1 + ',' + k : side === 'W' ? x0 + ',' + k : side === 'S' ? k + ',' + y1 : k + ',' + y0);
+    // ground: grass inside, the fence round it, a dirt aisle from the gate across the yard
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const edge = x === x0 || x === x1 || y === y0 || y === y1; CEMK[y * W + x] = 1;
+      if (edge) tSet(x, y, gate.has(x + ',' + y) ? T.DI : T.FN); else tSet(x, y, T.G);
+    }
+    const ew = side === 'E' || side === 'W', aisle = (x, y) => ew ? (y === g0 || y === g0 + 1) : (x === g0 || x === g0 + 1);
+    for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) if (aisle(x, y)) tSet(x, y, T.DI);
+    // the crypt (3 x 3 tiles) in a back corner, clear of the aisle
+    // two crypts: one in the named back corner, a second in the far corner on the other side (yards 24+ tiles across)
+    const crs = [c.crypt === 'NE' ? [x1 - 4, y0 + 2] : [x0 + 2, y0 + 2]];
+    if (x1 - x0 >= 24 && y1 - y0 >= 24) crs.push(c.crypt === 'NE' ? [x0 + 2, y0 + 2] : [x0 + 2, y1 - 4]);
+    const inCrypt = (x, y) => crs.some(cr => x >= cr[0] - 1 && x <= cr[0] + 3 && y >= cr[1] - 1 && y <= cr[1] + 3);
+    for (const cr of crs) kitProp('crypt_stone', cr[0] + 1.5, cr[1] + 1.5);
+    const tr = c.tree; kitProp('tree_dead_oak', tr[0] + .5, tr[1] + .5);
+    const nearTree = (x, y) => Math.abs(x - tr[0]) <= 1 && Math.abs(y - tr[1]) <= 3;
+    // graves in rows: a headstone at the head (north) and two tiles of turned earth below it; every row leaves a walk
+    let graves = 0;
+    for (let gy = y0 + 2; gy + 2 <= y1 - 2; gy += 4) for (let gx = x0 + 2; gx <= x1 - 2; gx += 2) {
+      if ([0, 1, 2].some(k => aisle(gx, gy + k) || aisle(gx - 1, gy + k) || inCrypt(gx, gy + k) || nearTree(gx, gy + k))) continue;
+      const h = hash(gx * 3 + 1, gy * 5 + 2);
+      if (h % 12 === 0) continue;   // gaps in the rows
+      tSet(gx, gy, T.GV); tSet(gx, gy + 1, T.DI); tSet(gx, gy + 2, T.DI); graves++;
+      place(h % 6 === 0 ? 'grave_open_z' : h % 4 === 1 ? 'grave_bones_z' : 'grave_mound_z', gx + .5, gy + 2, { d: gx + gy + 1.2 });
+    }
+    // bones and skulls on the grass
+    let bones = 0;
+    for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) { const h = hash(x * 7 + 3, y * 11 + 5); if (tAt(x, y) !== T.G || inCrypt(x, y) || h % 13) continue;
+      place(['bones_1', 'bones_2', 'bones_skulls', 'bones_1', 'bones_skeleton'][(h >> 5) % 5], x + .5, y + .5); bones++; }
+    // gate arch over the opening, and the path to town (natural ground only, never through a wall, water or a fence)
+    if (ew) place('gate_iron_z', (side === 'E' ? x1 : x0) + .5, g0, { d: (side === 'E' ? x1 : x0) + g0 + 1.6 });
+    else place('gate_iron_x', g0, (side === 'S' ? y1 : y0) + .5, { d: g0 + (side === 'S' ? y1 : y0) + 1.6 });
+    let px = c.path[0][0], py = c.path[0][1];
+    for (const [tx, ty] of c.path.slice(1)) while (px !== tx || py !== ty) { px += Math.sign(tx - px); py += Math.sign(ty - py);
+      for (const [ox, oy] of ew ? [[0, 0], [0, 1]] : [[0, 0], [1, 0]]) { const t = tAt(px + ox, py + oy); if (nat.includes(t) && t !== T.DI) tSet(px + ox, py + oy, T.DI); } }
+    for (const k of [c.path[0]]) for (const [ox, oy] of ew ? [[0, 0], [0, 1]] : [[0, 0], [1, 0]]) if (nat.includes(tAt(k[0] + ox, k[1] + oy))) tSet(k[0] + ox, k[1] + oy, T.DI);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; c.x = cx; c.y = cy;
+    if (x0 >= SW || y0 >= SW) { ANN.zones.push({ id: 'cem_' + c.id, x0, y0, x1, y1 }); ANN.labels.push({ n: c.n, x: cx, y: y0 - 2, minor: true }); }
+    CEM_LOG.push({ id: c.id, ok: true, graves, bones });
+  }
+}
+/* spawners: one region per cemetery; the dead spawn inside the fence (ecoSpot keeps them off the headstones, fence and paths) */
+function cemPopulate() {
+  for (const c of CEMETERIES) {
+    if (!CEM_LOG.some(l => l.id === c.id && l.ok)) continue;
+    const region = 'cemetery:' + c.id, b = c.box, r = Math.min(b[2] - b[0], b[3] - b[1]) / 2 - 2;
+    ECOS.regions.set(region, { id: region, kind: 'graveyard', name: c.n, x: c.x, y: c.y });
+    for (const [type, max, nightMax, pack] of CEM_SPAWNS) if (MON[type]) SPAWNS.push({ type, x: c.x + .5, y: c.y + .5, r, max, nightMax, pack, n: 0, next: 0, region, cem: c.id, eco: 1 });
+    if (MON.lich) SPAWNS.push({ type: 'lich', x: c.x + .5, y: c.y + .5, r: r * .6, max: 0, nightMax: 1, n: 0, next: 0, region, cem: c.id, delay: CEM_LICH_DELAY, rare: 1 });
+  }
+}
+/* a cemetery kill's extra loot (killMon) */
+function cemLoot(cont, m) {
+  const L = m.sp && m.sp.cem && CEM_LOOT[m.type]; if (!L) return;
+  for (const [id, ch, a, b] of L) if (SF.ITEMS[id] && R() < ch) cont.items.push(lootItem(id, a ? rnd(a, b) : 1, a ? 100 : rnd(45, 85)));
+  if (m.type === 'lich') cont.items.push(magicLoot(lootItem(R() < .5 ? 'broadsword' : 'mace', 1, rnd(70, 100)), 3, .6));   // a lich always leaves one enchanted weapon
+}
+/* drawing: the cemetery kit replaces the generic fence and the procedural headstone on cemetery tiles */
+function cemTall(g, t, x, y) {
+  if (!CEMK || !CEMK[y * W + x]) return false;
+  if (t === T.GV) { envDraw(g, 'grave_stone_' + (1 + hash(x, y) % 8), x + .5, y + .5); return true; }
+  if (t === T.FN) {
+    const l = tAt(x - 1, y) === T.FN, r = tAt(x + 1, y) === T.FN, u = tAt(x, y - 1) === T.FN, d = tAt(x, y + 1) === T.FN, cx = x + .5, cy = y + .5;
+    if (r) envDraw(g, 'fence_iron_x', cx, cy);   // each tile draws the run to its east and south neighbours' centres, so every link is drawn once
+    if (d) envDraw(g, 'fence_iron_z', cx, cy);
+    if ((l || r) && (u || d) || (l + r + u + d) < 2 || hash(x, y) % 4 === 0) envDraw(g, 'fence_iron_post', cx, cy);   // corners, ends (the gate) and every few tiles
+    return true;
+  }
+  return false;
+}
 /* ================= LIVING WORLD runtime (Phase 2): fixed step, world clock, light, navigation, developer panel =================
    Game-side half of the Living World work; the pure parts live in src/world.js (SIM). Progress: docs/WORLD_SIMULATION_PROGRESS.md.
    This file sits inside the game block before src/game.js: everything here runs at boot or later, never at load. */
@@ -8756,6 +8872,7 @@ function ecoGenerate() {
   }
   b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
   abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
+  cemPopulate();   // v0.92: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';
@@ -8779,6 +8896,7 @@ function spawnTick(boot) {
   for (const s of SPAWNS) {
     const cap = night && s.nightMax ? s.nightMax : s.max;
     if (s.n >= cap || GT < s.next) continue;
+    if (s.rare && boot) continue;   // a rare visitor (a cemetery lich) never stands there waiting when the world is filled
     if (s.camp && !s.camp.canSpawn(GT)) continue;
     s.next = GT + (s.delay || (s.eco || s.camp ? ecoP(s.type).resp * (.6 + R() * .8) : 6 + R() * 6));
     const at = ecoSpot(s, boot); if (!at) continue; const [x, y] = at;
@@ -8940,6 +9058,7 @@ const B2_REF = {   // mids of the reference ranges: hits, melee damage, melee sk
   troll: { hits: 114.5, dmg: 11, melee: 60.05, mr: 52.55, mag: 0, phys: 40, fame: 3500, meat: 2, src: 'community' },
   ettin: { hits: 90.5, dmg: 12, melee: 55.05, mr: 47.55, mag: 0, phys: 37.5, fame: 3000, meat: 4, src: 'community' },
   zombie: { hits: 35, dmg: 5, melee: 42.55, mr: 27.55, mag: 0, phys: 17.5, fame: 600, src: 'community' },
+  ghoul: { hits: 53, dmg: 8, melee: 50.05, mr: 52.55, mag: 0, phys: 27.5, fame: 2500, src: 'community' },
   mummy: { hits: 215, dmg: 18, melee: 42.55, mr: 27.55, mag: 0, phys: 50, fame: 4000, src: 'community' },
   wraith: { hits: 53, dmg: 9, melee: 50.05, mr: 62.55, mag: 62.55, phys: 27.5, fame: 4000, src: 'community' },
   ratman: { hits: 65, dmg: 4.5, melee: 62.55, mr: 47.55, mag: 0, phys: 27.5, fame: 1500, hides: 8, src: 'community' },
@@ -8970,6 +9089,7 @@ const B2 = {
   lich:           { base: 'lich_lord', paint: '#2d4a3a', n: 'lich', tint: [.8, .95, .88, -8], artScale: .88, size: 1.15, cast: 5, eco: { resp: 600 }, notBoss: 1, adjust: { dmgK: .7 }, why: 'the base is the named boss: a plain lich is not a boss and drops no boss loot. sf: its UO melee (24-26) is twice the Lich Lord\'s; Shardfall keeps a lich\'s danger in its spells and holds its melee below the boss\'s (×0.7)' },
   /* Ludo creatures with a sheet of their own (bestiary pack v1.3.0): own: 1 = they draw their own art, in the pack's colour variants. Stats come from the nearest Shardfall creature of the same kind by the UO reference ratio; `set` and `adjust` are the explicit Shardfall adjustments. */
   zombie:         { own: 1, base: 'skeleton', n: 'zombie', size: 1, set: { speed: 2.4, h: 84 }, eco: { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', grp: [1, 2], resp: 120, sndNote: 'skeleton takes as a stand-in (no zombie take yet)' }, why: 'UO zombies are slow; Shardfall walks them at 2.4' },
+  ghoul:          { base: 'zombie', paint: '#6e7a5c', n: 'ghoul', set: { speed: 3.3 }, eco: { grp: [1, 1], resp: 150 }, why: 'v0.92 town cemeteries: derived from the zombie by the UO ratio; quicker than a zombie (3.3). Art: the zombie sheet in a grey-green paint (a colour variant, no new model)' },
   mummy:          { own: 1, base: 'troll', baseRef: 'troll', n: 'mummy', size: 1.1, set: { speed: 2.6, h: 90 }, adjust: { hpK: 1.3, dmgK: 1.2 }, eco: { f: 'undead', hab: ['crypt', 'dungeon'], hours: 'always', temper: 'hostile', terr: 16, social: 'solo', grp: [1, 1], resp: 420, sndNote: 'skeleton takes as a stand-in (no mummy take yet)' }, why: 'the UO ratio against the troll would give 1.9x hit points and 1.6x damage; capped at 1.3x and 1.2x so a mummy stays below the Lich Lord (520 hit points) and the Bellkeeper' },
   wraith:         { own: 1, base: 'skeleton', n: 'wraith', size: 1, cast: 4, set: { speed: 3.6, h: 92 }, eco: { f: 'undead', hab: ['graveyard', 'crypt'], hours: 'night', temper: 'hostile', int: .5, grp: [1, 1], resp: 300, sndNote: 'skeleton takes as a stand-in (no wraith take yet)' }, why: 'UO wraiths are Magery casters' },
   headless_one:   { own: 1, base: 'skeleton', n: 'headless one', size: .95, set: { speed: 3.4, h: 78 }, eco: { f: 'undead', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'hostile', grp: [1, 2], resp: 120, sndNote: 'skeleton takes as a stand-in (no take yet)' } },
@@ -12019,7 +12139,7 @@ const spellSnd = (sp, at) => sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 
 const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beacon: '02-lanterns-on-the-quay', safe: '05-beyond-the-tidegate', roads: '05-beyond-the-tidegate', cross: '05-beyond-the-tidegate', pine: '05-beyond-the-tidegate',
   ford: '03-mist-on-the-causeway', silt: '03-mist-on-the-causeway', ashfen: '03-mist-on-the-causeway', camp: '03-mist-on-the-causeway', wreck: '03-mist-on-the-causeway',
   bell: '04-the-empty-watch', bell1: '04-the-empty-watch', bell2: '04-the-empty-watch', bell3: '04-the-empty-watch' };
-Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC);
+Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC); ZONE_MUSIC.cem_quay = '04-the-empty-watch';
 function musicTick(z) {
   const want = P.ghost ? null : ZONE_MUSIC[z] || null;
   if (want !== SND.musWant) { SND.musWant = want; SND.musAt = GT + (SFXA.musicNow || SND.musFirst ? 3 : 0); SND.musFirst = 1; }
@@ -12459,6 +12579,7 @@ function killMon(m, src) {
   if (m.quest) questCrabKilled();
   const cont = SF.newContainer('corpse'); if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
+  if (m.sp && m.sp.cem) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if ((d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse) cont.items.push(SF.newItem('gold', m.purse));
   const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
@@ -12953,6 +13074,7 @@ function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
   const lv = levelOf(x, y); if (lv) return lv.zone;
   if (x >= SW || y >= SW) return annZone(x, y);
+  const cz = cemZoneAt(x, y); if (cz) return cz;
   const q = ZONES.quay; if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return 'quay';
   if (protAt(x, y)) return Math.hypot(x - LM.beacon.x, y - LM.beacon.y) < 12 ? 'beacon' : 'safe';
   if (Math.hypot(x - LM.cross.x, y - LM.cross.y) < 16) return 'cross';
@@ -12967,7 +13089,7 @@ function zoneAt(x, y) {
   return 'roads';
 }
 const ZONE_NAME = { bell1: 'Sunken Bell · upper vault', bell2: 'Sunken Bell · drowned nave', bell3: 'Sunken Bell · bell chamber', quay: 'Saltmarsh Quay · protected', beacon: 'Shore Beacon · protected', safe: 'Protected road', cross: 'Brine Crossroads · wilderness', ford: 'Reedwater Ford · wilderness', wreck: 'Wreck Strand · wilderness', pine: 'Pinewatch Woods · wilderness', silt: 'Siltmarsh · wilderness', camp: 'Ashfen outlaw camp · unguarded', bell: 'Sunken Bell · sealed', homes: 'Homestead Belt', ashfen: 'Ashfen · wilderness', roads: 'Brine Roads · wilderness' };
-Object.assign(ZONE_NAME, ANN_ZONE_NAME);
+Object.assign(ZONE_NAME, ANN_ZONE_NAME); ZONE_NAME.cem_quay = 'Quayside Cemetery · wilderness';
 /* node tier by distance from the Quay: 0 (diff 15), 1 (45), 2 (70), rare 3 (85) */
 function nodeTier(x, y) {
   if (isQuayNode(x, y)) return 0;
@@ -13056,6 +13178,7 @@ function genWorld() {
   placeQuayNodes();
   genAnniabreen(carve, disc); genFrontier(carve, disc); genAbeerdoom(carve, disc);   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
+  genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
   townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
@@ -13209,6 +13332,7 @@ function envOverlay(g, t, x, y) {
 }
 /* ---- tall tiles drawn with kit sprites ---- */
 function envTall(g, t, x, y) {
+  if (cemTall(g, t, x, y)) return true;   // cemetery kit fences and headstones (src/cemeteries.js)
   if (abTall(g, t, x, y)) return true;   // Abeerdoom's cemetery: the cemetery kit's iron fence and headstones (src/abeerdoom.js)
   if (worldTall(g, t, x, y)) return true;   // world kit trees and cliffs (src/envkit-world.js)
   const h = hash(x, y), cx = x + .5, cy = y + .5;
@@ -15568,6 +15692,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
+Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
