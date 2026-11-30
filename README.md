@@ -173,6 +173,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.104.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.104.html [chrome] [--shots DIR]`
 
+## vNEXT — cleanup: no first-sight stall for recoloured creatures
+
+A small cleanup and performance pass. No gameplay, art or save format change.
+
+- **No more freeze the first time a recoloured creature shows up.** Colour variants (the Ludo orc, ogre, bear, deer, troll and the other 24 masked Bestiary 2.0 creatures) recolour against the mean brightness of their masked pixels. The game measured it by reading back the whole 5–6 k × 1.3 k sheet the first time each species' variant was drawn: 110–180 ms per species on a desktop, about four times that on a phone. `tools/embed_bestiary.py` now measures it once at embed time (`BESTIARY.maskRef`, Pillow + numpy; within 0.05 % of the browser's value, below one colour step) and `bsRef` reads it in 0 ms; a sheet embedded without it is still measured in the game as before.
+- **Dead code removed:** `selMon` (game), `magicChips` (magic) and `bagFree` (equipment UI) were defined but never called.
+
 ## v0.104 — gameplay audit fixes (v0.101 audit)
 
 Fixes from the 30 November gameplay audit (`docs/audits/2026-11-30-gameplay.md` on the audit branch). No save format change.

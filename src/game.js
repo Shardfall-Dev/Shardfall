@@ -1511,10 +1511,6 @@ const tamedPets = () => ents.filter(e => e.kind === 'pet' && !e.gone && e.type &
 const tameMin = type => SKD.TAME_MIN[type] !== undefined ? SKD.TAME_MIN[type] : null;
 const loyaltyWord = p => SKD.LOYALTY.labels[Math.max(0, Math.min(10, Math.round(p.loyal === undefined ? 10 : p.loyal)))];
 function cdReady(id, cd) { P.cdA = P.cdA || {}; if (GT < (P.cdA[id] || 0)) { log((ABIL[id] ? ABIL[id].n : cap1(id)) + ' is not ready (' + Math.ceil(P.cdA[id] - GT) + ' s).'); return false; } if (cd) P.cdA[id] = GT + cd; return true; }
-function selMon(range, needAware) {
-  const t = P.sel; if (!t || t.kind !== 'mon' || !alive(t)) { const a = autoTarget(); if (!a) { log('Select a creature first.', '#ffb070'); return null; } }
-  const m = P.sel; if (range && dist(m, P) > range) { log('Move within ' + range + ' m.', '#ffb070'); return null; } if (!los(P, m)) { log('No line of sight.', '#ffb070'); return null; } return m;
-}
 /* actions that reveal a hidden player (the classic rule: using most skills unhides you; Hiding, Stealth, Detect, Snooping-unhides, Stealing do not) */
 const KEEPS_HIDDEN = { stealth: 1, detect: 1, steal: 1, track: 1, hide: 1 };
 function useAbilityReveal(id) { if (P.hidden && !KEEPS_HIDDEN[id]) reveal('You use a skill and are revealed.'); }
@@ -2498,11 +2494,13 @@ const bsLayout = t => (BMOB[t] && BMOB[t].layout) || null;
 const bsTone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
 function bsVariantOf(e) { const md = MON[e.type || e.mon]; if (md && md.bsVari != null) return md.bsVari; const vs = BMOB[e.type || e.mon] && BMOB[e.type || e.mon].variants; if (!vs || vs.length < 2) return 0; if (e.vari == null) e.vari = ((e.id || 0) * 2654435761 >>> 0) % vs.length; return e.vari; }
 /* Colour variants recolour the R-masked pixels one 160 px cell at a time, the first time that cell is drawn (a small LRU of cells), so a variant
-   costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species. */
+   costs a few cells of memory rather than a second copy of a 28 MB sheet. The mean luminance of the masked pixels is measured once per species,
+   at embed time (BESTIARY.maskRef); a sheet embedded without it is measured here the first time. */
 const BSC = new Map(), BSREF = {};
 function bsRef(type) {
   type = BALIAS[type] || type;
   if (BSREF[type] != null) return BSREF[type];
+  const pre = BESTIARY.maskRef && BESTIARY.maskRef[type]; if (pre != null) return (BSREF[type] = pre);   // measured by tools/embed_bestiary.py: no 28 MB read-back stall
   const im = BSI[type], w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(BSM[type], 0, 0); const M = g.getImageData(0, 0, w, h).data; g.clearRect(0, 0, w, h); g.drawImage(im, 0, 0); const A = g.getImageData(0, 0, w, h).data;
   let ls = 0, lw = 0; for (let i = 0; i < A.length; i += 4) { if (!A[i + 3] || !M[i]) continue; const wp = M[i] / 255; ls += (.299 * A[i] + .587 * A[i + 1] + .114 * A[i + 2]) * wp; lw += wp; }
