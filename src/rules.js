@@ -675,6 +675,16 @@ SF.gateFor = (skill, m) => skill === 'mining' ? SF.METAL[m].mine : SF.WOOD[m].fe
 /* which material a successful stroke yields: the node's specialty only at or above its gate, and then 50% */
 SF.strokeMaterial = (skill, spec, sk, rng) => { const com = SF.commonOf(skill); if (!spec || spec === com || sk < SF.gateFor(skill, spec)) return com; return rng() < .5 ? spec : com; };
 SF.STROKE_YIELD = { mining: 3, lumberjacking: 2 };
+/* dungeon ore (v0.83): a dungeon level can roll its rock faces from its own table instead of its grade's region table. Hollowdeep, the
+   mining dungeon, sits above the surface tiers and gets better the deeper you go: level 1 is richer than G2, level 2 matches G3 (the Bell's
+   seams), level 3 is the best ore in Anniabreen. Valorite stays rare: it is one specialty roll in five even at the bottom, a stroke gives it
+   half the time, and only at Mining 99. The mining gates (SF.METAL[m].mine) still apply everywhere. */
+SF.DUNGEON_ORE = {
+  hd1: { stock: 18, ore: { iron: 14, dull_copper: 10, shadow_iron: 12, copper: 18, bronze: 18, golden: 14, agapite: 10, verite: 4 } },
+  hd2: { stock: 20, ore: { iron: 8, copper: 8, bronze: 14, golden: 18, agapite: 22, verite: 20, valorite: 8, mithril: 2 } },
+  hd3: { stock: 24, ore: { iron: 4, bronze: 8, golden: 14, agapite: 22, verite: 28, valorite: 18, mithril: 6 } } };
+/* the mean metal rank (0 iron … 9 mithril) a table rolls: the "better ore deeper" check in tests/rules.test.js */
+SF.oreRank = tab => { const ids = SF.METALS.map(m => m[0]); let s = 0, n = 0; for (const k in tab) { s += ids.indexOf(k) * tab[k]; n += tab[k]; } return n ? s / n : 0; };
 SF.stockLabel = (n, max) => n <= 0 ? 'Exhausted' : n >= max ? 'Fresh' : n > max / 3 ? 'Worked' : 'Nearly empty';
 
 /* ---------------- craft resolution (crafting guide §4) ---------------- */

@@ -57,4 +57,11 @@ eq(+SF.itemKg({ id: 'sword', qty: 1, kgMul: .8 }).toFixed(2), 2, 'golden sword i
   eq(SF.sellPrice(half), Math.max(1, Math.floor(SF.PRICES.pickaxe * .4 * .5)), 'a pickaxe with half its uses sells for half that');
   eq(SF.sellPrice(worn), 1, 'a pickaxe with 1 of 100 uses sells for 1 gold, never less');
   eq(SF.sellPrice(SF.newItem('ironbar', 5)), Math.floor(SF.PRICES.ironbar * .4), 'a stack is priced per unit, wear does not apply'); }
+// Hollowdeep ore (v0.83): every table is a whole 100, uses real metals, and gets better with depth and above the surface tiers
+{ const D = SF.DUNGEON_ORE, rk = SF.oreRank;
+  for (const z of ['hd1', 'hd2', 'hd3']) eq([Object.values(D[z].ore).reduce((a, b) => a + b, 0), Object.keys(D[z].ore).every(k => SF.METAL[k])], [100, true], z + ' ore table sums to 100 and names real metals');
+  eq(rk(D.hd1.ore) < rk(D.hd2.ore) && rk(D.hd2.ore) < rk(D.hd3.ore), true, `better ore deeper: mean metal rank ${rk(D.hd1.ore).toFixed(2)} < ${rk(D.hd2.ore).toFixed(2)} < ${rk(D.hd3.ore).toFixed(2)}`);
+  eq(rk(D.hd1.ore) > rk(SF.REGIONS[2].ore) && rk(D.hd3.ore) > rk(SF.REGIONS[3].ore), true, 'level 1 beats the G2 frontier table, level 3 beats G3 (the Bell seams)');
+  eq((D.hd1.ore.valorite || 0) === 0 && D.hd3.ore.valorite < 25, true, 'no valorite on the first level; under a quarter of the specialty rolls even at the bottom');
+  eq(D.hd1.stock < D.hd2.stock && D.hd2.stock < D.hd3.stock && D.hd1.stock > SF.REGIONS[3].stock, true, 'deeper faces hold more strokes, all more than a surface seam'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
