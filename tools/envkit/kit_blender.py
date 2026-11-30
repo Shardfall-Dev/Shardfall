@@ -716,6 +716,414 @@ def boulder_granite(seed):
     blob(0.3, 0.2, 0.1, 0.22, hexcol('#7b776f'), rnd=rnd, sub=1, squash=0.7, jitter=0.25)
     blob(-0.1, 0.05, 0.36, 0.16, hexcol('#7d7a5c'), rnd=rnd, sub=1, squash=0.3)
 
+# ---------------------------------------------------------------- Hollowdeep kit (hollowdeep-v1): the flooded dwarven mine deep
+# Wet dark rock, ore seams, carts and rails, mine timbers, iron cages, bones and glowing cave fungus. Self-contained block:
+# helpers are prefixed hd_ and the kit registers itself in EXTRA_KITS, so other kits can be added beside it without touching it.
+# Ore seams (and the ore in carts and piles) are painted as plain iron and listed in HD_MASK; main() renders a second pass
+# from them, the R recolour mask (white = ore), which kit_pack.py ships per piece so the game can tint ore to any metal.
+HPAL = dict(rock=['#46433f', '#3d3a37', '#504c46', '#433f39', '#393633'], rockd='#2b2927', moss='#3f4a32',
+            ore='#8e8f8a', timber='#4f3e2e', timberd='#352a20', timberl='#66523d', iron='#2e2f33', ironl='#56585e', rust='#6b3c24',
+            bone='#cfc5a8', boned='#a69c82', fungus='#46e8b8', fungusd='#1c8a70', stem='#a9bfae', lamp='#ffb24a', glass='#ffd27a',
+            coal='#1f1d1c', ember='#ff6a1a', water='#22404a', rope='#8a7550')
+HD_MASK = []          # objects of the piece being built that make its R mask
+
+def hd_wet(rough=0.4): return mat_color('hd_wet', rough=rough, noise=0.55)
+def hd_iron(): return mat_color('hd_iron', rough=0.55)
+def hd_ore_mat(): return mat_color('hd_ore', rough=0.32)
+def hd_wood(): return mat_color('hd_wood', rough=0.9, noise=0.35)
+
+def hd_hull(pts, col, mat=None, smooth=False):
+    """convex hull of game points"""
+    bm = bmesh.new(); vs = [bm.verts.new(G(*p)) for p in pts]; bmesh.ops.convex_hull(bm, input=vs)
+    for v in [v for v in bm.verts if not v.link_faces]: bm.verts.remove(v)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); o = _obj(bm, 'hull', col, mat or mat_color())
+    if smooth:
+        for p in o.data.polygons: p.use_smooth = True
+    return o
+
+def hd_beam(p0, p1, w, h, col, mat=None, twist=0.0):
+    """a square timber between two game points, w across and h up"""
+    a, b = Vector(p0), Vector(p1); d = (b - a).normalized(); up = Vector((0, 0, 1))
+    side = d.cross(up); side = side.normalized() if side.length > 1e-4 else Vector((1, 0, 0)); top = side.cross(d).normalized()
+    if twist: side, top = side * math.cos(twist) + top * math.sin(twist), top * math.cos(twist) - side * math.sin(twist)
+    pts = [tuple(c + side * sx * w / 2 + top * sz * h / 2) for c in (a, b) for sx in (-1, 1) for sz in (-1, 1)]
+    return hd_hull(pts, col, mat or hd_wood())
+
+def hd_cone(p0, p1, r0, r1, col, mat=None, seg=6):
+    a, b = G(*p0), G(*p1); d = b - a; L = max(d.length, 1e-4)
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r0, radius2=r1, depth=L)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, L / 2)), verts=bm.verts)
+    q = d.normalized().to_track_quat('Z', 'Y'); bmesh.ops.transform(bm, matrix=q.to_matrix().to_4x4(), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=a, verts=bm.verts); return _obj(bm, 'cone', col, mat or mat_color())
+
+def hd_flat(pts, z, col, mat=None, t=0.006):
+    """a thin flat plate from a polygon of game (x, y) points"""
+    bm = bmesh.new(); vs = [bm.verts.new(G(x, y, z)) for x, y in pts]; f = bm.faces.new(vs)
+    r = bmesh.ops.extrude_face_region(bm, geom=[f]); top = [e for e in r['geom'] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=Vector((0, 0, t)), verts=top); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return _obj(bm, 'flat', col, mat or mat_color())
+
+def hd_rock(x, y, z, r, rnd, squash=0.7, col=None, jitter=0.24, sub=2):
+    return blob(x, y, z, r, col or hexcol(rnd.choice(HPAL['rock']), 0.07, rnd), mat=hd_wet(), rnd=rnd, sub=sub, squash=squash, jitter=jitter)
+
+def hd_surface(x, y, z, dx, dy, dz=0.0):
+    """first rock surface hit from game point (x, y, z) looking along (dx, dy, dz): (point, normal) in game coords, or None"""
+    dg = bpy.context.evaluated_depsgraph_get(); dg.update()
+    hit, loc, nor, *_ = bpy.context.scene.ray_cast(dg, G(x, y, z), G(dx, dy, dz).normalized())
+    if not hit: return None
+    return Vector((loc.x, -loc.y, loc.z)), Vector((nor.x, -nor.y, nor.z))
+
+def hd_crystals(p, n, rnd, k=5, size=1.0, mask=True):
+    """a cluster of ore crystals growing out of a rock surface at p with normal n (painted as iron, listed in the mask)"""
+    m = hd_ore_mat()
+    for i in range(k):
+        d = (n + Vector((rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), rnd.uniform(-.2, .8)))).normalized()
+        b = p - n * 0.03 + Vector((rnd.uniform(-.05, .05), rnd.uniform(-.05, .05), rnd.uniform(-.04, .04)))
+        L = rnd.uniform(0.13, 0.28) * size; r = rnd.uniform(0.04, 0.065) * size
+        o = hd_cone(tuple(b), tuple(b + d * L), r, r * 0.12, hexcol(HPAL['ore'], 0.12, rnd), mat=m, seg=rnd.choice((5, 6)))
+        if mask: HD_MASK.append(o)
+
+def hd_xform(before, M, lift=True):
+    """apply game-space matrix M (about the origin) to every object made since `before`, then rest the group on the ground"""
+    new = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in before]
+    F = Matrix.Scale(-1, 4, Vector((0, 1, 0)))       # game <-> Blender (y flip)
+    B = F @ M @ F
+    for o in new: o.matrix_world = B @ o.matrix_world
+    if lift:
+        bpy.context.view_layer.update(); zmin = min((o.matrix_world @ v.co).z for o in new for v in o.data.vertices)
+        for o in new: o.location.z -= zmin
+    return new
+
+# ---------------- rock faces with ore seams
+def hd_vein_rock(rnd, h=1.2, wide=1.0):
+    """a lumpy wet rock face filling most of a tile, highest at the back so the front faces (+x, +y) carry the seam"""
+    parts = [(-0.16, -0.16, 0.52, 0.42, h / 0.95), (0.18 * wide, -0.2, 0.4, 0.34, 1.05), (-0.22, 0.16 * wide, 0.36, 0.33, 1.0),
+             (0.12 * wide, 0.12 * wide, 0.2, 0.3, 0.72), (0.02, -0.04, h * 0.7, 0.26, 0.9), (-0.3, -0.3, 0.3, 0.3, 1.1)]
+    for x, y, z, r, sq in parts: hd_rock(x, y, z, r, rnd, squash=sq)
+    for i in range(6):   # loose stones at the foot
+        a = rnd.uniform(-0.6, 2.2); d = rnd.uniform(0.42, 0.52); hd_rock(math.cos(a) * d, math.sin(a) * d, 0.03, rnd.uniform(0.05, 0.09), rnd, squash=0.6, sub=1)
+
+def hd_seam_points(style, rnd, h):
+    """where the seam meets the front of the rock: (angle in game degrees around the face, height)"""
+    if style == 'band':     return [(t, 0.32 + 0.5 * (t + 20) / 130 * h / 1.2 + rnd.uniform(-.05, .05)) for t in range(-20, 111, 13)]
+    if style == 'clusters': return [(t + rnd.uniform(-6, 6), z) for t, z in ((-5, 0.55), (10, 0.42), (25, 0.62), (70, 0.35), (85, 0.5), (100, 0.4))]
+    return [(t, 0.75 + 0.2 * math.sin(t / 30.0)) for t in range(0, 91, 15)] + [(t, 0.3 + 0.08 * math.cos(t / 20.0)) for t in range(10, 101, 30)]
+
+def hd_vein(seed, style, h=1.2, wide=1.0, spent=False):
+    rnd = random.Random(seed); hd_vein_rock(rnd, h, wide)
+    for t, z in hd_seam_points(style, rnd, h):
+        a = math.radians(t); dx, dy = math.cos(a), math.sin(a)
+        s = hd_surface(dx * 2, dy * 2, z, -dx, -dy, 0)
+        if not s: continue
+        p, n = s
+        if spent:   # chipped-out pockets where the ore was: dark notches, a few dull crumbs
+            hd_hull([tuple(p + n * 0.01 + Vector((rnd.uniform(-.08, .08), rnd.uniform(-.08, .08), rnd.uniform(-.06, .06)))) for _ in range(7)],
+                    hexcol(HPAL['rockd'], 0.05, rnd), mat=mat_color(rough=0.95))
+        else: hd_crystals(p, n, rnd, k=rnd.randint(4, 7), size=rnd.uniform(0.85, 1.25))
+    if spent:
+        for i in range(10):
+            a = rnd.uniform(-0.3, 1.9); d = rnd.uniform(0.35, 0.55)
+            box(math.cos(a) * d - .03, math.sin(a) * d - .03, 0, math.cos(a) * d + .03, math.sin(a) * d + .03, 0.04, hexcol(rnd.choice(HPAL['rock']), 0.1, rnd), bevel=0.01, rz=rnd.uniform(0, 90))
+
+# ---------------- carts and rails
+def hd_panel(q, c, t, col, mat):
+    """a plank panel on quad q (4 game points) thickened toward the point c"""
+    q = [Vector(p) for p in q]; inner = [p + (Vector(c) - p).normalized() * t for p in q]
+    return hd_hull([tuple(p) for p in q + inner], col, mat)
+
+def hd_cart_build(rnd, load=1.0):
+    wd = hexcol(HPAL['timber']); ir = hexcol(HPAL['iron']); im = hd_iron(); wm = hd_wood()
+    for x in (-0.3, 0.3):
+        cyl(x, -0.32, 0.15, 0.2, 0.15, ir, mat=im, seg=16, axis='y'); cyl(x, 0.27, 0.15, 0.32, 0.15, ir, mat=im, seg=16, axis='y')   # wheels
+        cyl(x, -0.3, 0.15, 0.3, 0.03, ir, mat=im, seg=6, axis='y')                                                                 # axle
+    zb, zt = 0.24, 0.74; b = (0.42, 0.24); t = (0.52, 0.33); c = (0, 0, (zb + zt) / 2)
+    B = [(-b[0], -b[1], zb), (b[0], -b[1], zb), (b[0], b[1], zb), (-b[0], b[1], zb)]; T = [(-t[0], -t[1], zt), (t[0], -t[1], zt), (t[0], t[1], zt), (-t[0], t[1], zt)]
+    hd_panel(B, c, 0.05, wd, wm)
+    for i in range(4):
+        hd_panel([B[i], B[(i + 1) % 4], T[(i + 1) % 4], T[i]], c, 0.045, hexcol(HPAL['timber'], 0.06, rnd), wm)
+        for u in (0.18, 0.82):   # iron straps
+            bl, br, tr, tl = Vector(B[i]), Vector(B[(i + 1) % 4]), Vector(T[(i + 1) % 4]), Vector(T[i])
+            o0, o1 = bl.lerp(br, u - 0.04), bl.lerp(br, u + 0.04); p0, p1 = tl.lerp(tr, u - 0.04), tl.lerp(tr, u + 0.04)
+            out = (o0 + p1) / 2 - Vector(c); out.z = 0; out = out.normalized() * 0.012
+            hd_hull([tuple(v + out) for v in (o0, o1, p0, p1)] + [tuple(v - out) for v in (o0, o1, p0, p1)], ir, im)
+    for z in (zt - 0.02,):   # top rim
+        for i in range(4):
+            p, q = Vector(T[i]), Vector(T[(i + 1) % 4]); hd_beam(tuple(p), tuple(q), 0.05, 0.04, ir, im)
+    cyl(-0.58, 0, 0.5, 0.56, 0.035, ir, mat=im, seg=8, axis='x')                     # draw hook
+    if load:
+        m = hd_wet(0.6)
+        blob(0, 0, zt - 0.08, 0.42, hexcol(HPAL['rock'][2]), mat=m, rnd=rnd, sub=2, squash=0.42 * load, jitter=0.2)
+        for i in range(int(16 * load)):
+            x, y = rnd.uniform(-0.4, 0.4), rnd.uniform(-0.24, 0.24); z = zt - 0.02 + (1 - (abs(x) / 0.45) ** 2) * 0.16 * load
+            if rnd.random() < 0.45:
+                o = blob(x, y, z, rnd.uniform(0.05, 0.08), hexcol(HPAL['ore'], 0.1, rnd), mat=hd_ore_mat(), rnd=rnd, sub=1, jitter=0.3); HD_MASK.append(o)
+            else: hd_rock(x, y, z, rnd.uniform(0.05, 0.09), rnd, squash=0.8, sub=1)
+
+def hd_cart(seed): hd_cart_build(random.Random(seed), 1.0)
+
+def hd_cart_tipped(seed):
+    rnd = random.Random(seed); before = {o.name for o in bpy.data.objects}
+    hd_cart_build(rnd, 0.35)
+    hd_xform(before, Matrix.Translation(Vector((0.0, 0.0, 0.0))) @ Matrix.Rotation(math.radians(-100), 4, 'X') @ Matrix.Rotation(math.radians(18), 4, 'Z'))
+    for i in range(22):   # ore spilled out of the mouth, toward the viewer
+        x, y = rnd.uniform(-0.45, 0.4), rnd.uniform(0.25, 0.62); s = rnd.uniform(0.04, 0.08)
+        if rnd.random() < 0.4: o = blob(x, y, s * 0.5, s, hexcol(HPAL['ore'], 0.1, rnd), mat=hd_ore_mat(), rnd=rnd, sub=1, jitter=0.3); HD_MASK.append(o)
+        else: hd_rock(x, y, s * 0.5, s, rnd, squash=0.7, sub=1)
+    ir = hexcol(HPAL['iron']); cyl(0.52, -0.42, 0.0, 0.05, 0.15, ir, mat=hd_iron(), seg=16)   # a wheel come off
+
+def hd_rails(along, seed):
+    """one tile of narrow-gauge track centred on the tile: four sleepers, two rails running the full tile so segments join"""
+    rnd = random.Random(seed); P = (lambda u, v: (u, v)) if along == 'x' else (lambda u, v: (v, u))
+    wm = hd_wood(); ir = hexcol(HPAL['iron']); im = mat_color('hd_rail', rough=0.42)
+    for k in range(4):
+        u = -0.375 + k * 0.25 + rnd.uniform(-.015, .015); (x0, y0), (x1, y1) = P(u - 0.055, -0.36), P(u + 0.055, 0.36)
+        box(min(x0, x1), min(y0, y1), 0, max(x0, x1), max(y0, y1), 0.05, hexcol(HPAL['timberd'], 0.1, rnd), mat=wm, bevel=0.008, rz=rnd.uniform(-3, 3))
+    for v in (-0.24, 0.24):
+        (x0, y0), (x1, y1) = P(-0.5, v - 0.022), P(0.5, v + 0.022); box(min(x0, x1), min(y0, y1), 0.05, max(x0, x1), max(y0, y1), 0.1, ir, mat=im)
+        (x0, y0), (x1, y1) = P(-0.5, v - 0.014), P(0.5, v + 0.014); box(min(x0, x1), min(y0, y1), 0.1, max(x0, x1), max(y0, y1), 0.104, hexcol(HPAL['ironl']), mat=im)
+    for i in range(26):   # ballast between the sleepers
+        u, v = rnd.uniform(-0.48, 0.48), rnd.uniform(-0.32, 0.32); x, y = P(u, v); s = rnd.uniform(0.018, 0.032)
+        box(x - s, y - s, 0, x + s, y + s, s * 1.1, hexcol(rnd.choice(HPAL['rock']), 0.1, rnd), bevel=0.006, rz=rnd.uniform(0, 90))
+
+# ---------------- mine timbers
+def hd_timber_set(along, seed):
+    """a mine frame across a gallery: two posts on stone pads, a lintel, knee braces and packing wedges"""
+    rnd = random.Random(seed); P = (lambda u, v, z: (u, v, z)) if along == 'x' else (lambda u, v, z: (v, u, z))
+    wd = hexcol(HPAL['timber']); H = 2.05
+    for u in (-0.44, 0.44):
+        lean = rnd.uniform(-0.03, 0.03); hd_rock(*P(u, 0, 0.04)[:2], 0.04, 0.12, rnd, squash=0.45, sub=1)
+        hd_beam(P(u, 0, 0.0), P(u + lean, 0, H), 0.16, 0.15, hexcol(HPAL['timber'], 0.06, rnd))
+        s = -1 if u < 0 else 1
+        hd_beam(P(u - s * 0.02, 0, H - 0.42), P(u - s * 0.36, 0, H - 0.04), 0.08, 0.09, hexcol(HPAL['timberd'], 0.05, rnd))      # knee brace
+    hd_beam(P(-0.62, 0, H + 0.08), P(0.62, 0, H + 0.08), 0.17, 0.18, hexcol(HPAL['timberl'], 0.04, rnd), twist=0.04)            # lintel
+    for u in (-0.3, 0.05, 0.38): hd_beam(P(u - 0.08, 0, H + 0.2), P(u + 0.08, 0, H + 0.24), 0.12, 0.05, hexcol(HPAL['timberd'], 0.08, rnd))   # wedges
+    cyl(*P(0.22, 0.1, 0)[:2], H - 0.05, H - 0.02, 0.01, hexcol(HPAL['iron']))
+    hd_cone(P(0.22, 0.1, H - 0.02), P(0.22, 0.1, H - 0.3), 0.006, 0.006, hexcol(HPAL['rope']))       # a frayed rope end
+
+def hd_beam_fallen(seed):
+    rnd = random.Random(seed); m = hd_wood()
+    hd_rock(-0.42, -0.25, 0.08, 0.2, rnd, squash=0.6); hd_rock(-0.3, -0.42, 0.06, 0.15, rnd, squash=0.6); hd_rock(-0.55, -0.05, 0.05, 0.12, rnd, squash=0.6)
+    hd_beam((-0.55, -0.3, 0.34), (0.5, 0.32, 0.08), 0.17, 0.16, hexcol(HPAL['timber']), m, twist=0.2)
+    for i in range(5):   # splintered end
+        a = rnd.uniform(-0.06, 0.06); b = rnd.uniform(-0.06, 0.06)
+        hd_cone((0.48 + a * 0.5, 0.31 + b * 0.5, 0.09 + a), (0.62 + rnd.uniform(0, .08), 0.4 + rnd.uniform(0, .06), 0.07 + b), 0.03, 0.004, hexcol(HPAL['timberl'], 0.1, rnd), mat=m, seg=4)
+    hd_beam((0.35, -0.38, 0.0), (0.36, -0.37, 0.55), 0.15, 0.15, hexcol(HPAL['timberd']), m)          # snapped post stub
+    for i in range(4): hd_cone((0.36 + rnd.uniform(-.05, .05), -0.37 + rnd.uniform(-.05, .05), 0.5), (0.36 + rnd.uniform(-.05, .05), -0.37 + rnd.uniform(-.05, .05), 0.62 + rnd.uniform(0, .1)), 0.035, 0.003, hexcol(HPAL['timberl'], 0.1, rnd), mat=m, seg=4)
+    for i in range(14):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0.1, 0.55); hd_rock(math.cos(a) * d, math.sin(a) * d * 0.8, 0.02, rnd.uniform(0.03, 0.07), rnd, squash=0.6, sub=1)
+
+# ---------------- tools, ore, rubble
+def hd_pick(base, top, rnd, kind='pick'):
+    wm = hd_wood(); im = hd_iron(); hd_cone(base, top, 0.022, 0.02, hexcol(HPAL['timberl'], 0.08, rnd), mat=wm, seg=6)
+    t = Vector(top); d = (t - Vector(base)).normalized(); s = d.cross(Vector((0, 0, 1))).normalized() if abs(d.z) < .99 else Vector((1, 0, 0))
+    if kind == 'pick':
+        hd_cone(tuple(t - d * 0.02), tuple(t - d * 0.02 + s * 0.24 - d * 0.05), 0.026, 0.006, hexcol(HPAL['ironl']), mat=im, seg=5)
+        hd_cone(tuple(t - d * 0.02), tuple(t - d * 0.02 - s * 0.24 - d * 0.05), 0.026, 0.006, hexcol(HPAL['ironl']), mat=im, seg=5)
+    else:   # shovel blade at the low end
+        b = Vector(base); hd_hull([tuple(b + s * sx * 0.11 + d * dz) for sx in (-1, 1) for dz in (-0.02, 0.0)] + [tuple(b - d * 0.26 + s * sx * 0.09) for sx in (-1, 1)], hexcol(HPAL['ironl']), im)
+
+def hd_pick_rack(seed):
+    rnd = random.Random(seed); wd = hexcol(HPAL['timberd'])
+    for x in (-0.42, 0.42): hd_beam((x, 0, 0), (x, 0, 1.15), 0.08, 0.08, wd); hd_beam((x, -0.2, 0.03), (x, 0.2, 0.03), 0.08, 0.06, wd)
+    hd_beam((-0.5, 0, 1.0), (0.5, 0, 1.0), 0.07, 0.07, hexcol(HPAL['timber'])); hd_beam((-0.46, 0.04, 0.35), (0.46, 0.04, 0.35), 0.06, 0.06, hexcol(HPAL['timber']))
+    for i, x in enumerate((-0.3, -0.12, 0.08, 0.27)):   # tools leaning on the top bar, heads up
+        hd_pick((x + rnd.uniform(-.03, .03), 0.26, 0.0), (x + rnd.uniform(-.06, .06), 0.03, 1.12), rnd, 'pick' if i != 2 else 'shovel')
+    hd_pick((0.36, 0.3, 0.32), (0.3, 0.12, 0.98), rnd, 'shovel')
+    box(-0.25, 0.14, 0, 0.05, 0.36, 0.16, hexcol(HPAL['timber']), mat=hd_wood(), bevel=0.01)      # a box of wedges
+    for i in range(5): box(-0.22 + i * 0.05, 0.18, 0.16, -0.19 + i * 0.05, 0.32, 0.21, hexcol(HPAL['timberl'], 0.1, rnd))
+
+def hd_ore_pile(seed):
+    rnd = random.Random(seed)
+    for i in range(70):
+        r = rnd.random() ** 0.6 * 0.48; a = rnd.random() * math.tau; x, y = math.cos(a) * r, math.sin(a) * r * 0.85
+        z = (0.48 - r) * 0.75; s = rnd.uniform(0.045, 0.085)
+        if rnd.random() < 0.38: o = blob(x, y, z, s, hexcol(HPAL['ore'], 0.1, rnd), mat=hd_ore_mat(), rnd=rnd, sub=1, jitter=0.3); HD_MASK.append(o)
+        else: hd_rock(x, y, z, s * 1.1, rnd, squash=0.8, sub=1)
+
+def hd_spoil(seed):
+    rnd = random.Random(seed)
+    blob(0, 0, 0.05, 0.5, hexcol('#3e3b37'), mat=hd_wet(0.7), rnd=rnd, sub=2, squash=0.85, jitter=0.18)
+    for i in range(55):
+        r = rnd.random() ** 0.7 * 0.55; a = rnd.random() * math.tau; x, y = math.cos(a) * r, math.sin(a) * r * 0.85
+        z = max(0.0, (0.55 - r) * 0.85); hd_rock(x, y, z, rnd.uniform(0.04, 0.12), rnd, squash=0.7, sub=1, col=hexcol(rnd.choice(HPAL['rock'] + ['#5a5650', '#625d55']), 0.08, rnd))
+    hd_beam((-0.3, 0.38, 0.06), (0.25, 0.48, 0.03), 0.06, 0.05, hexcol(HPAL['timberd']))
+
+# ---------------- light, cages, remains, fungus
+def hd_lantern(seed):
+    rnd = random.Random(seed); wd = hexcol(HPAL['timberd']); ir = hexcol(HPAL['iron']); im = hd_iron()
+    hd_rock(0, 0, 0.05, 0.16, rnd, squash=0.5)
+    hd_beam((0, 0, 0), (0.0, 0.0, 2.0), 0.11, 0.11, wd); hd_beam((0, -0.02, 1.9), (0.36, 0.36, 1.9), 0.07, 0.07, wd)      # post and arm (toward the viewer)
+    hd_beam((0.0, 0.0, 1.55), (0.22, 0.22, 1.88), 0.05, 0.05, wd)
+    hx, hy = 0.32, 0.32; cyl(hx, hy, 1.62, 1.9, 0.006, ir, mat=im)                                                    # chain
+    cyl(hx, hy, 1.34, 1.36, 0.075, ir, mat=im, seg=8); cyl(hx, hy, 1.54, 1.6, 0.085, ir, mat=im, seg=8, r1=0.02)      # base and cap
+    cyl(hx, hy, 1.36, 1.54, 0.058, hexcol(HPAL['glass']), mat=mat_color('hd_glow', rough=0.5, emit=2.2), seg=8)         # glowing glass
+    for a in range(4): cyl(hx + math.cos(a * math.pi / 2 + .4) * 0.066, hy + math.sin(a * math.pi / 2 + .4) * 0.066, 1.35, 1.56, 0.008, ir, mat=im, seg=4)
+
+def hd_cage(seed):
+    rnd = random.Random(seed); ir = hexcol(HPAL['iron']); im = hd_iron(); rs = hexcol(HPAL['rust']); S, H = 0.42, 1.3
+    box(-S, -S, 0, S, S, 0.06, ir, mat=im); box(-S, -S, H - 0.05, S, S, H, ir, mat=im)
+    for x in (-S, S):
+        for y in (-S, S): box(x - .03, y - .03, 0, x + .03, y + .03, H, rs if rnd.random() < .5 else ir, mat=im)
+    n = 6
+    for i in range(1, n):
+        u = -S + i * 2 * S / n
+        for side in ('-x', '+x', '-y'):
+            x, y = {'-x': (-S, u), '+x': (S, u), '-y': (u, -S)}[side]; cyl(x, y, 0.06, H - 0.05, 0.012, ir, mat=im, seg=5)
+    for i in range(1, 3): cyl(-S + i * 2 * S / 3, S, 0.06, H - 0.05, 0.012, ir, mat=im, seg=5)          # +y side: the door hangs open
+    for i in range(4):
+        a = math.radians(62); u = 0.1 + i * 0.1
+        hx, hy = S - math.cos(a) * u, S + math.sin(a) * u; cyl(hx, hy, 0.1, H - 0.12, 0.012, ir, mat=im, seg=5)
+    hd_beam((S, S, 0.12), (S - math.cos(math.radians(62)) * 0.42, S + math.sin(math.radians(62)) * 0.42, 0.12), 0.03, 0.03, ir, im)
+    hd_beam((S, S, H - 0.14), (S - math.cos(math.radians(62)) * 0.42, S + math.sin(math.radians(62)) * 0.42, H - 0.14), 0.03, 0.03, ir, im)
+    cyl(0, 0, H, H + 0.12, 0.012, ir, mat=im); cyl(0, 0, H + 0.12, H + 0.14, 0.05, ir, mat=im, seg=10)           # ring
+    hd_skull(-0.12, -0.08, 0.06, rnd, rz=30); hd_bone((0.05, -0.2, 0.08), (0.3, 0.05, 0.08), rnd)
+
+def hd_bone(p0, p1, rnd, r=0.022):
+    c = hexcol(HPAL['bone'], 0.05, rnd); m = mat_color('hd_bone', rough=0.7)
+    hd_cone(p0, p1, r, r * 0.85, c, mat=m, seg=6)
+    for p in (p0, p1): blob(p[0], p[1], p[2], r * 1.7, c, mat=m, rnd=rnd, sub=1, jitter=0.15)
+
+def hd_skull(x, y, z, rnd, rz=0.0):
+    c = hexcol(HPAL['bone'], 0.04, rnd); m = mat_color('hd_bone', rough=0.7)
+    blob(x, y, z + 0.08, 0.085, c, mat=m, rnd=rnd, sub=2, squash=0.95, jitter=0.04)
+    a = math.radians(rz); fx, fy = math.cos(a), math.sin(a)
+    blob(x + fx * 0.05, y + fy * 0.05, z + 0.035, 0.055, c, mat=m, rnd=rnd, sub=1, squash=0.7, jitter=0.05)
+    for s in (-1, 1):   # eye sockets
+        blob(x + fx * 0.075 - fy * s * 0.03, y + fy * 0.075 + fx * s * 0.03, z + 0.085, 0.022, hexcol('#1b1715'), mat=mat_color(rough=1), rnd=rnd, sub=1, jitter=0)
+
+def hd_bones(seed):
+    rnd = random.Random(seed)
+    hd_skull(0.1, 0.05, 0.0, rnd, rz=60)
+    for i in range(5):
+        a = rnd.uniform(0, math.tau); x, y = rnd.uniform(-0.3, 0.25), rnd.uniform(-0.25, 0.25); L = rnd.uniform(0.22, 0.36)
+        hd_bone((x, y, 0.02), (x + math.cos(a) * L, y + math.sin(a) * L, 0.02), rnd, r=rnd.uniform(0.016, 0.024))
+    m = mat_color('hd_bone', rough=0.7)
+    for i in range(5):   # a rib cage, half sunk
+        x = -0.2 + i * 0.055; hd_cone((x, -0.18, 0.0), (x + 0.02, -0.08, 0.1), 0.012, 0.01, hexcol(HPAL['boned'], 0.05, rnd), mat=m, seg=5)
+        hd_cone((x + 0.02, -0.08, 0.1), (x + 0.03, 0.02, 0.0), 0.01, 0.009, hexcol(HPAL['boned'], 0.05, rnd), mat=m, seg=5)
+
+def hd_mushroom(x, y, h, r, rnd, emit=1.6):
+    st = hexcol(HPAL['stem'], 0.06, rnd); cap = hexcol(HPAL['fungus'], 0.08, rnd)
+    lean = (rnd.uniform(-.06, .06), rnd.uniform(-.06, .06)); tx, ty = x + lean[0] * h * 3, y + lean[1] * h * 3
+    hd_cone((x, y, 0), (tx, ty, h), r * 0.32, r * 0.24, st, mat=mat_color('hd_stem', rough=0.8, emit=0.25), seg=7)
+    o = blob(tx, ty, h, r, cap, mat=mat_color('hd_fungus', rough=0.6, emit=emit), rnd=rnd, sub=2, squash=0.45, jitter=0.08)
+    for p in o.data.polygons: p.use_smooth = True
+    blob(tx, ty, h - r * 0.18, r * 0.92, hexcol(HPAL['fungusd'], 0.05, rnd), mat=mat_color('hd_gills', rough=0.9, emit=0.6), rnd=rnd, sub=1, squash=0.2, jitter=0.05)
+
+def hd_fungus_a(seed):
+    """a tall cluster: a few stalked caps glowing teal, smaller ones around them"""
+    rnd = random.Random(seed); hd_rock(-0.12, -0.1, 0.06, 0.2, rnd, squash=0.5)
+    for x, y, h, r in ((-0.02, 0.0, 0.62, 0.14), (0.14, -0.08, 0.44, 0.11), (-0.15, 0.1, 0.38, 0.1), (0.1, 0.14, 0.26, 0.08), (-0.2, -0.12, 0.3, 0.08)):
+        hd_mushroom(x, y, h, r, rnd)
+    for i in range(12):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0.15, 0.4); hd_mushroom(math.cos(a) * d, math.sin(a) * d * 0.8, rnd.uniform(0.06, 0.14), rnd.uniform(0.03, 0.05), rnd, emit=1.2)
+
+def hd_fungus_b(seed):
+    """a low spread: bracket shelves on a boulder and a carpet of glowing buttons"""
+    rnd = random.Random(seed); hd_rock(-0.05, -0.08, 0.2, 0.32, rnd, squash=0.8); hd_rock(0.2, -0.2, 0.08, 0.16, rnd, squash=0.6)
+    for t, z in ((-10, 0.3), (20, 0.42), (55, 0.25), (80, 0.38), (35, 0.15)):
+        a = math.radians(t); s = hd_surface(math.cos(a) * 2 - .05, math.sin(a) * 2 - .08, z, -math.cos(a), -math.sin(a), 0)
+        if not s: continue
+        p, n = s; n.z = 0; n = n.normalized()
+        o = blob(*(p + n * 0.04), 0.09, hexcol(HPAL['fungus'], 0.08, rnd), mat=mat_color('hd_fungus', rough=0.6, emit=1.6), rnd=rnd, sub=2, squash=0.28, jitter=0.1)
+        for pp in o.data.polygons: pp.use_smooth = True
+    for i in range(26):
+        a = rnd.uniform(-0.8, 2.4); d = rnd.uniform(0.3, 0.55); hd_mushroom(math.cos(a) * d, math.sin(a) * d * 0.85, rnd.uniform(0.03, 0.09), rnd.uniform(0.025, 0.045), rnd, emit=1.3)
+
+def hd_puddle(seed):
+    """standing water decal: a dark, glassy, irregular pool lying flat on the floor"""
+    rnd = random.Random(seed); n = 18; pts = []
+    for i in range(n):
+        a = i / n * math.tau; r = 0.42 * (1 + 0.18 * math.sin(a * 3 + 1) + rnd.uniform(-.08, .08)); pts.append((math.cos(a) * r, math.sin(a) * r * 0.8))
+    hd_flat(pts, 0.0, hexcol(HPAL['water']), mat=mat_color('hd_water', rough=0.2), t=0.004)
+    inner = [(x * 0.62 + 0.04, y * 0.55 - 0.02) for x, y in pts]
+    hd_flat(inner, 0.004, hexcol('#13262d'), mat=mat_color('hd_water', rough=0.2), t=0.002)
+
+def hd_forge(seed):
+    """a rough camp smelter: a dry-stone furnace with a glowing mouth toward the viewer, a short stack, bellows and slag"""
+    rnd = random.Random(seed); R = 0.4
+    for ring in range(5):
+        z = ring * 0.14; r = R - ring * 0.035; n = 11
+        for i in range(n):
+            a = (i + ring * 0.5) / n * math.tau
+            if ring < 2 and abs(((a - math.radians(45)) + math.pi) % math.tau - math.pi) < 0.38: continue   # the mouth, facing +x+y
+            x, y = math.cos(a) * r, math.sin(a) * r
+            hd_rock(x, y, z + 0.07, 0.1, rnd, squash=0.65, sub=1)
+    em = mat_color('hd_ember', rough=1, emit=2.4)
+    cyl(0, 0, 0.0, 0.62, 0.27, hexcol(HPAL['coal']))
+    for i in range(14):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0, 0.22); s = rnd.uniform(0.04, 0.07)
+        box(math.cos(a) * d - s, math.sin(a) * d - s, 0.58, math.cos(a) * d + s, math.sin(a) * d + s, 0.58 + s, hexcol(HPAL['ember'], 0.1, rnd) if rnd.random() < .6 else hexcol(HPAL['coal']), mat=em if rnd.random() < .6 else None, bevel=0.01)
+    for i in range(6):   # glow in the mouth
+        a = math.radians(45) + rnd.uniform(-.25, .25); d = rnd.uniform(0.2, 0.36); s = rnd.uniform(0.04, 0.06)
+        box(math.cos(a) * d - s, math.sin(a) * d - s, 0.02, math.cos(a) * d + s, math.sin(a) * d + s, 0.02 + s, hexcol(HPAL['ember'], 0.1, rnd), mat=em, bevel=0.01)
+    for k in range(6):   # stack at the back
+        z = 0.7 + k * 0.13; hd_rock(-0.12 + rnd.uniform(-.02, .02), -0.12, z, 0.15 - k * 0.006, rnd, squash=0.55, sub=1)
+    cyl(-0.12, -0.12, 1.3, 1.46, 0.08, hexcol('#151312'))
+    box(0.42, -0.42, 0.18, 0.78, -0.12, 0.3, hexcol('#7a5a3c'), bevel=0.04); hd_beam((0.42, -0.27, 0.24), (0.3, -0.18, 0.2), 0.04, 0.04, hexcol(HPAL['iron']), hd_iron())   # bellows
+    for i in range(6):
+        a = rnd.uniform(1.0, 2.4); d = rnd.uniform(0.5, 0.65); blob(math.cos(a) * d, math.sin(a) * d, 0.03, rnd.uniform(0.04, 0.07), hexcol('#2a2420', 0.1, rnd), mat=mat_color(rough=0.3), rnd=rnd, sub=1)
+    cyl(0.5, 0.25, 0, 0.16, 0.09, hexcol('#5a3f30'), seg=10, r1=0.11)       # crucible
+
+def hd_crate(x, y, z, s, rnd, rz=0.0):
+    c = hexcol(HPAL['timber'], 0.08, rnd); e = hexcol(HPAL['timberd'], 0.05, rnd); m = hd_wood()
+    box(x - s, y - s, z, x + s, y + s, z + 2 * s, c, mat=m, rz=rz, bevel=0.01)
+    t = 0.035; P = (x, y, z + s)
+    for dx in (-1, 1):
+        for dy in (-1, 1): box(x + dx * s - t, y + dy * s - t, z, x + dx * s + t, y + dy * s + t, z + 2 * s, e, mat=m, rz=rz, pivot=P)
+    for zz in (z, z + 2 * s - 2 * t):
+        box(x - s - .005, y - s - .005, zz, x + s + .005, y + s + .005, zz + 2 * t, e, mat=m, rz=rz, pivot=P)
+
+def hd_crates(seed):
+    rnd = random.Random(seed)
+    hd_crate(-0.18, -0.12, 0, 0.24, rnd, rz=6); hd_crate(0.28, 0.12, 0, 0.18, rnd, rz=-12); hd_crate(-0.16, -0.1, 0.48, 0.18, rnd, rz=20)
+    cyl(0.18, -0.3, 0, 0.42, 0.13, hexcol(HPAL['timber']), mat=hd_wood(), seg=12)          # a small keg
+    for z in (0.06, 0.36): cyl(0.18, -0.3, z, z + 0.03, 0.135, hexcol(HPAL['iron']), mat=hd_iron(), seg=12)
+    hd_beam((-0.45, 0.32, 0.03), (0.0, 0.42, 0.03), 0.08, 0.04, hexcol(HPAL['timberl']))     # a loose plank
+
+def hd_mask_pass(sc, path):
+    """the R recolour mask: HD_MASK objects white, everything else black, same camera and canvas"""
+    white = bpy.data.materials.new('hd_mask_w'); black = bpy.data.materials.new('hd_mask_k')
+    for m, c in ((white, (1, 1, 1, 1)), (black, (0, 0, 0, 1))):
+        m.use_nodes = True; N = m.node_tree.nodes; N.clear(); em = N.new('ShaderNodeEmission'); em.inputs['Color'].default_value = c; em.inputs['Strength'].default_value = 1.0
+        out = N.new('ShaderNodeOutputMaterial'); m.node_tree.links.new(em.outputs['Emission'], out.inputs['Surface'])
+    ids = {o.name for o in HD_MASK}
+    for o in bpy.data.objects:
+        if o.type != 'MESH': continue
+        if o.name == 'ShadowCatcher': o.hide_render = True; continue
+        o.data.materials.clear(); o.data.materials.append(white if o.name in ids else black)
+    sc.cycles.samples = 16; sc.cycles.use_denoising = False; sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+def kit_hollowdeep_v1():
+    K = {}
+    # rock faces: about one tile, ~1.2 m tall; anchor = the tile centre at the foot
+    K['hd_vein_a'] = (lambda: hd_vein(301, 'band'), 132, 104, 44, 78, 'prop')
+    K['hd_vein_b'] = (lambda: hd_vein(302, 'clusters', h=1.05, wide=1.1), 132, 104, 44, 78, 'prop')
+    K['hd_vein_c'] = (lambda: hd_vein(303, 'veins', h=1.25), 132, 104, 44, 78, 'prop')
+    K['hd_vein_spent'] = (lambda: hd_vein(301, 'band', spent=True), 132, 104, 44, 78, 'prop')
+    K['hd_cart'] = (lambda: hd_cart(311), 124, 92, 48, 62, 'prop')
+    K['hd_cart_tipped'] = (lambda: hd_cart_tipped(312), 128, 88, 50, 56, 'prop')
+    K['hd_rails_x'] = (lambda: hd_rails('x', 313), 76, 48, 38, 24, 'wall')     # flat track: no outline, so segments join
+    K['hd_rails_y'] = (lambda: hd_rails('y', 314), 76, 48, 38, 24, 'wall')
+    K['hd_timber_set'] = (lambda: hd_timber_set('x', 315), 168, 144, 40, 122, 'prop')
+    K['hd_timber_set_y'] = (lambda: hd_timber_set('y', 316), 168, 144, 40, 122, 'prop')
+    K['hd_beam_fallen'] = (lambda: hd_beam_fallen(317), 120, 72, 48, 44, 'prop')
+    K['hd_pick_rack'] = (lambda: hd_pick_rack(318), 128, 96, 42, 72, 'prop')
+    K['hd_ore_pile'] = (lambda: hd_ore_pile(319), 84, 64, 42, 42, 'prop')
+    K['hd_spoil'] = (lambda: hd_spoil(320), 112, 72, 48, 48, 'prop')
+    K['hd_lantern'] = (lambda: hd_lantern(321), 148, 128, 30, 108, 'prop')
+    K['hd_cage'] = (lambda: hd_cage(322), 136, 120, 42, 92, 'prop')
+    K['hd_bones'] = (lambda: hd_bones(323), 72, 48, 36, 26, 'prop')
+    K['hd_fungus_a'] = (lambda: hd_fungus_a(324), 72, 72, 36, 50, 'prop')
+    K['hd_fungus_b'] = (lambda: hd_fungus_b(325), 84, 64, 42, 44, 'prop')
+    K['hd_puddle'] = (lambda: hd_puddle(326), 80, 44, 40, 22, 'wall')         # flat decal: no outline, no ground shadow
+    K['hd_forge'] = (lambda: hd_forge(327), 156, 140, 52, 108, 'prop')
+    K['hd_crates'] = (lambda: hd_crates(328), 112, 100, 46, 70, 'prop')
+    return K
+
+EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1}
+
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
 def off(fn, ox=0.0, oy=0.0):
@@ -773,16 +1181,18 @@ def main(argv):
     a = ap.parse_args(argv); os.makedirs(a.out, exist_ok=True)
     # hash() of tuples of str is salted per process; make seeds stable
     import builtins; builtins.hash = lambda o: int.from_bytes(__import__('hashlib').md5(repr(o).encode()).digest()[:4], 'little')
-    K = KITS[a.kit](); only = set(filter(None, a.only.split(',')))
+    K = {**KITS, **EXTRA_KITS}[a.kit](); only = set(filter(None, a.only.split(',')))
     meta_p = os.path.join(a.out, 'raw.json'); meta = json.load(open(meta_p)) if os.path.exists(meta_p) else {}
     for pid, (fn, W, H, ax, ay, kind) in K.items():
         if only and pid not in only: continue
-        MATS.clear(); CUR_OFF[0] = CUR_OFF[1] = 0.0; sc = reset_scene(a.samples); fn()
+        MATS.clear(); HD_MASK.clear(); CUR_OFF[0] = CUR_OFF[1] = 0.0; sc = reset_scene(a.samples); fn()
         if kind in ('prop', 'tree'): shadow_catcher(8)
         aim_camera(sc, W, H, ax, ay); sc.render.filepath = os.path.join(a.out, pid + '.png')
         bpy.ops.render.render(write_still=True)
         if a.save_blend: bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, pid + '.blend'))
-        meta[pid] = {'w': W, 'h': H, 'ax': ax, 'ay': ay, 'kind': kind}; print('rendered', pid, flush=True)
+        meta[pid] = {'w': W, 'h': H, 'ax': ax, 'ay': ay, 'kind': kind}
+        if HD_MASK: hd_mask_pass(sc, os.path.join(a.out, pid + '_mask.png')); meta[pid]['mask'] = pid + '_mask.png'
+        print('rendered', pid, flush=True)
     json.dump(meta, open(meta_p, 'w'), indent=1, sort_keys=True)
 
 if __name__ == '__main__':

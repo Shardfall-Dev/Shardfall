@@ -111,6 +111,7 @@ jobs:
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
           run abeerdoom   python3 tests/abeerdoom-smoke/run.py "$G"
           run mynocppl    python3 tests/world-smoke/mynoc_people.py "$G"
+          run hollowdeep  python3 tests/hollowdeep-smoke/run.py "$G"
           run ui          python3 tests/ui-smoke/run.py "$G"
           run nameplate   python3 tests/nameplate-smoke/run.py "$G"
           run chat        python3 tests/chat-smoke/run.py "$G"
@@ -123,6 +124,7 @@ jobs:
           run npc3d       python3 tests/npc3d-smoke/run.py "$G"
           run ui-shell    python3 tests/ui-shell-smoke/run.py "$G"
           run keys        python3 tests/keys-smoke/run.py "$G"
+          run map         python3 tests/map-smoke/run.py "$G"
           run controls    python3 tests/controls-smoke/run.py "$G"
           run gm          python3 tests/gm-smoke/run.py "$G"
           exit $fail
