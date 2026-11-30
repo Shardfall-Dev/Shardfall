@@ -173,6 +173,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.105.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.105.html [chrome] [--shots DIR]`
 
+## vNEXT — GM spawn list shows the chosen material and quality
+
+- **GM menu rows follow the Material and Quality pickers.** The spawn list always read "Iron plate chest" whatever was chosen, although the item that landed in the pack was right. Rows and the "Added …" line now name what a click makes (for example "Exceptional Valorite plate chest"); with Default material the row has no metal prefix.
+
 ## v0.105 — cleanup: no first-sight stall for recoloured creatures
 
 A small cleanup and performance pass. No gameplay, art or save format change.
