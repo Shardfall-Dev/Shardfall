@@ -99,6 +99,7 @@ jobs:
           run durability  python3 tests/stability-smoke/durability.py "$G"
           run fixes       python3 tests/stability-smoke/fixes.py "$G"
           run audit068    python3 tests/stability-smoke/audit068.py "$G"
+          run audit101    python3 tests/stability-smoke/audit101.py "$G"
           run equipment   python3 tests/equipment-smoke/run.py "$G"
           run combat      python3 tests/combat-smoke/run.py "$G"
           run magery      python3 tests/magery-smoke/run.py "$G"

@@ -442,7 +442,8 @@ function annMapDraw(g, X, Y, s, f, small) {
   for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y); g.strokeStyle = '#2a5ad8'; g.lineWidth = 3 * D; g.beginPath(); g.ellipse(x, y, 4 * D, 7 * D, 0, 0, 7); g.stroke(); g.fillStyle = '#bcd4ff'; g.beginPath(); g.ellipse(x, y, 2.4 * D, 5 * D, 0, 0, 7); g.fill();
     if (!small || s > 1.2) { g.font = `600 ${f * .8}px ${PXF}`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.textAlign = 'center'; g.strokeText(q.n, x, y + 17 * D); g.fillStyle = '#a8c8ff'; g.fillText(q.n, x, y + 17 * D); } }
   g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)';
-  if (!small) for (const l of ANN.labels) { g.font = `${f * .78}px ${PXF}`; g.fillStyle = '#e8dcc0'; g.strokeText(l.n, X(l.x, l.y), Y(l.x, l.y)); g.fillText(l.n, X(l.x, l.y), Y(l.x, l.y)); }
+  if (!small) for (const l of ANN.labels) { if (l.dungeon && typeof dungeonMapDraw === 'function') continue;   // a dungeon mouth's badge carries its name (src/shopicons.js): one label, not two
+    g.font = `${f * .78}px ${PXF}`; g.fillStyle = '#e8dcc0'; g.strokeText(l.n, X(l.x, l.y), Y(l.x, l.y)); g.fillText(l.n, X(l.x, l.y), Y(l.x, l.y)); }
   for (const t of ANN.towns) { const x = X(t.x, t.y), y = Y(t.x, t.y); g.fillStyle = '#ffe9b0'; g.strokeStyle = '#000'; g.lineWidth = 2 * D; g.fillRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D); g.strokeRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D);
     g.font = `bold ${f * 1.25}px ${PXF}`; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.9)'; g.strokeText(t.n, x, y - 9 * D); g.fillText(t.n, x, y - 9 * D); }
   g.restore();
