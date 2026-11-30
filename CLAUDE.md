@@ -54,6 +54,7 @@ Session-by-session usage is the cost that matters.
 - Movement pace is one constant, `SF.MOVE_SCALE`; tune it there, never per actor. Right mouse walks, Shift runs on computers.
 - Chat is classic overhead speech only; there is no chat window and none may be added unasked. Overhead names are on for every visible actor, drawn via `drawImage` inside `drawEnt`.
 - Human sprites and armour are rendered from 3D models and follow `docs/art/ARMOR_BIBLE.md`: one silhouette per family, recolour masks, `EQ.SLOTS` ids. Creatures get no layered armour, only colour variants.
+- NPCs are drawn from the player's HERO3D sheets (`src/npc3d.js`), dressed by `SF.WARDROBE`; new NPC looks go into the wardrobe data, not the renderer.
 - Creature art: Ludo creatures replace bestiary v1, one at a time; the Ludo orc is the quality standard; never decode every own-layout creature sheet at start (about 28 MB each).
 - Bestiary catalogue `docs/bestiary/catalogue.json` is generated: never edit it by hand. Official values come only from official uo.com pages; community values are labelled community; unknown stays unknown. Taming minimums are the official uo.com ones.
 - Town decoration: towns must feel packed and alive; the town kit and `src/towndecor.js` place it (full rule in docs/STANDING_DECISIONS.md).

@@ -25,6 +25,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `src/rules.js` — the pure rules module (`SF`): items, the 49-skill registry (`SF.SKILL_DEFS`), recipes, materials, crafting and repair math, and the Second Age combat and First Aid rules. No DOM.
 - `src/skills.js` — the skill engine (`SF.SK`): the v8 skill migration, skill checks and gains, real and displayed values, stat gains, creation rules, trainers, every skill's rules (Meditation, Stealth, taming, bard songs, stealing, poisoning, locks and traps, the ten added skills), the content that gives each skill a road to 100.0, and `SK.routes` that proves it. No DOM.
 - `src/wardrobe.js` — NPC wardrobe and faction appearance (`SF.WARDROBE`, pure, deterministic): regional guard uniforms by rank, civilian roles and palettes, activity states, hostile human variants. `src/gear-render.js` draws what it chooses.
+- `src/npc3d.js` — NPCs on the 3D sprites: townsfolk, guards, adventurers, the hireling and human enemies drawn from the HERO3D sheets; outfit from the wardrobe's chest piece, palette recolour of the cloth, wardrobe weapon, simulation pose; `?npc3d=0` turns it off.
 - `src/stats.js` — attribute locks (`SF.STATS`): raise / hold / lower per stat, the lock command, save repair and tooltips. The gains themselves are in `src/skills.js` (`SK.statGain`), which honours the locks. No DOM.
 - `src/creation.js` — the character creation rules (`SF.CREATION`): the shared validator (`validate`, used by the creator, boot and a future server), appearance allowlists, the twelve starting templates, the five starting towns, the skill-driven starter kit and the save conversion of appearances. No DOM.
 - `src/equipment.js` — the equipment rules module (`SF.EQ`): 18 equipment slots, armor families and pieces, material variants (metals, hides, cloth, bone, dragon scale), body-region armor, weight units and carrying capacity, encumbrance, effective attributes, durability and repair risk, the validated item commands (`equipItem`, `unequipItem`, `moveItem`, `dropItem`, `pickupItem`, `splitStack`, `mergeStacks`, `craftItem`, `repairItem`), appearance data and the v0.24 → v0.25 save conversion. No DOM.
@@ -116,7 +117,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tools/combat/` — `weapon_sim.js` (the seeded balance simulation: `node tools/combat/weapon_sim.js Shardfall_v0.97.html 1000 --md docs/combat/WEAPON_V1_1_SIMULATION.md`), `roster_md.js` (the roster table), `load.js` (loads the rules from a build).
 - `docs/magery/` — the Magery kit: brief (`Magery_Brief.txt`), illustrated book (`Shardfall_Spellbook.html`, `Spellbook.md`), `spells.json`, reference math, and `STATUS.md` (what is in, what differs, what is left).
 - `tests/rules.test.js` — deterministic rules tests: `node tests/rules.test.js Shardfall_v0.97.html`
-- `tests/phase7c.test.js` — Living World phase 7 rules (recovery, market, road trips, expeditions): `node tests/phase7c.test.js Shardfall_v0.97.html`
 - `tests/equipment.test.js` — equipment rules tests (slots, layering, carrying capacity, Mithril, exceptional, two-handed, requirements, encumbrance, crafting variants, durability, repair risk, atomic rollback, split/merge, death, migration): `node tests/equipment.test.js Shardfall_v0.97.html`
 - `tests/equipment-smoke/run.py` — paper doll in Chrome (C key, double-click, mouse and touch drag, drop validation, two-handed, context menu, tooltips and comparison, search/sort/filter, split/merge, 600 stacks, encumbrance and recovery, region mitigation, broken armor, meditation, window drag, Armor crafting, vendors, save/reload, v6 → v7 migration, phone): `python3 tests/equipment-smoke/run.py Shardfall_v0.97.html`
 - `tests/creation.test.js` — character creation rules (every template, budgets, duplicates and aliases, names, appearance, kits, towns): `node tests/creation.test.js Shardfall_v0.97.html`
@@ -157,7 +157,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/wardrobe.test.js` — the NPC wardrobe (data validation, determinism, regional uniforms, real equipment untouched, every piece resolves in SF.GEAR): `node tests/wardrobe.test.js Shardfall_v0.97.html`
 - `tests/server/` — server suites (`npm run test:unit` needs nothing; `npm run test:server` needs `server/dev/docker-compose.yml`): protocol, rules adapter and crypto units; accounts and sessions (register, email verification, login, logout, reset, expired / revoked sessions, CSRF, origins, rate limits, Google/Apple plumbing, export, deletion); characters (server-side validation, starter kit, forged values, names and slots under concurrency, ownership, delete / restore / purge); realtime (authenticated upgrade, two accounts' presence, takeover, reconnect, limits, refusing client-authoritative messages).
 - `tests/e2e/online_flow.py` — two accounts in Chrome (desktop and an iPhone-sized touch browser): register, confirm by email, create with the creator, meet in the lobby, sign out; the offline save is byte-identical afterwards: `python3 tests/e2e/online_flow.py`
-- `tests/map-smoke/run.py` — the turned maps: walking left, right, up and down on screen goes the same way on the map, north up-right, Fit keeps the player on the map: `python3 tests/map-smoke/run.py Shardfall_v0.97.html`.
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.97.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.97.html`.
@@ -168,7 +167,47 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.97.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.97.html [chrome] [--shots DIR]`
 
-## vNEXT — the maps turn with the camera
+## vNEXT — the living wilds
+
+Every wild region between the towns now has its share of life and danger (`src/wilds.js`): about 2,950 creatures at the start instead of 1,265.
+- **More wildlife** for each biome, spread over several homes in each 150 m cell: deer, hares, harts, boars, sheep, horses, cows, snappers.
+- **Danger grows with the distance from town**, as in the classic game: hounds, rats and small spiders near town; wolves, orcs, lizardfolk, harpies, ratmen and bandits further out; trolls, ettins, ogres, earth elementals and bigger war bands deep in the wilds.
+- **The wandering dead** (skeletons, zombies, wraiths, skeletal knights) rise in the open at night away from town and sink at dawn.
+- **Highwaymen** keep to the roads in the mid and far wilds, and **wild camps** (an orc camp in the woods, a bandit camp on the plains, a lizardfolk camp in the swamp, an ogre or harpy roost in the hills) hold a war band with its leader.
+- Nothing older moves: the pass runs after the other populations on its own seeded stream, the starter slice and town ground get nothing, and `?wilds=off` leaves it out.
+
+**Performance.** The busier world costs about what the old one did:
+- **Creature pace.** A creature well away from you (beyond 40 m, off screen) that is not fighting you acts on a slower beat, after the passive and active AI speeds of a classic shard: calm creatures every 0.8 s, busy ones (fleeing, walking home, fighting each other) every 0.2 s, with the time saved up. Anything that changes its state or target, or you coming near, wakes it at once. With the simulation tiers on (the default) the tiers already do this; the pace covers `?tiers=off`. `?pace=off` steps every creature every step.
+- **Long moves in short pieces**, so a creature stepped with a long time step (the pace, tier B) slides round a fence instead of jumping it.
+- **No path search for a clear straight line** (the walker gets the same two-point path the search would have smoothed to); door lookups, the hireling's foe and body search and weapon-proc upkeep go through indexes instead of scanning every actor every step.
+- Measured on one machine with every actor stepped (`?tiers=off`): the town-life step 6.7 → 4.1 ms, the three-day ecosystem run 6.5 → 4.8 ms (the same build without the wilds: 3.8 and 4.1 ms). With tiers on: 1.3 ms.
+
+No save format change.
+
+## v0.97 — NPCs on the 3D sprites, dressed by who they are
+Every townsperson, guard, NPC adventurer, the hireling Wren and the human enemies (bandits, smugglers, the drowned captain) are now drawn from the same Blender-rendered sheets as the player, instead of the old Scout sprites. What each one wears comes from the NPC wardrobe (`src/wardrobe.js`), which follows `docs/art/NPC_LOOK_ASSIGNMENTS.md` and the costume matrix.
+- **Outfit.** The chest piece the wardrobe gives an NPC picks the sheet, the same rule as the player: plate, chain or ringmail, or leather, studded or bone. Guards wear their regional kit by rank (Mynoc, Vespar and Moonglen in chain, Skara Bryn in studded leather, Saltmarsh in ringmail, captains in plate where their region has it). Without chest armour, blacksmiths, apron trades and labourers (farmers, fishers, sailors, miners, woodcutters, tanners, cooks, innkeepers) wear the work clothes, and everyone else the common clothes. Adventurers and Wren show their real equipment.
+- **Colour.** The common and work clothes take each NPC's wardrobe palette: the shirt (or robe) colour on the shirt, the trouser colour on the trousers, with the rendered folds and shading kept. Skin, hair, leather, the apron and armour keep their rendered look. A crowd now varies the way the look docs ask, from the same five outfits.
+- **Held.** Guards and human enemies hold their wardrobe weapon (mace, sword, spear, glaive, shortbow, dagger), and miners and woodcutters at work their pickaxe or hatchet, drawn like the player's weapon.
+- **Motion.** NPCs walk, run, take the war stance, swing with their weapon's attack, flinch when hit and lie down when knocked down, all from the simulation's own timing.
+- **Unchanged.** NPC names, save ids, rules, combat and the save format are untouched. Nothing an NPC wears is an item: no loot, no stats. `?npc3d=0` brings back the old sprites, and a page opened from disk keeps them (as with the 3D player).
+- **Helmets and shields.** Five helmets (open, closed, norse, bascinet, plate) and four shields (metal, heater, kite, wooden) are rendered as their own sheets from models already owned and drawn over the outfit. Most guards wear their wardrobe helmet and many carry a shield, never beside a two-handed spear, glaive or bow. The 3D player wears them too.
+- **Robes, tabards and cloaks.** Three new outfits from Ludo (33 credits, both bodies): robed roles (mages, priests, healers, scholars, bankers, nobles) wear a robe in their robe colour, guards in mail wear a tabard over it in their regional colour, and rangers, outlaws, boat folk and leather-clad guards wear a hooded cloak.
+- **Not yet.** Heraldry on the tabard, caps, hoods and hats, aprons other than the work clothes, and most props (fishing rod, book, lantern). The female cloak hangs a little stiff and wide. The wardrobe still records every missing piece.
+
+## v0.96 — Sprint moves to the action buttons; windows no longer hide the HUD or stop WASD
+
+- **Sprint** used to sit alone in the bottom-left corner, where the Game Master badge covered it. It now lives in the right-hand action cluster with Bar, Peace/War, Interact and Cancel, on phones and computers alike. In the left-handed layout the cluster moves left and the Game Master badge moves to the right, so it never covers a button.
+- **Windows keep the HUD.** Opening the backpack, skills, journal or any other window used to hide the hotbar, Sprint, Peace/War and Attack buttons. They now stay on screen; a window still draws over them where it overlaps on a small phone, so its own buttons stay tappable.
+- **WASD and Shift keep working** with a window open, as in the classic game. Only a focused text field (the backpack search, chat, the Game Master boxes) takes the keys. The full-screen map still hides the HUD.
+
+No save change, no rules change.
+- `tests/phase7c.test.js` — Living World phase 7 rules (recovery, market, road trips, expeditions): `node tests/phase7c.test.js Shardfall_v0.97.html`
+- `tests/map-smoke/run.py` — the turned maps: walking left, right, up and down on screen goes the same way on the map, north up-right, Fit keeps the player on the map: `python3 tests/map-smoke/run.py Shardfall_v0.97.html`.
+- `tests/hero3d-smoke/run.py` — the 3D player in Chrome: all five outfits on both bodies, the chest piece picking the outfit, all 15 weapons, sheets loading, the Scout fallback and `?hero3d=0`: `python3 tests/hero3d-smoke/run.py Shardfall_v0.97.html [chrome]`
+- `tests/npc3d-smoke/run.py` — NPCs on the 3D sprites in Chrome: every townsperson, guard, adventurer and human enemy gets a 3D look, guards in armour with a weapon, blacksmiths in work clothes, robed roles in their robe colour, palette variety, drawing from the sheets, the recolour keeping skin, `?npc3d=0`: `python3 tests/npc3d-smoke/run.py Shardfall_v0.97.html [chrome]`
+
+## v0.95 — the maps turn with the camera
 
 The game is seen from an isometric camera, but the minimap and the world map were drawn north-up, so walking left on screen walked south-west on the map: the maps sat 45° off the world. Now both maps are turned 45° the same way as the camera, as UO's radar is. Walking left on screen walks left on the map, up is up, right is right, and north points up-right (the N badge on the minimap sits on its up-right edge). Everything drawn on the maps turns with them: towns, roads, moongates, pins, the quest marker, shrines, creatures and the player arrow. Labels stay upright. Pan, pinch, Fit and World work as before.
 
@@ -177,9 +216,7 @@ The game is seen from an isometric camera, but the minimap and the world map wer
 - Test: `python3 tests/map-smoke/run.py Shardfall_v0.97.html` (in CI).
 
 ## v0.92 — Living World phase 7 complete: healers, a living market, road trips and dungeon expeditions
-
 The last phase of the Living World. The rules are pure functions in `src/world.js` so the server can run them later. No save version change: the new state is additive.
-
 - **People heal and look after each other.** Resting heals about four times faster than working. A hurt or poisoned townsperson or guard walks to the town healer (Brother Lune, Old Rowan, Sister Moira, Mynoc's Quiet Ward) or home to bed. The healers, Hale and the healer adventurer bandage the wounded and cure poison with the same First Aid rules you use, never during a fight.
 - **Shops have real stock, prices and purses.** Buy out a smith's swords and they are gone until more are made, from the town's own ore, logs or fish. Scarce goods cost up to half again; a glut sells cheaper. A keeper pays only from the purse, so selling forty hides empties it. Bandages, arrows, reagents, food and basic tools never run out. Tobin's cargo restocks the town he reaches, unless raiders take it. NPC adventurers trade through the same shelves.
 - **More camps take to the roads.** Scalemire's lizardmen patrol the road near their marsh, and Cutpurse Hollow's bandits lie in wait beside theirs. Harpies, trolls, ettins and giant spiders keep their own ground.
@@ -202,6 +239,21 @@ New characters now start in **Abeerdoom**, the royal capital of Anniabreen, buil
 - **Starting town:** Abeerdoom is the first town in the creator and every profession suggests it; the others are still there.
 - **Not in this build:** the rest of the Ludo stone set (phase 2), town routines such as the guard change, porters and the court procession (phase 3), Lord Scottish's unique armour (later).
 - Plan, landmark table, bridges and buildings: `docs/design/abeerdoom-plan.md`. Server: the world export, economy (four more bankers) and spawns are regenerated; server unit tests updated for ten banks.
+
+## v0.85 — The 3D player: dressed armour sets on both bodies, with every weapon
+
+The player is now drawn from 3D renders instead of the Scout sheets.
+- **Outfits.** There are five dressed outfits: common clothes, work clothes, leather, chain and plate. Each is a Ludo figure fitted to the male and the female body, with clean gloved fists in place of the retargeted hands. The worn chest piece picks the outfit: plate, chain or ringmail, or leather, studded or bone. With no chest armour, a tunic-slot garment shows the work clothes, and anything else shows the common clothes. The body is the one chosen at character creation.
+- **Weapons.** The 15 game weapons are drawn as a second sheet over the outfit, with the arm and hand still in front. The mace shows the war mace. Each weapon family has its own attack: dagger thrust, sword slash, mace bash, polearm thrust, bow and crossbow. The crossbow now sits level in the hand. Idle, walk and run show the weapon held at the side.
+- **Clips.** Every outfit has 14 clips in 8 directions (idle, walk, run, war stance, war walk, five attacks, cast, hit and death), with 128 px cells and the feet at 64,106, the same contract as before.
+- **Where the sheets live.** The sheets are not embedded. They live in `assets/art/blender/hero3d/v1.0.0/`, beside the build, and the game loads only the look the player wears. Pages publishes the folder too.
+- **Fallback.** A missing sheet falls back to the Scout sheets. `?hero3d=0` turns the 3D player off, and a page opened straight from disk (file://) uses the Scout sheets, because sheets loaded from disk would block the canvas reads that nameplates and picking need.
+- **Pipeline.** `tools/art-pipeline/build_hero3d.py` rebuilds everything from the committed inputs. On the owner's RTX 4090 that took about 30 minutes for both bodies.
+- **Unchanged.** There is no save format change, no rules change, and NPCs keep their current sprites.
+- **Not yet.** Per-piece armour mixing (for example a plate chest with leather legs) shows the chest's whole set. Cloaks are not drawn on the 3D player yet (helmets and shields are, since v0.88).
+
+
+
 
 ## v0.82 — Slower movement, UO mouse walking and a red outline on your attack target
 

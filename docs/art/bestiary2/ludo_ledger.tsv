@@ -98,3 +98,15 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-29T08:55Z	3	harpy	animate3DModel idle	a540d1a5-6da4-4c20-8d3a-98b8cdec8fce	0.5	succeeded	clips3
 2026-11-29T08:55Z	3	harpy	animate3DModel attack	9761ee56-174f-4b54-b8cb-bc6f4f71f29c	0.5	succeeded	clips3
 2026-11-29T08:55Z	3	harpy	animate3DModel hit	d15e46d0-e456-4058-87ed-723d80005de0	0.5	succeeded	clips3
+2026-11-29T14:21Z	outfits-v1.1.0	outfit_robe	create3DModelImage	56ddbf9a-b781-4f2b-9f9e-6b301e8266db	0.5	succeeded	concept a1 (outfit, not a creature)
+2026-11-29T14:21Z	outfits-v1.1.0	outfit_tabard	create3DModelImage	62227355-7f67-4c8c-95cf-1b08c5a0da37	0.5	succeeded	concept a1 (outfit, not a creature)
+2026-11-29T14:21Z	outfits-v1.1.0	outfit_cloak	create3DModelImage	4a4fcaaf-b798-4208-8a78-79823b6bfd4e	0.5	succeeded	concept a1 (outfit, not a creature)
+2026-11-29T14:21Z	outfits-v1.1.0	f_outfit_robe	create3DModelImage	082e7443-a593-451a-a42c-ceb0f749c5bf	0.5	succeeded	concept a1 (outfit, not a creature)
+2026-11-29T14:21Z	outfits-v1.1.0	f_outfit_tabard	create3DModelImage	9e726fb3-d733-4f84-a839-af67b01507e2	0.5	succeeded	concept a1 (outfit, not a creature)
+2026-11-29T14:21Z	outfits-v1.1.0	f_outfit_cloak	create3DModelImage	41c14724-8fe6-4a0f-b6b6-f540a1d1f2aa	0.5	succeeded	concept a1 (outfit, not a creature)
+2026-11-29T14:23Z	outfits-v1.1.0	outfit_robe	create3DModel prop+rig smpl	29bbbe0f-2a82-4234-be11-9f939eaffd99	5	succeeded	outfit, not a creature
+2026-11-29T14:23Z	outfits-v1.1.0	outfit_tabard	create3DModel prop+rig smpl	76c26e4e-7a72-47de-8f10-84906424b932	5	succeeded	outfit, not a creature
+2026-11-29T14:23Z	outfits-v1.1.0	outfit_cloak	create3DModel prop+rig smpl	c3a376be-06be-425a-a276-09e447795a71	5	succeeded	outfit, not a creature
+2026-11-29T14:23Z	outfits-v1.1.0	f_outfit_robe	create3DModel prop+rig smpl	4eb9d35f-e622-4fbf-80ab-ce44162ad3cd	5	succeeded	outfit, not a creature
+2026-11-29T14:23Z	outfits-v1.1.0	f_outfit_tabard	create3DModel prop+rig smpl	b9cb3471-12b6-4835-a8e0-e4c114181b94	5	succeeded	outfit, not a creature
+2026-11-29T14:23Z	outfits-v1.1.0	f_outfit_cloak	create3DModel prop+rig smpl	c3a08a9e-647d-47eb-9bb7-53052fa78ba7	5	succeeded	outfit, not a creature

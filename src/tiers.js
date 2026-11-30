@@ -15,7 +15,8 @@
    Never below B: the guards (they must answer a fight in their town) and the travelling merchant (his journey is the content).
    An actor's id, state and position never change on a tier change except by that schedule rule, so nothing is duplicated:
    the tests move the player across the world and check the registry, the spawner counts and the actor list.
-   Disable with ?tiers=off (every actor every step, for comparison). */
+   Disable with ?tiers=off (every actor at full detail, for comparison; creatures off screen still keep the AI pace, MON_PACE in
+   src/game.js; add ?pace=off for every actor every step). */
 const TIER = { on: !/[?&#]tiers=off\b/.test(location.search + location.hash), radii: { a: SIM.TIER.A, b: SIM.TIER.B }, view: 0,
   counts: { A: 0, B: 0, C: 0, busy: 0 }, last: { A: 0, B: 0, C: 0, busy: 0 }, seen: -1, woke: 0, placed: 0, walked: 0 };
 const TIER_FIXED = { player: 1, pet: 1, summon: 1, hireling: 1 };
