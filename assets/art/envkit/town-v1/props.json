@@ -1,0 +1,610 @@
+{
+ "_note": "see tools/envkit/town_pack.py for the fields; src = assets/art/envkit/town-v1/ludo/<src>.webp",
+ "td_alchemy_table": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "alchemy_table_1",
+  "w": 64
+ },
+ "td_armor_chain": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "armor_chain_1",
+  "w": 40
+ },
+ "td_armor_leather": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "armor_leather_1",
+  "w": 40
+ },
+ "td_armor_plate": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "armor_plate_1",
+  "w": 40
+ },
+ "td_armor_royal": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "armor_royal_1",
+  "w": 42
+ },
+ "td_banner_blue": {
+  "col": [
+   0.15,
+   0.15
+  ],
+  "flip": true,
+  "hue": 200,
+  "src": "banner_pole_1",
+  "w": 40
+ },
+ "td_banner_red": {
+  "col": [
+   0.15,
+   0.15
+  ],
+  "src": "banner_pole_2",
+  "w": 40
+ },
+ "td_barrels": {
+  "col": [
+   0.35,
+   0.35
+  ],
+  "src": "barrels_1",
+  "w": 46
+ },
+ "td_beehives": {
+  "col": [
+   0.35,
+   0.35
+  ],
+  "src": "beehives_1",
+  "w": 46
+ },
+ "td_bench_stone": {
+  "col": [
+   0.42,
+   0.28
+  ],
+  "src": "bench_stone_1",
+  "w": 56
+ },
+ "td_bench_wood": {
+  "col": [
+   0.45,
+   0.28
+  ],
+  "src": "bench_1",
+  "w": 62
+ },
+ "td_bow_rack": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "bow_rack_1",
+  "w": 56
+ },
+ "td_brazier": {
+  "col": [
+   0.25,
+   0.25
+  ],
+  "src": "brazier_1",
+  "w": 34
+ },
+ "td_butcher_block": {
+  "col": [
+   0.35,
+   0.35
+  ],
+  "src": "butcher_block_1",
+  "w": 50
+ },
+ "td_candelabra": {
+  "col": [
+   0.15,
+   0.15
+  ],
+  "src": "candelabra_1",
+  "w": 26
+ },
+ "td_cart_wheel": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "cart_wheel_1",
+  "w": 40
+ },
+ "td_cask_rack": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "cask_rack_1",
+  "w": 64
+ },
+ "td_chicken_coop": {
+  "col": [
+   0.5,
+   0.5
+  ],
+  "src": "chicken_coop_1",
+  "w": 70
+ },
+ "td_crates": {
+  "col": [
+   0.35,
+   0.35
+  ],
+  "src": "crates_1",
+  "w": 48
+ },
+ "td_dress_form": {
+  "col": [
+   0.25,
+   0.25
+  ],
+  "src": "dress_form_1",
+  "w": 34
+ },
+ "td_firewood": {
+  "col": [
+   0.45,
+   0.3
+  ],
+  "src": "firewood_1",
+  "w": 60
+ },
+ "td_fish_crates": {
+  "col": [
+   0.35,
+   0.35
+  ],
+  "src": "fish_crates_1",
+  "w": 54
+ },
+ "td_flower_cart": {
+  "col": [
+   0.4,
+   0.4
+  ],
+  "src": "flower_cart_1",
+  "w": 64
+ },
+ "td_flowerbed": {
+  "base": 0.25,
+  "col": [
+   0.5,
+   0.5
+  ],
+  "src": "flowerbed_round_1",
+  "w": 70
+ },
+ "td_flowerpots": {
+  "col": null,
+  "src": "flowerpots_1",
+  "w": 34
+ },
+ "td_fountain": {
+  "base": 0.25,
+  "col": [
+   1.45,
+   1.45
+  ],
+  "src": "fountain_1",
+  "w": 150
+ },
+ "td_gallows": {
+  "col": [
+   0.9,
+   0.9
+  ],
+  "src": "gallows_1",
+  "w": 110
+ },
+ "td_grass_tuft": {
+  "col": null,
+  "shadow": false,
+  "src": "grass_tuft_1",
+  "w": 30
+ },
+ "td_handcart": {
+  "col": [
+   0.4,
+   0.4
+  ],
+  "src": "handcart_1",
+  "w": 64
+ },
+ "td_hay_bales": {
+  "col": [
+   0.45,
+   0.35
+  ],
+  "src": "hay_bales_1",
+  "w": 64
+ },
+ "td_hay_wagon": {
+  "col": [
+   0.9,
+   0.6
+  ],
+  "src": "hay_wagon_1",
+  "w": 120
+ },
+ "td_hedge": {
+  "col": [
+   0.42,
+   0.3
+  ],
+  "src": "hedge_box_1",
+  "w": 56
+ },
+ "td_herb_rack": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "herb_rack_1",
+  "w": 56
+ },
+ "td_hide_rack": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "hide_rack_1",
+  "w": 50
+ },
+ "td_hitching_rail": {
+  "col": [
+   0.5,
+   0.15
+  ],
+  "src": "hitching_rail_1",
+  "w": 64
+ },
+ "td_instruments": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "instruments_1",
+  "w": 44
+ },
+ "td_jewel_table": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "jewel_table_1",
+  "w": 60
+ },
+ "td_lantern": {
+  "col": [
+   0.12,
+   0.12
+  ],
+  "src": "lantern_1",
+  "w": 26
+ },
+ "td_lantern_double": {
+  "col": [
+   0.14,
+   0.14
+  ],
+  "src": "lantern_double_1",
+  "w": 44
+ },
+ "td_notice_board": {
+  "col": [
+   0.4,
+   0.2
+  ],
+  "src": "notice_board_1",
+  "w": 56
+ },
+ "td_obelisk": {
+  "col": [
+   0.4,
+   0.4
+  ],
+  "src": "obelisk_1",
+  "w": 50
+ },
+ "td_pig_pen": {
+  "base": 0.25,
+  "col": [
+   0.8,
+   0.8
+  ],
+  "src": "pig_pen_1",
+  "w": 100
+ },
+ "td_planter_box": {
+  "col": [
+   0.42,
+   0.28
+  ],
+  "src": "planter_box_1",
+  "w": 56
+ },
+ "td_polearm_rack": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "polearm_rack_1",
+  "w": 50
+ },
+ "td_rubbish": {
+  "col": null,
+  "src": "rubbish_1",
+  "w": 46
+ },
+ "td_sacks": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "sacks_1",
+  "w": 50
+ },
+ "td_scaffold": {
+  "col": [
+   0.5,
+   0.5
+  ],
+  "src": "scaffold_1",
+  "w": 80
+ },
+ "td_scroll_shelf": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "scroll_shelf_1",
+  "w": 56
+ },
+ "td_shelf_cloth": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "shelf_cloth_1",
+  "w": 56
+ },
+ "td_shelf_potions": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "shelf_potions_1",
+  "w": 56
+ },
+ "td_shelf_provisions": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "shelf_provisions_1",
+  "w": 56
+ },
+ "td_shield_display": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "shield_display_1",
+  "w": 56
+ },
+ "td_shrub_flowering": {
+  "col": [
+   0.25,
+   0.25
+  ],
+  "src": "shrub_flowering_1",
+  "w": 44
+ },
+ "td_shrub_round": {
+  "col": [
+   0.25,
+   0.25
+  ],
+  "src": "shrub_round_1",
+  "w": 40
+ },
+ "td_signpost": {
+  "col": [
+   0.12,
+   0.12
+  ],
+  "src": "signpost_1",
+  "w": 40
+ },
+ "td_stall_bread": {
+  "col": [
+   0.8,
+   0.6
+  ],
+  "src": "stall_bread_1",
+  "w": 110
+ },
+ "td_stall_cloth": {
+  "col": [
+   0.8,
+   0.6
+  ],
+  "src": "stall_cloth_1",
+  "w": 110
+ },
+ "td_stall_fish": {
+  "col": [
+   0.8,
+   0.6
+  ],
+  "src": "stall_fish_1",
+  "w": 110
+ },
+ "td_stall_meat": {
+  "col": [
+   0.8,
+   0.6
+  ],
+  "src": "stall_meat_1",
+  "w": 110
+ },
+ "td_stall_pottery": {
+  "col": [
+   0.8,
+   0.6
+  ],
+  "src": "stall_pottery_1",
+  "w": 110
+ },
+ "td_stall_produce": {
+  "col": [
+   0.8,
+   0.6
+  ],
+  "src": "stall_produce_1",
+  "w": 110
+ },
+ "td_statue_king": {
+  "col": [
+   0.45,
+   0.45
+  ],
+  "src": "statue_king_1",
+  "w": 60
+ },
+ "td_statue_knight": {
+  "col": [
+   0.42,
+   0.42
+  ],
+  "src": "statue_knight_1",
+  "w": 56
+ },
+ "td_statue_lion": {
+  "col": [
+   0.4,
+   0.4
+  ],
+  "src": "statue_lion_1",
+  "w": 60
+ },
+ "td_stocks": {
+  "col": [
+   0.45,
+   0.3
+  ],
+  "src": "stocks_1",
+  "w": 60
+ },
+ "td_torch_post": {
+  "col": [
+   0.1,
+   0.1
+  ],
+  "src": "torch_post_1",
+  "w": 18
+ },
+ "td_tree_blossom": {
+  "base": 0.12,
+  "col": [
+   0.15,
+   0.15
+  ],
+  "src": "tree_blossom_1",
+  "w": 84
+ },
+ "td_tree_cypress": {
+  "base": 0.15,
+  "col": [
+   0.15,
+   0.15
+  ],
+  "src": "tree_cypress_1",
+  "w": 30
+ },
+ "td_tree_planter": {
+  "col": [
+   0.3,
+   0.3
+  ],
+  "src": "tree_planter_1",
+  "w": 44
+ },
+ "td_tree_small": {
+  "base": 0.12,
+  "col": [
+   0.15,
+   0.15
+  ],
+  "src": "tree_small_1",
+  "w": 80
+ },
+ "td_tree_small_b": {
+  "base": 0.12,
+  "col": [
+   0.15,
+   0.15
+  ],
+  "src": "tree_small_2",
+  "w": 80
+ },
+ "td_trough": {
+  "col": [
+   0.48,
+   0.3
+  ],
+  "src": "trough_1",
+  "w": 64
+ },
+ "td_veg_plot": {
+  "base": 0.25,
+  "col": null,
+  "src": "veg_plot_1",
+  "w": 90
+ },
+ "td_washing_line": {
+  "col": [
+   0.7,
+   0.1
+  ],
+  "src": "washing_line_1",
+  "w": 96
+ },
+ "td_weapon_rack": {
+  "col": [
+   0.42,
+   0.25
+  ],
+  "src": "weapon_rack_1",
+  "w": 60
+ },
+ "td_well": {
+  "col": [
+   0.5,
+   0.5
+  ],
+  "src": "well_roofed_2",
+  "w": 64
+ }
+}
