@@ -29,6 +29,14 @@ with sync_playwright() as p:
         for wid, model in pg.evaluate("Object.entries(__SF.HERO3D.weapons).map(([k, v]) => [k, v[0]])"):
             pg.evaluate("w => { __SF.P.equip.weapon = { id: w, qty: 1 }; }", wid)
             ok(pg.evaluate('__SF.h3Weapon()') == 'weapon_' + model, '%s: %s held -> weapon_%s' % (body, wid, model))
+        # v0.91: every registry weapon without its own model draws a real weapon of its attack family, never a tool; the War Mace draws the war mace
+        for wid, got, fam, mfam in pg.evaluate("""() => Object.keys(__SF.SF.WEAPONS).filter(id => id !== 'unarmed' && !__SF.HERO3D.weapons[id]).map(id => {
+              __SF.P.equip.weapon = { id, qty: 1 }; const g = __SF.h3Weapon(), e = Object.values(__SF.HERO3D.weapons).find(v => 'weapon_' + v[0] === g);
+              return [id, g, __SF.SF.WEAPONS[id].fam, e ? e[1] : null]; })"""):
+            ok(got and got not in ('weapon_pickaxe', 'weapon_hatchet', 'weapon_knife') or wid in ('cleaver', 'butcherknife'), '%s: %s draws a weapon model, not a tool (%s)' % (body, wid, got))
+            ok(mfam == fam, '%s: %s model shares its attack family %s (%s)' % (body, wid, fam, mfam))
+        pg.evaluate("() => { __SF.P.equip.weapon = { id: 'warmace', qty: 1 }; }")
+        ok(pg.evaluate('__SF.h3Weapon()') == 'weapon_war_mace', '%s: the War Mace draws the war mace model' % body)
         # draw every outfit with the war mace, after its sheets load; a shot of each
         for s in ('common', 'work', 'leather', 'chain', 'plate'):
             pg.evaluate("s => { const P = __SF.P; for (const k of ['chest', 'tunic']) delete P.equip[k]; if (s === 'work') P.equip.tunic = { id: 'garment', qty: 1 }; else if (s !== 'common') P.equip.chest = { id: { leather: 'leather_tunic', chain: 'chain_tunic', plate: 'plate_chest' }[s], qty: 1 }; P.equip.weapon = { id: 'mace', qty: 1 }; }", s)

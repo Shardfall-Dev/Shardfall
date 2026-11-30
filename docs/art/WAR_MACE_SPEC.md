@@ -25,6 +25,15 @@ The model is built by `tools/art-pipeline/blender/build_war_mace.py`, which outp
 - For recolouring, the metal is mask R and takes the item's metal material. The yellow wrap is mask B (fixed paint), so a
   dyed or material-tinted mace keeps its yellow grip.
 
+### In the game (v0.91)
+
+- Backpack, Character slots, shops and tooltips: `assets/backpack-icons/v1.0.2/icons_64/warmace.png`, rendered from the GLB above with
+  `tools/art-pipeline/icons/` (three.js in headless Chromium, head to the upper right, lit from the upper left; 0 credits).
+- 3D player: the `war_mace` weapon sheets of `assets/art/blender/hero3d/v1.0.0/` (idle, walk, run, war idle, war walk, Bash1h).
+- Paper doll ("New art") and older sprite rig: the `warmace` geometry in `src/human-rig.js`.
+- Owner, 2026-11-29: the mace is held low in peace mode and raised only in war mode (the WarIdle/WarWalk sheets already do this),
+  so the peace pose stays as rendered.
+
 ### How it is held (target poses)
 
 1. **Standing (peace).** The arm hangs relaxed at the side, the elbow slightly bent, and the hand makes a closed fist around the grip.
