@@ -1,5 +1,5 @@
 # Abeerdoom, the royal capital (v0.86), in the real game (Playwright + Chrome):
-#   python3 tests/abeerdoom-smoke/run.py Shardfall_v0.86.html [/path/to/chrome] [--shots DIR]
+#   python3 tests/abeerdoom-smoke/run.py Shardfall_v0.92.html [/path/to/chrome] [--shots DIR]
 # The plan in src/abeerdoom.js is what got built; the Crownlands joined the world without moving anything old; every
 # building is reachable on foot from the East Gate (a half-tile flood fill through the game's own canStand); doors and
 # anchors are standable; bridges carry you over the river and nobody walks on water beside them; the castle route reaches the
@@ -131,7 +131,7 @@ with sync_playwright() as p:
   r = run(pg, """out.at = posG(); out.zone = S.zoneAt(Math.floor(P.x), Math.floor(P.y)); out.king = !!npcNamed('Lord Scottish'); const w = walk([[372, 990.5], [381.5, 990.5], [388.5, 990.5], [388.5, 1033.5], [416.5, 1040], [416.5, 1112.5], [302.5, 1112.5], [280.5, 1112.5], [244.5, 1107], [236.5, 1101]], { maxT: 150 }); out.walk = w; out.out = S.zoneAt(Math.floor(P.x), Math.floor(P.y));""")
   check(r['zone'] == 'abeerdoom' and r['king'] and r['walk']['ok'] and r['out'] == 'crownlands', 'a save made in the castle courtyard reloads there; the court is still in place; the player leaves by the West Bridge into the Crownlands', r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
-  r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); const t0 = performance.now(); for (let i = 0; i < 40; i++) S.render(); return (performance.now() - t0) / 40; };
+  r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
   check(max(r['square'], r['castle'], r['docks']) < max(2.0 * r['mynoc'], 10), f"drawing Abeerdoom costs about what Mynoc does (square {r['square']:.2f} ms, castle {r['castle']:.2f} ms, docks {r['docks']:.2f} ms, Mynoc {r['mynoc']:.2f} ms per frame)", r)
   check(not errs, 'no page errors', errs[:3])

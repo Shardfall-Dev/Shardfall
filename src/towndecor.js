@@ -1,0 +1,215 @@
+/* ---------------- Town decoration (town-v1 kit, owner request 2026-11-29: "it can't be so empty") ----------------
+   The props are Ludo paintings packed by tools/envkit/town_pack.py into src/envkit-art-town.js (ENV_SPR ids td_*).
+   townDecor() runs once after the whole world is generated. It dresses every town in three passes, all deterministic
+   (hash of the tile, never Math.random), so the server's exported colliders and every client agree:
+     1. streets: lanterns, benches, flower beds, planters, shrubs and small trees on the grass and earth beside the roads
+     2. walls:   barrels, crates, sacks, firewood, pots and rubbish against the outside walls (never on a door side)
+                 and back yards behind homes: vegetable plots, chicken coops, washing lines, beehives
+     3. inside:  what each shop sells, on display along its back and side walls (armour stands and weapon racks at the
+                 smith and armourer, potions at the alchemist, bolts of cloth at the tailor, casks at the inn ...)
+   Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS.
+   Nothing is placed on a road, a door approach, a building, water, a blocking tile or another collider, and every
+   collidable prop keeps a free ring around it, so no street, door or alley closes. ?decor=off leaves it all out. */
+const TD_OFF = typeof location !== 'undefined' && /[?&]decor=off\b/.test(location.search || '');
+const TD = { n: 0, towns: {}, pts: [], keep: [], why: {} };
+const tdNo = w => { TD.why[w] = (TD.why[w] || 0) + 1; return false; };
+const TD_DENSITY = { abeerdoom: 1, vespar: .7, mynoc: .45, quay: .6 };   // the capital is packed; the mining town stays a working town
+
+/* interiors: building role / kind / id → display props (first match wins) */
+const TD_SHOP = [
+  [/hall|throne|council|hold/, ['td_armor_royal', 'td_candelabra', 'td_armor_plate', 'td_candelabra', 'td_shield_display']],
+  [/barracks|guard|watch/, ['td_armor_chain', 'td_weapon_rack', 'td_armor_plate', 'td_polearm_rack', 'td_shield_display']],
+  [/armour|armor|arms|armoury/, ['td_armor_plate', 'td_armor_chain', 'td_shield_display', 'td_armor_leather', 'td_weapon_rack']],
+  [/smith|forge|weapon/, ['td_weapon_rack', 'td_polearm_rack', 'td_shield_display', 'td_armor_chain']],
+  [/bow|fletch/, ['td_bow_rack', 'td_bow_rack', 'td_barrels']],
+  [/tailor|needle|cloth|outfit|weav/, ['td_shelf_cloth', 'td_dress_form', 'td_shelf_cloth', 'td_dress_form']],
+  [/mortar|reagent|alchem|mage|spire|herb/, ['td_shelf_potions', 'td_alchemy_table', 'td_herb_rack', 'td_shelf_potions']],
+  [/heal|mercy|ward|temple|chapel/, ['td_shelf_potions', 'td_herb_rack', 'td_candelabra', 'td_candelabra']],
+  [/jewel|mint/, ['td_jewel_table', 'td_jewel_table', 'td_candelabra']],
+  [/inn|tavern|kettle/, ['td_cask_rack', 'td_barrels', 'td_cask_rack']],
+  [/butcher|kitchen/, ['td_butcher_block', 'td_barrels', 'td_sacks']],
+  [/fish/, ['td_fish_crates', 'td_fish_crates', 'td_barrels']],
+  [/tann/, ['td_hide_rack', 'td_hide_rack', 'td_barrels']],
+  [/music|lute|bard|conserv/, ['td_instruments', 'td_instruments', 'td_candelabra']],
+  [/scribe|library|charter|office|architect/, ['td_scroll_shelf', 'td_scroll_shelf', 'td_candelabra']],
+  [/provision|chandl|supply|trade|store|exchange|general|weigh|ware|custom/, ['td_shelf_provisions', 'td_sacks', 'td_barrels', 'td_crates', 'td_shelf_provisions']],
+  [/stable|mews/, ['td_hay_bales', 'td_sacks', 'td_barrels']],
+  [/joinery|carpent|tinker|shipwright/, ['td_firewood', 'td_crates', 'td_cart_wheel']] ];
+/* outside walls by building type, and the back yards of homes */
+const TD_WALL = { home: ['td_barrels', 'td_flowerpots', 'td_firewood', 'td_flowerpots', 'td_planter_box', 'td_sacks', 'td_rubbish'],
+  shop: ['td_crates', 'td_barrels', 'td_sacks', 'td_flowerpots', 'td_barrels', 'td_rubbish'], work: ['td_firewood', 'td_crates', 'td_cart_wheel', 'td_barrels', 'td_rubbish'] };
+const TD_YARD = ['td_veg_plot', 'td_washing_line', 'td_chicken_coop', 'td_veg_plot', 'td_beehives', 'td_washing_line', 'td_pig_pen'];
+const TD_STREET = ['td_bench_wood', 'td_flowerbed', 'td_tree_small', 'td_shrub_round', 'td_planter_box', 'td_tree_small_b', 'td_shrub_flowering', 'td_bench_stone', 'td_tree_blossom', 'td_flowerbed', 'td_tree_planter', 'td_shrub_round'];
+
+function tdHas(id) { return typeof ENV_SPR !== 'undefined' && !!ENV_SPR[id]; }
+function tdRad(id) { const c = ENV_COL[id]; return c ? Math.max(c[0][2], c[0][3]) : 0; }
+function tdInB(x, y, m) { for (const B of KBUILD) if (x >= B.x - m && x < B.x + B.w + m && y >= B.y - m && y < B.y + B.h + m) return B; return null; }
+function tdDoorNear(x, y, r) { for (const B of KBUILD) { const d = B.door; if (!d) continue; const fy = d.side === 'S' ? d.y + 1.5 : d.y - 1.5; if (Math.abs(x - (d.x + .5)) < 1.6 + r && Math.abs(y - fy) < 2.6 + r) return true; } return false; }
+let TD_GROUND = null;   // made on first use (T is defined later in the build)
+/* a spot is free when the ground is open, nothing blocks within the prop's radius plus a walking ring, it is outside every
+   building (or inside the given one) and clear of door approaches and other decoration */
+function tdFree(x, y, id, o) {
+  o = o || {}; if (!TD_GROUND) TD_GROUND = new Set([T.G, T.DI, T.HB]); const r = tdRad(id), ring = o.tight ? .05 : .45, R = r + ring;
+  for (let yy = Math.floor(y - R); yy <= Math.floor(y + R); yy++) for (let xx = Math.floor(x - R); xx <= Math.floor(x + R); xx++) {
+    const t = tAt(xx, yy); if (BLK[t] || t === T.WA || t === T.SH || t === T.BR || t === T.SD || t === T.SU || t === T.CH) return tdNo('tile');
+    if (!o.inside && !o.road && (t === T.RD || t === T.FL) && r > 0 && Math.abs(xx + .5 - x) < r + .5 && Math.abs(yy + .5 - y) < r + .5 && (xx !== Math.floor(x) || yy !== Math.floor(y) ? r > .5 : true)) return tdNo('road'); }
+  if (!o.inside && !(o.ground || TD_GROUND).has(tAt(Math.floor(x), Math.floor(y))) && !o.road) return tdNo('ground');
+  if (colBlocked(x, y, Math.max(R, .3))) return tdNo('col');
+  if (o.inside) { const B = o.inside; if (x - r < B.x + .2 || x + r > B.x + B.w - .2 || y - r < B.y + .2 || y + r > B.y + B.h - .2) return tdNo('inside'); }
+  else if (tdInB(x, y, o.wall ? 0 : .6)) return tdNo('bld');
+  if (tdDoorNear(x, y, r)) return tdNo('door');
+  const k = Math.floor(y) * W + Math.floor(x), a = o.wall ? null : PIECES.get(k); if (a && a.some(p => !/^(floor_|ground_|road_|verge_)/.test(p.id))) return tdNo('piece');
+  for (const k of TD.keep) if (Math.abs(k[0] - x) < k[2] + r && Math.abs(k[1] - y) < k[2] + r) return tdNo('keep');
+  for (const p of TD.pts) if (Math.abs(p[0] - x) < p[2] + r + .35 && Math.abs(p[1] - y) < p[2] + r + .35) return tdNo('near');
+  return true;
+}
+/* outdoors only the big pieces block (fountains, wells, statues, stalls, wagons, pens, trees, gallows ...); the small clutter
+   (barrels, crates, benches, lanterns, shrubs, pots) is walk-through, so townsfolk, travellers, raiders and ghosts keep the
+   same routes the living world was tuned on. Shop interiors and hand-placed set pieces keep their colliders. */
+const TD_SOLID = /fountain|well|statue|obelisk|gallows|stocks|scaffold|stall_|flower_cart|hay_wagon|pig_pen|chicken_coop|tree_|hedge|beehives/;
+function tdPut(id, x, y, o) {
+  if (!tdHas(id)) return null; o = o || {};
+  if (!o.force && !tdFree(x, y, id, o)) return null;
+  const po = { col: !o.nocol && !!ENV_COL[id] && (!!o.inside || o.force || TD_SOLID.test(id)) }; if (o.d !== undefined) po.d = o.d; const p = kitProp(id, x, y, po); if (!p) return null;
+  TD.pts.push([x, y, /statue|stall|well|fountain|obelisk|wagon|gallows|banner/.test(id) ? Math.max(tdRad(id), 1.7) : (tdRad(id) || .2)]); TD.n++; if (o.town) TD.towns[o.town] = (TD.towns[o.town] || 0) + 1;
+  if (/lantern|brazier|torch/.test(id)) LIGHTS.push({ x, y, r: id === 'td_brazier' ? 5 : 4.5 });
+  return p;
+}
+const tdPick = (list, h) => list[h % list.length];
+
+function tdStreets(z, dens) {
+  const near = (x, y, t) => tAt(x + 1, y) === t || tAt(x - 1, y) === t || tAt(x, y + 1) === t || tAt(x, y - 1) === t;
+  let lastLamp = [], lastSet = [];
+  const far = (list, x, y, d) => list.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y) >= d);
+  if (!TD_GROUND) TD_GROUND = new Set([T.G, T.DI, T.HB]);
+  for (let y = z.y0; y <= z.y1; y++) for (let x = z.x0; x <= z.x1; x++) {
+    const t = tAt(x, y); if (!TD_GROUND.has(t) || !near(x, y, T.RD)) continue;
+    const h = hash(x * 7 + 3, y * 13 + 5);
+    if (far(lastLamp, x, y, 11) && (h & 7) < 3 && ![1, 2, 3, 4, 5, 6].some(d => [[d, 0], [-d, 0], [0, d], [0, -d]].some(([dx, dy]) => tAt(x + dx, y + dy) === T.LP))) {
+      if (tdPut((h >>> 4) % 5 ? 'td_lantern' : 'td_lantern_double', x + .5, y + .5, { town: z.id, nocol: 1 })) { lastLamp.push([x, y]); continue; } }
+    if ((h % 1000) / 1000 < .3 * dens && far(lastSet, x, y, 3)) {
+      const id = tdPick(TD_STREET, h >>> 8);
+      if (tdPut(id, x + .5, y + .5, { town: z.id, nocol: 1 })) lastSet.push([x, y]); } }
+  // greenery in open grass inside the town (not beside a road): small trees, shrubs, flowers, grass tufts
+  for (let y = z.y0; y <= z.y1; y += 2) for (let x = z.x0; x <= z.x1; x += 2) {
+    if (tAt(x, y) !== T.G || near(x, y, T.RD)) continue; const h = hash(x * 31 + 7, y * 17 + 11);
+    if ((h % 1000) / 1000 > .09 * dens) continue;
+    tdPut(tdPick(['td_tree_small', 'td_shrub_round', 'td_grass_tuft', 'td_shrub_flowering', 'td_tree_cypress', 'td_grass_tuft', 'td_tree_small_b', 'td_flowerbed'], h >>> 9), x + .5, y + .5, { town: z.id }); }
+}
+/* open grass inside a town gets small set pieces on a 9-tile grid: a little park, an orchard corner, a kitchen garden,
+   a stone plaza; each piece is tried on its own, so a crowded spot just gets fewer of them */
+const TD_PARKS = [
+  [['td_tree_small', 0, 0], ['td_bench_wood', -1.6, 1.2], ['td_bench_wood', 1.4, 1.4], ['td_flowerbed', -1.8, -1.6], ['td_flowerbed', 1.8, -1.4], ['td_shrub_round', 2.6, .4], ['td_shrub_flowering', -2.6, .2], ['td_lantern', 0, 2.6]],
+  [['td_tree_small', -1.5, -1.5], ['td_tree_small_b', 1.5, -1.5], ['td_tree_blossom', -1.5, 1.5], ['td_tree_small', 1.5, 1.5], ['td_beehives', 0, 0], ['td_grass_tuft', 2.8, 0]],
+  [['td_veg_plot', 0, 0], ['td_hay_bales', 2.4, -.8], ['td_firewood', -2.4, .8], ['td_flowerpots', 2.2, 1.6], ['td_tree_small_b', -2.4, -2]],
+  [['td_statue_lion', 0, 0], ['td_tree_planter', -1.6, -1.6], ['td_tree_planter', 1.6, -1.6], ['td_tree_planter', -1.6, 1.6], ['td_tree_planter', 1.6, 1.6], ['td_bench_stone', 0, 2.4]],
+  [['td_obelisk', 0, 0], ['td_shrub_round', -1.6, 0], ['td_shrub_round', 1.6, 0], ['td_flowerbed', 0, 2], ['td_tree_cypress', -2.4, -1.6], ['td_tree_cypress', 2.4, -1.6]],
+  [['td_tree_blossom', 0, -.6], ['td_bench_stone', 0, 1.4], ['td_flowerbed', -2, .6], ['td_flowerbed', 2, .6], ['td_shrub_flowering', -1.6, -2], ['td_shrub_flowering', 1.6, -2]] ];
+function tdParks(z, dens) {
+  const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (tAt(x + dx, y + dy) !== T.G) return false; return !tdInB(x, y, 3); };
+  for (let y = z.y0 + 4; y <= z.y1 - 4; y += 9) for (let x = z.x0 + 4; x <= z.x1 - 4; x += 9) {
+    const h = hash(x * 3 + 17, y * 5 + 23); if ((h % 1000) / 1000 > .55 * dens || !open(x, y)) continue;
+    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PARKS[(h >>> 10) % TD_PARKS.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id }); }
+}
+/* big paved squares (7×7 of open cobbles) get market corners, wells, planted trees and statues; only in the busy towns */
+const TD_PLAZA = [
+  [['td_brazier', 0, 0], ['td_barrels', 1.6, .8], ['td_lantern_double', -1.8, -1.2]],
+  [['td_tree_planter', -1.4, -1.4], ['td_tree_planter', 1.4, -1.4], ['td_tree_planter', -1.4, 1.4], ['td_tree_planter', 1.4, 1.4], ['td_bench_stone', 0, 0]],
+  [['td_stall_produce', -1.4, 0], ['td_stall_pottery', 1.6, 0], ['td_crates', 0, 1.8], ['td_sacks', -2.6, 1.6]],
+  [['td_flowerbed', 0, 0], ['td_lantern_double', 0, -1.8], ['td_bench_wood', 0, 1.8]],
+  [['td_statue_knight', 0, 0], ['td_flowerpots', -1.2, 1], ['td_flowerpots', 1.2, 1]],
+  [['td_stall_bread', -1.4, 0], ['td_stall_cloth', 1.6, 0], ['td_handcart', 0, 2]],
+  [['td_flower_cart', 0, 0], ['td_banner_red', -1.6, -1], ['td_banner_blue', 1.6, -1]] ];
+function tdPlazas(z, dens) {
+  if (dens < .7) return;
+  const open = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (tAt(x + dx, y + dy) !== T.RD) return false; return !tdInB(x, y, 3); };
+  for (let y = z.y0 + 3; y <= z.y1 - 3; y += 8) for (let x = z.x0 + 3; x <= z.x1 - 3; x += 8) {
+    const h = hash(x * 11 + 5, y * 7 + 29); if ((h % 1000) / 1000 > .6 * dens || !open(x, y)) continue;
+    const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PLAZA[(h >>> 10) % TD_PLAZA.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id, road: 1 }); }
+}
+function tdNearRoad(x, y, d) { for (let yy = Math.floor(y - d); yy <= Math.floor(y + d); yy++) for (let xx = Math.floor(x - d); xx <= Math.floor(x + d); xx++) { const t = tAt(xx, yy); if (t === T.RD || t === T.DI || t === T.BR || t === T.SBR) return true; } return false; }
+function tdKind(B) { const s = (B.role || '') + ' ' + (B.kind || '') + ' ' + (B.id || ''); if (/home|house|cottage/.test(s)) return 'home'; if (/smith|forge|joinery|tann|tinker|ship|mine|stable|mews|ware/.test(s)) return 'work'; return 'shop'; }
+function tdAlley(B, x, y, dx, dy) {   // another building within 5 tiles straight out from this wall
+  for (let d = .5; d <= 5; d += .5) { const px = x + dx * d, py = y + dy * d;
+    for (const O of KBUILD) if (O !== B && px >= O.x - .2 && px <= O.x + O.w + .2 && py >= O.y - .2 && py <= O.y + O.h + .2) return true; }
+  return false;
+}
+function tdWalls(z, dens) {
+  for (const B of KBUILD) {
+    if (B.cx < z.x0 || B.cx > z.x1 || B.cy < z.y0 || B.cy > z.y1) continue;
+    const kind = tdKind(B), list = TD_WALL[kind], side = B.door ? B.door.side : 'S', h0 = hash(B.x * 5 + 1, B.y * 9 + 2);
+    // spots just outside the walls, on the two faces the camera sees (south +y and east +x; the door is skipped by tdFree),
+    // then the west end; the back (north) is hidden behind the roof, so only yards go there
+    const spots = [];
+    for (let i = .7; i < B.w - .5; i += 1.3) spots.push([B.x + i, B.y + B.h + .55, 0, 1]);
+    for (let j = .7; j < B.h - .5; j += 1.3) spots.push([B.x + B.w + .55, B.y + j, 1, 0]);
+    for (let j = .7; j < B.h - .5; j += 1.3) spots.push([B.x - .55, B.y + j, -1, 0]);
+    let n = 0; const want = Math.round((2.5 + (h0 % 3)) * dens + .4);
+    for (let k = 0; k < spots.length && n < want; k++) { const [x, y] = spots[(k * 5 + h0) % spots.length], h = hash(Math.round(x * 10), Math.round(y * 10));
+      // beside a road or in a narrow alley between two buildings the prop is walk-through, so no lane closes
+      const [, , dx, dy] = spots[(k * 5 + h0) % spots.length];
+      if (tdPut(tdPick(list, h), x, y, { town: z.id, wall: true, tight: true, nocol: tdNearRoad(x, y, 2) || tdAlley(B, x, y, dx, dy) })) n++; }
+    if (kind === 'home' && (h0 >>> 3) % 3 !== 0) {   // the back yard
+      const by = side === 'S' ? B.y - 2.4 : B.y + B.h + 2.4, id = tdPick(TD_YARD, h0 >>> 5);
+      tdPut(id, B.x + B.w / 2 + ((h0 >>> 7) % 3 - 1), by, { town: z.id }); }
+  }
+}
+function tdInside(z) {
+  for (const B of KBUILD) {
+    if (B.cx < z.x0 || B.cx > z.x1 || B.cy < z.y0 || B.cy > z.y1 || tdKind(B) === 'home') continue;
+    const s = (B.role || '') + ' ' + (B.kind || '') + ' ' + (B.id || ''); const row = TD_SHOP.find(([re]) => re.test(s)); if (!row) continue;
+    const side = B.door ? B.door.side : 'S', backY = side === 'S' ? B.y + .62 : B.y + B.h - .62, list = row[1]; let i = 0;
+    const spots = [];
+    for (let fx = 1.1; fx < B.w - .8; fx += 1.25) spots.push([B.x + fx, backY]);
+    for (let fy = 1.6; fy < B.h - 1.4; fy += 1.3) { spots.push([B.x + .62, side === 'S' ? B.y + fy : B.y + B.h - fy]); spots.push([B.x + B.w - .62, side === 'S' ? B.y + fy : B.y + B.h - fy]); }
+    for (const [x, y] of spots) { if (i >= list.length + 1) break; if (tdPut(list[i % list.length], x, y, { town: z.id, inside: B, tight: true })) i++; }
+  }
+}
+
+/* hand-placed set pieces (global coordinates) per town; each is tried, and skipped when the ground there is not free */
+const TD_SETS = {
+  abeerdoom: [
+    // Exchange Square: the fountain at the heart, the king's statue, lanterns at the corners, the market around it
+    ['td_fountain', 426.5, 1050.5, { road: 1 }], ['td_statue_king', 419.5, 1046.5, { road: 1 }], ['td_flowerbed', 431.5, 1046.5, { road: 1 }],
+    ['td_stall_produce', 398.5, 1046, { road: 1 }], ['td_stall_fish', 406.5, 1046, { road: 1 }], ['td_stall_cloth', 436.5, 1058, { road: 1 }],
+    ['td_stall_bread', 428.5, 1058.5, { road: 1 }], ['td_stall_meat', 416.5, 1058.5, { road: 1 }], ['td_stall_pottery', 444.5, 1057, { road: 1 }],
+    ['td_flower_cart', 412.5, 1040.5, { road: 1 }], ['td_handcart', 438.5, 1041.5, { road: 1 }], ['td_notice_board', 421.5, 1040.5, { road: 1 }],
+    // Crown Green and the castle approach: banners, knights at the drawbridge, the lion pair
+    ['td_statue_knight', 386.5, 986.5, { road: 1 }], ['td_statue_knight', 386.5, 995.5, { road: 1 }], ['td_banner_red', 390.5, 984.5, {}], ['td_banner_red', 390.5, 997.5, {}],
+    ['td_statue_lion', 404.5, 986.5, {}], ['td_statue_lion', 404.5, 995.5, {}], ['td_obelisk', 398.5, 1002.5, {}],
+    // the docks and the mews: crates of fish, hay, the stocks by the harbour watch
+    ['td_fish_crates', 400.5, 1118.5, { road: 1 }], ['td_fish_crates', 516.5, 1118.5, { road: 1 }], ['td_stocks', 474.5, 1114.5, { road: 1 }],
+    ['td_hay_wagon', 284.5, 1104.5, {}], ['td_hay_bales', 300.5, 1100.5, {}], ['td_hitching_rail', 294.5, 1110.5, {}] ],
+  vespar: [], mynoc: [], quay: [] };
+
+/* the old canvas stand-ins (owner, 2026-11-29: "remove placeholders like this well or signs") are redrawn with the kit:
+   every placed landmark keeps its spot, collider and save meaning; only its picture changes */
+const TD_SWAP = { well: 'td_well', bench: 'td_bench_wood', noticeboard: 'td_notice_board', trough: 'td_trough', hay: 'td_hay_bales', crates: 'td_crates', sacks: 'td_sacks',
+  cartwheel: 'td_cart_wheel', laundry: 'td_washing_line', hide_frame: 'td_hide_rack', hides: 'td_hide_rack', casks: 'td_cask_rack', armour_stand: 'td_armor_plate', block: 'td_butcher_block',
+  hitch: 'td_hitching_rail', lamps: 'td_candelabra', wagon: 'td_hay_wagon', rack: 'td_weapon_rack', sign: 'td_signpost', butt: 'td_barrels', ab_banner: 'td_banner_red', bigtree: ['tree_woak_a', 'tree_wbeech', 'tree_woak_b'],
+  awning: ['td_stall_produce', 'td_stall_cloth', 'td_stall_bread', 'td_stall_pottery', 'td_stall_fish', 'td_stall_meat'], stall: ['td_stall_produce', 'td_stall_pottery', 'td_stall_bread'] };
+function tdSwap() {
+  for (const a of PIECES.values()) for (const p of a) { const w = p.lm && TD_SWAP[p.lm]; if (!w) continue;
+    const id = Array.isArray(w) ? w[hash(Math.round(p.x * 4), Math.round(p.y * 4)) % w.length] : w; if (!tdHas(id)) continue;
+    p.draw = (g, q) => envDraw(g, id, q.x, q.y); TD.swapped = (TD.swapped || 0) + 1; }
+}
+function townDecor() {
+  if (TD_OFF || !tdHas('td_lantern')) return;
+  tdSwap();
+  // the town's own landmarks keep a clear ring (gazebos, towers, wagons, stalls ... and every kit prop already placed)
+  for (const a of PIECES.values()) for (const p of a) if (p.lm || (ENV_COL[p.id] && !/^(wall_|corner_|door|post_|gate_|fence_)/.test(p.id))) TD.pts.push([p.x, p.y, /^ab_|gazebo|bandstand|tower|tent|boat|ferry|portal|dome|keep|crypt/.test(p.lm || '') ? 2.6 : .8]);
+  // ground that must stay clear: moongates, shrines, named anchors and walk points, signposts, crafting stations
+  if (typeof ANN !== 'undefined') { for (const g of ANN.gates) TD.keep.push([g.x, g.y, 5]); for (const a of ANN.anchorList) TD.keep.push([a.x, a.y, 1.5]); for (const s of ANN.signs) TD.keep.push([s.x, s.y, 1.2]); }
+  // the towns' named walks (the routes their smoke tests time) stay open along their whole length
+  for (const plan of [typeof AB_PLAN !== 'undefined' && AB_PLAN]) for (const w of (plan && plan.walks) || []) {
+    const pts = w.pts || []; for (let i = 1; i < pts.length; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], n = Math.ceil(Math.hypot(bx - ax, by - ay));
+      for (let k = 0; k <= n; k++) TD.keep.push([ax + (bx - ax) * k / Math.max(1, n), ay + (by - ay) * k / Math.max(1, n), 1.1]); } }
+  for (const s of SHRINES) TD.keep.push([s.x + .5, s.y + .5, 3]); for (const s of STATIONS) TD.keep.push([s.x + .5, s.y + .5, 2]);
+  const zones = [];
+  const ids = new Set((typeof ANN !== 'undefined' ? ANN.towns : []).map(t => t.id));
+  if (typeof ANN !== 'undefined') for (const z of ANN.zones) if (ids.has(z.id) || z.id === 'abeerdoom') zones.push(z);
+  if (typeof AB_PLAN !== 'undefined' && !zones.some(z => z.id === 'abeerdoom')) { const [x0, y0, x1, y1] = AB_PLAN.box; zones.push({ id: 'abeerdoom', x0, y0, x1, y1 }); }
+  if (typeof ZONES !== 'undefined' && ZONES.quay) zones.push(Object.assign({ id: 'quay' }, ZONES.quay));
+  for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
+  for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
+}
