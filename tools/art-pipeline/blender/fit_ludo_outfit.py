@@ -85,7 +85,14 @@ def joint_transforms(arm_src, arm_dst):
     order = [base_name(b.name) for b in arm_src.data.bones]   # parents come first in Blender's bone list
     parent = {base_name(b.name): (base_name(b.parent.name) if b.parent else None) for b in arm_src.data.bones}
     for j in order:
-        if j not in Hd: continue
+        if j not in Hd or j.startswith('bone_'):
+            # bone_N joints are numbered per rig (the master's bone_30 can be a finger where the outfit's bone_30 is a cape or
+            # skirt bone at the pelvis), and some joints are not on the master at all: they move rigidly with their nearest
+            # mapped parent, so extra cloth bones keep the cloth where the parent puts it
+            p = parent.get(j)
+            while p is not None and p not in T: p = parent.get(p)
+            if p is not None: T[j] = T[p]
+            continue
         es, ed = seg_end(Hs, j, kids.get(j)), seg_end(Hd, j, kids.get(j))
         if es is not None and ed is not None and not j.startswith('bone_'):
             ds, dd = es - Hs[j], ed - Hd[j]
@@ -155,15 +162,27 @@ def main():
     lx = 1.0 if Hd0['L_Shoulder'][0] > Hd0['Pelvis'][0] else -1.0; cx = Hd0['Pelvis'][0]
     ARMJ = [j for j in Hd0 if is_arm(j) and j[2:] != 'Collar']
     MB = {b.name for b in arm.data.bones}; orphan = 0
+    SP = {base_name(b.name): base_name(b.parent.name) if b.parent else None for b in src_arm.data.bones}
+    def known_parent(j):   # first ancestor of a dressed-rig joint that the master has (finger chains end at the wrist)
+        seen = set()
+        while j is not None and j not in seen:
+            seen.add(j); j = SP.get(j)
+            if j is not None and j in MB and not j.startswith('bone_'): return j
+        return None
     for v in me.vertices:
         # finger joints (bone_N) are numbered per rig, so the dressed rig's bone_20 can be a finger of the master's other hand, and
         # some do not exist on the master at all: the glove fingers then stretch across to the other hand. Bind finger and unknown
-        # joints to the wrist on the vertex's own side (at 72 px a glove reads the same)
+        # joints to the wrist on the vertex's own side (at 72 px a glove reads the same). Other unknown joints (skirt, cape and
+        # hood bones of robes and cloaks, under the pelvis, spine, neck or ankles) take the weight of their nearest known parent
         miss = [(g.group, g.weight) for g in v.groups if gn[g.group] not in MB or gn[g.group].startswith('bone_')]
         if miss:
-            wr = ('L' if (v.co.x - cx) * lx > 0 else 'R') + '_Wrist'; w = sum(x for _, x in miss)
-            for gi, _ in miss: mesh.vertex_groups[gi].remove([v.index])
-            (mesh.vertex_groups.get(wr) or mesh.vertex_groups.new(name=wr)).add([v.index], w, 'ADD'); orphan += 1
+            wr = ('L' if (v.co.x - cx) * lx > 0 else 'R') + '_Wrist'; add = {}
+            for gi, x in miss:
+                a = known_parent(gn[gi]); a = wr if a is None or a.endswith('_Wrist') else a
+                add[a] = add.get(a, 0.0) + x; mesh.vertex_groups[gi].remove([v.index])
+            for a, x in add.items():
+                vg = mesh.vertex_groups.get(a) or mesh.vertex_groups.new(name=a); gn[vg.index] = a; vg.add([v.index], x, 'ADD')
+            orphan += 1
         if not v.groups: continue
         dom = gn.get(max(v.groups, key=lambda x: x.weight).group) or mesh.vertex_groups[max(v.groups, key=lambda x: x.weight).group].name
         # a vertex out on one side but led by the other arm (Ludo bound part of one glove to the other wrist): rebind it whole

@@ -1,0 +1,99 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Dressed figures v1.1.0 (owner OK about 33 credits, cap 36, 2026-11-29): the female base concept (hero-female/v1.0.0/concept/hero_female_rigged_source.webp) redrawn wearing one whole set (create3DModelImage, input image = base concept via raw.githubusercontent URL), then create3DModel model=prop rig=true joint_naming=smpl (defaults otherwise). Sets: robe (undyed linen, recolourable), tabard (chain hauberk + plain linen surcoat), cloak (brown leather + dark green-brown hood-down cloak). Not yet fitted.",
+ "sets": {
+  "robe": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "082e7443-a593-451a-a42c-ceb0f749c5bf",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "4eb9d35f-e622-4fbf-80ab-ce44162ad3cd",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_robe_a1.webp",
+     "sha256": "6a9829b8ab4030c9bdb9e19000f6841fa8431d247bca96a4317df1504803d6bc",
+     "bytes": 227098
+    },
+    {
+     "path": "model/f_robe_rigged.glb",
+     "sha256": "e1639ca3557b3ea67168f2a38f9f56d76768373695e821e442e2df8a2c4333fd",
+     "bytes": 6500104
+    },
+    {
+     "path": "snapshots/f_robe_0.png",
+     "sha256": "9ca8d29bbbb7d5e9808ef4c31eb9ff78cde357744a8652842620e8e410a2ac6c",
+     "bytes": 26354
+    }
+   ]
+  },
+  "tabard": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "9e726fb3-d733-4f84-a839-af67b01507e2",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "b9cb3471-12b6-4835-a8e0-e4c114181b94",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_tabard_a1.webp",
+     "sha256": "9815366949470f7ef51497ccff9f982dcdeb2c626a8ba41c0f57dbe4517a7b48",
+     "bytes": 238752
+    },
+    {
+     "path": "model/f_tabard_rigged.glb",
+     "sha256": "3031695686cfeef7527187baeef6e0b07725b3d4d4ad5a39bbed71876921ade6",
+     "bytes": 6969532
+    },
+    {
+     "path": "snapshots/f_tabard_0.png",
+     "sha256": "2a75e827cd8b24597d88ca8ca12c429ddb2b05e521d4ef7bad4be6c69f7e9cb9",
+     "bytes": 32570
+    }
+   ]
+  },
+  "cloak": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "41c14724-8fe6-4a0f-b6b6-f540a1d1f2aa",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "c3a08a9e-647d-47eb-9bb7-53052fa78ba7",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/f_cloak_a1.webp",
+     "sha256": "5aaa3b3a6ded64621901461dd1cd115c6b1daaf2f4f0d5470136d3d5acdafac1",
+     "bytes": 365722
+    },
+    {
+     "path": "model/f_cloak_rigged.glb",
+     "sha256": "eb86e3368dde00b323ee8524722c131057ce1ff72a72bd9da56f7d764065684a",
+     "bytes": 8157780
+    },
+    {
+     "path": "snapshots/f_cloak_0.png",
+     "sha256": "a750a294c16d1a8a6212eebf56118d45d8a9cd664cd9104e33ace40e89dd7b1f",
+     "bytes": 30492
+    }
+   ]
+  }
+ }
+}
