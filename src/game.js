@@ -2298,10 +2298,16 @@ function h3Outfit() {
 }
 function h3Body() { const b = P.look && P.look.body === 'female' ? 'female' : 'male'; return HERO3D.have[b] ? b : 'male'; }
 function h3Weapon() {
-  const w = P.equip && P.equip.weapon; if (!w) return null; const m = HERO3D.weapons[w.id];
-  if (m) return 'weapon_' + m[0];
-  const fam = weaponFam(), alt = Object.keys(HERO3D.weapons).find(k => HERO3D.weapons[k][1] === fam);   // an unlisted weapon: its family's look
-  return alt ? 'weapon_' + HERO3D.weapons[alt][0] : null;
+  const w = P.equip && P.equip.weapon; if (!w) return null; const m = h3WeaponLook(w.id); return m ? 'weapon_' + m[0] : null;
+}
+/* v0.91: which 3D weapon sheet an item is drawn with. Its own model first; a Weapon System V1.1 weapon without a model of its own
+   borrows the model of its stand-in (SF.WEAPON_ICON_STANDIN: the War Mace draws the war mace model, a Katana the longsword, a
+   Pike the spear...), which always shares its attack family, so the swing clip exists. Anything still unlisted takes its family's
+   weapon, never a tool: before v0.91 it took the first model of its family in the table, so every mace drew the pickaxe. */
+const H3_FAMILY_LOOK = { Sword: 'sword', Glaive: 'glaive', Dagger: 'dagger', Hammer: 'hammer', Shortbow: 'shortbow', Crossbow: 'crossbow' };
+function h3WeaponLook(id) {
+  const W = HERO3D.weapons, own = W[id]; if (own) return own; const s = W[SF.WEAPON_ICON_STANDIN[id]], fam = SF.WEAPONS[id] && SF.WEAPONS[id].fam;
+  if (s && (!fam || s[1] === fam)) return s; return W[H3_FAMILY_LOOK[fam]] || null;
 }
 function h3Sheet(body, job, clip, ghost) {
   const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
@@ -2709,7 +2715,10 @@ function compassN(g, x, y, f) { g.save(); g.font = `bold ${f}px ${PXF}`; g.textA
 /* ================= UI: HUD, panels, touch input, creation, persistence ================= */
 const KEYS = {}; const SETTINGS = { mirror: false, stickSprint: false };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
+// v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
+// A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
 const saveSettings = () => { try { localStorage.setItem('shardfall.settings', JSON.stringify(SETTINGS)); } catch (e) { } };
+if (!(SETTINGS.bagStyleV >= 2)) { delete SETTINGS.bagStyle; SETTINGS.bagStyleV = 2; saveSettings(); }
 muted = !!SETTINGS.muted; SFXA.setMuted(muted);   // mute persists with the other settings
 SFXA.musicOn = SETTINGS.music !== false;           // music on unless turned off in the menu
 
@@ -2773,7 +2782,7 @@ const bagSymbols = { weapon:'⚔', shield:'⛨', armor:'♜', coin:'◉', ore:'�
    so each tile only carries its offset. Items without a painted icon keep the category glyph. */
 { const st = document.createElement('style'); st.textContent = '.bagico{background-image:url(' + BAG_ICONS.src + ')}'; document.head.appendChild(st); }
 function bagIcon(it, size) {
-  const r = BAG_ICONS.rect[it.id];
+  const d = SF.ITEMS[it.id] || {}, r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);   // v0.91: a weapon without its own icon shows its stand-in's (SF.WEAPON_ICON_STANDIN), never the glyph
   if (!r) return '<i class="bagglyph" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .6) + 'px">' + (bagSymbols[SF.ITEMS[it.id].cat] || '◇') + '</i>';
   const k = size / r[2];
   return '<i class="bagico" aria-hidden="true" data-icon="' + esc(it.id) + '" style="width:' + size + 'px;height:' + size + 'px;background-size:' + BAG_ICONS.w * k + 'px ' + BAG_ICONS.h * k + 'px;background-position:' + -r[0] * k + 'px ' + -r[1] * k + 'px"></i>';
@@ -2917,7 +2926,7 @@ function optionsPanel() {
   const row = (label, ctl, note) => `<div class="optrow"><span class="nm">${label}${note ? `<br><span class="note">${note}</span>` : ''}</span>${ctl}</div>`;
   const onoff = (a, on) => btn(a, on ? 'On' : 'Off', {}, on ? 'ac' : '');
   let h = '<div class="sec">Interface</div>';
-  h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid', [['grid', 'Grid'], ['classic', 'Classic']]), 'Grid: tidy tiles. Classic: a leather bag where items lie where you put them. Switching never changes what you carry.');
+  h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic', [['classic', 'Classic'], ['grid', 'Grid']]), 'Classic: a leather bag where items lie where you put them, as in the old game. Grid: tidy tiles with names. Switching never changes what you carry.');
   h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large']]));
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));

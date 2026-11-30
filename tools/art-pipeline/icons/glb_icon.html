@@ -1,0 +1,17 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const S=512, r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setSize(S,S); r.setClearColor(0,0);
+r.outputColorSpace=THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const sc=new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xfff4e0,0x302820,1.1));
+const d=new THREE.DirectionalLight(0xffffff,2.6); d.position.set(-3,4,5); sc.add(d);
+const d2=new THREE.DirectionalLight(0xc8d8ff,.7); d2.position.set(4,-1,2); sc.add(d2);
+new GLTFLoader().load(new URLSearchParams(location.search).get('glb')||'war_mace.glb', g=>{ const m=g.scene; const tilt=parseFloat(new URLSearchParams(location.search).get('tilt')||'-40');
+  const box=new THREE.Box3().setFromObject(m), c=box.getCenter(new THREE.Vector3()); m.position.sub(c);
+  const piv=new THREE.Group(); piv.add(m); piv.rotation.y=parseFloat(new URLSearchParams(location.search).get('spin')||'0.5'); const outer=new THREE.Group(); outer.add(piv); outer.rotation.z=tilt*Math.PI/180; outer.rotation.x=0.25; sc.add(outer);
+  const b2=new THREE.Box3().setFromObject(outer), sz=b2.getSize(new THREE.Vector3()), h=Math.max(sz.x,sz.y)/2*1.06;
+  const cam=new THREE.OrthographicCamera(-h,h,h,-h,-10,10); cam.position.set(0,0,5); cam.lookAt(0,0,0);
+  const cc=b2.getCenter(new THREE.Vector3()); cam.position.x=cc.x; cam.position.y=cc.y;
+  r.render(sc,cam); window.DONE=r.domElement.toDataURL('image/png'); });
+</script></body></html>

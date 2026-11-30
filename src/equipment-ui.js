@@ -331,7 +331,7 @@ function bagCell(it, selected, tag) {   // v0.29: the tile carries its tooltip k
    at any window size or rotation; z is the stacking order (the last item touched is on top). */
 const BAG_ITEM = 44, BAG_PAD = 11, BAGL = { key: null, pos: {}, z: 0, W: 320, H: 236, t: 0, tidyArm: 0 };
 const BAGL_MAX = 5000, r4 = v => Math.round(cl(v, 0, 1) * 1e4) / 1e4;   // stored to 4 places, the same in memory and on disk
-const bagStyle = () => SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid';
+const bagStyle = () => SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic';   // v0.91: Classic (the UO container) is the default
 function bagLayoutKey() { return P ? 'shardfall.bagpos.v1.' + String(P.charId || P.name || 'player').slice(0, 80) : null; }
 function bagLayoutLoad() {
   const k = bagLayoutKey(); if (k === BAGL.key) return; BAGL.key = k; BAGL.pos = {}; BAGL.z = 0; if (!k) return;
@@ -415,7 +415,7 @@ function bagPanel2() {
   }
   if (!items.length) h += `<p class="note">${all.length ? 'Nothing matches.' : 'Your backpack is empty.'}</p>`;
   const vt = (k, t) => `<button class="vt${style === k ? ' on' : ''}" data-a="bagstyle" data-s="${k}" aria-pressed="${style === k}" title="${t}" aria-label="${t}">${BAG_SVG[k]}</button>`;
-  return ['Backpack', h, `<span class="phx" role="group" aria-label="Backpack view">${vt('grid', 'Grid view')}${vt('classic', 'Classic view')}</span><button class="vt" data-a="eqwin" title="Character (C)" aria-label="Character">${BAG_SVG.doll}</button>`];
+  return ['Backpack', h, `<span class="phx" role="group" aria-label="Backpack view">${vt('classic', 'Classic view')}${vt('grid', 'Grid view')}</span><button class="vt" data-a="eqwin" title="Character (C)" aria-label="Character">${BAG_SVG.doll}</button>`];
 }
 function bagActions2(it) {
   const d = SF.ITEMS[it.id]; let a = bagActions(it);
@@ -525,7 +525,7 @@ Object.assign(ACT, {
   chardetails: () => { SETTINGS.charDetails = !SETTINGS.charDetails; saveSettings(); renderEqWin(true); snd('ui.page'); },
   bagfilter: d => { BAG.filter = d.f; BAG.rows = [0, 18]; renderPanel(); },
   bagsort: d => { bagSort = d.s; BAG.rows = [0, 18]; renderPanel(); },
-  bagstyle: d => { const k = d.s === 'classic' ? 'classic' : 'grid'; if (bagStyle() === k) return; SETTINGS.bagStyle = k; saveSettings(); BAG.rows = [0, 18]; if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(true); snd('ui.page'); },
+  bagstyle: d => { const k = d.s === 'grid' ? 'grid' : 'classic'; if (bagStyle() === k) return; SETTINGS.bagStyle = k; saveSettings(); BAG.rows = [0, 18]; if (typeof closeItemPop === 'function') closeItemPop(); renderPanel(true); snd('ui.page'); },
   bagtidy: () => { if (performance.now() < BAGL.tidyArm) { BAGL.tidyArm = 0; bagTidy(); snd('ui.page'); } else { BAGL.tidyArm = performance.now() + 3000; setTimeout(() => { if (PANEL === 'bag') renderPanel(); }, 3050); } renderPanel(); },
   split: d => { const r = EQ.splitStack(P.pack, { uid: d.u, qty: +d.q }); if (!r.ok) log(cap1(r.reason) + '.', '#ffb070'); renderPanel(); },
   mergekind: d => { const it = findU(P.pack, d.u); if (!it) return; for (const o of P.pack.items.slice()) if (o !== it && SF.canStack(o, it)) EQ.mergeStacks(P.pack, { from: o.uid, into: it.uid }); renderPanel(); },

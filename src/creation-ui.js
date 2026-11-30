@@ -75,12 +75,48 @@ function ccSpriteFrame(cv, t) {
 let CC_RAF = 0;
 function ccAnimate(ts) { CC_RAF = 0; if ($('#cc').hidden || CCD.screen !== 'wiz') return; const cv = $('#ccsprite'); if (cv) ccSpriteFrame(cv, ts / 1000); CC_RAF = requestAnimationFrame(ccAnimate); }
 function ccStartAnim() { if (!CC_RAF) CC_RAF = requestAnimationFrame(ccAnimate); }
+/* ---- the painted paperdoll (Ludo paintings, src/creation-art.js, tools/art-pipeline/build_creation_paperdoll.py) ----
+   A bald, clean-shaven painted figure per body; skin tone and tunic colour re-tint masked pixels keeping the painted shading,
+   hair and beard are grey painted layers tinted with the chosen colour. Until the layers decode, the pixel figure shows. */
+const CCA = { st: 0, B: {} };
+const ccHex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function ccArtLoad() {
+  if (CCA.st || !SF.CREATION_ART) return; CCA.st = 1;
+  const A = SF.CREATION_ART, W = A.w, H = A.h, jobs = [];
+  const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+  const load = (b64, mime, fn) => jobs.push(new Promise(res => { const im = new Image(); im.onload = () => { try { fn(px(im)); } catch (e) { } res(); }; im.onerror = res; im.src = 'data:' + mime + ';base64,' + b64; }));
+  for (const k of Object.keys(A.bodies)) {
+    const E = A.bodies[k], B = CCA.B[k] = { skinMean: E.skinMean, clothMean: E.clothMean, hair: {}, beard: {} };
+    load(E.fig, 'image/webp', d => B.fig = d); load(E.skin, 'image/png', d => B.skin = d); load(E.cloth, 'image/png', d => B.cloth = d);
+    for (const kind of ['hair', 'beard']) for (const n of Object.keys(E[kind])) load(E[kind][n], 'image/png', d => B[kind][n] = d);
+  }
+  Promise.all(jobs).then(() => { CCA.st = 2; if (!$('#cc').hidden) ccPreview(); });
+}
+function ccPaper(cv, look) {
+  if (CCA.st !== 2) { ccArtLoad(); return false; }
+  const B = CCA.B[look.body === 'female' ? 'f' : 'm']; if (!B || !B.fig || !B.skin || !B.cloth) return false;
+  const W = SF.CREATION_ART.w, H = SF.CREATION_ART.h, out = new Uint8ClampedArray(B.fig);
+  const sk = ccHex((CR.SKIN_ID[look.skinTone] || CR.SKIN[1]).hex), cl = ccHex((CR.CLOTH_ID[look.clothingColor] || CR.CLOTHING[0]).hex);
+  const lum = (r, g, b) => .299 * r + .587 * g + .114 * b, sl = lum(...B.skinMean), cll = lum(...B.clothMean);
+  for (let i = 0; i < out.length; i += 4) {
+    const ms = B.skin[i] / 255, mc = B.cloth[i] / 255; if (!ms && !mc) continue;
+    const l = lum(out[i], out[i + 1], out[i + 2]);
+    if (ms) { const k = l / sl; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - ms) + Math.min(255, sk[c] * k) * ms; }
+    if (mc) { const k = l / cll; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - mc) + Math.min(255, cl[c] * k) * mc; }
+  }
+  const over = (L, hex) => { if (!L) return; const t = ccHex(hex); for (let i = 0; i < out.length; i += 4) { const a = L[i + 3] / 255; if (!a) continue; const k = L[i] / 190; for (let c = 0; c < 3; c++) out[i + c] = out[i + c] * (1 - a) + Math.min(255, t[c] * k) * a; out[i + 3] = Math.max(out[i + 3], L[i + 3]); } };
+  over(B.hair[look.hairStyle], (CR.HCOL_ID[look.hairColor] || CR.HAIR_COLORS[1]).hex);
+  if (look.body !== 'female') over(B.beard[look.facialHairStyle], (CR.HCOL_ID[look.facialHairColor] || CR.HAIR_COLORS[1]).hex);
+  const o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').putImageData(new ImageData(out, W, H), 0, 0);
+  const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(o, 0, 0, cv.width, cv.height); return true;
+}
 function ccPreview() {
-  const d = $('#ccdoll'); if (d) drawDoll(d, CCD.look);
+  const d = $('#ccdoll'); if (d && !ccPaper(d, CCD.look)) drawDoll(d, CCD.look);
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
-  const ws = $('#ccwnote'); if (ws) ws.textContent = CCD.look.cloak === 'none' ? 'In the world your traveller keeps a cloak: cloakless sprites are not drawn yet.' : 'In the world: skin tone and cloak colour. Hair, beards and clothing colour show on the portrait until their sprite layers are drawn.';
+  const ws = $('#ccwnote'); if (ws) ws.textContent = CCD.look.cloak === 'none' ? 'In the world your traveller keeps a cloak: cloakless sprites are not drawn yet.' : 'The portrait shows every choice. In the world: skin tone and cloak colour; hair, beards and clothing colour join the world sprite later.';
 }
 
 /* ---- markup helpers ---- */
@@ -167,7 +203,7 @@ function ccHomeHtml() {
 function ccWizHtml() {
   const v = ccValidate();
   return `<div class="ccwiz"><header class="cctop"><b class="ccmark">Shardfall</b>${CCD.online ? '<span class="ccbadge">Online</span>' : ''}<nav class="ccsteps" aria-label="Creation steps">${CC_STEPS.map((n, i) => `<button type="button" class="${i === CCD.step ? 'on' : ''}${i < CCD.step ? ' done' : ''}" data-c="step" data-s="${i}" aria-current="${i === CCD.step ? 'step' : 'false'}"><i>${i + 1}</i><span>${n}</span></button>`).join('')}</nav></header>
-    <div class="ccbody"><aside class="ccprev" aria-label="Preview"><div class="ccfig"><canvas id="ccdoll" width="150" height="300" role="img" aria-label="Portrait of your character"></canvas><div class="ccws"><canvas id="ccsprite" width="80" height="104" role="img" aria-label="Your character as seen in the world"></canvas><div class="ccrot">${ccBtn('face', '⟲', { d: 1 }, 'pm', ' aria-label="Turn left"')}${ccBtn('face', '⟳', { d: -1 }, 'pm', ' aria-label="Turn right"')}</div></div></div>
+    <div class="ccbody"><aside class="ccprev" aria-label="Preview"><div class="ccfig"><canvas id="ccdoll" width="300" height="420" role="img" aria-label="Portrait of your character"></canvas><div class="ccws"><canvas id="ccsprite" width="80" height="104" role="img" aria-label="Your character as seen in the world"></canvas><div class="ccrot">${ccBtn('face', '⟲', { d: 1 }, 'pm', ' aria-label="Turn left"')}${ccBtn('face', '⟳', { d: -1 }, 'pm', ' aria-label="Turn right"')}</div></div></div>
       <div class="ccpinfo"><b id="ccpname"></b><span id="ccptpl" class="ccnote"></span><div id="ccderived" class="ccderived"></div><p id="ccwnote" class="ccnote"></p></div></aside>
       <main class="ccmain" id="ccmain">${ccStepHtml()}</main></div>
     <footer class="ccnav">${ccBtn('back', CCD.step ? '← Back' : '← Title', {}, '')}<span class="ccnote ccwhy" id="ccwhy">${CCD.step === 3 && !v.ok ? esc(v.errors[0]) : ''}</span>${CCD.step < 3 ? ccBtn('next', 'Next →', {}, 'pri') : ccBtn('go', CCD.online ? 'Create character' : 'Begin your journey', {}, 'pri', ccGoBlocked(v) ? ' disabled aria-disabled="true"' : '')}</footer></div>`;

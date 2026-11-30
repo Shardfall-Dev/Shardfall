@@ -9,6 +9,9 @@
 import sys, os, json
 from playwright.sync_api import sync_playwright
 
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
+# (touching localStorage from an init script at document start can read a stale copy during a reload and lose the save)
+GRID_VIEW = "addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })"
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.29.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else os.environ.get('UI_SHOTS', '/tmp/ui-shots')
@@ -72,7 +75,7 @@ def listeners(pg, cdp):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
     # ================= desktop =================
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     cdp = ctx.new_cdp_session(pg)
     start(pg, errs, 300)
     save0 = json.loads(pg.evaluate("() => localStorage.getItem('shardfall.save.v1')"))
@@ -352,7 +355,7 @@ with sync_playwright() as p:
 
     # ================= phones (landscape) =================
     for vw, vh in [(844, 390), (667, 375)]:
-        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=2); pg = ctx.new_page(); errs = []
+        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=2); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
         start(pg, errs, 40)
         pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(250)
         pg.evaluate("() => { const pb = document.querySelector('#panel .pb'); pb.scrollTop = pb.scrollHeight; }"); pg.wait_for_timeout(150)
