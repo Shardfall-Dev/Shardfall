@@ -173,6 +173,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.105.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.105.html [chrome] [--shots DIR]`
 
+## vNEXT — horses and deer at UO size
+
+Horses (sheet art ×1.3), cows (×1.15), red deer (×1.35) and brown bears (×1.2) were drawn about human size or smaller; they now stand at UO-like proportions beside the player, and their overhead-name heights follow. Sprite scale only: no new art, stats unchanged.
+
 ## v0.105 — cleanup: no first-sight stall for recoloured creatures
 
 A small cleanup and performance pass. No gameplay, art or save format change.
