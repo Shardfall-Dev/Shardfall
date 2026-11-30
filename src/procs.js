@@ -27,6 +27,13 @@ PROC.BURST_CAP = .6;                // extra damage a proc adds to one hit, as a
 PROC.PARRY_REF = 60 / (2.75 / .75); // reference incoming hits per minute for Riposte calibration (2.75 s swings, 75 % hits)
 PROC.WOUNDED = .35;                 // "wounded" = under 35 % health (Executioner's Axe)
 PROC.OPENING = 10;                  // s without a hit on that target before the next hit is an "opening" (Halberd)
+/* opening hits are tracked per attacker AND per defender (v0.68.1): A -> B -> A inside 10 s is opening, opening, not opening.
+   Both levels are WeakMaps, so a despawned attacker or target is never kept alive by the log, and nothing needs pruning. */
+PROC.OPEN_LOG = new WeakMap();
+PROC.openingHit = (a, t, now) => {
+  let m = PROC.OPEN_LOG.get(a); if (!m) PROC.OPEN_LOG.set(a, m = new WeakMap());
+  const last = m.get(t), op = !(last !== undefined && now - last < PROC.OPENING); m.set(t, now); return op;
+};
 /* proc definitions. mag/dur are PvE; pvp overrides them where they differ. cc: crowd-control category (shared DR). stack: how repeats behave.
    msg: the small overhead word; snd: the existing sound event used (subtle gain). */
 PROC.DEFS = {
@@ -158,7 +165,6 @@ PROC.duel = (A0, B0, opts) => {
   const swing = (a, d, now) => {
     const k = side(a), w = a.w, delay = SF.swingDelay(a.stam, w, a.dex, a.maxStam); S.swings[k]++;
     SF.swingSpend(a.sw, now); a.stam = Math.max(0, a.stam - (w.stam || 0)); S.stamUsed[k] += w.stam || 0;
-    if (a.stagger) { a.sw.t += a.stagger; a.stagger = 0; }
     const atk = a.skill + ((w.inn && w.inn.atk) || 0), def = (d.def !== undefined ? d.def : d.skill) + ((d.w && d.w.inn && d.w.inn.def) || 0);
     const moving = opts.move && ((now % 10) / 10 - opts.move) >= 0 && ((now % 10) / 10 - opts.move) < .1;   // the foe just closed in again
     if (!(rng() < Math.min(1, SF.hitChance(atk, def) + (moving && w.inn && w.inn.moveHit ? w.inn.moveHit : 0)))) { if (w.inn && w.inn.missRecover) a.sw.t -= delay * w.inn.missRecover; return; }
@@ -169,9 +175,10 @@ PROC.duel = (A0, B0, opts) => {
     const v = raw.value * pre.dmgMul * tm; a.t0hit = now;
     const m = SF.mitigate(v, { parry: d.parry, shieldAR: d.shieldAR, wParry: d.shieldAR ? 0 : (d.w && d.w.inn && d.w.inn.wParry) || 0, parryBonus: (d.shieldAR ? (d.w && d.w.inn && d.w.inn.parryShield) || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
       shieldMul: PROC.shieldMul(d, now), armorAR: d.armorAR, arMul: PROC.arMul(w, { cls: d.cls, procPen: pre.arPen, dent: PROC.armorMul(d, now) }), player: d.human }, rng);
+    let riposte = null;   // v0.68.1: the riposte answers the blow, so it lands after it, and only from a defender still standing
     if (m.parried) { S.parries[side(d)]++; if (d.wfx.shield) d.wfx.shield.until = 0;
       const rp = PROC.roll({ w: d.w, event: 'parry', parrySkill: d.parry, parryChance: m.parryChance, now, cd: d.cd }, rng);
-      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); deal(d, a, rm.final, false); } }
+      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); riposte = rm.final; } }
     deal(a, d, m.final, true);
     if (a.venom && a.venom.charges > 0 && w.poison && m.final > 0) { a.venom.charges--; d.poisonS = { src: k, tier: a.venom.tier, ticks: SF.POISON_TICKS, next: now + SF.POISON_GAP }; }   // a loaded blade (Poisoning)
     for (const e of PROC.post(p, w, pvp, { final: m.final, raw: v })) {
@@ -179,10 +186,11 @@ PROC.duel = (A0, B0, opts) => {
       else if (e.k === 'bleed') PROC.addBleed(d, k, e.total, e.dur, now);
       else if (e.k === 'stam') d.stam = Math.max(0, d.stam - PROC.drain(d, e.frac, d.maxStam, now));
       else if (e.k === 'status') { PROC.setStatus(d, e.s, e.mag, e.dur, now); if (e.s === 'conc') d.mana = Math.min(d.mana, d.maxMana * (1 - e.mag)); }
-      else if (e.k === 'cc') { const got = PROC.ccApply(d.ccr, e.cc, e.dur, now, d.boss); if (e.cc === 'stagger' && got > 0) d.stagger = got; if (e.cc === 'root' && got > 0) d.rootUntil = now + got; if (e.cc === 'slow' && got > 0) d.slowUntil = now + got; }
+      else if (e.k === 'cc') { const got = PROC.ccApply(d.ccr, e.cc, e.dur, now, d.boss); if (e.cc === 'stagger' && got > 0) SF.swingDelayBy(d.sw, now, d.stam, d.w, d.dex, d.maxStam, got);   /* v0.68.1: the pending swing, now, as live (SF.swingDelayBy): a ready swing waits `got`, a charging one is pushed back */ if (e.cc === 'root' && got > 0) d.rootUntil = now + got; if (e.cc === 'slow' && got > 0) d.slowUntil = now + got; }
       else if (e.k === 'cleave') { const extra = opts.extraFoes || 0; for (let i = 0; i < Math.min(extra, e.n); i++) { const cm = SF.mitigate(e.raw, { armorAR: d.armorAR, player: d.human }, rng); S.procDmg[k] += cm.final; S.cleaveDmg = (S.cleaveDmg || 0) + cm.final; } }
     }
     if (w.inn && w.inn.arc && opts.extraFoes) { const am = SF.mitigate(v * w.inn.arc, { armorAR: d.armorAR, player: d.human }, rng); S.procDmg[k] += am.final; S.cleaveDmg = (S.cleaveDmg || 0) + am.final; }
+    if (riposte !== null && d.hp > 0) deal(d, a, riposte, false);
   };
   /* movement: the attacker (A) spends `move` of each 10 s cycle out of reach; a rooted or slowed side closes the distance later.
      Ranged weapons fire from range, so the defender's melee waits until it closes (only modelled for melee vs ranged). */
@@ -193,10 +201,12 @@ PROC.duel = (A0, B0, opts) => {
       SF.swingTick(a.sw, now, a.stam, a.w, a.dex, a.maxStam);
       a.stam = Math.min(a.maxStam, a.stam + 3 * dt);                              // SF.STAM_REGEN_COMBAT
       if (opts.swapAt && a === A && Math.abs(now - opts.swapAt) < dt / 2) { PROC.swapped(A.cd, now); SF.swingEquip(A.sw, now, A.stam, A.w, A.dex, A.maxStam); }
-      for (const b of PROC.bleedDue(d, now)) deal(b.src === 'A' ? A : B, d, b.amount, false);
-      if (d.poisonS && now >= d.poisonS.next) { const ps = d.poisonS; ps.next += SF.POISON_GAP; deal(ps.src === 'A' ? A : B, d, SF.POISON[ps.tier], false); S.poisonDmg = (S.poisonDmg || 0) + SF.POISON[ps.tier]; if (--ps.ticks <= 0) d.poisonS = null; }
+      for (const b of PROC.bleedDue(d, now)) { if (d.hp <= 0) break; deal(b.src === 'A' ? A : B, d, b.amount, false); }
+      if (d.hp > 0 && d.poisonS && now >= d.poisonS.next) { const ps = d.poisonS; ps.next += SF.POISON_GAP; deal(ps.src === 'A' ? A : B, d, SF.POISON[ps.tier], false); S.poisonDmg = (S.poisonDmg || 0) + SF.POISON[ps.tier]; if (--ps.ticks <= 0) d.poisonS = null; }
+      if (A.hp <= 0 || B.hp <= 0) break;                                       // v0.68.1: lethal damage resolves before anyone starts another attack
       const ranged = !!a.w.ammo, reach = ranged || inReach(now, a === A ? B : A);
       if (a.sw.ready && reach && !(a.rootUntil > now && !ranged && !inReach(now, a))) swing(a, d, now);
+      if (A.hp <= 0 || B.hp <= 0) break;                                       // a killing blow (or riposte) ends the step: the fallen side never swings back
     }
     if (A.hp <= 0 || B.hp <= 0) { S.winner = A.hp <= 0 && B.hp <= 0 ? 'draw' : A.hp <= 0 ? 'B' : 'A'; break; }
     if (opts.dummy && S.t >= maxT) break;

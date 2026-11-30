@@ -9,6 +9,9 @@
 import sys, os, json
 from playwright.sync_api import sync_playwright
 
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
+# (touching localStorage from an init script at document start can read a stale copy during a reload and lose the save)
+GRID_VIEW = "addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })"
 args = [a for a in sys.argv[1:]]
 shots = os.environ.get('UI_SHELL_SHOTS', '/tmp/ui-shell-shots')
 if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i:i + 2]
@@ -56,7 +59,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
 
     # ======================= desktop, mouse =======================
-    ctx = b.new_context(viewport={'width': 1280, 'height': 800}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 800}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     uid = start(pg, errs)
     units0 = J(pg, UNITS); uids0 = J(pg, UIDS)
 
@@ -102,7 +105,7 @@ with sync_playwright() as p:
     pg.click('#b-menu'); pg.click('#menuScr [data-p=bag]'); pg.wait_for_timeout(300)
     side = J(pg, "() => { const a = document.querySelector('#eqwin').getBoundingClientRect(), b = document.querySelector('#panel').getBoundingClientRect(); return { gap: Math.round(b.left - a.right), overlap: a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, bw: Math.round(b.width) }; }")
     check(not side['overlap'] and 0 <= side['gap'] < 40 and side['bw'] <= 360, 'desktop: the Backpack opens beside the Character window, compact', side)
-    check(J(pg, "document.querySelector('#panel').dataset.kind") == 'bag' and J(pg, "__SF.bagStyle()") == 'grid', 'the backpack opens in the Grid view by default')
+    check(J(pg, "document.querySelector('#panel').dataset.kind") == 'bag' and J(pg, "__SF.bagStyle()") == 'grid', 'the backpack opens in the Grid view once it is chosen')
 
     # ---- compare and equip (mouse): the slot popup ----
     ar0 = J(pg, AR)
@@ -235,7 +238,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # ======================= landscape phone, touch =======================
-    ctx = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=2); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=2); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     uid = start(pg, errs, 'Wren'); units0 = J(pg, UNITS)
     pg.tap('#b-menu'); pg.wait_for_timeout(200)
     check(J(pg, HEADS_OK) == [] and J(pg, "() => { const r = document.querySelector('#menuScr').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }"), 'phone: the menu fits the landscape screen with its close button reachable')
@@ -295,9 +298,11 @@ with sync_playwright() as p:
     # ======================= an old save: no bag coordinates, no new settings =======================
     ctx = b.new_context(viewport={'width': 1280, 'height': 800}); pg = ctx.new_page(); errs = []
     start(pg, errs, 'Oldie')
-    J(pg, "() => { const s = JSON.parse(localStorage.getItem('shardfall.settings') || '{}'); for (const k of ['bagStyle', 'uiScale', 'winMove', 'winRemember', 'winPos', 'charDetails']) delete s[k]; s.bagStyle = 'classic'; localStorage.setItem('shardfall.settings', JSON.stringify(s)); for (const k of Object.keys(localStorage)) if (k.startsWith('shardfall.bagpos')) localStorage.removeItem(k); }")
+    J(pg, "() => { const s = JSON.parse(localStorage.getItem('shardfall.settings') || '{}'); for (const k of ['bagStyle', 'uiScale', 'winMove', 'winRemember', 'winPos', 'charDetails']) delete s[k]; s.bagStyle = 'grid'; delete s.bagStyleV; localStorage.setItem('shardfall.settings', JSON.stringify(s)); for (const k of Object.keys(localStorage)) if (k.startsWith('shardfall.bagpos')) localStorage.removeItem(k); }")
     units0 = J(pg, UNITS); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(800); J(pg, "__SF.ACT.bag()"); pg.wait_for_timeout(200)
     ins = J(pg, INSIDE); check(ins and ins['n'] == J(pg, "__SF.P.pack.items.length") and not ins['out'], 'a save without bag coordinates opens in Classic with every item inside the usable bag area', ins)
+    check(J(pg, "__SF.bagStyle()") == 'classic' and J(pg, "JSON.parse(localStorage.getItem('shardfall.settings')).bagStyleV") == 2, 'v0.91: a Grid choice saved before v0.91 opens as the Classic UO container (reset once)')
+    check(J(pg, "() => [...document.querySelectorAll('#panel .bagitem')].every(e => { const c = getComputedStyle(e); return c.borderTopWidth === '0px' && c.backgroundImage === 'none' && c.boxShadow === 'none' && (c.backgroundColor === 'rgba(0, 0, 0, 0)' || c.backgroundColor === 'transparent'); })"), 'v0.91: Classic items have no square, frame or tile around them')
     check(J(pg, UNITS) == units0 and not errs, 'the old save loads unchanged, no errors', errs[:3])
     ctx.close()
     b.close()

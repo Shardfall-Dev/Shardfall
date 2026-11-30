@@ -55,8 +55,8 @@ function kbRun(id) {
 function keyDispatch(e) {   // true when the key was a binding and has been used
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || kbListening()) return false;
   const k = e.key.length === 1 ? e.key.toLowerCase() : ''; if (!k) return false;
-  if (SCREEN && k !== 'm') return false;
   const id = kbMap()[k]; if (!id) return false;
+  if (SCREEN && !(SCREEN === 'map' && id === 'ui:map')) return false;   // v0.68.1: on the map only the key bound to World map (whatever it is) closes it
   e.preventDefault(); kbRun(id); return true;
 }
 /* choosing a key: the next key press goes to the row being edited */
@@ -76,7 +76,7 @@ addEventListener('keydown', e => {
   if (PANEL === 'keys') renderPanel();
 }, true);
 function keysPanel() {
-  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell or a skill ability. Click a key box, then press the key you want. Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Space arms, Tab targets, 1 2 3 use the hotbar.</p>`;
+  const defs = kbDefs(); let h = `<p class="note">Choose a key for a window, a spell or a skill ability. Click a key box, then press the key you want. Backspace clears it, Escape cancels. Keys are saved for this character on this device and never work while you type. Fixed: W A S D and arrows move, Space arms, Tab switches War/Peace, 1 2 3 use the hotbar. Next target: ${kbKeyOf('act:cycle', 'q') ? esc(kbKeyOf('act:cycle', 'q').toUpperCase()) : 'no key'} (change it below).</p>`;
   if (KB.msg) h += `<p class="note warn" role="alert">${esc(KB.msg)}</p>`;
   let g = '';
   for (const [id, n, def, grp] of defs) {

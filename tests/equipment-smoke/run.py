@@ -4,6 +4,9 @@
 import sys, os, json
 from playwright.sync_api import sync_playwright
 
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
+# (touching localStorage from an init script at document start can read a stale copy during a reload and lose the save)
+GRID_VIEW = "addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })"
 args = [a for a in sys.argv[1:]]
 shots = os.environ.get('EQ_SHOTS', '/tmp/eq-shots')
 if '--shots' in args: i = args.index('--shots'); shots = args[i + 1]; del args[i:i + 2]
@@ -27,7 +30,7 @@ EQS = "() => Object.fromEntries(Object.entries(__SF.P.equip).filter(([k, v]) => 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
     # ================= desktop =================
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     new_char(pg, errs)
     eq0 = J(pg, EQS)
     check(eq0.get('shirt') == 'shirt' and eq0.get('trousers') == 'trousers' and eq0.get('weapon') == 'mace' and 'armor' not in eq0, 'new character wears a shirt, trousers and shoes; no old armor slot', eq0)
@@ -197,7 +200,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # ================= old save migration =================
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     new_char(pg, errs, 'Glaive hybrid', 'Oldie')
     J(pg, """(() => { const S = __SF, SF = S.SF; S.save(); const s = JSON.parse(localStorage.getItem('shardfall.save.v1')); s.v = 6; const c = s.char; delete c.eqMig;
       c.equip = { weapon: c.equip.weapon, shield: null, armor: { uid: 9001, id: 'plate', qty: 1, cond: 60, maxc: 100, omax: 100, quality: 'exceptional', origin: 'crafted' } };
@@ -219,7 +222,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # ================= phone (touch, landscape) =================
-    ctx = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=2); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True, device_scale_factor=2); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     new_char(pg, errs, 'Merchant smith', 'Tap')
     J(pg, "__SF.P.base.str = __SF.P.str = 100"); uids = J(pg, f"({GIVE})([['studded_tunic'], ['norse_helm']])")
     pg.tap('#b-menu'); pg.wait_for_timeout(200); pg.tap('#menuScr [data-p=eqwin]'); pg.wait_for_timeout(250)

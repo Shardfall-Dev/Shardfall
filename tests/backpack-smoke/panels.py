@@ -7,6 +7,9 @@
 import sys, os, json, re
 from playwright.sync_api import sync_playwright
 
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
+# (touching localStorage from an init script at document start can read a stale copy during a reload and lose the save)
+GRID_VIEW = "addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })"
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.24.1.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 shots = sys.argv[3] if len(sys.argv) > 3 else os.environ.get('BAG_SHOTS', '/tmp/bag-panels')
@@ -135,11 +138,11 @@ def run(pg, tag, phone):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     start(pg, errs); run(pg, 'desktop', False)
     check(not errs, 'no page errors on desktop', errs); ctx.close()
     for vw, vh in [(844, 390), (667, 375)]:
-        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=3); pg = ctx.new_page(); errs = []
+        ctx = b.new_context(viewport={'width': vw, 'height': vh}, has_touch=True, is_mobile=True, device_scale_factor=3); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
         start(pg, errs); run(pg, f'phone-{vw}x{vh}', True)
         check(not errs, f'phone {vw}x{vh}: no page errors', errs); ctx.close()
     b.close()

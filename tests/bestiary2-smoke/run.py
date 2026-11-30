@@ -24,7 +24,7 @@ with sync_playwright() as p:
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior'}); pg.wait_for_timeout(1200)
   out = pg.evaluate(open(os.path.join(here, 'scenario.js')).read())
   ids = list(out['defs'].keys())
-  check('the 14 variants and the 11 own-art creatures are all there', len(ids) == 25, ids)
+  check('the 15 variants (the ghoul since v0.92) and the 11 own-art creatures are all there', len(ids) == 26, ids)
   for id in ids:
     d = out['defs'][id]
     check(f'{id}: defined, doubled once, has a profile', d['has'] and d['x2'] == 1 and d['eco'], d)

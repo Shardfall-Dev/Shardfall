@@ -6,6 +6,7 @@ defaults:
   BASE_ZIP       assets/backpack-icons/v1.0.0/Shardfall_Backpack_Icons_v1.0.0.zip   (154 icons, atlas 1024x640)
   OUT_JS         src/backpack-icons.js
   EXTENSION_DIR  assets/backpack-icons/v1.0.1/icons_64                              (7 icons: <item-id>.png, 64x64)
+                 assets/backpack-icons/v1.0.2/icons_64                              (1 icon: warmace, rendered from the war mace model)
 
 Reads items.json and backpack.png straight from the versioned ZIP (no extraction needed). Each extension
 directory adds icons named after the inventory item's id (SF.ITEMS key): they go into the next free 64 px
@@ -21,7 +22,7 @@ import base64, glob, io, json, os, struct, sys, zipfile
 
 ZIP = sys.argv[1] if len(sys.argv) > 1 else 'assets/backpack-icons/v1.0.0/Shardfall_Backpack_Icons_v1.0.0.zip'
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'src/backpack-icons.js'
-EXT = sys.argv[3:] if len(sys.argv) > 3 else ['assets/backpack-icons/v1.0.1/icons_64']
+EXT = sys.argv[3:] if len(sys.argv) > 3 else ['assets/backpack-icons/v1.0.1/icons_64', 'assets/backpack-icons/v1.0.2/icons_64']
 CELL = 64
 
 with zipfile.ZipFile(ZIP) as z:
