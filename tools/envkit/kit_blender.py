@@ -1173,7 +1173,195 @@ def kit_mining_v1():
     K['boulder_granite'] = (lambda: boulder_granite(64), 80, 64, 40, 44, 'prop')
     return K
 
-KITS = {'mining-v1': kit_mining_v1}
+# ---------------------------------------------------------------- cemetery kit (cemetery-v1): wrought iron, weathered headstones, graves, bones
+CPAL = dict(iron='#27282c', ironl='#4a4c52', stone=['#8f8c86', '#7d7a74', '#9a978f', '#86827a', '#73706a'], stoned='#5f5c57', moss='#5f6b3e',
+            dirt='#4b3b2d', dirtd='#3a2e24', dirtl='#5e4a37', bone='#d8cfb6', boned='#b3a98f', bark='#4a3f36', barkd='#362e28')
+
+def limb(p0, p1, r0, r1, col, seg=7):
+    """a tapering cone between two game points"""
+    a, b = G(*p0), G(*p1); d = b - a; L = d.length
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r0, radius2=r1, depth=L)
+    bmesh.ops.translate(bm, vec=Vector((0, 0, L / 2)), verts=bm.verts)
+    q = d.normalized().to_track_quat('Z', 'Y'); bmesh.ops.transform(bm, matrix=q.to_matrix().to_4x4(), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=a, verts=bm.verts)
+    o = _obj(bm, 'limb', col, mat_color(rough=0.95));
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+def iron_run(along, L=1.0, H=1.22, seed=1):
+    """a wrought-iron fence run from (0,0) along x or y: two rails, square bars with spear tips"""
+    rnd = random.Random(seed); ir = hexcol(CPAL['iron']); m = mat_color(rough=0.45)
+    P = (lambda u, v=0.0: (u, v)) if along == 'x' else (lambda u, v=0.0: (v, u))
+    def bx(u0, u1, z0, z1, t=0.022):
+        (x0, y0), (x1, y1) = P(u0, -t), P(u1, t); box(min(x0, x1), min(y0, y1), z0, max(x0, x1), max(y0, y1), z1, ir, mat=m)
+    for z in (0.16, H - 0.12): bx(0, L, z, z + 0.04, 0.026)
+    n = 9
+    for i in range(n):
+        u = (i + 0.5) / n * L; lean = rnd.uniform(-0.6, 0.6)
+        bx(u - 0.013, u + 0.013, 0.02, H, 0.013)
+        x, y = P(u); cyl(x, y, H, H + 0.11, 0.028, ir, mat=m, seg=4, r1=0.002)
+    for i in range(n - 1):   # little scrolls between the bars under the top rail
+        u = (i + 1) / n * L; x, y = P(u); cyl(x, y, H - 0.2, H - 0.12, 0.018, ir, mat=m, seg=6, r1=0.03)
+
+def iron_post(seed):
+    ir = hexcol(CPAL['iron']); m = mat_color(rough=0.45)
+    box(-0.1, -0.1, 0, 0.1, 0.1, 0.16, hexcol(CPAL['stone'][1]), bevel=0.02)
+    box(-0.042, -0.042, 0.16, 0.042, 0.042, 1.34, ir, mat=m)
+    box(-0.06, -0.06, 1.3, 0.06, 0.06, 1.36, ir, mat=m)
+    blob(0, 0, 1.42, 0.055, ir, mat=m, sub=2, jitter=0.0)
+
+def gate_arch(along, seed):
+    """a cemetery gate: two stone-footed iron posts two tiles apart, an arched top with a cross, both leaves swung open inward"""
+    rnd = random.Random(seed); ir = hexcol(CPAL['iron']); m = mat_color(rough=0.45)
+    P = (lambda u, v=0.0: (u, v)) if along == 'x' else (lambda u, v=0.0: (v, u))
+    for u in (0.0, 2.0):
+        x, y = P(u); box(x - .14, y - .14, 0, x + .14, y + .14, 0.32, hexcol(CPAL['stone'][2]), bevel=0.03)
+        box(x - .055, y - .055, 0.32, x + .055, y + .055, 2.05, ir, mat=m); blob(x, y, 2.12, 0.07, ir, mat=m, jitter=0)
+    seg = 14
+    for i in range(seg):   # the arch, a run of short bars on a circle segment
+        t0, t1 = i / seg, (i + 1) / seg; za = lambda t: 1.78 + math.sin(t * math.pi) * 0.42
+        (x0, y0), (x1, y1) = P(t0 * 2.0), P(t1 * 2.0); limb((x0, y0, za(t0)), (x1, y1, za(t1)), 0.03, 0.03, ir)
+        if i % 2 == 0 and 1 < i < seg - 1:
+            xm, ym = P((t0 + t1)); limb((xm, ym, 1.62), (xm, ym, za((t0 + t1) / 2)), 0.012, 0.012, ir)
+    (x0, y0), (x1, y1) = P(0.0), P(2.0); limb((x0, y0, 1.62), (x1, y1, 1.62), 0.025, 0.025, ir)
+    xc, yc = P(1.0); limb((xc, yc, 2.18), (xc, yc, 2.62), 0.03, 0.03, ir)
+    (xa, ya), (xb, yb) = P(0.86), P(1.14); limb((xa, ya, 2.48), (xb, yb, 2.48), 0.028, 0.028, ir)
+    # open leaves, swung inward (+v) against the posts
+    for u, s in ((0.0, 1), (2.0, -1)):
+        for k in range(6):
+            v = 0.12 + k * 0.14; x, y = P(u + s * 0.06, v); box(x - .012, y - .012, 0.08, x + .012, y + .012, 1.45, ir, mat=m)
+            cyl(x, y, 1.45, 1.55, 0.024, ir, mat=m, seg=4, r1=0.002)
+        for z in (0.2, 1.36):
+            (xa, ya), (xb, yb) = P(u + s * 0.06, 0.08), P(u + s * 0.06, 0.86); limb((xa, ya, z), (xb, yb, z), 0.02, 0.02, ir)
+
+def headstone(kind, seed):
+    rnd = random.Random(seed); st = hexcol(rnd.choice(CPAL['stone']), 0.05, rnd); sm = mat_color(rough=0.92, noise=0.35)
+    tilt = rnd.uniform(-5, 5); lean = rnd.uniform(-7, 4)
+    box(-0.3, -0.16, 0, 0.3, 0.16, 0.08, hexcol(CPAL['stoned']), bevel=0.02)   # plinth
+    if kind == 'round':
+        box(-0.24, -0.06, 0.08, 0.24, 0.06, 0.66, st, mat=sm, bevel=0.015, rz=tilt)
+        cyl(0, 0, 0.66, 0.78, 0.24, st, mat=sm, seg=16, axis='y', rz=tilt)
+    elif kind == 'cross':
+        box(-0.05, -0.05, 0.08, 0.05, 0.05, 1.05, st, mat=sm, bevel=0.01, rx=lean); box(-0.24, -0.05, 0.68, 0.24, 0.05, 0.78, st, mat=sm, bevel=0.01, rx=lean)
+    elif kind == 'celtic':
+        box(-0.06, -0.06, 0.08, 0.06, 0.06, 1.0, st, mat=sm, bevel=0.01); box(-0.26, -0.06, 0.62, 0.26, 0.06, 0.74, st, mat=sm, bevel=0.01)
+        for a in range(10):
+            t0, t1 = a / 10 * math.tau, (a + 1) / 10 * math.tau
+            limb((math.cos(t0) * 0.15, 0, 0.68 + math.sin(t0) * 0.15), (math.cos(t1) * 0.15, 0, 0.68 + math.sin(t1) * 0.15), 0.03, 0.03, st)
+        blob(0.1, -0.05, 0.25, 0.06, hexcol(CPAL['moss']), sub=1, squash=0.6)
+    elif kind == 'slab':
+        box(-0.27, -0.07, 0.08, 0.27, 0.07, 0.58, st, mat=sm, bevel=0.02, rz=tilt, rx=lean)
+        tri_prism([(-0.07, 0.58), (0.07, 0.58), (0, 0.7)], -0.27, 0.27, st, mat=sm)
+    elif kind == 'broken':
+        box(-0.25, -0.07, 0.08, 0.25, 0.07, 0.42, st, mat=sm, bevel=0.015, rx=-12)
+        box(-0.2, 0.14, 0.0, 0.22, 0.42, 0.07, st, mat=sm, bevel=0.015, rz=18)
+    elif kind == 'obelisk':
+        box(-0.16, -0.16, 0.08, 0.16, 0.16, 0.3, st, mat=sm, bevel=0.015)
+        cyl(0, 0, 0.3, 1.1, 0.12, st, mat=sm, seg=4, r1=0.07, rz=45); cyl(0, 0, 1.1, 1.22, 0.07, st, mat=sm, seg=4, r1=0.001, rz=45)
+    if kind in ('round', 'slab', 'cross') and rnd.random() < 0.7: blob(rnd.uniform(-.15, .15), -0.07, 0.12, 0.07, hexcol(CPAL['moss']), sub=1, squash=0.5)
+
+def grave_mound(along, kind, seed):
+    """a grave plot of turned earth, 0.9 m wide and 1.8 m long, centred on the anchor; 'open' is a fresh pit with its spoil heap"""
+    rnd = random.Random(seed); L, Wd = 1.8, 0.9
+    P = (lambda u, v: (u, v)) if along == 'x' else (lambda u, v: (v, u))
+    (x0, y0), (x1, y1) = P(-L / 2, -Wd / 2), P(L / 2, Wd / 2)
+    box(min(x0, x1), min(y0, y1), 0, max(x0, x1), max(y0, y1), 0.04, hexcol(CPAL['dirtd']), bevel=0.02)
+    if kind == 'open':
+        (a0, b0), (a1, b1) = P(-L / 2 + .12, -Wd / 2 + .1), P(L / 2 - .12, Wd / 2 - .1); box(min(a0, a1), min(b0, b1), 0.035, max(a0, a1), max(b0, b1), 0.045, hexcol('#1c1612'))
+        for i in range(14):
+            u = rnd.uniform(-L / 2, L / 2); x, y = P(u, Wd / 2 + rnd.uniform(0.15, 0.45)); blob(x, y, 0.05, rnd.uniform(0.12, 0.2), hexcol(rnd.choice([CPAL['dirt'], CPAL['dirtl']]), 0.06, rnd), sub=1, squash=0.5)
+        x, y = P(L / 2 - 0.1, Wd / 2 + 0.35); limb((x, y, 0.0), (x + 0.12, y - 0.08, 1.0), 0.02, 0.02, hexcol('#5b412c'))
+        return
+    (a0, b0), (a1, b1) = P(-L / 2 + .1, -Wd / 2 + .1), P(L / 2 - .1, Wd / 2 - .1)
+    box(min(a0, a1), min(b0, b1), 0.0, max(a0, a1), max(b0, b1), 0.11, hexcol(CPAL['dirt']), mat=mat_color(rough=1.0, noise=0.5), bevel=0.06)
+    for i in range(34):
+        u = rnd.uniform(-L / 2 + .18, L / 2 - .18); v = rnd.uniform(-Wd / 2 + .18, Wd / 2 - .18); x, y = P(u, v)
+        blob(x, y, 0.1, rnd.uniform(0.06, 0.11), hexcol(rnd.choice([CPAL['dirt'], CPAL['dirtd'], CPAL['dirtl']]), 0.05, rnd), sub=1, squash=0.45)
+    if kind == 'sunken':
+        for i in range(3): x, y = P(rnd.uniform(-.5, .5), rnd.uniform(-.2, .2)); bone_piece(rnd, x, y)
+
+def bone_piece(rnd, x, y):
+    a = rnd.uniform(0, math.pi); l = rnd.uniform(0.18, 0.32); dx, dy = math.cos(a) * l / 2, math.sin(a) * l / 2
+    bc = hexcol(CPAL['bone'], 0.05, rnd); limb((x - dx, y - dy, 0.03), (x + dx, y + dy, 0.03), 0.022, 0.022, bc)
+    for s in (-1, 1): blob(x + s * dx, y + s * dy, 0.035, 0.035, bc, sub=1, jitter=0.1)
+
+def skull(x, y, z, rz, rnd):
+    bc = hexcol(CPAL['bone'], 0.04, rnd); blob(x, y, z + 0.09, 0.1, bc, sub=2, squash=0.9, jitter=0.04)
+    a = math.radians(rz); fx, fy = math.cos(a) * 0.07, math.sin(a) * 0.07
+    blob(x + fx * 0.6, y + fy * 0.6, z + 0.04, 0.065, bc, sub=1, jitter=0.04)
+    for s in (-1, 1): blob(x + fx * 1.15 - fy * 0.45 * s, y + fy * 1.15 + fx * 0.45 * s, z + 0.1, 0.026, hexcol('#1b1714'), sub=1, jitter=0)
+
+def bones_scatter(kind, seed):
+    rnd = random.Random(seed)
+    if kind == 'skulls':
+        for i, (x, y, z) in enumerate([(0, 0, 0), (0.2, 0.05, 0), (0.08, 0.2, 0), (0.1, 0.08, 0.15)]): skull(x - .1, y - .1, z, rnd.uniform(60, 160), rnd)
+        for i in range(3): bone_piece(rnd, rnd.uniform(-.3, .3), rnd.uniform(-.3, .3))
+        return
+    for i in range({'bones1': 4, 'bones2': 6, 'skeleton': 0}[kind]): bone_piece(rnd, rnd.uniform(-.35, .35), rnd.uniform(-.3, .3))
+    if kind == 'bones2': skull(0.15, -0.1, 0, 120, rnd)
+    if kind == 'skeleton':   # an old skeleton lying in the grass
+        bc = hexcol(CPAL['bone']); skull(-0.55, 0, 0, 160, rnd); limb((-0.42, 0, .05), (0.1, 0, .05), 0.025, 0.025, bc)
+        for k in range(5): limb((-0.35 + k * 0.08, -0.13, .04), (-0.35 + k * 0.08, 0.13, .04), 0.012, 0.012, bc)
+        for s in (-1, 1):
+            limb((-0.35, 0.1 * s, .04), (-0.05, 0.28 * s, .03), 0.015, 0.015, bc); limb((-0.05, 0.28 * s, .03), (0.15, 0.3 * s, .03), 0.013, 0.013, bc)
+            limb((0.1, 0.06 * s, .04), (0.45, 0.12 * s, .03), 0.02, 0.02, bc); limb((0.45, 0.12 * s, .03), (0.78, 0.1 * s + 0.05, .03), 0.017, 0.017, bc)
+        blob(0.12, 0, 0.05, 0.08, bc, sub=1, squash=0.5)
+
+def crypt(seed):
+    """a small stone mausoleum: plinth, walls, a pediment roof along y, an iron door in the south-west (+y) face"""
+    rnd = random.Random(seed); st = hexcol(CPAL['stone'][1]); sm = mat_color(rough=0.9, noise=0.4); dk = hexcol(CPAL['stoned'])
+    box(-1.35, -1.05, 0, 1.35, 1.05, 0.22, dk, mat=sm, bevel=0.03)
+    box(-1.15, -0.9, 0.22, 1.15, 0.9, 2.15, st, mat=sm, bevel=0.02)
+    for x in (-1.15, 1.15):
+        for y in (-0.9, 0.9): box(x - .13, y - .13, 0.22, x + .13, y + .13, 2.25, hexcol(CPAL['stone'][2]), mat=sm, bevel=0.02)
+    box(-1.3, -1.02, 2.15, 1.3, 1.02, 2.3, hexcol(CPAL['stone'][2]), mat=sm, bevel=0.02)
+    tri_prism_y([(-1.32, 2.3), (1.32, 2.3), (0, 3.05)], -1.06, 1.06, hexcol('#5d5a55'), mat=sm)
+    box(-0.06, -1.06, 2.95, 0.06, 1.06, 3.1, dk)
+    # door, steps, a carved panel and a cross on the gable
+    box(-0.42, 0.9, 0.22, 0.42, 0.95, 1.65, hexcol('#2a2b2f'), mat=mat_color(rough=0.4))
+    for k in range(5): box(-0.42 + k * 0.21 - 0.012, 0.95, 0.24, -0.42 + k * 0.21 + 0.012, 0.97, 1.6, hexcol(CPAL['ironl']))
+    tri_prism([(0.9, 1.65), (0.97, 1.65), (0.97, 1.85)], -0.5, 0.5, st, mat=sm)
+    box(-0.55, 1.0, 0.0, 0.55, 1.35, 0.12, dk, mat=sm, bevel=0.02)
+    box(-0.05, 1.04, 2.38, 0.05, 1.08, 2.85, hexcol(CPAL['stone'][2])); box(-0.16, 1.04, 2.6, 0.16, 1.08, 2.68, hexcol(CPAL['stone'][2]))
+    for i in range(6): blob(rnd.uniform(-1.2, 1.2), rnd.choice([-0.95, 0.95]), rnd.uniform(0.25, 0.6), rnd.uniform(0.08, 0.14), hexcol(CPAL['moss']), sub=1, squash=0.6)
+
+def tree_dead_oak(seed):
+    """a bare, gnarled graveyard oak"""
+    rnd = random.Random(seed); bk = hexcol(CPAL['bark'])
+    limb((0, 0, 0), (0.1, 0.05, 2.2), 0.24, 0.14, bk, seg=9)
+    for k in range(4): a = k / 4 * math.tau + 0.3; limb((0, 0, 0.25), (math.cos(a) * 0.45, math.sin(a) * 0.45, 0.0), 0.12, 0.04, bk)
+    def grow(p, d, r, depth):
+        L = rnd.uniform(0.7, 1.1) * (0.75 ** (3 - depth)) * 1.4
+        q = (p[0] + d[0] * L, p[1] + d[1] * L, p[2] + d[2] * L); limb(p, q, r, r * 0.6, hexcol(CPAL['bark'], 0.06, rnd))
+        if depth == 0: return
+        for i in range(2 if depth < 3 else 3):
+            a = rnd.uniform(0, math.tau); nd = Vector((d[0] + math.cos(a) * 0.8, d[1] + math.sin(a) * 0.8, d[2] + rnd.uniform(-0.1, 0.35))).normalized()
+            grow(q, tuple(nd), r * 0.6, depth - 1)
+    for i in range(4):
+        a = i / 4 * math.tau + rnd.uniform(-.3, .3); grow((0.1, 0.05, 2.1), tuple(Vector((math.cos(a), math.sin(a), 1.2)).normalized()), 0.11, 3)
+
+def kit_cemetery_v1():
+    K = {}
+    K['fence_iron_x'] = (lambda: iron_run('x', seed=3), 44, 76, 6, 60, 'prop')
+    K['fence_iron_z'] = (lambda: iron_run('y', seed=4), 44, 76, 38, 60, 'prop')
+    K['fence_iron_post'] = (lambda: iron_post(5), 24, 80, 12, 66, 'prop')
+    K['gate_iron_x'] = (lambda: gate_arch('x', 6), 96, 140, 10, 116, 'prop')
+    K['gate_iron_z'] = (lambda: gate_arch('y', 7), 96, 140, 86, 116, 'prop')
+    for i, kind in enumerate(('round', 'cross', 'slab', 'celtic', 'broken', 'obelisk', 'round', 'slab')):
+        K[f'grave_stone_{i + 1}'] = ((lambda k=kind, s=i: headstone(k, 100 + s)), 44, 80, 22, 62, 'prop')
+    K['grave_mound_x'] = (lambda: grave_mound('x', 'plain', 21), 112, 64, 56, 32, 'wall')
+    K['grave_mound_z'] = (lambda: grave_mound('y', 'plain', 22), 112, 64, 56, 32, 'wall')
+    K['grave_bones_z'] = (lambda: grave_mound('y', 'sunken', 23), 112, 64, 56, 32, 'wall')
+    K['grave_open_z'] = (lambda: grave_mound('y', 'open', 24), 120, 96, 56, 56, 'prop')
+    K['bones_1'] = (lambda: bones_scatter('bones1', 31), 52, 40, 26, 22, 'prop')
+    K['bones_2'] = (lambda: bones_scatter('bones2', 32), 52, 40, 26, 22, 'prop')
+    K['bones_skulls'] = (lambda: bones_scatter('skulls', 33), 52, 44, 26, 26, 'prop')
+    K['bones_skeleton'] = (lambda: bones_scatter('skeleton', 34), 80, 56, 40, 30, 'prop')
+    K['crypt_stone'] = (lambda: crypt(41), 240, 230, 100, 186, 'prop')
+    K['tree_dead_oak'] = (lambda: tree_dead_oak(51), 280, 250, 110, 220, 'tree')
+    return K
+
+KITS = {'mining-v1': kit_mining_v1, 'cemetery-v1': kit_cemetery_v1}
 
 def main(argv):
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--out', required=True)

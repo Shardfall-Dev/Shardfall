@@ -120,7 +120,7 @@ skeletal_mage | Skeletal Mage | SkeletalMage | undead | biped-humanoid | classic
 bone_knight | Bone Knight | BoneKnight | undead | biped-humanoid | classic | - | alias:skeletal_knight
 bone_magi | Bone Magi | BoneMagi | undead | biped-humanoid | classic | - | alias:skeletal_mage
 zombie | Zombie | Zombie | undead | biped-humanoid | classic | zombie | art1
-ghoul | Ghoul | Ghoul | undead | biped-humanoid | classic | - | b2
+ghoul | Ghoul | Ghoul | undead | biped-humanoid | classic | ghoul | b1
 mummy | Mummy | Mummy | undead | biped-humanoid | classic | mummy | art1
 spectre | Spectre | Spectre | undead | floating | classic | - | b3
 shade | Shade | Shade | undead | floating | classic | - | b3

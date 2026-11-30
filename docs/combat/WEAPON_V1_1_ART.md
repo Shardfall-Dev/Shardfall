@@ -7,6 +7,7 @@ No art was generated for this release and no Ludo credits were spent. Every new 
 | Asset | State | Where |
 |---|---|---|
 | Backpack / paperdoll icons for the 33 new weapons and the crook | **missing**: each shows the closest existing icon (`SF.WEAPON_ICON_STANDIN`, `src/rules.js`) | listed in `assets/equipment-icons/missing-icons.json` (34 entries added, family `Weapon`) |
+| 3D player weapon (v0.85 sheets) | **stand-in since v0.91**: a weapon without its own model draws its `SF.WEAPON_ICON_STANDIN` model (same attack family), else its family's weapon, never a tool (`h3WeaponLook`, `src/game.js`) | own models belong to the weapon art batch |
 | In-hand weapon geometry on the world sprite | **placeholder**: each new weapon uses the closest existing rig geometry and attack animation (`GEAR.WEAPON_RIG`, `src/gear.js`) | real per-weapon meshes belong to the weapon art batch (`docs/art/ARMOR_BIBLE.md` pipeline) |
 | Proc sounds | **reused**: procs play existing SFX at low volume (`hit.flesh`, `hit.blunt`, `hit.armor`, `parry.steel`, `block.shield`, `magic.root`) | no new audio needed for V1.1; a dedicated subtle "proc" layer is optional later |
 | Proc overhead text | done (floating text, journal line) | `procFeedback` in `src/game.js` |
@@ -38,7 +39,7 @@ No art was generated for this release and no Ludo credits were spent. Every new 
 | `sai` | Sai | 1 | dagger | dagger | thrust1h | 64×64 icon, in-hand mesh |
 | `club` | Club | 1 | mace | club | blunt1h | 64×64 icon, in-hand mesh |
 | `maul` | Maul | 1 | hammer | maul | blunt1h | 64×64 icon, in-hand mesh |
-| `warmace` | War Mace | 1 | mace | mace | blunt1h | 64×64 icon, in-hand mesh |
+| `warmace` | War Mace | 1 | mace (3D: war_mace model) | warmace | blunt1h | **done in v0.91**: own icon (`assets/backpack-icons/v1.0.2/`), the v0.85 war mace model on the 3D player, war mace rig geometry |
 | `hammerpick` | Hammer Pick | 1 | hammer | warhammer | blunt1h | 64×64 icon, in-hand mesh |
 | `scepter` | Scepter | 1 | mace | mace | blunt1h | 64×64 icon, in-hand mesh |
 | `blackstaff` | Black Staff | 2 | spear | staff | staff | 64×64 icon, in-hand mesh |

@@ -87,6 +87,8 @@ function allyBodyOf(a) { let b = a._body; if (b && !b.gone && b.allyBody === a.a
   a._bodyGen = ALLY_BODY.gen; b = ents.find(e => e.allyBody === a.aid && !e.gone) || null; a._body = b; return b; }
 const rmEnt = e => { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); e.gone = true; if (e._gk !== undefined) ECOS.grid.remove(e); if (e.kind === 'mon' && e.sp && !e.dead) ecoLeft(e); if (WS && e.actorId && WS.reg.get(e.actorId) === e) { WS.drop(e); simEmit('ActorRemoved', { actor: e.actorId, dead: !!e.dead }); } };
 const alive = e => e && !e.gone && !e.dead;
+/* a chance as a percentage with up to two decimals; only zeroes after the decimal point are dropped (v0.68.1: 40% used to read 4%) */
+const pctText = v => { let t = (v * 100).toFixed(2); if (t.includes('.')) t = t.replace(/0+$/, '').replace(/\.$/, ''); return t + '%'; };
 /* people carry their notoriety colour (src/law.js) */
 function relColor(e) { return e && e.kind !== 'corpse' ? npRel(e).color : '#d8d0c0'; }   // the overhead-name colour (v0.58): rings and the minimap agree with the names
 /* the facts an overhead name shows (src/nameplate.js): notoriety from the law, ownership, and whether a creature will fight you */
@@ -206,7 +208,7 @@ const spellSnd = (sp, at) => sndAt(SPELL_SND[sp.id] || EFFECT_SND[sp.effect] || 
 const ZONE_MUSIC = { quay: '01-saltmarsh-home', homes: '01-saltmarsh-home', beacon: '02-lanterns-on-the-quay', safe: '05-beyond-the-tidegate', roads: '05-beyond-the-tidegate', cross: '05-beyond-the-tidegate', pine: '05-beyond-the-tidegate',
   ford: '03-mist-on-the-causeway', silt: '03-mist-on-the-causeway', ashfen: '03-mist-on-the-causeway', camp: '03-mist-on-the-causeway', wreck: '03-mist-on-the-causeway',
   bell: '04-the-empty-watch', bell1: '04-the-empty-watch', bell2: '04-the-empty-watch', bell3: '04-the-empty-watch' };
-Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC);
+Object.assign(ZONE_MUSIC, ANN_ZONE_MUSIC); ZONE_MUSIC.cem_quay = '04-the-empty-watch';
 function musicTick(z) {
   const want = P.ghost ? null : ZONE_MUSIC[z] || null;
   if (want !== SND.musWant) { SND.musWant = want; SND.musAt = GT + (SFXA.musicNow || SND.musFirst ? 3 : 0); SND.musFirst = 1; }
@@ -507,8 +509,8 @@ function applyBlow(A, t, opt) {
   // V1.1 damage types against the struck armour, innate damage numbers, Crushing Blow; all modifiers together stay in SF.TYPE_MUL_CAP
   const cls = D.regions ? armorClassOf(D.armorItem) : 'none';
   if (A.player && w.types) { const hpF = t === P ? P.hp / SF.maxHp(P) : t.hp / Math.max(1, t.max || (MON[t.type] && MON[t.type].hp) || t.hp);
-    const op = !(a.lastHitOn && a.lastHitOn.t === t && GT - a.lastHitOn.at < SF.PROC.OPENING);
-    v *= Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: hpF, opening: op, beast: isAnimal(t) }))); a.lastHitOn = { t, at: GT }; }
+    const op = SF.PROC.openingHit(a, t, GT);   // per attacker and per defender (v0.68.1)
+    v *= Math.min(SF.TYPE_MUL_CAP[1], Math.max(SF.TYPE_MUL_CAP[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: hpF, opening: op, beast: isAnimal(t) }))); }
   v *= pre.dmgMul;
   const tw = D.player ? D.w : null, ti = (tw && tw.inn) || {};
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
@@ -659,6 +661,7 @@ function killMon(m, src) {
   if (m.quest) questCrabKilled();
   const cont = SF.newContainer('corpse'); if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
+  if (m.sp && m.sp.cem) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if ((d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse) cont.items.push(SF.newItem('gold', m.purse));
   const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
@@ -723,7 +726,8 @@ function aiMon(m, dt) {
 /* resolve a committed creature attack against whatever it targets: the player, a pet, or a provoked creature */
 function monStrike(m, t) {
   const d = MON[m.type]; if (!t || t.gone || t.dead) return;
-  if (m.mode === 'aoe') { FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); for (const v of [P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
+  if (m.mode === 'aoe') { FX.push({ k: 'boom', x: m.x, y: m.y, r: d.aoe, t0: GT, dur: .5 }); sndAt('combat.blast', m); const vs = new Set([P, ...ents.filter(e => e.kind === 'pet' || (isAlly(e) && !e.ghost))]); if (t !== m && fighterAlive(t)) vs.add(t);   // v0.68.1: the creature's own target (a provoked creature) is a victim too; a Set resolves each victim once
+    for (const v of vs) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
   if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : d.boltCol || '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
   const dd = dist(m, t); if (dd > d.reach + .35 || !los(m, t)) return;
   strikeOne(m, t, d.dmg);
@@ -1142,11 +1146,20 @@ function petTick(p, dt) {
   const t = p.order === 'attack' && alive(p.tgt) && p.tgt.kind === 'mon' ? p.tgt : null; if (p.order === 'attack' && !t) p.order = 'follow';
   const goal = t || (p.order === 'stay' ? null : { x: P.x - .8, y: P.y + .8 });
   if (goal) { const dd = Math.hypot(goal.x - p.x, goal.y - p.y); const far = Math.hypot(P.x - p.x, P.y - p.y);
-    if (!t && far > 24) { p.x = P.x - .8; p.y = P.y + .8; }
-    if (dd > (t ? d.reach * .9 : .8)) { const s = Math.min(dd, d.speed * MOVE_SCALE * dt); moveBy(p, (goal.x - p.x) / dd * s, (goal.y - p.y) / dd * s); p.speed = s / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; }
+    const rooted = p.rooted > GT, slowed = p.slowUntil > GT;   // v0.68.1: root holds a pet in place, slow cuts its pace (as for creatures), on every movement path
+    if (!t && far > 24 && !rooted && !slowed) { p.x = P.x - .8; p.y = P.y + .8; }
+    if (rooted) p.speed = 0;
+    else if (dd > (t ? d.reach * .9 : .8)) { const s = Math.min(dd, d.speed * MOVE_SCALE * (slowed ? 1 - SF.TRAP.slow : 1) * dt); moveBy(p, (goal.x - p.x) / dd * s, (goal.y - p.y) / dd * s); p.speed = s / dt; updateFacing(p, goal.x - p.x, goal.y - p.y); } else p.speed = 0; }
   else p.speed = 0;
   if (t && dist(p, t) <= d.reach + .2 && los(p, t) && GT > (p.ready || 0)) { p.ready = GT + d.rec + .4; p.state = 'strike'; p.atkRow = p.sect || 0; p.impactT = GT; at(.15, () => p.state = ''); strikeOne(p, t); }   // atkRow / impactT only drive the bestiary impact → recover pose
-  if (p.hp < p.max && !inCombat()) p.hp = Math.min(p.max, p.hp + .5 * dt);
+  if (p.poison && GT >= p.poison.next) { p.poison.next = GT + SF.POISON_GAP; petPoisonHurt(p, SF.POISON[p.poison.tier]); if (p.poison && --p.poison.ticks <= 0) p.poison = null; }   // v0.68.1: pets take poison on the normal schedule
+  if (alive(p) && p.hp < p.max && !inCombat() && !p.poison) p.hp = Math.min(p.max, p.hp + .5 * dt);   // no healing while the poison runs
+}
+/* one poison tick on your pet: damage only (no provocation, no blame on you); a lethal tick ends in killMon, which resolves death once */
+function petPoisonHurt(p, amt) {
+  if (!alive(p) || amt <= 0) return; p.hp -= amt; p.hitT = GT; p.lastHurt = GT;
+  simEmit('ActorDamaged', { actor: aidOf(p), source: null, amount: amt, kind: 'poison', x: p.x, y: p.y }); floater(p.x, p.y, String(amt), '#7be07b');
+  if (p.hp <= 0) { p.poison = null; killMon(p, null); }
 }
 
 /* ================= WORLD: the island slice ================= */
@@ -1174,6 +1187,7 @@ function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
   const lv = levelOf(x, y); if (lv) return lv.zone;
   if (x >= SW || y >= SW) return annZone(x, y);
+  const cz = cemZoneAt(x, y); if (cz) return cz;
   const q = ZONES.quay; if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return 'quay';
   if (protAt(x, y)) return Math.hypot(x - LM.beacon.x, y - LM.beacon.y) < 12 ? 'beacon' : 'safe';
   if (Math.hypot(x - LM.cross.x, y - LM.cross.y) < 16) return 'cross';
@@ -1188,7 +1202,7 @@ function zoneAt(x, y) {
   return 'roads';
 }
 const ZONE_NAME = { bell1: 'Sunken Bell · upper vault', bell2: 'Sunken Bell · drowned nave', bell3: 'Sunken Bell · bell chamber', quay: 'Saltmarsh Quay · protected', beacon: 'Shore Beacon · protected', safe: 'Protected road', cross: 'Brine Crossroads · wilderness', ford: 'Reedwater Ford · wilderness', wreck: 'Wreck Strand · wilderness', pine: 'Pinewatch Woods · wilderness', silt: 'Siltmarsh · wilderness', camp: 'Ashfen outlaw camp · unguarded', bell: 'Sunken Bell · sealed', homes: 'Homestead Belt', ashfen: 'Ashfen · wilderness', roads: 'Brine Roads · wilderness' };
-Object.assign(ZONE_NAME, ANN_ZONE_NAME);
+Object.assign(ZONE_NAME, ANN_ZONE_NAME); ZONE_NAME.cem_quay = 'Quayside Cemetery · wilderness';
 /* node tier by distance from the Quay: 0 (diff 15), 1 (45), 2 (70), rare 3 (85) */
 function nodeTier(x, y) {
   if (isQuayNode(x, y)) return 0;
@@ -1277,6 +1291,7 @@ function genWorld() {
   placeQuayNodes();
   genAnniabreen(carve, disc); genFrontier(carve, disc); genAbeerdoom(carve, disc);   // v0.77: the Crownlands and the royal capital (src/abeerdoom.js)
   genHollowdeep();   // Hollowdeep's three levels and its open mouth (src/hollowdeep.js; own seeded stream, nothing else moves)
+  genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
   townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
@@ -1430,6 +1445,7 @@ function envOverlay(g, t, x, y) {
 }
 /* ---- tall tiles drawn with kit sprites ---- */
 function envTall(g, t, x, y) {
+  if (cemTall(g, t, x, y)) return true;   // cemetery kit fences and headstones (src/cemeteries.js)
   if (abTall(g, t, x, y)) return true;   // Abeerdoom's cemetery: the cemetery kit's iron fence and headstones (src/abeerdoom.js)
   if (worldTall(g, t, x, y)) return true;   // world kit trees and cliffs (src/envkit-world.js)
   const h = hash(x, y), cx = x + .5, cy = y + .5;
@@ -1631,9 +1647,9 @@ function lockUse(item) {
   if (box) { if (!box.locked) return log('That box is not locked. Lock it first.', '#ffb070'); P.task = { kind: 'lock', box, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; snd('lock.pick', { key: 'P' }); return; }
   log('Stand at a locked chest, or carry a locked tinker\'s lockbox.', '#ffb070');
 }
-function untrapUse(item) {
+function untrapUse(item, snare) {   // snare: a revealed world snare already chosen (Interact); v0.68.1 both controls share these checks
   if (svReal('lockpicking') < 50 || svReal('detectinghidden') < 50) return log('Remove Trap needs 50 real Lockpicking and 50 real Detecting Hidden.', '#ffb070');
-  const c = item ? null : nearChest(), sn = !item && TRAPS.find(t => !t.hidden && t.owner !== 'P' && Math.hypot(t.x - P.x, t.y - P.y) <= 2), box = item || (!c && !sn && P.pack.items.find(i => i.id === 'trapbox' && i.armed));
+  const c = item || snare ? null : nearChest(), sn = snare || !item && TRAPS.find(t => !t.hidden && t.owner !== 'P' && Math.hypot(t.x - P.x, t.y - P.y) <= 2), box = item || (!c && !sn && P.pack.items.find(i => i.id === 'trapbox' && i.armed));
   if (!cdReady('untrap', 10)) return;
   if (c && c.trap && !c.open) { if (!c.trapSeen) return log('You see no trap on this chest. (Detecting Hidden may find one.)', '#ffb070'); P.task = { kind: 'disarm', chest: c, label: 'Disarming', t0: GT, t1: GT + 2, still: true, x0: P.x, y0: P.y }; return; }
   if (sn) { P.task = { kind: 'disarm', trap: sn, label: 'Disarming', t0: GT, t1: GT + SF.TRAP.place, still: true, x0: P.x, y0: P.y }; return; }
@@ -1705,7 +1721,7 @@ const TASKS = {
     if (!ok) return log('You fail to apply a sufficient dose of poison.', '#ffb070');
     if (t.target === 'weapon') { const w = poisonableWeapon(); if (!w || w.uid !== t.tuid) return log('Your weapon is no longer in hand; the dose is wasted.'); w.venom = { tier: t.lvl, charges: SKD.poisonCharges(t.lvl) + (((SF.weaponOf(w) || {}).inn || {}).charges || 0) }; /* V1.1: the dagger and butcher knife hold two more */ log(`You apply the poison. Your weapon carries it for ${w.venom.charges} hits.`, '#7be07b'); }
     else { const f = findU(P.pack, t.tuid); if (!f) return; if (f.qty > 1) { f.qty--; P.pack.ver++; SF.addItem(P.pack, SF.newItem(f.id, 1, { poison: t.lvl, cond: 100 })); } else f.poison = t.lvl; log('You apply the poison to the food.', '#7be07b'); } },
-  trap: () => { SF.removeQty(P.pack, 'trapkit', 1); snd('trap.set', { key: 'P' }); TRAPS.push({ x: P.x, y: P.y, owner: 'P', hidden: false, armedAt: GT + SF.TRAP.arm, until: GT + SF.TRAP.life, diff: 40 }); log('Snare set. It arms in a second and lasts 3 minutes.'); },
+  trap: () => { if (!SF.removeQty(P.pack, 'trapkit', 1)) return log('You no longer have a snare kit. No snare is set.', '#ffb070'); snd('trap.set', { key: 'P' }); TRAPS.push({ x: P.x, y: P.y, owner: 'P', hidden: false, armedAt: GT + SF.TRAP.arm, until: GT + SF.TRAP.life, diff: 40 }); log('Snare set. It arms in a second and lasts 3 minutes.'); },
   disarm: t => {
     const pw = t.trap ? t.trap.diff : t.chest ? t.chest.trap : t.box ? t.box.power : 0, ok = skillCheck('removetrap', ...SKD.trapWindow(pw));
     if (ok) { if (t.trap) { TRAPS.splice(TRAPS.indexOf(t.trap), 1); give('ironshard', 1); log('You disarm the snare and salvage a shard.'); } else if (t.chest) { t.chest.trap = 0; t.chest.trapSeen = false; log('You successfully render the trap harmless.', '#7ee08a'); } else { t.box.armed = false; P.pack.ver++; log('You disarm the practice box.', '#7ee08a'); } return; }
@@ -1914,13 +1930,16 @@ function interactExtra() {
     P.task = { kind: 'lock', chest: c, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; sndAt('lock.pick', { x: c.x + .5, y: c.y + .5 }); return true; }
   // revealed snares
   const tr = TRAPS.find(t => !t.hidden && t.owner !== 'P' && Math.hypot(t.x - P.x, t.y - P.y) <= 2);
-  if (tr) { P.task = { kind: 'disarm', trap: tr, label: 'Disarming', t0: GT, t1: GT + SF.TRAP.place, still: true, x0: P.x, y0: P.y }; return true; }
+  if (tr) { untrapUse(null, tr); return true; }   // v0.68.1: the same requirements and cooldown as the Remove Trap button
   return false;
 }
+/* v0.68.1: who takes the stairs with you, chosen where you stand before you move: your own pets close by (6 m, in sight) that are
+   following or fighting for you. A pet told to Stay, a rooted one, or one left further away stays where it is. */
+function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone && !p.dead && p.order !== 'stay' && !(p.rooted > GT) && dist(p, P) <= 6 && los(P, p)); }
 function worldTick(dt) {
   // stairs between the surface and the Sunken Bell levels
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
-  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; P.x = s.to.x; P.y = s.to.y; for (const p of ents) if (p.kind === 'pet') { p.x = P.x - .6; p.y = P.y + .6; } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; for (const p of fol) { p.x = P.x - .6; p.y = P.y + .6; } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
@@ -2331,10 +2350,16 @@ function h3Outfit() {
 }
 function h3Body() { const b = P.look && P.look.body === 'female' ? 'female' : 'male'; return HERO3D.have[b] ? b : 'male'; }
 function h3Weapon() {
-  const w = P.equip && P.equip.weapon; if (!w) return null; const m = HERO3D.weapons[w.id];
-  if (m) return 'weapon_' + m[0];
-  const fam = weaponFam(), alt = Object.keys(HERO3D.weapons).find(k => HERO3D.weapons[k][1] === fam);   // an unlisted weapon: its family's look
-  return alt ? 'weapon_' + HERO3D.weapons[alt][0] : null;
+  const w = P.equip && P.equip.weapon; if (!w) return null; const m = h3WeaponLook(w.id); return m ? 'weapon_' + m[0] : null;
+}
+/* v0.91: which 3D weapon sheet an item is drawn with. Its own model first; a Weapon System V1.1 weapon without a model of its own
+   borrows the model of its stand-in (SF.WEAPON_ICON_STANDIN: the War Mace draws the war mace model, a Katana the longsword, a
+   Pike the spear...), which always shares its attack family, so the swing clip exists. Anything still unlisted takes its family's
+   weapon, never a tool: before v0.91 it took the first model of its family in the table, so every mace drew the pickaxe. */
+const H3_FAMILY_LOOK = { Sword: 'sword', Glaive: 'glaive', Dagger: 'dagger', Hammer: 'hammer', Shortbow: 'shortbow', Crossbow: 'crossbow' };
+function h3WeaponLook(id) {
+  const W = HERO3D.weapons, own = W[id]; if (own) return own; const s = W[SF.WEAPON_ICON_STANDIN[id]], fam = SF.WEAPONS[id] && SF.WEAPONS[id].fam;
+  if (s && (!fam || s[1] === fam)) return s; return W[H3_FAMILY_LOOK[fam]] || null;
 }
 function h3Sheet(body, job, clip, ghost) {
   const H = HERO3D.have[body]; if (!H || !H[job] || H[job].indexOf(clip) < 0) return null; const k = body + '/' + job + '/' + clip;
@@ -2742,7 +2767,10 @@ function compassN(g, x, y, f) { g.save(); g.font = `bold ${f}px ${PXF}`; g.textA
 /* ================= UI: HUD, panels, touch input, creation, persistence ================= */
 const KEYS = {}; const SETTINGS = { mirror: false, stickSprint: false };
 try { Object.assign(SETTINGS, JSON.parse(localStorage.getItem('shardfall.settings') || '{}')); } catch (e) { }
+// v0.91 (owner decision 2026-11-29): the backpack is a UO container by default, items lying freely on the bag with no squares around them.
+// A Grid choice saved before v0.91 is reset once; choosing Grid again in Options sticks.
 const saveSettings = () => { try { localStorage.setItem('shardfall.settings', JSON.stringify(SETTINGS)); } catch (e) { } };
+if (!(SETTINGS.bagStyleV >= 2)) { delete SETTINGS.bagStyle; SETTINGS.bagStyleV = 2; saveSettings(); }
 muted = !!SETTINGS.muted; SFXA.setMuted(muted);   // mute persists with the other settings
 SFXA.musicOn = SETTINGS.music !== false;           // music on unless turned off in the menu
 
@@ -2806,7 +2834,7 @@ const bagSymbols = { weapon:'⚔', shield:'⛨', armor:'♜', coin:'◉', ore:'�
    so each tile only carries its offset. Items without a painted icon keep the category glyph. */
 { const st = document.createElement('style'); st.textContent = '.bagico{background-image:url(' + BAG_ICONS.src + ')}'; document.head.appendChild(st); }
 function bagIcon(it, size) {
-  const r = BAG_ICONS.rect[it.id];
+  const d = SF.ITEMS[it.id] || {}, r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);   // v0.91: a weapon without its own icon shows its stand-in's (SF.WEAPON_ICON_STANDIN), never the glyph
   if (!r) return '<i class="bagglyph" aria-hidden="true" style="width:' + size + 'px;height:' + size + 'px;font-size:' + Math.round(size * .6) + 'px">' + (bagSymbols[SF.ITEMS[it.id].cat] || '◇') + '</i>';
   const k = size / r[2];
   return '<i class="bagico" aria-hidden="true" data-icon="' + esc(it.id) + '" style="width:' + size + 'px;height:' + size + 'px;background-size:' + BAG_ICONS.w * k + 'px ' + BAG_ICONS.h * k + 'px;background-position:' + -r[0] * k + 'px ' + -r[1] * k + 'px"></i>';
@@ -2950,7 +2978,7 @@ function optionsPanel() {
   const row = (label, ctl, note) => `<div class="optrow"><span class="nm">${label}${note ? `<br><span class="note">${note}</span>` : ''}</span>${ctl}</div>`;
   const onoff = (a, on) => btn(a, on ? 'On' : 'Off', {}, on ? 'ac' : '');
   let h = '<div class="sec">Interface</div>';
-  h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'classic' ? 'classic' : 'grid', [['grid', 'Grid'], ['classic', 'Classic']]), 'Grid: tidy tiles. Classic: a leather bag where items lie where you put them. Switching never changes what you carry.');
+  h += row('Backpack style', seg('optbag', SETTINGS.bagStyle === 'grid' ? 'grid' : 'classic', [['classic', 'Classic'], ['grid', 'Grid']]), 'Classic: a leather bag where items lie where you put them, as in the old game. Grid: tidy tiles with names. Switching never changes what you carry.');
   h += row('Window size', seg('optscale', uiScale(), [[.85, 'Small'], [1, 'Normal'], [1.15, 'Large']]));
   h += row('Movable windows', onoff('optmove', SETTINGS.winMove !== false), 'Drag a window by its title bar.');
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
@@ -3000,7 +3028,11 @@ const ACT = {
   depeq: d => { const r = SF.EQ.unequipItem(P, { slot: d.s }); if (!r.ok) return; SF.transfer(P.pack, P.bank, r.uid); if (d.s === 'weapon') weaponChanged(); save(); renderPanel(); },
   wd: d => { const it = findU(P.bank, d.u); if (!it) return; const r = SF.transfer(P.bank, P.pack, it.uid, it.qty, { cap: cap() }); if (!r.ok) log(r.reason, '#ffb070'); save(); renderPanel(); },
   tab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); },
-  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); const r = SF.addItem(P.pack, it, cap()); if (!r.ok) { if (q.undo) q.undo(); return log(r.reason, '#ffb070'); } SF.removeQty(P.pack, 'gold', p); snd('loot.coin'); renderPanel(); },   // v0.92: from the keeper's real stock at today's price (src/market.js)
+  buy: d => { const q = mktBuy(P.talkTo, d.id, +d.n, SF.count(P.pack, 'gold')); if (!q.ok) { renderPanel(); return log(q.reason, '#ffb070'); } const p = q.cost; const it = SF.EQ.isGear(d.id) || (SF.WEARABLE(d.id) && !SF.ITEMS[d.id].stack) ? SF.EQ.make(d.id, { origin: 'npc' }) : SF.newItem(d.id, +d.n, SF.ITEMS[d.id].stack ? null : { cond: 100 }); // v0.92: from the keeper's real stock at today's price (src/market.js); v0.68.1: pay first, then check the pack as it will really be (the coins weigh too); both happen or neither does
+    const pk = P.pack, order = pk.items.slice(), coins = order.filter(i => i.id === 'gold').map(i => [i, i.qty]);
+    if (!SF.removeQty(pk, 'gold', p)) { if (q.undo) q.undo(); return log('Not enough gold.', '#ffb070'); }
+    const r = SF.addItem(pk, it, cap()); if (!r.ok) { for (const [i, n] of coins) i.qty = n; pk.items.length = 0; pk.items.push(...order); pk.ver++; if (q.undo) q.undo(); return log(r.reason, '#ffb070'); }
+    snd('loot.coin'); renderPanel(); },
   statlock: d => { const k = d.k; if (!SF.STATS.KEYS.includes(k)) return; const cur = (P.statLocks || SF.STATS.newLocks())[k]; SF.STATS.setLock(P, k, SF.STATS.cycleLock(cur)); save(); eqChanged(); renderPanel(); },
   nrepair: d => { mypRepair(d); renderPanel(); },
   sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
@@ -3274,7 +3306,7 @@ function craftPanel() {
 function craftDetail(r) {
   const stn = craftStation(r), tool = toolState(r, stn.st), mats = r.prim === 'metal' ? SF.METALS.map(a => a[0]) : null;
   if (mats && !CUI.mat) CUI.mat = r.defMat;
-  const p = SF.craftPlan(P, P.pack, r, mats ? CUI.mat : null), pct = v => (v * 100).toFixed(v * 100 % 1 ? 2 : 0).replace(/\.?0+$/, '') + '%';
+  const p = SF.craftPlan(P, P.pack, r, mats ? CUI.mat : null), pct = pctText;
   const why = p.reason || (!stn.st ? stn.why : !tool.ok ? tool.t : ''), can = !why;
   let h = `<div class="tabs">${btn('cback', '‹ Back')}<b class="dt">${esc(recipeName(r))}</b><span class="note" style="margin-left:auto">${p.sk < p.effMin ? 'too hard' : pct(p.chance) + ' success' + (p.quality ? ' · ' + pct(p.perExc) + ' exceptional' : '')}</span></div>`;
   if (mats) h += `<div class="note">Metal</div><div class="mats">${mats.map(m => { const M = SF.METAL[m], have = SF.count(P.pack, SF.ingotId(m)), lock = sv(r.skill) < Math.max(r.min, M.smith); return `<button class="mat ${m === CUI.mat ? 'on' : ''} ${lock ? 'lk' : ''}" data-a="cmat" data-m="${m}"><i style="background:${M.col}"></i>${M.n}<small>${lock ? 'Smith ' + Math.max(r.min, M.smith) : have + ' ingot' + (have === 1 ? '' : 's')}</small></button>`; }).join('')}</div>`;
@@ -3315,9 +3347,10 @@ function finishCraft(t) {
   const r = SF.RECIPE[t.r], stn = craftStation(r), tool = toolState(r, stn.st);
   if (!stn.st) { P.batch = null; return log(stn.why, '#ffb070'); }
   if (!tool.ok) { P.batch = null; return log(tool.t + '.', '#ffb070'); }
-  if (r.insc) { const sp = SF.MAGERY.SPELL[r.insc]; if (P.mana < sp.mp) { P.batch = null; return log(`You need ${sp.mp} mana to scribe ${sp.n}.`, '#ffb070'); } P.mana -= sp.mp; }   // Inscription spends the spell's mana on every attempt
+  const isp = r.insc && SF.MAGERY.SPELL[r.insc]; if (isp && P.mana < isp.mp) { P.batch = null; return log(`You need ${isp.mp} mana to scribe ${isp.n}.`, '#ffb070'); }
   const p = SF.craftPlan(P, P.pack, r, t.mat, t.sec), res = SF.craftAttempt(P, P.pack, p, R, cap(), { mark: !!P.cx.mark });
-  if (!res.ok) { P.batch = null; log('Stopped: ' + res.reason + '.', '#ffb070'); renderPanel(); return; }
+  if (!res.ok) { P.batch = null; log('Stopped: ' + res.reason + '.', '#ffb070'); renderPanel(); return; }   // a refused attempt (materials gone, no room) costs nothing
+  if (isp) P.mana -= isp.mp;   // v0.68.1: Inscription spends the spell's mana once per real attempt (success or failed roll), after every check passed
   craftSound(r, res.success);
   skillUse(r.skill, p.chance, res.success, null, SF.SK.CRAFT_WINDOW(p.diff));   // every attempt teaches while the recipe is still a challenge
   if (tool.it && spendTool(tool.it)) log('Your ' + SF.ITEMS[r.tool].n.toLowerCase() + ' wear out and break.', '#ff6a5a');
@@ -3539,8 +3572,8 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
     if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); }
     if (e.key === 'Shift') KEYS.shift = 1;
     return;
-  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
-addEventListener('keyup', e => { if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
+  } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); } /* Tab: war / peace (the classic key), once per physical press (v0.68.1); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
+addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } if (P && VH > VW && !ROTOK) $('#rot').hidden = false; else $('#rot').hidden = true; });
 
 /* ---------- persistence: one atomic write per save ---------- */
@@ -3770,8 +3803,9 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { WILDS, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D , TD, PIECES, MAPROT, MV, mapPt, drawNpc3D };
+window.__SF = { WILDS, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
+Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
 Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });

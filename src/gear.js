@@ -165,7 +165,7 @@ Object.assign(GEAR.WEAPON_RIG, { broadsword: ['slash1h', 'broadsword'], vikingsw
   cutlass: ['slash1h', 'sword'], boneharvester: ['slash1h', 'sword'], crescentblade: ['slash2h', 'greatsword'], axe: ['chop2h', 'axe'], doubleaxe: ['chop2h', 'doubleaxe'],
   executionersaxe: ['chop2h', 'battleaxe'], largebattleaxe: ['chop2h', 'doubleaxe'], twohandedaxe: ['chop2h', 'battleaxe'], bardiche: ['polearm', 'bardiche'], scythe: ['polearm', 'bardiche'],
   warfork: ['thrust1h', 'shortspear'], shortspear: ['thrust2h', 'shortspear'], pike: ['thrust2h', 'spear'], lance: ['thrust1h', 'spear'], doublestaff: ['staff', 'quarterstaff'],
-  sai: ['thrust1h', 'dagger'], club: ['blunt1h', 'club'], maul: ['blunt1h', 'maul'], warmace: ['blunt1h', 'mace'], hammerpick: ['blunt1h', 'warhammer'], scepter: ['blunt1h', 'mace'],
+  sai: ['thrust1h', 'dagger'], club: ['blunt1h', 'club'], maul: ['blunt1h', 'maul'], warmace: ['blunt1h', 'warmace'], hammerpick: ['blunt1h', 'warhammer'], scepter: ['blunt1h', 'mace'],
   blackstaff: ['staff', 'staff'], gnarledstaff: ['staff', 'staff'], quarterstaff: ['staff', 'quarterstaff'], crook: ['staff', 'staff'], tetsubo: ['blunt2h', 'maul'],
   compositebow: ['bow', 'longbow'], repeatingcrossbow: ['crossbow', 'crossbow'], cleaver: ['chop1h', 'hatchet'], butcherknife: ['slash1h', 'dagger'] });
 GEAR.attackAnim = wid => (GEAR.WEAPON_RIG[wid] || GEAR.WEAPON_RIG.unarmed)[0];

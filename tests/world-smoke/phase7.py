@@ -121,9 +121,12 @@ with sync_playwright() as p:
     return { cargo, dropped, pileUids, onRoad, hpF, emptyCart, tp, carried, carriers: window.__carriers, alive: !t.npcDead, pileLeft: pile && !pile.gone ? pile.cont.items.length : 0 } }""")
   check(r.get('dropped') and r['onRoad'] == sorted(r['cargo']) and r['emptyCart'] == 0 and r['hpF'] < 0.45, f"badly hurt ({r.get('hpF')}), Tobin abandons the cart: the same {len(r.get('cargo', []))} items lie on the road", r)
   check(r['tp'] > 0 and r['carried'] == r['cargo'] and len(r['carriers']) >= 1 and r['pileLeft'] == 0, f"the raiders pick up every item (same uids) between {len(r['carriers'])} of them and head home", r)
+  # 'back': each carrier finished the raid at home and is now within its camp territory. Once home a bandit roams its
+  # territory again (ECO.bandit.terr from its own home spot), so a fixed 20 m from the camp centre failed whenever the first
+  # one home had wandered off before the last arrived (v0.92 cemeteries shifted the seeded stream: 22 m, roaming).
   r = J(pg, """() => { const S = __SF, T = __T; const t = T.run(200, () => !S.AMB.raid); const c = T.camp(); const cs = window.__carriers.map(id => S.ents.find(m => m.actorId === id)).filter(Boolean);
     S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')), carry = sv.life.amb.carry;
-    return { t, back: cs.every(m => Math.hypot(m.x - c.x, m.y - c.y) < 20), carry: carry.map(c => [c.id, c.items.length]), uidOk: sv.uid > Math.max(0, ...carry.flatMap(c => c.items.map(i => i.uid))),
+    return { t, back: cs.every(m => !m.raid && Math.hypot(m.x - m.home.x, m.y - m.home.y) <= S.ECO.bandit.terr + 2 && Math.hypot(m.x - c.x, m.y - c.y) < 30), carry: carry.map(c => [c.id, c.items.length]), uidOk: sv.uid > Math.max(0, ...carry.flatMap(c => c.items.map(i => i.uid))),
       held: Object.fromEntries(cs.map(m => [m.actorId, T.uids(m.pack2.items)])) } }""")
   held = r['held']
   check(r['t'] >= 0 and r['back'] and len(r['carry']) == len(held) and r['uidOk'], f"back at Brigand's Rest; the save holds what each raider carries ({r['carry']}), the uid counter ahead", r)

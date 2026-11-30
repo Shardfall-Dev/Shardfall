@@ -6,6 +6,9 @@
 import sys, os, json
 from playwright.sync_api import sync_playwright
 
+# v0.91: the backpack opens in the Classic (UO container) view by default; these checks drive the Grid view, so they choose it the way Options does, once the game has read its settings
+# (touching localStorage from an init script at document start can read a stale copy during a reload and lose the save)
+GRID_VIEW = "addEventListener('DOMContentLoaded', () => { try { const S = window.__SF && window.__SF.SETTINGS; if (S && S.bagStyle === undefined) { S.bagStyle = 'grid'; localStorage.setItem('shardfall.settings', JSON.stringify(S)); } } catch (e) { } })"
 f = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else 'Shardfall_v0.16.html')
 chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
 fails = []
@@ -40,7 +43,7 @@ def start(pg, errs, fresh):
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
     # ---------- desktop ----------
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     start(pg, errs, True)
     got = pack(pg)
     check(got == {'sword': 1, 'chain_tunic': 1, 'bandage': 5, 'draught': 3, 'cookedmeat': 2, 'reedash': 12, 'pine': 4, 'gold': 40}, 'saved character reloads with its pack', got)
@@ -93,7 +96,7 @@ with sync_playwright() as p:
     check(not errs, 'no page errors on desktop', errs); ctx.close()
 
     # ---------- phone ----------
-    ctx = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True, device_scale_factor=3); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True, device_scale_factor=3); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     start(pg, errs, False)
     check(pg.evaluate("__SF.P.equip.weapon && __SF.P.equip.weapon.id") == 'sword' and pack(pg).get('draught') == 2, 'phone continues the same saved character')
     pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(200)
@@ -122,7 +125,7 @@ with sync_playwright() as p:
     check(not errs, 'no page errors on phone', errs); ctx.close()
 
     # desktop screenshot
-    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); pg = ctx.new_page(); errs = []
+    ctx = b.new_context(viewport={'width': 1280, 'height': 720}); ctx.add_init_script(GRID_VIEW); pg = ctx.new_page(); errs = []
     start(pg, errs, False); pg.evaluate("__SF.ACT.bag()"); pg.wait_for_timeout(200); pg.hover(cell('Healing draught')); pg.wait_for_timeout(150)
     pg.screenshot(path='/tmp/backpack-desktop.png'); ctx.close()
     b.close()

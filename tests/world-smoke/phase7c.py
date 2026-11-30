@@ -101,7 +101,8 @@ with sync_playwright() as p:
     const s = L.sortie; return { type: L.type, kind: s.kind, road: s.road, n: s.route.length, party: T.band('scalemire').filter(o => o === L || o.leader === L).map(o => o.type), onRoad: Math.max(...s.route.map(p => T.roadDist(s.road, p.x, p.y))),
       bad: s.route.filter(p => S.protAt(Math.floor(p.x), Math.floor(p.y))).length } }""")
   check(r.get('type') == 'lizardman' and r.get('kind') == 'patrol' and r.get('n', 0) >= 2 and r.get('onRoad', 99) < 5 and r.get('bad') == 0 and all(t == 'lizardman' for t in r.get('party', [])), f"Scalemire sends {len(r.get('party', []))} lizardmen (not its slimes) on a patrol of the {r.get('road')} road, {r.get('n')} waypoints on it", r)
-  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('scalemire'), L = c.sortie; const t = T.run(500, () => !L.sortie); return { t, home: Math.round(Math.hypot(L.x - L.home.x, L.y - L.home.y)) } }""")
+  # keep the road clear while they walk: a wild creature that wanders in (any spawn change shifts which) turns the patrol into a chase
+  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('scalemire'), L = c.sortie; const t = T.run(500, () => { T.clear([c], m => m.sp && m.sp.camp === c); return !L.sortie; }); return { t, home: Math.round(Math.hypot(L.x - L.home.x, L.y - L.home.y)) } }""")
   check(r['t'] > 0 and r['home'] < 6, f"they walk it and come home ({r['t']} s)", r)
   r = J(pg, """() => { const S = __SF, T = __T; T.hold(); const c = T.camp('cutpurse'); T.clear([c], m => m.sp && m.sp.camp === c); const L = T.send('cutpurse'); if (!L) return { none: true };
     const s = L.sortie; T.clear(s.route, m => m.sp && m.sp.camp === c); let hid = false; const t = T.run(300, () => { if (L.sortie && L.sortie.phase === 'wait' && L.hidden) hid = true; return hid; });

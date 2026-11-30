@@ -10082,8 +10082,10 @@
    "anatomy": "biped-humanoid",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "b1",
+   "shardfall": [
+    "ghoul"
+   ],
    "community": {
     "str": [
      76,
