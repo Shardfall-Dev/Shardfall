@@ -6154,6 +6154,7 @@ function magicTick(dt) {
   for (const a of [P, ...ents]) { const m = a.mg; if (m && m.bound && !(a.rooted > GT)) { m.bound = false; m.ctlImmune = GT + MG.CONTROL_IMMUNE; } }
   recomputeStats();
 }
+function magicChips() { const g = P.mg || {}, c = []; if (g.armor && g.armor.until > GT) c.push('ward +' + g.armor.v); if (g.reactive && g.reactive.until > GT) c.push('rebound ' + g.reactive.pool); if (g.mirror) c.push('mirror'); if (g.night > GT) c.push('night sight'); if (g.invis > GT) c.push('invisible'); if (g.form) c.push(MON[g.form.type].n); if (g.disguise) c.push('as ' + g.disguise.name); if (P.held) c.push(P.held.sp.n + ' held ' + Math.max(0, P.held.until - GT).toFixed(1) + 's'); const ms = g.mods || {}; for (const s of ['str', 'dex', 'int']) { const v = MG.statDelta(ms, s, GT); if (v) c.push(s.toUpperCase() + (v > 0 ? '+' : '') + v); } return c; }
 function nightSight() { return P && P.mg && P.mg.night > GT; }
 
 /* ---------- drawing: the sign over the caster, fields, gates, summons, forms ---------- */
