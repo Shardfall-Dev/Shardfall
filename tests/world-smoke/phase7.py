@@ -110,14 +110,16 @@ with sync_playwright() as p:
 
   # 5. without the escort: Tobin abandons the cart; the raiders carry the real goods home
   J(pg, '(' + (SEED % 7) + ')(__SF)')
-  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); S.npcDies(h, null);
+  r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.refill(); T.calm(true); S.npcDies(h, null);
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy };
     const cargo = T.uids(L.cargo); const td = T.run(300, () => Rd.loot || !S.AMB.raid); const pile = Rd.loot, dropped = !!pile && pile.pile, pileUids = pile ? T.uids(pile.cont.items) : [];
+    // a raider standing on him may already pick up part of the drop within the same step: count those as on the road too
+    const grabbed = T.uids(Rd.members.flatMap(m => m.pack2 ? m.pack2.items : []).filter(it => cargo.includes(it.uid))), onRoad = [...pileUids, ...grabbed].sort((a, b) => a - b);
     const hpF = Math.round(t.hp / t.max * 100) / 100, emptyCart = (L.cargo || []).length;
     const tp = T.run(200, () => Rd.phase === 'home' || !S.AMB.raid); window.__carriers = Rd.members.filter(m => m.carryN > 0).map(m => m.actorId);
     const carried = T.uids(Rd.members.flatMap(m => m.carryN > 0 ? m.pack2.items : []).filter(it => cargo.includes(it.uid)));
-    return { cargo, dropped, pileUids, hpF, emptyCart, tp, carried, carriers: window.__carriers, alive: !t.npcDead, pileLeft: pile && !pile.gone ? pile.cont.items.length : 0 } }""")
-  check(r.get('dropped') and r['pileUids'] == r['cargo'] and r['emptyCart'] == 0 and r['hpF'] < 0.45, f"badly hurt ({r.get('hpF')}), Tobin abandons the cart: the same {len(r.get('cargo', []))} items lie on the road", r)
+    return { cargo, dropped, pileUids, onRoad, hpF, emptyCart, tp, carried, carriers: window.__carriers, alive: !t.npcDead, pileLeft: pile && !pile.gone ? pile.cont.items.length : 0 } }""")
+  check(r.get('dropped') and r['onRoad'] == sorted(r['cargo']) and r['emptyCart'] == 0 and r['hpF'] < 0.45, f"badly hurt ({r.get('hpF')}), Tobin abandons the cart: the same {len(r.get('cargo', []))} items lie on the road", r)
   check(r['tp'] > 0 and r['carried'] == r['cargo'] and len(r['carriers']) >= 1 and r['pileLeft'] == 0, f"the raiders pick up every item (same uids) between {len(r['carriers'])} of them and head home", r)
   # 'back': each carrier finished the raid at home and is now within its camp territory. Once home a bandit roams its
   # territory again (ECO.bandit.terr from its own home spot), so a fixed 20 m from the camp centre failed whenever the first
@@ -139,10 +141,12 @@ with sync_playwright() as p:
   J(pg, '(' + (SEED % 7) + ')(__SF)')
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.reset(); T.calm(true); if (!h.npcDead) S.npcDies(h, null); for (const m of T.band()) m.carryN = 0;
     t.hp = t.max; T.raidNow(); T.depart(); T.run(10, () => !!S.AMB.raid); const Rd = S.AMB.raid; if (!Rd) return { none: S.AMB.lastWhy }; const cargo = T.uids(L.cargo);
-    T.run(300, () => Rd.loot || !S.AMB.raid); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
-    for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
-    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
-  check(r.get('tr', -1) > 0 and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
+    /* every step, not T.run's every other one: a raider standing beside Tobin when he drops the cart can grab a share in the very next
+       step (seen when the dice changed with v0.93), and what a raider carries goes into its remains, not back onto the road */
+    for (let i = 0; i < 6000 && !Rd.loot && S.AMB.raid; i++) S.update(.05); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
+    const left = T.uids(Rd.loot.cont.items); for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
+    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, left, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
+  check(r.get('tr', -1) > 0 and r['left'] == r['cargo'] and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
   r = J(pg, "() => { const L = __T.t().life; const t = __T.run(200, () => L.phase === 'selling'); return { t, town: L.town } }")
   check(r['t'] > 0, f"and carries on to {r['town']}", r)
 

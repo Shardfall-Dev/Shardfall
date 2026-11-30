@@ -28,6 +28,11 @@ About 20 s on 4 CPU cores. `--only id,id` re-renders single pieces. Outputs:
 
 `work/` (raw renders, optional `.blend` files from `--save-blend`) is git-ignored and never shipped.
 
+## Hollowdeep kit (hollowdeep-v1)
+
+Same commands with `--kit hollowdeep-v1` (about 20 s); pieces, ore recolour masks and use: `docs/art/ENVKIT_HOLLOWDEEP_V1.md`.
+The embed is `src/envkit-art-hollowdeep.js`; masks go to `assets/art/envkit/hollowdeep-v1/masks/`.
+
 ## Cemetery kit (cemetery-v1, v0.92)
 
 Same commands with `--kit cemetery-v1` (about 15 s); pieces and use: `docs/art/ENVKIT_CEMETERY_V1.md`. The embed is `src/envkit-art-cemetery.js`.

@@ -4,7 +4,7 @@ The roadmap is `docs/WORLD_SIMULATION_MASTER.md` (the full specification, unchan
 
 **Status words:** **Tested** — implemented and covered by an automated test that passes. **Implemented** — in the build, checked by hand only. **Partial** — some of the item is in; the rest is listed. **Planned** — not started. **Blocked** — waiting on something named.
 
-**Current build:** v0.53 (`Shardfall_v0.53.html`), branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66, merchant ambushes), with main at v0.43.1 merged in. Phase 7, step 2: camp patrols on the roads, hunting grounds, distant fights settled. (v0.47–v0.52 belong to the server work in #57–#72; v0.54 is claimed by the orc art pilot.)
+**Current build:** v0.92 (`Shardfall_v0.92.html`), branch `claude/project-thread-09xkf3`, on main at v0.81. Phase 7 is complete: NPC healing and recovery, the shop economy, the remaining camp road trips, distant adventurer fights and NPC dungeon expeditions. **All seven phases are Tested.** The next work is server-side simulation (see Next task).
 
 ---
 
@@ -21,7 +21,7 @@ The spec's development sequence (§29, phases A–G) is numbered 1–7 here. Eac
 | 4 | D | Living NPCs: named townsfolk with homes, workplaces and schedules; guards patrolling; merchants travelling; resource workers; basic adventurers | 1, 2, 3 (factions) | **Tested** (v0.27); adventurers moved to phase 5, which gives NPCs combat |
 | 5 | E | Shared combat and law: NPC-vs-NPC and NPC-vs-monster combat, NPC spellcasting through Magery, actor death and looting, criminal flags, murder counts, guards, witnesses | 1, 3, 4 | **Tested**: step 1 (NPCs as combatants, guards fight creatures, v0.30); step 2 (notoriety, aggression, criminal flags, witnesses, guards against you, murder counts, v0.34); step 3 (NPC adventurers and NPC Magery, v0.36); step 4 (NPC death, bodies, looting crimes, the first NPC outlaws, v0.39) |
 | 6 | F | Persistence and optimisation: world-state save (regions, camps, corpses, cargo), simulation tiers A/B/C, spatial index, mobile profiling, regression tests | 1–5 | **Tested**: step 1 (tiers A/B/C, the population saved creature by creature, phone profiling, v0.35); step 2 (creature remains and merchant cargo through a reload, the phone back-buffer budget, the long-run world checks in the soak, v0.43). NPC adventurers (v0.36) and townsfolk bodies (v0.39) were saved by phase 5 |
-| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Partial**: step 1 (merchant ambushes: Brigand's Rest, raids on the cart road, Hale the caravan guard, the cargo abandoned, carried off and recovered, adventurers answering the cry, v0.46) **Tested**; step 2 (camp patrols on the roads: Kragmaw's road routes, the Barrows' night walks, Greywolf's hunting grounds, distant creature fights settled, v0.53) **Tested**; NPC healing, the economy and dungeon expeditions planned |
+| 7 | G | Emergent gameplay: merchant ambushes, dungeon expeditions, camp patrols, NPC healing and recovery, basic economy, encounters | 1–6 | **Tested**: step 1 (merchant ambushes, v0.46); step 2 (camp patrols on the roads, distant creature fights settled, v0.53); steps 3–5 (NPC healing and recovery, the shop economy, the lizardmen's road trips and the bandits' lurking, distant adventurer fights at tier C, NPC dungeon expeditions to the Sunken Bell, v0.92) |
 
 Spatial indexing (phase 6 in the spec) is needed earlier: phase 3 adds dozens of roaming actors with perception, and `aiMon` already checks every entity against every other for push-apart (see Performance). Plan to pull a chunk index into phase 3.
 
@@ -256,6 +256,7 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 | Gilt Maw | Covetous | the cliffs north-east of Vespar | — |
 
   Each mouth is lit and labelled on the map. Trying it says plainly that it is sealed and opens in a later version. **No interior exists yet.**
+  - **v0.91:** Hollowdeep is open: three levels, the Hollow Mother at the bottom, better ore deeper (`src/hollowdeep.js`, `docs/design/DUNGEONS.md`). The other four are still sealed.
 - **Travel.**
   - The travel graph includes every site. Long links are laid along their verified paths in legs of at most 35 tiles.
   - Every graph node and search end snaps to open ground, because stretched road points can sit a tile off the carved road.
@@ -451,6 +452,57 @@ Requested on 2026-11-26: bigger distances, more camps, and places for dungeons. 
 - **Creatures respawn on load as before; camp clearance is the one thing saved now.** Saving every creature is phase 6 (§26).
 - **The quarter-rate tier for distant idle creatures** is a stopgap so the larger population costs less than the old one did. Phase 6 replaces it with the spec's tiers A/B/C.
 
+## Phase 7, steps 3–5 — Healing, the market, road trips, expeditions (v0.92) — **Tested**
+
+Branch `claude/project-thread-09xkf3`, on main at v0.81. This finishes phase 7 (spec §17, §18, §21, §22, §25, §29 G). The game side is `src/recovery.js`, `src/market.js`, `src/expeditions.js` and additions to `src/patrols.js`; every decision is a pure rule in `src/world.js` (no DOM, no `Math.random`), so a server can run the same rules. Each system draws from its own seeded stream (`recovery`, `expeditions`, `patrols`).
+
+### What was built
+
+- **Step 3: NPC healing and recovery** (`src/recovery.js`; `SIM.REC_CFG`, `recoverRate`, `needsCare`, `tendPick`).
+  - Resting heals faster than working: asleep, at home, at the inn or being treated, a person recovers four times as fast as at work, and on the road slower still. This replaces the flat regeneration in `src/npcfight.js`.
+  - A townsperson or guard below half health, or poisoned, leaves the routine once no creature is in sight and walks to the town's healer (Brother Lune, Old Rowan, Sister Moira, Mynoc's Quiet Ward) or home to bed. They stay until nine tenths.
+  - Medics treat people with the player's First Aid rules (`SF.firstAidResolve`; poison is cured first): the four town healers at their posts (80/80), Hale the caravan guard (patches up Tobin and himself) and the healer adventurer, who walks over to anyone hurt nearby in town and spends their own bandages. Nobody treats or is treated within 6 s of a blow. Outlaws get no care.
+  - `?rec=off` brings back the flat regeneration.
+- **Step 4: the market** (`src/market.js`; `SIM.MKT_CFG`, `mktTouch`, `mktPrice`, `mktBuy`, `mktSell`, `mktDeliver`, …).
+  - Every shopkeeper has a real stock and a purse. Buying takes from the shelf and selling adds to it; a sold-out good shows no buy button until it is restocked. Essentials (bandages, arrows, reagents, food, basic tools) never run out but cost the top price when low.
+  - Prices move between ×0.85 and ×1.5 of the usual price with scarcity; what a keeper pays you follows the same curve and only out of the purse (refilled 20 % a game hour, capped at 1,500).
+  - Restocking takes game time (a quarter of the target an hour) and, for goods made from raw materials, the town's own stores: Mynoc's smith works from the forge's output, the bowyers from the woodcutters' logs, the fishmonger from Vespar's catch. Tobin's cargo restocks the town he reaches; cargo lost to raiders never arrives.
+  - The NPC adventurers buy and sell through the same shelves and prices.
+  - Saved as rows in `life.mkt` (additive: an older save starts with full shops; no save version change). `?mkt=off` brings back fixed prices and endless shelves.
+- **Road trips for the other camps** (`SIM.ROADTRIP`, `SIM.ROADTRIP_KEEP`, `patPlan`).
+  - Scalemire's lizardmen now patrol 100 m of the nearest road (`sortie: patrol`, every 180–300 s, in pairs); a mixed camp sends the creatures that have a sortie, not its slimes.
+  - Cutpurse Hollow's bandit scouts walk 30 m out and lurk at the road end for a minute before going home.
+  - Harpies, trolls, ettins and giant spiders keep their own territories and never take the road.
+- **Distant adventurer fights at tier C** (`patGatherAdv`, `patAdvRow`, `patSettleAdv`; `SIM.resolveEncounter` gained per-row healing).
+  - A fight between a lawful NPC adventurer and creatures far beyond tier B is settled at once from both sides' own numbers. The adventurer spends bandages and draughts as the fight goes; deaths go through `advDies` (one body, the usual loot), and the creatures it kills count as its own (`advKill`).
+  - Never settled: outlaws, fights near the player, or fights with any other person or pet in them.
+- **Step 5: NPC dungeon expeditions** (`src/expeditions.js`; `SIM.EXP_CFG`, `expReady`, `expDepth`, `expNext`).
+  - Now and then two fit, lawful adventurers resting in the same town form a party, buy extra supplies at today's prices, and travel by road, boat and stairs to a registered dungeon. The partner follows the leader.
+  - Inside, the leader walks from creature to creature, both fight and loot their own kills, and they go deeper while both are well and the level has been worked, as deep as the weaker can take.
+  - They retreat when one is badly hurt with no draught left, supplies run low, the haul is full, enough kills are made, time is up or one has died. At home the usual selling, banking and resting take over.
+  - Bounded: one party per dungeon, then the dungeon rests 30 minutes; at most 12 kills a trip; never the boss, never a chest, never a creature within 50 m of you; nothing respawns beside a party.
+  - **The generic hook:** `expRegister({ id, n, levels: [{ power, entry: { x, y }, has(x, y) }], open() })`. The Sunken Bell (three levels) registers itself; Hollowdeep and the other dungeons add theirs when they are built.
+  - Each dungeon's rest timer and counters are saved in `life.exp` (additive). A party in progress is not saved: a reload sends them home. `?exp=off` leaves expeditions out.
+- **Developer panel and inspector:** recovery, market and expedition lines; the inspector shows who is seeking care, who a medic is treating and an adventurer's expedition phase.
+
+### Tests
+
+- `node tests/phase7c.test.js Shardfall_v0.92.html` (54 checks, also in CI): recovery rates, who needs care and whom a medic picks; market restock and the stores it consumes, the price and sell curves, purse limits, deliveries, save rows; the road-trip tables; healing inside a settled fight; expedition readiness, depth, every retreat reason, the dungeons' save rows and the new event types.
+- `python3 tests/world-smoke/phase7c.py Shardfall_v0.92.html` (also run by `world-smoke/run.py`), in Chrome:
+  1. A hurt townsperson walks to the town healer and is bandaged back above nine tenths; a poisoned one is cured.
+  2. Buying Mynoc's swords empties the shelf ("sold out", the buy refused) and the price rises to its cap; bandages never run out but cost the top price; four game hours later the smith has made a sword again from the forge's output, and with the forge idle only a trickle; a keeper with 30 gold buys only what the purse allows and then refuses.
+  3. Shop rows survive a save and reload; a save from before the market loads with every shop full at the usual prices.
+  4. Scalemire sends lizardmen (not its slimes) down the road and they come home; Cutpurse Hollow's bandits lie hidden beside the road; harpies, trolls and spiders keep their ground.
+  5. Tiers on, a far-off fight between an adventurer and creatures is settled once; the same fight beside you is fought blow by blow.
+  6. The Sunken Bell registers its three levels; two adventurers set out (an event), buy extra supplies, travel there and go down, fight inside, retreat when one is badly hurt with no draught, and the expedition ends back in town. After a reload the Bell still rests and remembers the trip.
+  7. `?mkt=off`: endless shelves at the fixed prices. No page errors in any scenario.
+
+### Decisions
+
+- **Shops are the economy's ledger.** No new currency or trade screen: the existing shop window shows the stock and price, and the existing stores (`LIFE.stock`) feed it, so the server can own the same rows later.
+- **Expeditions use the adventurers' own brain.** The expedition only chooses where to go and when to leave; fighting, looting and fleeing stay in `src/adventurers.js`.
+- **No save version bump.** All new state is additive under `life` (like `life.amb`), and missing rows mean a fresh, full world.
+
 ## Fix — Camp patrol fixes after the terrain update (v0.66) — **Tested**
 
 On v0.57 (the new terrain) `phase7b.py` failed twice. (1) A distant fight that ended in a draw was settled again a second later: `patAway` found no free spot for the one breaking away among the new trees, so the pair met again at the next encounter tick. Settled fighters now get `patSettled` and are skipped for 15 s, and `patAway` tries more distances and angles. (2) A patrol's `act` read 'active' on the step it reached the end of its road, because the waiting phase set no activity on that step; it now says 'looking around' at once. Test robustness: the near-player fight check fights until a blow lands (up to 8 s) instead of 3 s, since four blows can all miss (The ambush smoke's scene 7 refill, `T.refill`, merged earlier in #99.)
@@ -503,8 +555,7 @@ Branch `claude/project-thread-hmq2ak`, stacked on v0.46 (#66). The spec's camps 
 
 ### Not done yet (phase 7)
 
-- NPC healing and recovery; the economy behind the stores; dungeon expeditions (below).
-- Lizardmen (Scalemire) and the other camps have no road trips yet; harpies and trolls keep their territories.
+- Done in v0.92 (above): NPC healing, the economy, expeditions and the other camps' road trips.
 
 ## Fix — Standing about at home; orphaned path searches (v0.52.1) — **Tested**
 
@@ -1148,12 +1199,7 @@ v0.26 merges phase 3 with the equipment and paper doll work (#19, which already 
 
 ## Next task
 
-Phase 7, steps 1 (merchant ambushes, v0.46) and 2 (camp patrols on the roads, v0.53) are done. The rest of phase 7, emergent gameplay (§29 G):
-
-1. NPC healing and recovery between fights: Hale and Tobin patching up after a raid, the healer adventurer tending wounded townsfolk.
-2. A basic economy: shop stock that responds to what townsfolk, adventurers and the merchant bring in and buy (and to cargo lost to raiders).
-3. Road trips for the other camps (Scalemire's lizardmen, Cutpurse Hollow) once step 2 has been played.
-4. Dungeon expeditions once the interiors exist.
+Phase 7 is complete (v0.92), so every phase of the Living World is Tested. The owner's next goal (2026-11-29) is **server-side simulation**: the whole world keeps simulating online even when nobody is playing. The pure rules in `src/world.js` (recovery, market, road trips, expeditions, encounters, schedules) are written so the server can load them through `shared/game-rules-adapter.js`; the work is to move the tick systems that call them into `World.step` (each through `World.guard`) and make the server the owner of shop rows, dungeon timers and the population.
 
 ## Bestiary 2.0 batch 1 (v0.61.2, alongside the phases)
 
