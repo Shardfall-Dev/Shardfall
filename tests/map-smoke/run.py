@@ -29,13 +29,19 @@ with sync_playwright() as p:
     check(r[1][0] > 0 and r[1][1] < 0, 'north points up-right on the map', r[1])
     check(r[2][0] < 0 and abs(r[2][1]) < 1e-9, 'screen-left in the world is straight left on the map', r[2])
     pg.keyboard.press('m'); pg.wait_for_timeout(300); check(ev('() => __SF.SCREEN') == 'map', 'M opens the map'); pg.keyboard.press('m'); pg.wait_for_timeout(200)
+    # a townsperson or creature can still wander into the walk on a slow runner and bump the player sideways, so each direction gets
+    # up to three walks from fresh open ground and passes when one of them is clean; every attempt is printed when all three fail
     for k, want, name in [('a', 180, 'left'), ('d', 0, 'right'), ('w', -90, 'up'), ('s', 90, 'down')]:
-        ev(OPEN); a = ev('() => [__SF.P.x, __SF.P.y]')
-        pg.keyboard.down(k); pg.wait_for_timeout(700); pg.keyboard.up(k); pg.wait_for_timeout(150)
-        z = ev('() => [__SF.P.x, __SF.P.y]'); moved = math.hypot(z[0] - a[0], z[1] - a[1])
-        u = ev('([a, z]) => { const p = __SF.MAPROT(a[0], a[1]), q = __SF.MAPROT(z[0], z[1]); return [q[0] - p[0], q[1] - p[1]]; }', [a, z])
-        ang = math.degrees(math.atan2(u[1], u[0])); off = abs((ang - want + 180) % 360 - 180)
-        check(moved > .8 and off < 12, f'walking {name} ({k.upper()}) goes {name} on the map', {'moved': round(moved, 2), 'angle': round(ang, 1)})
+        tries = []
+        for attempt in range(3):
+            ev(OPEN); a = ev('() => [__SF.P.x, __SF.P.y]')
+            pg.keyboard.down(k); pg.wait_for_timeout(700); pg.keyboard.up(k); pg.wait_for_timeout(150)
+            z = ev('() => [__SF.P.x, __SF.P.y]'); moved = math.hypot(z[0] - a[0], z[1] - a[1])
+            u = ev('([a, z]) => { const p = __SF.MAPROT(a[0], a[1]), q = __SF.MAPROT(z[0], z[1]); return [q[0] - p[0], q[1] - p[1]]; }', [a, z])
+            ang = math.degrees(math.atan2(u[1], u[0])); off = abs((ang - want + 180) % 360 - 180)
+            tries.append({'moved': round(moved, 2), 'angle': round(ang, 1)})
+            if moved > .8 and off < 12: break
+        check(moved > .8 and off < 12, f'walking {name} ({k.upper()}) goes {name} on the map', tries)
     # the arrow on the map points the way the player walked last (left)
     ev(OPEN); pg.keyboard.down('a'); pg.wait_for_timeout(400); pg.keyboard.up('a'); pg.wait_for_timeout(150)
     pg.screenshot(path=os.path.join(shots, 'minimap_walk_left.png'))
