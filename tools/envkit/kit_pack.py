@@ -28,6 +28,22 @@ def colliders(pid):
          'tree_rowan': [[-0.15, -0.15, 0.15, 0.15]], 'boulder_granite': [[-0.42, -0.32, 0.5, 0.42]]}
     return C.get(pid)
 
+# Hollowdeep kit colliders (tile units about the prop's foot); kept apart from colliders() so kits don't collide in merges
+HD_COL = {'hd_vein_a': [[-0.42, -0.42, 0.42, 0.42]], 'hd_vein_b': [[-0.45, -0.42, 0.45, 0.42]], 'hd_vein_c': [[-0.42, -0.42, 0.42, 0.42]],
+          'hd_vein_spent': [[-0.42, -0.42, 0.42, 0.42]], 'hd_cart': [[-0.55, -0.36, 0.55, 0.36]], 'hd_cart_tipped': [[-0.5, -0.4, 0.5, 0.45]],
+          'hd_timber_set': [[-0.54, -0.09, -0.34, 0.09], [0.34, -0.09, 0.54, 0.09]], 'hd_timber_set_y': [[-0.09, -0.54, 0.09, -0.34], [-0.09, 0.34, 0.09, 0.54]],
+          'hd_beam_fallen': [[-0.6, -0.45, 0.55, 0.4]], 'hd_pick_rack': [[-0.5, -0.12, 0.5, 0.3]], 'hd_ore_pile': [[-0.4, -0.35, 0.4, 0.35]],
+          'hd_spoil': [[-0.45, -0.4, 0.45, 0.4]], 'hd_lantern': [[-0.1, -0.1, 0.1, 0.1]], 'hd_cage': [[-0.45, -0.45, 0.45, 0.45]],
+          'hd_forge': [[-0.48, -0.48, 0.48, 0.48], [0.4, -0.45, 0.8, -0.1]], 'hd_crates': [[-0.45, -0.38, 0.48, 0.32]]}
+
+def keep_connected(body, shadow):
+    """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
+    keep = body.copy(); allow = body | shadow
+    while True:
+        p = np.pad(keep, 1); g = (p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:] | keep) & allow
+        if (g == keep).all(): return shadow & keep
+        keep = g
+
 def reduce2x(im):
     a = np.asarray(im.convert('RGBA'), float) / 255.0; H, W = a.shape[0] // 2, a.shape[1] // 2; a = a[:H * 2, :W * 2]
     al = a[..., 3:4]; pre = a[..., :3] * al
@@ -56,6 +72,7 @@ def pixelate(pid, im, kind):
     out[body, :3] = q[body]; out[body, 3] = 255
     if kind in ('prop', 'tree'):
         shadow = (~body) & (A > 0.12)
+        if pid.startswith('hd_'): shadow = keep_connected(body, shadow)
         out[shadow] = (22, 20, 28, 92)
         # 1 px outline outside the silhouette, darker than the neighbouring fill
         pad = np.pad(body, 1); nb = pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
@@ -93,9 +110,18 @@ def paint_over(render, path, box):
     x0, y0, x1, y1 = box; lu = Image.open(fp).convert('RGBA').resize((x1 - x0, y1 - y0), Image.LANCZOS)
     base.alpha_composite(lu, (x0, y0)); return base
 
+def r_mask(path, sprite, bb):
+    """the R recolour mask of a sprite, same size and pivot: (255,0,0) on ore, (0,0,0) on the rest of the object, clear elsewhere
+    (shadow and outline pixels are never masked). Antialiased edges go to the larger share (ARMOR_BIBLE.md: pure masks)."""
+    a = np.asarray(Image.open(path).convert('RGBA'), float) / 255.0; H, W = a.shape[0] // 2, a.shape[1] // 2
+    r = (a[:H * 2, :W * 2, 0] * a[:H * 2, :W * 2, 3]).reshape(H, 2, W, 2).mean(axis=(1, 3))[bb[1]:bb[3], bb[0]:bb[2]]
+    s = np.asarray(sprite); body = s[..., 3] == 255; out = np.zeros(s.shape, np.uint8)
+    out[body, 3] = 255; out[body & (r >= 0.5), 0] = 255
+    return Image.fromarray(out, 'RGBA')
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True); a = ap.parse_args()
-    meta = json.load(open(os.path.join(a.raw, 'raw.json'))); sprites, anchors, kinds = {}, {}, {}
+    meta = json.load(open(os.path.join(a.raw, 'raw.json'))); sprites, anchors, kinds, masks = {}, {}, {}, {}
     for pid in sorted(meta):
         m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png'))
         ov = OVERRIDES.get(a.kit, {}).get(pid)
@@ -105,6 +131,7 @@ def main():
         bb = img.getbbox()
         if not bb: print('empty', pid); continue
         sprites[pid] = img.crop(bb); anchors[pid] = (m['ax'] - bb[0], m['ay'] - bb[1]); kinds[pid] = m['kind']
+        if m.get('mask'): masks[pid] = r_mask(os.path.join(a.raw, m['mask']), sprites[pid], bb)
     cat0 = a.kit.split('-')[0]
     pos, pages = pack(sprites)
     out_dir = os.path.join(ROOT, 'assets', 'art', 'envkit', a.kit); os.makedirs(out_dir, exist_ok=True)
@@ -120,15 +147,24 @@ def main():
         for k, (pg, x, y) in pos.items():
             if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
     for k in spr:
-        c = colliders(k)
+        c = colliders(k) or HD_COL.get(k)
         if c: col[k] = c
+    mask_uri = {}
+    if masks:   # R recolour masks: one PNG per piece, same size and pivot as its sprite
+        md = os.path.join(out_dir, 'masks'); os.makedirs(md, exist_ok=True)
+        for k, im in sorted(masks.items()):
+            im.save(os.path.join(md, f'{k}_r.png'), optimize=True); buf = io.BytesIO(); im.save(buf, 'PNG', optimize=True)
+            mask_uri[k] = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
     man = {'kit': a.kit, 'atlases': {c: f'assets/art/envkit/{a.kit}/atlas_{c}.png' for c in atlases}, 'sprites': spr, 'colliders': col,
-           'kinds': kinds, 'contract': 'ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels'}
+           'kinds': kinds, **({'masks': {k: f'assets/art/envkit/{a.kit}/masks/{k}_r.png' for k in sorted(masks)}} if masks else {}), 'contract': 'ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels'}
     json.dump(man, open(os.path.join(out_dir, 'manifest.json'), 'w'), indent=1, sort_keys=True)
     js = ('/* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/%s (do not edit by hand). Environment kit "%s":\n'
           '   %d sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */\n'
           'Object.assign(ENV_ATLAS, %s);\nObject.assign(ENV_SPR, %s);\nObject.assign(ENV_COL, %s);\n') % (
         a.kit, a.kit, len(spr), json.dumps(atlases), json.dumps(spr, separators=(',', ':')), json.dumps(col, separators=(',', ':')))
+    if mask_uri:   # R recolour masks (same size and pivot as the ENV_SPR entry); red = recolourable ore
+        js += ('/* ENV_MASK[id] = R recolour mask of the sprite (red = ore, tinted to a metal colour at runtime) */\n'
+               'globalThis.ENV_MASK = Object.assign(globalThis.ENV_MASK || {}, %s);\n') % json.dumps(mask_uri)
     open(os.path.join(ROOT, 'src', 'envkit-art.js' if a.kit == 'mining-v1' else f'envkit-art-{cat0}.js'), 'w').write(js)   # one embed per kit
     # contact sheet for review (3x, labelled order = manifest order)
     ks = sorted(spr, key=lambda k: (kinds[k], k)); cw = 0; rows = []; row = []; x = 0
