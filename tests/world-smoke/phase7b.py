@@ -87,7 +87,7 @@ with sync_playwright() as p:
   check(r.get('out', 0) > 15 and r.get('dawn') in ('back', 'home') and r.get('home', -1) > 0, f"{r.get('out')} m out on the road at night, they turn for their graves at dawn and get there", r)
 
   # 5. Greywolf's pack travels to a hunting ground and hunts there (grounds are 60–160 m out; the meeting point is up to 6 m off a ground on each axis, so 52 m and up)
-  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); T.rest('greywolf'); const L = T.send('greywolf');   /* rest: with the busier wilds (v0.97) a wolf can be mid-hunt here, and only a pack at rest sets out */ if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); const way = [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]; T.clear('greywolf', way);
+  r = J(pg, """() => { const S = __SF, T = __T, c = T.camp('greywolf'); S.WS.clock.setHour(S.GT, 18.5); T.run(1); T.clear('greywolf', [c]); T.rest('greywolf'); const L = T.send('greywolf');   /* rest: with the busier wilds a wolf can be mid-hunt here, and only a pack at rest sets out */ if (!L) return { none: true, act: S.ecoActivity(T.band('greywolf')[0]) }; T.hold(); const way = [{ x: L.sortie.gx, y: L.sortie.gy }, { x: (L.x + L.sortie.gx) / 2, y: (L.y + L.sortie.gy) / 2 }]; T.clear('greywolf', way);
     for (const e of S.ents.slice()) if (e.adv && !e.gone && way.some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e);   // a passing adventurer is fair game for the pack, but this checks the trip
     const s = L.sortie, gr = S.PATROL.grounds.get('greywolf'), d = Math.round(Math.hypot(s.gx - c.x, s.gy - c.y)), nearG = Math.min(...gr.map(g => Math.hypot(g.x - s.gx, g.y - s.gy)));
     const t = T.run(300, () => { T.clear('greywolf', [{ x: s.gx, y: s.gy }, { x: (L.x + s.gx) / 2, y: (L.y + s.gy) / 2 }]); return !L.sortie || L.sortie.phase === 'wait'; }); const at = L.sortie && L.sortie.phase;
@@ -117,11 +117,11 @@ with sync_playwright() as p:
   ctx, pg, errs = page(b, ''); new_char(pg, 9); J(pg, HELP)
   r = J(pg, """() => { const S = __SF, T = __T; T.hold(); T.run(1); const g = T.camp('greywolf'), out = [];
     const spots = []; for (let i = 0; i < 400 && spots.length < 6; i++) { const x = g.x - 150 + (i % 20) * 15, y = g.y - 150 + Math.floor(i / 20) * 15; if (S.canStand({ kind: 'mon' }, x, y) && S.canStand({ kind: 'mon' }, x + 1.5, y) && !S.protAt(Math.floor(x), Math.floor(y)) && spots.every(p => Math.hypot(p[0] - x, p[1] - y) > 60)) spots.push([x, y]); }
-    for (const [x, y] of spots) for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && Math.hypot(m.x - x, m.y - y) < 40) S.rmEnt(m);   /* v0.97: the busier wilds leave no empty ground, so clear it: only these two fight here */
+    for (const [x, y] of spots) for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && Math.hypot(m.x - x, m.y - y) < 40) S.rmEnt(m);   /* the busier wilds leave no empty ground, so clear it: only these two fight here */
     for (const [x, y] of spots) { const a = T.mon('orc', x, y), w = T.mon('dire_wolf', x + 1.5, y); a.target = w; a.state = 'chase'; w.target = a; w.state = 'chase';
       const seq = T.seq(), ids = [a.actorId, w.actorId], mine = e => e.detail && e.detail.outcome === 'settled at a distance' && ids.includes(e.actor); T.run(1.3);
       const dead = [a, w].filter(m => m.dead).map(m => m.actorId), body = S.ents.filter(c => c.kind === 'corpse' && c.mon && !c.gone && Math.hypot(c.x - x, c.y - y) < 4).map(c => c.killer);
-      const kills = T.ev('ActorKilled', seq).filter(e => ids.includes(e.actor)), ended = T.ev('CombatEnded', seq, mine).length;   /* this fight's own event: other far fights in the busier wilds are settled meanwhile too */
+      const kills = T.ev('ActorKilled', seq).filter(e => ids.includes(e.actor)), ended = T.ev('CombatEnded', seq, mine).length;   /* this fight's own event: other far fights in the busier wilds settle meanwhile too */
       const reg = dead.filter(id => S.WS.reg && S.WS.reg.get ? !!S.WS.reg.get(id) : false).length;
       out.push({ settled: T.ev('CombatEnded', seq, mine).length, dead: dead.length, bodies: body.length, killers: body.filter(Boolean).length, kills: kills.length, killerOk: kills.every(e => ids.includes(e.killer)), ended, reg, far: Math.round(Math.hypot(x - S.P.x, y - S.P.y)) });
       for (const m of [a, w]) if (!m.dead) S.rmEnt(m); }
