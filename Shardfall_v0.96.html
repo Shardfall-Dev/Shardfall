@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.95</title>
+<title>Shardfall v0.96</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -294,8 +294,6 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 .subtabs{margin-top:-2px}.subtabs .btn{min-height:30px;font-size:11.5px}
 
 /* M4 HUD states */
-#b-run{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 14px);width:58px;height:58px;border-radius:50%;z-index:6}
-.mirror #b-run{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
 #b-say{position:fixed;left:calc(env(safe-area-inset-left) + 14px);bottom:calc(env(safe-area-inset-bottom) + 80px);width:42px;height:42px;z-index:6;display:none}
 @media (pointer:coarse){#b-say{display:flex}}
 .mirror #b-say{left:auto;right:calc(env(safe-area-inset-right) + 14px)}
@@ -314,8 +312,8 @@ body.pan-open #b-say,body.scr-open #b-say{display:none}
 .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:620px;margin:auto;width:100%}
 .mgrid button{height:64px;border-radius:10px;background:linear-gradient(#1c2a48,#0e1628);border:1px solid var(--edge);font:600 14px var(--px)}
 #mapc{flex:1;width:100%;min-height:0;border-radius:10px;touch-action:none;border:1px solid var(--edge)}
-body.scr-open #act,body.scr-open #b-run,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
-body.pan-open #act,body.pan-open #b-run,body.pan-open #obj{display:none}
+body.scr-open #act,body.scr-open #topr,body.scr-open #obj,body.scr-open #tgt,body.scr-open #me,body.scr-open #log{display:none}
+body.pan-open #obj{display:none}   /* v0.90: windows no longer hide the action buttons (hotbar, Sprint, Peace...) */
 #b-int[hidden],#b-cancel[hidden]{display:none}
 
 /* v0.14 crafting and guild panels */
@@ -609,9 +607,9 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  <button class="round" id="b-page" data-a="page" style="--x:150px;--y:4px">Bar</button>
  <button class="round" id="b-war" data-a="war" style="--x:150px;--y:58px" aria-pressed="false" title="War / peace mode (Tab): only in war mode do you attack">Peace</button>
  <button class="round" id="b-int" data-a="interact" style="--x:0px;--y:146px;width:66px">Interact</button>
+ <button class="round" id="b-run" data-a="sprint" style="--x:150px;--y:112px">Sprint</button>
  <button class="round" id="b-cancel" data-a="cancel" style="--x:72px;--y:146px;width:56px">Cancel</button>
 </div>
-<button class="round" id="b-run" data-a="sprint">Sprint</button>
 <button class="round" id="b-say" data-a="speak" aria-label="Speak">Say</button>
 <form id="chatbox" autocomplete="off" hidden><input id="chatin" type="text" maxlength="100" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" aria-label="Say something (Enter sends, Escape cancels)" placeholder="Say something…"></form>
 <div id="menuScr" role="dialog" aria-label="Game menu" hidden>
@@ -15283,7 +15281,10 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
   if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !SCREEN && !PANEL && !UIPOP.stack.length) { e.preventDefault(); chatOpen(); return; }
   if (keyDispatch(e)) { refreshHud(); return; }   // v0.64: C, B, L, P, K, M, O, Q, E, F and every key you bound (src/keys.js)
   if (SCREEN || PANEL) {
-    if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (SCREEN) closeScreen(); else closePanel(); snd('ui.close'); refreshHud(); return; }
+    // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
+    if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); }
+    if (e.key === 'Shift') KEYS.shift = 1;
     return;
   } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { toggleWar(); e.preventDefault(); } /* Tab: war / peace (the classic key); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
@@ -17140,6 +17141,7 @@ async function gmCheckPassword(pw, line) {
 (function gmStyle() {
   const s = document.createElement('style'); s.id = 'gmcss';
   s.textContent = `#gmb{position:fixed;left:4px;bottom:30px;z-index:61;font:bold 11px Georgia,serif;padding:5px 9px;background:linear-gradient(#5a3d1c,#3a2610);color:#ffd88a;border:1px solid #c9973f;border-radius:5px;box-shadow:0 1px 4px #0008}
+.mirror #gmb{left:auto;right:4px}
 #gmw,#gml{position:fixed;z-index:70;color:#ecdcb8;font:13px Georgia,serif;background:#1d150d;border:2px solid #9a7434;border-radius:10px;box-shadow:0 8px 30px #000c}
 #gmw{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(640px,92vh);display:flex;flex-direction:column}
 #gml{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:18px}

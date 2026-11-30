@@ -37,6 +37,7 @@ async function gmCheckPassword(pw, line) {
 (function gmStyle() {
   const s = document.createElement('style'); s.id = 'gmcss';
   s.textContent = `#gmb{position:fixed;left:4px;bottom:30px;z-index:61;font:bold 11px Georgia,serif;padding:5px 9px;background:linear-gradient(#5a3d1c,#3a2610);color:#ffd88a;border:1px solid #c9973f;border-radius:5px;box-shadow:0 1px 4px #0008}
+.mirror #gmb{left:auto;right:4px}
 #gmw,#gml{position:fixed;z-index:70;color:#ecdcb8;font:13px Georgia,serif;background:#1d150d;border:2px solid #9a7434;border-radius:10px;box-shadow:0 8px 30px #000c}
 #gmw{left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,96vw);height:min(640px,92vh);display:flex;flex-direction:column}
 #gml{left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw);padding:18px}
