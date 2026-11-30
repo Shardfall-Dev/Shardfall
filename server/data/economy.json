@@ -1,7 +1,12 @@
 {
  "format": 1,
+<<<<<<< HEAD
  "build": "0.92",
  "world": "6004300f",
+=======
+ "build": "0.93",
+ "world": "02172552",
+>>>>>>> origin/main
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",

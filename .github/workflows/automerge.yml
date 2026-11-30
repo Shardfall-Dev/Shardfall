@@ -1,0 +1,95 @@
+# Automerge queue: merges green pull requests one at a time, so no Claude session has to watch CI, rebase or pick a version.
+# Details, labels and the safety rules: docs/AUTOMERGE.md.
+#   1. pick    the oldest eligible pull request whose checks are all green (.github/scripts/automerge-pick.sh)
+#   2. build   merge it into a copy of main, choose the version number NOW, rebuild, run the fast checks (automerge-build.sh)
+#   3. push    one commit to main, then start the Pages deploy (a push made with the workflow token starts no workflow by itself)
+# Runs when Checks or Server finish, every 20 minutes as a safety net, and by hand. One run at a time (concurrency group);
+# every run scans all pull requests, so a run that was replaced while waiting loses nothing. Fork pull requests are never picked.
+# The pull request's code runs in step 2, which has no token. Only steps 1 and 3 get one.
+name: Automerge
+
+on:
+  workflow_run:
+    workflows: [Checks, Server]
+    types: [completed]
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write        # push the merge commit to main
+  pull-requests: write   # comment on a pull request that could not be merged
+  actions: write         # start the Pages deploy and the next queue run
+  checks: read
+
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the next pull request
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/automerge-pick.sh
+      - uses: actions/setup-node@v5
+        if: steps.pick.outputs.number != ''
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        if: steps.pick.outputs.number != ''
+        with:
+          python-version: '3.12'
+      - name: Merge, version and check (no token in this step)
+        id: build
+        if: steps.pick.outputs.number != ''
+        env:
+          PR_TITLE: ${{ steps.pick.outputs.title }}
+          N: ${{ steps.pick.outputs.number }}
+          SHA: ${{ steps.pick.outputs.sha }}
+          LABELS: ${{ steps.pick.outputs.labels }}
+        run: |
+          set +e
+          .github/scripts/automerge-build.sh "$N" "$SHA" "$LABELS" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          rc=${PIPESTATUS[0]}
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Push to main and start the Pages deploy
+        if: steps.pick.outputs.number != '' && steps.build.outputs.rc == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ steps.pick.outputs.number }}
+          VERSION: ${{ steps.build.outputs.version }}
+          DEPLOY: ${{ steps.build.outputs.deploy }}
+        run: |
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" queue:main
+          sha=$(git rev-parse --short HEAD)
+          gh pr comment "$N" --body "Merged to main as \`$sha\` by the automerge queue, version chosen at merge time: **v$VERSION**."
+          if [ "$DEPLOY" = yes ]; then gh workflow run pages.yml --ref main; fi
+      - name: Tell the pull request why it was not merged
+        if: steps.pick.outputs.number != '' && steps.build.outputs.rc != '0' && steps.build.outputs.rc != '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ steps.pick.outputs.number }}
+          SHA: ${{ steps.pick.outputs.sha }}
+          RC: ${{ steps.build.outputs.rc }}
+        run: |
+          { echo "<!-- automerge-failed:$SHA -->"
+            echo "The automerge queue could not merge this pull request (exit code $RC). The branch was not changed. Last lines of the log:"
+            echo '```'; tail -n 40 "$RUNNER_TEMP/build.log"; echo '```'
+            echo "Fix it on the branch and push (merge \`origin/main\` in if there is a conflict). A new commit makes the queue try again. Add the \`hold\` label to keep the queue away." ; } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$N" --body-file "$RUNNER_TEMP/comment.md"
+      - name: Start the next queue run if more pull requests are ready
+        if: steps.pick.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run automerge.yml --ref main

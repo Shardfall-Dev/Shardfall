@@ -72,9 +72,17 @@ test('interest management: a nearby character is announced and its steps arrive;
   const e = await B.w.wait(m => m.type === 'actor.enter' && m.p.characterId === a.ch.id); assert.equal(e.p.name, a.ch.name); assert.equal(e.p.kind, 'player');
   assert.equal(JSON.stringify(e).includes(a.ch.id) && JSON.stringify(e.p).includes('account'), false, 'no account id');
   await sleep(200); assert.equal(F.w.msgs.some(m => m.type === 'actor.enter' && m.p.kind === 'player'), false, 'the far character sees no other player');
-  const r = await walk(A.w, 0, 10, { x: 1, y: 0 });
-  await B.w.wait(m => m.type === 'state' && m.p.moves.some((mv: any) => mv[0] === e.p.nid && mv[1] > e.p.x + .5));
-  await walk(A.w, r.last + 1, 100, { x: 1, y: 0 }, true);   // radius 12 + margin: about 5 s of sprinting gets well clear
+  // town decoration changes over time, so pick the direction whose straight sprint (replayed against the exported
+  // world) really gets clear of the view radius, instead of trusting one fixed line through the town
+  const dir = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }].map(d => {
+    const s = { x: A.welcome.p.you.x, y: A.welcome.p.you.y, stam: A.welcome.p.you.stam, sect: A.welcome.p.you.sect, t: 0, lastDrain: -99 }; const ctx = ctxOf(a.ch);
+    for (let k = 0; k < 110; k++) MV.step(T.world, s, { x: d.x, y: d.y, want: 1, sprint: k >= 10 }, ctx, COL);
+    return { d, far: Math.hypot(s.x - A.welcome.p.you.x, s.y - A.welcome.p.you.y) };
+  }).sort((p, q) => q.far - p.far)[0];
+  assert.ok(dir.far > 18, 'some straight line out of the spawn is open: ' + dir.far.toFixed(1));
+  const r = await walk(A.w, 0, 10, dir.d);
+  await B.w.wait(m => m.type === 'state' && m.p.moves.some((mv: any) => mv[0] === e.p.nid && Math.hypot(mv[1] - e.p.x, mv[2] - e.p.y) > .5));
+  await walk(A.w, r.last + 1, 100, dir.d, true);   // radius 12 + margin: about 5 s of sprinting gets well clear
   await B.w.wait(m => m.type === 'actor.leave' && m.p.nid === e.p.nid, 8000);
   A.w.close(); B.w.close(); F.w.close();
 });
