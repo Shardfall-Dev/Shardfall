@@ -80,7 +80,11 @@ function simAdopt(e) {
 }
 function simEmit(type, d) { if (!WS) return null; try { return WS.bus.emit(type, d); } catch (err) { console.error(err); return null; } }
 const aidOf = e => e ? e === P ? (P.actorId || 'player') : e.actorId || null : null;
-const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); return o; };
+const addEnt = o => { o.id = NID++; o.speed = 0; ents.push(o); simAdopt(o); if (o.allyBody) ALLY_BODY.gen++; return o; };
+/* the hireling's body (v0.97): looked up once per new body instead of a scan of every entity on every step (thousands with the busier wilds) */
+const ALLY_BODY = { gen: 0 };
+function allyBodyOf(a) { let b = a._body; if (b && !b.gone && b.allyBody === a.aid) return b; if (a._bodyGen === ALLY_BODY.gen) return null;
+  a._bodyGen = ALLY_BODY.gen; b = ents.find(e => e.allyBody === a.aid && !e.gone) || null; a._body = b; return b; }
 const rmEnt = e => { const i = ents.indexOf(e); if (i >= 0) ents.splice(i, 1); e.gone = true; if (e._gk !== undefined) ECOS.grid.remove(e); if (e.kind === 'mon' && e.sp && !e.dead) ecoLeft(e); if (WS && e.actorId && WS.reg.get(e.actorId) === e) { WS.drop(e); simEmit('ActorRemoved', { actor: e.actorId, dead: !!e.dead }); } };
 const alive = e => e && !e.gone && !e.dead;
 /* people carry their notoriety colour (src/law.js) */
@@ -261,10 +265,14 @@ function dropPile(it) { let c = ents.find(e => e.kind === 'corpse' && e.pile && 
 /* ---------- movement ---------- */
 /* trees, rock faces and shrubs block only at the trunk or boulder (v0.20), so a walker can thread a wood or a rock field */
 const SOFT = new Float32Array(64);
-function canStand(e, x, y) { const r = .26; if (colBlocked(x, y, r)) return false; if (FIELDS.length && fieldBlocks(x, y)) return false; for (const [ox, oy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) { const t = tAt(Math.floor(x + ox), Math.floor(y + oy)); if (BLK[t] && !SOFT[t]) return false; }
+function blkCorner(x, y) { const t = tAt(Math.floor(x), Math.floor(y)); return !!(BLK[t] && !SOFT[t]); }
+function canStand(e, x, y) { const r = .26; if (colBlocked(x, y, r)) return false; if (FIELDS.length && fieldBlocks(x, y)) return false; if (blkCorner(x - r, y - r) || blkCorner(x + r, y - r) || blkCorner(x - r, y + r) || blkCorner(x + r, y + r)) return false;   // the four corners (unrolled, no arrays per call: v0.97)
   const fx = Math.floor(x), fy = Math.floor(y); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = SOFT[tAt(fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + r && Math.abs(y - fy - dy - .5) < h + r) return false; }
   if (e.kind === 'mon' && !e.quest && protAt(x, y)) return false; return true; }
 function moveBy(e, dx, dy) { let moved = 0; if (canStand(e, e.x + dx, e.y)) { e.x += dx; moved += Math.abs(dx); } if (canStand(e, e.x, e.y + dy)) { e.y += dy; moved += Math.abs(dy); } return moved; }
+/* a long move in short pieces (v0.97): an actor stepped with a long dt (tier B, the creature pace) slides round a fence or wall
+   instead of jumping across it; a normal 50 ms step is one piece, exactly moveBy */
+function moveSplit(e, dx, dy) { const l = Math.hypot(dx, dy); if (l <= .3) return moveBy(e, dx, dy); const n = Math.ceil(l / .3); let mv = 0; for (let k = 0; k < n; k++) mv += moveBy(e, dx / n, dy / n); return mv; }
 function los(a, b) { const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .25); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, y = a.y + (b.y - a.y) * i / n; if (LOSB[tAt(Math.floor(x), Math.floor(y))]) return false; if (FIELDS.length && fieldBlocksSight(x, y)) return false; for (const f of EFX) if (f.k === 'cloud' && Math.hypot(x - f.x, y - f.y) < f.r && !(Math.hypot(a.x - f.x, a.y - f.y) < f.r && Math.hypot(b.x - f.x, b.y - f.y) < f.r)) return false; } return true; }
 function moveIntent() {
   let vx = 0, vy = 0, want = 0;
@@ -466,8 +474,17 @@ function applyProcEffects(A, t, p, m, v, pvp) {
   procFeedback(a, t, p.def, extra);
 }
 /* every frame: bleed ticks (secondary damage) and expired statuses (Concussion ends without refilling mana) */
+/* actors that carry weapon-proc effects (v0.97): procTick visits these, not every entity in the world on every step. The same order
+   as the old scan of [P, ...ents]: the player first, then the entities in list order (the player again among them). */
+const PROC_ACTORS = new Set();
+{ const fx = SF.PROC.fx; SF.PROC.fx = t => { if (t) PROC_ACTORS.add(t); return fx(t); }; }
+function procActors() {   // the actors with a bleed running or a mana multiplier to clear: the only ones the old scan acted on
+  const out = []; for (const t of PROC_ACTORS) { if (t === P) continue; if (t.gone || !t.wfx || !((t.wfx.bleed && t.wfx.bleed.length) || t.manaMul)) { PROC_ACTORS.delete(t); continue; } out.push(t); }
+  if (out.length > 1) { const ix = new Map(out.map(t => [t, ents.indexOf(t)])); out.sort((a, b) => ix.get(a) - ix.get(b)); }
+  if (P && P.wfx) { out.unshift(P); const i = ents.indexOf(P); if (i >= 0) { let k = 1; while (k < out.length && ents.indexOf(out[k]) < i) k++; out.splice(k, 0, P); } }
+  return out; }
 function procTick() {
-  for (const t of [P, ...ents]) {
+  for (const t of procActors()) {
     if (!t || !t.wfx) continue;
     if (t.wfx.bleed && t.wfx.bleed.length) for (const b of SF.PROC.bleedDue(t, GT)) if (fighterAlive(t)) damageActor(t, b.amount, 'bleed', b.src && !b.src.gone ? b.src : null);
     if (t.manaMul && !SF.PROC.active(t, 'conc', GT)) delete t.manaMul;
@@ -660,7 +677,7 @@ function aiMon(m, dt) {
   if (t && (t.gone || t.dead || t.ghost || (t === P && (P.ghost || P.hidden)) || (t.kind === 'npc' && !ecoTargetable(m, t)) || (m.provoked && GT > m.provoked && t.kind === 'mon' && !ecoEnemy(m, t)))) { m.target = t = null; m.provoked = 0; if (m.state !== 'idle' && m.state !== 'flee') m.state = 'return'; }
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
-  const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); const mv = moveBy(m, dx / l * s, dy / l * s); if (mv < s * .3) moveBy(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
+  const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); const mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
   if (d.ward && d.wardEvery && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
@@ -763,7 +780,7 @@ function allyResurrect(a, how, where) {
   FX.push({ k: 'ring', x: a.x, y: a.y, c: '#fff2b0', t0: GT, dur: .8 }); log(`${a.name} returns to life (${how}).`, '#ffe08a'); sndAt('player.revive', a);
 }
 function allyReclaim(a, reach) {
-  const body = ents.find(e => e.allyBody === a.aid && !e.gone); if (!body || dist(body, a) > reach) return !!body;
+  const body = allyBodyOf(a); if (!body || dist(body, a) > reach) return !!body;
   for (const it of body.cont.items.slice()) { const s = SF.ITEMS[it.id].slot; if (s && (!a.equip[s] || a.equip[s].id === 'garment')) { if (a.equip[s]) a.pack.items.push(a.equip[s]); a.equip[s] = it; } else a.pack.items.push(it); }
   body.cont.items = []; rmEnt(body); if (P.lootOpen === body) { closePanel(); P.lootOpen = null; } say(a, 'Got my gear back.'); return false;
 }
@@ -782,10 +799,10 @@ function allyTick(a, dt) {
   // choose a foe: whatever she is already fighting, else (following) your armed target or anything after you or her
   let t = a.foe && alive(a.foe) && a.foe.kind === 'mon' && !a.foe.hidden && dist(a, a.foe) < 14 ? a.foe : null;
   if (!t && a.order === 'follow') { if (P.armed && P.sel && P.sel.kind === 'mon' && alive(P.sel) && dist(P.sel, a) < 10) t = P.sel;
-    else t = ents.filter(e => e.kind === 'mon' && alive(e) && !e.hidden && (e.target === P || e.target === a) && dist(e, a) < 8).sort((x, y) => dist(x, a) - dist(y, a))[0] || null; }
-  if (!t && a.order === 'wait') t = ents.filter(e => e.kind === 'mon' && alive(e) && e.target === a && dist(e, a) < 6)[0] || null;
+    else { let bd = 8; t = null; ECOS.grid.query(a.x, a.y, 8, e => { if (e.kind === 'mon' && alive(e) && !e.hidden && (e.target === P || e.target === a)) { const dd = dist(e, a); if (dd < bd || (dd === bd && t && e.id < t.id)) { bd = dd; t = e; } } }); } }   // through the spatial index (v0.97), not every entity
+  if (!t && a.order === 'wait') { let first = null; ECOS.grid.query(a.x, a.y, 6, e => { if (e.kind === 'mon' && alive(e) && e.target === a && dist(e, a) < 6 && (!first || e.id < first.id)) first = e; }); t = first; }
   a.foe = t;
-  if (!t) { const b = ents.find(e => e.allyBody === a.aid && !e.gone); if (b) { if (dist(a, b) > 1.2) allyStep(a, b.x, b.y, dt); else allyReclaim(a, 1.5); return; } }
+  if (!t) { const b = allyBodyOf(a); if (b) { if (dist(a, b) > 1.2) allyStep(a, b.x, b.y, dt); else allyReclaim(a, 1.5); return; } }
   if (t) { const w = weaponOfActor(a); if (dist(a, t) > w.reach * .9 || !los(a, t)) allyStep(a, t.x, t.y, dt); else { a.speed = 0; faceToward(a, t.x, t.y); swingAt(a, t); } return; }
   if (a.order === 'follow' && !P.ghost) { if (dist(a, P) > 1.8) allyStep(a, P.x - .9, P.y + .9, dt); else a.speed = 0; if (dist(a, P) > 30) { a.x = P.x - .8; a.y = P.y + .8; } }
   else if (a.order === 'wait' && a.home && Math.hypot(a.home.x - a.x, a.home.y - a.y) > .6) allyStep(a, a.home.x, a.home.y, dt); else a.speed = 0;
@@ -796,7 +813,7 @@ function allyCommand(c) {
   else { a.order = 'wait'; a.home = { x: a.x, y: a.y }; a.foe = null; say(a, 'I will hold here.'); }
 }
 function allySave() { const a = allyOf(); if (!a) return null; return { x: a.x, y: a.y, hp: a.hp, stam: a.stam, ghost: !!a.ghost, ghostLeft: a.ghost ? Math.max(0, SF.ALLY_GHOST_WAIT - (GT - a.ghostAt)) : undefined, order: a.order, poison: a.poison || null, skills: a.skills, equip: a.equip, pack: a.pack.items,
-  body: (() => { const b = ents.find(e => e.allyBody === a.aid && !e.gone); return b ? { x: b.x, y: b.y, items: b.cont.items, left: b.expires - GT, diedAgo: GT - b.cont.diedAt } : null; })() }; }
+  body: (() => { const b = allyBodyOf(a); return b ? { x: b.x, y: b.y, items: b.cont.items, left: b.expires - GT, diedAgo: GT - b.cont.diedAt } : null; })() }; }
 /* spawnTick (populations, camps, regions) lives in src/ecology.js since Living World phase 3 */
 /* ---------- magic: prepare → hold → release lives in src/magic.js (castSlot, prepTick, releaseHeld, interruptPrep, TIMERS/at) ---------- */
 
@@ -1072,6 +1089,7 @@ function update(dt) {
   procTick(); lawTick(); advWorldTick(); npcdTick(); ambTick(); navTick(); ecoTick(); const aiT0 = DEV.on ? performance.now() : 0;
   for (const e of ents.slice()) {                                    // every actor is driven by its controller; corpses are objects that decay
     if (e.gone || e === P) continue;
+    if (e._paceLeft > 0 && monPaceSkip(e, dt)) continue;   // a creature off screen on its slower pace (MON_PACE)
     if (e.kind === 'corpse') { if (GT > e.expires) { if (e.mine) log('Your body has crumbled to dust, and everything on it is gone.', '#ff6a5a'); rmEnt(e); if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } } continue; }
     const tick = CONTROL[WS ? simAdopt(e) : SIM.controllerFor(archetypeOf(e))]; if (tick) { const td = tierStep(e, dt); if (td) tick(e, td); }   // simulation tiers A/B/C (src/tiers.js)
   }
@@ -1082,9 +1100,39 @@ function update(dt) {
 }
 /* controllers (master spec §3). The player's controller is the input code above (playerMove, attackTick, prepTick); creatures run
    monsterTick and the ecosystem (ecology.js); townsfolk, merchants and guards follow their routines in townlife.js (lifeTick). */
+/* creature pace (v0.97, the busier wilds), after the passive and active AI speeds of a classic shard: a creature well away from the
+   player (beyond MON_PACE.r metres, off screen) acts on every few steps with the time saved up: calm (idle, roaming, resting,
+   following a calm leader) every 16th step (0.8 s; a classic shard put creatures with no player in their sector to sleep
+   altogether); busy (fleeing, walking home, feeding, or fighting another creature or an NPC)
+   every 4th (0.2 s), the classic active AI speed. It still roams, thinks (ecoThink keeps its own clock), hunts, flees, fights and
+   answers calls by the same rules. Anything that changes its state or its target (a call for help, its leader's chase, an
+   attack) or the player coming near wakes it on the next step; a fight with the player, a trip, a raid, a lure, poison or a quest
+   keeps it on every step. The update loop skips a paced creature with a few checks, so thousands of wild creatures cost little.
+   With the simulation tiers on (src/tiers.js) tier B and C already pace everything beyond MON_PACE.r = SIM.TIER.A, so this only
+   runs with ?tiers=off; ?pace=off steps every creature every step. */
+const MON_PACE = { on: !/[?&#]pace=off\b/.test(location.search + location.hash), calm: 16, busy: 4, r: SIM.TIER.A, margin: 4, skipped: 0 };
+function monPaceOne(m) {
+  if (m.sortie || m.raid || m.lured || m.poison || m.dev || m.quest || m.taming > GT) return 0; const t = m.target;
+  if (t) return t === P || t.kind === 'pet' || t.kind === 'ally' || t.owner === P || t.summon ? 0 : MON_PACE.busy;   // a fight that involves you or yours runs every step
+  return m.state === 'idle' ? (m.feed ? MON_PACE.busy : MON_PACE.calm) : MON_PACE.busy;
+}
+function monPace(m) {
+  if (!MON_PACE.on || !P || m.gone || TIER.on) return 0; let n = monPaceOne(m); if (!n) return 0;
+  const L = m.leader; if (L && L !== m && !L.gone) { const l = monPaceOne(L); if (!l) return 0; n = Math.min(n, l); }
+  const dx = m.x - P.x, dy = m.y - P.y, r = MON_PACE.r + MON_PACE.margin; return dx * dx + dy * dy > r * r ? n : 0;   // the margin: the player cannot close it before the creature's next turn
+}
+/* the update loop's check: true skips this step (its time is saved for the next one it acts on) */
+function monPaceSkip(e, dt) {
+  const dx = e.x - P.x, dy = e.y - P.y, L = e.leader;
+  if (e.state === e._paceSt && e.target === e._paceTg && dx * dx + dy * dy > MON_PACE.r * MON_PACE.r && !(e.target && (e.target.gone || e.target.dead))
+    && (!L || L === e || L.gone || (L.state === e._paceLst && L.target === e._paceLtg))) { e._paceLeft--; e._paceDt += dt; MON_PACE.skipped++; return true; }
+  e._paceLeft = 0; return false;
+}
 function monsterTick(e, dt) {
+  if (e._paceDt) { dt = Math.min(dt + e._paceDt, MON_PACE.calm * .05 + .05); e._paceDt = 0; }
   if (e.stam !== undefined && GT - (e.hitT || -9) > .75) e.stam = Math.min(monT2A(MON[e.type]).dex, e.stam + 3 * dt); const s0 = e.state; aiMon(e, dt); if (e.state !== s0) monSound(e, s0); ecoSoundTick(e);
   if (e.poison && GT >= e.poison.next) { e.poison.next = GT + SF.POISON_GAP; damageMon(e, SF.POISON[e.poison.tier], 'poison'); if (e.poison && --e.poison.ticks <= 0) e.poison = null; }
+  const pace = monPace(e); if (pace) { e._paceLeft = e._paceLeft === undefined ? e.id % pace : pace - 1; e._paceSt = e.state; e._paceTg = e.target; e._paceLst = e.leader && e.leader.state; e._paceLtg = e.leader && e.leader.target; e._paceDt = 0; } else e._paceLeft = 0;
 }
 const CONTROL = { CivilianAI: (e, dt) => lifeTick(e, dt), MerchantAI: (e, dt) => lifeTick(e, dt), GuardAI: (e, dt) => lifeTick(e, dt), MonsterAI: monsterTick, AnimalAI: monsterTick, CriminalAI: monsterTick, PetAI: (e, dt) => petTick(e, dt), SummonAI: (e, dt) => petTick(e, dt), HirelingAI: (e, dt) => allyTick(e, dt), AdventurerAI: (e, dt) => advTick(e, dt) };   // AdventurerAI: v0.36 (src/adventurers.js)
 function petTick(p, dt) {
@@ -3715,7 +3763,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { WILDS, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D , TD, PIECES, MAPROT, MV, mapPt };
+window.__SF = { WILDS, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D , TD, PIECES, MAPROT, MV, mapPt };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
