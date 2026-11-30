@@ -1,0 +1,99 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Dressed figures v1.1.0 (owner OK about 33 credits, cap 36, 2026-11-29): the male base concept (hero-male/v1.0.0/concept/hero_male_rigged_source.webp) redrawn wearing one whole set (create3DModelImage, input image = base concept via raw.githubusercontent URL), then create3DModel model=prop rig=true joint_naming=smpl (defaults otherwise). Sets: robe (undyed linen, recolourable), tabard (chain hauberk + plain linen surcoat), cloak (brown leather + dark green-brown hood-down cloak). Not yet fitted.",
+ "sets": {
+  "robe": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "56ddbf9a-b781-4f2b-9f9e-6b301e8266db",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "29bbbe0f-2a82-4234-be11-9f939eaffd99",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/robe_a1.webp",
+     "sha256": "fa0dd68425c492b2532a908b4ab59a8b5c2738381048e26485e269ba1a01146a",
+     "bytes": 223864
+    },
+    {
+     "path": "model/robe_rigged.glb",
+     "sha256": "833866b1e2db9260381f855c4fdcc584649dc7a5083f16dda32edba26ceb67b1",
+     "bytes": 5688456
+    },
+    {
+     "path": "snapshots/robe_0.png",
+     "sha256": "dd49439167432c9608fa51471ab3fbb35401d3001b87cc578e293f2108273edc",
+     "bytes": 22962
+    }
+   ]
+  },
+  "tabard": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "62227355-7f67-4c8c-95cf-1b08c5a0da37",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "76c26e4e-7a72-47de-8f10-84906424b932",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/tabard_a1.webp",
+     "sha256": "425cf5f20afae0d6df95c405b55e96a3b5fdef33a60dc1b7826c38ae77aec171",
+     "bytes": 285538
+    },
+    {
+     "path": "model/tabard_rigged.glb",
+     "sha256": "3b243051d3cf6a9d4249d35b4ef01a7929770fdb0a3dc615403f3b2d2d89bbe4",
+     "bytes": 8223152
+    },
+    {
+     "path": "snapshots/tabard_0.png",
+     "sha256": "283c47bdfc41c3e8fe15d8c3eeffc00e3d8ec7e5a5cffa59675599f9f9ea6106",
+     "bytes": 32406
+    }
+   ]
+  },
+  "cloak": {
+   "jobs": [
+    {
+     "tool": "create3DModelImage",
+     "id": "4a4fcaaf-b798-4208-8a78-79823b6bfd4e",
+     "credits": 0.5
+    },
+    {
+     "tool": "create3DModel:prop+rig",
+     "id": "c3a376be-06be-425a-a276-09e447795a71",
+     "credits": 5.0
+    }
+   ],
+   "files": [
+    {
+     "path": "concept/cloak_a1.webp",
+     "sha256": "34263921399e80f618ce10662656a4e19b006cb0f4d1237af4c485c0a2384368",
+     "bytes": 339472
+    },
+    {
+     "path": "model/cloak_rigged.glb",
+     "sha256": "1f5d0e164af6fc02d9882bf2225b3c9db7b3b895454aa8e6b7618933c2cb4477",
+     "bytes": 6194160
+    },
+    {
+     "path": "snapshots/cloak_0.png",
+     "sha256": "813b34fc08560263ed4ddbbbb34108f20f71551c79e9387ac6ac16a24899697f",
+     "bytes": 26926
+    }
+   ]
+  }
+ }
+}
