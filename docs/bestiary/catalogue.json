@@ -3140,8 +3140,10 @@
    "anatomy": "quadruped-reptile",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "alligator"
+   ],
    "official": {
     "hits": [
      46,
@@ -3334,8 +3336,10 @@
    "anatomy": "serpent",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b2",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "giant_serpent"
+   ],
    "community": {
     "str": [
      186,

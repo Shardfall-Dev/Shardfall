@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.93",
+ "build": "0.97",
  "world": "02172552",
  "groundSha256": "0747e5762f44107dc69ef6830c452333961368949136cc792b500c90e3d7c48a",
  "sightBlock": [
@@ -12,6 +12,40 @@
   36
  ],
  "species": {
+  "alligator": {
+   "n": "alligator",
+   "size": 1.4,
+   "hp": 120,
+   "speed": 3.2,
+   "aggro": 6,
+   "leash": 22,
+   "reach": 1.5,
+   "atk": 62,
+   "def": 55,
+   "dmg": [
+    22,
+    34
+   ],
+   "tele": 0.8,
+   "rec": 1.7,
+   "armor": 22,
+   "diff": 68,
+   "loot": {},
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "solo",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 180,
+   "cour": 0.85,
+   "nv": 0.5,
+   "flee": 0
+  },
   "bandit": {
    "n": "road bandit",
    "size": 1,
@@ -539,6 +573,48 @@
    ],
    "resp": 300,
    "cour": 1,
+   "nv": 1
+  },
+  "giant_serpent": {
+   "n": "giant serpent",
+   "size": 1.5,
+   "hp": 171,
+   "speed": 3.8,
+   "aggro": 7,
+   "leash": 20,
+   "reach": 1.3,
+   "atk": 75,
+   "def": 68,
+   "dmg": [
+    22,
+    32
+   ],
+   "tele": 0.55,
+   "rec": 1.2,
+   "armor": 22,
+   "diff": 78,
+   "loot": {
+    "gold": [
+     15,
+     45
+    ],
+    "bone": [
+     0,
+     2
+    ]
+   },
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 7,
+   "terr": 16,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 300,
+   "cour": 0.8,
    "nv": 1
   },
   "giant_spider": {
@@ -5892,6 +5968,16 @@
    "camp": "kragmaw"
   },
   {
+   "key": "alligator@906,1319",
+   "type": "alligator",
+   "x": 905.5,
+   "y": 1318.5,
+   "r": 12,
+   "max": 2,
+   "region": "camp:scalemire",
+   "camp": "scalemire"
+  },
+  {
    "key": "skeletal_knight@1351,1416",
    "type": "skeletal_knight",
    "x": 1350.5,
@@ -6030,6 +6116,24 @@
    "r": 7,
    "max": 1,
    "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "giant_serpent@843,1429",
+   "type": "giant_serpent",
+   "x": 842.5,
+   "y": 1428.5,
+   "r": 7,
+   "max": 1,
+   "region": "dungeon:sorrowstone"
+  },
+  {
+   "key": "giant_serpent@1924,607",
+   "type": "giant_serpent",
+   "x": 1923.5,
+   "y": 606.5,
+   "r": 7,
+   "max": 2,
+   "region": "dungeon:giltmaw"
   },
   {
    "key": "grizzly_bear@1693,213",
@@ -6459,33 +6563,69 @@
    "region": "wild:6,7"
   },
   {
-   "key": "ratman@791,1304",
+   "key": "giant_serpent@941,704",
+   "type": "giant_serpent",
+   "x": 940.72,
+   "y": 704.048,
+   "r": 30,
+   "max": 1,
+   "region": "wild:6,4"
+  },
+  {
+   "key": "ratman@837,1251",
    "type": "ratman",
-   "x": 790.72,
-   "y": 1304.048,
+   "x": 836.784,
+   "y": 1251.244,
    "r": 30,
    "max": 3,
    "pack": 3,
    "region": "wild:5,8"
   },
   {
-   "key": "ratman@987,1251",
+   "key": "ratman@947,1287",
    "type": "ratman",
-   "x": 986.784,
-   "y": 1251.244,
+   "x": 947.065,
+   "y": 1286.729,
    "r": 30,
    "max": 3,
    "pack": 3,
    "region": "wild:6,8"
   },
   {
-   "key": "headless_one@947,1287",
+   "key": "headless_one@940,1274",
    "type": "headless_one",
-   "x": 947.065,
-   "y": 1286.729,
+   "x": 939.537,
+   "y": 1273.565,
    "r": 30,
    "max": 1,
    "region": "wild:6,8"
+  },
+  {
+   "key": "alligator@820,1395",
+   "type": "alligator",
+   "x": 820.067,
+   "y": 1394.774,
+   "r": 30,
+   "max": 2,
+   "region": "wild:5,9"
+  },
+  {
+   "key": "alligator@995,1422",
+   "type": "alligator",
+   "x": 995.198,
+   "y": 1421.748,
+   "r": 30,
+   "max": 2,
+   "region": "wild:6,9"
+  },
+  {
+   "key": "giant_serpent@805,1443",
+   "type": "giant_serpent",
+   "x": 804.815,
+   "y": 1443.053,
+   "r": 30,
+   "max": 1,
+   "region": "wild:5,9"
   },
   {
    "key": "hare@167,722",
