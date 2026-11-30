@@ -340,10 +340,11 @@ function genAbeerdoom(carve, disc) {
   abPeople();
   // 13. the cemetery's dead: easy first loot and training (owner's rule: every city keeps one, as the classic towns did)
   const [gx0, gy0, gx1, gy1] = M.grave, gcx = (gx0 + gx1) / 2 + 2, gcy = (gy0 + gy1) / 2 + 2;
+  // cem: 'abeerdoom' gives these kills the cemetery first-loot roll (cemLoot), as in the other towns
   // by day a few easy dead; at night more rise, with a skeletal knight, and now and then the lich (both sink at dawn)
   for (const s of [{ type: 'skeleton', max: 3, night: 6, r: 22 }, { type: 'zombie', max: 2, night: 3, r: 20 }, { type: 'ghoul', max: 1, night: 2, r: 20 }, { type: 'skeletal_knight', max: 0, night: 1, r: 16 }, { type: 'lich', max: 0, night: 1, r: 8, delay: 1800, rare: 1 }]) {
     if (!MON[s.type] && !(typeof B2 !== 'undefined' && B2[s.type])) continue;
-    const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1, nightMax: s.night }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
+    const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1, cem: 'abeerdoom', nightMax: s.night }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
   // the King's Mine: the portal at the adit, spoil, ore cart and rails, lanterns inside, the forge yard's chimney and tub
   { const A = M.anchors, mx = A.mine_mouth[0], my = A.mine_mouth[1];
     lm('portal', mx, my - 1.6, { d: Math.floor(mx) + Math.floor(my) }); lm('spoil', mx + 7, my + .4, { col: .8 }); lm('ore_cart', mx + 4.2, my + 2.2, { col: .45 }); lm('timber', mx - 5.6, my + 1.2, { col: .4 });

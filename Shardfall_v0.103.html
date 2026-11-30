@@ -624,7 +624,7 @@ body.portrait #tgt.pop-in{animation:popin .12s ease-out}
  </div>
  <div class="mfoot"><button data-a="mgo" data-p="menu" data-icon="tongs">Options</button><button data-a="mgo" data-p="logp" data-icon="bellshard">Event log</button></div>
 </div>
-<div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
+<div id="mapScr" class="scr" hidden><div class="scrbar"><b>Map</b><span class="note">north is up-right (N) · gold = protected · red edge = full-loot boundary · pinch to zoom</span><button class="btn" data-a="mapfit">Fit</button><button class="btn" data-a="mapall">World</button><button class="btn" data-a="scrclose">✕ Close</button></div><canvas id="mapc"></canvas></div>
 <div id="ghost" class="panel" hidden><b>You are a ghost</b><p></p><button class="btn ac" data-a="ghostret"></button><button class="btn" data-a="report" hidden></button></div>
 <div id="panel" class="panel sfwin" role="dialog" tabindex="-1" hidden></div>
 <div id="eqwin" class="panel sfwin" role="dialog" aria-label="Character" tabindex="-1" hidden></div>
@@ -7288,7 +7288,8 @@ function annMapDraw(g, X, Y, s, f, small) {
   for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y); g.strokeStyle = '#2a5ad8'; g.lineWidth = 3 * D; g.beginPath(); g.ellipse(x, y, 4 * D, 7 * D, 0, 0, 7); g.stroke(); g.fillStyle = '#bcd4ff'; g.beginPath(); g.ellipse(x, y, 2.4 * D, 5 * D, 0, 0, 7); g.fill();
     if (!small || s > 1.2) { g.font = `600 ${f * .8}px ${PXF}`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.textAlign = 'center'; g.strokeText(q.n, x, y + 17 * D); g.fillStyle = '#a8c8ff'; g.fillText(q.n, x, y + 17 * D); } }
   g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)';
-  if (!small) for (const l of ANN.labels) { g.font = `${f * .78}px ${PXF}`; g.fillStyle = '#e8dcc0'; g.strokeText(l.n, X(l.x, l.y), Y(l.x, l.y)); g.fillText(l.n, X(l.x, l.y), Y(l.x, l.y)); }
+  if (!small) for (const l of ANN.labels) { if (l.dungeon && typeof dungeonMapDraw === 'function') continue;   // a dungeon mouth's badge carries its name (src/shopicons.js): one label, not two
+    g.font = `${f * .78}px ${PXF}`; g.fillStyle = '#e8dcc0'; g.strokeText(l.n, X(l.x, l.y), Y(l.x, l.y)); g.fillText(l.n, X(l.x, l.y), Y(l.x, l.y)); }
   for (const t of ANN.towns) { const x = X(t.x, t.y), y = Y(t.x, t.y); g.fillStyle = '#ffe9b0'; g.strokeStyle = '#000'; g.lineWidth = 2 * D; g.fillRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D); g.strokeRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D);
     g.font = `bold ${f * 1.25}px ${PXF}`; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.9)'; g.strokeText(t.n, x, y - 9 * D); g.fillText(t.n, x, y - 9 * D); }
   g.restore();
@@ -7857,10 +7858,11 @@ function genAbeerdoom(carve, disc) {
   abPeople();
   // 13. the cemetery's dead: easy first loot and training (owner's rule: every city keeps one, as the classic towns did)
   const [gx0, gy0, gx1, gy1] = M.grave, gcx = (gx0 + gx1) / 2 + 2, gcy = (gy0 + gy1) / 2 + 2;
+  // cem: 'abeerdoom' gives these kills the cemetery first-loot roll (cemLoot), as in the other towns
   // by day a few easy dead; at night more rise, with a skeletal knight, and now and then the lich (both sink at dawn)
   for (const s of [{ type: 'skeleton', max: 3, night: 6, r: 22 }, { type: 'zombie', max: 2, night: 3, r: 20 }, { type: 'ghoul', max: 1, night: 2, r: 20 }, { type: 'skeletal_knight', max: 0, night: 1, r: 16 }, { type: 'lich', max: 0, night: 1, r: 8, delay: 1800, rare: 1 }]) {
     if (!MON[s.type] && !(typeof B2 !== 'undefined' && B2[s.type])) continue;
-    const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1, nightMax: s.night }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
+    const sp = { type: s.type, x: gcx, y: gcy, r: s.r, max: s.max, n: 0, next: 0, region: 'graves:abeerdoom', ab: 1, cem: 'abeerdoom', nightMax: s.night }; if (s.delay) { sp.delay = s.delay; sp.next = 600; } SPAWNS.push(sp); AB.spawns.push(sp); }
   // the King's Mine: the portal at the adit, spoil, ore cart and rails, lanterns inside, the forge yard's chimney and tub
   { const A = M.anchors, mx = A.mine_mouth[0], my = A.mine_mouth[1];
     lm('portal', mx, my - 1.6, { d: Math.floor(mx) + Math.floor(my) }); lm('spoil', mx + 7, my + .4, { col: .8 }); lm('ore_cart', mx + 4.2, my + 2.2, { col: .45 }); lm('timber', mx - 5.6, my + 1.2, { col: .4 });
@@ -8251,7 +8253,7 @@ function cemPopulate() {
 function cemLoot(cont, m) {
   const L = m.sp && m.sp.cem && CEM_LOOT[m.type]; if (!L) return;
   for (const [id, ch, a, b] of L) if (SF.ITEMS[id] && R() < ch) cont.items.push(lootItem(id, a ? rnd(a, b) : 1, a ? 100 : rnd(45, 85)));
-  if (m.type === 'lich') cont.items.push(magicLoot(lootItem(R() < .5 ? 'broadsword' : 'mace', 1, rnd(70, 100)), 3, .6));   // a lich always leaves one enchanted weapon
+  if (m.type === 'lich') cont.items.push(magicLoot(lootItem(R() < .5 ? 'broadsword' : 'mace', 1, rnd(70, 100)), 3, 1));   // a lich always leaves one enchanted weapon (chance 1: never plain, whatever the dice)
 }
 /* drawing: the cemetery kit replaces the generic fence and the procedural headstone on cemetery tiles */
 function cemTall(g, t, x, y) {
@@ -12095,12 +12097,13 @@ function shopBadge(g, kind, x, y, r) {
   g.scale(r * .62, r * .62); g.lineWidth = .17; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#2a1a0c';
   gl(g); g.restore();
 }
-/* the full map: every badge in view; names show once zoomed in. X, Y turn world tiles into canvas pixels. */
+/* the full map: every badge in view; names show once zoomed in. X(x, y), Y(x, y) turn a world point into canvas pixels on the
+   45° turned map (mapPt): both take both world coordinates (they were once given only one, so badges landed at NaN). */
 function shopMapDraw(g, X, Y, s, DPR_, f) {
   dungeonMapDraw(g, X, Y, s, DPR_, f);
   if (s < 1.2) return; const r = Math.max(5, Math.min(11, 2.6 * s + 3)) * DPR_, cw = g.canvas.width, ch = g.canvas.height;
   g.save(); g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.font = `${f * .66}px ${PXF}`;
-  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const x = X(B.cx), y = Y(B.cy); if (x < -r || y < -r || x > cw + r || y > ch + r) continue;
+  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const x = X(B.cx, B.cy), y = Y(B.cx, B.cy); if (x < -r || y < -r || x > cw + r || y > ch + r) continue;
     shopBadge(g, k, x, y, r);
     if (s >= 4) { const n = B.n || SHOP_KIND_NAME[k]; g.fillStyle = '#f0e4c4'; g.strokeText(n, x, y + r * 1.9); g.fillText(n, x, y + r * 1.9); } }
   g.restore();
@@ -12126,16 +12129,17 @@ function dungeonBadge(g, x, y, r, sealed) {
   else { g.fillStyle = '#ffb040'; g.beginPath(); g.arc(0, r * .2, r * .13, 0, 7); g.fill(); }
   g.restore();
 }
-/* every dungeon entrance to draw: the frontier mouths plus the playable Sunken Bell's surface stairs (both Ashfen entrances) */
+/* every dungeon entrance to draw: the frontier mouths plus the playable Sunken Bell's surface stairs (both Ashfen entrances).
+   Stairs another dungeon authored (s.dg, e.g. Hollowdeep's surface link) are left out: its frontier mouth already marks it. */
 function dungeonList() {
   const L = []; if (typeof FRONT !== 'undefined') for (const d of FRONT.sites) if (d.k === 'dungeon') L.push({ x: d.x + .5, y: d.y, n: d.n, open: !!d.open });
-  if (typeof STAIRS !== 'undefined') for (const s of STAIRS) if (!levelAt(Math.floor(s.x), Math.floor(s.y))) L.push({ x: s.x + .5, y: s.y + .5, n: 'Sunken Bell', open: true });
+  if (typeof STAIRS !== 'undefined') for (const s of STAIRS) if ((!s.dg || s.dg === 'bell') && !levelAt(Math.floor(s.x), Math.floor(s.y))) L.push({ x: s.x + .5, y: s.y + .5, n: 'Sunken Bell', open: true });
   return L;
 }
 function dungeonMapDraw(g, X, Y, s, DPR_, f) {
   const r = Math.max(7, Math.min(12, 2.2 * s + 6)) * DPR_;
   g.save(); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.9)'; g.font = `bold ${f}px ${PXF}`;
-  for (const d of dungeonList()) { const x = X(d.x), y = Y(d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
+  for (const d of dungeonList()) { const x = X(d.x, d.y), y = Y(d.x, d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
     g.fillStyle = sealed ? '#b8b8c0' : '#ffd890'; const t = d.n + (sealed ? ' (sealed)' : ''); g.strokeText(t, x, y + r * 1.9); g.fillText(t, x, y + r * 1.9); }
   g.restore();
 }
@@ -12456,6 +12460,7 @@ function onPlayerMoved(m) {
   if (P.task && P.task.still && Math.hypot(P.x - P.task.x0, P.y - P.task.y0) > .5) { log(P.task.label + ' interrupted by movement.'); P.task = null; }
   if (P.hidden) { P.stepAcc = (P.stepAcc || 0) + m; while (P.stepAcc >= SF.SK.STEALTH.stepLen) { P.stepAcc -= SF.SK.STEALTH.stepLen; P.stepBudget--; if (P.stepBudget < 0) { reveal(P.stealthUsed ? 'You run out of quiet steps and are revealed.' : 'You move and are revealed. (Stealth lets a hidden thief walk.)'); break; } } }
   if (P.lootOpen && dist(P.lootOpen, P) > 3) { closePanel(); P.lootOpen = null; }
+  else if (P.lootOpen && PANEL === 'loot' && (dist(P.lootOpen, P) > 2) !== lootFar) { lootFar = dist(P.lootOpen, P) > 2; renderPanel(); }   // the out-of-reach note follows you
   if (P.batch && Math.hypot(P.x - P.batch.x0, P.y - P.batch.y0) > .5) stopBatch('You moved; the batch stops.');
   if (PANEL === 'craft' && CUI && Math.hypot(P.x - CUI.x0, P.y - CUI.y0) > .5) closePanel();
 }
@@ -14962,7 +14967,7 @@ const cap1 = s => s[0].toUpperCase() + s.slice(1);
 function renderLog() { const el = $('#log'); if (!el) return; el.innerHTML = LOG.filter(l => GT - l.at < 12).slice(-6).map(l => `<div style="color:${l.c}">${esc(l.t)}</div>`).join(''); }
 
 /* ---------- panels ---------- */
-let PANEL = null, PTAB = null, ASSIGN = null;
+let PANEL = null, PTAB = null, ASSIGN = null, lootFar = false;   // lootFar: the open loot window is out of reach (2 m), its note shown
 function resetInput() { PT = null; JOY.on = false; JOY.sprint = false; RMB.on = false; for (const key in KEYS) KEYS[key] = 0; }
 addEventListener('blur', resetInput);
 function openPanel(k, tab) { if (k === 'gear') { openCharacter(); return; } resetInput(); PANEL = k; PTAB = tab || null; renderPanel(true); }   // v0.64: Gear, Equip and the paper doll are one Character window
@@ -15099,6 +15104,7 @@ const PANELS = {
     return ['Poisoning', h]; },
   assign: () => ['Choose a slot', `<p class="note">Assign ${esc(ASSIGN.k === 'spell' ? SF.SPELL[ASSIGN.id].n : ASSIGN.k === 'item' ? SF.ITEMS[ASSIGN.id].n : (ABIL[ASSIGN.id] ? ABIL[ASSIGN.id].n : ASSIGN.id))} to:</p><div class="grid2">${P.hotbar.map((_, i) => btn('setslot', 'Bar ' + (1 + Math.floor(i / 3)) + ' · ' + (i % 3 + 1) + ': ' + esc(slotLabel(P.hotbar[i])[0]), { i })).join('')}</div>`],
   loot: () => { const c = P.lootOpen; if (!c || c.gone) return null; const ls = c.cont && Number.isFinite(c.cont.diedAt) ? SF.lootStatus(c.cont, P.id, GT) : { label: '' }; let h = `<div class="note">${c.mine ? 'Your body · ' : ''}${ls.label ? esc(ls.label) + ' · ' : ''}${c.kind === 'chest' ? 'relocks' : 'crumbles'} in ${Math.ceil((c.expires - GT) / 60)} min · carrying ${carriedText()}</div>`;
+    if (dist(c, P) > 2) h += '<p class="note" style="color:#ffb070">Out of reach: move within 2 m to take anything.</p>';
     if (!c.cont.items.length) h += '<p class="note">Empty.</p>'; else h += btn('takeall', 'Take all', {}, 'ac');
     for (const it of c.cont.items) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('take', 'Take', { u: it.uid })}${it.qty > 1 ? btn('take', 'Half', { u: it.uid, half: 1 }) : ''}</div>`;
     if (c.mon && !c.skinned) h += '<p>' + btn('skin', 'Carve the remains', {}) + '</p>';
@@ -15169,7 +15175,7 @@ const ACT = {
   lock: d => { const s = P.skills[d.k]; s.lock = s.lock === 'raise' ? 'hold' : s.lock === 'hold' ? 'lower' : 'raise'; renderPanel(); },
   cast: d => { closePanel(); castSlot(d.s); },
   take: d => { const c = P.lootOpen; if (!c || dist(c, P) > 2) return log('Move within 2 m.'); const it = findU(c.cont, d.u); if (!it) return; const r = SF.EQ.pickupItem(P, c.cont, { uid: it.uid, qty: d.half ? Math.ceil(it.qty / 2) : it.qty }); if (!r.ok) log(r.reason, '#ffb070'); else { if (it.id === 'gold') snd('loot.coin'); npcdLooted(c, P); /* a person's body: robbing an innocent inside its loot-rights window is a crime (src/npcdeath.js) */ } renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },
-  takeall: () => { const c = P.lootOpen; if (!c || dist(c, P) > 2) return; let n = 0, gold = 0; for (const it of c.cont.items.slice()) { const r = SF.EQ.pickupItem(P, c.cont, { uid: it.uid, qty: it.qty }); if (r.ok) { n++; if (it.id === 'gold') gold++; } else { log('Stopped: ' + r.reason, '#ffb070'); break; } } if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine) save(); },
+  takeall: () => { const c = P.lootOpen; if (!c) return; if (dist(c, P) > 2) { log('Move within 2 m.', '#ffb070'); renderPanel(); return; } let n = 0, gold = 0; for (const it of c.cont.items.slice()) { const r = SF.EQ.pickupItem(P, c.cont, { uid: it.uid, qty: it.qty }); if (r.ok) { n++; if (it.id === 'gold') gold++; } else { log('Stopped: ' + r.reason, '#ffb070'); break; } } if (n) { snd(gold ? 'loot.coin' : 'loot.rummage'); npcdLooted(c, P); } /* one cue for the whole transfer; Take all is looting too (v0.39) */ renderPanel(); if (c.mine || c.pile || c.kind === 'chest') save(); },
   skin: () => { const c = P.lootOpen || P.sel; if (c && c.mon && dist(c, P) <= 2) skin(c); else log('Stand by the remains.'); },
   depgold: () => { let g = 0; for (const it of P.pack.items.filter(i => i.id === 'gold')) if (SF.transfer(P.pack, P.bank, it.uid, it.qty).ok) g++; if (g) snd('loot.coin'); save(); renderPanel(); },
   dep: d => { const it = findU(P.pack, d.u); if (it) SF.transfer(P.pack, P.bank, it.uid, it.qty); save(); renderPanel(); },

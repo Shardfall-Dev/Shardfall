@@ -173,6 +173,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.103.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.103.html [chrome] [--shots DIR]`
 
+## vNEXT — gameplay audit fixes (v0.101 audit)
+
+Fixes from the 30 November gameplay audit (`docs/audits/2026-11-30-gameplay.md` on the audit branch). No save format change.
+
+- **World map badges land on their tiles.** Shop, bank and dungeon badges on the turned world map were placed with one world coordinate instead of two, so their positions came out as NaN and nothing showed. They now go through the same projection as everything else (`mapPt`), at fit, after zooming and after panning, on desktop and phone. Each dungeon mouth carries one name (its badge), not two, and Hollowdeep's own surface stairs no longer get a stray "Sunken Bell" label; the real Sunken Bell entrances keep theirs.
+- **Abeerdoom's cemetery gives first loot.** The capital's dead now roll the same cemetery extras as the other towns (bone armour, garlic, bandages and the rest). Layout, spawn counts and existing saves are unchanged; wilderness skeletons keep their ordinary loot.
+- **The cemetery lich always leaves an enchanted weapon**, as promised: the bonus broadsword or mace always carries a magic property, whatever the roll.
+- **Take all says when you are out of reach.** With a corpse window open between 2 and 3 m, Take all used to do nothing silently. It now says "Move within 2 m.", the window shows an out-of-reach note while you are too far, and back in reach Take all moves exactly what the corpse holds.
+- **Map legend:** "north is up-right (N)", matching the compass and the 45° turned map.
+- Tests: `tests/stability-smoke/audit101.py` (map markers, Take all, legend; in CI) and new Abeerdoom, wilderness and lich checks in `tests/cemetery-smoke/run.py`.
+
 ## v0.103 — the living wilds
 
 Every wild region between the towns now has its share of life and danger (`src/wilds.js`): about 2,950 creatures at the start instead of 1,265.
