@@ -93,7 +93,9 @@ test('the dice are saved: a restart goes on with the next rolls instead of repla
 
 test('creatures nobody is near settle: one left chasing and hurt is home, healed and idle half a minute after the last character leaves', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w, p } = await server(store, clock);
-  const c = [...p.creatures].find(o => p.enemyOfPlayers(o.d) && !o.leader && o.sp.max >= 1 && !o.d.boss)!; assert.ok(c);
+  // a lone one: with the wilds this busy (v0.94) the first hostile found can have a neighbour that joins the chase and settles too
+  const lone = (o: any) => ![...p.creatures].some(q => q !== o && Math.hypot(q.s.x - o.s.x, q.s.y - o.s.y) < 40);
+  const c = [...p.creatures].find(o => p.enemyOfPlayers(o.d) && !o.leader && o.sp.max >= 1 && !o.d.boss && lone(o))!; assert.ok(c);
   const far = (x: number, y: number) => ({ x: x + 400 < T.world.W - 50 ? x + 400 : x - 400, y });
   const hero = join(w, 'Hero', c.s.x + 3, c.s.y); run(w, .1);
   p.hurt(c, Math.floor(c.max / 2), hero); assert.equal(c.state, 'stalk'); assert.ok(c.hp < c.max);
