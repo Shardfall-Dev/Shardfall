@@ -3,7 +3,7 @@
 # Every starting town has a fenced cemetery outside its guard zone (src/cemeteries.js); the plan was built on open ground;
 # headstones, fence and gate use the cemetery kit; the gate leads back to town on foot; the yard spawns easy undead by day,
 # more at night with a skeletal knight, and a rare lich only at night and never at world fill; a cemetery kill gets the
-# first-loot extras; the ghoul is a Bestiary 2.0 variant of the zombie; no page errors.
+# first-loot extras (the capital's too: Abeerdoom's own cemetery, built with the capital, keeps its layout and spawns); the ghoul is a Bestiary 2.0 variant of the zombie; no page errors.
 import sys, os, json
 from playwright.sync_api import sync_playwright
 f = os.path.abspath(sys.argv[1])
@@ -50,9 +50,9 @@ with sync_playwright() as p:
       if (!found) out.unreached.push(c.id); }""")
   check(not r['unreached'], 'from every cemetery you can walk out of the gate to the town shrine (Skara Bryn: to its ferry landing; the town is on its island)', r['unreached'])
   # 4. spawns: easy dead by day only, inside the fence; the night brings more and a knight; the lich is rare and night-only
-  r = ev("""out.sp = S.SPAWNS.filter(s => s.cem).map(s => [s.cem, s.type, s.max, s.nightMax || 0, s.delay || 0, s.region]);
+  r = ev("""out.sp = S.SPAWNS.filter(s => s.cem && s.cem !== 'abeerdoom').map(s => [s.cem, s.type, s.max, s.nightMax || 0, s.delay || 0, s.region]);
     out.regions = S.CEMETERIES.map(c => (S.ECOS.regions.get('cemetery:' + c.id) || {}).kind);
-    out.day = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.cem && !e.gone).map(e => { const c = S.cemAt(Math.floor(e.x), Math.floor(e.y)); return [e.sp.cem, e.type, c ? c.id : null]; });""")
+    out.day = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.cem && e.sp.cem !== 'abeerdoom' && !e.gone).map(e => { const c = S.cemAt(Math.floor(e.x), Math.floor(e.y)); return [e.sp.cem, e.type, c ? c.id : null]; });""")
   types = {}
   for s in r['sp']: types.setdefault(s[0], {})[s[1]] = s
   check(all(set(t) == {'skeleton', 'zombie', 'ghoul', 'skeletal_knight', 'lich'} for t in types.values()) and len(types) == len(r['regions']), 'each cemetery spawns skeletons, zombies, ghouls, a skeletal knight and a lich', types)
@@ -64,6 +64,10 @@ with sync_playwright() as p:
     for (const s of S.SPAWNS) if (s.cem === 'vespar') s.next = 0; for (let i = 0; i < 6; i++) { for (const s of S.SPAWNS) if (s.cem === 'vespar') s.next = 0; S.spawnTick(false); }
     out.night = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.cem === 'vespar' && !e.gone).map(e => e.type);""")
   check('skeletal_knight' in r['night'] and 'lich' in r['night'] and r['night'].count('skeleton') >= 3, 'at night the Vespar cemetery fills: more skeletons, a skeletal knight, and the lich can rise', r['night'])
+  # 4b. the capital's cemetery (src/abeerdoom.js, not a CEMETERIES row): its spawners carry the cemetery mark and keep their counts
+  r = ev("""out.ab = S.SPAWNS.filter(s => s.region === 'graves:abeerdoom').map(s => [s.type, s.max, s.nightMax || 0, s.delay || 0, s.cem || null, s.r]);""")
+  check(r['ab'] == [['skeleton', 3, 6, 0, 'abeerdoom', 22], ['zombie', 2, 3, 0, 'abeerdoom', 20], ['ghoul', 1, 2, 0, 'abeerdoom', 20], ['skeletal_knight', 0, 1, 0, 'abeerdoom', 16], ['lich', 0, 1, 1800, 'abeerdoom', 8]],
+        'Abeerdoom cemetery: same five spawners, counts and radii as before, now marked as a cemetery for first loot', r['ab'])
   # 5. first loot: a cemetery kill rolls the extras (forced dice), a lich always leaves an enchanted weapon
   r = ev("""S.setRng(() => 0.001); const out2 = [];
     for (const type of ['skeleton', 'lich']) { const m = S.ents.find(e => e.kind === 'mon' && e.type === type && e.sp && e.sp.cem && !e.gone); if (!m) { out2.push([type, null]); continue; }
@@ -72,6 +76,25 @@ with sync_playwright() as p:
   sk = dict(r['loot']).get('skeleton') or []; li = dict(r['loot']).get('lich') or []
   check(any(i.startswith('bone_') for i in sk) and any(i.startswith('garlic') for i in sk) and any(i.startswith('bandage') for i in sk), 'a cemetery skeleton can drop bone armour, garlic and bandages', sk)
   check(any(i.startswith('broadsword') or i.startswith('mace') for i in li) and any(i.startswith('black_pearl') for i in li), 'a cemetery lich leaves reagents and a weapon', li)
+  # 5b. the same forced dice (0.001) on a real Abeerdoom cemetery skeleton, a Vespar one and an ordinary wilderness skeleton:
+  # both cemeteries roll the extras, the wild one keeps its ordinary table
+  r = ev("""const items = c => c ? c.cont.items.map(i => i.id) : null, out2 = {};
+    const kill = m => { S.killMon(m, S.P); return items(S.ents.filter(e => e.kind === 'corpse' && e.mon === m.type).pop()); };
+    const spAb = S.SPAWNS.find(s => s.region === 'graves:abeerdoom' && s.type === 'skeleton'), spVe = S.SPAWNS.find(s => s.cem === 'vespar' && s.type === 'skeleton');
+    const live = sp => S.ents.find(e => e.kind === 'mon' && e.sp === sp && !e.gone);
+    for (const sp of [spAb, spVe]) if (!live(sp)) { S.P.x = sp.x + 50; S.P.y = sp.y + 50; sp.next = 0; S.spawnTick(false); }
+    S.setRng(() => 0.001);
+    const ab = live(spAb), ve = live(spVe); out2.ab = ab ? kill(ab) : null; out2.ve = ve ? kill(ve) : null;
+    const w = S.spawnMon('skeleton', 4, 0); w.sp = null; out2.wild = kill(w);
+    S.setRng(null); out.loot = out2;""")
+  L = r['loot']; extra = lambda li: li is not None and any(i.startswith('bone_') for i in li) and 'garlic' in li and 'bandage' in li
+  check(extra(L['ab']), 'an Abeerdoom cemetery skeleton rolls the first-loot extras (bone armour, garlic, bandages)', L['ab'])
+  check(extra(L['ve']), 'a Vespar cemetery skeleton rolls the same extras', L['ve'])
+  check(L['wild'] is not None and 'garlic' not in L['wild'] and 'bandage' not in L['wild'] and not any(i.startswith('bone_') for i in L['wild']), 'a wilderness skeleton keeps its ordinary loot', L['wild'])
+  # 5c. the lich's enchanted weapon carries a magic property on a low and on a high roll (the real cemLoot)
+  r = ev("""out.l = []; for (const v of [0.001, 0.5, 0.9, 0.999]) { S.setRng(() => v); const cont = { items: [] }; S.cemLoot(cont, { type: 'lich', sp: { cem: 'vespar' } }); S.setRng(null);
+      const w = cont.items.find(i => i.id === 'broadsword' || i.id === 'mace'); out.l.push([v, w ? w.id : null, w && w.magic ? w.magic.k + w.magic.l : null]); }""")
+  check(all(x[1] and x[2] for x in r['l']), 'the lich always leaves an enchanted weapon (magic property at rolls 0.001, 0.5, 0.9, 0.999)', r['l'])
   # 6. the ghoul: a Bestiary 2.0 variant of the zombie on the zombie's art, an undead night walker
   r = ev("""const g = S.MON.ghoul, z = S.MON.zombie; out.g = g ? [g.hp, z.hp, g.art, g.speed, z.speed, S.ECO.ghoul.f, S.ECO.ghoul.temper] : null;""")
   g = r['g']

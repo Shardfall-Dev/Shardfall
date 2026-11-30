@@ -75,12 +75,13 @@ function shopBadge(g, kind, x, y, r) {
   g.scale(r * .62, r * .62); g.lineWidth = .17; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#2a1a0c';
   gl(g); g.restore();
 }
-/* the full map: every badge in view; names show once zoomed in. X, Y turn world tiles into canvas pixels. */
+/* the full map: every badge in view; names show once zoomed in. X(x, y), Y(x, y) turn a world point into canvas pixels on the
+   45° turned map (mapPt): both take both world coordinates (they were once given only one, so badges landed at NaN). */
 function shopMapDraw(g, X, Y, s, DPR_, f) {
   dungeonMapDraw(g, X, Y, s, DPR_, f);
   if (s < 1.2) return; const r = Math.max(5, Math.min(11, 2.6 * s + 3)) * DPR_, cw = g.canvas.width, ch = g.canvas.height;
   g.save(); g.textAlign = 'center'; g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.font = `${f * .66}px ${PXF}`;
-  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const x = X(B.cx), y = Y(B.cy); if (x < -r || y < -r || x > cw + r || y > ch + r) continue;
+  for (const B of KBUILD) { const k = shopKind(B.role); if (!k) continue; const x = X(B.cx, B.cy), y = Y(B.cx, B.cy); if (x < -r || y < -r || x > cw + r || y > ch + r) continue;
     shopBadge(g, k, x, y, r);
     if (s >= 4) { const n = B.n || SHOP_KIND_NAME[k]; g.fillStyle = '#f0e4c4'; g.strokeText(n, x, y + r * 1.9); g.fillText(n, x, y + r * 1.9); } }
   g.restore();
@@ -106,16 +107,17 @@ function dungeonBadge(g, x, y, r, sealed) {
   else { g.fillStyle = '#ffb040'; g.beginPath(); g.arc(0, r * .2, r * .13, 0, 7); g.fill(); }
   g.restore();
 }
-/* every dungeon entrance to draw: the frontier mouths plus the playable Sunken Bell's surface stairs (both Ashfen entrances) */
+/* every dungeon entrance to draw: the frontier mouths plus the playable Sunken Bell's surface stairs (both Ashfen entrances).
+   Stairs another dungeon authored (s.dg, e.g. Hollowdeep's surface link) are left out: its frontier mouth already marks it. */
 function dungeonList() {
   const L = []; if (typeof FRONT !== 'undefined') for (const d of FRONT.sites) if (d.k === 'dungeon') L.push({ x: d.x + .5, y: d.y, n: d.n, open: !!d.open });
-  if (typeof STAIRS !== 'undefined') for (const s of STAIRS) if (!levelAt(Math.floor(s.x), Math.floor(s.y))) L.push({ x: s.x + .5, y: s.y + .5, n: 'Sunken Bell', open: true });
+  if (typeof STAIRS !== 'undefined') for (const s of STAIRS) if ((!s.dg || s.dg === 'bell') && !levelAt(Math.floor(s.x), Math.floor(s.y))) L.push({ x: s.x + .5, y: s.y + .5, n: 'Sunken Bell', open: true });
   return L;
 }
 function dungeonMapDraw(g, X, Y, s, DPR_, f) {
   const r = Math.max(7, Math.min(12, 2.2 * s + 6)) * DPR_;
   g.save(); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.9)'; g.font = `bold ${f}px ${PXF}`;
-  for (const d of dungeonList()) { const x = X(d.x), y = Y(d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
+  for (const d of dungeonList()) { const x = X(d.x, d.y), y = Y(d.x, d.y), sealed = !d.open; dungeonBadge(g, x, y, r, sealed);
     g.fillStyle = sealed ? '#b8b8c0' : '#ffd890'; const t = d.n + (sealed ? ' (sealed)' : ''); g.strokeText(t, x, y + r * 1.9); g.fillText(t, x, y + r * 1.9); }
   g.restore();
 }

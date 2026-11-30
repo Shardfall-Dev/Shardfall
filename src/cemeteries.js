@@ -99,7 +99,7 @@ function cemPopulate() {
 function cemLoot(cont, m) {
   const L = m.sp && m.sp.cem && CEM_LOOT[m.type]; if (!L) return;
   for (const [id, ch, a, b] of L) if (SF.ITEMS[id] && R() < ch) cont.items.push(lootItem(id, a ? rnd(a, b) : 1, a ? 100 : rnd(45, 85)));
-  if (m.type === 'lich') cont.items.push(magicLoot(lootItem(R() < .5 ? 'broadsword' : 'mace', 1, rnd(70, 100)), 3, .6));   // a lich always leaves one enchanted weapon
+  if (m.type === 'lich') cont.items.push(magicLoot(lootItem(R() < .5 ? 'broadsword' : 'mace', 1, rnd(70, 100)), 3, 1));   // a lich always leaves one enchanted weapon (chance 1: never plain, whatever the dice)
 }
 /* drawing: the cemetery kit replaces the generic fence and the procedural headstone on cemetery tiles */
 function cemTall(g, t, x, y) {
