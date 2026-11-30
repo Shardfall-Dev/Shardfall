@@ -346,7 +346,6 @@ function bagLayoutWrite() { clearTimeout(BAGL.t); if (!BAGL.key) return; const p
 addEventListener('pagehide', () => { if (BAGL.t) bagLayoutWrite(); });
 /* px rectangle of a position in the last measured bag */
 function bagRect(v) { const fw = Math.max(1, BAGL.W - BAG_ITEM), fh = Math.max(1, BAGL.H - BAG_ITEM); return [v[0] * fw, v[1] * fh]; }
-function bagFree(px, py, placed, gap) { for (const q of placed) { const [qx, qy] = bagRect(q); if (Math.abs(qx - px) < BAG_ITEM - gap && Math.abs(qy - py) < BAG_ITEM - gap) return false; } return true; }
 /* a new or never placed item: the first free spot scanning from the top left; when the bag is full, the least covered spot.
    It always goes on top, so new loot is never hidden under older items. */
 function bagPlace(uid, placed) {
