@@ -287,6 +287,7 @@ function ecoGenerate() {
   b2Populate();   // Bestiary 2.0 batch 1: camp, dungeon and wild spawns from their own random stream
   abEcoGenerate();   // v0.72: the Crownlands' wildlife, after everything else, on its own stream (no older spawn moves)
   cemPopulate();   // v0.92: the town cemeteries' undead (src/cemeteries.js), appended last so older spawner keys keep their places
+  wildsGenerate();   // v0.94: the living wilds, more life and danger in every wild cell, after everything else, on its own stream (src/wilds.js)
 }
 const ecoRegionCounts = () => { const o = {}; for (const r of ECOS.regions.values()) o[r.id] = { kind: r.kind, n: 0, cap: 0 }; for (const s of SPAWNS) { const r = o[s.region]; if (r) { r.n += s.n; r.cap += Math.max(s.max, s.nightMax || 0); } } return o; };
 const ecoNight = () => ECOS.period === 'night' || ECOS.period === 'deepnight' || ECOS.period === 'sunset';

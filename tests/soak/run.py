@@ -33,7 +33,8 @@ WORLD = """() => { const S = __SF, P = S.P, sp = {}; for (const e of S.ents) if 
   for (const e of S.LIFE.npcs) if (!e.gone && Number.isFinite(e.life.gold)) gold += e.life.gold;
   for (const c of S.ents) if (c.kind === 'corpse' && !c.gone && c.cont) gold += g(c.cont);
   const C = S.NPCD.cfg; const late = S.NPCD.dead.filter(e => e.npcDead.back && S.GT - e.npcDead.at > C.back + C.unseen + 5).length;
-  return { sp, gold, late, dead: S.NPCD.dead.length, adv: S.ADV.list.map(a => [a.actorId, Math.round(a.x * 2) / 2, Math.round(a.y * 2) / 2, a.adv.mode, !!a.ghost]),
+  const cap = {}; for (const o of S.SPAWNS) cap[o.type] = (cap[o.type] || 0) + Math.max(o.max, o.nightMax || 0);   // v0.94: night-only spawners (the wandering dead) start at 0 by day
+  return { sp, cap, gold, late, dead: S.NPCD.dead.length, adv: S.ADV.list.map(a => [a.actorId, Math.round(a.x * 2) / 2, Math.round(a.y * 2) / 2, a.adv.mode, !!a.ghost]),
     advWhy: S.ADV.list.map(a => ({ id: a.actorId, town: a.adv.town, huntAt: Math.round((a.adv.huntAt || 0) - S.GT), x: Math.round(a.x * 10) / 10, y: Math.round(a.y * 10) / 10, mode: a.adv.mode, was: a.adv.was, why: a.adv.why, hp: Math.round(a.hp), nav: a.nav ? [a.nav.state, a.nav.goal && a.nav.goal.name] : null, failN: a.adv.failN, retry: Math.round((a.adv.retryAt || 0) - S.GT), sinceBlow: Math.round(S.GT - (a.lastCombat ?? -1e9)), prep: !!a.adv.prep, tend: !!a.adv.tend, loot: a.adv.lootQ ? [a.adv.lootQ.name, !!a.adv.lootQ.gone] : null, ground: a.adv.ground, sees: a.adv.spot,
       foe: a.foe ? { kind: a.foe.kind, type: a.foe.type || a.foe.name, state: a.foe.state, hp: Math.round(a.foe.hp), d: Math.round(Math.hypot(a.foe.x - a.x, a.foe.y - a.y) * 10) / 10, onMe: a.foe.target === a, prot: !!S.protAt(a.foe.x, a.foe.y) } : null })),
     law: S.LAW.records().length, bus: S.WS.bus.recent().length, remains: S.ents.filter(c => c.kind === 'corpse' && c.mon && !c.gone && c.expires > S.GT).length }; }"""
@@ -107,7 +108,8 @@ check(not real_errs, f'no page or console errors over {hours} game hours', real_
 # ---- the world over the long run (§27)
 ws = [x['w'] for x in run if x.get('w')]; w0 = ws[0]['sp'] if ws else {}
 extinct = {k: min(w['sp'].get(k, 0) for w in ws) for k, n in w0.items() if n >= 5 and min(w['sp'].get(k, 0) for w in ws) < max(1, n * .25)}
-boom = {k: max(w['sp'].get(k, 0) for w in ws) for k, n in w0.items() if max(w['sp'].get(k, 0) for w in ws) > n * 1.6 + 10}
+cap0 = ws[0].get('cap', {}) if ws else {}   # a species may fill its own spawners (the dead rise from 0 at night) but never pass them
+boom = {k: max(w['sp'].get(k, 0) for w in ws) for k, n in w0.items() if max(w['sp'].get(k, 0) for w in ws) > max(n * 1.6 + 10, cap0.get(k, 0))}
 check(ws and not extinct and not boom, f'no species dies out or explodes ({len(w0)} species, {sum(w0.values())} creatures at the start)', {'extinct': extinct, 'boom': boom})
 golds = [w['gold'] for w in ws]; per_hour = max(b - a for a, b in zip(golds, golds[1:])) if len(golds) > 1 else 0
 check(not ws or (golds[-1] - golds[0] <= 2000 * hours and per_hour <= 4000), f'gold does not run away: {golds[0]} at the start, {golds[-1]} at the end, at most +{per_hour} in an hour', golds[:: max(1, len(golds) // 12)])

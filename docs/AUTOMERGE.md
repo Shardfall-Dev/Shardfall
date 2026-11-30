@@ -18,7 +18,7 @@ All of: targets `main`; not a draft; the branch lives in this repository (**fork
 
 ## Version rules
 
-- Next number = the newest build on `main` plus one minor step (`0.92` → `0.93`) when the PR changes `src/`, `shared/`, `assets/`, `server/` or `build.sh`, or carries its own different build number. No bump otherwise.
+- Next number = the newest build on `main` plus one minor step (`0.92` → `0.93`, and `0.99` → `0.100`: v1.0 is saved for launch, owner decision 2026-11-30) when the PR changes `src/`, `shared/`, `assets/`, `server/` or `build.sh`, or carries its own different build number. No bump otherwise.
 - Labels: `no-bump` forces none, `bump` forces one, `patch` makes it a third-number step (`0.92` → `0.92.1`).
 - A PR that already carries its own number (older PRs) is renumbered: README section heading, file name, title in `src/head.html`, README and test references.
 - The old-number rules (PRs reserve numbers, renumber after another merges) apply only to merging by hand.

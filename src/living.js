@@ -69,17 +69,19 @@ function navStatic(x, y) {
 /* can a body move straight from one point to another? Swept against the colliders, which lie on tile edges (walls are
    0.15 m strips), against hard tiles, and against closed doors unless this actor opens doors */
 function closedDoorAt(x, y, r) { const ds = DOORK.get(Math.floor(y) * W + Math.floor(x)); if (ds) for (const d of ds) { const c = d.col; if (!d.open && x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return d; } return null; }
+function segCorner(x, y) { const t = tAt(Math.floor(x), Math.floor(y)); return t === T.WA || !!(BLK[t] && !SOFT[t]); }
 function segFree(ax, ay, bx, by, doors) {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 6));
   for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (staticCol(x, y, NAV_R)) return false; if (!doors && closedDoorAt(x, y, NAV_R)) return false;
-    for (const [ox, oy] of [[-NAV_R, -NAV_R], [NAV_R, -NAV_R], [-NAV_R, NAV_R], [NAV_R, NAV_R]]) { const t = tAt(Math.floor(x + ox), Math.floor(y + oy)); if (t === T.WA || (BLK[t] && !SOFT[t])) return false; } }
+    if (segCorner(x - NAV_R, y - NAV_R) || segCorner(x + NAV_R, y - NAV_R) || segCorner(x - NAV_R, y + NAV_R) || segCorner(x + NAV_R, y + NAV_R)) return false; }   // unrolled (v0.97)
   return true;
 }
 const NDIR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+const NDIR_IX = (() => { const t = new Int8Array(9).fill(-1); NDIR.forEach(([dx, dy], i) => { t[(dy + 1) * 3 + dx + 1] = i; }); return t; })();
 /* the static part of a tile-to-tile step, cached (two bits per direction: known, free); doors are checked live */
 function navCanStep(o) { return (x, y, nx, ny) => {
   if (!NAV.edge) { NAV.edge = new Uint8Array(W * H); NAV.edgeOk = new Uint8Array(W * H); }
-  const k = y * W + x, bit = 1 << NDIR.findIndex(([dx, dy]) => dx === nx - x && dy === ny - y);
+  const k = y * W + x, bit = 1 << NDIR_IX[(ny - y + 1) * 3 + nx - x + 1];   // v0.97: a table, not a search with a closure per step
   if (!(NAV.edge[k] & bit)) { NAV.edge[k] |= bit; if (segFree(x + .5, y + .5, nx + .5, ny + .5, true)) NAV.edgeOk[k] |= bit; }
   if (!(NAV.edgeOk[k] & bit)) return false;
   if (!o.doors && (DOORK.has(k) || DOORK.has(ny * W + nx)) && !segFree(x + .5, y + .5, nx + .5, ny + .5, false)) return false;
@@ -102,6 +104,10 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
   const key = sx + ',' + sy + '>' + gx + ',' + gy + '|' + navFlags(o) + '|' + NAV.epoch, hit = !fresh && NAV.cache.get(key);
   const job = { key, status: 'running', path: null, reason: null };
   if (hit) { NAV.hits++; job.status = 'found'; job.path = hit; return job; }
+  /* v0.97: a clear straight line needs no search. A* then smoothing would give the same two points (smoothPath keeps the start and
+     the goal when the line between them is clear), so the walker's path is unchanged; the search it skips was most of the cost of
+     the busier wilds (creatures walking home after a chase or a scare, ~500 nodes each). */
+  if (o.straight !== false && (sx !== gx || sy !== gy)) { const pass = navPass(o); if (pass(sx, sy) && pass(gx, gy) && navClear(pass, o)(sx, sy, gx, gy)) { NAV.searches++; NAV.straight = (NAV.straight || 0) + 1; job.status = 'found'; job.path = [[sx, sy], [gx, gy]]; NAV.cache.set(key, job.path); return job; } }
   const pad = 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
   const pass = navPass(o); job.o = o; job.search = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: o.maxNodes || 30000, goalR: o.goalR || 1.5, bounds: b }); job.pass = pass;
   (o.low ? NAV.low : NAV.jobs).push(job); NAV.searches++; return job;   // low: a background lane (NPC adventurers' long walks, v0.36)
@@ -203,8 +209,8 @@ function navStep(e, dt) {
   if (l < (SOFT[tAt(Math.floor(tx), Math.floor(ty))] ? SOFT[tAt(Math.floor(tx), Math.floor(ty))] + NAV_R + .1 : .35)) { n.wi++; return; }   // v0.53: a path may run through a tree's tile, but its trunk keeps a body .46 m from the centre: close enough counts
   { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
-  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveBy(e, dx / l * s, dy / l * s);
-  if (mv < s * .3) moveBy(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
+  const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
+  if (mv < s * .3) moveSplit(e, (n.stuck % 2 ? 1 : -1) * -dy / l * s, (n.stuck % 2 ? 1 : -1) * dx / l * s);
   e.speed = mv / Math.max(dt, 1e-6); updateFacing(e, dx, dy);
   /* stuck recovery (§14): progress is distance gained towards the waypoint, so sliding along a wall does not count.
      No gain for 1.5 s: sidestep the other way; twice: plan again from here; four times: give up and let the controller choose */
@@ -213,7 +219,11 @@ function navStep(e, dt) {
     if (!(dw < (n.prog.d === undefined ? Infinity : n.prog.d) - .3)) { n.stuck++; if (n.stuck === 2) { n.wp = null; n.retries = 1; } if (n.stuck >= 4) return navFail(e, 'stuck'); } else n.stuck = 0;
     n.prog = { t: GT, x: e.x, y: e.y, d: dw }; }
 }
-function nearDoorTo(e, r) { let best = null, bd = r; for (const d of DOORS) { const dd = Math.hypot(d.x + .5 - e.x, d.y - e.y); if (dd < bd) { bd = dd; best = d; } } return best; }
+/* the nearest door within r: through the door tile index (DOORK) near the actor, not every door in the world (v0.97); the same
+   door and distance rule as the full scan (ties go to the earlier door, as before) */
+function nearDoorTo(e, r) { let best = null, bd = r, bi = 1e9; const R = Math.ceil(r) + 2, fx = Math.floor(e.x), fy = Math.floor(e.y);
+  for (let ty = fy - R; ty <= fy + R; ty++) for (let tx = fx - R; tx <= fx + R; tx++) { const a = DOORK.get(ty * W + tx); if (a) for (const d of a) { const dd = Math.hypot(d.x + .5 - e.x, d.y - e.y), i = d._i ?? (d._i = DOORS.indexOf(d)); if (dd < bd || (dd === bd && best && i < bi)) { bd = dd; best = d; bi = i; } } }
+  return best; }
 
 /* townsfolk controller: follow a travel goal if one is set (developer travellers in this phase; daily routines are phase 4). A traveller
    that cannot reach its goal heads home instead, once. */

@@ -155,8 +155,9 @@ with sync_playwright() as p:
     const boot = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c).length; for (let i = 0; i < 20; i++) { for (const s of sp) s.next = 0; S.spawnTick(); S.update(.05); }
     const after = S.ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c).length; const oc = S.ECOS.camps.get('cutpurse'), osp = S.SPAWNS.filter(s => s.camp === oc); for (let i = 0; i < 20; i++) { for (const s of osp) s.next = 0; S.spawnTick(); } const other = oc.alive;   // since phase 6 the save brings back the creatures it had; the others refill at their spawners' pace (forced here)
     // v0.54: Kragmaw also holds its orcish mages, lord and captain (Bestiary 2.0), so refilling takes more trickle steps
+    const calm = () => { for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && !(m.sp && m.sp.camp === c) && Math.hypot(m.x - c.x, m.y - c.y) < 80) S.rmEnt(m); };   /* v0.103: the living wilds put hunters round Kragmaw that kill its orcs as they come back */
     c.clearedAt = S.GT - c.recover - 1; c.nextAt = 0; const r0 = S.ECOS.replenished; const steps = [];
-    for (let k = 0; k < 12; k++) { for (let i = 0; i < 5; i++) { for (const s of sp) s.next = 0; S.spawnTick(); } steps.push(c.alive); if (c.alive >= c.cap) break; c.nextAt = S.GT; for (let i = 0; i < Math.ceil(c.trickle / .05); i++) S.update(.05); }
+    for (let k = 0; k < 12; k++) { calm(); for (let i = 0; i < 5; i++) { for (const s of sp) s.next = 0; S.spawnTick(); } steps.push(c.alive); if (c.alive >= c.cap) break; c.nextAt = S.GT; for (let i = 0; i < Math.ceil(c.trickle / .05); i++) S.update(.05); }
     return { boot, after, cleared0: true, other, steps, cap: c.cap, cleared: c.cleared, repl: S.ECOS.replenished - r0 }; }""")
   check(r['boot'] == 0 and r['after'] == 0 and r['other'] > 0, 'after a reload the cleared camp is still empty (other camps populate as usual)', r)
   # gradual = never more than 2 back per trickle step. The steps may also dip: Kragmaw's orcs live in the world while it refills
