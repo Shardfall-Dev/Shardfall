@@ -8,8 +8,8 @@ Archetypes catalogued: **206** (8 Shardfall originals).
 |---|---|
 | alias | 5 |
 | art1 | 11 |
-| b1 | 14 |
-| b2 | 12 |
+| b1 | 15 |
+| b2 | 11 |
 | b3 | 34 |
 | b4 | 22 |
 | gated | 82 |

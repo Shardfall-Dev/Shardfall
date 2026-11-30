@@ -33,6 +33,10 @@ About 20 s on 4 CPU cores. `--only id,id` re-renders single pieces. Outputs:
 Same commands with `--kit hollowdeep-v1` (about 20 s); pieces, ore recolour masks and use: `docs/art/ENVKIT_HOLLOWDEEP_V1.md`.
 The embed is `src/envkit-art-hollowdeep.js`; masks go to `assets/art/envkit/hollowdeep-v1/masks/`.
 
+## Cemetery kit (cemetery-v1, v0.92)
+
+Same commands with `--kit cemetery-v1` (about 15 s); pieces and use: `docs/art/ENVKIT_CEMETERY_V1.md`. The embed is `src/envkit-art-cemetery.js`.
+
 ## Camera and scale contract
 
 Yaw 45°, elevation 30°, orthographic. One tile = 1 m. Screen X = (x − y)·32, screen Y = (x + y)·16 − z·39.19, so 1 m across

@@ -136,7 +136,7 @@ addEventListener('keydown', e => {
 function resetLayout() { delete SETTINGS.winPos; delete SETTINGS.eqPos; WIN.tmp = {}; EQW.tmp = null; const pn = $('#panel'); if (pn) pn._pos = null; saveSettings(); placeAll(true); }
 function placeAll(fresh) { SAFE.ok = false; if (SETTINGS.eqOpen && !$('#eqwin').hidden) placeEqWin(); placePanel(!!fresh); placeMenu(); if (IPOP.key) placeIpop(); }
 Object.assign(ACT, {
-  optbag: d => { SETTINGS.bagStyle = d.v === 'classic' ? 'classic' : 'grid'; saveSettings(); renderPanel(); snd('ui.page'); },
+  optbag: d => { SETTINGS.bagStyle = d.v === 'grid' ? 'grid' : 'classic'; saveSettings(); renderPanel(); snd('ui.page'); },
   optscale: d => { SETTINGS.uiScale = UI_SCALES.includes(+d.v) ? +d.v : 1; saveSettings(); applyUiScale(); renderPanel(); placeAll(false); },
   optmove: () => { SETTINGS.winMove = SETTINGS.winMove === false; saveSettings(); renderPanel(); },
   optremember: () => { SETTINGS.winRemember = SETTINGS.winRemember === false; if (SETTINGS.winRemember === false) { WIN.tmp = Object.assign({}, SETTINGS.winPos || {}); EQW.tmp = SETTINGS.eqPos || null; } saveSettings(); renderPanel(); },
