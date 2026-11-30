@@ -436,14 +436,14 @@ function annOverlay(g, S) {
 function annMiniDraw(g) { for (const q of ANN.gates) { const dx = q.x - P.x, dy = q.y - P.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = '#7aa8ff'; g.beginPath(); g.arc(dx, dy, 2.2, 0, 7); g.fill(); } }
 function annMapDraw(g, X, Y, s, f, small) {
   const D = DPR; g.save(); g.lineJoin = 'round'; g.lineWidth = 2 * D; g.setLineDash([5 * D, 5 * D]); g.strokeStyle = 'rgba(255,240,200,.85)';
-  for (const r of ANN.routes) { g.beginPath(); g.moveTo(X(r.a.x), Y(r.a.y)); g.lineTo(X(r.b.x), Y(r.b.y)); g.stroke(); }
+  for (const r of ANN.routes) { g.beginPath(); g.moveTo(X(r.a.x, r.a.y), Y(r.a.x, r.a.y)); g.lineTo(X(r.b.x, r.b.y), Y(r.b.x, r.b.y)); g.stroke(); }
   g.setLineDash([]);
-  for (const r of ANN.routes) for (const e of [r.a, r.b]) { const x = X(e.x), y = Y(e.y), k = 5 * D; g.fillStyle = '#7a4a22'; g.strokeStyle = '#000'; g.lineWidth = 1.5 * D; g.beginPath(); g.moveTo(x - k * 1.4, y - k * .3); g.lineTo(x + k * 1.4, y - k * .3); g.lineTo(x + k * .8, y + k * .7); g.lineTo(x - k * .8, y + k * .7); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(x - .7 * D, y - k * 1.7, 1.4 * D, k * 1.4); }
-  for (const q of ANN.gates) { const x = X(q.x), y = Y(q.y); g.strokeStyle = '#2a5ad8'; g.lineWidth = 3 * D; g.beginPath(); g.ellipse(x, y, 4 * D, 7 * D, 0, 0, 7); g.stroke(); g.fillStyle = '#bcd4ff'; g.beginPath(); g.ellipse(x, y, 2.4 * D, 5 * D, 0, 0, 7); g.fill();
+  for (const r of ANN.routes) for (const e of [r.a, r.b]) { const x = X(e.x, e.y), y = Y(e.x, e.y), k = 5 * D; g.fillStyle = '#7a4a22'; g.strokeStyle = '#000'; g.lineWidth = 1.5 * D; g.beginPath(); g.moveTo(x - k * 1.4, y - k * .3); g.lineTo(x + k * 1.4, y - k * .3); g.lineTo(x + k * .8, y + k * .7); g.lineTo(x - k * .8, y + k * .7); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(x - .7 * D, y - k * 1.7, 1.4 * D, k * 1.4); }
+  for (const q of ANN.gates) { const x = X(q.x, q.y), y = Y(q.x, q.y); g.strokeStyle = '#2a5ad8'; g.lineWidth = 3 * D; g.beginPath(); g.ellipse(x, y, 4 * D, 7 * D, 0, 0, 7); g.stroke(); g.fillStyle = '#bcd4ff'; g.beginPath(); g.ellipse(x, y, 2.4 * D, 5 * D, 0, 0, 7); g.fill();
     if (!small || s > 1.2) { g.font = `600 ${f * .8}px ${PXF}`; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)'; g.textAlign = 'center'; g.strokeText(q.n, x, y + 17 * D); g.fillStyle = '#a8c8ff'; g.fillText(q.n, x, y + 17 * D); } }
   g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.85)';
-  if (!small) for (const l of ANN.labels) { g.font = `${f * .78}px ${PXF}`; g.fillStyle = '#e8dcc0'; g.strokeText(l.n, X(l.x), Y(l.y)); g.fillText(l.n, X(l.x), Y(l.y)); }
-  for (const t of ANN.towns) { const x = X(t.x), y = Y(t.y); g.fillStyle = '#ffe9b0'; g.strokeStyle = '#000'; g.lineWidth = 2 * D; g.fillRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D); g.strokeRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D);
+  if (!small) for (const l of ANN.labels) { g.font = `${f * .78}px ${PXF}`; g.fillStyle = '#e8dcc0'; g.strokeText(l.n, X(l.x, l.y), Y(l.x, l.y)); g.fillText(l.n, X(l.x, l.y), Y(l.x, l.y)); }
+  for (const t of ANN.towns) { const x = X(t.x, t.y), y = Y(t.x, t.y); g.fillStyle = '#ffe9b0'; g.strokeStyle = '#000'; g.lineWidth = 2 * D; g.fillRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D); g.strokeRect(x - 3.5 * D, y - 3.5 * D, 7 * D, 7 * D);
     g.font = `bold ${f * 1.25}px ${PXF}`; g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.9)'; g.strokeText(t.n, x, y - 9 * D); g.fillText(t.n, x, y - 9 * D); }
   g.restore();
 }

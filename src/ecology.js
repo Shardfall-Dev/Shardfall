@@ -51,7 +51,7 @@ const ECO = {
   smuggler:    { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .6, int: .6, nv: .3, hear: 8, terr: 12, social: 'camp', grp: [1, 2], call: 12, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only' },
   bandit:      { f: 'criminals', hab: ['camp', 'road'], hours: 'always', temper: 'hostile', agg: .6, cour: .5, int: .6, nv: .3, hear: 8, terr: 14, social: 'camp', grp: [2, 2], call: 14, flee: .3, resp: 120, art: 'scout tint', snd: null, sndNote: 'no humanoid take; weapon sounds only', sortie: { kind: 'scout', every: [140, 240], size: 2, wait: 45 } },
   orc:         { f: 'orcs', hab: ['camp', 'hills'], hours: 'always', temper: 'hostile', agg: .7, cour: .75, int: .5, nv: .6, hear: 10, terr: 18, prey: ['deer', 'boar', 'hare'], social: 'camp', grp: [2, 2], call: 16, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no orc take yet (backlog)', sortie: { kind: 'patrol', every: [160, 280], size: 2 } },
-  lizardman:   { f: 'lizardfolk', hab: ['swamp', 'camp'], hours: 'always', temper: 'hostile', agg: .65, cour: .7, int: .45, nv: .7, hear: 9, terr: 18, prey: ['hare'], social: 'camp', grp: [2, 2], call: 14, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
+  lizardman:   { f: 'lizardfolk', hab: ['swamp', 'camp'], hours: 'always', temper: 'hostile', agg: .65, cour: .7, int: .45, nv: .7, hear: 9, terr: 18, prey: ['hare'], social: 'camp', grp: [2, 2], call: 14, sated: 600, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)', sortie: { kind: 'patrol', every: [180, 300], size: 2 } },   // v0.92: Scalemire's lizardmen patrol the nearest road (src/patrols.js, SIM.ROADTRIP)
   harpy:       { f: 'harpies', hab: ['cliffs'], hours: 'day', temper: 'hostile', agg: .65, cour: .6, int: .3, nv: .4, hear: 10, terr: 22, prey: ['hare', 'deer'], social: 'camp', grp: [2, 2], call: 16, sated: 400, resp: 150, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   troll:       { f: 'giants', hab: ['forest', 'mountain pass'], hours: 'always', temper: 'territorial', agg: .7, cour: .9, int: .25, nv: .6, hear: 8, terr: 18, prey: ['deer', 'boar'], social: 'solo', grp: [1, 1], call: 12, sated: 600, resp: 300, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   ettin:       { f: 'giants', hab: ['forest', 'mountain pass'], hours: 'always', temper: 'territorial', agg: .7, cour: .95, int: .2, nv: .6, hear: 8, terr: 18, social: 'solo', grp: [1, 1], call: 12, resp: 360, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
@@ -279,7 +279,7 @@ function ecoGenerate() {
   }
   for (const p of SPAWNS) {
     if (p.region) continue; const lv = levelAt(Math.floor(p.x), Math.floor(p.y));
-    if (lv) { p.region = 'dungeon:bell' + lv; if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'dungeon level', name: 'Sunken Bell ' + lv, x: p.x, y: p.y }); continue; }
+    if (lv) { const L = levelOf(Math.floor(p.x), Math.floor(p.y)); p.region = 'dungeon:' + L.zone; if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'dungeon level', name: L.name, x: p.x, y: p.y }); continue; }
     if (p.type === 'skeleton') { p.region = 'graves:' + Math.round(p.x) + ',' + Math.round(p.y); p.nightMax = p.max + Math.ceil(p.max / 2); ECOS.regions.set(p.region, { id: p.region, kind: 'graveyard', name: 'graves', x: p.x, y: p.y }); continue; }
     const cx = Math.floor(p.x / C), cy = Math.floor(p.y / C); p.region = 'wild:' + cx + ',' + cy;
     if (!ECOS.regions.has(p.region)) ECOS.regions.set(p.region, { id: p.region, kind: 'wilderness', name: 'wilds ' + cx + ',' + cy, x: cx * C + C / 2, y: cy * C + C / 2 });
@@ -298,6 +298,7 @@ function ecoSpot(s, boot) {
     if (levelAt(tx, ty) !== levelAt(Math.floor(s.x), Math.floor(s.y))) continue;
     if (!canStand({ kind: 'mon' }, x, y)) continue;
     if (P && Math.hypot(x - P.x, y - P.y) < (s.boss ? 4 : boot ? 12 : ECO_SPAWN_GAP)) continue;
+    if (!boot && expNearParty(x, y, ECO_SPAWN_GAP)) continue;   // v0.92: nor beside an expedition, which a quick dungeon respawn would otherwise hold in one room for ever (src/expeditions.js)
     let crowd = false; ECOS.grid.query(x, y, 1.2, () => { crowd = true; }); if (crowd) continue;
     return [x, y];
   }
@@ -335,7 +336,8 @@ function ecoCampTick() {
     if (c.sortie && (c.sortie.gone || c.sortie.dead || !(c.sortie.sortie || c.sortie.raid))) c.sortie = null;   // a leader that died, sank or was tamed (a raid holds the camp's sortie slot too, v0.46)
     if (c.sortie || GT < c.sortieAt || (c.site && c.site.raids)) continue; const s = c.site; c.sortieAt = GT + 200;   // a raiding camp sends raids, not scouts (src/ambush.js)
     const mem = ents.filter(e => e.kind === 'mon' && e.sp && e.sp.camp === c && e.state === 'idle' && !e.sortie && !e.gone && !(e.pacified > GT));
-    if (!mem.length) { c.sortieAt = GT + 30; continue; } const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
+    if (!mem.length) { c.sortieAt = GT + 30; continue; } { const lead = mem.find(o => ecoP(o.type).sortie); if (lead && lead !== mem[0]) { const same = mem.filter(o => o.type === lead.type); mem.length = 0; mem.push(...same); } }   // v0.92: a mixed camp (Scalemire's lizardmen and slimes) sends the kind that travels
+    const pr = ecoP(mem[0].type), so = pr.sortie || (pr.social === 'pack' ? { kind: 'hunt', every: [240, 420], size: 3 } : null); if (!so) continue;
     c.sortieAt = GT + so.every[0] + R() * (so.every[1] - so.every[0]);
     if (so.kind === 'hunt' && ecoActivity(mem[0]) !== 'active') continue;
     if (so.kind === 'haunt' && !PATROL.on) continue;   // ?patrol=off: the dead stay by their graves, as before v0.53
@@ -357,7 +359,8 @@ function ecoTick() {
   for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); }
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
-  patEncTick();   // v0.53: fights between creatures far from the player are settled, not stepped (src/patrols.js)
+  patEncTick(); recTick(); mktTick(); expTick();   // v0.92: medics treat people (src/recovery.js), shops restock (src/market.js), expeditions plan (src/expeditions.js)
+  // v0.53: fights between creatures far from the player are settled, not stepped (src/patrols.js)
 }
 /* push-apart through the index (was every entity against every other) */
 function ecoSeparate(m) { ECOS.grid.query(m.x, m.y, .7, o => { if (o === m || (o.kind !== 'mon' && o.kind !== 'pet') || o.gone) return; const dx = m.x - o.x, dy = m.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .7) moveBy(m, dx / l * .02, dy / l * .02); }); }

@@ -118,7 +118,7 @@ function frontierZone(x, y) {
 }
 for (const s of FRONT_SITES) { ANN_ZONE_NAME['site_' + s.id] = s.n + (s.k === 'dungeon' ? ' · sealed' : ' · wilderness'); ANN_ZONE_MUSIC['site_' + s.id] = s.k === 'dungeon' || s.camp === 'graves' ? '04-the-empty-watch' : '05-beyond-the-tidegate'; }
 /* a sealed mouth answers when you try it: the interiors come later, and the game says so plainly */
-const frontNearSeal = r => FRONT.sites.find(s => s.k === 'dungeon' && P && Math.hypot(s.x + .5 - P.x, s.y - P.y) <= r);
+const frontNearSeal = r => FRONT.sites.find(s => s.k === 'dungeon' && !s.open && P && Math.hypot(s.x + .5 - P.x, s.y - P.y) <= r);
 function frontierInteract() { const s = frontNearSeal(3); if (!s) return false; log(`The way into ${s.n} is choked with fallen stone. It is sealed for now; its halls open in a later version.`, '#e8d8b0'); snd('door.locked'); return true; }
 const frontierCanInteract = () => !!frontNearSeal(3);
 
