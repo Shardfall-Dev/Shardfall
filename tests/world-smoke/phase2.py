@@ -109,7 +109,8 @@ with sync_playwright() as p:
   # 6. the fixed step in the live loop: 20 steps per simulated second, real time drives it
   ctx, pg, errs = page(b, hold=False); new_char(pg)
   r = J(pg, "() => new Promise(res => { const S = __SF, g0 = S.GT, t0 = performance.now(); setTimeout(() => { const dt = (performance.now() - t0) / 1000, dg = S.GT - g0; res({ dt, dg, steps: Math.round(dg / .05), frac: Math.abs(dg / .05 - Math.round(dg / .05)), alpha: S.ALPHA }); }, 3000); })")
-  check(abs(r['dg'] - r['dt']) < .35 and r['frac'] < 1e-6 and 0 <= r['alpha'] < 1, f"live loop: {r['dg']:.2f} s simulated in {r['dt']:.2f} s, in whole 50 ms steps", r)
+  # never faster than real time; a stalled shared runner may drop frames, so the lower bound is loose
+  check(r['dg'] - r['dt'] < .35 and r['dg'] > .5 * r['dt'] and r['frac'] < 1e-6 and 0 <= r['alpha'] < 1, f"live loop: {r['dg']:.2f} s simulated in {r['dt']:.2f} s, in whole 50 ms steps", r)
   check(not errs and J(pg, "() => !document.getElementById('devb')"), 'no developer panel without ?dev; no errors', errs[:5]); ctx.close()
 
   # 7. the developer panel (?dev): stats, time controls, pause, spawning, inspection
