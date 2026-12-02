@@ -183,6 +183,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Online cemetery loot parity stays a separate server task.
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
 
+## vNEXT — First Iron (Abeerdoom tutorial 1)
+
+- **Greta Delve, the mine foreman, offers First Iron** (gold `!` over her head; the **Work** tab of her shop). Mine 3 iron ore at the mountain face by the King's Mine mouth, smelt 1 iron bar at the mine forge, show the bar to Greta (you keep it). Reward: 20 gold and a second, starter-flagged pickaxe, paid once. Smelting rolls Blacksmithy, not Mining, so the step shows your real chance (about 39% for a pure miner) and a failed try costs 1 ore; the guide arrow then points back to the same face. Anyone may take it; nothing is accepted until you press Accept.
+- **Creator suggestion:** a new Abeerdoom character who chose Mining gets a note and a "Suggested for you" card at the top of the journal (Track Greta / Later). The court stays the first objective until tracked.
+- Same state dictionary as the Quay guild quests (`P.quest.guild`), the reward waits owed when the pack is full: no save-format change. Offline only (the server has no mining, crafting or quests).
+- **Tests:** `tests/abeerdoom-smoke/run.py` walks a pure miner through offer, mining, a forced failed smelt, retry, turn-in, a second claim, reload and a full pack.
+
 ## v0.108 — GM spawn list shows the chosen material and quality
 
 - **GM menu rows follow the Material and Quality pickers.** The spawn list always read "Iron plate chest" whatever was chosen, although the item that landed in the pack was right. Rows and the "Added …" line now name what a click makes (for example "Exceptional Valorite plate chest"); with Default material the row has no metal prefix.

@@ -110,6 +110,51 @@ with sync_playwright() as p:
   check(r['cliff'] > 200 and r['floor'] > 300, f"the King's Mine: {r['cliff']} mountain tiles and {r['floor']} floor tiles can be mined", r)
   check(all(v['got'] > 0 for v in r['dig'].values()), 'a pickaxe brings ore out of the mine floor and out of the mountain face', r['dig'])
   check(r['foreman'] and r['smith'] and not r['arms'], 'the mine foreman, the mine-forge smith, the armourer and the weaponsmith are at their posts', r)
+  # 8b2. First Iron (tutorial 1): Greta Delve's offer, walked end to end by a pure miner (Mining 50, Blacksmithy 0)
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Miner', template: 'blacksmith', town: 'abeerdoom', skills: [['mining', 50], ['lumberjacking', 50]] })"); pg.wait_for_timeout(900)
+  r = run(pg, """out.smith = P.skills.blacksmithy.v; out.recs = (P.cx.recs || []).map(x => x.q); out.obj = S.questObjective() && S.questObjective().t; out.state = S.gq('FI1').s;
+    S.openPanel('journal'); out.jr = document.querySelector('#panel').innerText.includes('Greta Delve') && document.querySelector('#panel').innerText.includes('First Iron'); S.closePanel();
+    out.picks0 = SF.count(P.pack, 'pickaxe'); out.gold0 = SF.count(P.pack, 'gold');""")
+  check(r['smith'] == 0 and r['recs'] == ['FI1'] and r['obj'] and 'Lord Scottish' in r['obj'] and r['state'] == 'none' and r['jr'],
+        'a fresh pure miner is offered First Iron in the journal and nothing is accepted for them; the court stays the first objective', r)
+  r = run(pg, """tp(595.5, 851.4); const g = talkTo('Greta Delve'); out.panel = S.PANEL_K; out.work = !!document.querySelector('[data-a=tab][data-t=work]'); out.shop = !!document.querySelector('[data-a=buy]') && !!document.querySelector('[data-a=tab][data-t=learn]'); document.querySelector('[data-a=tab][data-t=work]').click(); const html = document.querySelector('#panel').innerHTML;
+    out.offer = html.includes('First Iron') && html.includes('data-a="gqacc"') && html.includes('Mining');
+    document.querySelector('[data-a=gqacc][data-q=FI1]').click(); out.state = S.gq('FI1').s; out.track = P.cx.track; out.obj = S.questObjective().t; out.markerNpc = !!g.name;""")
+  check(r['panel'] == 'shop' and r['work'] and r['offer'] and r['shop'] and r['state'] == 'active' and r['track'] == 'FI1',
+        'Greta shows the offer with her lessons still on the panel; Accept starts First Iron and tracks it', r)
+  r = run(pg, """let X, Y; outer: for (let y = 846; y > 790; y--) for (let x = 560; x < 630; x++) if (S.abMineAt(x, y) === 1 && S.canStand(P, x + .5, y + 1.5) && S.abMineAt(x, y + 1) === 0) { X = x; Y = y; break outer; }
+    const ore = () => SF.count(P.pack, 'ore'), mine = want => { tp(X + .5, Y + 1.5); const n = S.nodeAt(X, Y); let k = 0; while (ore() < want && k++ < 80) { if (!S.nodeStock(X, Y).n) S.nodeStock(X, Y).n = 11; S.startGather(n); step(5); } return k; };
+    out.k1 = mine(3); out.ore1 = ore(); out.p0 = S.gq('FI1').p[0]; out.obj1 = S.questObjective().t;
+    // a failed smelt (forced): 3 ore become 2, step 2 stays open, the objective points back at the mine face
+    tp(566.0, 854.4); S.setRng(() => .999); S.startCraft('ironbar', 1, null); step(4); S.setRng(lcg(11));
+    out.afterFail = { ore: ore(), bars: SF.count(P.pack, 'ironbar'), p1: S.gq('FI1').p[1] || 0, obj: S.questObjective().t, at: S.questObjective().at };
+    P.batch = null; P.task = null; out.k2 = mine(3); out.ore2 = ore();
+    tp(566.0, 854.4); S.setRng(() => 0); S.startCraft('ironbar', 1, null); step(4); S.setRng(lcg(12));
+    out.afterWin = { ore: ore(), bars: SF.count(P.pack, 'ironbar'), p1: S.gq('FI1').p[1] || 0, obj: S.questObjective().t, ready: S.gq('FI1').s === 'active' };""")
+  af, aw = r['afterFail'], r['afterWin']
+  check(r['ore1'] >= 3 and r['p0'] == 3 and '%' in r['obj1'], f"mining 3 iron ore at the King's Mine face counts for step 1 ({r['p0']}/3 after {r['k1']} strokes)", r)
+  check(af['bars'] == 0 and af['ore'] == r['ore1'] - 1 and af['p1'] == 0 and af['at']['y'] < 850, f"a failed smelt costs exactly 1 ore, leaves step 2 open and points back to the mine face ({af['obj']})", r)
+  check(r['ore2'] >= 3 and aw['bars'] == 1 and aw['p1'] == 1 and aw['ore'] == r['ore2'] - 3, f"after more ore, a smelt at the mine forge makes the bar and completes step 2 (retry mined {r['k2']} strokes)", r)
+  r = run(pg, """tp(595.5, 851.4); const g = talkTo('Greta Delve'); out.tabDefault = document.querySelector('[data-a=tab][data-t=work].ac') !== null; const g0 = SF.count(P.pack, 'gold'), p0 = SF.count(P.pack, 'pickaxe'); out.claimBtn = !!document.querySelector('[data-a=gqclaim][data-q=FI1]');
+    document.querySelector('[data-a=gqclaim][data-q=FI1]').click(); out.state = S.gq('FI1').s; out.dGold = SF.count(P.pack, 'gold') - g0; out.dPick = SF.count(P.pack, 'pickaxe') - p0;
+    out.newPick = P.pack.items.filter(i => i.id === 'pickaxe' && i.starter).length; out.bar = SF.count(P.pack, 'ironbar'); out.track = P.cx.track;
+    S.ACT.gqclaim({ q: 'FI1' }); S.ACT.gqpay({ q: 'FI1' }); out.dGold2 = SF.count(P.pack, 'gold') - g0; out.dPick2 = SF.count(P.pack, 'pickaxe') - p0; out.owed = S.gq('FI1').pending || 0;""")
+  check(r['tabDefault'] and r['claimBtn'] and r['state'] == 'done' and r['dGold'] == 20 and r['dPick'] == 1 and r['newPick'] >= 2 and r['bar'] == 1 and r['track'] is None and r['dGold2'] == 20 and r['dPick2'] == 1 and r['owed'] == 0,
+        'turn-in pays exactly 20 gold and one starter-flagged pickaxe, keeps the bar, and a second claim or collect pays nothing', r)
+  pg.evaluate("() => __SF.save()"); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)
+  r = pg.evaluate("() => { const S = __SF, SF = S.SF, q = S.gq('FI1'); S.ACT.gqclaim({ q: 'FI1' }); return { s: q.s, pending: q.pending || 0, items: (q.pendingItems || []).length, picks: SF.count(S.P.pack, 'pickaxe'), gold: SF.count(S.P.pack, 'gold') }; }")
+  check(r['s'] == 'done' and r['pending'] == 0 and r['items'] == 0 and r['picks'] == 2, 'after a save and reload First Iron is still done and a claim pays nothing more', r)
+  # a full pack never loses the reward: it waits owed, and is paid once when there is room
+  r = run(pg, """const q = S.gq('FI1'); q.pending = 20; q.pendingItems = [{ id: 'pickaxe', starter: true }]; const g0 = SF.count(P.pack, 'gold'), p0 = SF.count(P.pack, 'pickaxe');
+    const bag = P.pack.items.slice(); P.pack.items.push(SF.newItem('ironbar', 400)); S.ACT.gqpay({ q: 'FI1' }); out.blocked = [q.pending, q.pendingItems.length, SF.count(P.pack, 'gold') - g0];
+    P.pack.items.pop(); S.ACT.gqpay({ q: 'FI1' }); out.paid = [q.pending, (q.pendingItems || []).length, SF.count(P.pack, 'gold') - g0, SF.count(P.pack, 'pickaxe') - p0]; S.ACT.gqpay({ q: 'FI1' }); out.again = [SF.count(P.pack, 'gold') - g0, SF.count(P.pack, 'pickaxe') - p0];""")
+  check(r['blocked'][0] == 20 and r['blocked'][1] == 1 and r['paid'] == [0, 0, 20, 1] and r['again'] == [20, 1], 'a full pack keeps the reward owed (nothing lost), and it is paid once when there is room', r)
+  # a character who ignores Greta and goes to court is unaffected
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Walker', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  r = run(pg, """out.guild = Object.keys(S.Q.guild || {}).length; out.recs = (P.cx.recs || []).length; out.obj = S.questObjective().t; S.P.cx.abAud = { n: 1 }; out.after = S.questObjective(); out.nogreta = S.gq('FI1').s;""")
+  check(r['guild'] == 0 and r['recs'] == 0 and 'Lord Scottish' in r['obj'] and r['nogreta'] == 'none' and r['after'] is None, 'a non-miner who never speaks to Greta has no quest state and the court objective works as before', r)
   # 8c. the cemetery: an iron fence closed but for the gate, the mausoleum and the chapel, rows of graves with open pits (cemetery kit)
   r = run(pg, """const [X0, Y0, X1, Y1] = S.AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4; let fence = 0, gaps = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) { if (S.tAt(x, y) === S.T.FN) fence++; else gaps.push([x, y]); }
