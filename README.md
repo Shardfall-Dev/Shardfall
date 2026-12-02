@@ -174,6 +174,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.106.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.106.html [chrome] [--shots DIR]`
 
+## vNEXT — bosses take damage and hit like bosses
+
+- **Boss wards no longer swallow a fighter's damage.** A boss's ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow (`SF.BOSS_WARD_SHARE`), so every hit that gets past armour lands at least partly. Once broken, the ward comes back only `wardEvery` seconds later; before, the Bellkeeper re-formed it every 20 seconds even while it still stood. Ordinary creatures' wards (the bell sentinel) are unchanged.
+- **The Bellkeeper and the Lich Lord hit like bosses**: higher attack, heavier and quicker blows and ranged strikes. An unarmoured seasoned swordsman takes about 250–300 damage a minute from either; in full plate about 150–220, so the fight needs healing.
+- Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
+- **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
+
 ## v0.106 — ghosts loot nothing, carving needs a body (v0.105 audit)
 
 - **Ghosts touch no loot.** Dying closes an open loot window and cancels a corpse opening that was still pending; Take, Half, Take all and Carve refuse a ghost.
