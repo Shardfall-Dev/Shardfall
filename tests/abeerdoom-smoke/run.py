@@ -73,6 +73,30 @@ with sync_playwright() as p:
   # 5. the acceptance walks at full stick (no sprint)
   r = run(pg, """out.walks = {}; for (const w of S.AB_PLAN.walks) { tp(w.pts[0][0], w.pts[0][1]); const res = walk(w.pts.slice(1), { maxT: 200 }); res.end = posG(); out.walks[w.id] = res; }""")
   for k, w in r['walks'].items(): check(w['ok'], f"walk '{k}' completes on foot in {w.get('t')} s", w)
+  # masterplan Stage 1: the authored Exchange Square keeps every timed walk within 10 % of the Stage 0 baseline (v0.106)
+  BASE = {'arrival': 118.6, 'banks': 46.0, 'king': 37.9, 'cargo': 57.6}
+  slow = {k: [r['walks'].get(k, {}).get('t'), v] for k, v in BASE.items() if not (r['walks'].get(k, {}).get('t') is not None and abs(r['walks'][k]['t'] - v) <= .1 * v)}
+  check(not slow, 'the arrival, banks, king and cargo walks take within 10 % of their Stage 0 times', slow)
+  # 5b. Exchange Square is an authored zone (masterplan Stage 1, src/towndecor.js TD_AUTHORED): every slot placed where it is
+  # written, nothing automatic inside it, one fountain, one noticeboard, no well, at most four stalls, none at the bank door
+  r = run(pg, """const TD = S.TD, Z = [383.5, 1032.5, 444.9, 1062.9], inZ = p => p.x >= Z[0] && p.x <= Z[2] && p.y >= Z[1] && p.y <= Z[3], props = [];
+    for (const a of S.PIECES.values()) for (const p of a) if (inZ(p) && (p.lm || /^td_/.test(p.id)) && !S.insideBuild(p.x, p.y)) props.push({ k: p.lm || p.id, x: p.x, y: p.y });
+    out.slots = TD.authored.filter(a => a.zone === 'exchange_square'); out.bad = out.slots.filter(a => !a.placed || !props.some(p => p.k === a.id && Math.abs(p.x - a.x) < 1e-6 && Math.abs(p.y - a.y) < 1e-6)).map(a => [a.slot, a.placed, a.why]);
+    out.stray = props.filter(p => /^td_/.test(p.k) && !out.slots.some(a => a.id === p.k && Math.abs(p.x - a.x) < 1e-6 && Math.abs(p.y - a.y) < 1e-6)).map(p => [p.k, p.x, p.y]);
+    const n = re => props.filter(p => re.test(p.k)).length; out.fountain = n(/fountain/); out.well = n(/well/); out.board = n(/notice/); out.stalls = n(/stall_|^awning$|^stall$/);
+    const wb = S.AB.b.westbank, dx = wb.door.x + .5, dy = wb.door.y + 1; out.bankStalls = props.filter(p => /stall_|^awning$|^stall$/.test(p.k) && Math.hypot(p.x - dx, p.y - dy) < 3).map(p => [p.k, p.x, p.y]);""")
+  check(len(r['slots']) == 31 and not r['bad'], f"all {len(r['slots'])} authored Exchange Square slots are placed at their coordinates", r['bad'])
+  check(not r['stray'], 'no automatic decoration inside Exchange Square, only its authored slots', r['stray'][:8])
+  check(r['fountain'] == 1 and r['well'] == 0 and r['board'] == 1, f"Exchange Square has one fountain ({r['fountain']}), no well ({r['well']}) and one noticeboard ({r['board']})", r)
+  check(r['stalls'] <= 4 and not r['bankStalls'], f"at most 4 market stalls in the square ({r['stalls']}), none within 3 tiles of the West Bank door", r['bankStalls'])
+  # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
+  # means to redecorate a town updates its line here)
+  r = run(pg, """const towns = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { const z = S.zoneAt(Math.floor(p.x), Math.floor(p.y)) || '?'; (towns[z] = towns[z] || []).push(p.id + '@' + p.x.toFixed(2) + ',' + p.y.toFixed(2)); }
+    const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
+    out.towns = {}; for (const [z, l] of Object.entries(towns)) out.towns[z] = [l.length, h(l.sort().join('|'))];""")
+  PIN = {'moonglen': [762, '4e3f567d'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [696, '7c890820'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
+  moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
+  check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
   # 6. the two banks share one ledger: deposit a marked item at West Bank, save, reload, withdraw it at East Bank, exactly one copy
   r = run(pg, """const ring = S.SF.newItem('ring', 1, { name: 'Tess’s marked ring', mark: 'abeerdoom-test' }); P.pack.items.push(ring);
     const wb = npcNamed('Aldous'); tp(wb.x, wb.y + 1.4); talkTo('Aldous'); out.panel1 = S.PANEL_K; S.ACT.dep({ u: ring.uid }); S.closePanel(); S.save();

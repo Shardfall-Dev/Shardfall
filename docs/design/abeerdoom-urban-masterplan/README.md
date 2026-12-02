@@ -1,7 +1,7 @@
 # Abeerdoom urban design atlas
 Owner brief: 2026-11-30. Design-only package, based on main 60ac796849d532dbe75722c67cad0093341f69e7 (v0.106). The owner likes the existing streets and art; the square outside the bank feels random and the city quiet; north-facing entrances are hard to find. Do not rebuild the road network or replace the visual direction.
  
-**Stage 0 is done: read [STAGE0_SURVEY.md](STAGE0_SURVEY.md) first** (measured corrections, the validated Exchange Square slots and baselines; it wins where it differs from the drawings). Then [MASTERPLAN.md](MASTERPLAN.md); use [IMPLEMENTATION.md](IMPLEMENTATION.md) for staged contracts and [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) for the next session. [ASSET_GRAMMAR.md](ASSET_GRAMMAR.md) defines placement by role and existing art. All graphics are editable SVG conceptual drawings, not runtime assets or measured collision captures.
+**Stage 1 is done** (authored zones + Exchange Square): [STAGE1_REPORT.md](STAGE1_REPORT.md); next: [STAGE2_HANDOFF.md](STAGE2_HANDOFF.md). **Stage 0 is done: read [STAGE0_SURVEY.md](STAGE0_SURVEY.md) first** (measured corrections, the validated Exchange Square slots and baselines; it wins where it differs from the drawings). Then [MASTERPLAN.md](MASTERPLAN.md); use [IMPLEMENTATION.md](IMPLEMENTATION.md) for staged contracts and [CLAUDE_HANDOFF.md](CLAUDE_HANDOFF.md) for the next session. [ASSET_GRAMMAR.md](ASSET_GRAMMAR.md) defines placement by role and existing art. All graphics are editable SVG conceptual drawings, not runtime assets or measured collision captures.
 
 ## Visual atlas
 | Drawing | Purpose |

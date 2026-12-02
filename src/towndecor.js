@@ -7,11 +7,13 @@
                  and back yards behind homes: vegetable plots, chicken coops, washing lines, beehives
      3. inside:  what each shop sells, on display along its back and side walls (armour stands and weapon racks at the
                  smith and armourer, potions at the alchemist, bolts of cloth at the tailor, casks at the inn ...)
-   Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS.
+   Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS; a district that is designed
+   prop by prop (Exchange Square) is an authored zone (TD_AUTHORED) that the automatic passes leave alone.
    Nothing is placed on a road, a door approach, a building, water, a blocking tile or another collider, and every
    collidable prop keeps a free ring around it, so no street, door or alley closes. ?decor=off leaves it all out. */
 const TD_OFF = typeof location !== 'undefined' && /[?&]decor=off\b/.test(location.search || '');
-const TD = { n: 0, towns: {}, pts: [], keep: [], why: {} };
+const TD_DEBUG = typeof location !== 'undefined' && /[?&]decor=debug\b/.test(location.search || '');
+const TD = { n: 0, towns: {}, pts: [], keep: [], why: {}, zones: [], authored: [] };
 const tdNo = w => { TD.why[w] = (TD.why[w] || 0) + 1; return false; };
 const TD_DENSITY = { abeerdoom: 1, vespar: .7, mynoc: .45, quay: .6 };   // the capital is packed; the mining town stays a working town
 
@@ -69,6 +71,7 @@ function tdFree(x, y, id, o) {
 const TD_SOLID = /fountain|well|statue|obelisk|gallows|stocks|scaffold|stall_|flower_cart|hay_wagon|pig_pen|chicken_coop|tree_|hedge|beehives/;
 function tdPut(id, x, y, o) {
   if (!tdHas(id)) return null; o = o || {};
+  if (!o.authored && !o.inside && tdZoneAt(x, y)) return tdNo('authored') || null;   // an authored zone takes only its own slots (shop interiors still dress)
   if (!o.force && !tdFree(x, y, id, o)) return null;
   const po = { col: !o.nocol && !!ENV_COL[id] && (!!o.inside || o.force || TD_SOLID.test(id)) }; if (o.d !== undefined) po.d = o.d; const p = kitProp(id, x, y, po); if (!p) return null;
   TD.pts.push([x, y, /statue|stall|well|fountain|obelisk|wagon|gallows|banner/.test(id) ? Math.max(tdRad(id), 1.7) : (tdRad(id) || .2)]); TD.n++; if (o.town) TD.towns[o.town] = (TD.towns[o.town] || 0) + 1;
@@ -169,11 +172,7 @@ function tdInside(z) {
 /* hand-placed set pieces (global coordinates) per town; each is tried, and skipped when the ground there is not free */
 const TD_SETS = {
   abeerdoom: [
-    // Exchange Square: the fountain at the heart, the king's statue, lanterns at the corners, the market around it
-    ['td_fountain', 426.5, 1050.5, { road: 1 }], ['td_statue_king', 419.5, 1046.5, { road: 1 }], ['td_flowerbed', 431.5, 1046.5, { road: 1 }],
-    ['td_stall_produce', 398.5, 1046, { road: 1 }], ['td_stall_fish', 406.5, 1046, { road: 1 }], ['td_stall_cloth', 436.5, 1058, { road: 1 }],
-    ['td_stall_bread', 428.5, 1058.5, { road: 1 }], ['td_stall_meat', 416.5, 1058.5, { road: 1 }], ['td_stall_pottery', 444.5, 1057, { road: 1 }],
-    ['td_flower_cart', 412.5, 1040.5, { road: 1 }], ['td_handcart', 438.5, 1041.5, { road: 1 }], ['td_notice_board', 421.5, 1040.5, { road: 1 }],
+    // Exchange Square is an authored zone now (TD_AUTHORED.abeerdoom.exchange_square below)
     // Crown Green and the castle approach: banners, knights at the drawbridge, the lion pair
     ['td_statue_knight', 386.5, 986.5, { road: 1 }], ['td_statue_knight', 386.5, 995.5, { road: 1 }], ['td_banner_red', 390.5, 984.5, {}], ['td_banner_red', 390.5, 997.5, {}],
     ['td_statue_lion', 404.5, 986.5, {}], ['td_statue_lion', 404.5, 995.5, {}], ['td_obelisk', 398.5, 1002.5, {}],
@@ -182,6 +181,42 @@ const TD_SETS = {
     ['td_hay_wagon', 284.5, 1104.5, {}], ['td_hay_bales', 300.5, 1100.5, {}], ['td_hitching_rail', 294.5, 1110.5, {}] ],
   vespar: [], mynoc: [], quay: [] };
 
+/* authored zones (Abeerdoom urban masterplan Stage 1, docs/design/abeerdoom-urban-masterplan/STAGE0_SURVEY.md §5): a district
+   owns a rectangle and lists every prop in it by slot. The slots are placed first, with the normal tdPut and every tdFree rule
+   (never forced); then no automatic pass (sets, walls, streets, parks, plazas) puts anything inside the rectangle. A slot that
+   does not fit is skipped and reported in TD.authored with its reason, never moved or replaced. ?decor=debug prints the list. */
+const TD_AUTHORED = {
+  abeerdoom: [
+    { id: 'exchange_square', rect: [383.5, 1032.5, 444.9, 1062.9], slots: [
+      // one focal fountain with inward benches and beds
+      ['fountain.focal', 'td_fountain', 426.5, 1050.5], ['fountain.bench_w', 'td_bench_stone', 423.0, 1050.5], ['fountain.bench_e', 'td_bench_stone', 430.0, 1050.5],
+      ['fountain.bed_nw', 'td_flowerbed', 423.5, 1052.6], ['fountain.bed_ne', 'td_flowerbed', 429.5, 1052.6],
+      // the West Bank forecourt, kept clear and framed (the king walk leaves the door along y 1033.5)
+      ['forecourt.lamp_w', 'td_lantern', 397.5, 1036.0], ['forecourt.lamp_e', 'td_lantern', 403.5, 1036.0],
+      ['forecourt.planter_w', 'td_planter_box', 396.5, 1038.5], ['forecourt.planter_e', 'td_planter_box', 404.5, 1038.5],
+      // market row A west of King's Way and row B in front of Brightwater Provisions, stock at the stalls' backs
+      ['rowA.stall_produce', 'td_stall_produce', 410.5, 1037.5], ['rowA.stall_bread', 'td_stall_bread', 410.5, 1041.5],
+      ['rowA.flower_cart', 'td_flower_cart', 407.0, 1036.0], ['rowA.stock_crates', 'td_crates', 407.8, 1039.5],
+      ['rowB.stall_cloth', 'td_stall_cloth', 433.5, 1038.5], ['rowB.stall_pottery', 'td_stall_pottery', 433.5, 1042.5], ['rowB.stock_sacks', 'td_sacks', 436.2, 1040.5],
+      // the delivery corner beside the cart and packhorse
+      ['delivery.crates', 'td_crates', 387.5, 1052.8], ['delivery.barrels', 'td_barrels', 389.2, 1052.8],
+      // door aprons: the King's Rest and the Exchange Hall
+      ['kingsrest.planter_w', 'td_planter_box', 394.0, 1062.3], ['kingsrest.planter_e', 'td_planter_box', 400.0, 1062.3],
+      ['exhall.lamp_w', 'td_lantern', 425.0, 1062.3], ['exhall.lamp_e', 'td_lantern', 431.0, 1062.3],
+      // edge trees, the shrine framed by a lamp pair, corner lamps, a bench by the herald
+      ['edge.tree_nw', 'td_tree_planter', 386.5, 1040.5], ['edge.tree_w', 'td_tree_planter', 386.5, 1047.0],
+      ['edge.tree_se', 'td_tree_planter', 442.5, 1060.5], ['edge.tree_ne', 'td_tree_planter', 443.0, 1052.0],
+      ['shrine.lamp_w', 'td_lantern_double', 409.0, 1050.5], ['shrine.lamp_e', 'td_lantern_double', 420.0, 1050.5],
+      ['square.lamp_ne', 'td_lantern', 443.5, 1036.5], ['square.lamp_sw', 'td_lantern', 394.5, 1056.0],
+      ['herald.bench', 'td_bench_wood', 436.5, 1035.2] ] } ] };
+function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
+function tdAuthored(town) {
+  for (const z of TD_AUTHORED[town] || []) {
+    for (const [slot, id, x, y, o] of z.slots) { const w0 = Object.assign({}, TD.why), p = tdPut(id, x, y, Object.assign({ town, road: 1, authored: 1 }, o));
+      const why = p ? null : !tdHas(id) ? 'noart' : Object.keys(TD.why).find(k => (TD.why[k] || 0) !== (w0[k] || 0)) || '?';
+      TD.authored.push({ zone: z.id, slot, id, x, y, placed: !!p, why }); }
+    TD.zones.push(z); }   // closed to the automatic passes only after its own slots are in
+}
 /* the old canvas stand-ins (owner, 2026-11-29: "remove placeholders like this well or signs") are redrawn with the kit:
    every placed landmark keeps its spot, collider and save meaning; only its picture changes */
 const TD_SWAP = { well: 'td_well', bench: 'td_bench_wood', noticeboard: 'td_notice_board', trough: 'td_trough', hay: 'td_hay_bales', crates: 'td_crates', sacks: 'td_sacks',
@@ -210,6 +245,8 @@ function townDecor() {
   if (typeof ANN !== 'undefined') for (const z of ANN.zones) if (ids.has(z.id) || z.id === 'abeerdoom') zones.push(z);
   if (typeof AB_PLAN !== 'undefined' && !zones.some(z => z.id === 'abeerdoom')) { const [x0, y0, x1, y1] = AB_PLAN.box; zones.push({ id: 'abeerdoom', x0, y0, x1, y1 }); }
   if (typeof ZONES !== 'undefined' && ZONES.quay) zones.push(Object.assign({ id: 'quay' }, ZONES.quay));
+  for (const z of zones) tdAuthored(z.id);
+  if (TD_DEBUG && TD.authored.length && typeof console !== 'undefined') { console.info('[decor] authored slots: ' + TD.authored.filter(a => a.placed).length + ' of ' + TD.authored.length + ' placed'); console.table(TD.authored); }
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
   for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
 }
