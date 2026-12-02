@@ -251,6 +251,24 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
 - **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
 
+## vNEXT — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
+
+- The chain coif, leather cap, cloth cap, plate, leather and studded gorgets and the belt are modelled in Blender from the body (`tools/art-pipeline/blender/make_gear_piece.py`, no Ludo) and rendered as overlay sheets for both bodies, every clip (`helm_*`, `neck_*`, `belt_belt` jobs). The coif is a mail hood with the face bare. The player and NPCs with real equipment draw them (`n3NeckJob`, `n3BeltJob`).
+- The creator's clothing colour (or a dyed shirt or trousers) now tints the worn common and work clothes on the player, the way NPCs already were tinted. Models are neutral reference materials, so Stage 2's mask architecture can recolour them; no per-material sheets.
+- Jewellery is not drawn: rings, bracelets and necklaces are too small to read at 128 px cells, recorded here as the decision.
+- Contact sheet: `docs/qa/gear_pieces_contact_sheet.png` (idle, south frame, both bodies). Known nit: a small notch beside the forehead on the female coif.
+- Tests: `tests/hero3d-smoke/run.py` checks the mappings, every clip, that each piece changes the figure, the coif face and the tint colours.
+
+## vNEXT — per-piece armour: each worn piece shows on its own
+
+- **Armour is drawn piece by piece, the UO way.** Before, the chest piece picked one whole-body outfit, so a plate chest dressed you in full plate and leggings, sleeves and gloves never showed. Now every dressed set (common clothes, work clothes, leather, chain, plate) is also rendered as separate legs, feet, chest, arms, hands and head layers, and the game stacks the set worn in each slot back to front and outlines the whole figure once (`h3Pieces` and `h3Stack` in `src/game.js`).
+- **Which set each slot shows:** plate, chain or ringmail, leather or studded by the item worn there. An empty armour slot shows the clothes under it (the chest's own clothes when the chest is cloth, else common clothes), feet follow armoured leggings, and the head always comes from the common set so your face stays the same under any armour.
+- **Still to come:** bone armour has no art of its own yet and is drawn as leather; the gorget has no piece (the neck belongs to the chest model). NPCs keep their whole outfits (`src/npc3d.js`), and ghosts draw the whole outfit too.
+- **Art:** `piece_<set>_<slot>` sheets under `assets/art/blender/hero3d/v1.0.0/<body>/`, built by `tools/art-pipeline/build_hero3d.py` (new `pieces` step, `blender/piece_core.py`: each slot rendered with an inset copy of the body as a hidden holdout). Pieces render with Cycles at 16 samples, which also runs on a cloud machine with no GPU through the `bpy` wheel; `sf_render.py` learned `eevee_samples`, `cycles_samples` and to switch the Cycles add-on on. The pack step stops on a frame that rendered black.
+- **Robe, tabard, cloak and buckler now show on the player.** They used to be invisible on you (only NPCs drew them). A robe (nothing armoured on the chest) draws the robe outfit in the robe's colour, a tabard over mail the tabard outfit, a cloak over leather or cloth the hooded-cloak outfit; mixed gear (say a plate gauntlet under a robe) keeps the stacked pieces. The buckler draws the wooden shield model.
+- **Gear audit, what still has no art:** gorgets (no neck piece), chain coif, leather cap and cloth cap (no helmet model), bone and dragon armour, rings, bracelets, necklaces and belts, and shirt and trousers colours (the creator colour does not tint the 3D clothes). Each needs a new Blender model or Ludo art; none is built here.
+- **Tests:** `tests/hero3d-smoke/run.py` checks the slot-to-set mapping for mixed suits and that plate chest over leather leggings draws stacked from piece sheets on both bodies.
+
 ## v0.106 — ghosts loot nothing, carving needs a body (v0.105 audit)
 
 - **Ghosts touch no loot.** Dying closes an open loot window and cancels a corpse opening that was still pending; Take, Half, Take all and Carve refuse a ghost.
