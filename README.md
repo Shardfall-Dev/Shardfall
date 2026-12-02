@@ -196,6 +196,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Nothing is attached if the socket closes, or the character is deleted, while the hello is still loading. Reconnect within the grace period, takeover by a second connection and one-character-per-account-per-realm are unchanged.
 - Regression test: `tests/server/join-race.test.ts` (real server, WebSocket and PostgreSQL; forces both orders of resolution, same and different realm).
 
+## vNEXT — Bellkeeper art
+
+- **The Bellkeeper (boss of the Sunken Bell) is drawn from a Ludo model**: a hulking verdigris-and-barnacle bronze bell on two legs with heavy fists, rendered in Blender in the orc's contract (160 px cells, feet at 80,137, 8 independent directions) and packed into `assets/bestiary/v1.3.0` as the creature `bellkeeper` (idle 6, walk 12, attack 12 with the impact on column 7, hit 5, death 7 ending in the toppled bell). One colour variant (bronze), mask included. The sheet decodes on first sight like every own-layout sheet; until then, and if it ever fails, the old procedural bell (`drawMon 'bellkeeper'`) is drawn.
+- **Stats untouched.** No `MON` line changed; only the ecosystem note (`art:`) in `src/ecology.js`.
+- **Ludo spend: 7.5 credits** (concept 0.5, model with rig 5, four prompt clips 2.0; ledger batch `bellkeeper-v1` in `docs/art/bestiary2/ludo_ledger.tsv`). Sources, the 16 clip candidates and checksums: `assets/art/ludo/bellkeeper/v1.0.0/`.
+- **Why the moves are keyed by hand:** Ludo's prompt clips are 16 frames and the arms and skirt are skinned into one shell, so the candidates were either nearly still or tore the sleeves. New `tools/art-pipeline/blender/biped_keys.py` keys every move with whole-limb rotations (waddle, overhead slam, ring-on-hit, topple, idle); config `tools/art-pipeline/configs/bellkeeper.json`.
+- **Pipeline additions:** `sf_render.py` accepts `taa_samples` (fewer EEVEE anti-aliasing samples, for a machine without a GPU) and `look.max_metallic` (a metal creature renders black without an environment). `tests/bestiary-smoke/scenario.js` caps its approach distance at 1.2 tiles so the 2.6-reach boss is not pushed off its spawn tile.
+- Rendered in the cloud with Blender 5.3 as the `bpy` Python module (pip) on software GL; see `docs/art/bestiary2/runs/bellkeeper/SUMMARY.txt`.
+
 ## v0.112 — bosses take damage and hit like bosses
 
 - **Boss wards no longer swallow a fighter's damage.** A boss's ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow (`SF.BOSS_WARD_SHARE`), so every hit that gets past armour lands at least partly. Once broken, the ward comes back only `wardEvery` seconds later; before, the Bellkeeper re-formed it every 20 seconds even while it still stood. Ordinary creatures' wards (the bell sentinel) are unchanged.

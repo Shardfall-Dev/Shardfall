@@ -59,7 +59,7 @@ const ECO = {
   earth_elemental: { f: 'elementals', hab: ['caves', 'mines'], hours: 'always', temper: 'hostile', agg: .6, cour: 1, int: .2, nv: 1, hear: 6, terr: 10, social: 'solo', grp: [1, 1], resp: 360, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   sentinel:    { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: .7, cour: 1, int: .2, nv: 1, hear: 6, terr: 10, social: 'solo', grp: [1, 2], resp: 120, art: 'procedural', snd: null },
   captain:     { f: 'undead', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: .8, cour: 1, int: .6, nv: 1, hear: 8, terr: 12, social: 'solo', grp: [1, 1], resp: 180, art: 'scout tint', snd: null },
-  bellkeeper:  { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .5, nv: 1, hear: 10, terr: 8, social: 'solo', grp: [1, 1], resp: 600, art: 'procedural (boss)', snd: null, boss: true },
+  bellkeeper:  { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .5, nv: 1, hear: 10, terr: 8, social: 'solo', grp: [1, 1], resp: 600, art: 'Ludo model, own sheet (bestiary v1.3.0), procedural fallback (boss)', snd: null, boss: true },
   lich_lord:   { f: 'undead', hab: ['crypt'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .9, nv: 1, hear: 12, terr: 10, social: 'solo', grp: [1, 1], resp: 900, art: 'bestiary v1 (boss)', snd: null, boss: true } };
 const ECO_DEFAULT = { f: 'wildlife', hab: [], hours: 'always', temper: 'hostile', agg: .5, cour: .7, int: .3, nv: .5, hear: 6, terr: 12, social: 'solo', grp: [1, 1], resp: 90, art: '?', snd: null };
 const ecoP = t => ECO[t] || ECO_DEFAULT;

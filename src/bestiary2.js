@@ -125,6 +125,7 @@ const B2_WILD = {   // wild cells only (no town ground, not the starter slice): 
   plains: [['grey_wolf', 2, 2, 7, 3], ['horse', 2, 2, 8, 1], ['cow', 2, 2, 9, 4], ['sheep', 3, 3, 8, 2]],
   swamp: [['ratman', 3, 3, 2, 0], ['headless_one', 1, 1, 3, 1]] };
 function b2Species() {
+  if (MON.bellkeeper && !MON.bellkeeper.artScale) MON.bellkeeper.artScale = 1.2;   // the Bellkeeper's own sheet (v1.3.0) is rendered 2.3 m tall (92 px): drawn 1.2x it fills its 2.8 m / h 120 body (the MON stat line stays untouched)
   if (MON.great_hart) return;
   for (const id in B2) MON[id] = b2Derive(id);
   for (const id in B2) {
