@@ -139,9 +139,15 @@ export class Characters {
     return r.rowCount || 0;
   }
   /* save a character's items exactly as the world holds them (Server Items v1): in one transaction its rows are replaced by the
-     current list; an item that arrived from someone else (a looted body, a pile) moves to this character by its id */
-  async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[]) {
+     current list; an item that arrived from someone else (a looted body, a pile) moves to this character by its id;
+     progress (SF-QA-023): the character's skills, stats, health, mana and death are written in the same transaction, so a paid
+     lesson (gold in the items, the skill on the character) or a death (the pack on the body, the ghost on the character) is
+     saved whole or not at all. */
+  async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
+    progress?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number }) {
     await tx(this.db, async c => {
+      if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
+        [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
       await c.query('delete from game.items where character_id = $1', [characterId]);
       if (!rows.length) return;
       await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)

@@ -51,23 +51,66 @@ export class Gateway {
     world.onInventory = (a: Actor) => { void this.saveItems(a); };
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
-  /* save a character's items (Server Items v1). The rows are taken now, and every save in the server runs in one queue, in the
-     order the changes happened: an item handed from one character to another (a body looted by its owner, a pile picked up) is
-     always written to its latest holder last. A failed save is retried with the next change or the next periodic save. */
+  /* Saving (Server Items v1, SF-QA-018). Every write of character state — items and positions alike — is taken from the live
+     actor when it is queued and runs in one queue, in the order the changes happened: an item handed from one character to
+     another (a body looted by its owner, a pile picked up) is always written to its latest holder last, and an older capture of
+     a character can never land after a newer one. Per character the gateway remembers its latest queued write (pending), so a
+     hello for a character that is not in the world waits for that character's own writes (and only when it has some) before it
+     reads the database. A write that fails is retried: on the live actor through its dirty flags, and for a character that has
+     already left the world through `unsaved`, which the periodic save, the next hello and shutdown retry. */
   private itemQueue: Promise<void> = Promise.resolve();
+  private pending = new Map<string, Promise<void>>();
+  private unsaved = new Map<string, { a: Actor; items: boolean; pos: boolean }>();
+  private removals = new Map<string, number>();
+  private queue(ids: string[], job: () => Promise<unknown>, failed: (e: Error) => void, done: () => void) {
+    const p = this.itemQueue.then(job).then(done, e => failed(e as Error));
+    this.itemQueue = p;
+    for (const id of ids) { this.pending.set(id, p); void p.then(() => { if (this.pending.get(id) === p) this.pending.delete(id); }); }
+    return p;
+  }
+  private gone(a: Actor) { return this.world.actors.get(a.characterId) !== a; }
+  private mark(a: Actor, what: 'items' | 'pos', bad: boolean) {
+    let u = this.unsaved.get(a.characterId);
+    if (bad) { if (!u || u.a !== a) this.unsaved.set(a.characterId, u = { a, items: false, pos: false }); u[what] = true; return; }
+    if (u && u.a === a) { u[what] = false; if (!u.items && !u.pos) this.unsaved.delete(a.characterId); }
+  }
+  /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
+  private progressOf(a: Actor) { return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: a.ch.str, dex: a.ch.dex, int: a.ch.int }; }
   private saveItems(a: Actor) {
     if (!a.ch || this.stopping) return this.itemQueue;
-    const id = a.characterId, rows = rowsOf(a.ch);
-    this.itemQueue = this.itemQueue.then(() => this.chars.saveInventory(id, rows)).then(() => undefined, e => { a.invDirty = true; this.log.error({ err: (e as Error).message, character: id }, 'saving items failed'); });
-    return this.itemQueue;
+    const id = a.characterId, rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
+    return this.queue([id], () => this.chars.saveInventory(id, rows, progress),
+      e => { if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+      () => this.mark(a, 'items', false));
   }
   /* save positions (never blocks the tick; failures are logged and retried at the next save) */
   private persist(list: Actor[]) {
     if (!list.length || this.stopping) return Promise.resolve();
     for (const a of list) if (a.invDirty) { a.invDirty = false; void this.saveItems(a); }
-    return this.chars.savePositions(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam,
-      combat: a.ch ? { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: a.ch.str, dex: a.ch.dex, int: a.ch.int } : undefined })))
-      .then(() => undefined, e => { for (const a of list) a.dirty = true; this.log.error({ err: (e as Error).message }, 'saving positions failed'); });
+    const rows = JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, combat: a.ch ? this.progressOf(a) : undefined }))));
+    /* a character whose items write failed keeps its progress for that items write (SF-QA-023: never the skill without the gold) */
+    const itemsBehind = (a: Actor) => this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty;
+    return this.queue(list.map(a => a.characterId), () => this.chars.savePositions(rows.map((r: any, i: number) => itemsBehind(list[i]) ? Object.assign(r, { combat: undefined }) : r)),
+      e => { for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
+      () => { for (const a of list) this.mark(a, 'pos', false); });
+  }
+  /* retry the writes that failed for characters no longer in the world */
+  private retryUnsaved(only?: string) {
+    for (const u of [...this.unsaved.values()]) {
+      if (only && u.a.characterId !== only) continue;
+      if (u.items) void this.saveItems(u.a);
+      if (u.pos) void this.persist([u.a]);
+    }
+  }
+  /* load barrier (SF-QA-018): before a character that is not in the world is read from the database, its own queued writes
+     settle and its failed ones are retried; true when the database now holds its latest state */
+  private async settled(characterId: string) {
+    for (let i = 0; i < 3; i++) {
+      if (this.unsaved.has(characterId)) this.retryUnsaved(characterId);
+      const p = this.pending.get(characterId); if (!p) break;
+      await p;
+    }
+    return !this.unsaved.has(characterId) && !this.pending.has(characterId);
   }
 
   register(app: FastifyInstance) {
@@ -82,7 +125,7 @@ export class Gateway {
     } as any, (socket: WebSocket, req: FastifyRequest) => this.open(socket, req));
     this.heartbeat = setInterval(() => this.beat(), P.HEARTBEAT_MS);
     this.sessionCheck = setInterval(() => { this.checkSessions().catch(e => this.log.error({ err: e.message }, 'session check failed')); }, SESSION_CHECK_MS);
-    this.saver = setInterval(() => { for (const a of this.world.takeInvDirty()) void this.saveItems(a); void this.persist(this.world.takeDirty()); }, SAVE_MS);
+    this.saver = setInterval(() => { for (const a of this.world.takeInvDirty()) void this.saveItems(a); void this.persist(this.world.takeDirty()); this.retryUnsaved(); }, SAVE_MS);
   }
 
   private open(socket: WebSocket, req: FastifyRequest) {
@@ -129,9 +172,19 @@ export class Gateway {
   private async hello(c: Conn, characterId: string, reqId?: string) {
     if (c.characterId || c.joining) return this.error(c, 'already_joined', 'This connection already plays a character.', reqId);
     c.joining = characterId;
-    let ch: Awaited<ReturnType<Characters['snapshot']>>;
-    try { ch = await this.chars.snapshot(c.accountId, characterId); } finally { c.joining = null; }
+    let ch: Awaited<ReturnType<Characters['snapshot']>> = null, fresh = false;
+    try {
+      /* SF-QA-018: a character out of the world is read only after its own writes are in; if it leaves the world while it is
+         being read (grace over, another character of the account), the read is repeated after that save */
+      for (let i = 0; i < 3 && !fresh; i++) {
+        const gen = this.removals.get(characterId) || 0;
+        if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
+        ch = await this.chars.snapshot(c.accountId, characterId);
+        fresh = (this.removals.get(characterId) || 0) === gen;
+      }
+    } finally { c.joining = null; }
     if (c.closed || c.socket.readyState !== 1) return;   // closed (or closing: kicked, signed out, character deleted) while loading
+    if (!fresh) { c.log.warn({ character: characterId }, 'character not saved yet'); return this.error(c, 'try_later', 'Your character is still being saved. Try again in a moment.', reqId); }
     if (!ch) { this.error(c, 'not_found', 'Character not found.', reqId); return this.close(c, P.CLOSE.FORBIDDEN, 'not your character', true); }
     // one character per account per realm: another character of this account in the same realm is taken over
     for (const e of [...this.presence.values()]) if (e.accountId === c.accountId && e.realmId === ch.realmId && e.characterId !== characterId) {
@@ -197,7 +250,8 @@ export class Gateway {
     if (e.graceTimer) clearTimeout(e.graceTimer);
     if (this.presence.get(e.characterId) !== e) return;
     this.presence.delete(e.characterId);
-    const a = this.world.remove(e.characterId); if (a) { if (a.ch) void this.saveItems(a); void this.persist([a]); }
+    const a = this.world.remove(e.characterId);
+    if (a) { this.removals.set(e.characterId, (this.removals.get(e.characterId) || 0) + 1); if (a.ch) void this.saveItems(a); void this.persist([a]); }
     this.broadcast(e.realmId, 'presence.leave', { characterId: e.characterId }, e.characterId);
   }
 
@@ -252,6 +306,7 @@ export class Gateway {
   async shutdown() {
     if (this.heartbeat) clearInterval(this.heartbeat); if (this.sessionCheck) clearInterval(this.sessionCheck); if (this.saver) clearInterval(this.saver);
     for (const a of this.world.actors.values()) if (a.ch) void this.saveItems(a);
+    this.retryUnsaved();   // characters that left with a failed write (SF-QA-018)
     await this.persist([...this.world.actors.values()]); await this.itemQueue; this.stopping = true;   // everything is saved; late socket closes save nothing more
     for (const e of this.presence.values()) if (e.graceTimer) clearTimeout(e.graceTimer);
     for (const c of [...this.conns]) { c.noGrace = true; this.send(c, 'kicked', { reason: 'server_restart' }, undefined, true); try { c.socket.close(P.CLOSE.GOING_AWAY, 'server restart'); } catch { /* */ } }
