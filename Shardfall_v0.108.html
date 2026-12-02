@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.106</title>
+<title>Shardfall v0.108</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -8614,9 +8614,9 @@ function devDraw(camX, camY) {
 function ecoSpecies() {
   if (MON.deer) return;
   const x2 = d => { if (!d._x2) { d._x2 = 1; d.dmg = d.dmg.map(v => v * 2); } return d; };   // the same creature-damage doubling every MON entry gets
-  MON.deer = x2({ n: 'red deer', col: '#8a5a36', size: 1.1, h: 54, hp: 34, atk: 30, def: 45, dmg: [3, 5], reach: 1.2, tele: .6, rec: 1.4, speed: 5.4, aggro: 12, leash: 34, armor: 6, diff: 30, tame: 40, loot: {}, skin: { hide: [2, 3], meat: [3, 4], sinew: [1, 1] } });
+  MON.deer = x2({ n: 'red deer', col: '#8a5a36', size: 1.1, h: 74, hp: 34, atk: 30, def: 45, dmg: [3, 5], reach: 1.2, tele: .6, rec: 1.4, speed: 5.4, aggro: 12, leash: 34, armor: 6, diff: 30, tame: 40, loot: {}, skin: { hide: [2, 3], meat: [3, 4], sinew: [1, 1] } });
   MON.hare = x2({ n: 'brown hare', col: '#8a7458', size: .55, h: 22, hp: 8, atk: 20, def: 50, dmg: [1, 2], reach: 1, tele: .5, rec: 1.2, speed: 5.8, aggro: 9, leash: 24, armor: 0, diff: 15, tame: 15, loot: {}, skin: { hide: [1, 1], meat: [1, 1] } });
-  MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 64, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
+  MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 78, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
@@ -9110,8 +9110,8 @@ const B2 = {
   ogre:           { own: 1, base: 'troll', baseRef: 'troll', n: 'ogre', size: 1.8, artScale: 1.4, set: { h: 137 }, eco: { f: 'giants', hab: ['forest', 'mountain pass'], hours: 'always', temper: 'territorial', grp: [1, 1], resp: 330 } },
   cyclops:        { own: 1, base: 'ettin', baseRef: 'ettin', n: 'cyclops', size: 2.4, artScale: 1.85, set: { h: 207 }, adjust: { hpK: 1.8 }, eco: { f: 'giants', hab: ['mountain pass'], hours: 'always', temper: 'territorial', grp: [1, 1], resp: 600 }, why: 'the UO ratio against the ettin would give 2.4x hit points (455); capped at 1.8x so it stays under the Lich Lord (520) and the Bellkeeper (450)' },
   cougar:         { own: 1, base: 'dire_wolf', baseRef: 'dire_wolf', n: 'cougar', size: .95, set: { h: 54 }, eco: { f: 'predators', hab: ['forest', 'mountain'], hours: 'dusk', temper: 'hostile', prey: ['deer', 'hare', 'boar'], social: 'solo', grp: [1, 1], call: 0, resp: 240 } },
-  horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, set: { h: 80 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'not rideable yet: mounts are a separate system (catalogue status gated:mounts); wild and tameable only' },
-  cow:            { own: 1, base: 'deer', baseRef: 'hind', n: 'cow', size: 1.35, set: { h: 60, speed: 2.6 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [1, 2], social: 'herd', resp: 180 } },
+  horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, artScale: 1.3, set: { h: 102 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'not rideable yet: mounts are a separate system (catalogue status gated:mounts); wild and tameable only' },
+  cow:            { own: 1, base: 'deer', baseRef: 'hind', n: 'cow', size: 1.35, artScale: 1.15, set: { h: 68, speed: 2.6 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [1, 2], social: 'herd', resp: 180 } },
   sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } } };
 const B2_CAST = { 4: [9, 13], 5: [11, 16], 6: [13, 19] };   // spell damage by circle, before the creature-damage doubling (the wisp is 4, the Lich Lord's bolt 6)
 const B2_LOG = [];   // what the derivation did, for the audit doc and tests (window.__SF.B2_LOG)
@@ -14613,7 +14613,7 @@ function wildArt(g, type, fr, atk, col) {
 function beastSprite(e) {
   const mv = e.speed > .3, fr = mv ? Math.floor(GT * 9) % 4 : 0, atk = e.state === 'strike' ? 1 : 0, face = (SECT_ANG[e.sect || 0] > 90 && SECT_ANG[e.sect || 0] < 270) ? -1 : 1;
   const k = e.type + fr + atk + face; let s = SPR.get(k); if (s) return s;
-  const md = MON[e.type], at = md.art || e.type, sc = md.art ? md.artScale || 1 : 1;   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
+  const md = MON[e.type], at = md.art || e.type, sc = (md.art ? md.artScale || 1 : 1) * ({ deer: 1.35, bear: 1.2 }[at] || 1);   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
   const dm = ({ bellkeeper: [180, 150, 90, 140], sentinel: [100, 100, 50, 92], bear: [100, 84, 46, 72], deer: [80, 84, 40, 76] }[at] || [72, 60, 36, 54]).map(v => Math.round(v * sc));
   const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, md.col); else beastArt(g, at, fr, atk, md.col);
   s = outlined(pixelize(c)); s.ox = dm[2] + 1; s.oy = dm[3] + 1; SPR.set(k, s); return s;
