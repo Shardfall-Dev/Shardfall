@@ -134,7 +134,7 @@
    "war_hammer",
    "Hammer"
   ],
-  "mace": [
+  "warmace": [
    "war_mace",
    "Hammer"
   ],
@@ -149,6 +149,142 @@
   "heavycrossbow": [
    "heavy_crossbow",
    "Crossbow"
+  ],
+  "broadsword": [
+   "broadsword",
+   "Sword"
+  ],
+  "vikingsword": [
+   "northern_sword",
+   "Sword"
+  ],
+  "katana": [
+   "katana",
+   "Sword"
+  ],
+  "scimitar": [
+   "scimitar",
+   "Sword"
+  ],
+  "cutlass": [
+   "cutlass",
+   "Sword"
+  ],
+  "boneharvester": [
+   "bone_harvester",
+   "Sword"
+  ],
+  "crescentblade": [
+   "crescent_blade",
+   "Glaive"
+  ],
+  "axe": [
+   "axe",
+   "Glaive"
+  ],
+  "doubleaxe": [
+   "double_axe",
+   "Glaive"
+  ],
+  "executionersaxe": [
+   "executioner_axe",
+   "Glaive"
+  ],
+  "largebattleaxe": [
+   "large_battle_axe",
+   "Glaive"
+  ],
+  "twohandedaxe": [
+   "two_handed_axe",
+   "Glaive"
+  ],
+  "bardiche": [
+   "bardiche",
+   "Glaive"
+  ],
+  "scythe": [
+   "scythe",
+   "Glaive"
+  ],
+  "warfork": [
+   "war_fork",
+   "Glaive"
+  ],
+  "shortspear": [
+   "short_spear",
+   "Glaive"
+  ],
+  "pike": [
+   "pike",
+   "Glaive"
+  ],
+  "lance": [
+   "lance",
+   "Glaive"
+  ],
+  "doublestaff": [
+   "double_staff",
+   "Glaive"
+  ],
+  "sai": [
+   "sai",
+   "Dagger"
+  ],
+  "club": [
+   "club",
+   "Hammer"
+  ],
+  "mace": [
+   "mace",
+   "Hammer"
+  ],
+  "maul": [
+   "maul",
+   "Hammer"
+  ],
+  "hammerpick": [
+   "hammer_pick",
+   "Hammer"
+  ],
+  "scepter": [
+   "scepter",
+   "Hammer"
+  ],
+  "blackstaff": [
+   "black_staff",
+   "Glaive"
+  ],
+  "gnarledstaff": [
+   "gnarled_staff",
+   "Glaive"
+  ],
+  "quarterstaff": [
+   "quarterstaff",
+   "Glaive"
+  ],
+  "tetsubo": [
+   "tetsubo",
+   "Hammer"
+  ],
+  "compositebow": [
+   "composite_bow",
+   "Shortbow"
+  ],
+  "repeatingcrossbow": [
+   "repeating_crossbow",
+   "Crossbow"
+  ],
+  "cleaver": [
+   "cleaver",
+   "Sword"
+  ],
+  "butcherknife": [
+   "butcher_knife",
+   "Dagger"
+  ],
+  "crook": [
+   "crook",
+   "Glaive"
   ]
  },
  "helmets": {
@@ -427,7 +563,95 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_bardiche": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_battle_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_black_staff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_bone_harvester": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_broadsword": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_butcher_knife": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_cleaver": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_club": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_composite_bow": [
+    "Bow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_crescent_blade": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_crook": [
     "Idle",
     "Polearm",
     "Run",
@@ -443,6 +667,14 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_cutlass": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_dagger": [
     "Idle",
     "Run",
@@ -451,9 +683,49 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_double_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_double_staff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_executioner_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_glaive": [
     "Idle",
     "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_gnarled_staff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_hammer_pick": [
+    "Bash1h",
+    "Idle",
     "Run",
     "Walk",
     "WarIdle",
@@ -475,6 +747,14 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_katana": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_knife": [
     "Idle",
     "Run",
@@ -491,7 +771,47 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_lance": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_large_battle_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_longsword": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_mace": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_maul": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_northern_sword": [
     "Idle",
     "Run",
     "Slash1h",
@@ -502,6 +822,70 @@
    "weapon_pickaxe": [
     "Bash1h",
     "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_pike": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_quarterstaff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_repeating_crossbow": [
+    "Crossbow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_sai": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_scepter": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_scimitar": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_scythe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_short_spear": [
+    "Idle",
+    "Polearm",
     "Run",
     "Walk",
     "WarIdle",
@@ -523,10 +907,34 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_tetsubo": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_two_handed_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_war_axe": [
     "Idle",
     "Run",
     "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_fork": [
+    "Idle",
+    "Polearm",
+    "Run",
     "Walk",
     "WarIdle",
     "WarWalk"
@@ -809,7 +1217,95 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_bardiche": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_battle_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_black_staff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_bone_harvester": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_broadsword": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_butcher_knife": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_cleaver": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_club": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_composite_bow": [
+    "Bow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_crescent_blade": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_crook": [
     "Idle",
     "Polearm",
     "Run",
@@ -825,6 +1321,14 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_cutlass": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_dagger": [
     "Idle",
     "Run",
@@ -833,9 +1337,49 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_double_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_double_staff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_executioner_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_glaive": [
     "Idle",
     "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_gnarled_staff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_hammer_pick": [
+    "Bash1h",
+    "Idle",
     "Run",
     "Walk",
     "WarIdle",
@@ -857,6 +1401,14 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_katana": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_knife": [
     "Idle",
     "Run",
@@ -873,7 +1425,47 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_lance": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_large_battle_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_longsword": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_mace": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_maul": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_northern_sword": [
     "Idle",
     "Run",
     "Slash1h",
@@ -884,6 +1476,70 @@
    "weapon_pickaxe": [
     "Bash1h",
     "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_pike": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_quarterstaff": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_repeating_crossbow": [
+    "Crossbow",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_sai": [
+    "Idle",
+    "Run",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_scepter": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_scimitar": [
+    "Idle",
+    "Run",
+    "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_scythe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_short_spear": [
+    "Idle",
+    "Polearm",
     "Run",
     "Walk",
     "WarIdle",
@@ -905,10 +1561,34 @@
     "WarIdle",
     "WarWalk"
    ],
+   "weapon_tetsubo": [
+    "Bash1h",
+    "Idle",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_two_handed_axe": [
+    "Idle",
+    "Polearm",
+    "Run",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "weapon_war_axe": [
     "Idle",
     "Run",
     "Slash1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "weapon_war_fork": [
+    "Idle",
+    "Polearm",
+    "Run",
     "Walk",
     "WarIdle",
     "WarWalk"
