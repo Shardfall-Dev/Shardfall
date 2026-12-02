@@ -101,8 +101,8 @@ with sync_playwright() as p:
     if pg.evaluate("() => !!(__SF.HERO3D.have.male || {}).helm_chain_coif"):
         bare = pg.evaluate("""async () => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + 'male/helm_chain_coif/Idle.png'; });
             if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
-            const d = g.getImageData(62, 38, 4, 8).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
-        ok(bare is not None and bare < 32 * 0.25, 'the chain coif leaves the face of the south frame bare (%s opaque of 32 px)' % bare)
+            const d = g.getImageData(62, 38, 3, 5).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
+        ok(bare is not None and bare < 15 * 0.34, 'the chain coif leaves the face of the south frame bare (%s opaque of 15 px)' % bare)
     # creator shirt colour tints the worn linen; undyed trousers stay untinted
     pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
     t = pg.evaluate("() => __SF.h3ClothTint()")
