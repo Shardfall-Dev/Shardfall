@@ -13,6 +13,7 @@ Steps (each per body):
   render   sf_render.py: outfit layer alone; weapon layer with the body as holdout -> WORK/render/<body>/<job>/...
   pack     one sheet per clip (rows S SW W NW N NE E SE, 128 px cells, outline, 256 colours) -> OUT/<body>/<job>/<Clip>.png
   pieces   piece_core.py on the fit: the outfit's slot collections apart + a hidden body core -> WORK/<body>_piece_<set>.blend
+           (a pieces.derived set, bone or dragon, first adds its plates to its base set's fit with make_scale_set.py)
            rendered one slot at a time with the core as holdout, packed as OUT/<body>/piece_<set>_<slot>/<Clip>.png (no outline:
            the game stacks pieces of different sets and outlines the whole figure)
   embed    src/hero3d-art.js: the HERO3D table the game reads (paths, clips, families, game weapons)
@@ -129,12 +130,17 @@ def main():
                 blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
                 blender(o, hands, 'merge_outfit.py', [os.path.abspath(os.path.join(ROOT, blend))], lg + '_merge.log')
             if layer == 'piece' and ('fit' in steps or 'pieces' in steps) and stale(blend, o):
-                s = job[len('piece_'):]; S = C['outfits'][s]; fit = os.path.join(W, '%s_outfit_%s_fit.blend' % (body, s)); hands = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, s))
+                s = job[len('piece_'):]; dv = (C['pieces'].get('derived') or {}).get(s)   # bone, dragon: plates on a base set's fitted outfit
+                bs = dv['base'] if dv else s; S = C['outfits'][bs]
+                fit = os.path.join(W, '%s_outfit_%s_fit.blend' % (body, bs)); hands = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, bs))
                 lg = os.path.join(ROOT, W, 'logs', '%s_%s' % (body, job))
-                if stale(hands, o) or o['force']:
-                    if stale(fit, o) or o['force']:
-                        blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
+                if stale(hands, o) or (o['force'] and not dv):
+                    if stale(fit, o) or (o['force'] and not dv):
+                        blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % bs, '--name', 'ludo_' + bs, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
                     blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
+                if dv:
+                    dh = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, s))
+                    blender(o, hands, dv['script'], ['--pattern', dv['pattern'], '--out', os.path.abspath(os.path.join(ROOT, dh))], lg + '_plates.log'); hands = dh
                 blender(o, hands, 'piece_core.py', [os.path.abspath(os.path.join(ROOT, blend)), '--inset', str(C['pieces'].get('inset', 0.025))], lg + '_core.log')
             gear = C.get('gear') or {}; gk = job[len(layer) + 1:]
             if layer in ('helm', 'neck', 'belt') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item

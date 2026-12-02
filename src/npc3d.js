@@ -6,7 +6,7 @@
    What an NPC looks like (n3Look):
      · body: the wardrobe identity (male or female, stable per actor id);
      · outfit sheet from the chest piece, exactly like the player: plate → plate, chain or ringmail → chain, leather, studded
-       or bone → leather; otherwise the work clothes (shirt and apron) for apron trades and labourers, else the common clothes;
+       or bone or dragon → leather (their own art is per piece, player only); otherwise the work clothes (shirt and apron) for apron trades and labourers, else the common clothes;
      · colour: the common and work clothes take the wardrobe palette (shirt, or robe, colour on the cloth between shoulders
        and hem; trouser colour on the dark cloth below it) through a luminance-keeping recolour, so a crowd varies without new art; armour keeps its rendered look;
      · held: the wardrobe weapon (guards, bandits) or the working prop when it is one of the rendered tools (pickaxe, hatchet,
@@ -28,7 +28,7 @@ const N3_WORK = new Set(['blacksmith', 'farmer', 'fisher', 'fishmonger', 'sailor
 const N3_PROP = { pickaxe: 'pickaxe', hatchet: 'hatchet', knife: 'knife' };   // wardrobe props that are rendered game tools → HERO3D.weapons key
 function n3OutfitOf(chestId, work) {
   const ch = chestId || '';
-  if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone)/.test(ch)) return 'leather';
+  if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone|dragon)/.test(ch)) return 'leather';
   return work ? 'work' : 'common';
 }
 const n3HelmJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[id]; return m ? 'helm_' + m : null; };

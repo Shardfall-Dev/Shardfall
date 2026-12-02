@@ -2376,17 +2376,22 @@ function playerClip() {
 const H3 = { img: {}, ghost: {}, off: (() => { try { return location.protocol === 'file:' || new URLSearchParams(location.search).get('hero3d') === '0'; } catch (_) { return false; } })() };
 function h3Outfit() {
   const q = P.equip || {}, ch = (q.chest && q.chest.id) || '';
-  if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone)/.test(ch)) return 'leather';
+  if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone|dragon)/.test(ch)) return 'leather';
   return q.tunic ? 'work' : 'common';
 }
 /* per-piece armour (UO paperdoll stacking): every dressed set is also rendered one slot at a time (piece_<set>_<slot> sheets,
    tools/art-pipeline/build_hero3d.py "pieces"), so a plate chest over leather leggings shows exactly that. Each slot takes the set
    of the armour worn there; an empty armour slot shows the clothes under it (the chest's own set when the chest is cloth, else
    common clothes), feet follow armoured leggings, and the head always comes from HERO3D.pieces.head_from so the face never
-   changes. Bone has no art of its own yet and is drawn as leather; the gorget has no piece (the neck belongs to the chest). */
-const h3Set = it => { const id = (it && it.id) || ''; return /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^(leather|studded|bone)/.test(id) ? 'leather' : null; };
+   changes. Bone and dragon armour have piece sets of their own (bone plates lashed over leather; dragon is the same geometry in
+   red scale until it gets its own art); with sheets that lack them they fall back to leather. The gorget has no piece (the neck
+   belongs to the chest). */
+const h3Set = it => {
+  const id = (it && it.id) || '', own = s => HERO3D.pieces && HERO3D.pieces.sets.indexOf(s) >= 0 ? s : 'leather';
+  return /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^bone/.test(id) ? own('bone') : /^dragon/.test(id) ? own('dragon') : /^(leather|studded)/.test(id) ? 'leather' : null;
+};
 function h3Pieces() {
-  const q = P.equip || {}, PC = HERO3D.pieces; if (!PC) return null; const chest = h3Outfit(), cloth = chest === 'common' || chest === 'work' ? chest : 'common';
+  const q = P.equip || {}, PC = HERO3D.pieces; if (!PC) return null; const ch = h3Outfit(), cloth = ch === 'common' || ch === 'work' ? ch : 'common', chest = h3Set(q.chest) || ch;
   const legs = h3Set(q.legs), S = { legs: legs || cloth, feet: legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || cloth };
   S[PC.head_slot] = PC.head_from; return PC.order.map(sl => 'piece_' + S[sl] + '_' + sl);
 }
