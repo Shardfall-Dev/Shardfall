@@ -15,8 +15,8 @@ Baseline of this check: main `6e8c5da` (v0.113, 2026-12-02). Audit baseline: `e5
 | SF-QA-014 | P0 candidate | REPRODUCED (rules level, executed in Stage 0); DB theft unproven | `src/rules.js` SF.transfer ~514-528; `server/src/world/items.ts` stamp ~47-53; `server/src/characters/service.ts` saveInventory ~143-153; `server/src/world/world.ts` pickup/inventoryChanged | 1 | Opus med | Stage 1 thread already running in parallel; do not start a second |
 | SF-QA-018 | P0/P1 candidate | OPEN | `gateway.ts` itemQueue/saveItems 57-69, removeEntry ~196-201, hello 129-160; `world.ts` add ~190 | 2 | Opus med | none |
 | SF-QA-023 | P1 candidate | OPEN | `economy.ts` train 68-73; `world.ts` counter ~547-549; `service.ts` savePositions/saveInventory | 2 (with 018) | Opus med | none |
-| SF-QA-015 | P1 | OPEN | `gateway.ts` send/write/flush ~209-229; `src/online.js` ~103-105 | 3 | Opus med | none |
-| SF-QA-022 | P1 candidate | OPEN | `gateway.ts` resync ~123; `src/online.js` ~104-105 | 3 (after 015) | Opus med | none |
+| SF-QA-015 | P1 | FIXED-TESTED (Stage 3 PR: red then green in `tests/server/net-order.test.ts`, browser check in `tests/e2e/online_flow.py`) | `gateway.ts` send/write/flush ~209-229; `src/online.js` ~103-105 | 3 | Opus med | none |
+| SF-QA-022 | P1 candidate | FIXED-TESTED (Stage 3 PR: live resync, no DB read, `tests/server/net-order.test.ts`; browser rebuild in `tests/e2e/online_flow.py`) | `gateway.ts` resync ~123; `src/online.js` ~104-105 | 3 (after 015) | Opus med | none |
 | SF-QA-016 | P1 | OPEN | `world.ts` add resume ~190-192, input ~215; `src/online.js` owEnter seq:0, owResume | 4 | Opus med | none |
 | SF-QA-017 | P1 | OPEN | `src/online.js` owResume (W.nid never updated), owEnt, owCombat | 4 | Opus med | none |
 | SF-QA-019 | P2 | OPEN | `world.ts` add resume branch `had.info = o.info`; `gateway.ts` hello (wornOf from DB snapshot) | 4 | Opus med | none |

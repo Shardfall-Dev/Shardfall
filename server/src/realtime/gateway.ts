@@ -120,7 +120,25 @@ export class Gateway {
       if (why) this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true);
       return;
     }
-    if (m.type === 'resync') { const ch = await this.chars.snapshot(c.accountId, c.characterId); if (!ch) return this.close(c, P.CLOSE.FORBIDDEN, 'character gone', true); return this.send(c, 'snapshot', { tick: this.world.tick, character: ch, presence: this.others(c) }, m.id); }
+    if (m.type === 'resync') return this.resync(c, m.id);
+  }
+
+  /* resync (SF-QA-022): the client saw a gap and asks for the truth again. It is answered from the live world, never from the
+     last save: the snapshot carries who the character is and its live self (position, vitals, stance), then come the live
+     inventory and, from the next tick, every actor in view again (the client clears its view when the snapshot arrives).
+     Everything goes through the ordered queue, after whatever was already queued. Only a character with no world actor (gone
+     between messages) falls back to the database. */
+  private async resync(c: Conn, reqId?: string) {
+    const id = c.characterId!; const e = this.presence.get(id); const a = this.world.actors.get(id);
+    if (!e || !a || e.conn !== c) {
+      const ch = await this.chars.snapshot(c.accountId, id); if (!ch) return this.close(c, P.CLOSE.FORBIDDEN, 'character gone', true);
+      return this.send(c, 'snapshot', { tick: this.world.tick, character: ch, presence: this.others(c) }, reqId);
+    }
+    const i = e.info;
+    this.send(c, 'snapshot', { tick: this.world.tick, live: true, character: { id, name: i.name, body: i.body, appearance: i.appearance, startingTown: i.town, title: i.title },
+      presence: this.others(c), you: this.world.selfPayload(a) }, reqId);
+    this.world.sendInventory(id);
+    this.world.reannounce(id);
   }
 
   /* One character per connection (SF-QA-004): the connection is marked as joining before the snapshot is awaited, so a second
@@ -205,11 +223,14 @@ export class Gateway {
     for (const e of this.presence.values()) if (e.realmId === realmId && e.conn && e.characterId !== except) this.send(e.conn, type, payload);
   }
 
-  /* queue a message for the next tick flush (now = true sends at once: replies, welcome, kicks) */
+  /* queue a message for the next tick flush (now = true sends at once: replies, welcome, kicks). Every message is numbered
+     here, so the wire must carry them in this order (SF-QA-015): a message sent now first writes whatever is still queued
+     for this connection, then itself — never seq n+1 before seq n, which the client would take for a gap and resync. The
+     socket's byte limit (MAX_BUFFERED) still closes a slow consumer in write(). */
   private send(c: Conn, type: string, payload: object, id?: string, now = false) {
     if (c.closed) return;
     const text = P.encode(type, payload, { id, seq: ++c.seq });
-    if (now) return this.write(c, text);
+    if (now) { this.flushOne(c); return this.write(c, text); }
     if (c.outbox.length >= MAX_OUTBOX) { c.log.warn('send queue full'); return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
     c.outbox.push(text);
   }

@@ -132,14 +132,14 @@ server message (a gap triggers `resync`).
 | --- | --- |
 | `hello { characterId }` | join with one of your own characters |
 | `ping { t }` | latency; answered with `pong { t, tick, serverTime }` |
-| `resync {}` | ask for a fresh `snapshot` |
+| `resync {}` | ask for a fresh `snapshot`: answered from the live world (`live: true`, `you`), followed by `inv` and every actor in view again; no database read (SF-QA-022) |
 | anything else | `move`, `attack`, `cast`, `equip`, `pickup`, `drop`, `trade`, `gold`, `skill`, `stat`, `inventory`, `damage`, `craft`, `loot`, `say` are **refused** with `not_authoritative`; unknown types with `unknown_type` |
 
 | Server → client | |
 | --- | --- |
 | `welcome { protocol, tick, tickMs, serverAuthoritative: false, character, presence[], resumed }` | the authoritative snapshot (with items) and who else is here |
 | `presence.join { character }`, `presence.leave { characterId }` | others arriving and leaving (name, look, town, title — no account ids) |
-| `snapshot`, `pong`, `error { code, message }`, `kicked { reason }` | |
+| `snapshot`, `pong`, `error { code, message }`, `kicked { reason }` | every message, queued or immediate, reaches the wire in `seq` order (SF-QA-015) |
 
 Rules: the upgrade needs a full session cookie and an allowed `Origin` (no token in the URL); `hello` checks the character belongs
 to the account. One connection per character — a second one takes over and the first is closed (4004). One active character per
