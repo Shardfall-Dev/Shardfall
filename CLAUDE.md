@@ -18,6 +18,14 @@ Session-by-session usage is the cost that matters.
 - Poll CI rarely, with long waits between checks.
 - CI skips the heavy jobs for docs-only PRs (Markdown, and images or text under `docs/`). JSON or TSV under `docs/` is code: tests read it.
 
+### Hard limits (Asmax, 2026-12-02)
+
+1. Never more than 4 work threads running at once. The single merge-queue thread is not counted. Queue further work until a slot frees. If going over seems needed, ask Asmax first.
+2. Exactly one Haiku merge-queue thread at a time. Never a second one.
+3. Builders open the PR, trigger CI once, and stop. They never watch, poll or re-run CI. The merge-queue thread owns all CI waiting.
+4. Always set model and effort explicitly when starting a thread. Never use Fable without Asmax's OK.
+5. Any exception to these limits: ask Asmax first.
+
 ## Working rules
 
 - The repo wins. If an old chat, ZIP or handoff conflicts with the repo, follow the repo unless the owner explicitly asks for a change.
