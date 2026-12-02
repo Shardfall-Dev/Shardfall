@@ -284,7 +284,9 @@ def set_action(arm, action_name):
 
 
 def frame_times(act, A):
-    s, e = (A['range'] if A.get('range') else act.frame_range)
+    if A.get('range_s'):   # seconds into the take (one clean cycle of a longer mocap take), at the scene's frame rate
+        sc = bpy.context.scene; fps = sc.render.fps / (sc.render.fps_base or 1); s, e = A['range_s'][0] * fps, A['range_s'][1] * fps   # absolute: the importer may already have trimmed the action to one detected cycle, so its frame_range is not the take's start
+    else: s, e = (A['range'] if A.get('range') else act.frame_range)
     n = A['frames']
     if n == 1: return [s]
     step = (e - s) / n if A['loop'] else (e - s) / (n - 1)   # a loop never repeats its first pose as its last frame
