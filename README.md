@@ -6,7 +6,7 @@ A T2A-era Ultima Online-style 2.5D isometric sandbox RPG for phones, built as a 
 
 **Online:** every merge to `main` runs all checks (`.github/workflows/ci.yml`) and, if they pass, publishes the newest build on GitHub Pages (`.github/workflows/pages.yml`): `https://shardfall-dev.github.io/Shardfall/`. The repository is public and Pages is enabled (source: GitHub Actions). On iPhone, Share → Add to Home Screen gives it an app icon.
 
-**On your computer:** run `python3 -m http.server` in this folder and open `http://localhost:8000/Shardfall_v0.109.html`. The game loads its sound and music from `assets/audio/web/`, so it needs to be served like this; opened straight from disk it plays silently. For a single file that plays from disk with sound effects, build `./build.sh 0.108 --offline`.
+**On your computer:** run `python3 -m http.server` in this folder and open `http://localhost:8000/Shardfall_v0.109.html`. The game loads its sound and music from `assets/audio/web/`, so it needs to be served like this; opened straight from disk it plays silently. For a single file that plays from disk with sound effects, build `./build.sh 0.109 --offline`.
 
 **Online (alpha):** the title screen offers **Play Offline** (the game as it has always been, saved in this browser) and **Play Online**: an account, five character slots per realm, and the real world where online characters walk together — the server decides where everyone walks, what the wildlife does, every blow, every item and every coin (`server/`, `docs/server/`: movement, creatures, combat, items, economy). Trading between players, crafting and magic are not online yet. GitHub Pages has no server, so there Play Online says it is not available. Run it locally: `docs/server/LOCAL_DEVELOPMENT.md`; host it: `docs/server/DEPLOYMENT.md`; how it works: `docs/server/README.md`.
 
@@ -90,7 +90,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `supabase/migrations/` — the online database schema (schema `game`), applied by the Supabase CLI or `npm run migrate`.
 - `src/tail.html` — closes the game script block and the page.
 - `tools/art-pipeline/build_hero3d.py` — the 3D player sprites end to end (configs/hero3d_v1.json: bodies, outfits, clips, game weapons): master → fit → clean hands → weapons → render → pack → `src/hero3d-art.js`. Sheets: `assets/art/blender/hero3d/v1.0.0/`.
-- `build.sh` — joins the parts into the game: `./build.sh 0.108` → `Shardfall_v0.109.html` (web build, about 11 MB); `./build.sh 0.108 --offline` → `Shardfall_v0.86_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
+- `build.sh` — joins the parts into the game: `./build.sh 0.109` → `Shardfall_v0.109.html` (web build, about 11 MB); `./build.sh 0.109 --offline` → `Shardfall_v0.86_offline.html` (22 MB, every sound inside, not committed). Needs `python3`.
 - `Shardfall_v0.109.html` — the current built game.
 - `src/gear.js` — equipment appearance (`SF.GEAR`, pure, no DOM): one description of what a character looks like in its equipment, shared by the paper doll, the world sprite, NPCs and corpses: each piece's material channels (metal, wood, hide, cloth) from `SF.matOf` and `EQ.matColor`, stud metal, blade and handle, the occlusion rules (helmets and hair, two-handed weapons and the off hand), a stable appearance key, corpse snapshots, NPC presets and the clip → rig animation map.
 - `src/human-rig.js` — the layered human rig (`HUMAN_RIG`, pure): the classic-humans-v2 body with the layered-armor-v1 armor painter, 112×100 cells, 8 directions, 29 animations, both bodies; builds draw lists that `src/gear-render.js` paints.
@@ -167,7 +167,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/abeerdoom-smoke/run.py` — Abeerdoom in Chrome: the plan as built, the Crownlands added without moving old towns, every interior, door and anchor reachable on foot, bridges with no water walking, the five timed walks, a deposit at West Bank withdrawn at East Bank after a reload (one copy), Lord Scottish's audience, keepers and guards, old saves in place, drawing cost against Mynoc: `python3 tests/abeerdoom-smoke/run.py Shardfall_v0.109.html`.
 - `tests/chat-smoke/run.py` — overhead chat in Chrome: Enter opens the one-line input, typing never moves or acts, Enter says it over your head, Escape cancels, expiry, burst limit, 100-character cut, a server line over the right character, the phone Say button: `python3 tests/chat-smoke/run.py Shardfall_v0.109.html`
 - `tests/loot-smoke/run.py` — loot and carving guards in Chrome (ghost, stale window, pending open, expired body, reclaim, ghost HUD body): `python3 tests/loot-smoke/run.py Shardfall_v0.109.html`
-- `tests/chest-smoke/run.py` — chest lifecycle in Chrome (SF-QA-011, SF-QA-013): Open Seal then Interact fires the armed trap once, picked and disarmed chests, rune plus ordinary trap, lethal traps and the ghost, a dropped last pick, Open Seal while picking, duplicate, out-of-reach and gone-chest completions, the lockbox, save and reload: `python3 tests/chest-smoke/run.py Shardfall_v0.109.html`
 - `tests/cemetery-smoke/run.py` — the town cemeteries in Chrome (one per starting town, outside and near the guard zone, fence and one gate, graves, kit sprites, the walk back to town, day and night spawns, the rare lich, first loot, the ghoul): `python3 tests/cemetery-smoke/run.py Shardfall_v0.84.html`
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
@@ -175,7 +174,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.109.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.109.html [chrome] [--shots DIR]`
 
-## v0.109 — chest traps and lockpicking hold (QA Stage 2: SF-QA-011, SF-QA-013)
+## v0.110 — chest traps and lockpicking hold (QA Stage 2: SF-QA-011, SF-QA-013)
 
 - **One physical opening for every chest lid** (`liftLid` in `src/game.js`). Whatever undid the lock, the loot is rolled once and never again while the chest stays open, an armed ordinary trap fires exactly once before anything shows, and a rune trap fires as before.
 - **Open Seal only undoes the lock** (SF-QA-011). The chest stays shut for up to 10 minutes until you Interact with it; then the lid lifts and its trap fires unless someone used Remove Trap first (which now works on an unsealed chest). Before, the spell opened the lid and the ordinary trap never fired. An unsealed chest is not saved: after a reload it is locked again, with no loot lost.
@@ -183,6 +182,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **A lethal trap shows the ghost nothing.** The contents stay in the open chest for after resurrection.
 - Saves: no format change. Opened chests and their contents load as before.
 - **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
+
+
+## v0.109 — one character per connection (SF-QA-004)
+
+- **A connection plays exactly one character, even when hellos race.** The gateway marks a connection as joining before it loads the character, so a second `hello` sent before the first finishes gets `already_joined` instead of attaching a second character (two presence entries and two world actors on one socket) or taking over its own connection. Closing the socket now always cleans up the one character it played.
+- Nothing is attached if the socket closes, or the character is deleted, while the hello is still loading. Reconnect within the grace period, takeover by a second connection and one-character-per-account-per-realm are unchanged.
+- Regression test: `tests/server/join-race.test.ts` (real server, WebSocket and PostgreSQL; forces both orders of resolution, same and different realm).
 
 ## v0.106 — ghosts loot nothing, carving needs a body (v0.105 audit)
 
@@ -192,6 +198,8 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Ghost HUD points at the right body** (`ghostBody`): the nearest body that still carries gear, newest first on a tie; emptied bodies only as a fallback. Resurrection and reclaiming your body are unchanged.
 - Online cemetery loot parity stays a separate server task.
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
+- `tests/chest-smoke/run.py` — chest lifecycle in Chrome (SF-QA-011, SF-QA-013): Open Seal then Interact fires the armed trap once, picked and disarmed chests, rune plus ordinary trap, lethal traps and the ghost, a dropped last pick, Open Seal while picking, duplicate, out-of-reach and gone-chest completions, the lockbox, save and reload: `python3 tests/chest-smoke/run.py Shardfall_v0.110.html`
+- **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
 
 ## v0.108 — GM spawn list shows the chosen material and quality
 
