@@ -1,0 +1,253 @@
+{
+ "about": "Bellkeeper (boss of the Sunken Bell). Ludo model (assets/art/ludo/bellkeeper/v1.0.0), General rig of 16 joints. The four Ludo prompt clips (idle, slam, hit, collapse; 4 candidates each, all kept under clips/) were too small or tore the skin of the fused arm and skirt shell, so every move is keyed by blender/biped_keys.py (FK rotations: waddle, slam, ring-on-hit, topple, idle). Same render contract as the orc (160 px cells, feet at 80,137, 40 px per metre); the figure is 2.3 m tall (92 px; the game draws it at artScale 1.2). Rendered with EEVEE at 8 anti-aliasing samples (taa_samples) because the cloud machine has only software GL.",
+ "pack_name": "Shardfall_Bellkeeper3D",
+ "version": "0.1.0",
+ "armature": "Armature",
+ "cell": [
+  160,
+  160
+ ],
+ "anchor": [
+  80,
+  137
+ ],
+ "supersample": 2,
+ "elevation_deg": 30,
+ "figure_height_m": 2.3,
+ "figure_px": 92,
+ "facing_offset_deg": 0.0,
+ "outline": "#1c140e",
+ "alpha_cut": 0,
+ "engine": "eevee",
+ "taa_samples": 8,
+ "look": {
+  "matte": true,
+  "max_specular": 0.5,
+  "min_roughness": 0.4,
+  "max_metallic": 0.75
+ },
+ "out": "render_out/bellkeeper",
+ "mask_classes": [
+  {
+   "kind": "primary",
+   "hue": [
+    0,
+    360
+   ],
+   "sat": [
+    0.0,
+    1.0
+   ],
+   "val": [
+    0.1,
+    0.9
+   ],
+   "about": "bronze body"
+  }
+ ],
+ "layers": [
+  {
+   "id": "body",
+   "masks": true
+  }
+ ],
+ "actions": [
+  {
+   "name": "Idle",
+   "action": "Idle",
+   "frames": 6,
+   "fps": 6
+  },
+  {
+   "name": "Walk",
+   "action": "Walk",
+   "frames": 12,
+   "fps": 10
+  },
+  {
+   "name": "Attack",
+   "action": "Attack",
+   "frames": 12,
+   "loop": false
+  },
+  {
+   "name": "Hit",
+   "action": "Hit",
+   "frames": 5,
+   "loop": false
+  },
+  {
+   "name": "Death",
+   "action": "Death",
+   "frames": 8,
+   "loop": false
+  }
+ ],
+ "bestiary": {
+  "id": "bellkeeper",
+  "name": "Bellkeeper",
+  "pack_version": "1.3.0",
+  "animations": {
+   "idle": {
+    "action": "Idle",
+    "pick": "all",
+    "durationMs": 300,
+    "loop": true
+   },
+   "walk": {
+    "action": "Walk",
+    "pick": "all",
+    "strideTiles": 0.742,
+    "loop": true
+   },
+   "attack": {
+    "action": "Attack",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "durationMs": [
+     120,
+     120,
+     110,
+     110,
+     100,
+     90,
+     60,
+     70,
+     110,
+     130,
+     150,
+     160
+    ],
+    "contactIndex": 7,
+    "loop": false
+   },
+   "hit": {
+    "action": "Hit",
+    "pick": "all",
+    "durationMs": 70,
+    "loop": false
+   },
+   "death": {
+    "action": "Death",
+    "pick": [
+     0,
+     1,
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "durationMs": 130,
+    "loop": false
+   }
+  },
+  "variants": [
+   {
+    "id": "bronze"
+   }
+  ],
+  "weapon_drop_px": 8
+ },
+ "pipeline": {
+  "glb": "assets/art/ludo/bellkeeper/v1.0.0/model/bellkeeper_rigged.glb",
+  "height_m": 2.3,
+  "centre": "bbox",
+  "quadruped": true,
+  "anims": [],
+  "anim_glb": [],
+  "keys_script": "tools/art-pipeline/blender/biped_keys.py"
+ },
+ "biped": {
+  "root": "bone_0",
+  "crown": "bone_1",
+  "forward_world": [
+   0,
+   -1,
+   0
+  ],
+  "arms": [
+   [
+    "bone_2",
+    "bone_3",
+    "bone_4"
+   ],
+   [
+    "bone_5",
+    "bone_6",
+    "bone_7"
+   ]
+  ],
+  "legs": [
+   [
+    "bone_8",
+    "bone_9",
+    "bone_10",
+    "bone_11"
+   ],
+   [
+    "bone_12",
+    "bone_13",
+    "bone_14",
+    "bone_15"
+   ]
+  ],
+  "make": [
+   "Walk",
+   "Idle",
+   "Attack",
+   "Hit",
+   "Death"
+  ],
+  "walk": {
+   "frames": 24,
+   "swing_deg": 17,
+   "knee_deg": 26,
+   "rock_deg": 5,
+   "bob_m": 0.06,
+   "arm_deg": 14,
+   "rim": 0.3,
+   "yaw_deg": 3
+  },
+  "death": {
+   "frames": 20,
+   "side": "right",
+   "roll_deg": 86,
+   "fold_deg": 28,
+   "sprawl_deg": 25,
+   "pivot_m": 0.95
+  },
+  "attack": {
+   "frames": 18,
+   "raise_deg": 95,
+   "slam_deg": -10,
+   "windup": 0.5,
+   "impact": 0.62,
+   "lean_back_deg": 7,
+   "lean_fwd_deg": 11,
+   "lunge_m": 0.0,
+   "rise_m": 0.06,
+   "dip_m": 0.04,
+   "leg_deg": 0,
+   "elbow_k": 0.0,
+   "abduct_deg": 0
+  }
+ },
+ "light": {
+  "fill": 1.4,
+  "strength": 3.5
+ },
+ "scale_note": "2.3 m (92 px) at 40 px per metre, drawn at artScale 1.2. Death frame 3 (mid-topple) is left out of the sheet: it touches the cell edge in E and SE (as for the ettin, ratman and orc)."
+}

@@ -26,3 +26,4 @@ alligator
 giant_spider
 giant_serpent
 harpy
+bellkeeper
