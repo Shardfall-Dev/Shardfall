@@ -1119,6 +1119,7 @@ function update(dt) {
   if (DEV.on) DEV.aiMs = DEV.aiMs * .95 + (performance.now() - aiT0) * .05;
   sndTick();
   if (GT - spawnT > 1) { spawnT = GT; spawnTick(); }
+  ecoGridSync();   // the index matches where everyone ended the step (see ecology.js)
   if (GT - saveT > 15) { saveT = GT; save(); }   // save() reports a failure itself, once until a save succeeds again
 }
 /* controllers (master spec §3). The player's controller is the input code above (playerMove, attackTick, prepTick); creatures run
