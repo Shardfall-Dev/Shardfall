@@ -196,6 +196,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Nothing is attached if the socket closes, or the character is deleted, while the hello is still loading. Reconnect within the grace period, takeover by a second connection and one-character-per-account-per-realm are unchanged.
 - Regression test: `tests/server/join-race.test.ts` (real server, WebSocket and PostgreSQL; forces both orders of resolution, same and different realm).
 
+## vNEXT — Online death tells the truth (QA-020)
+
+- The online death message now follows the real outcome: belongings stay on protected ground, otherwise they lie on your body for 12 minutes (the old text always said they stay with you).
+- Other players see the stripped look right after a death (`look` event after the corpse drop) and see you as a ghost, including when they arrive in view later (`ghost` in the player payload; remote ghosts render with the ghost tint, cleared on resurrection).
+- Tests: two QA-020 cases in `tests/server/unit/combat.test.ts`.
+
 ## v0.113 — Bellkeeper art
 
 - **The Bellkeeper (boss of the Sunken Bell) is drawn from a Ludo model**: a hulking verdigris-and-barnacle bronze bell on two legs with heavy fists, rendered in Blender in the orc's contract (160 px cells, feet at 80,137, 8 independent directions) and packed into `assets/bestiary/v1.3.0` as the creature `bellkeeper` (idle 6, walk 12, attack 12 with the impact on column 7, hit 5, death 7 ending in the toppled bell). One colour variant (bronze), mask included. The sheet decodes on first sight like every own-layout sheet; until then, and if it ever fails, the old procedural bell (`drawMon 'bellkeeper'`) is drawn.
