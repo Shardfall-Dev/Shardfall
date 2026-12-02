@@ -229,10 +229,8 @@ function cureActor(a, M, bonus, quiet) {
 }
 function applyPoison(a, tier) {
   if (tier <= 0) return false; if (a === P && P.poisonImmune > GT) return false;
-  const cur = a.poison;
-  if (!cur) { a.poison = { tier, ticks: SF.POISON_TICKS, next: GT + SF.POISON_GAP }; }
-  else if (tier > cur.tier) { a.poison = { tier, ticks: SF.POISON_TICKS, next: cur.next }; }   // stronger replaces, keeps the pending tick
-  else return false;                                                                                // equal or weaker: unchanged
+  const np = SF.poisonOnto(a.poison, tier, GT); if (!np) return false;   // stronger replaces and keeps the pending tick; equal or weaker: unchanged
+  a.poison = np;
   floater(a.x, a.y, 'poisoned', '#5bd65b'); if (a === P) log('You are poisoned!', '#7be07b'); return true;
 }
 function poisonHit(sp, a, tier, ctx) {
