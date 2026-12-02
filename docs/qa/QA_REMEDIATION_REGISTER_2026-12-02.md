@@ -14,7 +14,7 @@ Baseline: main `60ac796849d532dbe75722c67cad0093341f69e7` (v0.106, PR #139), che
 |---|---|---|---|---|---|---|
 | SF-QA-001 | P1 | REPRODUCED (executed in Stage 0) | `src/world.js` mktTouch ~1013-1030 | 3a | Opus med | none |
 | SF-QA-002 | P1 | OPEN | `src/adventurers.js` advShop ~450; `src/market.js` mktAdvBuy ~78 | 3b (after 3a) | Opus med | none |
-| SF-QA-003 | P2 | OPEN (design gate; mktSeller already skips dead keepers, mktDeliver does not) | `src/market.js` ~78-93 | 3c | Opus med | none |
+| SF-QA-003 | P2 | FIXED-TESTED (stock policy INTENTIONAL: a shop is a persistent store; quotes, cargo routing and the keeper list after a reload fixed; tests/world-smoke/market_dead_keeper.py) | `src/market.js` ~78-93 | 3c | Opus med | none |
 | SF-QA-004 | P1 | OPEN | `server/src/realtime/gateway.ts` hello ~126-158 | 1 | Opus med | #140 adds only a load test file |
 | SF-QA-005 | P2 | OPEN | `server/src/world/economy.ts` buy ~77-86 | 4c | Sonnet med | none |
 | SF-QA-006 | P3 | OPEN | `shared/chat.js` wrap ~32 | 6b | Sonnet med | none |
