@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.108",
+ "build": "0.109",
  "world": "7fb387c6",
  "groundSha256": "c6082e187ae8743a90ad3de375113284c4caf0462c55ede7593cf58f1dcba926",
  "sightBlock": [
@@ -942,14 +942,14 @@
    "aggro": 12,
    "leash": 16,
    "reach": 1.8,
-   "atk": 60,
+   "atk": 55,
    "def": 52,
    "dmg": [
-    34,
-    48
+    22,
+    34
    ],
-   "tele": 0.9,
-   "rec": 1.2,
+   "tele": 1,
+   "rec": 1.7,
    "armor": 33,
    "diff": 65,
    "loot": {
