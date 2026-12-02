@@ -1,0 +1,9 @@
+SUMMARY bellkeeper, 2026-12-02, rendered in the cloud (Blender 5.3.0 as the pip `bpy` module, Mesa software GL, EEVEE with 8 AA samples)
+
+bestiary_pack result: all checks pass (42 columns: idle 6, walk 12, attack 12 with impact on column 7, hit 5, death 7 of 8 rendered; death frame 3 is left out, it touches the cell edge in E and SE)
+movement: every move keyed by tools/art-pipeline/blender/biped_keys.py (Ludo's 16 prompt-clip candidates were nearly still or tore the fused arm/skirt skin; kept under assets/art/ludo/bellkeeper/v1.0.0/clips/)
+look: look.max_metallic 0.75, min_roughness 0.4, fill 1.4 (a full-metal Ludo material renders black without an environment); no glowing eye slits (not readable in Ludo's texture)
+game: new creature id `bellkeeper` in pack v1.3.0 (no `replaces`), artScale 1.2 set in src/bestiary2.js b2Species (MON stat line untouched); procedural drawMon stays as the fallback
+Ludo: concept 0.5 + model with rig 5 + four prompt clips 2.0 = 7.5 credits (ledger batch bellkeeper-v1), balance 354.01 -> 346.51
+rendering cost: about 5 s per image on one core; 8 directions x 43 frames x (colour + mask) = 688 images, four parallel processes (about 45 minutes)
+test change: tests/bestiary-smoke/scenario.js caps the approach distance at 1.2 tiles (the Bellkeeper's reach 2.6 put its spawn on a blocked tile at the fallback spot)

@@ -16,9 +16,9 @@
 function ecoSpecies() {
   if (MON.deer) return;
   const x2 = d => { if (!d._x2) { d._x2 = 1; d.dmg = d.dmg.map(v => v * 2); } return d; };   // the same creature-damage doubling every MON entry gets
-  MON.deer = x2({ n: 'red deer', col: '#8a5a36', size: 1.1, h: 54, hp: 34, atk: 30, def: 45, dmg: [3, 5], reach: 1.2, tele: .6, rec: 1.4, speed: 5.4, aggro: 12, leash: 34, armor: 6, diff: 30, tame: 40, loot: {}, skin: { hide: [2, 3], meat: [3, 4], sinew: [1, 1] } });
+  MON.deer = x2({ n: 'red deer', col: '#8a5a36', size: 1.1, h: 74, hp: 34, atk: 30, def: 45, dmg: [3, 5], reach: 1.2, tele: .6, rec: 1.4, speed: 5.4, aggro: 12, leash: 34, armor: 6, diff: 30, tame: 40, loot: {}, skin: { hide: [2, 3], meat: [3, 4], sinew: [1, 1] } });
   MON.hare = x2({ n: 'brown hare', col: '#8a7458', size: .55, h: 22, hp: 8, atk: 20, def: 50, dmg: [1, 2], reach: 1, tele: .5, rec: 1.2, speed: 5.8, aggro: 9, leash: 24, armor: 0, diff: 15, tame: 15, loot: {}, skin: { hide: [1, 1], meat: [1, 1] } });
-  MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 64, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
+  MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 78, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
@@ -59,7 +59,7 @@ const ECO = {
   earth_elemental: { f: 'elementals', hab: ['caves', 'mines'], hours: 'always', temper: 'hostile', agg: .6, cour: 1, int: .2, nv: 1, hear: 6, terr: 10, social: 'solo', grp: [1, 1], resp: 360, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   sentinel:    { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: .7, cour: 1, int: .2, nv: 1, hear: 6, terr: 10, social: 'solo', grp: [1, 2], resp: 120, art: 'procedural', snd: null },
   captain:     { f: 'undead', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: .8, cour: 1, int: .6, nv: 1, hear: 8, terr: 12, social: 'solo', grp: [1, 1], resp: 180, art: 'scout tint', snd: null },
-  bellkeeper:  { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .5, nv: 1, hear: 10, terr: 8, social: 'solo', grp: [1, 1], resp: 600, art: 'procedural (boss)', snd: null, boss: true },
+  bellkeeper:  { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .5, nv: 1, hear: 10, terr: 8, social: 'solo', grp: [1, 1], resp: 600, art: 'Ludo model, own sheet (bestiary v1.3.0), procedural fallback (boss)', snd: null, boss: true },
   lich_lord:   { f: 'undead', hab: ['crypt'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .9, nv: 1, hear: 12, terr: 10, social: 'solo', grp: [1, 1], resp: 900, art: 'bestiary v1 (boss)', snd: null, boss: true } };
 const ECO_DEFAULT = { f: 'wildlife', hab: [], hours: 'always', temper: 'hostile', agg: .5, cour: .7, int: .3, nv: .5, hear: 6, terr: 12, social: 'solo', grp: [1, 1], resp: 90, art: '?', snd: null };
 const ecoP = t => ECO[t] || ECO_DEFAULT;

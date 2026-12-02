@@ -6,6 +6,8 @@
      type  message type (below)
      id    client request id (1–64 chars), echoed on the reply
      seq   server → client: a per-connection sequence number, +1 per message, so the client can detect a gap and resync
+           (the wire always carries them in order: an immediate reply first sends what was queued before it; a resync is
+           answered from the live actor — snapshot { live: true, you, character, presence }, then inv and actor.enter again)
      p     payload object
    v2 (Server Movement v1): the server simulates walking. The client sends movement *intents* (move: a direction, how far the
    stick is pushed, sprint) for each 50 ms step; the server applies at most one per tick per character with the game's own

@@ -1,0 +1,316 @@
+{
+ "about": "Bellkeeper (boss of the Sunken Bell), Ludo job outputs downloaded 2026-12-02 (links expire after 7 days). Credits: 0.5 + 5 + 4 x 0.5 = 7.5 (ledger batch bellkeeper-v1). The 16 clip candidates are all kept; none was usable on this skin (nearly still, or the fused sleeves tear), so the game animation is keyed in Blender (tools/art-pipeline/blender/biped_keys.py). chosen.tsv names the best candidate of each prompt, kept for reference only.",
+ "credits": 7.5,
+ "files": [
+  {
+   "path": "concept/bellkeeper_concept.webp",
+   "bytes": 532672,
+   "sha256": "c040f45d619aa6918909c865fbbc9b2830e6375c63aba8983a019f744fc57279",
+   "job": "73d88389-f1c6-401e-bbe0-ac2b00d37828",
+   "tool": "create3DModelImage"
+  },
+  {
+   "path": "model/bellkeeper_rigged.glb",
+   "bytes": 8094868,
+   "sha256": "e9f7d5c8d52febd12f17e2c3680bd9339c6356901f446320371825e54fed1449",
+   "job": "d6cef24e-f2d7-4db4-b609-9b8f1ec62b90",
+   "tool": "create3DModel prop + rig (General, smpl naming)"
+  },
+  {
+   "path": "snapshots/bellkeeper_snap0.png",
+   "bytes": 61852,
+   "sha256": "15833e96241a25e7f75f0502fdc01a2b910dd10d938825529e26d20b6fc61860",
+   "job": "d6cef24e-f2d7-4db4-b609-9b8f1ec62b90"
+  },
+  {
+   "path": "snapshots/bellkeeper_snap1.png",
+   "bytes": 61824,
+   "sha256": "7202b3c6f881a71ad1a5209668e12c063c692d638961949513bf2ea99042330b",
+   "job": "d6cef24e-f2d7-4db4-b609-9b8f1ec62b90"
+  },
+  {
+   "path": "snapshots/bellkeeper_snap2.png",
+   "bytes": 61850,
+   "sha256": "57e71da61d6b35aa33954a7156c7134b0a0556b4685f3e76ba021dbdf892214b",
+   "job": "d6cef24e-f2d7-4db4-b609-9b8f1ec62b90"
+  },
+  {
+   "path": "snapshots/bellkeeper_snap3.png",
+   "bytes": 61810,
+   "sha256": "a5c594d34ccd630cb9a59cf4c06e6ef1ef367a24159ed140db9b5fabae1cb076",
+   "job": "d6cef24e-f2d7-4db4-b609-9b8f1ec62b90"
+  },
+  {
+   "path": "clips/idle_c0.glb",
+   "bytes": 23744,
+   "sha256": "2eb64fa5a8b5dc96ffeeadbbc7d92bc405a0bd39174bde9e4a99b0cd77b8c858",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "prompt": "a heavy bronze bell golem idling, swaying its body slowly from side to side and breathing, arms hanging heavy",
+   "clip_name": "Slow Sway"
+  },
+  {
+   "path": "clips/idle_c0.mp4",
+   "bytes": 30370,
+   "sha256": "0694bfb7e12d9e926ec51188603f4e3934ae5a31b37733cc46eaef543b73008b",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "clip_name": "Slow Sway"
+  },
+  {
+   "path": "clips/idle_c1.glb",
+   "bytes": 23768,
+   "sha256": "e80eba30095f30c3a79f90eb5f133e0033783189742e3ba952eb2d20a00ba49a",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "prompt": "a heavy bronze bell golem idling, swaying its body slowly from side to side and breathing, arms hanging heavy",
+   "clip_name": "Gentle Rock"
+  },
+  {
+   "path": "clips/idle_c1.mp4",
+   "bytes": 40574,
+   "sha256": "4a1e9360e55d37d45ec959b3a66ec9d0ec4f8863abb0e216140154d7e4ddcb16",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "clip_name": "Gentle Rock"
+  },
+  {
+   "path": "clips/idle_c2.glb",
+   "bytes": 23832,
+   "sha256": "a07366e2b25a61251cdca8b1e9d872b12f943015b316ed4bd736bd0848ed22b9",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "prompt": "a heavy bronze bell golem idling, swaying its body slowly from side to side and breathing, arms hanging heavy",
+   "clip_name": "Heavy Sway"
+  },
+  {
+   "path": "clips/idle_c2.mp4",
+   "bytes": 35482,
+   "sha256": "6ec1ab891c91a8e7ff257b2aab087b097070bfeb06efd51509d8addb3a3cb0f0",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "clip_name": "Heavy Sway"
+  },
+  {
+   "path": "clips/idle_c3.glb",
+   "bytes": 23856,
+   "sha256": "ff14d5290d865c7f400d6bf561f1ffc53fadfb6e56e775e5bb2ce3ec77193369",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "prompt": "a heavy bronze bell golem idling, swaying its body slowly from side to side and breathing, arms hanging heavy",
+   "clip_name": "Breathing Sway"
+  },
+  {
+   "path": "clips/idle_c3.mp4",
+   "bytes": 34676,
+   "sha256": "3f7bdd14a9ec9ded1a334be22747123706ba5fd45557524e2437dd06c0ebd582",
+   "job": "e32c2a70-aed2-4739-a20a-96057651b72f",
+   "tool": "animate3DModel",
+   "clip_name": "Breathing Sway"
+  },
+  {
+   "path": "clips/slam_c0.glb",
+   "bytes": 23772,
+   "sha256": "ebd43962ed5d3b572083f4ce22193e8d4bc7559d40a2df7eece23417e9cd60ff",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "prompt": "raising both fists high overhead and slamming them down hard onto the ground",
+   "clip_name": "Overhead Slam"
+  },
+  {
+   "path": "clips/slam_c0.mp4",
+   "bytes": 25879,
+   "sha256": "ab4d4c6d56bd1db9bb6340f2833f6bab1b44c04fe6f66b8decb880a11dec5d1f",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "clip_name": "Overhead Slam"
+  },
+  {
+   "path": "clips/slam_c1.glb",
+   "bytes": 23768,
+   "sha256": "dbd003121d4fecc16cdbe00a492c93caa7f242f0ce98930882fab4f559f8da41",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "prompt": "raising both fists high overhead and slamming them down hard onto the ground",
+   "clip_name": "Fist Pound"
+  },
+  {
+   "path": "clips/slam_c1.mp4",
+   "bytes": 47746,
+   "sha256": "ea1c916eb28fe1f757c531db014651f169ca50b05388b7832b5d5c48f9836c4c",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "clip_name": "Fist Pound"
+  },
+  {
+   "path": "clips/slam_c2.glb",
+   "bytes": 23812,
+   "sha256": "288c206b95f05f72c4caab4a6dc1a418471e64e39fca809485a9875af8e19529",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "prompt": "raising both fists high overhead and slamming them down hard onto the ground",
+   "clip_name": "Slamming Down"
+  },
+  {
+   "path": "clips/slam_c2.mp4",
+   "bytes": 19344,
+   "sha256": "92fce3e57bd2e56b3e61c6e0fc4703d01e99c33abc33b4c22e25ab74eeebf99b",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "clip_name": "Slamming Down"
+  },
+  {
+   "path": "clips/slam_c3.glb",
+   "bytes": 23852,
+   "sha256": "1b43d22d00889864d33ae3b157d2333045898aff9b1ef9cf36d7eea20ff26647",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "prompt": "raising both fists high overhead and slamming them down hard onto the ground",
+   "clip_name": "Ground Slam"
+  },
+  {
+   "path": "clips/slam_c3.mp4",
+   "bytes": 19387,
+   "sha256": "ec7c939002713798d8ef1d86bdbbe44fb642efc6eed3c1db64d11877225b63fd",
+   "job": "1a6e3928-5e67-40a5-bd5a-337badcf343c",
+   "tool": "animate3DModel",
+   "clip_name": "Ground Slam"
+  },
+  {
+   "path": "clips/hit_c0.glb",
+   "bytes": 23744,
+   "sha256": "40a65ce38670fbfa7c7ff5e958d9b115fb802ac453f621dae07139b4f0e8b259",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "prompt": "flinching and recoiling backwards from a blow to the body, staggering",
+   "clip_name": "Sharp Flinch"
+  },
+  {
+   "path": "clips/hit_c0.mp4",
+   "bytes": 19348,
+   "sha256": "c06d6abd49c16bfd10cdac76a9c910cd712ed9b6f9934612acf7c1d23d39ffd8",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "clip_name": "Sharp Flinch"
+  },
+  {
+   "path": "clips/hit_c1.glb",
+   "bytes": 23772,
+   "sha256": "aca195d207f9b83233af446d0a3e9d1cebd4d7093d3c969a2c9eef98001a78a4",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "prompt": "flinching and recoiling backwards from a blow to the body, staggering",
+   "clip_name": "Backward Recoil"
+  },
+  {
+   "path": "clips/hit_c1.mp4",
+   "bytes": 19333,
+   "sha256": "c5e3773e5acce1c4086c4c08217ca0492fe8714118753a477d65342f5fbe4f80",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "clip_name": "Backward Recoil"
+  },
+  {
+   "path": "clips/hit_c2.glb",
+   "bytes": 23836,
+   "sha256": "81b456a01c1baf5138e6e52fbd908c436ca0c08ea278430f3724ed149969dc4e",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "prompt": "flinching and recoiling backwards from a blow to the body, staggering",
+   "clip_name": "Startled Flinch"
+  },
+  {
+   "path": "clips/hit_c2.mp4",
+   "bytes": 35805,
+   "sha256": "7ee37723ca0aa469586aab308c2a70b04bf6456fbe3cb604d8f587d3de82aa68",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "clip_name": "Startled Flinch"
+  },
+  {
+   "path": "clips/hit_c3.glb",
+   "bytes": 23860,
+   "sha256": "28334bbaeb32d20f0966666c7e60f55eaf7d3b68faba9c56d60ea31de5e8b9a4",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "prompt": "flinching and recoiling backwards from a blow to the body, staggering",
+   "clip_name": "Staggering Recoil"
+  },
+  {
+   "path": "clips/hit_c3.mp4",
+   "bytes": 19367,
+   "sha256": "4748730023d68b5b9b7dfd8680c36a44ce88aa8d203a773f2e007b2b26f26d21",
+   "job": "8ad59769-5994-412b-b7a3-d97fc69cc5de",
+   "tool": "animate3DModel",
+   "clip_name": "Staggering Recoil"
+  },
+  {
+   "path": "clips/collapse_c0.glb",
+   "bytes": 17392,
+   "sha256": "8dfb7215362ec2939ac4f52100651180edaf360cd8cf2ba402a8f5de18c48206",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "prompt": "collapsing, knees buckling, toppling forward and falling heavily to the ground (loop false)",
+   "clip_name": "Heavy Collapse"
+  },
+  {
+   "path": "clips/collapse_c0.mp4",
+   "bytes": 22674,
+   "sha256": "f81a313731976aa96e4b40bced2d36de71224767abced92e2b116518f74eda37",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "clip_name": "Heavy Collapse"
+  },
+  {
+   "path": "clips/collapse_c1.glb",
+   "bytes": 17396,
+   "sha256": "39f07310149d2bcfe8d9218e2a390913db4673cd4696a5c4edd7835d323b9490",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "prompt": "collapsing, knees buckling, toppling forward and falling heavily to the ground (loop false)",
+   "clip_name": "Falling Downward"
+  },
+  {
+   "path": "clips/collapse_c1.mp4",
+   "bytes": 16824,
+   "sha256": "940a2400e8d87ab1ab4ceb79cab3c841e440c7ada9757a68969ca01b42c93c02",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "clip_name": "Falling Downward"
+  },
+  {
+   "path": "clips/collapse_c2.glb",
+   "bytes": 17484,
+   "sha256": "9f0914ff2bf1ee526e65382ba45b17d21cd0c81984366d34f51a1e9093af5b6a",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "prompt": "collapsing, knees buckling, toppling forward and falling heavily to the ground (loop false)",
+   "clip_name": "Knees Buckling Fall"
+  },
+  {
+   "path": "clips/collapse_c2.mp4",
+   "bytes": 29540,
+   "sha256": "f5e6faa67c10226fa3753a32deb3c66f773fcbe8631bfeb5e1ed87f915ce413a",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "clip_name": "Knees Buckling Fall"
+  },
+  {
+   "path": "clips/collapse_c3.glb",
+   "bytes": 17484,
+   "sha256": "7c7b5885b294c4e1db2eaeef23a3f10d4b3bc027dd879e50a7f3cb5b7756fcc3",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "prompt": "collapsing, knees buckling, toppling forward and falling heavily to the ground (loop false)",
+   "clip_name": "Falling To Ground"
+  },
+  {
+   "path": "clips/collapse_c3.mp4",
+   "bytes": 43336,
+   "sha256": "bb56dea114eb491528ec4f52ceebad52b1b5dc0ed428e95a7d07020748ab88eb",
+   "job": "e571a9da-fcdc-4442-ae43-e5b3288f7682",
+   "tool": "animate3DModel",
+   "clip_name": "Falling To Ground"
+  }
+ ]
+}

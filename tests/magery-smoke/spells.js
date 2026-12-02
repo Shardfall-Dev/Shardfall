@@ -68,7 +68,7 @@
     out.chestDist = Math.hypot(P.x - chest.x - .5, P.y - chest.y - .5);
     out.trap = cast('magery.13', { x: chest.x + .5, y: chest.y + .5 }); out.armed = !!chest.rtrap;
     const hpT = P.hp; out.farhand = cast('magery.21', { x: chest.x + .5, y: chest.y + .5 }); out.remoteSpent = !chest.rtrap && P.hp === hpT;
-    out.unlock = cast('magery.23', { x: chest.x + .5, y: chest.y + .5 }); out.opened = chest.open; }
+    out.unlock = cast('magery.23', { x: chest.x + .5, y: chest.y + .5 }); out.opened = !chest.open && chest.unsealed > S.GT; }   // SF-QA-011: the lock is undone; the lid waits for Interact
   // Hotbar binding round-trip through save/load
   P.hotbar[4] = { k: 'spell', id: 'magery.42' }; S.save(); const saved = JSON.parse(localStorage.getItem('shardfall.save.v1')); out.savedHot = saved.char.hotbar[4]; out.savedInt = saved.char.int; out.savedMig = saved.char.magery;
   out.log = S.LOG.slice(-30).map(l => l.t);

@@ -117,7 +117,7 @@ def setup_scene(c):
     if eng == 'CYCLES':   # "cycles_samples": 16 with the denoiser off is ~8x faster than EEVEE on a CPU-only machine (software Vulkan)
         sc.cycles.samples = int(c.get('cycles_samples', 64)); sc.cycles.use_denoising = False
         # no use_persistent_data: twice as fast, but in long runs it dropped the textures and rendered whole clips black
-    elif c.get('eevee_samples'): sc.eevee.taa_render_samples = int(c['eevee_samples'])   # 8 matches 64 within 0.1/255 at 2x supersample, 6x faster on a CPU
+    elif c.get('taa_samples') or c.get('eevee_samples'): sc.eevee.taa_render_samples = int(c.get('taa_samples') or c['eevee_samples'])   # fewer anti-aliasing samples: software GL without a GPU renders 64 of them in ~30 s a frame
     # camera: orthographic, from the south, looking down at elevation_deg; the world origin (the feet) lands on the anchor
     cam = bpy.data.objects.get('SF_Camera')
     if not cam:
@@ -228,6 +228,12 @@ def apply_look(c):
                 src = ro.links[0].from_socket; mx = m.node_tree.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'
                 mx.inputs[1].default_value = mr; m.node_tree.links.new(src, mx.inputs[0]); m.node_tree.links.new(mx.outputs[0], ro)
             else: ro.default_value = max(ro.default_value, mr)
+            if 'max_metallic' in L:                    # optional: a metal creature (the Bellkeeper) has no environment to reflect, so full metal renders black
+                me = b.inputs['Metallic']; cap = float(L['max_metallic'])
+                if me.is_linked:
+                    src = me.links[0].from_socket; mn = m.node_tree.nodes.new('ShaderNodeMath'); mn.operation = 'MINIMUM'
+                    mn.inputs[1].default_value = cap; m.node_tree.links.new(src, mn.inputs[0]); m.node_tree.links.new(mn.outputs[0], me)
+                else: me.default_value = min(me.default_value, cap)
             n += 1
     print('sf_render: matte look on %d material(s)' % n)
 
