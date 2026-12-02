@@ -61,6 +61,22 @@ with sync_playwright() as p:
     for eq, want in PIECES:
         got = pg.evaluate("eq => { const P = __SF.P; P.equip = {}; for (const k in eq) P.equip[k] = { id: eq[k], qty: 1 }; const r = {}; for (const j of __SF.h3Pieces()) { const m = j.match(/^piece_(\\w+?)_(\\w+)$/); r[m[2]] = m[1]; } return r; }", eq)
         ok(all(got.get(k) == v for k, v in want.items()) and got.get('hair') == 'common', 'pieces %s -> %s' % (eq, got))
+    # v0.116: robe, tabard and cloak draw their whole-outfit sheets; mixed gear keeps the pieces; the buckler draws the wooden shield
+    WHOLE = [({'robe': 'robe'}, 'outfit_robe'), ({'robe': 'robe', 'hands': 'plate_gauntlets'}, None), ({'chest': 'chain_tunic', 'tunic': 'tabard'}, 'outfit_tabard'),
+             ({'chest': 'plate_chest', 'tunic': 'tabard'}, None), ({'cloak': 'cloak'}, 'outfit_cloak'), ({'chest': 'leather_tunic', 'cloak': 'cloak'}, 'outfit_cloak'),
+             ({'chest': 'plate_chest', 'cloak': 'cloak'}, None), ({'robe': 'robe', 'cloak': 'cloak'}, 'outfit_robe')]
+    for eq, want in WHOLE:
+        got = pg.evaluate("eq => { const P = __SF.P; P.equip = {}; for (const k in eq) P.equip[k] = { id: eq[k], qty: 1 }; const w = __SF.h3Whole(); return w && w.job; }", eq)
+        ok((got or None) == want, 'whole outfit %s -> %s (wanted %s)' % (eq, got, want))
+    ok(pg.evaluate("() => { __SF.P.equip = { shield: { id: 'buckler', qty: 1 } }; return __SF.HERO3D.shields.buckler; }") == 'wooden_shield', 'the buckler draws the wooden shield')
+    for body in ('male', 'female'):
+        pg.evaluate("b => { __SF.P.look = Object.assign({}, __SF.P.look, { body: b }); __SF.P.equip = { robe: { id: 'robe', qty: 1 } }; }", body)
+        drew = False
+        for _ in range(60):
+            drew = pg.evaluate("() => { const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n > 800; }")
+            if drew: break
+            pg.wait_for_timeout(150)
+        ok(drew, '%s: the robe draws from its own outfit sheet' % body)
     # every piece sheet a mixed look needs loads, and the look draws stacked from pieces (plate chest over leather leggings)
     for body in ('male', 'female'):
         have = pg.evaluate("b => Object.keys(__SF.HERO3D.have[b] || {}).filter(j => /^piece_/.test(j))", body)

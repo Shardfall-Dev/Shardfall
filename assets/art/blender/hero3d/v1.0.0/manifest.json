@@ -163,7 +163,7 @@
   "metal_shield": "metal_shield",
   "heater_shield": "heater_shield",
   "kite_shield": "kite_shield",
-  "wooden_shield": "wooden_shield"
+  "wooden_shield": "wooden_shield", "buckler": "wooden_shield"
  },
  "pieces": {
   "sets": [
