@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.107</title>
+<title>Shardfall v0.108</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -17872,10 +17872,16 @@ function gmSpawnHtml() {
       <p class="gmnote">Items go into your backpack (or at your feet when it is full). Material applies to pieces made of it: metals for metal armor and weapons, leathers for leather armor.</p>`
     : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button></div>
       <p class="gmnote">They appear a few steps from you.${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
+  const gmLabel = x => {   // the row shows what a click will make: chosen material and quality, not the default iron
+    const d = SF.ITEMS[x.id]; if (x.kind !== 'item' || !d || !d.fam || d.stack) return x.n;
+    const mat = GM.mat && gmMats(d.prim).includes(GM.mat) ? GM.mat : undefined, it = { id: x.id, qty: 1, quality: GM.quality };
+    if (mat) it.material = mat; else if (d.base && d.prim) return (GM.quality === 'exceptional' ? 'Exceptional ' : GM.quality === 'low' ? 'Poor ' : '') + gmCap(d.base);
+    return SF.EQ.fullName(it);
+  };
   const groups = shown.map(s => {
     const xs = list.filter(x => x.sub === s).sort((a, b) => a.sort - b.sort || a.n.localeCompare(b.n));
     const set = !q && GM.cat === 'armor' && xs.length > 1 ? `<button type="button" class="gmb" data-gm="set" data-v="${gmEsc(s)}">Whole set</button>` : '';
-    return `<div class="gmh">${gmEsc(s)} <small class="gmnote">${xs.length}</small>${set}</div><div class="gmgrid">${xs.map(x => `<button type="button" class="gmb gmit" data-gm="spawn" data-k="${x.kind}" data-v="${gmEsc(x.id)}"><span>${gmEsc(x.n)}</span>${x.info ? `<small>${gmEsc(x.info)}</small>` : ''}</button>`).join('')}</div>`;
+    return `<div class="gmh">${gmEsc(s)} <small class="gmnote">${xs.length}</small>${set}</div><div class="gmgrid">${xs.map(x => `<button type="button" class="gmb gmit" data-gm="spawn" data-k="${x.kind}" data-v="${gmEsc(x.id)}"><span>${gmEsc(gmLabel(x))}</span>${x.info ? `<small>${gmEsc(x.info)}</small>` : ''}</button>`).join('')}</div>`;
   }).join('');
   return `<div class="gmrow"><input id="gmq" type="search" placeholder="Search everything (orc, plate, bandage…)" value="${gmEsc(GM.q)}" aria-label="Search"></div>
     <div class="gmcats">${cats}</div>${!q && subs.length > 1 ? `<div class="gmsubs"><button type="button" class="gmb${!GM.sub ? ' on' : ''}" data-gm="sub" data-v="">All</button>${subs.map(s => `<button type="button" class="gmb${GM.sub === s ? ' on' : ''}" data-gm="sub" data-v="${gmEsc(s)}">${gmEsc(s)}</button>`).join('')}</div>` : ''}
@@ -17925,6 +17931,7 @@ function gmTeleport(x, y, label) {
   if (typeof onPlayerMoved === 'function') try { onPlayerMoved(); } catch (e) { }
   gmSay('Teleported to ' + (label || Math.round(d.x) + ', ' + Math.round(d.y)) + '.');
 }
+function gmLabelOf(id) { const d = SF.ITEMS[id], mat = d && GM.mat && gmMats(d.prim).includes(GM.mat) ? GM.mat : undefined; return d && d.fam && !d.stack ? SF.EQ.fullName({ id, qty: 1, quality: GM.quality, material: mat }) : SF.itemName({ id, qty: 1 }); }
 function gmGive(id, set) {
   const d = SF.ITEMS[id]; if (!d) return 0;
   const mats = gmMats(d.prim), mat = GM.mat && mats.includes(GM.mat) ? GM.mat : undefined;
@@ -17946,7 +17953,7 @@ function gmSpawn(kind, id) {
       addEnt({ kind: 'npc', role: id, dev: true, gmSpawned: true, name: gmCap(id) + ' (GM)', x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } }); n++; }
     return gmSay(`Spawned ${n} ${gmCap(id).toLowerCase()}. They stand where they appear and do not save.`);
   }
-  const k = gmGive(id); gmSay(`Added ${k} × ${SF.itemName({ id, qty: k })}.`);
+  const k = gmGive(id); gmSay(`Added ${k} × ${gmLabelOf(id)}.`);
   if (typeof eqChanged === 'function') eqChanged(); save();
 }
 function gmSet(sub) {
