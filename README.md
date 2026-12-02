@@ -174,6 +174,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Rune Gate and Recall land you and your pets on legal ground (QA Stage 5a: SF-QA-009)
+
+- **Gate landing is checked** (SF-QA-009, `landingSpot` and `moveWithFollowers` in `src/magic.js`). The far gate mouth was checked, but you landed 0.7 tiles south-east of it with no check, so a rune marked beside a wall, the shore, a prop or the map's edge put you inside the wall, in the water, inside the prop or off the map. You now land on the first legal point of a fixed search (the usual spot, then rings round the mouth up to 2.2 tiles): on the map, standable, on the mouth's level, in sight of it (never through a wall) and not on another creature; the mouth itself, which the gate already checks, is the last resort.
+- **Followers land on legal ground too**, each on its own spot beside you, in sight of you, never on each other (Gate and Recall). A pet with no free spot stands on your own point. Recall still puts you exactly on the mark.
+- **A refused step** (overweight, rooted, the far mouth blocked) no longer throws the gate prompt up again every frame: step out of the mouth and back in to be asked again. The gate stays open.
+- Not changed: who follows (SF-QA-025), the debounce, travel locks, Recall's own checks, and the save format.
+- **Tests:** new `tests/magery-smoke/landing.js` (in the Magery browser run, CI): real map spots beside a wall, the shore and a prop found by scanning the map, a creature on the landing spot, the map's last tile and a walled one-tile pocket (synthetic, restored), two pets through a Gate and a Recall, and a refused step.
+
 ## vNEXT — pets obey Stay on Recall and Gate, and load onto legal ground (QA Stage 2: SF-QA-025, SF-QA-026)
 
 - **Recall and Gate leave a pet you told to Stay** (SF-QA-025): `moveWithFollowers` in `src/magic.js` now uses the same rule as the stairs: only following pets within reach and sight travel with you. Dead and rooted pets stay behind as before.

@@ -13,6 +13,11 @@ EXPECT = {
   'precast.js': {'swingsDuringPrep': 0, 'held': 'magery.05', 'holdFor': 30, 'swingsWhileHeld': True, 'steadyTimer': True, 'stillHeldAt10': True, 'armedStill': True, 'heldAfterBlow': True,
                  'comboRelease': True, 'releaseDelay': 0, 'spellLanded': True, 'nextSwingOnSchedule': True, 'held2': True, 'esc': {'r': 'spell', 'heldGone': True, 'armed': True, 'sel': True},
                  'heldAt29': True, 'fadedAt30': True},
+  # SF-QA-009: Gate and Recall land you and your pets on legal ground beside the mark (real map: a wall, the shore, a prop; a creature on the spot;
+  # synthetic: the map's last tile, a one-tile walled pocket); a refused step does not throw the gate prompt up again until you step out
+  'landing.js': {'home': True, 'wall': {'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, 'coast': {'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, 'prop': {'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, 'occupied': dict({'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, clearOfCreature=True), 'edge': dict({'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, onMap=True),
+                 'pocket': dict({'panel': 'mgate', 'moved': True, 'legal': True, 'near': True, 'sameLevel': True, 'sight': True}, onMouth=True), 'pets_wall': {'legal': True, 'came': True, 'sight': True, 'sameLevel': True, 'apart': True}, 'pets_coast': {'legal': True, 'came': True, 'sight': True, 'sameLevel': True, 'apart': True}, 'recallPets': dict({'legal': True, 'came': True, 'sight': True, 'sameLevel': True, 'apart': True}, onMark=True),
+                 'refused': {'panel': 'mgate', 'stayed': True, 'reopened': False, 'promptAfterStepOut': True, 'crossed': True}},
   'targeting.js': {'keptAfterMiss': True, 'releasedOnTap': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):
