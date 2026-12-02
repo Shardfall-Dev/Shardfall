@@ -42,7 +42,7 @@
   out.timidIds = ids.filter(timid);
   for (const id of ids) { if (timid(id)) continue; const rows = []; home();
     for (let s = 0; s < 8; s++) {
-      const a = SECT[s] * Math.PI / 180, cx = Math.cos(a), cy = Math.sin(a), vx = (cx + 2 * cy) / 2, vy = (2 * cy - cx) / 2, l = Math.hypot(vx, vy), dist = S.MON[id].reach * .6;
+      const a = SECT[s] * Math.PI / 180, cx = Math.cos(a), cy = Math.sin(a), vx = (cx + 2 * cy) / 2, vy = (2 * cy - cx) / 2, l = Math.hypot(vx, vy), dist = Math.min(S.MON[id].reach * .6, 1.2);   // capped: the Bellkeeper (reach 2.6) would otherwise be pushed off its tile by a blocked neighbour at the fallback spot
       const m = S.spawnMon(id, -vx / l * dist, -vy / l * dist); m.sect = (s + 4) % 8; m.target = P; m.state = 'chase';
       let row = null; for (let i = 0; i < 40 && row === null; i++) { preTick(); S.update(.02); keepAlive(); if (m.state === 'tele') row = S.bestiaryPose(m).row; }
       rows.push(row); m.gone = true; }
