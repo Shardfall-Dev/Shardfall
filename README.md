@@ -187,6 +187,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 Horses (sheet art ×1.3), cows (×1.15), red deer (×1.35) and brown bears (×1.2) were drawn about human size or smaller; they now stand at UO-like proportions beside the player, and their overhead-name heights follow. Sprite scale only: no new art, stats unchanged.
 
+## vNEXT — shops draw only the materials they actually use (QA SF-QA-001)
+
+- **Restocking no longer burns through a town's stores.** A smith, bowyer or fishmonger restocking from the town's ore, logs or fish used to round every partial restock up to a whole unit and to pay for the planned output before it was clamped to the shelf. The market brings every shop up to date every 20 s, so one sword (2 ore) cost 60 ore at that cadence, and a day away cost 24 ore for the same single sword. Now the planned output is capped to the shelf first and materials are drawn in whole units, with the part of a unit not yet worked kept on the shop (`shop.m`) and used for the next goods. The same restock costs the same ore whether the shop is updated every 20 s, every time someone looks, or once after a day away.
+- Stores are never overdrawn, the slow supply from afar (the trickle) and the essentials' emergency stock are unchanged.
+- **Saves:** additive. A shop row may carry `m` (the remainder, under one unit per material); an older row without it loads as 0, and an older build ignores it. Shop stock is now saved to four decimal places instead of two, so a save between two 20 s steps loses nothing.
+- **Tests:** new `tests/market-accounting.test.js` (node, in CI): equal output and inputs for 20 s, 30 s, 300 s, one catch-up and every-second touches, the shelf cap, empty and fractional stores, two shops on one store, save and reload in the middle of a remainder, older rows.
+
 ## v0.105 — cleanup: no first-sight stall for recoloured creatures
 
 A small cleanup and performance pass. No gameplay, art or save format change.
@@ -306,6 +313,7 @@ Every townsperson, guard, NPC adventurer, the hireling Wren and the human enemie
 
 No save change, no rules change.
 - `tests/phase7c.test.js` — Living World phase 7 rules (recovery, market, road trips, expeditions): `node tests/phase7c.test.js Shardfall_v0.107.html`
+- `tests/market-accounting.test.js` — the market's restock draws on the town's stores by what it makes, at any cadence (SF-QA-001): `node tests/market-accounting.test.js Shardfall_v0.107.html`
 - `tests/map-smoke/run.py` — the turned maps: walking left, right, up and down on screen goes the same way on the map, north up-right, Fit keeps the player on the map: `python3 tests/map-smoke/run.py Shardfall_v0.107.html`.
 - `tests/hero3d-smoke/run.py` — the 3D player in Chrome: all five outfits on both bodies, the chest piece picking the outfit, all 15 weapons, sheets loading, the Scout fallback and `?hero3d=0`: `python3 tests/hero3d-smoke/run.py Shardfall_v0.107.html [chrome]`
 - `tests/npc3d-smoke/run.py` — NPCs on the 3D sprites in Chrome: every townsperson, guard, adventurer and human enemy gets a 3D look, guards in armour with a weapon, blacksmiths in work clothes, robed roles in their robe colour, palette variety, drawing from the sheets, the recolour keeping skin, `?npc3d=0`: `python3 tests/npc3d-smoke/run.py Shardfall_v0.107.html [chrome]`
