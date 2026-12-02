@@ -61,9 +61,12 @@ def main():
                     bmesh.ops.translate(bm, verts=g, vec=Vector((neck.x + math.sin(ang) * 0.088, neck.y + 0.0 + math.cos(ang) * 0.088, z0 + 0.075)))
             T.rigid_piece('GEAR_studded_gorget_studs', 'neck', 'Neck', [stud], studs)
     elif piece == 'chain_coif':
-        keep = lambda p, d: ((d in ('Head', 'Neck') and (p.z > head.z + 0.60 * hh or (p.y > head.y + 0.015 and p.z > head.z + 0.08 * hh)
-                                                          or (abs(p.x) > 0.075 and p.y > head.y - 0.02 and p.z > head.z + 0.12 * hh)))
-                             or (d in ('Neck', 'Spine3', 'L_Collar', 'R_Collar') and neck.z - 0.04 < p.z < head.z + 0.01 and abs(p.x) < 0.17))
+        # v2: the coif frames the face like a UO coif: crown, back, sides behind the ear line and the neck/shoulder hood stay; the whole front of
+        # the head (forehead to chin, front of the cheeks) is left bare. Front = smaller y than head.y - 0.04.
+        face = lambda p: p.y < head.y - 0.035 and p.z < head.z + 0.82 * hh and abs(p.x) < 0.11
+        keep = lambda p, d: ((d in ('Head', 'Neck') and not face(p) and (p.z > head.z + 0.74 * hh or (p.y > head.y + 0.015 and p.z > head.z + 0.08 * hh)
+                                                                        or (abs(p.x) > 0.078 and p.y > head.y - 0.005 and p.z > head.z + 0.12 * hh)))
+                             or (d in ('Neck', 'Spine3', 'L_Collar', 'R_Collar') and neck.z - 0.04 < p.z < head.z - 0.015 and abs(p.x) < 0.17 and (p.y > neck.y - 0.045 or abs(p.x) > 0.06)))
         mail = m('coif_mail', dict(IRON, pattern='mail'), 'R')
         piece_of('GEAR_chain_coif', keep, 0.013, [mail, m('coif_mail_edge', IRON, 'G')], 0.007, split=lambda c: c.z < neck.z - 0.02)
     elif piece == 'leather_cap':

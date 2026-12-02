@@ -2,7 +2,7 @@
 in, packed sheets and the game's table out. Every step skips work whose output already exists, so a stopped run resumes.
 
     python3 tools/art-pipeline/build_hero3d.py [--blender PATH] [--work work/hero3d] [--bodies male,female]
-        [--outfits common,...] [--weapons longsword,...] [--helmets open_helm,...] [--shields metal_shield,...] [--pieces common,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
+        [--outfits common,...] [--weapons longsword,...] [--helmets open_helm,...] [--shields metal_shield,...] [--necks plate_gorget,...] [--belts belt] [--pieces common,...] [--steps master,fit,weapons,render,pack,embed] [--jobs 2]
         [--dirs S,SW,...] [--clips Walk,...] [--preview] [--force]
 
 Steps (each per body):
