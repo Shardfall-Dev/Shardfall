@@ -9,6 +9,10 @@ Weapons (overall length, where the hand closes):
   maul          1.06 m, hand at 0.25   long wooden haft, iron block head with flat faces
   quarterstaff  1.80 m, hand at 0.70   straight pale wooden pole with iron caps at both ends
   black_staff   1.75 m, hand at 0.70   dark pole with metal bands and a pointed iron ferrule
+  scythe        1.85 m, hand at 0.60   (Stage 3b) bent wooden snath with grip pegs and a long curved iron blade
+  double_staff  2.12 m, hand at 1.00   (Stage 3b) wooden pole with a leaf blade at each end
+  scepter       0.58 m, hand at 0.12   (Stage 3b) short iron-banded rod with a flanged iron head
+  tetsubo       1.20 m, hand at 0.25   (Stage 3b) studded wooden war club, iron bands
 Palette cells: wood (R metal mask stays off, classify by colour), dark wood, iron, leather."""
 import bpy, math, os, sys
 
@@ -61,7 +65,55 @@ def black_staff():
     cyl('iron', 0.024, 1.70, 1.75); part('uv_sphere', 'iron', segments=12, ring_count=8, radius=0.026, location=(0, 0, 1.76))
 
 
-BUILD = {'club': club, 'maul': maul, 'quarterstaff': quarterstaff, 'black_staff': black_staff}
+def blade_arc(kind, r, a0, a1, w, th, steps=10, cx=0.0, cz=0.0):
+    """A curved blade: boxes laid along an arc in the XZ plane (centre cx,cz), tip towards +X."""
+    for i in range(steps):
+        a = math.radians(a0 + (a1 - a0) * (i + 0.5) / steps); seg = abs(math.radians(a1 - a0)) / steps * r * 1.15
+        taper = 1.0 - 0.75 * (i / max(1, steps - 1))
+        ob = part('cube', kind, size=1.0, location=(cx + r * math.cos(a), 0, cz + r * math.sin(a)))
+        ob.scale = (th, th, seg); ob.scale = (seg, th, w * taper)   # length along the arc tangent, thickness Y, depth across the cut
+        ob.rotation_euler = (0, -(a + math.pi / 2), 0)
+
+
+def scythe():
+    # snath: slightly bent pole, two grip pegs; blade sweeps out to +X at the top
+    cyl('wood', 0.021, 0.0, 0.70); cyl("wood", 0.021, 0.70, 1.40); cyl("wood", 0.019, 1.40, 1.80)
+    cyl('iron', 0.026, 0.0, 0.04); box('wood', 0.07, 0.025, 0.58, 0.62); box('wood', 0.07, 0.025, 0.96, 1.00)
+    box("iron", 0.05, 0.04, 1.76, 1.82)
+    blade_arc("iron", 0.55, 90, 5, 0.09, 0.014, steps=14, cx=0.0, cz=1.25)
+
+
+def double_staff():
+    cyl('wood', 0.020, 0.26, 1.78); cyl('leather', 0.022, 0.82, 1.22); cyl('iron', 0.025, 0.22, 0.28); cyl('iron', 0.025, 1.76, 1.82)
+    for r1, r2, z0, z1 in ((0.0, 0.045, 0.0, 0.22), (0.045, 0.0, 1.82, 2.12)):   # a leaf blade at each end, flattened across Y
+        ob = part('cone', 'iron', vertices=4, radius1=r1, radius2=r2, depth=z1 - z0, location=(0, 0, (z0 + z1) / 2)); ob.scale = (1.0, 0.22, 1.0)
+
+
+def scepter():
+    cyl('iron', 0.016, 0.0, 0.30); cyl('leather', 0.019, 0.02, 0.24); cyl('iron', 0.026, 0.0, 0.025)
+    cyl('iron', 0.032, 0.30, 0.34, r2=0.020); part('uv_sphere', 'iron', segments=12, ring_count=8, radius=0.048, location=(0, 0, 0.40))
+    for k in range(6):
+        ob = part('cube', 'iron', size=1.0, location=(0.05 * math.cos(k * math.pi / 3), 0.05 * math.sin(k * math.pi / 3), 0.40))
+        ob.scale = (0.05, 0.012, 0.075); ob.rotation_euler = (0, 0, k * math.pi / 3)
+    cyl('iron', 0.012, 0.44, 0.58, r2=0.002)
+
+
+def tetsubo():
+    cyl('leather', 0.022, 0.0, 0.30); cyl('wood', 0.021, 0.0, 0.03)
+    cyl('wood', 0.022, 0.30, 0.80, r2=0.050); cyl('wood', 0.050, 0.80, 1.18, r2=0.058)
+    part('uv_sphere', 'wood', segments=12, ring_count=8, radius=0.058, location=(0, 0, 1.18))
+    for z in (0.90, 1.08):
+        cyl('iron', 0.062, z, z + 0.035)
+    for zi, z in enumerate((0.84, 0.99, 1.13)):
+        for k in range(8):
+            a = k * math.pi / 4 + zi * math.pi / 8
+            ob = part('cone', 'iron', vertices=6, radius1=0.016, radius2=0.0, depth=0.05, location=(0.068 * math.cos(a), 0.068 * math.sin(a), z))
+            ob.rotation_euler = (math.pi / 2 * math.sin(a) * -1 if False else 0, 0, 0)
+            ob.rotation_euler = (math.pi / 2, 0, a - math.pi / 2)
+
+
+BUILD = {'club': club, 'maul': maul, 'quarterstaff': quarterstaff, 'black_staff': black_staff, 'scythe': scythe, 'double_staff': double_staff,
+         'scepter': scepter, 'tetsubo': tetsubo}
 
 
 def build(name, out_dir):
