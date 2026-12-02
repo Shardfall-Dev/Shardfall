@@ -70,8 +70,14 @@
   "order": ["legs", "feet", "chest", "arms", "hands", "hair"], "inset": 0.025,
   "render": {"engine": "cycles", "cycles_samples": 16}},
  "helmets": {"about": "game item id -> armor_sets_v1.json ludo_items key: an overlay sheet over the outfit (v0.88, NPCs first). Every clip, since the head moves in all of them.",
-  "open_helm": "open_helm", "closed_helm": "closed_helm", "norse_helm": "norse_helm", "bascinet": "bascinet", "plate_helm": "plate_helm", "great_helm": "plate_helm"},
+  "open_helm": "open_helm", "closed_helm": "closed_helm", "norse_helm": "norse_helm", "bascinet": "bascinet", "plate_helm": "plate_helm", "great_helm": "plate_helm",
+  "chain_coif": "chain_coif", "leather_cap": "leather_cap", "cloth_cap": "cloth_cap"},
  "shields": {"about": "game item id -> ludo_items key: an overlay sheet on the left arm, rendered with the body as holdout (v0.88). Shields go with one-handed weapons, so two-handed attack clips are skipped.",
   "clips": ["Idle", "Walk", "Run", "WarIdle", "WarWalk", "Bash1h", "Slash1h", "Thrust1h", "Cast1h", "Hit", "Death"],
-  "metal_shield": "metal_shield", "heater_shield": "heater_shield", "kite_shield": "kite_shield", "wooden_shield": "wooden_shield", "buckler": "wooden_shield"}
+  "metal_shield": "metal_shield", "heater_shield": "heater_shield", "kite_shield": "kite_shield", "wooden_shield": "wooden_shield", "buckler": "wooden_shield"},
+ "gear": {"about": "gear pieces modelled in Blender from the body (tools/art-pipeline/blender/make_gear_piece.py), no Ludo; the key is the piece name and the value its slot",
+  "plate_gorget": "neck", "leather_gorget": "neck", "studded_gorget": "neck", "chain_coif": "head", "leather_cap": "head", "cloth_cap": "head", "belt": "belt"},
+ "necks": {"about": "game item id -> gear piece: an overlay sheet at the neck, drawn over the chest piece. Every clip.",
+  "plate_gorget": "plate_gorget", "leather_gorget": "leather_gorget", "studded_gorget": "studded_gorget"},
+ "belts": {"about": "game item id -> gear piece: an overlay sheet at the waist, drawn over the chest piece. Every clip.", "belt": "belt"}
 }
