@@ -109,6 +109,7 @@ jobs:
           run bestiary    python3 tests/bestiary-smoke/run.py "$G"
           run bestiary2   python3 tests/bestiary2-smoke/run.py "$G"
           run cemetery    python3 tests/cemetery-smoke/run.py "$G"
+          run loot        python3 tests/loot-smoke/run.py "$G"
           run sfx         python3 tests/sfx-smoke/run.py "$G"
           run anniabreen  python3 tests/anniabreen-smoke/run.py "$G"
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
