@@ -1258,6 +1258,8 @@ Object.assign(SF.PRICES, { rivet: 1, nail: 1, hinge: 4 });
 // metal-primary equipment: a neutral base name; legacy pieces with no recorded metal are iron
 for (const [id, base] of [['dagger', 'dagger'], ['sword', 'Quay sword'], ['hammer', 'war hammer'], ['glaive', 'glaive'], ['battleaxe', 'battle axe'], ['mace', 'mace'], ['waraxe', 'war axe'], ['kryss', 'kryss'], ['spear', 'spear'], ['chain', 'chain armor'], ['plate', 'plate armor']]) Object.assign(SF.ITEMS[id], { base, prim: 'metal' });
 for (const id of SF.WEAPON_NEW) { const w = SF.WEAPONS[id]; if (w.mat === 'metal') Object.assign(SF.ITEMS[id], { base: w.n.toLowerCase().replace(/^executioner's/, "executioner's"), prim: 'metal' }); else SF.ITEMS[id].prim = 'wood'; }
+// the bow and both crossbows are wood-primary recipes (any wood), so the item says so too: the GM menu and tools can then offer woods
+for (const id of ['shortbow', 'crossbow', 'heavycrossbow']) SF.ITEMS[id].prim = 'wood';
 SF.matOf = it => { if (!it) return null; const d = SF.ITEMS[it.id]; return it.material || d.mat || (d.prim === 'metal' ? 'iron' : null); };
 SF.matName = m => SF.METAL[m] ? SF.METAL[m].n : SF.WOOD[m] ? SF.WOOD[m].short : '';
 SF.itemName = it => { const d = SF.ITEMS[it.id]; if (!d.base) return d.n; const m = SF.matOf(it); const s = (m ? SF.matName(m) + ' ' : '') + d.base; return s[0].toUpperCase() + s.slice(1); };
@@ -2507,10 +2509,23 @@ EQ.fields = (id, o) => {
   if (o.creatorName) { f.creatorId = o.creatorId || o.creatorName; f.creatorName = o.creatorName; }
   return f;
 };
+/* weapons and clothes outside the gear families (EQ.fields is for the families): material, quality, durability and weight the way a
+   crafted piece gets them (SF.craftOutputs): SF.MAT durability, +10 % when exceptional, kgMul from the material's mass. A material of the wrong
+   kind (a hide on a sword) is ignored; items with no material (clothes) keep only the quality. */
+EQ.looseFields = (id, o) => {
+  o = o || {}; const d = SF.ITEMS[id], f = { origin: o.origin || 'unknown' };
+  const M = d.prim && o.material && SF.MAT[o.material] && SF.MAT[o.material].kind === d.prim ? SF.MAT[o.material] : null;
+  if (M) { f.material = M.id; if (M.mass !== 1) f.kgMul = M.mass; }
+  const q = SF.QUALITY_CATS[d.cat] && EQ.QUALITY[o.quality] ? o.quality : 'normal';
+  if (SF.QUALITY_CATS[d.cat]) f.quality = q;
+  const om = Math.max(1, Math.round(100 * (M ? M.dur : 1) * EQ.QUALITY[q].dur));
+  f.omax = om; f.maxc = om; f.cond = o.cond !== undefined ? Math.min(om, o.cond) : om;
+  return f;
+};
 EQ.make = (id, o) => {
   const d = SF.ITEMS[id]; if (!d) throw new Error('unknown item ' + id);
   if (d.fam) return SF.newItem(id, 1, EQ.fields(id, o));
-  if (SF.WEARABLE(id) && !d.stack) return SF.newItem(id, 1, { cond: 100, maxc: 100, omax: 100, origin: (o && o.origin) || 'unknown' });
+  if (SF.WEARABLE(id) && !d.stack) return SF.newItem(id, 1, EQ.looseFields(id, o));
   return SF.newItem(id, (o && o.qty) || 1);
 };
 
@@ -17781,7 +17796,7 @@ if (window.__SF) Object.assign(window.__SF, { KB, kbMap, kbAssign, kbKeyOf, kbLo
    resurrect, gold, teleport). GM rights are kept for this tab (or this device when remembered), never in the saved game; what a
    GM spawns or changes is ordinary game state and saves as usual. The save format is unchanged. */
 var GM_OFFLINE_HASH = 'pbkdf2-sha256$600000$4p0wGmpnSOFaDfCQZ1zfeQ==$ULJKOgDqYyjbEWyqC0GqkM/fLZjYvHNtZiABBEhxGS0=';   // make a new one: npm run gm:hash -- --offline
-var GM = { on: false, god: false, invis: false, open: false, tab: 'spawn', cat: 'mobs', sub: null, q: '', qty: 1, mat: '', quality: 'normal', count: 1, busy: false, err: '', msg: '', remember: false };
+var GM = { on: false, god: false, invis: false, open: false, tab: 'spawn', cat: 'mobs', sub: null, q: '', qty: 1, mat: '', sec: '', quality: 'normal', count: 1, busy: false, err: '', msg: '', remember: false };
 const GM_KEY = 'shardfall.gm.v1';
 const gmGod = () => GM.on && GM.god;
 const gmUnseen = () => GM.on && GM.invis;
@@ -17928,20 +17943,18 @@ function gmSpawnHtml() {
   const isItems = q ? list.some(x => x.kind === 'item') : !['mobs', 'npcs'].includes(GM.cat);
   const opts = isItems ? `<div class="gmrow"><span>Amount</span>${[1, 10, 100].map(n => `<button type="button" class="gmb${GM.qty === n ? ' on' : ''}" data-gm="qty" data-v="${n}">${n}</button>`).join('')}
       <span style="margin-left:8px">Quality</span><select data-gm="quality" aria-label="Quality">${['low', 'normal', 'exceptional'].map(k => `<option value="${k}"${GM.quality === k ? ' selected' : ''}>${SF.EQ.QUALITY[k].n}</option>`).join('')}</select>
-      <span style="margin-left:8px">Material</span><select data-gm="mat" aria-label="Material"><option value="">Default</option><optgroup label="Metals">${gmMats('metal').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup><optgroup label="Leathers and hides">${gmMats('hide').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>${gmMats('wood').length ? `<optgroup label="Woods">${gmMats('wood').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>` : ''}</select></div>
-      <p class="gmnote">Items go into your backpack (or at your feet when it is full). Material applies to pieces made of it: metals for metal armor and weapons, leathers for leather armor.</p>`
+      <span style="margin-left:8px">Material</span><select data-gm="mat" aria-label="Material"><option value="">Default</option><optgroup label="Metals">${gmMats('metal').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup><optgroup label="Leathers and hides">${gmMats('hide').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>${gmMats('wood').length ? `<optgroup label="Woods">${gmMats('wood').map(m => `<option value="${m}"${GM.mat === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</optgroup>` : ''}</select>
+      <span style="margin-left:8px">Studs</span><select data-gm="sec" aria-label="Stud metal"><option value="">Iron</option>${gmMats('metal').filter(m => m !== 'iron').map(m => `<option value="${m}"${GM.sec === m ? ' selected' : ''}>${gmEsc(gmMatName(m))}</option>`).join('')}</select></div>
+      <p class="gmnote">Items go into your backpack (or at your feet when it is full). Material applies to pieces made of it: metals for metal armor and weapons, leathers for leather armor, woods for bows, crossbows, staves, clubs and the wooden shield. Studs are the rivet metal of studded leather. Tools, the buckler, bone, dragon and cloth have a fixed material; a row says so when your choice does not apply.</p>`
     : `<div class="gmrow"><span>How many</span>${[1, 3, 5].map(n => `<button type="button" class="gmb${GM.count === n ? ' on' : ''}" data-gm="count" data-v="${n}">${n}</button>`).join('')}<button type="button" class="gmb warn" data-gm="clearspawn">Remove what I spawned</button></div>
       <p class="gmnote">They appear a few steps from you.${GM.god ? '' : ' Turn on god mode in Player &amp; world if you want to watch them safely.'}</p>`;
-  const gmLabel = x => {   // the row shows what a click will make: chosen material and quality, not the default iron
-    const d = SF.ITEMS[x.id]; if (x.kind !== 'item' || !d || !d.fam || d.stack) return x.n;
-    const mat = GM.mat && gmMats(d.prim).includes(GM.mat) ? GM.mat : undefined, it = { id: x.id, qty: 1, quality: GM.quality };
-    if (mat) it.material = mat; else if (d.base && d.prim) return (GM.quality === 'exceptional' ? 'Exceptional ' : GM.quality === 'low' ? 'Poor ' : '') + gmCap(d.base);
-    return SF.EQ.fullName(it);
-  };
+  const gmLabel = x => x.kind === 'item' ? gmLabelOf(x.id) : x.n;   // the row shows what a click will make: chosen material, studs and quality
+  const gmNote = x => x.kind === 'item' ? gmFit(x.id).notes.join(' · ') : '';
   const groups = shown.map(s => {
     const xs = list.filter(x => x.sub === s).sort((a, b) => a.sort - b.sort || a.n.localeCompare(b.n));
-    const set = !q && GM.cat === 'armor' && xs.length > 1 ? `<button type="button" class="gmb" data-gm="set" data-v="${gmEsc(s)}">Whole set</button>` : '';
-    return `<div class="gmh">${gmEsc(s)} <small class="gmnote">${xs.length}</small>${set}</div><div class="gmgrid">${xs.map(x => `<button type="button" class="gmb gmit" data-gm="spawn" data-k="${x.kind}" data-v="${gmEsc(x.id)}"><span>${gmEsc(gmLabel(x))}</span>${x.info ? `<small>${gmEsc(x.info)}</small>` : ''}</button>`).join('')}</div>`;
+    const fam = !q && GM.cat === 'armor' ? Object.keys(SF.EQ.FAMILIES).find(k => SF.EQ.FAMILIES[k].n === s) : null;
+    const set = !q && GM.cat === 'armor' && xs.length > 1 ? `<button type="button" class="gmb" data-gm="set" data-v="${gmEsc(s)}" title="One of every piece listed here">${fam === 'helm' ? 'All helmets' : 'Whole set'}</button>${fam && gmSuitIds(fam) ? `<button type="button" class="gmb pri" data-gm="suit" data-v="${fam}" title="${gmEsc(gmSuitIds(fam).map(id => SF.ITEMS[id].n).join(', '))}">Full suit</button>` : ''}` : '';
+    return `<div class="gmh">${gmEsc(s)} <small class="gmnote">${xs.length}</small>${set}</div><div class="gmgrid">${xs.map(x => `<button type="button" class="gmb gmit" data-gm="spawn" data-k="${x.kind}" data-v="${gmEsc(x.id)}"><span>${gmEsc(gmLabel(x))}</span>${x.info || gmNote(x) ? `<small>${gmEsc([x.info, gmNote(x)].filter(Boolean).join(' · '))}</small>` : ''}</button>`).join('')}</div>`;
   }).join('');
   return `<div class="gmrow"><input id="gmq" type="search" placeholder="Search everything (orc, plate, bandage…)" value="${gmEsc(GM.q)}" aria-label="Search"></div>
     <div class="gmcats">${cats}</div>${!q && subs.length > 1 ? `<div class="gmsubs"><button type="button" class="gmb${!GM.sub ? ' on' : ''}" data-gm="sub" data-v="">All</button>${subs.map(s => `<button type="button" class="gmb${GM.sub === s ? ' on' : ''}" data-gm="sub" data-v="${gmEsc(s)}">${gmEsc(s)}</button>`).join('')}</div>` : ''}
@@ -17991,15 +18004,32 @@ function gmTeleport(x, y, label) {
   if (typeof onPlayerMoved === 'function') try { onPlayerMoved(); } catch (e) { }
   gmSay('Teleported to ' + (label || Math.round(d.x) + ', ' + Math.round(d.y)) + '.');
 }
-function gmLabelOf(id) { const d = SF.ITEMS[id], mat = d && GM.mat && gmMats(d.prim).includes(GM.mat) ? GM.mat : undefined; return d && d.fam && !d.stack ? SF.EQ.fullName({ id, qty: 1, quality: GM.quality, material: mat }) : SF.itemName({ id, qty: 1 }); }
+/* what a spawn really makes for the chosen Material, Studs and Quality: the options that fit the item, and a note for each that does not */
+const GM_TOOL_NOTE = 'fixed material and quality';
+function gmFit(id) {
+  const d = SF.ITEMS[id]; const fit = { mat: undefined, sec: undefined, quality: 'normal', notes: [] }; if (!d || d.stack) return fit;
+  const gear = SF.EQ.isGear(id) || SF.WEARABLE(id);
+  if (!gear) { if (GM.mat || GM.quality !== 'normal') fit.notes.push(GM_TOOL_NOTE); return fit; }
+  fit.quality = GM.quality;
+  const mats = gmMats(d.prim);
+  if (GM.mat && mats.includes(GM.mat)) fit.mat = GM.mat;
+  else if (GM.mat) fit.notes.push(d.fixedMat ? 'always ' + gmMatName(d.fixedMat).toLowerCase() : !d.prim ? 'fixed material' : gmMatName(GM.mat) + ' does not fit (' + (d.prim === 'hide' ? 'leather' : d.prim) + ' only)');
+  if (d.sec) fit.sec = GM.sec && gmMats('metal').includes(GM.sec) ? GM.sec : undefined;
+  return fit;
+}
+function gmItemName(it) {   // quality and material as the item really carries them (wood weapons have no material word in their base name)
+  const d = SF.ITEMS[it.id]; let n = SF.EQ.fullName(it);
+  if (d && !d.fam && !d.base && d.prim === 'wood' && it.material) { const q = n.match(/^(Exceptional |Poor )/); n = (q ? q[1] : '') + SF.matName(it.material) + ' ' + (q ? n.slice(q[1].length) : n).replace(/^./, c => c.toLowerCase()); }
+  return n;
+}
+function gmLabelOf(id) { const d = SF.ITEMS[id]; if (!d || d.stack || !(SF.EQ.isGear(id) || SF.WEARABLE(id))) return SF.itemName({ id, qty: 1 }); const f = gmFit(id); return gmItemName({ id, qty: 1, quality: f.quality, material: f.mat }); }
 function gmGive(id, set) {
   const d = SF.ITEMS[id]; if (!d) return 0;
-  const mats = gmMats(d.prim), mat = GM.mat && mats.includes(GM.mat) ? GM.mat : undefined;
   if (d.stack) { give(id, GM.qty); return GM.qty; }
-  const n = set ? 1 : GM.qty; let made = 0;
+  const f = gmFit(id), n = set ? 1 : GM.qty; let made = 0;
   for (let i = 0; i < Math.min(n, 100); i++) {
-    const it = SF.EQ.isGear(id) || SF.WEARABLE(id) ? SF.EQ.make(id, { material: mat, quality: GM.quality, origin: 'gm' }) : SF.newItem(id, 1);
-    const r = SF.addItem(P.pack, it, cap()); if (!r.ok) dropPile(it); made++;
+    const it = SF.EQ.isGear(id) || SF.WEARABLE(id) ? SF.EQ.make(id, { material: f.mat, sec: f.sec, quality: f.quality, origin: 'gm' }) : SF.newItem(id, 1);
+    const r = SF.addItem(P.pack, it, cap()); if (!r.ok) dropPile(it); made++; GM.lastItem = it;
   }
   return made;
 }
@@ -18013,8 +18043,20 @@ function gmSpawn(kind, id) {
       addEnt({ kind: 'npc', role: id, dev: true, gmSpawned: true, name: gmCap(id) + ' (GM)', x: p.x, y: p.y, sect: 0, home: { x: p.x, y: p.y } }); n++; }
     return gmSay(`Spawned ${n} ${gmCap(id).toLowerCase()}. They stand where they appear and do not save.`);
   }
-  const k = gmGive(id); gmSay(`Added ${k} × ${gmLabelOf(id)}.`);
+  const k = gmGive(id), f = gmFit(id); gmSay(`Added ${k} × ${GM.lastItem && GM.lastItem.id === id ? gmItemName(GM.lastItem) : gmLabelOf(id)}.${f.notes.length ? ' (' + f.notes.join('; ') + ')' : ''}`);
   if (typeof eqChanged === 'function') eqChanged(); save();
+}
+/* a full suit: one piece for every slot of the family, with a helmet where the family has none (so it can be worn at once) */
+const GM_SUIT_HELM = { studded: 'leather_cap', ringmail: 'open_helm', plate: 'plate_helm' };
+function gmSuitIds(fam) {
+  if (!SF.EQ.FAMILIES[fam] || ['helm', 'shield', 'jewelry'].includes(fam)) return null;
+  const ids = SF.EQ.DEFS.filter(d => d.fam === fam).map(d => d.id); if (GM_SUIT_HELM[fam]) ids.push(GM_SUIT_HELM[fam]);
+  const seen = {}; return ids.filter(id => { const sl = SF.ITEMS[id].slot; if (seen[sl]) return false; seen[sl] = 1; return true; });   // boots before shoes: one pair of feet
+}
+function gmSuit(fam) {
+  const ids = gmSuitIds(fam); if (!ids) return;
+  for (const id of ids) gmGive(id, true); if (typeof eqChanged === 'function') eqChanged(); save();
+  gmSay(`Added a full ${SF.EQ.FAMILIES[fam].n.toLowerCase()} suit, one piece per slot (${ids.length}): ${ids.map(id => gmLabelOf(id)).join(', ')}.`);
 }
 function gmSet(sub) {
   const ids = gmCatalog().filter(x => x.kind === 'item' && x.cat === 'armor' && x.sub === sub).map(x => x.id);
@@ -18042,6 +18084,7 @@ function gmClick(e) {
   else if (a === 'count') GM.count = +v;
   else if (a === 'spawn') gmSpawn(t.dataset.k, v);
   else if (a === 'set') gmSet(v);
+  else if (a === 'suit') gmSuit(v);
   else if (a === 'clearspawn') { let n = 0; for (const x of ents.slice()) if (x.gmSpawned) { rmEnt(x); n++; } gmSay(`Removed ${n}.`); }
   else if (a === 'skillall') { const val = v != null ? +v : +(document.getElementById('gmall') || {}).value; GM.allv = val; for (const [k] of SF.SKILLS) gmSetSkill(k, val); save(); gmSay(`Every skill set to ${(Math.round(Math.max(0, Math.min(100, val || 0)) * 10) / 10).toFixed(1)}.`); }
   else if (a === 'statpre') gmApplyStats(v.split(','));
@@ -18061,13 +18104,14 @@ function gmChange(e) {
   else if (a === 'invis') { GM.invis = t.checked; gmPersist(); gmSay(GM.invis ? 'Creatures no longer notice you.' : 'Creatures can see you again.'); }
   else if (a === 'quality') GM.quality = t.value;
   else if (a === 'mat') GM.mat = t.value;
+  else if (a === 'sec') GM.sec = t.value;
   else if (a === 'skill') { gmSetSkill(t.dataset.k, t.value); save(); gmSay(`${gmSkillName(t.dataset.k)} set to ${(P.skills[t.dataset.k].v / 10).toFixed(1)}.`); }
   else if (a === 'stat') { const vals = SF.STATS.KEYS.map(k => k === t.dataset.k ? t.value : SF.STATS.natural(P)[k]); gmApplyStats(vals); }
   else return;
   gmRender();
 }
 function gmInput(e) { if (e.target.id === 'gmq') { GM.q = e.target.value; GM._focusQ = true; gmRender(); } }
-window.__GM = { state: GM, check: gmCheckPassword, open: gmOpen, close: gmClose, login: gmOpenLogin, signOut: gmSignOut, catalog: gmCatalog, places: gmPlaces };   // test hook (tests/gm-smoke); not a security boundary
+window.__GM = { state: GM, give: gmGive, suit: gmSuit, suitIds: gmSuitIds, fit: gmFit, itemName: gmItemName, check: gmCheckPassword, open: gmOpen, close: gmClose, login: gmOpenLogin, signOut: gmSignOut, catalog: gmCatalog, places: gmPlaces };   // test hook (tests/gm-smoke); not a security boundary
 /* Shardfall realtime protocol v1 — one definition for the game server (server/src/realtime) and the browser client
    (src/online.js; build.sh puts this file into the game). Pure, no DOM, no network: UMD (CommonJS in node, SF_PROTOCOL in
    the browser).

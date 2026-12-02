@@ -66,6 +66,78 @@ with sync_playwright() as p:
     st = pg.evaluate("() => { const b = __SF.SF.STATS.natural(__SF.P); return [b.str, b.dex, b.int]; }"); check(st == [100, 100, 25], f'[{tag}] stats preset applied', st)
     pg.fill('[data-gm=stat][data-k=int]', '100'); pg.dispatch_event('[data-gm=stat][data-k=int]', 'change')
     check(pg.evaluate("__SF.SF.STATS.total(__SF.P)") == 225 and pg.is_visible('.gmerr'), f'[{tag}] stats above the 225 total are refused with a message')
+    # equipment through the real GM window: search, pick Material / Studs / Quality in the selects, click the row, then equip what landed and compare it with the rules
+    pg.click('[data-gm=tab][data-v=spawn]'); pg.click('[data-gm=qty][data-v="1"]')
+    EQ_JS = """async ([full, from, to]) => {
+      const SF = __SF.SF, EQ = SF.EQ, P = __SF.P, G = __GM.state; const bad = []; let n = 0, equipped = 0;
+      const set = (sel, v) => { const e = document.querySelector(sel); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); };
+      const search = q => { const e = document.querySelector('#gmq'); e.value = q; e.dispatchEvent(new Event('input', { bubbles: true })); };
+      const QD = { low: .85, normal: 1, exceptional: 1.10 };
+      const ids = __GM.catalog().filter(x => x.kind === 'item' && ['weapons', 'armor', 'shields', 'clothing', 'jewelry'].includes(x.cat) && !x.stack && SF.ITEMS[x.id].cat !== 'ammo').map(x => x.id);
+      const only = full ? ids : ids.filter((id, i) => i % 6 === 0 || id === 'studded_tunic' || id === 'waraxe' || id === 'shortbow' || id === 'buckler' || id === 'plate_chest');
+      for (const id of only.slice(from, to)) {
+        await new Promise(r => setTimeout(r, 0));   // let the page breathe between items
+        const d = SF.ITEMS[id], mats = Object.keys(d.prim === 'metal' ? SF.METAL : d.prim === 'hide' ? EQ.HIDES : d.prim === 'wood' ? SF.WOOD : {});
+        const everyHide = full && id === 'studded_tunic';   // 8 hides x 10 metals x 3 qualities on one studded piece; the others get the ends
+        const pickM = everyHide ? mats : mats.length ? [mats[0], mats[mats.length >> 1], mats[mats.length - 1]] : [];
+        const tryMats = [''].concat(pickM, d.prim === 'metal' ? ['regular'] : ['valorite']);
+        search(id);
+        if (!document.querySelector(`[data-gm=spawn][data-v="${id}"]`)) { bad.push([id, 'no row in the GM window']); continue; }
+        const secs = d.sec ? (everyHide ? Object.keys(EQ.METAL_ARMOR) : ['iron', 'valorite']) : [''];
+        for (const m of tryMats) for (const sec of secs) for (const q of ['low', 'normal', 'exceptional']) {
+          set('[data-gm=mat]', m); set('[data-gm=sec]', sec); set('[data-gm=quality]', q);
+          P.pack.items.length = 0; document.querySelector(`[data-gm=spawn][data-v="${id}"]`).click(); n++;
+          const it = P.pack.items.find(i => i.id === id); if (!it) { bad.push([id, m, q, 'nothing in the pack']); continue; }
+          const fits = m && (d.prim === 'metal' ? SF.METAL[m] : d.prim === 'hide' ? EQ.HIDES[m] : d.prim === 'wood' ? SF.WOOD[m] : null);
+          const exp = fits ? m : d.fam ? SF.matOf({ id }) : undefined, M = exp ? (SF.MAT[exp] || EQ.mat(exp)) : null;
+          const wantQ = SF.QUALITY_CATS[d.cat] ? q : undefined;
+          if ((it.material || undefined) !== (d.fixedMat ? undefined : exp || undefined) || (wantQ && it.quality !== wantQ) || it.origin !== 'gm') bad.push([id, m, q, 'material/quality', it.material, it.quality]);
+          if (d.sec && it.sec !== (sec || 'iron')) bad.push([id, m, q, sec, 'studs', it.sec]);
+          const baseDur = d.fam ? EQ.maxDur(id, d.fixedMat || exp, q) : Math.round(100 * (M ? M.dur : 1) * QD[q]);
+          if (it.omax !== baseDur) bad.push([id, m, q, 'durability', it.omax, baseDur]);
+          const kg = d.fam ? (EQ.mat(d.fixedMat || exp).wt !== 1 ? EQ.mat(d.fixedMat || exp).wt : undefined) : (M && M.mass !== 1 ? M.mass : undefined);
+          if (it.kgMul !== kg) bad.push([id, m, q, 'weight', it.kgMul, kg]);
+          const nm = __GM.itemName(it); if (q === 'exceptional' && !/^Exceptional/.test(nm) && wantQ) bad.push([id, m, q, 'name', nm]);
+          if (SF.EQ.isGear(id) || SF.WEARABLE(id)) { const r = EQ.equipItem(P, { uid: it.uid }); if (r.ok) { equipped++; const slot = Object.keys(P.equip).find(k => P.equip[k] && P.equip[k].uid === it.uid); EQ.unequipItem(P, { slot }); } else bad.push([id, m, q, 'equip refused', r.reason]); }
+        }
+      }
+      set('[data-gm=mat]', ''); set('[data-gm=sec]', ''); set('[data-gm=quality]', 'normal'); search('');
+      return { n, equipped, bad: bad.slice(0, 12), nbad: bad.length, ids: only.length, heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0 };
+    }"""
+    t0 = __import__('time').time(); r = {'n': 0, 'equipped': 0, 'bad': [], 'nbad': 0, 'ids': 0}
+    for lo in range(0, 200, 10):
+      c = pg.evaluate(EQ_JS, [not mobile, lo, lo + 10])
+      for k in ('n', 'equipped', 'nbad'): r[k] += c[k]
+      r['bad'] += c['bad']; r['ids'] = c['ids']; print('   chunk', lo, 'heap MB', c['heap'], flush=True)
+      if lo + 10 >= c['ids']: break
+    dt = __import__('time').time() - t0
+    check(r['nbad'] == 0 and r['n'] > (900 if not mobile else 150), f"[{tag}] GM window: {r['n']} spawns over {r['ids']} gear ids (material x studs x quality) all match the rules; {r['equipped']} equipped ({dt:.0f}s, real browser, UI events)", r)
+    
+    # materials and notes in the window: a wood bow, the label, the unfit note, tools say fixed
+    pg.fill('#gmq', 'shortbow'); pg.select_option('[data-gm=mat]', 'yew'); pg.select_option('[data-gm=quality]', 'exceptional'); pg.wait_for_selector('[data-gm=spawn][data-v=shortbow]')
+    lab = pg.inner_text('[data-gm=spawn][data-v=shortbow]'); check('Exceptional' in lab and 'Yew' in lab, f'[{tag}] the shortbow row names the chosen wood and quality', lab)
+    pg.fill('#gmq', 'hatchet'); lab = pg.inner_text('[data-gm=spawn][data-v=hatchet]'); check('fixed material' in lab, f'[{tag}] a tool row says its material and quality are fixed', lab)
+    pg.fill('#gmq', 'kite'); lab = pg.inner_text('[data-gm=spawn][data-v=kite_shield]'); pg.select_option('[data-gm=mat]', 'wolf'); lab2 = pg.inner_text('[data-gm=spawn][data-v=kite_shield]')
+    check('does not fit' in lab2, f'[{tag}] a hide chosen for a metal shield shows a note instead of silently falling back', lab2)
+    pg.click('[data-gm=spawn][data-v=kite_shield]'); msg = pg.inner_text('.gmmsg'); check('Added 1' in msg and 'kite shield' in msg and 'does not fit' in msg, f'[{tag}] and the confirmation names the real item and the note', msg)
+    pg.select_option('[data-gm=mat]', ''); pg.select_option('[data-gm=quality]', 'normal'); pg.fill('#gmq', '')
+    # full suit: one piece per slot including a helmet; Whole set stays the family batch; overflow lands at the feet; saved
+    pg.click('[data-gm=cat][data-v=armor]'); pg.select_option('[data-gm=mat]', 'mithril'); pg.select_option('[data-gm=quality]', 'exceptional')
+    pg.evaluate("() => { __SF.P.pack.items.length = 0; }")
+    pg.click('[data-gm=suit][data-v=plate]'); suit = pg.evaluate("() => __SF.P.pack.items.filter(i => i.origin === 'gm').map(i => i.id)")
+    check(set(suit) == {'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'plate_helm'} and len(suit) == 6, f'[{tag}] the plate Full suit is five pieces and a plate helm', suit)
+    worn = pg.evaluate("() => { const P = __SF.P, E = __SF.SF.EQ; return P.pack.items.filter(i => i.origin === 'gm').map(i => E.equipItem(P, { uid: i.uid }).ok); }")
+    check(all(worn) and pg.evaluate("__SF.P.equip.head && __SF.P.equip.head.id") == 'plate_helm', f'[{tag}] the whole suit can be worn at once, helmet on the head', worn)
+
+    pg.evaluate("() => { const P = __SF.P; P.pack.items.push(__SF.SF.newItem('plate_chest', 1, { kgMul: 5000 })); }")
+    d0 = pg.evaluate("() => __SF.ents.filter(e => e.pile).reduce((a, e) => a + e.cont.items.length, 0)"); pg.click('[data-gm=suit][data-v=chain]')
+    check(pg.evaluate("() => __SF.P.pack.items.filter(i => i.origin === 'gm').length + __SF.ents.filter(e => e.pile).reduce((a, e) => a + e.cont.items.length, 0)") - d0 >= 3, f'[{tag}] a suit still arrives when the pack cannot take it (pieces at your feet)')
+    pg.evaluate("() => { __SF.P.pack.items.length = 0; }"); pg.select_option('[data-gm=mat]', 'wolf'); pg.select_option('[data-gm=sec]', 'valorite'); pg.click('[data-gm=suit][data-v=studded]')
+    st = pg.evaluate("() => __SF.P.pack.items.filter(i => i.origin === 'gm').map(i => [i.id, i.material, i.sec])")
+    check(len(st) == 6 and all(x[1] == 'wolf' for x in st if x[0] != 'leather_cap') and all(x[2] == 'valorite' for x in st if x[0].startswith('studded')), f'[{tag}] a studded suit takes the chosen hide and its own rivet metal', st)
+    pg.click('[data-gm=tab][data-v=player]'); pg.click('[data-gm=save]'); pg.evaluate("localStorage.getItem('shardfall.save.v1')")
+    pg.click('[data-gm=tab][data-v=spawn]'); pg.select_option('[data-gm=mat]', ''); pg.select_option('[data-gm=sec]', ''); pg.select_option('[data-gm=quality]', 'normal')
+    if shots: pg.screenshot(path=f'{shots}/gm_equipment_{tag}.png')
     # Player: god mode blocks damage; unseen; heal; gold; teleport
     pg.click('[data-gm=tab][data-v=player]'); pg.check('[data-gm=god]')
     hp = pg.evaluate("() => { const P = __SF.P, h = P.hp; __SF.damagePlayer(50, null, 'phys'); return [h, P.hp]; }"); check(hp[0] == hp[1], f'[{tag}] god mode: damage does nothing', hp)
@@ -81,7 +153,7 @@ with sync_playwright() as p:
     pg.click('[data-gm=save]'); raw = pg.evaluate("localStorage.getItem('shardfall.save.v1')")
     check('"god"' not in raw and 'gmSpawned' not in raw, f'[{tag}] the save holds no GM flags')
     pg.goto(URL); pg.wait_for_selector('[data-c=cont]', timeout=8000); pg.click('[data-c=cont]'); pg.wait_for_function('window.__SF && __SF.P')
-    after = pg.evaluate("() => ({ mag: __SF.P.skills.magery.v, plate: __SF.P.pack.items.filter(i => i.origin === 'gm' && i.material === 'valorite').length, gm: __GM.state.on })")
+    after = pg.evaluate("() => ({ mag: __SF.P.skills.magery.v, plate: __SF.P.pack.items.filter(i => i.origin === 'gm' && i.material === 'wolf').length, gm: __GM.state.on })")
     check(after['mag'] == 425 and after['plate'] >= 5 and after['gm'], f'[{tag}] after a reload the GM changes are kept and GM mode is still on in this tab', after)
     check(not errs, f'[{tag}] no page errors', errs)
     ctx.close()
