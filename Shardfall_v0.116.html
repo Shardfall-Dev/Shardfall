@@ -14607,6 +14607,12 @@ function h3Whole() {
   if (q.cloak && !q.robe && (ch === 'leather' || ch === 'common') && have.outfit_cloak && (ch === 'leather' ? same('leather') : sets.length === 0)) return { job: 'outfit_cloak', mode: null, shirt: null };
   return null;
 }
+/* the colours the worn cloth takes (v0.117): the creator's clothing colour for the shirt, a dyed pair of trousers for the legs; null when nothing tints */
+function h3ClothTint() {
+  const q = P.equip || {}, ok = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null;
+  const s = ok(q.shirt && q.shirt.dye) || (SF.GEAR && SF.GEAR.clothHex ? ok(SF.GEAR.clothHex(P.look)) : null), t = ok(q.trousers && q.trousers.dye);
+  return s || t ? { s, t } : null;
+}
 function h3Body() { const b = P.look && P.look.body === 'female' ? 'female' : 'male'; return HERO3D.have[b] ? b : 'male'; }
 function h3Weapon() {
   const w = P.equip && P.equip.weapon; if (!w) return null; const m = h3WeaponLook(w.id); return m ? 'weapon_' + m[0] : null;
@@ -14642,17 +14648,18 @@ function drawPlayer3D(g, e, x, y) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', e.speed > .3 ? Math.floor(GT * 12) % 8 : 0] : playerClip(), [clip, fr] = h3Clip(k, f);
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
-  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '');
-  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '');
+  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
   const C = HERO3D.cell[0], A = HERO3D.anchor, row = (e.sect || 0) * C, X = Math.round(x - A[0]), Y = Math.round(y - A[1]); g.imageSmoothingEnabled = false;
   const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
-  const ps = !wh && pcs && pcs.map(j => h3Sheet(body, j, clip, false));
+  const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
+  const ps = !wh && pcs && pcs.map(j => { const im = h3Sheet(body, j, clip, false); if (!im || !tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; });
   if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(whim, fr * C, row, C, C, X, Y, C, C); }   // robe, tabard or cloak outfit
   else if (ps && ps.every(Boolean)) g.drawImage(h3Stack(ps, fr * C, row, C), X - 1, Y - 1);   // every piece of this clip loaded: the stacked figure
-  else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
-  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+  else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = j => { const s = j && h3Sheet(body, j, clip, false); if (s) g.drawImage(s, fr * C, row, C, C, X, Y, C, C); };   // v0.88: shield, weapon, helmet overlays (src/npc3d.js)
-  over(sj); over(wj); over(hj);
+  over(nj); over(bj); over(sj); over(wj); over(hj);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
 }
 /* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
@@ -14660,7 +14667,7 @@ function drawPlayer3D(g, e, x, y) {
 function h3Stack(ps, sx, sy, C) {
   if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); H3.cv.width = H3.cv.height = H3.ov.width = H3.ov.height = C + 2; }
   const a = H3.cv.getContext('2d'), o = H3.ov.getContext('2d'); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, C + 2, C + 2); a.imageSmoothingEnabled = false;
-  for (const im of ps) a.drawImage(im, sx, sy, C, C, 1, 1, C, C);
+  for (const im of ps) { const t = im.tint; a.drawImage(t ? t : im, sx, t ? 0 : sy, C, C, 1, 1, C, C); }   // a tinted piece is a one-row strip (n3Strip)
   o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, C + 2, C + 2); for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(H3.cv, dx - 1, dy - 1);
   o.globalCompositeOperation = 'source-in'; o.fillStyle = '#1c140e'; o.fillRect(0, 0, C + 2, C + 2); o.globalCompositeOperation = 'source-over'; o.drawImage(H3.cv, 0, 0); return H3.ov;
 }
@@ -16079,7 +16086,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { WILDS, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
+window.__SF = { WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
@@ -17373,6 +17380,8 @@ function n3OutfitOf(chestId, work) {
   return work ? 'work' : 'common';
 }
 const n3HelmJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[id]; return m ? 'helm_' + m : null; };
+const n3NeckJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.necks && HERO3D.necks[id]; return m ? 'neck_' + m : null; };   // gorgets (gear pieces)
+const n3BeltJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.belts && HERO3D.belts[id]; return m ? 'belt_' + m : null; };
 const n3ShieldJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.shields && HERO3D.shields[id]; return m ? 'shield_' + m : null; };
 function n3WeaponJob(id) {
   if (!id) return null; const m = HERO3D.weapons[id]; if (m) return 'weapon_' + m[0];
@@ -17389,7 +17398,7 @@ function n3Look(e) {
     const q = e.equip, w = q.weapon, wid = w && ((SF.ITEMS[w.id] && SF.ITEMS[w.id].wpn) || w.id);
     const two = !!(SF.WEAPONS[wid] && SF.WEAPONS[wid].two);
     L = { body, outfit: n3OutfitOf(q.chest && q.chest.id, !!q.tunic), wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null, shirt: null, trous: null,
-      hj: n3HelmJob(q.head && q.head.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id) };
+      hj: n3HelmJob(q.head && q.head.id), nj: n3NeckJob(q.neck && q.neck.id), bj: n3BeltJob(q.belt && q.belt.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id) };
   } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
     const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
     if (e._n3 !== undefined && e._n3Sig === sig) return e._n3; e._n3Sig = sig;
@@ -17406,7 +17415,7 @@ function n3Look(e) {
       const top = pc.robe || pc.shirt, wid = D.weapon ? D.weapon.id : (D.prop && N3_PROP[D.prop]) || null;
       L = { body, outfit, mode, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
         shirt: cloth || mode === 'robe' ? n3Hex(top && top.dye) : mode === 'light' ? n3Hex(pc.tunic.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null,
-        hj: n3HelmJob(pc.head && pc.head.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null };
+        hj: n3HelmJob(pc.head && pc.head.id), nj: n3NeckJob(pc.neck && pc.neck.id), bj: n3BeltJob(pc.belt && pc.belt.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null };
     }
   }
   if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || '') + (L.mode || ''); }
@@ -17451,7 +17460,7 @@ function n3Tint(a, shirt, trous, w, hem, mode) {
 function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
-  if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++;
+  if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
   const C = HERO3D.cell[0], w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
   try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body], L.mode); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
@@ -17464,8 +17473,8 @@ function drawNpc3D(g, e, x, y) {
   if (N3.off || H3.off || typeof HERO3D === 'undefined') return false;
   if (!(e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
   const L = n3Look(e); if (!L) return false;
-  const pre = L.key + L.wj + L.hj + L.sj;
-  if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj]) if (j) h3Sheet(L.body, j, c, false); }
+  const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
+  if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }
   const [clip, fr] = n3Clip(e, L), im = h3Sheet(L.body, L.job, clip, false) || h3Sheet(L.body, L.job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, L.job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
@@ -17474,11 +17483,11 @@ function drawNpc3D(g, e, x, y) {
   const st = (L.shirt || L.trous) && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
   const over = j => { const s = j && h3Sheet(L.body, j, useClip, false); if (s) g.drawImage(s, f * C, dir * C, C, C, X, Y, C, C); };
-  over(L.sj); if (!e.downed) over(L.wj); over(L.hj);
+  over(L.nj); over(L.bj); over(L.sj); if (!e.downed) over(L.wj); over(L.hj);
   return true;
 }
 /* test and developer access */
-globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, shieldJob: n3ShieldJob };
+globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
 /* ================= PAINTED RENDER (v0.32 dev): Painted Human Candidates v0.1 behind the developer flag =================
    Off unless the page has ?dev AND ?painted=strict (or ?painted=1) or ?painted=bodies, or the PAINTED developer button sets a mode
    (not saved). Every human goes through drawPaintedActor first: the same appearance (gearOfActor → SF.GEAR.resolve) and the same pose

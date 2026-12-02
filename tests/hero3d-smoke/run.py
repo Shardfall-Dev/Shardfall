@@ -77,6 +77,40 @@ with sync_playwright() as p:
             if drew: break
             pg.wait_for_timeout(150)
         ok(drew, '%s: the robe draws from its own outfit sheet' % body)
+    # v0.117: gear pieces (gorget, coif, caps, belt) are overlay sheets; creator colours tint the worn linen
+    pg.evaluate("() => { __SF.P.equip = {}; }")
+    GEAR = [('head', 'chain_coif', 'helm_chain_coif'), ('head', 'leather_cap', 'helm_leather_cap'), ('head', 'cloth_cap', 'helm_cloth_cap'), ('neck', 'plate_gorget', 'neck_plate_gorget'),
+            ('neck', 'leather_gorget', 'neck_leather_gorget'), ('neck', 'studded_gorget', 'neck_studded_gorget'), ('belt', 'belt', 'belt_belt')]
+    for slot, iid, job in GEAR:
+        got = pg.evaluate("([s, i]) => ({ head: __NPC3D.helmJob, neck: __NPC3D.neckJob, belt: __NPC3D.beltJob })[s](i)", [slot, iid])
+        ok(got == job, 'gear %s %s -> %s (%s)' % (slot, iid, job, got))
+    for body in ('male', 'female'):
+        have = pg.evaluate("b => __SF.HERO3D.have[b] || {}", body)
+        for slot, iid, job in GEAR:
+            if job not in have: print('note %s: %s not rendered yet' % (body, job)); continue
+            ok(all(c in have[job] for c in ('Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death')), '%s: %s has every clip' % (body, job))
+            pg.evaluate("([b, s, i]) => { __SF.P.look = Object.assign({}, __SF.P.look, { body: b }); __SF.P.equip = {}; __SF.P.equip[s] = { id: i, qty: 1 }; }", [body, slot, iid])
+            base = pg.evaluate("() => { __SF.P.equip = {}; const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }")
+            n = 0
+            for _ in range(60):
+                n = pg.evaluate("([s, i]) => { __SF.P.equip = {}; __SF.P.equip[s] = { id: i, qty: 1 }; const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let k = 3; k < d.length; k += 4) n += d[k] > 0; return n; }", [slot, iid])
+                if n > base: break
+                pg.wait_for_timeout(150)
+            ok(n > base, '%s: wearing %s adds pixels to the figure (%d > %d)' % (body, iid, n, base))
+    # the coif leaves the face bare: its sheet has no pixels over the face of the south-facing frame
+    if pg.evaluate("() => !!(__SF.HERO3D.have.male || {}).helm_chain_coif"):
+        bare = pg.evaluate("""async () => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + 'male/helm_chain_coif/Idle.png'; });
+            if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
+            const d = g.getImageData(58, 30, 12, 14).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
+        ok(bare is not None and bare < 12 * 14 * 0.25, 'the chain coif leaves the face of the south frame bare (%s opaque of 168 px)' % bare)
+    # creator shirt colour tints the worn linen; undyed trousers stay untinted
+    pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
+    t = pg.evaluate("() => __SF.h3ClothTint()")
+    ok(t and t['s'] == '#c02020' and t['t'] is None, 'creator clothing colour is the shirt tint (%s)' % t)
+    pg.evaluate("() => { __SF.P.equip = { trousers: { id: 'trousers', qty: 1, dye: '#204080' } }; }")
+    t = pg.evaluate("() => __SF.h3ClothTint()")
+    ok(t and t['t'] == '#204080', 'a dyed pair of trousers tints the legs (%s)' % t)
+    pg.evaluate("() => { __SF.P.equip = {}; delete __SF.P.look.clothHex; }")
     # every piece sheet a mixed look needs loads, and the look draws stacked from pieces (plate chest over leather leggings)
     for body in ('male', 'female'):
         have = pg.evaluate("b => Object.keys(__SF.HERO3D.have[b] || {}).filter(j => /^piece_/.test(j))", body)
