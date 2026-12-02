@@ -197,9 +197,12 @@ with sync_playwright() as p:
   check(all(r['sp1'][t] > 0 for t in r['sp1']), f"no species dies out: {r['sp1']} (lowest {r['minSp']})", r)
   check(r['log'] <= 256 and r['stale'] == 0 and r['uniq'] == r['ids'] == r['reg'] and r['q'] < 40, f"event log bounded ({r['log']}), no stale targets, every live actor id unique and registered", r)
   check(r['kills'] > 0 and r['hunts'] > 0 and r['mvm'] > 0, f"the ecosystem was busy: {r['hunts']} hunts, {r['mvm']} creature fights, {r['kills']} deaths", r)
-  # 5 ms, not 3: the same build measures 1.9 ms on one GitHub runner and 3.0-3.6 ms on another (CI logs, 2026-11-29), so 3 ms
-  # failed at random. 5 ms still catches a real regression (2.5x the usual figure); the soak reports step times in detail.
-  check(r['ms'] < 5 and (r['heap'] is None or r['heap'] < 60), f"{r['ms']} ms per simulation step on average over the run; heap growth {r['heap']} MB", r)
+  # 8 ms, not 5 (2026-12-02): the world grew (the wilds of v0.94, the towns up to v0.108: 3166 actors at the start of this run) and
+  # the same build now measures 2.6-5.4 ms on GitHub runners and 4.9-5.3 ms in the cloud container (main itself measured 5.3 ms there).
+  # 5 ms (set 2026-11-29 as 2.5x a usual 1.9-3.6 ms) had become a coin toss on slow runners. 8 ms is 1.5x the slowest figure seen
+  # and 3x the fastest, so a real regression still fails it. (Calibrating against a CPU benchmark was tried: too noisy, 41-49 ms
+  # for the same step time.)
+  check(r['ms'] < 8 and (r['heap'] is None or r['heap'] < 60), f"{r['ms']} ms per simulation step on average over the run; heap growth {r['heap']} MB", r)
   check(not errs, 'no page errors in the long run', errs[:5])
   ctx.close(); b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
