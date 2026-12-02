@@ -66,7 +66,7 @@ def main():
         face = lambda p: p.y < head.y - 0.035 and p.z < head.z + 0.82 * hh and abs(p.x) < 0.11
         keep = lambda p, d: ((d in ('Head', 'Neck') and not face(p) and (p.z > head.z + 0.74 * hh or (p.y > head.y + 0.015 and p.z > head.z + 0.08 * hh)
                                                                         or (abs(p.x) > 0.078 and p.y > head.y - 0.005 and p.z > head.z + 0.12 * hh)))
-                             or (d in ('Neck', 'Spine3', 'L_Collar', 'R_Collar') and neck.z - 0.04 < p.z < head.z - 0.015 and abs(p.x) < 0.17 and (p.y > neck.y - 0.045 or abs(p.x) > 0.06)))
+                             or (d in ('Neck', 'Spine3', 'L_Collar', 'R_Collar', 'Head') and neck.z - 0.06 < p.z < head.z + 0.01 and abs(p.x) < 0.17 and not (p.z > head.z - 0.035 and p.y < head.y - 0.04)))   # the hood on the neck and shoulders; the chin stays bare
         mail = m('coif_mail', dict(IRON, pattern='mail'), 'R')
         piece_of('GEAR_chain_coif', keep, 0.013, [mail, m('coif_mail_edge', IRON, 'G')], 0.007, split=lambda c: c.z < neck.z - 0.02)
     elif piece == 'leather_cap':

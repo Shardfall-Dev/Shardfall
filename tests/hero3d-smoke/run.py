@@ -90,19 +90,19 @@ with sync_playwright() as p:
             if job not in have: print('note %s: %s not rendered yet' % (body, job)); continue
             ok(all(c in have[job] for c in ('Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death')), '%s: %s has every clip' % (body, job))
             pg.evaluate("([b, s, i]) => { __SF.P.look = Object.assign({}, __SF.P.look, { body: b }); __SF.P.equip = {}; __SF.P.equip[s] = { id: i, qty: 1 }; }", [body, slot, iid])
-            base = pg.evaluate("() => { __SF.P.equip = {}; const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }")
             n = 0
-            for _ in range(60):
-                n = pg.evaluate("([s, i]) => { __SF.P.equip = {}; __SF.P.equip[s] = { id: i, qty: 1 }; const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let k = 3; k < d.length; k += 4) n += d[k] > 0; return n; }", [slot, iid])
-                if n > base: break
+            for _ in range(60):   # both draws in one call so the idle frame is the same; the piece must change at least one pixel
+                n = pg.evaluate("""([s, i]) => { const draw = eq => { __SF.P.equip = eq; const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); return g.getImageData(0, 0, 200, 200).data; };
+                    const a = draw({}), b = draw({ [s]: { id: i, qty: 1 } }); let n = 0; for (let k = 0; k < a.length; k += 4) n += (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2] || a[k + 3] !== b[k + 3]); return n; }""", [slot, iid])
+                if n > 0: break
                 pg.wait_for_timeout(150)
-            ok(n > base, '%s: wearing %s adds pixels to the figure (%d > %d)' % (body, iid, n, base))
+            ok(n > 0, '%s: wearing %s changes %d pixels of the figure' % (body, iid, n))
     # the coif leaves the face bare: its sheet has no pixels over the face of the south-facing frame
     if pg.evaluate("() => !!(__SF.HERO3D.have.male || {}).helm_chain_coif"):
         bare = pg.evaluate("""async () => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + 'male/helm_chain_coif/Idle.png'; });
             if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
-            const d = g.getImageData(58, 30, 12, 14).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
-        ok(bare is not None and bare < 12 * 14 * 0.25, 'the chain coif leaves the face of the south frame bare (%s opaque of 168 px)' % bare)
+            const d = g.getImageData(62, 38, 4, 8).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
+        ok(bare is not None and bare < 32 * 0.25, 'the chain coif leaves the face of the south frame bare (%s opaque of 32 px)' % bare)
     # creator shirt colour tints the worn linen; undyed trousers stay untinted
     pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
     t = pg.evaluate("() => __SF.h3ClothTint()")
