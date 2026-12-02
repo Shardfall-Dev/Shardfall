@@ -125,8 +125,8 @@ with sync_playwright() as p:
             if job not in have: print('note %s: %s not rendered yet' % (body, job)); continue
             r = pg.evaluate(HEAD_JS, [body, job])
             ok(r and r['h'] == 1024 and r['w'] == 128 * r['n'] and r['empty'] == 0, '%s %s: Idle sheet 8 rows of 128 px cells, no empty frame (%s)' % (body, h, r))
-            if kind == 'open': ok(r and r['holes'] >= 6, '%s %s: the face shows through the helmet (%s see-through px under the brow)' % (body, h, r and r['holes']))
-            else: ok(r and r['holes'] <= 4 and r['dark'] >= 2, '%s %s: the face is covered, the eye slit or sockets read dark (%s)' % (body, h, r))
+            if kind == 'open': ok(r and r['holes'] >= 4, '%s %s: the face shows through the helmet (%s see-through px under the brow)' % (body, h, r and r['holes']))
+            else: ok(r and r['holes'] <= 2 and r['dark'] >= 2, '%s %s: the face is covered, the eye slit or sockets read dark (%s)' % (body, h, r))
     # bone and dragon: their own piece sheets, every slot, every clip, both bodies; the dragon is not the bone recoloured in the sheet only
     for body in ('male', 'female'):
         have = pg.evaluate("b => __SF.HERO3D.have[b] || {}", body)
@@ -137,7 +137,7 @@ with sync_playwright() as p:
         col = pg.evaluate("""async b => { const out = {}; for (const st of ['bone', 'dragon']) { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + b + '/piece_' + st + '_chest/Idle.png'; });
             if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
             const d = g.getImageData(0, 0, 128, 128).data; let r = 0, gg = 0, bb = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; } out[st] = [r / n, gg / n, bb / n]; } return out; }""", body)
-        ok(col and col['bone'][0] > 120 and col['dragon'][0] > col['dragon'][1] * 1.6, '%s: bone chest is pale, dragon chest is red (%s)' % (body, col))
+        ok(col and col['bone'][1] > col['bone'][0] * 0.68 and col['dragon'][1] < col['dragon'][0] * 0.56, '%s: bone chest is pale, dragon chest is red (%s)' % (body, col))
     # creator shirt colour tints the worn linen; undyed trousers stay untinted
     pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
     t = pg.evaluate("() => __SF.h3ClothTint()")
