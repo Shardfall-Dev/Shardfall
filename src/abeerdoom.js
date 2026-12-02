@@ -298,7 +298,7 @@ function genAbeerdoom(carve, disc) {
   { const [tx, ty] = C.throne; lm('ab_canopy', tx, ty - .45, { d: tx + ty - 1 }); lm('ab_throne', tx, ty, { col: .45 }); for (const dx of [-5, 5]) lm('ab_banner', tx + dx, ty - .5, { d: tx + dx + ty - 1 });
     for (const dx of [-9, -3, 3, 9]) for (const dy of [5.5, 10.5]) lm('ab_pillar', tx + dx, ty + dy, { col: .3 }); lm('rug', tx + .5, ty + 6, { extra: { len: 8 } }); }
   for (const [x, y] of [[372.6, 984], [372.6, 997], [384.4, 984], [384.4, 997], [312, 966.3], [316, 966.3]]) lm('ab_banner', x, y, { d: x + y + .2, extra: { pole: 1 } });
-  for (const [x, y] of [[344.5, 972.5], [348.5, 972.5], [352.5, 972.5]]) lm('dummy', x, y, { col: .3 }); lm('well', 330.5, 994.5, { col: .55 });
+  for (const [x, y] of [[344.5, 972.5], [348.5, 972.5], [352.5, 972.5]]) lm('dummy', x, y, { col: .3 });   // the courtyard's well went in masterplan Stage 2: the court is ceremonial (TD_AUTHORED castle_court)
   lm('monument', 394.5, 990.5, { col: .7, extra: { royal: 1 } });   // the King’s Lantern on Crown Green
   { const A = M.anchors; lm('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 }); lm('wagon', A.cart[0], A.cart[1], { col: .9 }); lm('hitch', A.packhorse[0] + 1.6, A.packhorse[1] - .2); lm('ab_packhorse', A.packhorse[0], A.packhorse[1], { col: .45 });
     /* the square's stalls, well and benches are authored decoration now (TD_AUTHORED in src/towndecor.js, masterplan Stage 1) */ }

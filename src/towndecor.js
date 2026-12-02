@@ -8,7 +8,8 @@
      3. inside:  what each shop sells, on display along its back and side walls (armour stands and weapon racks at the
                  smith and armourer, potions at the alchemist, bolts of cloth at the tailor, casks at the inn ...)
    Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS; a district that is designed
-   prop by prop (Exchange Square) is an authored zone (TD_AUTHORED) that the automatic passes leave alone.
+   prop by prop (Exchange Square, the castle courtyard, Crown Green, the Greymantle yard) is an authored zone (TD_AUTHORED) that
+   the automatic passes leave alone.
    Nothing is placed on a road, a door approach, a building, water, a blocking tile or another collider, and every
    collidable prop keeps a free ring around it, so no street, door or alley closes. ?decor=off leaves it all out. */
 const TD_OFF = typeof location !== 'undefined' && /[?&]decor=off\b/.test(location.search || '');
@@ -173,9 +174,7 @@ function tdInside(z) {
 const TD_SETS = {
   abeerdoom: [
     // Exchange Square is an authored zone now (TD_AUTHORED.abeerdoom.exchange_square below)
-    // Crown Green and the castle approach: banners, knights at the drawbridge, the lion pair
-    ['td_statue_knight', 386.5, 986.5, { road: 1 }], ['td_statue_knight', 386.5, 995.5, { road: 1 }], ['td_banner_red', 390.5, 984.5, {}], ['td_banner_red', 390.5, 997.5, {}],
-    ['td_statue_lion', 404.5, 986.5, {}], ['td_statue_lion', 404.5, 995.5, {}], ['td_obelisk', 398.5, 1002.5, {}],
+    // the castle courtyard, Crown Green and the Greymantle Hold yard are authored zones too (masterplan Stage 2)
     // the docks and the mews: crates of fish, hay, the stocks by the harbour watch
     ['td_fish_crates', 400.5, 1118.5, { road: 1 }], ['td_fish_crates', 516.5, 1118.5, { road: 1 }], ['td_stocks', 474.5, 1114.5, { road: 1 }],
     ['td_hay_wagon', 284.5, 1104.5, {}], ['td_hay_bales', 300.5, 1100.5, {}], ['td_hitching_rail', 294.5, 1110.5, {}] ],
@@ -208,7 +207,114 @@ const TD_AUTHORED = {
       ['edge.tree_se', 'td_tree_planter', 442.5, 1060.5], ['edge.tree_ne', 'td_tree_planter', 443.0, 1052.0],
       ['shrine.lamp_w', 'td_lantern_double', 409.0, 1050.5], ['shrine.lamp_e', 'td_lantern_double', 420.0, 1050.5],
       ['square.lamp_ne', 'td_lantern', 443.5, 1036.5], ['square.lamp_sw', 'td_lantern', 394.5, 1056.0],
-      ['herald.bench', 'td_bench_wood', 436.5, 1035.2] ] } ] };
+      ['herald.bench', 'td_bench_wood', 436.5, 1035.2] ] },
+    /* masterplan Stage 2: the royal and fortified spaces. Ceremonial and military, never a market: no stalls, wells or handcarts.
+       The king walk (gate → y 990.5 → the diagonal to x 313.5 → the hall door), the guard posts and the dummies stay clear. */
+    { id: 'castle_court', rect: [261.0, 964.2, 376.0, 1016.9], slots: [
+      // the gate: braziers inside the gatehouse, torches on the curtain wall either side
+      ['gate.brazier_n', 'td_brazier', 368.8, 986.5], ['gate.brazier_s', 'td_brazier', 368.8, 994.5],
+      ['gate.torch_n', 'td_torch_post', 374.4, 978.5], ['gate.torch_s', 'td_torch_post', 374.4, 1002.5],
+      // the procession avenue along y 990.5: planted trees with red and blue banners between them
+      ['avenue.tree_n1', 'td_tree_planter', 364.5, 987.2], ['avenue.tree_s1', 'td_tree_planter', 364.5, 993.8],
+      ['avenue.banner_n1', 'td_banner_red', 361.5, 986.8], ['avenue.banner_s1', 'td_banner_red', 361.5, 994.2],
+      ['avenue.tree_n2', 'td_tree_planter', 358.5, 987.2], ['avenue.tree_s2', 'td_tree_planter', 358.5, 993.8],
+      ['avenue.banner_n2', 'td_banner_blue', 355.5, 986.8], ['avenue.banner_s2', 'td_banner_blue', 355.5, 994.2],
+      ['avenue.tree_n3', 'td_tree_planter', 352.5, 987.2], ['avenue.tree_s3', 'td_tree_planter', 352.5, 993.8],
+      ['avenue.banner_n3', 'td_banner_red', 349.5, 986.8], ['avenue.banner_s3', 'td_banner_red', 349.5, 994.2],
+      ['avenue.tree_n4', 'td_tree_planter', 346.5, 987.2], ['avenue.tree_s4', 'td_tree_planter', 346.5, 993.8],
+      ['avenue.lamp_n', 'td_lantern_double', 343.0, 987.0], ['avenue.lamp_s', 'td_lantern_double', 343.0, 994.0],
+      // the turn to the hall: lamps along the diagonal and the last stretch north to the door
+      ['turn.tree_n1', 'td_tree_planter', 335.6, 985.4], ['turn.lamp_n', 'td_lantern_double', 329.1, 982.9], ['turn.tree_n2', 'td_tree_planter', 322.6, 980.4],
+      ['turn.tree_s1', 'td_tree_planter', 333.4, 991.0], ['turn.lamp_s', 'td_lantern_double', 326.9, 988.5], ['turn.tree_s2', 'td_tree_planter', 320.4, 986.0],
+      // the colours: a line of banners south of the turn, and a quiet corner between the hall and the drill ground
+      ['colours.banner_1', 'td_banner_red', 302.0, 996.5], ['colours.banner_2', 'td_banner_blue', 308.0, 996.5], ['colours.banner_3', 'td_banner_blue', 328.0, 996.5], ['colours.banner_4', 'td_banner_red', 334.0, 996.5],
+      ['corner.tree_w', 'td_tree_planter', 326.0, 970.5], ['corner.tree_e', 'td_tree_planter', 334.0, 970.5], ['corner.bench', 'td_bench_stone', 330.0, 975.0], ['corner.bed', 'td_flowerbed', 330.0, 970.5],
+      ['hallway.lamp_w', 'td_lantern_double', 310.5, 975.5], ['hallway.lamp_e', 'td_lantern_double', 316.5, 975.5],
+      ['hallway.bed_w', 'td_flowerbed', 310.0, 978.5], ['hallway.bed_e', 'td_flowerbed', 317.0, 978.5],
+      // the Great Hall door: a pair of knights framing it, flowerbeds and planters along the hall front
+      ['hall.knight_w', 'td_statue_knight', 308.5, 970.0], ['hall.knight_e', 'td_statue_knight', 318.5, 970.0],
+      ['hall.bed_w1', 'td_flowerbed', 302.0, 966.0], ['hall.bed_w2', 'td_flowerbed', 305.5, 966.0],
+      ['hall.bed_e1', 'td_flowerbed', 321.5, 966.0], ['hall.bed_e2', 'td_flowerbed', 325.0, 966.0],
+      ['hall.brazier_w', 'td_brazier', 304.0, 970.5], ['hall.brazier_e', 'td_brazier', 323.0, 970.5],
+      // the council chamber front
+      ['council.planter_w', 'td_planter_box', 272.5, 965.6], ['council.planter_e', 'td_planter_box', 282.5, 965.6],
+      ['council.lamp_w', 'td_lantern', 270.0, 966.0], ['council.lamp_e', 'td_lantern', 285.0, 966.0],
+      // the training corner by the dummies, in front of the barracks
+      ['drill.weapon_rack', 'td_weapon_rack', 341.5, 970.0], ['drill.polearm_rack', 'td_polearm_rack', 356.0, 970.0],
+      ['drill.shields', 'td_shield_display', 358.5, 973.5], ['drill.armour', 'td_armor_chain', 358.5, 977.0],
+      ['drill.target_w', 'td_hay_bales', 341.0, 975.5], ['drill.bench', 'td_bench_wood', 348.5, 977.5], ['drill.barrels', 'td_barrels', 353.0, 978.0],
+      ['barracks.rack_w', 'td_weapon_rack', 346.0, 965.5], ['barracks.rack_e', 'td_polearm_rack', 357.0, 965.5], ['barracks.brazier', 'td_brazier', 362.0, 966.5],
+      // the king's statue garden in the west court: beds, planted trees, benches facing it, a pair of lamps on the axis
+      ['statue.king', 'td_statue_king', 288.5, 990.5],
+      ['statue.bed_nw', 'td_flowerbed', 285.0, 987.0], ['statue.bed_ne', 'td_flowerbed', 292.0, 987.0], ['statue.bed_sw', 'td_flowerbed', 285.0, 994.0], ['statue.bed_se', 'td_flowerbed', 292.0, 994.0],
+      ['statue.tree_nw', 'td_tree_planter', 281.0, 984.5], ['statue.tree_ne', 'td_tree_planter', 296.0, 984.5], ['statue.tree_sw', 'td_tree_planter', 281.0, 996.5], ['statue.tree_se', 'td_tree_planter', 296.0, 996.5],
+      ['statue.bench_n', 'td_bench_stone', 288.5, 985.8], ['statue.bench_s', 'td_bench_stone', 288.5, 995.2],
+      ['statue.lamp_w', 'td_lantern_double', 279.0, 990.5], ['statue.lamp_e', 'td_lantern_double', 298.0, 990.5],
+      // the queen's walk: two rows of planted trees with benches between them, south of the statue garden
+      ['walk.tree_n1', 'td_tree_planter', 270.5, 1003.5], ['walk.tree_n2', 'td_tree_planter', 276.5, 1003.5], ['walk.tree_n3', 'td_tree_planter', 282.5, 1003.5], ['walk.tree_n4', 'td_tree_planter', 288.5, 1003.5], ['walk.tree_n5', 'td_tree_planter', 294.5, 1003.5],
+      ['walk.tree_s1', 'td_tree_planter', 270.5, 1010.5], ['walk.tree_s2', 'td_tree_planter', 276.5, 1010.5], ['walk.tree_s3', 'td_tree_planter', 282.5, 1010.5], ['walk.tree_s4', 'td_tree_planter', 288.5, 1010.5], ['walk.tree_s5', 'td_tree_planter', 294.5, 1010.5],
+      ['walk.bench_1', 'td_bench_stone', 273.5, 1007.0], ['walk.bench_2', 'td_bench_stone', 285.5, 1007.0], ['walk.bed_1', 'td_flowerbed', 279.5, 1007.0], ['walk.bed_2', 'td_flowerbed', 291.5, 1007.0],
+      // the west wall: planted trees and torches
+      ['west.tree_n', 'td_tree_planter', 264.5, 974.5], ['west.tree_s', 'td_tree_planter', 264.5, 1012.5], ['west.torch_n', 'td_torch_post', 263.0, 982.0], ['west.torch_s', 'td_torch_post', 263.0, 1000.0],
+      ['west.bed_n', 'td_flowerbed', 268.0, 970.0], ['west.lamp', 'td_lantern', 270.0, 993.5],
+      ['west.tree_c1', 'td_tree_planter', 270.5, 984.0], ['west.tree_c2', 'td_tree_planter', 270.5, 997.5], ['west.bench', 'td_bench_stone', 267.5, 990.5], ['west.lamp_n', 'td_lantern', 270.0, 987.5],
+      // the north edge of the court between the council chamber and the hall: planted trees and lamps
+      ['north.tree_1', 'td_tree_planter', 275.5, 969.5], ['north.tree_2', 'td_tree_planter', 281.5, 969.5], ['north.tree_3', 'td_tree_planter', 290.5, 969.5], ['north.tree_4', 'td_tree_planter', 296.5, 969.5],
+      ['north.lamp', 'td_lantern', 286.0, 969.5], ['north.lamp_e', 'td_lantern', 328.0, 972.0],
+      // the knights' memorial in the middle of the south court: an obelisk with beds, planted trees, benches and lamps
+      ['memorial.obelisk', 'td_obelisk', 318.5, 1004.0], ['memorial.bed_w', 'td_flowerbed', 315.0, 1004.0], ['memorial.bed_e', 'td_flowerbed', 322.0, 1004.0],
+      ['memorial.tree_nw', 'td_tree_planter', 314.0, 1000.0], ['memorial.tree_ne', 'td_tree_planter', 323.0, 1000.0], ['memorial.tree_sw', 'td_tree_planter', 314.0, 1008.0], ['memorial.tree_se', 'td_tree_planter', 323.0, 1008.0],
+      ['memorial.bench_n', 'td_bench_stone', 318.5, 999.5], ['memorial.lamp_w', 'td_lantern_double', 310.5, 1004.0], ['memorial.lamp_e', 'td_lantern_double', 326.5, 1004.0],
+      // the parade ground (south-east): kept open, framed by banners on its south edge and braziers at its corners
+      ['parade.brazier_w', 'td_brazier', 332.0, 1000.5], ['parade.brazier_e', 'td_brazier', 370.0, 1000.5],
+      ['parade.banner_1', 'td_banner_red', 334.0, 1014.5], ['parade.banner_2', 'td_banner_blue', 342.0, 1014.5], ['parade.banner_3', 'td_banner_red', 350.0, 1014.5],
+      ['parade.banner_4', 'td_banner_blue', 358.0, 1014.5], ['parade.banner_5', 'td_banner_red', 366.0, 1014.5],
+      ['parade.banner_n1', 'td_banner_blue', 340.0, 998.5], ['parade.banner_n2', 'td_banner_red', 348.0, 998.5], ['parade.banner_n3', 'td_banner_blue', 356.0, 998.5], ['parade.banner_n4', 'td_banner_red', 364.0, 998.5],
+      ['butts.target_1', 'td_hay_bales', 345.0, 1008.5], ['butts.target_2', 'td_hay_bales', 350.0, 1008.5], ['butts.target_3', 'td_hay_bales', 355.0, 1008.5], ['butts.bows', 'td_bow_rack', 350.0, 1003.5],
+      ['parade.rack', 'td_weapon_rack', 338.0, 1014.0], ['parade.polearms', 'td_polearm_rack', 362.0, 1014.0], ['parade.torch_e', 'td_torch_post', 374.4, 1012.0], ['parade.plate', 'td_armor_plate', 371.5, 1006.0], ['parade.mail', 'td_armor_chain', 371.5, 1009.0],
+      // the stores corner beside the cart way to the Castle Stores
+      ['stores.barrels', 'td_barrels', 304.5, 1013.5], ['stores.crates', 'td_crates', 305.5, 1015.5], ['stores.sacks', 'td_sacks', 319.0, 1014.0],
+      ['stores.firewood', 'td_firewood', 321.0, 1015.8], ['stores.hay', 'td_hay_bales', 302.0, 1015.6], ['stores.wheel', 'td_cart_wheel', 318.5, 1011.5] ] },
+    /* Crown Green: a formal green before the drawbridge. Knights at the drawbridge end, lions flanking the approach from Crown
+       Road, banners, the obelisk on the King's Lantern's axis, flowerbeds; Crown Road (y 990.5) and Castle Lane (x 388.5) stay open */
+    { id: 'crown_green', rect: [384.9, 975.5, 404.9, 1004.9], slots: [
+      ['draw.knight_n', 'td_statue_knight', 386.6, 987.45], ['draw.knight_s', 'td_statue_knight', 386.6, 993.55],
+      ['approach.lion_n', 'td_statue_lion', 402.5, 987.4], ['approach.lion_s', 'td_statue_lion', 402.5, 993.6],
+      ['banner.nw', 'td_banner_red', 391.0, 984.0], ['banner.ne', 'td_banner_blue', 398.0, 984.0], ['banner.sw', 'td_banner_blue', 391.5, 997.0], ['banner.se', 'td_banner_red', 398.0, 997.0],
+      ['lantern.bed_nw', 'td_flowerbed', 391.5, 987.5], ['lantern.bed_ne', 'td_flowerbed', 397.5, 987.5], ['lantern.bed_sw', 'td_flowerbed', 391.5, 993.5], ['lantern.bed_se', 'td_flowerbed', 397.5, 993.5],
+      ['north.tree_w', 'td_tree_planter', 387.0, 977.5], ['north.tree_e', 'td_tree_planter', 402.5, 977.5],
+      ['north.bed_w', 'td_flowerbed', 391.5, 977.8], ['north.bed_c', 'td_flowerbed', 394.5, 977.8], ['north.bed_e', 'td_flowerbed', 397.5, 977.8],
+      ['north.bench_w', 'td_bench_stone', 391.5, 980.8], ['north.bench_e', 'td_bench_stone', 397.5, 980.8], ['north.lamp', 'td_lantern_double', 394.5, 981.2],
+      ['south.obelisk', 'td_obelisk', 394.5, 1000.5], ['south.bed_w', 'td_flowerbed', 391.0, 1003.0], ['south.bed_e', 'td_flowerbed', 398.0, 1003.0],
+      ['south.tree_e1', 'td_tree_planter', 402.5, 998.0], ['south.tree_e2', 'td_tree_planter', 402.5, 1003.5], ['south.lamp', 'td_lantern', 391.0, 1000.5],
+      ['east.lamp_n', 'td_lantern', 404.3, 984.0], ['east.lamp_s', 'td_lantern', 404.3, 997.0] ] },
+    /* Greymantle Hold yard: a fortified estate's working yard, never a fair. The door-to-gate axis (x 461–466) stays clear */
+    { id: 'greymantle_yard', rect: [430.6, 820.2, 496.4, 857.4], slots: [
+      ['gate.brazier_w', 'td_brazier', 459.5, 854.5], ['gate.brazier_e', 'td_brazier', 468.0, 854.5],
+      // the door-to-gate avenue: planted trees between the lamps, the estate's banners along the front of the hold
+      ['axis.tree_w1', 'td_tree_planter', 459.5, 826.5], ['axis.tree_e1', 'td_tree_planter', 467.5, 826.5], ['axis.tree_w2', 'td_tree_planter', 459.5, 838.5], ['axis.tree_e2', 'td_tree_planter', 467.5, 838.5],
+      ['axis.tree_w3', 'td_tree_planter', 459.5, 850.5], ['axis.tree_e3', 'td_tree_planter', 467.5, 850.5],
+      ['front.banner_1', 'td_banner_blue', 444.0, 823.5], ['front.banner_2', 'td_banner_red', 450.5, 823.5], ['front.banner_3', 'td_banner_red', 473.5, 823.5], ['front.banner_4', 'td_banner_blue', 480.0, 823.5],
+      ['door.banner_w', 'td_banner_red', 457.0, 823.5], ['door.banner_e', 'td_banner_blue', 466.5, 823.5],
+      ['axis.lamp_w1', 'td_lantern_double', 459.0, 832.0], ['axis.lamp_e1', 'td_lantern_double', 468.0, 832.0], ['axis.lamp_w2', 'td_lantern_double', 459.0, 845.0], ['axis.lamp_e2', 'td_lantern_double', 468.0, 845.0],
+      // the stable side (west): hitching rail and trough by the gate, the hay wagon, bales, sacks and barrels
+      ['stable.rail', 'td_hitching_rail', 452.0, 853.5], ['stable.trough', 'td_trough', 448.5, 853.5], ['stable.hay', 'td_hay_bales', 444.5, 853.5],
+      ['stable.wagon', 'td_hay_wagon', 446.0, 845.5], ['stable.bales_1', 'td_hay_bales', 442.5, 840.0], ['stable.bales_2', 'td_hay_bales', 442.5, 837.0],
+      ['stable.sacks', 'td_sacks', 444.0, 828.0], ['stable.barrels', 'td_barrels', 442.0, 827.0], ['stable.crates', 'td_crates', 446.0, 826.5], ['stable.wheel', 'td_cart_wheel', 450.0, 839.0], ['stable.handcart', 'td_handcart', 452.5, 834.5], ['stable.crates_2', 'td_crates', 447.5, 831.5],
+      ['stable.hay_2', 'td_hay_bales', 455.0, 842.5], ['stable.sacks_2', 'td_sacks', 455.5, 846.5], ['stable.firewood', 'td_firewood', 450.5, 828.0],
+      ['stable.barrels_2', 'td_barrels', 454.5, 830.5], ['stable.rail_2', 'td_hitching_rail', 441.5, 848.5], ['stable.trough_2', 'td_trough', 441.5, 832.5],
+      // the arms side (east): racks, shields and mail on stands, bales as targets, a bench for the men-at-arms
+      ['arms.weapon_rack', 'td_weapon_rack', 483.5, 826.0], ['arms.polearms', 'td_polearm_rack', 483.5, 830.0], ['arms.shields', 'td_shield_display', 486.0, 834.5],
+      ['arms.mail', 'td_armor_chain', 486.0, 838.5], ['arms.plate', 'td_armor_plate', 486.0, 842.0], ['arms.target_1', 'td_hay_bales', 476.0, 846.5], ['arms.target_2', 'td_hay_bales', 479.5, 846.5],
+      ['arms.bench', 'td_bench_wood', 477.5, 838.0], ['arms.target_3', 'td_hay_bales', 483.0, 846.5], ['arms.barrels', 'td_barrels', 485.5, 851.0], ['arms.brazier', 'td_brazier', 474.0, 828.0],
+      ['arms.leather', 'td_armor_leather', 486.0, 830.0], ['arms.bows', 'td_bow_rack', 479.5, 851.5], ['arms.brazier_2', 'td_brazier', 472.5, 841.0],
+      ['arms.crates', 'td_crates', 471.5, 853.0], ['arms.bench_2', 'td_bench_wood', 477.5, 832.5], ['arms.lamp', 'td_lantern', 481.5, 838.0],
+      // the walls: cypress rows on the grass margins, firewood and a kitchen plot on the west, beehives and a coop on the east
+      ['west.cypress_1', 'td_tree_cypress', 434.5, 826.0], ['west.cypress_2', 'td_tree_cypress', 434.5, 834.0], ['west.cypress_3', 'td_tree_cypress', 434.5, 850.0],
+      ['west.firewood', 'td_firewood', 437.5, 830.0], ['west.veg', 'td_veg_plot', 435.0, 841.5], ['west.torch', 'td_torch_post', 438.5, 846.0],
+      ['east.cypress_1', 'td_tree_cypress', 492.5, 826.0], ['east.cypress_2', 'td_tree_cypress', 492.5, 842.0], ['east.cypress_3', 'td_tree_cypress', 492.5, 850.0],
+      ['east.beehives', 'td_beehives', 493.0, 834.0], ['east.coop', 'td_chicken_coop', 491.5, 854.0], ['east.torch', 'td_torch_post', 489.5, 846.0],
+      ['door.planter_w', 'td_planter_box', 456.0, 821.0], ['door.planter_e', 'td_planter_box', 467.5, 821.0] ] } ] };
 function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
 function tdAuthored(town) {
   for (const z of TD_AUTHORED[town] || []) {
