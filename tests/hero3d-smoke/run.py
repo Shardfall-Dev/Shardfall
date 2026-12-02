@@ -29,6 +29,22 @@ with sync_playwright() as p:
         for wid, model in pg.evaluate("Object.entries(__SF.HERO3D.weapons).map(([k, v]) => [k, v[0]])"):
             pg.evaluate("w => { __SF.P.equip.weapon = { id: w, qty: 1 }; }", wid)
             ok(pg.evaluate('__SF.h3Weapon()') == 'weapon_' + model, '%s: %s held -> weapon_%s' % (body, wid, model))
+        # Stage 3b: every combat weapon has a model and sheets of its own on this body (no stand-in), with its attack family's clip, and the idle, walk
+        # and war clips; each sheet is 8 rows of 128 px cells and every direction row has weapon pixels in the Walk clip.
+        missing = pg.evaluate("""() => { const H = __SF.HERO3D, out = []; for (const id of Object.keys(__SF.SF.WEAPONS)) { if (id === 'unarmed') continue;
+              const o = H.weapons[id]; if (!o) { out.push(id + ': no own model'); continue; }
+              const have = (H.have['%s'] || {})['weapon_' + o[0]] || [], need = ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', H.families[o[1]]];
+              for (const c of need) if (have.indexOf(c) < 0) out.push(id + ': weapon_' + o[0] + ' lacks ' + c); }
+            return out; }""" % body)
+        ok(not missing, '%s: every combat weapon has its own sheets with all clips %s' % (body, missing[:6]))
+        bad = pg.evaluate("""async () => { const H = __SF.HERO3D, seen = {}, out = [];
+            for (const id of Object.keys(H.weapons)) { const o = H.weapons[id], k = 'weapon_' + o[0]; if (seen[k]) continue; seen[k] = 1;
+              const im = new Image(); im.src = H.base + '%s/' + k + '/Walk.png'; try { await im.decode(); } catch (e) { out.push(k + ': Walk.png did not load'); continue; }
+              const cw = H.cell[0], ch = H.cell[1]; if (im.height !== ch * 8 || (im.width - Math.floor(im.width / cw) * cw)) { out.push(k + ': sheet size ' + im.width + 'x' + im.height); continue; }
+              const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+              for (let r = 0; r < 8; r++) { const d = g.getImageData(0, r * ch, cw, ch).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; if (n < 60) out.push(k + ': direction row ' + r + ' is empty (' + n + ' px)'); } }
+            return out; }""" % body)
+        ok(not bad, '%s: every weapon Walk sheet loads, is 8 rows, and draws in every direction %s' % (body, bad[:6]))
         # v0.91: every registry weapon without its own model draws a real weapon of its attack family, never a tool; the War Mace draws the war mace
         for wid, got, fam, mfam in pg.evaluate("""() => Object.keys(__SF.SF.WEAPONS).filter(id => id !== 'unarmed' && !__SF.HERO3D.weapons[id]).map(id => {
               __SF.P.equip.weapon = { id, qty: 1 }; const g = __SF.h3Weapon(), e = Object.values(__SF.HERO3D.weapons).find(v => 'weapon_' + v[0] === g);
