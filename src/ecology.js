@@ -387,7 +387,10 @@ function ecoSoundTick(m) {
    their ids instead of a fresh boot fill, so a region the player thinned out stays thin; the empty places refill at each
    spawner's own pace, out of sight, as always. A save without rows (older builds) fills the world fresh, as before. Creatures
    in a fight are saved where they stand, calm: a reload ends fights, as it always has. Pets, summons and quest creatures are
-   saved by their own systems. Older builds ignore the rows (the block stays additive; the save version is unchanged). */
+   saved by their own systems. Older builds ignore the rows (the block stays additive; the save version is unchanged).
+   SF-QA-024: a creature whose pack was rolled (snooped or robbed, npcPack in src/game.js) saves that pack with its item uids, so
+   what was stolen stays stolen after a reload and the body holds only what is left. An unrolled pack is not saved. Raiders
+   carrying a merchant's goods (carryN) are saved by src/ambush.js instead. */
 const ECO_POP = { pending: null, restored: 0, dropped: 0, why: {} };
 function ecoSpawnKeys() {
   if (SPAWNS._keyed === SPAWNS.length) return; const seen = new Map();
@@ -395,9 +398,12 @@ function ecoSpawnKeys() {
   SPAWNS._keyed = SPAWNS.length;
 }
 const ecoSaveable = e => e.kind === 'mon' && e.sp && !e.gone && !e.dead && !e.quest && e.hp > 0 && e.actorId;
+const ecoBag = e => e.pack2 && !(e.carryN > 0) ? e.pack2.items : null;   // the rolled pack the save keeps (raiders' cargo: src/ambush.js)
+/* item uids the save must count: what is left in rolled creature packs (game.js saveData) */
+function ecoScanItems(scan) { for (const e of ents) if (ecoSaveable(e)) { const b = ecoBag(e); if (b) b.forEach(scan); } }
 function ecoSave() {
   const camps = {}; for (const [k, c] of ECOS.camps) camps[k] = c.save(); ecoSpawnKeys();
-  const list = []; for (const e of ents) if (ecoSaveable(e)) list.push({ id: e.actorId, type: e.type, sp: e.sp.key, x: e.x, y: e.y, hp: e.hp, hx: e.home ? e.home.x : e.x, hy: e.home ? e.home.y : e.y, pack: e.packId || 0, lead: e.packId && e.leader === e, hidden: e.hidden, purse: e.purse, fedAgo: GT - (e.fedAt ?? GT) });
+  const list = []; for (const e of ents) if (ecoSaveable(e)) list.push({ id: e.actorId, type: e.type, sp: e.sp.key, x: e.x, y: e.y, hp: e.hp, hx: e.home ? e.home.x : e.x, hy: e.home ? e.home.y : e.y, pack: e.packId || 0, lead: e.packId && e.leader === e, hidden: e.hidden, purse: e.purse, fedAgo: GT - (e.fedAt ?? GT), bag: ecoBag(e) });
   return { v: 2, camps, pop: { v: SIM.POP_VERSION, mons: SIM.packCreatures(list) } };
 }
 function ecoLoad(saved) {
@@ -410,14 +416,14 @@ function ecoRestore() {
   const rows = ECO_POP.pending; ECO_POP.pending = null; if (!rows) return false;
   ecoSpawnKeys(); const byKey = new Map(SPAWNS.map(s => [s.key, s]));
   const capOf = k => { const s = byKey.get(k); return s ? Math.max(s.max, s.nightMax || 0) : 0; };
-  const r = SIM.unpackCreatures(rows, { validType: t => !!MON[t], capOf, maxHp: t => MON[t].hp });
+  const r = SIM.unpackCreatures(rows, { validType: t => !!MON[t], capOf, maxHp: t => MON[t].hp, validItem: it => !!SF.ITEMS[it.id] && Number.isFinite(it.qty) && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0 });
   ECO_POP.dropped = r.dropped; ECO_POP.why = r.why; if (r.dropped) console.warn('creatures dropped on load', r.why);
   const packs = new Map();
   for (const c of r.list) {
     const s = byKey.get(c.sp), d = MON[c.type]; let x = c.x, y = c.y;
     if (!canStand({ kind: 'mon' }, x, y)) { const at = ecoSpot(s, true); if (!at) { ECO_POP.dropped++; continue; } [x, y] = at; }   // the ground changed under it: back to its spawner
     const m = addEnt({ kind: 'mon', type: c.type, name: d.n, x, y, hp: c.hp, max: d.hp, state: 'idle', home: { x: c.hx, y: c.hy }, sp: s, sect: rnd(0, 7), ward: d.ward && !d.wardEvery ? d.ward : 0, hidden: c.hidden, purse: c.purse, restoreId: c.id });
-    delete m.restoreId; m.fedAt = GT - c.fedAgo; s.n++; ECOS.grid.add(m); if (Math.hypot(x - c.hx, y - c.hy) > 25) m.state = 'return';   // saved out on a patrol or a hunt (v0.53): the trip is over, it walks home
+    delete m.restoreId; m.fedAt = GT - c.fedAgo; if (c.bag) { m.pack2 = SF.newContainer('pack', m.actorId); m.pack2.items = c.bag; m.purse = 0; }   /* SF-QA-024: its pack as it was left */ s.n++; ECOS.grid.add(m); if (Math.hypot(x - c.hx, y - c.hy) > 25) m.state = 'return';   // saved out on a patrol or a hunt (v0.53): the trip is over, it walks home
     if (s.camp) { s.camp.alive++; s.camp.ever = true; }   // counted back in, not a replenishment (the camp's own record came with the save)
     if (c.pack) { let g = packs.get(c.pack); if (!g) packs.set(c.pack, g = []); if (c.lead) g.unshift(m); else g.push(m); }
   }
