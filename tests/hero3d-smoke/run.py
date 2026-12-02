@@ -49,6 +49,15 @@ with sync_playwright() as p:
             pg.wait_for_timeout(250); pg.screenshot(path=os.path.join(SHOTS, '%s_%s.png' % (body, s)))
         missing = pg.evaluate("() => Object.values(__SF.H3.img).filter(i => i.complete && !i.naturalWidth).map(i => i.src)")
         ok(not missing, '%s: no sheet failed to load %s' % (body, missing[:3]))
+    # gait (v0.118): walk and run cycles follow the ground covered, not the clock
+    g = pg.evaluate("""() => { const e = { id: 7, x: 10, y: 10 }, S = __SF, st = (S.HERO3D.clips.Walk.stride || 1.6), n = S.HERO3D.clips.Walk.n;
+      const f0 = S.gaitFrame(e, 'Walk'), ph0 = e._gait.ph; S.skipGT(2); const still = S.gaitFrame(e, 'Walk');
+      e.x += st / 2; S.skipGT(.2); S.gaitFrame(e, 'Walk'); const half = (e._gait.ph - ph0 + 1) % 1;
+      e.x += 50; S.skipGT(.05); S.gaitFrame(e, 'Walk'); const jump = (e._gait.ph - ph0 + 1) % 1;
+      return { f0, still, half, jump, n }; }""")
+    ok(g['still'] == g['f0'], 'gait: standing still the walk frame does not advance with time (%s -> %s)' % (g['f0'], g['still']))
+    ok(abs(g['half'] - .5) < 1e-6, 'gait: half a stride of ground is half a walk cycle (%.3f)' % g['half'])
+    ok(abs(g['jump'] - g['half']) < 1e-6, 'gait: a teleport does not spin the cycle')
     pg.evaluate("() => { __SF.HERO3D.have.male.outfit_plate = []; __SF.HERO3D.have.female.outfit_plate = []; __SF.P.equip.chest = { id: 'plate_chest', qty: 1 }; }")
     ok(not pg.evaluate("() => { const c = document.createElement('canvas'); return __SF.drawPlayer3D(c.getContext('2d'), __SF.P, 100, 150); }"), 'a missing sheet falls back to the Scout sheets')
     pg.goto(URL + '?hero3d=0'); pg.wait_for_selector('[data-c=new], [data-c=cont]')

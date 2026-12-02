@@ -73,15 +73,15 @@ function n3Look(e) {
 }
 /* the simulation's state → the 3D clip and frame (visual only) */
 function n3Clip(e, L) {
-  const n = c => (HERO3D.clips[c] || { n: 1 }).n, seed = ((e.id || 0) * .37) % 1, atk = HERO3D.families[L.fam] || 'Bash1h';
+  const n = c => (HERO3D.clips[c] || { n: 1 }).n, atk = HERO3D.families[L.fam] || 'Bash1h';
   if (e.downed) return ['Death', n('Death') - 1];
   if (e.kind === 'mon') { if (e.state === 'tele') return [atk, 2]; if (e.state === 'strike' || (e.state === 'rec' && GT - (e.st || 0) < .25)) return [atk, 5]; }
   if (e.lunge) return [atk, Math.min(n(atk) - 1, Math.floor(e.lunge * n(atk)))];
   if (e.hitT && GT - e.hitT < .3) return ['Hit', Math.min(n('Hit') - 1, Math.floor((GT - e.hitT) / .3 * n('Hit')))];
   const foe = !!(e.foe || (e.kind === 'mon' && e.target));
-  if (e.speed > .3) { const c = foe ? 'WarWalk' : e.speed > 5.6 ? 'Run' : 'Walk'; return [c, Math.floor(GT * (HERO3D.clips[c].fps || 10) + seed * 8) % n(c)]; }
-  if (foe) return ['WarIdle', Math.floor(GT * 4 + seed * 4) % n('WarIdle')];
-  return ['Idle', Math.floor(GT * 4 + seed * 4) % n('Idle')];
+  if (e.speed > .3) { const run = gaitRun(e), c = foe ? (run && HERO3D.clips.WarRun ? 'WarRun' : 'WarWalk') : run ? 'Run' : 'Walk'; return [c, gaitFrame(e, c)]; }   // the cycle follows the ground covered (src/game.js gaitFrame)
+  gaitOf(e);   // standing: keep the gait's position current so the first step does not jump
+  return foe ? ['WarIdle', h3Loop('WarIdle', e)] : ['Idle', h3Loop('Idle', e)];
 }
 /* the palette recolour: cloth from the shoulders to the hem (cell rows 44 to the hem, 73 male / 76 female; both bodies' figures stand on 64,106 at 72 px) →
    the shirt colour (light cloth and its neutral shadows), neutral dark cloth below the hem → the trouser colour. Skin, hair,
@@ -124,7 +124,7 @@ function drawNpc3D(g, e, x, y) {
   if (!(e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
   const L = n3Look(e); if (!L) return false;
   const pre = L.key + L.wj + L.hj + L.sj;
-  if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj]) if (j) h3Sheet(L.body, j, c, false); }
+  if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj]) if (j) h3Sheet(L.body, j, c, false); }
   const [clip, fr] = n3Clip(e, L), im = h3Sheet(L.body, L.job, clip, false) || h3Sheet(L.body, L.job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, L.job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);

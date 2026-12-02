@@ -174,6 +174,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — people walk instead of shuffling (animation overhaul, step 1)
+
+The first step of the animation overhaul (owner, 2026-12-02: "our NPCs move like they have paralysis"). Diagnosis: the 3D walk and run sheets took 8 frames spread across a whole 4-second clip, so every frame landed in a different step (the run even aliased backwards), the idle was 4 near-identical frames, and the cycle ran on the clock while people moved at any speed. This PR fixes the code half; new looping clips and the re-render of every layer follow.
+
+- **Feet follow the ground.** Walk and run cycles (player and every 3D NPC) advance with the distance the actor covers (`gaitFrame` in `src/game.js`): `HERO3D.clips[c].stride` tiles per cycle once the new sheets measure it, `GAIT_STRIDE` until then. Standing still never advances a walk frame, a teleport or stair hop does not spin it, and each actor starts at its own phase so a crowd never steps in unison.
+- **Walk is walk, sprint is run.** The player showed the run clip whenever walking diagonally on the map, because the move speed is counted per axis. Now the run clip plays only while sprinting (`P.sprinting`); NPCs run when their measured ground speed passes halfway from walk to sprint. A `WarRun` clip is used in war mode once its sheet exists.
+- **Idles breathe out of step** (per-actor offset), and the player flinches with the Hit clip when struck while standing.
+- Test: `tests/hero3d-smoke/run.py` checks the gait (no advance standing still, half a stride = half a cycle, teleports ignored).
+
 ## v0.115 — network messages in order, resync from the live world (QA Stage 3: SF-QA-015, SF-QA-022)
 
 - **Messages reach the client in the order they are numbered** (SF-QA-015, `server/src/realtime/gateway.ts`). Replies sent at once (pong, errors, refusals, welcome, kicked) used to overtake world messages still waiting for the tick flush, so the client saw seq n+1 before seq n, took it for a lost message and asked for a resync, which could repeat. An immediate message now first writes what was queued before it. The byte limit that closes a slow consumer, the 512-message queue limit, the rate limit and the close path are unchanged.
