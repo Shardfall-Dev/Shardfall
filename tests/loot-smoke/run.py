@@ -1,5 +1,5 @@
 # Loot and carving guards (v0.106) in the real game (Playwright + Chrome):
-#   python3 tests/loot-smoke/run.py Shardfall_v0.107.html [/path/to/chrome]
+#   python3 tests/loot-smoke/run.py Shardfall_v0.108.html [/path/to/chrome]
 # A ghost touches no loot: death closes an open loot window and cancels a corpse opening that is still pending; Take, Half, Take all
 # and Carve refuse a ghost, a gone or expired body and a body out of reach; carving gives nothing from an expired, removed or
 # already-carved body, and a body that crumbles mid-carve cancels the task; a valid carve rewards once; a resurrected player
