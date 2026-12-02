@@ -174,6 +174,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — pets obey Stay on Recall and Gate, and load onto legal ground (QA Stage 2: SF-QA-025, SF-QA-026)
+
+- **Recall and Gate leave a pet you told to Stay** (SF-QA-025): `moveWithFollowers` in `src/magic.js` now uses the same rule as the stairs: only following pets within reach and sight travel with you. Dead and rooted pets stay behind as before.
+- **A saved pet is always put on legal ground** (SF-QA-026, `petLoadPos` in `src/game.js`): a following pet's saved spot beside you is checked; if it is blocked or taken, a bounded, deterministic ring search finds the nearest standable tile. A Stay pet whose saved spot became illegal goes to the nearest legal tile within three steps of it, otherwise beside you. No two pets share a tile, and a pet is never dropped (worst case it stands on you).
+- Not changed: where followers land after a gate or stairs (SF-QA-009), and the save format.
+- **Tests:** new `tests/pet-smoke/run.py` (real terrain; CI).
+
 ## v0.110 — adventurers never stall when every hunting ground is unreachable
 
 - **Stuck adventurers fixed (`src/adventurers.js`).** An adventurer homed in Skara no longer stands in the market for game hours when every hunting ground is out of walking reach. After two outings in a row where no ground was reached, it treats its town as having no game and moves on to another town. Regression scene 9b in `tests/world-smoke/phase5_adv.py` covers it.
@@ -229,6 +236,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Ghost HUD points at the right body** (`ghostBody`): the nearest body that still carries gear, newest first on a tie; emptied bodies only as a fallback. Resurrection and reclaiming your body are unchanged.
 - Online cemetery loot parity stays a separate server task.
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
+- `tests/pet-smoke/run.py` — pet travel and placement (SF-QA-025, SF-QA-026): Recall and Gate leave a Stay pet where it is, a saved pet lands on legal ground near its own spot and never on another pet: `python3 tests/pet-smoke/run.py Shardfall_v0.113.html`
 - `tests/chest-smoke/run.py` — chest lifecycle in Chrome (SF-QA-011, SF-QA-013): Open Seal then Interact fires the armed trap once, picked and disarmed chests, rune plus ordinary trap, lethal traps and the ghost, a dropped last pick, Open Seal while picking, duplicate, out-of-reach and gone-chest completions, the lockbox, save and reload: `python3 tests/chest-smoke/run.py Shardfall_v0.113.html`
 - **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
 
