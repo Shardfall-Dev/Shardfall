@@ -174,6 +174,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.106.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.106.html [chrome] [--shots DIR]`
 
+## vNEXT — one character per connection (SF-QA-004)
+
+- **A connection plays exactly one character, even when hellos race.** The gateway marks a connection as joining before it loads the character, so a second `hello` sent before the first finishes gets `already_joined` instead of attaching a second character (two presence entries and two world actors on one socket) or taking over its own connection. Closing the socket now always cleans up the one character it played.
+- Nothing is attached if the socket closes, or the character is deleted, while the hello is still loading. Reconnect within the grace period, takeover by a second connection and one-character-per-account-per-realm are unchanged.
+- Regression test: `tests/server/join-race.test.ts` (real server, WebSocket and PostgreSQL; forces both orders of resolution, same and different realm).
+
 ## v0.106 — ghosts loot nothing, carving needs a body (v0.105 audit)
 
 - **Ghosts touch no loot.** Dying closes an open loot window and cancels a corpse opening that was still pending; Take, Half, Take all and Carve refuse a ghost.
