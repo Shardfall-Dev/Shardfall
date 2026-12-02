@@ -427,6 +427,8 @@ These are **combinations of the masters above** with overlays and colour rules, 
 
 Helmet hierarchy for NPCs, lowest to highest: none → cloth cap → leather cap → coif → bascinet / open helm → norse helm → closed helm → plate helm → great helm.
 
+**Remodel (owner request 2026-12-02: the Ludo helmets read as "a pot with no holes to look through").** Every metal helmet above, plus bone_helm and dragon_helm, is a Blender shell built from the rig (`tools/art-pipeline/blender/helm_shapes.py`, no Ludo): it must read as a classic medieval helm at 72 px. Open helmets leave the face visible (open helm: brow band and nasal; norse helm: conical with a spectacle guard; bascinet: tall pointed skull, open face, mail aventail). Closed helmets cover the face and show a dark eye slit (closed helm: face guard, one slit under a brow plate, breaths; plate helm and great helm: flat-topped great helm with two slits split by a cross and vertical breaths; bone and dragon helm: a skull with dark sockets and horns, the dragon with a crest). Item ids and the `helmets` table keys stay as they were (great_helm still draws the plate_helm sheets). Bone and dragon armour are per-piece sets of their own (`make_scale_set.py`): ivory bone plates lashed over leather, and the same geometry in red scale for dragon until dragon gets its own art.
+
 ## 8. Shields and weapons
 
 **Shields** (M17; R = body, G = boss and rim, heraldry decal on the face): buckler (small round, fist-held), wooden_shield (round planks), metal_shield (round metal), kite_shield (long, rounded top), heater_shield (flat-topped heater, the heraldic shield). Hierarchy: buckler → wooden → metal → kite → heater.
