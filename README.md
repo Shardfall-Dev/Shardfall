@@ -196,6 +196,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Nothing is attached if the socket closes, or the character is deleted, while the hello is still loading. Reconnect within the grace period, takeover by a second connection and one-character-per-account-per-realm are unchanged.
 - Regression test: `tests/server/join-race.test.ts` (real server, WebSocket and PostgreSQL; forces both orders of resolution, same and different realm).
 
+## v0.114 — shops draw only the materials they actually use (QA SF-QA-001)
+
+- **Restocking no longer burns through a town's stores.** A smith, bowyer or fishmonger restocking from the town's ore, logs or fish used to round every partial restock up to a whole unit and to pay for the planned output before it was clamped to the shelf. The market brings every shop up to date every 20 s, so one sword (2 ore) cost 60 ore at that cadence, and a day away cost 24 ore for the same single sword. Now the planned output is capped to the shelf first and materials are drawn in whole units, with the part of a unit not yet worked kept on the shop (`shop.m`) and used for the next goods. The same restock costs the same ore whether the shop is updated every 20 s, every time someone looks, or once after a day away.
+- Stores are never overdrawn, the slow supply from afar (the trickle) and the essentials' emergency stock are unchanged.
+- **Saves:** additive. A shop row may carry `m` (the remainder, under one unit per material); an older row without it loads as 0, and an older build ignores it. Shop stock is now saved to four decimal places instead of two, so a save between two 20 s steps loses nothing.
+- **Tests:** new `tests/market-accounting.test.js` (node, in CI): equal output and inputs for 20 s, 30 s, 300 s, one catch-up and every-second touches, the shelf cap, empty and fractional stores, two shops on one store, save and reload in the middle of a remainder, older rows.
+
+
+
 ## v0.113 — Bellkeeper art
 
 - **The Bellkeeper (boss of the Sunken Bell) is drawn from a Ludo model**: a hulking verdigris-and-barnacle bronze bell on two legs with heavy fists, rendered in Blender in the orc's contract (160 px cells, feet at 80,137, 8 independent directions) and packed into `assets/bestiary/v1.3.0` as the creature `bellkeeper` (idle 6, walk 12, attack 12 with the impact on column 7, hit 5, death 7 ending in the toppled bell). One colour variant (bronze), mask included. The sheet decodes on first sight like every own-layout sheet; until then, and if it ever fails, the old procedural bell (`drawMon 'bellkeeper'`) is drawn.
@@ -647,6 +656,7 @@ Numbered v0.55 because the numbers below it were taken or reserved when it was c
 - `tests/gm-smoke/run.py` — Game Master in Chrome, desktop and phone: a wrong password refused, a test hash accepted, the shipped hash is a hash; every creature, role and item in the menu, armor by family; spawning mobs and NPCs and removing them; a whole valorite platemail set; 100 bandages by search; all skills to 100 and one to any value; stats within the cap; god mode, unseen, heal, gold, teleport; the save holds no GM flags and reloads: `python3 tests/gm-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 - `tests/server/gm.test.ts`, `tests/server/unit/gm.test.ts` — Game Master on the server: hashing and config, sign-in needs a session and the password (CSRF, audit, never logged), the allow-list, rate limit, elevation ending with the session, GM tools and a player refused.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
+- `tests/market-accounting.test.js` — the market's restock draws on the town's stores by what it makes, at any cadence (SF-QA-001): `node tests/market-accounting.test.js Shardfall_v0.108.html`
 ## v0.53 — Camp patrols on the roads (Living World phase 7, step 2)
 
 Built on v0.46 (merchant ambushes, #66). Numbered v0.53 because the open server PRs hold v0.47–v0.52 and v0.54 is claimed by the orc art pilot. Details: `docs/WORLD_SIMULATION_PROGRESS.md`.

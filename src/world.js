@@ -1009,7 +1009,11 @@ SIM.mktTarget = (price, stack) => { const p = Math.max(1, price || 1); return st
 SIM.mktEssential = (id, isReagent) => !!SIM.MKT_ESSENTIAL[id] || !!isReagent;
 SIM.newShop = (items, cfg) => { cfg = cfg || SIM.MKT_CFG; const s = { t: null, g: cfg.purse, s: {} }; for (const it of items || []) s.s[it.id] = SIM.mktTarget(it.price, it.stack); return s; };
 /* bring a shop up to `now` (seconds) at `hourLen` seconds per game hour. items: [{ id, price, stack, input, ess }] (what it sells).
-   stores: the town's raw materials ({ ore: n, … }); used (consumed) as goods are made, so the caller's ledger stays true. */
+   stores: the town's raw materials ({ ore: n, … }); used (consumed) as goods are made, so the caller's ledger stays true.
+   Materials are drawn in whole units and the part of a unit not yet worked is kept on the shop (shop.m, saved with it), so what is
+   drawn is what is made whether the shop is brought up to date every 20 s, every time someone looks, or once after a day away
+   (SF-QA-001: rounding up every partial restock, and paying for the planned output before it was clamped to the shelf, drew up to
+   thirty times too much). Nothing is ever made from stores that are not there. */
 SIM.mktTouch = (shop, items, now, hourLen, stores, cfg) => {
   cfg = cfg || SIM.MKT_CFG; if (!shop) return { made: 0, used: {} };
   if (shop.t === null || shop.t === undefined || !Number.isFinite(shop.t)) { shop.t = now; return { made: 0, used: {} }; }
@@ -1017,9 +1021,12 @@ SIM.mktTouch = (shop, items, now, hourLen, stores, cfg) => {
   if (h > 0) {
     for (const it of items || []) {
       const tg = SIM.mktTarget(it.price, it.stack), n = shop.s[it.id] ?? tg;
-      if (n < tg) { let add = tg * cfg.restock * h;
-        if (it.input) { const have = Math.max(0, (stores && stores[it.input]) || 0) - (used[it.input] || 0), can = have * cfg.perInput / Math.max(1, Math.ceil((it.price || 1) / 8));
-          const full = Math.min(add, can), rest = (add - full) * cfg.trickle; if (full > 0) used[it.input] = (used[it.input] || 0) + Math.ceil(full * Math.max(1, Math.ceil((it.price || 1) / 8)) / cfg.perInput); add = full + rest; }
+      if (n < tg) { let add = Math.min(tg - n, tg * cfg.restock * h);   // SF-QA-001: plan only what the shelf has room for, before paying for it
+        if (it.input) { const k = it.input, per = Math.max(1, Math.ceil((it.price || 1) / 8)) / cfg.perInput, cr = (shop.m && shop.m[k]) || 0;
+          const avail = Math.max(0, Math.max(0, (stores && stores[k]) || 0) - (used[k] || 0)), full = Math.min(add, (avail + cr) / per), rest = (add - full) * cfg.trickle;
+          if (full > 0) { const need = full * per, take = Math.min(avail, Math.max(0, Math.ceil(need - cr - 1e-9))), left = cr + take - need;
+            if (take > 0) used[k] = (used[k] || 0) + take; if (!shop.m) shop.m = {}; if (left > 1e-9) shop.m[k] = left; else delete shop.m[k]; }
+          add = full + rest; }
         const nn = Math.min(tg, n + add); made += nn - n; shop.s[it.id] = nn; }
       else if (n > tg) shop.s[it.id] = Math.max(tg, n - (n - tg) * Math.min(1, cfg.decay * h));
       else shop.s[it.id] = n;
@@ -1057,11 +1064,15 @@ SIM.mktSell = (shop, it, qty, each, cfg) => {
 /* deliveries (the merchant's cargo): stock up to twice the target, the rest is not wanted */
 SIM.mktDeliver = (shop, it, qty) => { const tg = SIM.mktTarget(it.price, it.stack), n = shop.s[it.id] ?? tg, room = Math.max(0, tg * 2 - n), q = Math.min(room, Math.max(0, qty | 0)); shop.s[it.id] = n + q; return q; };
 /* the save: one row per shop, only known items with finite counts; bad rows are dropped, missing shops start full */
-SIM.mktRows = (shops, valid) => { const out = []; for (const k in shops || {}) { const s = shops[k]; if (!s || !s.s) continue; const st = {}; for (const id in s.s) { const n = +s.s[id]; if (Number.isFinite(n) && n >= 0 && (!valid || valid(id))) st[id] = Math.round(n * 100) / 100; }
-  out.push({ k, t: Number.isFinite(s.t) ? Math.round(s.t * 10) / 10 : null, g: Number.isFinite(s.g) ? Math.round(s.g) : null, s: st }); } return out; };
+SIM.mktRows = (shops, valid) => { const out = []; for (const k in shops || {}) { const s = shops[k]; if (!s || !s.s) continue; const st = {}; for (const id in s.s) { const n = +s.s[id]; if (Number.isFinite(n) && n >= 0 && (!valid || valid(id))) st[id] = Math.round(n * 1e4) / 1e4; }   // 4 places: a 20 s restock step is under a hundredth of a sword
+  const row = { k, t: Number.isFinite(s.t) ? Math.round(s.t * 10) / 10 : null, g: Number.isFinite(s.g) ? Math.round(s.g) : null, s: st };
+  if (s.m) { const m = {}; for (const i in s.m) { const v = +s.m[i]; if (Number.isFinite(v) && v > 0 && v < 1e3) m[i] = Math.round(v * 1e6) / 1e6; } if (Object.keys(m).length) row.m = m; }   // the materials already drawn but not yet worked (additive)
+  out.push(row); } return out; };
 SIM.mktLoad = (rows, valid, cfg) => { cfg = cfg || SIM.MKT_CFG; const out = {}; let dropped = 0; if (!Array.isArray(rows)) return { shops: out, dropped };
   for (const r of rows) { if (!r || typeof r.k !== 'string' || !r.s || typeof r.s !== 'object') { dropped++; continue; } const s = { t: Number.isFinite(r.t) ? r.t : null, g: Number.isFinite(r.g) ? Math.max(0, Math.min(cfg.purseCap, r.g)) : cfg.purse, s: {} };
-    for (const id in r.s) { const n = +r.s[id]; if (Number.isFinite(n) && n >= 0 && n < 1e5 && (!valid || valid(id))) s.s[id] = n; else dropped++; } out[r.k] = s; }
+    for (const id in r.s) { const n = +r.s[id]; if (Number.isFinite(n) && n >= 0 && n < 1e5 && (!valid || valid(id))) s.s[id] = n; else dropped++; }
+    if (r.m && typeof r.m === 'object') for (const i in r.m) { const v = r.m[i]; if (typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e3) (s.m || (s.m = {}))[i] = v; }   // older rows have none: 0
+    out[r.k] = s; }
   return { shops: out, dropped }; };
 
 /* ---------- camp road trips (§16, §22): which camps travel, and how far ----------
