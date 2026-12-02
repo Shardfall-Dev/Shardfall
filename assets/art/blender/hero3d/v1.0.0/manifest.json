@@ -157,13 +157,25 @@
   "norse_helm": "norse_helm",
   "bascinet": "bascinet",
   "plate_helm": "plate_helm",
-  "great_helm": "plate_helm"
+  "great_helm": "plate_helm",
+  "chain_coif": "chain_coif",
+  "leather_cap": "leather_cap",
+  "cloth_cap": "cloth_cap"
+ },
+ "necks": {
+  "plate_gorget": "plate_gorget",
+  "leather_gorget": "leather_gorget",
+  "studded_gorget": "studded_gorget"
+ },
+ "belts": {
+  "belt": "belt"
  },
  "shields": {
   "metal_shield": "metal_shield",
   "heater_shield": "heater_shield",
   "kite_shield": "kite_shield",
-  "wooden_shield": "wooden_shield", "buckler": "wooden_shield"
+  "wooden_shield": "wooden_shield",
+  "buckler": "wooden_shield"
  },
  "pieces": {
   "sets": [
@@ -193,6 +205,22 @@
  },
  "have": {
   "male": {
+   "belt_belt": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "helm_bascinet": [
     "Bash1h",
     "Bow",
@@ -209,7 +237,55 @@
     "WarIdle",
     "WarWalk"
    ],
+   "helm_chain_coif": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "helm_closed_helm": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "helm_cloth_cap": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "helm_leather_cap": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -258,6 +334,54 @@
     "WarWalk"
    ],
    "helm_plate_helm": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "neck_leather_gorget": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "neck_plate_gorget": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "neck_studded_gorget": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -991,6 +1115,22 @@
    ]
   },
   "female": {
+   "belt_belt": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "helm_bascinet": [
     "Bash1h",
     "Bow",
@@ -1007,7 +1147,55 @@
     "WarIdle",
     "WarWalk"
    ],
+   "helm_chain_coif": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
    "helm_closed_helm": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "helm_cloth_cap": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "helm_leather_cap": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -1056,6 +1244,54 @@
     "WarWalk"
    ],
    "helm_plate_helm": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "neck_leather_gorget": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "neck_plate_gorget": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarWalk"
+   ],
+   "neck_studded_gorget": [
     "Bash1h",
     "Bow",
     "Cast1h",
