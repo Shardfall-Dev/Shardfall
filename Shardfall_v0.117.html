@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.116</title>
+<title>Shardfall v0.117</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -8502,9 +8502,16 @@ function navStep(e, dt) {
     n.wp = n.job.path.map(([x, y]) => [x + .5, y + .5]); if (n.li === n.legs.length - 1 && canStand(e, leg.x, leg.y)) n.wp[n.wp.length - 1] = [leg.x, leg.y];   // the exact goal only if one can stand there
     n.wi = 1; n.job = null; n.prog = { t: GT, x: e.x, y: e.y, d: Infinity };
   }
-  if (n.wi >= n.wp.length) { n.li++; n.wp = null; n.stuck = 0; n.retries = 0; if (n.li >= n.legs.length) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); } return; }
+  if (n.wi >= n.wp.length) { n.li++; n.wp = null; n.stuck = 0; n.retries = 0; n.replans = 0; n.replanD = undefined; if (n.li >= n.legs.length) { n.state = 'done'; e.speed = 0; navCloseDoors(e, 1); } return; }
   const [tx, ty] = n.wp[n.wi], dx = tx - e.x, dy = ty - e.y, l = Math.hypot(dx, dy);
-  if (l < (SOFT[tAt(Math.floor(tx), Math.floor(ty))] ? SOFT[tAt(Math.floor(tx), Math.floor(ty))] + NAV_R + .1 : .35)) { n.wi++; return; }   // v0.53: a path may run through a tree's tile, but its trunk keeps a body .46 m from the centre: close enough counts
+  { const soft = SOFT[tAt(Math.floor(tx), Math.floor(ty))];
+    if (l < (soft ? soft + NAV_R + .1 : .35)) {   // v0.53: a path may run through a tree's tile, but its trunk keeps a body .46 m from the centre: close enough counts
+      /* a waypoint is a corner of the path, often the corner of a wall or the mouth of a gap. Close enough counts only if the body
+         can go straight on from where it stands; else it takes the last few centimetres to the point itself. Turning early, it
+         clipped the corner it was meant to round (the east wall of Mynoc's drill yard, a fence gap north of it, the outlaw camp's
+         palisade), slid away along the wall, planned again, walked back and clipped it again, for game hours (the soak's
+         "stands in the same spot"). */
+      const nx = n.wp[n.wi + 1]; if (soft || l < .05 || !nx || segFree(e.x, e.y, nx[0], nx[1], n.o.doors)) { n.wi++; return; } } }
   { const d = nearDoorTo(e, 1.2); if (d && ents.some(o => o !== e && !o.gone && o.kind === 'npc' && o.nav && o.nav.state === 'moving' && Math.hypot(o.x - d.x - .5, o.y - d.y) < .7 && o.id < e.id) && (n.doorWait || 0) < 1.2) { n.doorWait = (n.doorWait || 0) + dt; e.speed = 0; return; } if (!d) n.doorWait = 0; }   // one at a time through a doorway (§14 crowding)
   if (n.o.doors) { const d = nearDoorTo(e, 1.4); if (d && !d.open) { setDoor(d, true); n.opened.push(d); sndAt('door.' + d.mat + '.open', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } }
   const s = Math.min(l, n.o.speed * MOVE_SCALE * dt), mv = moveSplit(e, dx / l * s, dy / l * s);
@@ -8514,8 +8521,16 @@ function navStep(e, dt) {
      No gain for 1.5 s: sidestep the other way; twice: plan again from here; four times: give up and let the controller choose */
   const dw = Math.hypot(tx - e.x, ty - e.y);
   if (GT - n.prog.t >= 1.5) {
-    if (!(dw < (n.prog.d === undefined ? Infinity : n.prog.d) - .3)) { n.stuck++; if (n.stuck === 2) { n.wp = null; n.retries = 1; } if (n.stuck >= 4) return navFail(e, 'stuck'); } else n.stuck = 0;
+    if (!(dw < (n.prog.d === undefined ? Infinity : n.prog.d) - .3)) { n.stuck++; if (n.stuck === 2) { n.wp = null; n.retries = 1; if (navReplanLoop(e, n, leg)) return navFail(e, 'stuck'); } if (n.stuck >= 4) return navFail(e, 'stuck'); } else n.stuck = 0;
     n.prog = { t: GT, x: e.x, y: e.y, d: dw }; }
+}
+/* a re-plan that has not brought the walker a metre nearer the end of its leg than the last one did is a loop: the new path's
+   first stretch counts as progress and clears the stuck count, so a walker that is turned back at the same place every time never
+   reached four and never gave up (src/adventurers.js then never chose another way). The fourth such re-plan gives up. */
+function navReplanLoop(e, n, leg) {
+  const d = Math.hypot(leg.x - e.x, leg.y - e.y);
+  if (n.replanD !== undefined && d > n.replanD - 1) n.replans = (n.replans || 0) + 1; else n.replans = 0;
+  n.replanD = Math.min(n.replanD ?? Infinity, d); return n.replans >= 3;
 }
 /* the nearest door within r: through the door tile index (DOORK) near the actor, not every door in the world (v0.97); the same
    door and distance rule as the full scan (ties go to the earlier door, as before) */
@@ -8981,11 +8996,15 @@ function ecoCampTick() {
   }
 }
 
+/* the spatial index follows every live actor into its cell: synced before the step's systems and again once every
+   controller has moved and spawnTick has run, so a query between steps (or at the start of the next) never misses an actor that
+   crossed a cell edge, or finds one that became a corpse, during the step. A moved actor costs one key compare. */
+function ecoGridSync() { const G = ECOS.grid; for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); } }
 /* ---------- per-step upkeep: index, light, think tiers, population and sound ---------- */
 function ecoTick() {
-  ECOS.stepN++; const G = ECOS.grid;
-  if (ECOS.stepN % 200 === 0) { G.clear(); }
-  for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); }
+  ECOS.stepN++;
+  if (ECOS.stepN % 200 === 0) ECOS.grid.clear();
+  ecoGridSync();
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
   patEncTick(); recTick(); mktTick(); expTick();   // v0.92: medics treat people (src/recovery.js), shops restock (src/market.js), expeditions plan (src/expeditions.js)
@@ -13325,6 +13344,7 @@ function update(dt) {
   if (DEV.on) DEV.aiMs = DEV.aiMs * .95 + (performance.now() - aiT0) * .05;
   sndTick();
   if (GT - spawnT > 1) { spawnT = GT; spawnTick(); }
+  ecoGridSync();   // the index matches where everyone ended the step (see ecology.js)
   if (GT - saveT > 15) { saveT = GT; save(); }   // save() reports a failure itself, once until a save succeeds again
 }
 /* controllers (master spec §3). The player's controller is the input code above (playerMove, attackTick, prepTick); creatures run
