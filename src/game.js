@@ -117,11 +117,12 @@ function noteLearn(key, r) {
   if (r.stat && P.base && typeof recomputeStats === 'function') recomputeStats();
   if (r.stat) { log(`Your ${STAT_NAME[r.stat.stat]} rises to ${r.stat.value}.` + (r.stat.lowered ? ` Your ${STAT_NAME[r.stat.lowered]} falls to ${(P.base || P)[r.stat.lowered]} (it is set to Lower, and 225 is the most anyone can hold).` : ''), '#ffe08a', 'skill');
     simEmit('StatChanged', { actor: aidOf(P), stat: r.stat.stat, value: r.stat.value, lowered: r.stat.lowered || null, skill: key });
-    if (r.stat.lowered === 'str') strDropped(); eqChanged(); }
+    eqChanged(); }   // a Strength point given up: recomputeStats (src/magic.js) has already put away what it made too heavy
   return r;
 }
-/* a Strength point given up at the 225 cap can leave worn gear above the requirement: it goes back to the backpack, never dropped */
-function strDropped() { for (const sl of SF.EQ.SLOT_IDS) { const it = P.equip[sl]; if (it && SF.EQ.strReq(it) > P.str && unequipTo(sl)) log(`${iname(it)} is too heavy for your Strength now; you put it in your backpack.`, '#ffb070'); } }
+/* Strength falling under a worn piece's requirement (a buff ending, a hex, a point given up at the 225 cap) puts the piece back in the
+   backpack, never on the ground (SF-QA-030; recomputeStats in src/magic.js calls this whenever the effective Strength drops) */
+function strDropped(from) { if (!P || P.ghost || !P.equip) return; for (const sl of SF.EQ.overStrength(P, from)) { const it = P.equip[sl]; if (unequipTo(sl)) log(`${iname(it)} is too heavy for your Strength now; you put it in your backpack.`, '#ffb070'); } }
 const skCtx = ctx => Object.assign({ rng: R, now: GT, stats: P.base || P, locks: P.statLocks }, ctx || {});   // stat gains land on the unbuffed stats (src/magic.js keeps buffs on top)
 /* a use checked against a difficulty window [min, max] in skill points: returns whether it succeeded; teaches when it was a challenge */
 function skillCheck(key, min, max, ctx) { const r = SF.SK.check(P, key, min, max, skCtx(ctx)); noteLearn(key, r.learn); return r.success; }
@@ -3657,7 +3658,8 @@ function saveData() {
     c.procCd = SF.PROC.cdSave(P.procCd, GT);   // V1.1: proc cooldowns survive a reload (seconds left)
     c.prepEscrow = P.prep ? { id: P.prep.sp.id, items: P.prep.escrow.items.slice(), mana: P.prep.escrow.mana } : null;
     c.poisonState = P.poison ? { tier: P.poison.tier, ticks: P.poison.ticks, in: Math.max(0, Math.round((P.poison.next - GT) * 10) / 10) } : null;
-    if (P.base) Object.assign(c, P.base); c.magery = { mig: (P.mg && P.mg.mig) || 0 };
+    if (P.base) Object.assign(c, P.base); if (P.base && P.str > P.base.str) c.strBuffed = P.str;   // statuses are not saved: on load the buff is over (SF-QA-030)
+    c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);

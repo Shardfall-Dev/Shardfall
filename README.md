@@ -174,6 +174,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Strength requirements hold when buffs end (QA SF-QA-030)
+
+- **One Strength rule for worn gear** (`EQ.overStrength` in `src/equipment.js`, called from `recomputeStats` in `src/magic.js`). Whenever your effective Strength drops (Giant Strength or Threefold Blessing wearing off, Sap Strength, Threefold Curse, a point given up at the 225 cap), every worn piece that drop made too heavy goes back to the backpack with the message "… is too heavy for your Strength now". Before, a Strength buff let you equip a heavy weapon or armour and keep it for good after the buff ended. The backpack takes it even when you are overweight; nothing is dropped. Other stats changing never takes anything off.
+- **V1.1 migration kept:** a weapon the V1.1 migration left in hand above its new requirement is only taken off by a drop that once carried it (docs/combat/WEAPON_V1_1_MIGRATION.md).
+- **Reload while buffed:** buffs are not saved, so a save made while buffed records the buffed Strength (optional `strBuffed`, written only then) and the same rule runs on load. Older saves load unchanged; no save version change.
+- Offline only for now: online play keeps the server's item authority, and the server can reuse the same pure rule later.
+- **Tests:** new `tests/equipment-smoke/strength.py` (Chrome, the real spell and equip paths; `tests/equipment-smoke/run.py` runs it, so CI does too) and new `EQ.overStrength` checks in `tests/equipment.test.js`. Player wiki: one paragraph on the Armour page.
+
 ## v0.110 — adventurers never stall when every hunting ground is unreachable
 
 - **Stuck adventurers fixed (`src/adventurers.js`).** An adventurer homed in Skara no longer stands in the market for game hours when every hunting ground is out of walking reach. After two outings in a row where no ground was reached, it treats its town as having no game and moves on to another town. Regression scene 9b in `tests/world-smoke/phase5_adv.py` covers it.
