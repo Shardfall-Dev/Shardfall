@@ -183,15 +183,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Online cemetery loot parity stays a separate server task.
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
 
-<<<<<<< HEAD
 ## v0.108 — GM spawn list shows the chosen material and quality
 
 - **GM menu rows follow the Material and Quality pickers.** The spawn list always read "Iron plate chest" whatever was chosen, although the item that landed in the pack was right. Rows and the "Added …" line now name what a click makes (for example "Exceptional Valorite plate chest"); with Default material the row has no metal prefix.
-=======
 ## v0.107 — horses and deer at UO size
 
 Horses (sheet art ×1.3), cows (×1.15), red deer (×1.35) and brown bears (×1.2) were drawn about human size or smaller; they now stand at UO-like proportions beside the player, and their overhead-name heights follow. Sprite scale only: no new art, stats unchanged.
->>>>>>> origin/main
 
 ## v0.105 — cleanup: no first-sight stall for recoloured creatures
 
