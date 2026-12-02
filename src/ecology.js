@@ -16,9 +16,9 @@
 function ecoSpecies() {
   if (MON.deer) return;
   const x2 = d => { if (!d._x2) { d._x2 = 1; d.dmg = d.dmg.map(v => v * 2); } return d; };   // the same creature-damage doubling every MON entry gets
-  MON.deer = x2({ n: 'red deer', col: '#8a5a36', size: 1.1, h: 54, hp: 34, atk: 30, def: 45, dmg: [3, 5], reach: 1.2, tele: .6, rec: 1.4, speed: 5.4, aggro: 12, leash: 34, armor: 6, diff: 30, tame: 40, loot: {}, skin: { hide: [2, 3], meat: [3, 4], sinew: [1, 1] } });
+  MON.deer = x2({ n: 'red deer', col: '#8a5a36', size: 1.1, h: 74, hp: 34, atk: 30, def: 45, dmg: [3, 5], reach: 1.2, tele: .6, rec: 1.4, speed: 5.4, aggro: 12, leash: 34, armor: 6, diff: 30, tame: 40, loot: {}, skin: { hide: [2, 3], meat: [3, 4], sinew: [1, 1] } });
   MON.hare = x2({ n: 'brown hare', col: '#8a7458', size: .55, h: 22, hp: 8, atk: 20, def: 50, dmg: [1, 2], reach: 1, tele: .5, rec: 1.2, speed: 5.8, aggro: 9, leash: 24, armor: 0, diff: 15, tame: 15, loot: {}, skin: { hide: [1, 1], meat: [1, 1] } });
-  MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 64, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
+  MON.bear = x2({ n: 'brown bear', col: '#5a3e2a', size: 1.45, h: 78, hp: 120, atk: 62, def: 55, dmg: [10, 15], reach: 1.5, tele: .8, rec: 1.7, speed: 4.3, aggro: 6, leash: 22, armor: 18, diff: 68, tame: 75, strong: 1, bite: .5, loot: { gold: [0, 4] }, skin: { hide: [4, 5], meat: [3, 4], sinew: [2, 2] } });
   Object.assign(SPECIES_CLASS, { deer: 'animal', hare: 'animal', bear: 'animal' });
   Object.assign(CRE, { dire_wolf: 'hound', bear: 'boar', giant_spider: 'spider' });   // creature sounds: a documented stand-in where a species has no take of its own
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases

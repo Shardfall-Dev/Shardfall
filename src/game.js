@@ -2464,7 +2464,7 @@ function wildArt(g, type, fr, atk, col) {
 function beastSprite(e) {
   const mv = e.speed > .3, fr = mv ? Math.floor(GT * 9) % 4 : 0, atk = e.state === 'strike' ? 1 : 0, face = (SECT_ANG[e.sect || 0] > 90 && SECT_ANG[e.sect || 0] < 270) ? -1 : 1;
   const k = e.type + fr + atk + face; let s = SPR.get(k); if (s) return s;
-  const md = MON[e.type], at = md.art || e.type, sc = md.art ? md.artScale || 1 : 1;   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
+  const md = MON[e.type], at = md.art || e.type, sc = (md.art ? md.artScale || 1 : 1) * ({ deer: 1.35, bear: 1.2 }[at] || 1);   // Bestiary 2.0 variants (src/bestiary2.js) draw their base's shape in their own colour and size
   const dm = ({ bellkeeper: [180, 150, 90, 140], sentinel: [100, 100, 50, 92], bear: [100, 84, 46, 72], deer: [80, 84, 40, 76] }[at] || [72, 60, 36, 54]).map(v => Math.round(v * sc));
   const c = document.createElement('canvas'); c.width = dm[0]; c.height = dm[1]; const g = c.getContext('2d'); g.translate(dm[2], dm[3]); g.scale(face * 1.25 * sc, 1.25 * sc); if (at === 'deer' || at === 'hare' || at === 'bear') wildArt(g, at, fr, atk, md.col); else beastArt(g, at, fr, atk, md.col);
   s = outlined(pixelize(c)); s.ox = dm[2] + 1; s.oy = dm[3] + 1; SPR.set(k, s); return s;
