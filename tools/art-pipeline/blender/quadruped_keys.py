@@ -129,6 +129,7 @@ def main():
     if Q.get('forward_bones'):                                      # [front, back], when head - root does not point forward
         head_w, root_w = [W @ arm.data.bones[n].head_local for n in Q['forward_bones']]
     fwd_w = Vector((head_w.x - root_w.x, head_w.y - root_w.y, 0)).normalized()   # the way the head points (S = -Y)
+    if Q.get('forward_world'): fwd_w = Vector((Q['forward_world'][0], Q['forward_world'][1], 0)).normalized()   # a model whose bones all stand in one vertical plane (the Bellkeeper)
     fwd = (W3i @ fwd_w).normalized(); lat = fwd.cross(up).normalized()
     meshes = body_meshes(arm); lo, hi = world_bbox(meshes)
     height = hi.z - lo.z

@@ -66,7 +66,7 @@ const B2 = {
   skeletal_mage:  { base: 'skeleton', paint: '#7d6f96', n: 'skeletal mage', tint: [.86, .78, 1.1, 0], cast: 4, eco: { grp: [1, 1], resp: 240 }, loot: { garlic: [0, 3], black_pearl: [0, 2] } },
   stone_harpy:    { base: 'harpy', paint: '#8b8d92', n: 'stone harpy', tint: [.9, .92, .94, 10, .2], artScale: 1.08, size: 1.1, armored: 1, eco: { grp: [1, 1], resp: 300 } },
   stone_gargoyle: { base: 'gargoyle', n: 'stone gargoyle', tint: [.86, .88, .9, 14, .15], artScale: 1.1, size: 1.25, armored: 1, eco: { resp: 420 } },
-  lich:           { base: 'lich_lord', paint: '#2d4a3a', n: 'lich', tint: [.8, .95, .88, -8], artScale: .88, size: 1.15, cast: 5, eco: { resp: 600 }, notBoss: 1, adjust: { dmgK: .7 }, why: 'the base is the named boss: a plain lich is not a boss and drops no boss loot. sf: its UO melee (24-26) is twice the Lich Lord\'s; Shardfall keeps a lich\'s danger in its spells and holds its melee below the boss\'s (×0.7)' },
+  lich:           { base: 'lich_lord', paint: '#2d4a3a', n: 'lich', tint: [.8, .95, .88, -8], artScale: .88, size: 1.15, cast: 5, eco: { resp: 600 }, notBoss: 1, adjust: { dmgK: .7 }, set: { atk: 55, dmg: [11, 17], tele: 1.0, rec: 1.7 }, why: 'set: a plain lich keeps the pace and melee it had before the Lich Lord was retuned to boss damage, so the boss tuning does not make every cemetery lich deadlier. ' + 'the base is the named boss: a plain lich is not a boss and drops no boss loot. sf: its UO melee (24-26) is twice the Lich Lord\'s; Shardfall keeps a lich\'s danger in its spells and holds its melee below the boss\'s (×0.7)' },
   /* Ludo creatures with a sheet of their own (bestiary pack v1.3.0): own: 1 = they draw their own art, in the pack's colour variants. Stats come from the nearest Shardfall creature of the same kind by the UO reference ratio; `set` and `adjust` are the explicit Shardfall adjustments. */
   zombie:         { own: 1, base: 'skeleton', n: 'zombie', size: 1, set: { speed: 2.4, h: 84 }, eco: { f: 'undead', hab: ['graveyard', 'ruins'], hours: 'night', temper: 'hostile', grp: [1, 2], resp: 120, sndNote: 'skeleton takes as a stand-in (no zombie take yet)' }, why: 'UO zombies are slow; Shardfall walks them at 2.4' },
   ghoul:          { base: 'zombie', paint: '#6e7a5c', n: 'ghoul', set: { speed: 3.3 }, eco: { grp: [1, 1], resp: 150 }, why: 'v0.92 town cemeteries: derived from the zombie by the UO ratio; quicker than a zombie (3.3). Art: the zombie sheet in a grey-green paint (a colour variant, no new model)' },
@@ -125,6 +125,7 @@ const B2_WILD = {   // wild cells only (no town ground, not the starter slice): 
   plains: [['grey_wolf', 2, 2, 7, 3], ['horse', 2, 2, 8, 1], ['cow', 2, 2, 9, 4], ['sheep', 3, 3, 8, 2]],
   swamp: [['ratman', 3, 3, 2, 0], ['headless_one', 1, 1, 3, 1]] };
 function b2Species() {
+  if (MON.bellkeeper && !MON.bellkeeper.artScale) MON.bellkeeper.artScale = 1.2;   // the Bellkeeper's own sheet (v1.3.0) is rendered 2.3 m tall (92 px): drawn 1.2x it fills its 2.8 m / h 120 body (the MON stat line stays untouched)
   if (MON.great_hart) return;
   for (const id in B2) MON[id] = b2Derive(id);
   for (const id in B2) {
