@@ -5106,6 +5106,20 @@ SIM.mktBuy = (shop, it, qty, gold, cfg) => {
   if (gold !== undefined && gold < cost) { shop.s[it.id] = n0; return { ok: false, reason: 'not enough gold', cost }; }
   shop.g = Math.min(cfg.purseCap, (shop.g || 0) + cost); return { ok: true, qty, cost };
 };
+/* an NPC's order (SF-QA-002): buys up to qty, one unit at a time at the price of that unit, while the shelf has one and `gold` covers
+   it (undefined: no limit), and stops there. Returns { qty, cost, emergency } and changes the shop only by exactly that: the shelf
+   loses qty, the purse gains cost (up to its cap; the rest pays the keeper's suppliers and leaves the economy, as SIM.mktBuy).
+   `emergency` counts the units sold below an empty shelf (essentials' emergency stock, SIM.mktHave: brought in from outside at
+   the top price, an intended source, §21). The caller hands over exactly qty and takes exactly cost. */
+SIM.mktBuyUpTo = (shop, it, qty, gold, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); const out = { qty: 0, cost: 0, emergency: 0 }; if (!(qty > 0) || !shop) return out;
+  const cap = Math.min(qty, SIM.mktHave(shop, it, cfg)), g = gold === undefined ? Infinity : Math.max(0, +gold || 0), tmp = { s: {} };
+  let n = shop.s[it.id] ?? SIM.mktTarget(it.price, it.stack);
+  while (out.qty < cap) { tmp.s[it.id] = n; const p = SIM.mktPrice(tmp, it, cfg); if (out.cost + p > g) break;
+    out.cost += p; out.qty++; if (Math.floor(n) <= 0) out.emergency++; n = Math.max(0, n - 1); }
+  if (out.qty) { shop.s[it.id] = n; shop.g = Math.min(cfg.purseCap, (shop.g || 0) + out.cost); }
+  return out;
+};
 /* selling qty to the shop at `each` gold apiece (the caller's buy-back price): limited by the keeper's purse */
 SIM.mktSell = (shop, it, qty, each, cfg) => {
   cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); if (!(qty > 0) || !(each >= 0)) return { ok: false, reason: 'bad quantity' };
@@ -10773,8 +10787,14 @@ function advRekit(e) {
 function advShop(e) {
   const A = e.adv, have = {}; for (const it of e.pack.items) have[it.id] = (have[it.id] || 0) + it.qty;
   const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, mktTownPrices(A.town), advRegsOf(e), expShopCfg(e) || ADV.cfg); if (!r.buys.length) return false;   // v0.92: today's prices in its town; more for an expedition (src/expeditions.js)
-  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); mktAdvBuy(A.town, b.id, b.qty); } ADV.stats.bought++;
-  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: r.buys.map(b => b.qty + ' ' + b.id).join(', ') } }); return true;
+  /* SF-QA-002: the quote plans the order; the shelves decide it. It gets what the keepers really sold and pays what they really
+     charged (both sides from one result, src/market.js mktAdvPurchase); only goods no keeper in town deals in come from outside at
+     the quoted price, as before. It keeps 20 gold back, as the plan does. */
+  const got = []; let funds = advPurse(e) + A.bank - 20;
+  for (const b of r.buys) { const m = mktAdvPurchase(A.town, b.id, b.qty, funds), each = b.cost / b.qty, q = m ? m.qty : Math.min(b.qty, Math.floor(funds / each)), c = m ? m.cost : q * each; if (!(q > 0)) continue;
+    advPay(e, c); advGive(e, b.id, q); funds -= c; got.push(q + ' ' + b.id); }
+  if (!got.length) return false; ADV.stats.bought++;
+  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: got.join(', ') } }); return true;
 }
 function advBank(e) { const p = advPurse(e); if (p <= 80) return false; SF.removeQty(e.pack, 'gold', p - 60); e.adv.bank += p - 60; return true; }
 
@@ -11756,8 +11776,23 @@ function mktPurse(n) { return MKT.on ? Math.floor(mktShop(n).g) : null; }
 function mktSeller(town, id) { let best = null, bp = Infinity; for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead) continue; const d = mktDef(n, id); if (!d) continue; const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } } return best; }
 /* today's prices in a town, for SIM.advShopping (what nobody there sells keeps the usual price) */
 function mktTownPrices(town) { if (!MKT.on) return SF.PRICES; const out = Object.create(SF.PRICES); for (const n of (mktKeepers()[town] || [])) for (const d of mktDefs(n)) { const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (!(out.hasOwnProperty(d.id)) || p < out[d.id]) out[d.id] = p; } return out; }
-/* an adventurer buys qty of id in town: from the shelves when someone sells it there (true), otherwise the old flat way (false) */
-function mktAdvBuy(town, id, qty) { if (!MKT.on) return false; const n = mktSeller(town, id); if (!n) return false; const d = mktDef(n, id), s = mktShop(n); const q = Math.min(qty, SIM.mktHave(s, d, MKT.cfg)); if (q > 0) { SIM.mktBuy(s, d, q, undefined, MKT.cfg); MKT.stats.advBought += q; } return true; }
+/* an adventurer buys up to qty of id in town with at most `gold` (SF-QA-002). Returns null when the town's market does not deal in
+   it (?mkt=off, or no keeper in town stocks it): the adventurer buys it the old flat way, from outside the town (a documented
+   external source). Otherwise { qty, cost }: what it really got and really paid, cheapest living keeper first, each keeper at most
+   once per order, each unit at its own price, never more than the shelves (and an essential's emergency stock) hold or the gold
+   covers. qty may be short or 0: the adventurer goes without and tries again later; nothing is made up. Dead or departed keepers
+   sell nothing. */
+function mktAdvPurchase(town, id, qty, gold) {
+  if (!MKT.on) return null; const ks = (mktKeepers()[town] || []).filter(n => mktDef(n, id)); if (!ks.length) return null;
+  const out = { qty: 0, cost: 0 }, tried = new Set(); let left = gold === undefined ? Infinity : Math.max(0, gold);
+  while (out.qty < qty) {
+    let best = null, bp = Infinity; for (const n of ks) { if (tried.has(n) || n.gone || n.npcDead) continue; const s = mktShop(n), d = mktDef(n, id); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } }
+    if (!best || bp > left) break; tried.add(best);
+    const r = SIM.mktBuyUpTo(mktShop(best), mktDef(best, id), qty - out.qty, left, MKT.cfg); out.qty += r.qty; out.cost += r.cost; left -= r.cost; MKT.stats.advBought += r.qty; if (r.emergency) MKT.stats.emergency = (MKT.stats.emergency || 0) + r.emergency;
+  }
+  if (out.qty < qty) MKT.stats.advShort = (MKT.stats.advShort || 0) + (qty - out.qty);
+  return out;
+}
 /* an adventurer sells loot in town: to a keeper who deals in it (gold from the purse), else at half price to the general market */
 function mktAdvSell(town, it) {
   const half = Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); if (!MKT.on) return half;
