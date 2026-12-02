@@ -1156,7 +1156,9 @@ SF.transfer = (from, to, uid, qty, opt) => {
   const it = from.items[idx]; if (!SF.itemShapeOk(it)) return { ok: false, reason: 'that item is damaged' };
   if (qty === undefined) qty = it.qty; else if (!SF.validQty(qty) || qty > it.qty) return { ok: false, reason: 'invalid quantity' };
   if (qty < it.qty && !SF.ITEMS[it.id].stack) return { ok: false, reason: 'that does not split' };
-  const moving = qty === it.qty ? it : Object.assign({}, it, { uid: UID++, qty });
+  // a part split off is a new stack: a new session uid and no persistent id (the server gives it its own; SF-QA-014). The
+  // remainder keeps its ids, a whole stack moves with them, and a stack that merges into another is gone with its ids.
+  let moving = it; if (qty < it.qty) { moving = Object.assign({}, it, { uid: UID++, qty }); delete moving.sid; }
   const r = SF.addItem(to, moving === it ? it : moving, opt.cap);
   if (!r.ok) return r;
   if (moving === it) { from.items.splice(idx, 1); } else { it.qty -= qty; }
@@ -2664,7 +2666,8 @@ EQ.dropItem = (ch, a, place) => EQ.tx(ch, () => {
   else if (f.where === 'pack') ch.pack.items.splice(ch.pack.items.indexOf(it), 1); else ch.equip[f.slot] = null;
   return { ok: true, item: out, qty: q, from: f.where === 'equip' ? f.slot : 'pack', commitReason: 'there is no room to drop it here' };
 }, r => (place ? place(r.item) : true));
-EQ.copyFields = it => { const o = {}; for (const k in it) if (k !== 'uid' && k !== 'qty') o[k] = it[k] && typeof it[k] === 'object' ? JSON.parse(JSON.stringify(it[k])) : it[k]; return o; };
+/* a split's fields: everything but the session uid, the quantity and the persistent id (a split is a new stack; SF-QA-014) */
+EQ.copyFields = it => { const o = {}; for (const k in it) if (k !== 'uid' && k !== 'qty' && k !== 'sid') o[k] = it[k] && typeof it[k] === 'object' ? JSON.parse(JSON.stringify(it[k])) : it[k]; return o; };
 /* splitStack / mergeStacks inside one container */
 EQ.splitStack = (c, a) => { const it = c.items.find(i => i.uid === +a.uid); const q = Math.floor(a.qty); if (!it) return { ok: false, reason: 'item is gone' }; if (!SF.ITEMS[it.id].stack || !(q >= 1 && q < it.qty)) return { ok: false, reason: 'cannot split that' };
   const n = SF.newItem(it.id, q, EQ.copyFields(it)); it.qty -= q; c.items.splice(c.items.indexOf(it) + 1, 0, n); c.ver++; return { ok: true, uid: n.uid }; };
