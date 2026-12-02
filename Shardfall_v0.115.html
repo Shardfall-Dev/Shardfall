@@ -6062,7 +6062,7 @@ function travelCheck(dest) {
   if (dest && !standable(dest.x, dest.y)) return 'The destination is blocked.'; return null;
 }
 function moveWithFollowers(dest) {
-  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
+  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && e.order !== 'stay' && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
   FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = dest.x; P.y = dest.y; for (const p of fol) { p.x = P.x - .6; p.y = P.y + .6; }
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
@@ -15927,12 +15927,24 @@ function showRecovery() { CCD.screen = 'home'; ccRender(); }
 /* where a saved pet appears (v0.33.1). A pet told to stay waits where it was left: the saved x/y, or for saves from before v0.33.1
    the character's saved position plus the saved offset (the same point). It is checked to be on the map and on standable ground;
    otherwise, and for a following pet, it appears beside you as before (offset kept when it was near, else one step east). */
+function petFreeSpot(ox, oy, kind) {                                         // nearest legal tile to (ox, oy): bounded, deterministic ring search, no two pets on one spot
+  const spot = { kind: 'pet', type: kind }, taken = (x, y) => ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - x, e.y - y) < .45);
+  for (let r = 0; r <= 5; r += .5) for (let k = 0, n = r ? Math.round(r * 8) : 1; k < n; k++) {
+    const a = k / n * Math.PI * 2, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r;
+    if (x >= 0 && y >= 0 && x < W && y < H && canStand(spot, x, y) && !taken(x, y)) return { x, y }; }
+  return null;
+}
 function petLoadPos(pt, c) {
   const fin = Number.isFinite, near = Math.hypot(pt.dx || 0, pt.dy || 0) < 12, beside = { x: P.x + (near && fin(pt.dx) ? pt.dx : 1), y: P.y + (near && fin(pt.dy) ? pt.dy : 0) };
-  if (pt.order !== 'stay') return beside;
-  const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
-  if (fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H && canStand({ kind: 'pet', type: pt.type }, x, y)) return { x, y };
-  return beside;
+  const legal = p => p.x >= 0 && p.y >= 0 && p.x < W && p.y < H && canStand({ kind: 'pet', type: pt.type }, p.x, p.y) && !ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - p.x, e.y - p.y) < .45);
+  if (pt.order === 'stay') {
+    const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
+    if (fin(x) && fin(y) && legal({ x, y })) return { x, y };
+    const nearSaved = fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H ? petFreeSpot(x, y, pt.type) : null;   // a Stay pet keeps to its own place when a legal tile is close by
+    if (nearSaved && Math.hypot(nearSaved.x - x, nearSaved.y - y) <= 3) return nearSaved;
+  }
+  if (legal(beside)) return beside;
+  return petFreeSpot(P.x, P.y, pt.type) || { x: P.x, y: P.y };               // never lose a pet: worst case it stands on the player
 }
 /* ---------- boot ---------- (the character creator is src/creation-ui.js) */
 /* boot(saved) continues a saved character; boot(null, payload) creates one from a creation payload, which is validated here

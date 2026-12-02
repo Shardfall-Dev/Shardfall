@@ -346,7 +346,7 @@ function travelCheck(dest) {
   if (dest && !standable(dest.x, dest.y)) return 'The destination is blocked.'; return null;
 }
 function moveWithFollowers(dest) {
-  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
+  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && e.order !== 'stay' && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
   FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = dest.x; P.y = dest.y; for (const p of fol) { p.x = P.x - .6; p.y = P.y + .6; }
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
