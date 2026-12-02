@@ -1657,7 +1657,7 @@ const nearChest = () => [...CHESTS.values()].find(c => Math.hypot(c.x + .5 - P.x
 function lockUse(item) {
   if (!SF.count(P.pack, 'lockpick')) return log('You need lockpicks.', '#ffb070');
   const c = item ? null : nearChest(), box = item || (!c && P.pack.items.find(i => i.id === 'lockbox' && i.locked));
-  if (c && !c.open) { P.task = { kind: 'lock', chest: c, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; sndAt('lock.pick', { x: c.x + .5, y: c.y + .5 }); return; }
+  if (c && !c.open) { if (c.unsealed > GT) return log('That lock is already undone. Open the chest.', '#ffb070'); P.task = { kind: 'lock', chest: c, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; sndAt('lock.pick', { x: c.x + .5, y: c.y + .5 }); return; }
   if (box) { if (!box.locked) return log('That box is not locked. Lock it first.', '#ffb070'); P.task = { kind: 'lock', box, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; snd('lock.pick', { key: 'P' }); return; }
   log('Stand at a locked chest, or carry a locked tinker\'s lockbox.', '#ffb070');
 }
@@ -1743,9 +1743,15 @@ const TASKS = {
     else log('You fail to safely remove the trap.', '#ffb070'); },
   lock: t => {
     if (t.chest) { const c = t.chest, diff = SF.CHEST_DIFF[c.tier];
-      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.open = true; c.picked = { by: P.name, at: GT }; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); if (c.trap) springChestTrap(c); openChest(c, true); }
+      // SF-QA-013: the pick lands only on the same chest, still locked, still in reach, with a pick still in the pack; a stale
+      // completion changes nothing (no skill roll, no trap, no loot)
+      if (P.ghost || CHESTS.get(c.y * W + c.x) !== c || Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2.5) return log('You are no longer at that lock.', '#ffb070');
+      if (c.open || c.unsealed > GT) return log('That lock is already open.', '#ffb070');
+      if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
+      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.picked = { by: P.name, at: GT }; log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); liftLid(c); }
       else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } return; }
-    const b = t.box; if (!b || !findU(P.pack, b.uid)) return;
+    const b = t.box; if (P.ghost || !b || !findU(P.pack, b.uid) || !b.locked) return;   // SF-QA-013: a stale completion does nothing
+    if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
     if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
     else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } },
   appraise: t => { const it = t.item, d = SF.ITEMS[it.id], p = SF.PRICES[it.id] || 1; const ok = skillCheck('itemidentification', 0, 100);
@@ -1931,13 +1937,21 @@ function treasureLoad(cx, rows) {
     const k = t.y * W + t.x; if (t.opened && !live.has(k)) continue; const was = CHESTS.get(k); if (was && !was.treasure) continue;
     tSet(t.x, t.y, T.CH); CHESTS.set(k, { x: t.x, y: t.y, tier: t.tier === 2 ? 2 : 1, open: false, refill: 0, treasure: t.lvl, under: Number.isFinite(t.under) ? t.under : T.G, trap: Math.max(0, +t.trap || 0), trapSeen: !!t.trapSeen }); }
 }
-/* fresh: the lid actually opens; otherwise this only reopens the loot panel of an open chest (UI only) */
-function openChest(c, fresh) { springRuneTrap(c, false); P.lootOpen = { kind: 'chest', x: c.x + .5, y: c.y + .5, cont: c.cont, name: 'chest', expires: c.refill }; openPanel('loot'); if (fresh) sndAt('chest.open', P.lootOpen, { delay: .3 }); else snd('ui.open'); }
+/* SF-QA-011/013: the one physical opening of a locked chest's lid, whatever undid the lock (a picked lock, or Open Seal and then
+   Interact). The loot is rolled once and never again while the chest stays open; an armed ordinary trap fires once, before anything
+   shows; a rune trap fires in openChest. */
+function liftLid(c) { c.open = true; c.unsealed = 0; c.refill = GT + 600; if (!c.cont) c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); if (c.trap) springChestTrap(c); openChest(c, true); }
+/* a chest whose open time ran out relocks with a new trap roll (a dug treasure chest is gone instead: false) */
+function chestRelock(c) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); return false; } c.open = false; c.cont = null; c.unsealed = 0; chestTrapRoll(c); return true; }
+/* fresh: the lid actually opens; otherwise this only reopens the loot panel of an open chest (UI only). A trap that killed the
+   opener shows the ghost nothing; the contents stay in the chest. */
+function openChest(c, fresh) { springRuneTrap(c, false); if (P.ghost) return; P.lootOpen = { kind: 'chest', x: c.x + .5, y: c.y + .5, cont: c.cont, name: 'chest', expires: c.refill }; openPanel('loot'); if (fresh) sndAt('chest.open', P.lootOpen, { delay: .3 }); else snd('ui.open'); }
 function springOnPlayer() { snd('trap.spring', { key: 'P' }); damagePlayer(SF.TRAP.dmg, null, 'phys', { quiet: 1 }); P.slowUntil = GT + SF.TRAP.slowFor; log('A snare bites your leg! Slowed.', '#ff8a6a'); }
 function interactExtra() {
   // chests
   for (const c of CHESTS.values()) { if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2) continue;
-    if (c.open && GT > c.refill) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); continue; } c.open = false; c.cont = null; chestTrapRoll(c); }
+    if (c.open && GT > c.refill && !chestRelock(c)) continue;
+    if (!c.open && c.unsealed > GT) { liftLid(c); return true; }   // Open Seal undid the lock: the lid lifts and an armed trap fires (SF-QA-011)
     if (!c.open && c.trap && !SF.count(P.pack, 'lockpick') && c.trapSeen) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }
     if (c.open) { openChest(c); return true; }
     if (!SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
