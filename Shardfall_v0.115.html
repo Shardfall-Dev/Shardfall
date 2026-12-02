@@ -13090,8 +13090,15 @@ function useConsumable(id) {
   if (c.stam) P.stam = Math.min(SF.maxStam(P), P.stam + c.stam); if (c.mana) P.mana = Math.min(SF.maxMana(P), P.mana + c.mana); if (c.cure && P.poison) { P.poison = null; log('The antidote clears the poison.'); }
 }
 function throwFlask(pt) {
-  if (Math.hypot(pt.x - P.x, pt.y - P.y) > 9) return log('Too far to throw.'); AIM = null; const c = SF.CONSUMABLES.cinder;
-  SF.removeQty(P.pack, 'cinder', 1); P.consumeGap = GT + SF.CONSUME_GAP; P.cd.flask = GT + c.cd;
+  const c = SF.CONSUMABLES.cinder; P.cd = P.cd || {};
+  if (P.ghost) { AIM = null; return; }
+  if (Math.hypot(pt.x - P.x, pt.y - P.y) > 9) return log('Too far to throw.');
+  /* the flask is committed on release (SF-QA-008): the pack, the gap and the cooldown are checked again, and the item must really leave the pack before anything is scheduled */
+  AIM = null;
+  if (GT < (P.consumeGap || 0)) return log('Too soon after your last consumable.');
+  if (GT < (P.cd.flask || 0)) return log(c.n + ' is on cooldown (' + Math.ceil(P.cd.flask - GT) + ' s).');
+  if (!SF.count(P.pack, 'cinder') || !SF.removeQty(P.pack, 'cinder', 1)) return log('You no longer have the cinder flask.', '#ffb070');
+  P.consumeGap = GT + SF.CONSUME_GAP; P.cd.flask = GT + c.cd;
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
