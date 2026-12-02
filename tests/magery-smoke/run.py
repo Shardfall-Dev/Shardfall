@@ -13,6 +13,7 @@ EXPECT = {
   'precast.js': {'swingsDuringPrep': 0, 'held': 'magery.05', 'holdFor': 30, 'swingsWhileHeld': True, 'steadyTimer': True, 'stillHeldAt10': True, 'armedStill': True, 'heldAfterBlow': True,
                  'comboRelease': True, 'releaseDelay': 0, 'spellLanded': True, 'nextSwingOnSchedule': True, 'held2': True, 'esc': {'r': 'spell', 'heldGone': True, 'armed': True, 'sel': True},
                  'heldAt29': True, 'fadedAt30': True},
+  'invis.js': {'cast': True, 'beforeExpiry': True, 'afterExpiry': False, 'flagCleared': True, 'hunted': True, 'skillHideKept': True, 'skillFlagGone': True, 'manualCleared': True, 'rehideKept': True, 'recast': True, 'recastEnds': True, 'moved': False},
   'targeting.js': {'keptAfterMiss': True, 'releasedOnTap': True, 'scrollInterrupt': {'after': {'scroll': 1, 'manaLost': 3}}, 'scrollHeld': 'magery.12', 'scrollLeft': 0},
 }
 def sub(exp, got, path=''):

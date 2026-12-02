@@ -174,6 +174,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Veil of Invisibility ends cleanly (SF-QA-007)
+
+- **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
+- **Tests:** new `tests/magery-smoke/invis.js` (expiry just before and after, a hound finding the caster again, skill Hiding kept, manual reveal, recast, moving), run by `tests/magery-smoke/run.py`.
+
 ## v0.115 — network messages in order, resync from the live world (QA Stage 3: SF-QA-015, SF-QA-022)
 
 - **Messages reach the client in the order they are numbered** (SF-QA-015, `server/src/realtime/gateway.ts`). Replies sent at once (pong, errors, refusals, welcome, kicked) used to overtake world messages still waiting for the tick flush, so the client saw seq n+1 before seq n, took it for a lost message and asked for a resync, which could repeat. An immediate message now first writes what was queued before it. The byte limit that closes a slow consumer, the 512-message queue limit, the rate limit and the close path are unchanged.
