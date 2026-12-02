@@ -22,11 +22,14 @@ const isDefaultMat = (d, m) => !m || m === 'iron' || m === 'regular' || m === 'p
 const baseBagIcon = bagIcon;
 bagIcon = function (it, size) {
   const d = SF.ITEMS[it.id]; if (!d) return baseBagIcon(it, size);
-  if (!d.fam) return baseBagIcon(it, size);
-  const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = isDefaultMat(d, m) ? '' : `<b class="matchip" style="background:${col}"></b>`;
   const r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);
+  // GM-003 / GM-006: the painted tile itself takes the material's colour (src/mattint.js), for armour and weapons alike; no badge needed
+  const tu = r && typeof matIconUrl === 'function' ? matIconUrl(r, matTintSpec(it)) : null;
+  if (tu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" data-mat="${esc(SF.matOf(it) || '')}" style="width:${size}px;height:${size}px;background-image:url(${tu});background-size:contain;background-position:center"></i>`;
+  if (!d.fam) return baseBagIcon(it, size);
+  const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = '';   // no corner badge (Asmax 2026-12-02): the art or the silhouette itself is in the material's colour
   const gu = !r && gearIconUrl(it);   // no painted icon of its own: its piece of the new equipment art, in its materials (when on)
-  if (gu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-image:url(${gu});background-size:contain;background-position:center">${chip}</i>`;
+  if (gu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-image:url(${gu});background-size:contain;background-position:center"></i>`;
   if (r) { const k = size / r[2]; return `<i class="bagico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-size:${BAG_ICONS.w * k}px ${BAG_ICONS.h * k}px;background-position:${-r[0] * k}px ${-r[1] * k}px">${chip}</i>`; }
   return `<i class="bagglyph eqglyph" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px">${eqSvg(d.slot, col, Math.round(size * .86))}${chip}</i>`;
 };
