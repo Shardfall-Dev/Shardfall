@@ -24,7 +24,7 @@ import { rowsOf } from '../world/items';
 import MV = require('../../../shared/movement');
 
 interface Conn {
-  id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null;
+  id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; closed: boolean; noGrace: boolean; log: any;
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
@@ -86,7 +86,7 @@ export class Gateway {
   }
 
   private open(socket: WebSocket, req: FastifyRequest) {
-    const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null,
+    const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], closed: false, noGrace: false, log: this.log.child({ conn: 0 }) };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     this.conns.add(c); this.counters.opened++; c.log.info('ws open');
@@ -123,11 +123,16 @@ export class Gateway {
     if (m.type === 'resync') { const ch = await this.chars.snapshot(c.accountId, c.characterId); if (!ch) return this.close(c, P.CLOSE.FORBIDDEN, 'character gone', true); return this.send(c, 'snapshot', { tick: this.world.tick, character: ch, presence: this.others(c) }, m.id); }
   }
 
+  /* One character per connection (SF-QA-004): the connection is marked as joining before the snapshot is awaited, so a second
+     hello sent before the first one finishes is refused instead of attaching a second character to the same socket. The mark is
+     cleared whatever happens; nothing is attached if the socket closed or the character was deleted meanwhile. */
   private async hello(c: Conn, characterId: string, reqId?: string) {
-    if (c.characterId) return this.error(c, 'already_joined', 'This connection already plays a character.', reqId);
-    const ch = await this.chars.snapshot(c.accountId, characterId);
+    if (c.characterId || c.joining) return this.error(c, 'already_joined', 'This connection already plays a character.', reqId);
+    c.joining = characterId;
+    let ch: Awaited<ReturnType<Characters['snapshot']>>;
+    try { ch = await this.chars.snapshot(c.accountId, characterId); } finally { c.joining = null; }
+    if (c.closed || c.socket.readyState !== 1) return;   // closed (or closing: kicked, signed out, character deleted) while loading
     if (!ch) { this.error(c, 'not_found', 'Character not found.', reqId); return this.close(c, P.CLOSE.FORBIDDEN, 'not your character', true); }
-    if (c.closed) return;
     // one character per account per realm: another character of this account in the same realm is taken over
     for (const e of [...this.presence.values()]) if (e.accountId === c.accountId && e.realmId === ch.realmId && e.characterId !== characterId) {
       if (e.conn) { e.conn.noGrace = true; this.kick(e.conn, 'another_character'); }
@@ -231,7 +236,7 @@ export class Gateway {
   closeSessions(ids: string[]) { const set = new Set(ids); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }
   closeAccount(accountId: string) { for (const c of [...this.conns]) if (c.accountId === accountId) this.endConn(c, 'account_closed'); }
   closeCharacter(characterId: string) {
-    for (const c of [...this.conns]) if (c.characterId === characterId) this.endConn(c, 'character_deleted');
+    for (const c of [...this.conns]) if (c.characterId === characterId || c.joining === characterId) this.endConn(c, 'character_deleted');
     const e = this.presence.get(characterId); if (e && !e.conn) this.removeEntry(e);
   }
   /* Game Master (v0.44, gm/routes.ts) */
