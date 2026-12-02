@@ -456,8 +456,14 @@ function advRekit(e) {
 function advShop(e) {
   const A = e.adv, have = {}; for (const it of e.pack.items) have[it.id] = (have[it.id] || 0) + it.qty;
   const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, mktTownPrices(A.town), advRegsOf(e), expShopCfg(e) || ADV.cfg); if (!r.buys.length) return false;   // v0.92: today's prices in its town; more for an expedition (src/expeditions.js)
-  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); mktAdvBuy(A.town, b.id, b.qty); } ADV.stats.bought++;
-  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: r.buys.map(b => b.qty + ' ' + b.id).join(', ') } }); return true;
+  /* SF-QA-002: the quote plans the order; the shelves decide it. It gets what the keepers really sold and pays what they really
+     charged (both sides from one result, src/market.js mktAdvPurchase); only goods no keeper in town deals in come from outside at
+     the quoted price, as before. It keeps 20 gold back, as the plan does. */
+  const got = []; let funds = advPurse(e) + A.bank - 20;
+  for (const b of r.buys) { const m = mktAdvPurchase(A.town, b.id, b.qty, funds), each = b.cost / b.qty, q = m ? m.qty : Math.min(b.qty, Math.floor(funds / each)), c = m ? m.cost : q * each; if (!(q > 0)) continue;
+    advPay(e, c); advGive(e, b.id, q); funds -= c; got.push(q + ' ' + b.id); }
+  if (!got.length) return false; ADV.stats.bought++;
+  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: got.join(', ') } }); return true;
 }
 function advBank(e) { const p = advPurse(e); if (p <= 80) return false; SF.removeQty(e.pack, 'gold', p - 60); e.adv.bank += p - 60; return true; }
 

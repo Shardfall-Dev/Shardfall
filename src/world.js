@@ -1055,6 +1055,20 @@ SIM.mktBuy = (shop, it, qty, gold, cfg) => {
   if (gold !== undefined && gold < cost) { shop.s[it.id] = n0; return { ok: false, reason: 'not enough gold', cost }; }
   shop.g = Math.min(cfg.purseCap, (shop.g || 0) + cost); return { ok: true, qty, cost };
 };
+/* an NPC's order (SF-QA-002): buys up to qty, one unit at a time at the price of that unit, while the shelf has one and `gold` covers
+   it (undefined: no limit), and stops there. Returns { qty, cost, emergency } and changes the shop only by exactly that: the shelf
+   loses qty, the purse gains cost (up to its cap; the rest pays the keeper's suppliers and leaves the economy, as SIM.mktBuy).
+   `emergency` counts the units sold below an empty shelf (essentials' emergency stock, SIM.mktHave: brought in from outside at
+   the top price, an intended source, §21). The caller hands over exactly qty and takes exactly cost. */
+SIM.mktBuyUpTo = (shop, it, qty, gold, cfg) => {
+  cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); const out = { qty: 0, cost: 0, emergency: 0 }; if (!(qty > 0) || !shop) return out;
+  const cap = Math.min(qty, SIM.mktHave(shop, it, cfg)), g = gold === undefined ? Infinity : Math.max(0, +gold || 0), tmp = { s: {} };
+  let n = shop.s[it.id] ?? SIM.mktTarget(it.price, it.stack);
+  while (out.qty < cap) { tmp.s[it.id] = n; const p = SIM.mktPrice(tmp, it, cfg); if (out.cost + p > g) break;
+    out.cost += p; out.qty++; if (Math.floor(n) <= 0) out.emergency++; n = Math.max(0, n - 1); }
+  if (out.qty) { shop.s[it.id] = n; shop.g = Math.min(cfg.purseCap, (shop.g || 0) + out.cost); }
+  return out;
+};
 /* selling qty to the shop at `each` gold apiece (the caller's buy-back price): limited by the keeper's purse */
 SIM.mktSell = (shop, it, qty, each, cfg) => {
   cfg = cfg || SIM.MKT_CFG; qty = Math.floor(qty); if (!(qty > 0) || !(each >= 0)) return { ok: false, reason: 'bad quantity' };
