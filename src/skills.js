@@ -92,11 +92,13 @@ SK.learn = (ch, key, chance, success, ctx) => {
   // the gain event: the skill rises if it can, and the stats may rise with it (stats can still rise at 100.0 or at the 700 cap)
   if (s.v < SF.SKILL_MAX) {
     let amt = s.v < SK.GAIN.fastBelow ? 1 + Math.floor(rng() * 4) : 1; amt = Math.min(amt, SF.SKILL_MAX - s.v);
-    if (SF.totalSkill(ch) + amt > SF.SKILL_CAP) {
-      const order = (ch.lowerRank || []).concat(Object.keys(ch.skills));
-      const dn = order.find(k => k !== key && ch.skills[k] && ch.skills[k].lock === 'lower' && ch.skills[k].v > 0);
-      if (!dn) { out.reason = 'skill cap 700 reached: set a skill to Lower'; amt = 0; }
-      else { amt = Math.min(amt, ch.skills[dn].v, SF.SKILL_CAP - SF.totalSkill(ch) + ch.skills[dn].v); ch.skills[dn].v -= amt; out.lowered = dn; }   // an atomic transfer
+    if (SF.totalSkill(ch) + amt > SF.SKILL_CAP) {   // near the cap: free space first, then skills set to Lower pay only what is still missing (never below 0)
+      let need = amt - Math.max(0, SF.SKILL_CAP - SF.totalSkill(ch));
+      for (const dn of (ch.lowerRank || []).concat(Object.keys(ch.skills))) {
+        if (need <= 0) break; const d = ch.skills[dn]; if (dn === key || !d || d.lock !== 'lower' || !(d.v > 0)) continue;
+        const take = Math.min(need, d.v); d.v -= take; need -= take; out.lowered = out.lowered || dn; out.loweredAmount = (out.loweredAmount || 0) + take;   // an atomic transfer
+      }
+      amt -= need; if (amt <= 0) { amt = 0; out.reason = 'skill cap 700 reached: set a skill to Lower'; }
     }
     if (amt > 0) { s.v += amt; out.gained = true; out.amount = amt; out.value = s.v; }
   } else out.reason = 'skill is at 100';
