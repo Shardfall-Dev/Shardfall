@@ -1,6 +1,6 @@
 /* Server Trainers v1: the townsfolk who teach keep their posts online, and every lesson (counter op train) is game.js ACT.train
-   on the shared rules (SK.trainQuote): the role's skills only, up to 30.0, one gold per tenth, a lighter purse buys a shorter
-   lesson, never past the 700 cap, never a skill on Hold or Lower, saved, and the protocol v7 message. */
+   on the shared rules (SK.trainQuote): the role's skills only, up to 33.0, one gold per tenth, to the value the player chose
+   (upTo, all or nothing) or, without one, a lighter purse buys a shorter lesson, never past the 700 cap, never a skill on Hold or Lower, saved, and the protocol v7 message. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
@@ -47,6 +47,10 @@ test('protocol v7: train names a skill; a price, a number of points or an amount
   const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'counter', p }));
   assert.ok(P.PROTOCOL_VERSION >= 7); assert.ok(P.COUNTER_OPS.includes('train'));
   assert.ok(ok({ op: 'train', at: 3, skill: 'parrying' }).ok);
+  assert.ok(ok({ op: 'train', at: 3, skill: 'parrying', upTo: 200 }).ok, 'train may name the value to reach (tenths)');
+  for (const p of [{ op: 'train', at: 3, skill: 'parrying', upTo: 0 }, { op: 'train', at: 3, skill: 'parrying', upTo: 20.5 }, { op: 'train', at: 3, skill: 'parrying', upTo: '200' },
+    { op: 'train', at: 3, skill: 'parrying', upTo: 1001 }, { op: 'buy', at: 3, itemDef: 'bandage', upTo: 5 }])
+    assert.equal(ok(p).ok, false, JSON.stringify(p));
   for (const p of [{ op: 'train', at: 3 }, { op: 'train', at: 3, skill: 'Parrying!' }, { op: 'train', at: 3, skill: 'parrying', price: 1 }, { op: 'train', at: 3, skill: 'parrying', tenths: 300 },
     { op: 'train', at: 3, skill: 'parrying', gold: 0 }, { op: 'train', skill: 'parrying' }, { op: 'train', at: 3, skill: 7 }])
     assert.equal(ok(p).ok, false, JSON.stringify(p));
@@ -82,7 +86,7 @@ test('a teacher: open shows the lessons by the rules; a lesson costs one gold pe
   assert.equal(skillOf(a.ch, 'wrestling'), 0); assert.deepEqual(saved, ['Pupil'], 'a refused lesson changes and saves nothing');
 });
 
-test('a full purse buys the lesson up to 30.0 and no further; a light purse buys a shorter one', () => {
+test('a full purse buys the lesson up to 33.0 and no further; a light purse buys a shorter one', () => {
   const { w, out } = world(); const { a, k } = beside(w, 'Rich', 'Master Vey, trainer'); SF.addItem(a.ch.pack, SF.newItem('gold', 900)); w.inventoryChanged(a, false);
   assert.equal(w.counter('Rich', { op: 'train', at: k.nid, skill: 'wrestling' }), null);
   assert.equal(skillOf(a.ch, 'wrestling'), SF.SK.TRAIN_CAP); assert.equal(gold(a.ch.pack), 1000 - SF.SK.TRAIN_CAP * SF.SK.TRAIN_PRICE);
@@ -91,6 +95,18 @@ test('a full purse buys the lesson up to 30.0 and no further; a light purse buys
   const b = beside(w, 'Light', 'Master Vey, trainer'); SF.removeQty(b.a.ch.pack, 'gold', 63); w.inventoryChanged(b.a, false);
   const t0 = skillOf(b.a.ch, 'archery'); assert.equal(w.counter('Light', { op: 'train', at: b.k.nid, skill: 'archery' }), null);
   assert.equal(skillOf(b.a.ch, 'archery'), t0 + 37, '37 gold buys 3.7 points'); assert.equal(gold(b.a.ch.pack), 0);
+});
+
+test('owner 2026-12-03: the player chooses how far (upTo); the server prices it, gives it whole or refuses, never past 33.0', () => {
+  const { w, out } = world(); const { a, k } = beside(w, 'Chooser', 'Master Vey, trainer'); const g0 = gold(a.ch.pack); assert.equal(g0, 100);
+  assert.equal(w.counter('Chooser', { op: 'train', at: k.nid, skill: 'wrestling', upTo: 20 }), null);
+  assert.equal(skillOf(a.ch, 'wrestling'), 20, 'train to 2.0'); assert.equal(gold(a.ch.pack), 80, 'for 20 gold');
+  assert.match(w.counter('Chooser', { op: 'train', at: k.nid, skill: 'wrestling', upTo: 330 })!, /costs 310 gold/, 'a lesson the purse cannot pay is refused with its price');
+  assert.equal(skillOf(a.ch, 'wrestling'), 20); assert.equal(gold(a.ch.pack), 80, 'and takes nothing');
+  SF.addItem(a.ch.pack, SF.newItem('gold', 900)); w.inventoryChanged(a, false);
+  assert.equal(w.counter('Chooser', { op: 'train', at: k.nid, skill: 'wrestling', upTo: 1000 }), null);
+  assert.equal(skillOf(a.ch, 'wrestling'), SF.SK.TRAIN_CAP, 'a target past 33.0 stops there'); assert.equal(SF.SK.TRAIN_CAP, 330);
+  assert.equal(gold(a.ch.pack), 980 - 310); assert.equal(last(out, a, 'gain').lesson.full, true);
 });
 
 test('lessons are refused for a skill this keeper does not teach, on Hold or Lower, past the 700 cap, or at a bank', () => {

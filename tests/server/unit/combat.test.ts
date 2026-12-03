@@ -149,3 +149,27 @@ test('arming is validated: unknown creatures, bows (no arrows online yet) and gh
   ch.equip.weapon = null; assert.equal(w.target('Picky', deer.nid), null, 'fists are fine'); assert.equal(w.target('Picky', null), null); assert.equal(a.armed, 0);
   assert.equal(w.target('Nobody', deer.nid), 'Combat is not available.');
 });
+
+test('QA-020: a death tells the truth about the belongings, and others see the stripped ghost', () => {
+  const { w, out } = world(12); const o = openPatch(12);
+  const v = join(w, 'Victim', o.x, o.y); const obs = join(w, 'Watcher', o.x + 2, o.y); pop(w).clear(); w.step(); out.length = 0;
+  const worn = Object.values(v.ch.equip).filter(Boolean).length; assert.ok(worn > 0, 'the fixture wears gear');
+  (w as any).die(v, 'wolf');
+  const death = out.map(m => m[2]).find(p => p && p.k === 'death')!;
+  assert.equal(death.kept, false, 'wilderness: belongings leave the character'); assert.equal(death.left, SF.CORPSE_LIFE);
+  const look = out.find(m => m[0] === obs && m[1] === 'combat' && m[2].k === 'look' && m[2].t === v.nid);
+  assert.ok(look, 'observers get the new look after the gear goes to the body');
+  assert.ok(Object.values(look![2].equip).filter(Boolean).length < worn, 'worn pieces are gone from the advertised look');
+  assert.equal(w.playerPayload(v).ghost, true, 'an observer entering view later sees a ghost');
+  // protected ground: belongings stay
+  const sh = T.shrines.find(s => s.id === 'quay')!; const p = join(w, 'Safe', sh.x + .5 + 1, sh.y + .5 + 1); out.length = 0;
+  const n = Object.values(p.ch.equip).filter(Boolean).length; (w as any).die(p, 'rat');
+  const d2 = out.map(m => m[2]).find(q => q && q.k === 'death' && q.t === p.nid)!;
+  assert.equal(d2.kept, true); assert.equal(Object.values(p.ch.equip).filter(Boolean).length, n, 'gear kept on protected ground');
+  assert.equal(w.resurrect('Safe', 'shrine'), null); assert.equal(w.playerPayload(p).ghost, false);
+});
+
+test('QA-020: the client no longer claims belongings always stay online', () => {
+  const src = require('node:fs').readFileSync(path.join(ROOT, 'src', 'online.js'), 'utf8');
+  assert.ok(!/Online your belongings stay with you/.test(src)); assert.match(src, /p\.kept/);
+});

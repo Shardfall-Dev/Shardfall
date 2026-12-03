@@ -13,7 +13,8 @@
   const left = P.mg.invis - S.GT; step(left - .5); out.beforeExpiry = P.hidden; step(1); out.afterExpiry = P.hidden; out.flagCleared = !P.mg.invis;
   // 2. a creature that lost you at the cast finds you again after expiry
   clean(); veil(); const m = S.spawnMon('hound', 4, 0); m.target = null;   // the hound arrives after the veil, so it never saw the cast
-  step(P.mg.invis - S.GT + .1); for (let i = 0; i < 100 && m.target !== P; i++) step(.05); out.hunted = m.target === P; S.rmEnt(m); P.hp = SF.maxHp(P);
+  // it wanders while you are veiled (sometimes past its 9 m aggro range, which made this check flaky): just before the veil ends, put it back where it arrived, still unaware
+  step(P.mg.invis - S.GT - .3); const unaware = m.target !== P; m.x = P.x + 4; m.y = P.y; m.target = null; step(.4); for (let i = 0; i < 100 && m.target !== P; i++) step(.05); out.hunted = unaware && m.target === P; S.rmEnt(m); P.hp = SF.maxHp(P);
   // 3. Hiding learned the skill way before the cast stays after the spell ends
   clean(); P.hidden = true; P.stepBudget = 5; veil(); step(P.mg.invis - S.GT + 1); out.skillHideKept = P.hidden; out.skillFlagGone = !P.mg.invis;
   // 4. manual reveal while invisible clears the veil flag, a fresh Hiding afterwards is untouched by it

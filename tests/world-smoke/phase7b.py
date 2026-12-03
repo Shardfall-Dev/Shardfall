@@ -91,7 +91,7 @@ with sync_playwright() as p:
     for (const e of S.ents.slice()) if (e.adv && !e.gone && way.some(p => Math.hypot(e.x - p.x, e.y - p.y) < 60)) S.rmEnt(e);   // a passing adventurer is fair game for the pack, but this checks the trip
     const s = L.sortie, gr = S.PATROL.grounds.get('greywolf'), d = Math.round(Math.hypot(s.gx - c.x, s.gy - c.y)), nearG = Math.min(...gr.map(g => Math.hypot(g.x - s.gx, g.y - s.gy)));
     const t = T.run(300, () => { T.clear('greywolf', [{ x: s.gx, y: s.gy }, { x: (L.x + s.gx) / 2, y: (L.y + s.gy) / 2 }]); return !L.sortie || L.sortie.phase === 'wait'; }); const at = L.sortie && L.sortie.phase;
-    for (const o of T.band('greywolf')) o.fedAt = S.GT - 5000; const deer = T.mon('deer', L.x + 7, L.y + 2); deer.fedAt = S.GT; const seq = T.seq();
+    for (const o of T.band('greywolf')) o.fedAt = S.GT - 5000; let dx = 7, dy = 2; for (let k = 0; k < 48; k++) { const a = Math.atan2(2, 7) + k * .785, r = 7 + (k >> 3) * .5, x = L.x + Math.cos(a) * r, y = L.y + Math.sin(a) * r; if (S.canStand({ kind: 'mon' }, x, y) && S.los(L, { x, y })) { dx = x - L.x; dy = y - L.y; break; } }   /* prey on dry ground in the pack's sight (a ground can sit by water) */ const deer = T.mon('deer', L.x + dx, L.y + dy); deer.fedAt = S.GT; const seq = T.seq();
     const ids = T.band('greywolf').map(o => o.actorId), h = T.run(30, () => T.band('greywolf').some(o => o.state === 'chase' && o.chaseKind === 'hunt'));
     const hunt = T.ev('CombatStarted', seq, e => ids.includes(e.actor) && e.reason === 'hunt').length; const keep = T.run(3, () => !T.band('greywolf').some(o => o.chaseKind === 'hunt' && o.target));
     return { kind: s.kind, d, nearG: Math.round(nearG), grounds: gr.length, t, at, h, hunt, keep } }""")

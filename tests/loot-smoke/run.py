@@ -104,5 +104,8 @@ with sync_playwright() as p:
   check(r['pick2'] and r['pick3'] and r['none'] and r['expiredBody'], 'ghost HUD: emptied bodies only as a fallback, nothing when none remain or when it has expired', r)
   check(not errs, 'no page errors', errs[:5])
   b.close()
+import subprocess   # SF-QA-024: stolen creature loot stays stolen across save and reload
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'steal_persist.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:]) if r.returncode != 0 else None
+if r.returncode != 0: fails.append('steal_persist.py')
 print('\n' + ('ALL PASS' if not fails else f'{len(fails)} FAILED: ' + '; '.join(fails)))
 sys.exit(1 if fails else 0)

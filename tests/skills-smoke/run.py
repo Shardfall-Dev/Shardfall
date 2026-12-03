@@ -59,13 +59,20 @@ with sync_playwright() as p:
   use = J("() => [...document.querySelectorAll('#panel [data-a=skuse]')].map(b => b.dataset.k)")
   check('animaltaming' in use and 'hiding' in use and 'tactics' not in use, 'active skills have a one-tap Use button, passive ones do not', use)
   J("() => __SF.closePanel()")
-  # ---------- trainers: Master Vey teaches combat to 30 at a gold per tenth; no stats for sale ----------
+  # ---------- trainers: Master Vey teaches combat to 33.0 at a gold per tenth; the player chooses how far and sees the price; no stats for sale ----------
   tr = J("""() => { const S = __SF, P = S.P; const v = S.ents.find(e => e.role === 'trainer'); P.x = v.x + 1; P.y = v.y; S.talk(v); const html = document.querySelector('#panel').innerHTML;
-    const g0 = S.SF.count(P.pack, 'gold'); S.ACT.train({ k: 'tactics' }); const t1 = P.skills.tactics.v, g1 = S.SF.count(P.pack, 'gold');
-    S.SF.addItem(P.pack, S.SF.newItem('gold', 500)); S.ACT.train({ k: 'tactics' }); const t2 = P.skills.tactics.v; S.ACT.train({ k: 'magery' });
-    return { panel: S.PANEL, stats: /Attribute/.test(html), skills: [...document.querySelectorAll('#panel .row .nm')].map(e => e.firstChild.textContent.trim()), g0, t1, g1, t2, gold: S.SF.count(P.pack, 'gold'), magery: P.skills.magery.v }; }""")
-  check(tr['panel'] == 'trainer' and not tr['stats'] and 'Tactics' in tr['skills'] and 'Magery' not in tr['skills'], 'Master Vey offers combat lessons and no attributes', tr)
-  check(tr['t1'] == 100 and tr['g1'] == 0 and tr['t2'] == 300 and tr['gold'] == 500 - 200 and tr['magery'] == 0, 'the starting 100 gold buys Tactics 10.0; more gold finishes it at 30.0; he will not teach Magery', tr)
+    let inp = document.querySelector('#panel input.trn[data-k=tactics]'); const quote0 = (document.querySelector('#trq-tactics') || {}).textContent, dis0 = document.querySelector('#panel [data-a=train][data-k=tactics]').disabled;
+    const g0 = S.SF.count(P.pack, 'gold'); S.ACT.train({ k: 'tactics', t: 330 }); const t0 = P.skills.tactics.v, gA = S.SF.count(P.pack, 'gold');
+    const quoteA = document.querySelector('#trq-tactics').textContent; inp = document.querySelector('#panel input.trn[data-k=tactics]'); inp.value = '5'; inp.dispatchEvent(new Event('input', { bubbles: true })); const quote5 = document.querySelector('#trq-tactics').textContent; inp.value = '10'; inp.dispatchEvent(new Event('input', { bubbles: true })); const quote1 = document.querySelector('#trq-tactics').textContent, dis1 = document.querySelector('#panel [data-a=train][data-k=tactics]').disabled;
+    document.querySelector('#panel [data-a=train][data-k=tactics]').click(); const t1 = P.skills.tactics.v, g1 = S.SF.count(P.pack, 'gold');
+    S.SF.addItem(P.pack, S.SF.newItem('gold', 500)); S.talk(v); S.ACT.train({ k: 'tactics' }); const t2 = P.skills.tactics.v; S.ACT.train({ k: 'magery' });
+    return { panel: S.PANEL, stats: /Attribute/.test(html), input: !!inp, quote0, dis0, quoteA, quote5, quote1, dis1, skills: [...document.querySelectorAll('#panel .row .nm')].map(e => e.firstChild.textContent.trim()), g0, t0, gA, t1, g1, t2, gold: S.SF.count(P.pack, 'gold'), magery: P.skills.magery.v }; }""")
+  check(tr['panel'] == 'trainer' and not tr['stats'] and 'Tactics' in tr['skills'] and 'Magery' not in tr['skills'] and tr['input'], 'Master Vey offers combat lessons with a Train-to field and no attributes', tr)
+  check(not tr['dis0'] and '+10.0 to 10.0 · 100 gold, 0 left' in (tr['quote0'] or ''), 'unchosen, the lesson shows what the purse buys and its price before paying', tr)
+  check(tr['t0'] == 0 and tr['gA'] == tr['g0'] == 100 and '330 gold' in tr['quoteA'], 'a lesson to 33.0 is refused with its 330 gold price and takes nothing', tr)
+  check('+5.0 to 5.0 · 50 gold, 50 left' in tr['quote5'], 'typing 5 reprices the lesson at once', tr)
+  check(not tr['dis1'] and '+10.0 to 10.0' in tr['quote1'] and '100 gold' in tr['quote1'] and tr['t1'] == 100 and tr['g1'] == 0, 'typing 10 prices the lesson at 100 gold; Learn teaches Tactics 10.0', tr)
+  check(tr['t2'] == 330 and tr['gold'] == 500 - 230 and tr['magery'] == 0, 'more gold finishes it at 33.0 for 230; he will not teach Magery', tr)
   mage = J("""() => { const S = __SF, P = S.P; const m = S.ents.find(e => e.role === 'mage'); if (!m) return null; P.x = m.x + 1; P.y = m.y; S.talk(m); S.ACT.tab({ t: 'learn' }); return { panel: S.PANEL, rows: [...document.querySelectorAll('#panel .row .nm')].map(e => e.firstChild.textContent.trim()) }; }""")
   check(mage and 'Magery' in mage['rows'] and 'Meditation' in mage['rows'], 'Magister Orrin has a Lessons tab for the magic skills', mage)
   J("() => __SF.closePanel()")

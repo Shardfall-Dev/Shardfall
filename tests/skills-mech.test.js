@@ -46,8 +46,8 @@ eq(SF.POISON[4], 6, 'deadly poison ticks hardest');
 const R = SK.routes();
 eq(Object.keys(SF.SKILL).filter(k => !R[k]), [], 'every skill has training uses listed');
 const taught = new Set(Object.values(SK.TRAINERS).flat());
-for (const k of Object.keys(SF.SKILL)) { const gap = SK.roadTo100(k, taught.has(k) ? SK.TRAIN_CAP : 0); eq(gap, null, `${SF.SKILL[k].n}: some use teaches at every value from the trainer's 30.0 to 99.9${gap !== null ? ' (gap at ' + gap / 10 + ')' : ''}`); }
-// and the roads are walkable: from 0.0 (trainer to 30.0 where one teaches), always using the highest window that still teaches
+for (const k of Object.keys(SF.SKILL)) { const gap = SK.roadTo100(k, taught.has(k) ? SK.TRAIN_CAP : 0); eq(gap, null, `${SF.SKILL[k].n}: some use teaches at every value from the trainer's 33.0 to 99.9${gap !== null ? ' (gap at ' + gap / 10 + ')' : ''}`); }
+// and the roads are walkable: from 0.0 (trainer to 33.0 where one teaches), always using the highest window that still teaches
 { const rng = T.mulberry(99); const res = {};
   for (const k of Object.keys(SF.SKILL)) { const c = { str: 50, dex: 50, int: 50, skills: SF.newSkills() }; c.skills[k].v = 300; let uses = 0;
     while (c.skills[k].v < 1000 && uses < 400000) { const v = SK.value(c, k), w = R[k].filter(([a, b]) => v >= a && v < b).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]) || y[0] - x[0])[0]; if (!w) break; SK.check(c, k, w[0], w[1], { rng }); uses++; }
