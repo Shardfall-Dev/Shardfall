@@ -6705,11 +6705,14 @@ function mynocTow(e, front) {
                  and back yards behind homes: vegetable plots, chicken coops, washing lines, beehives
      3. inside:  what each shop sells, on display along its back and side walls (armour stands and weapon racks at the
                  smith and armourer, potions at the alchemist, bolts of cloth at the tailor, casks at the inn ...)
-   Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS.
+   Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS; a district that is designed
+   prop by prop (Exchange Square, the castle courtyard, Crown Green, the Greymantle yard) is an authored zone (TD_AUTHORED) that
+   the automatic passes leave alone.
    Nothing is placed on a road, a door approach, a building, water, a blocking tile or another collider, and every
    collidable prop keeps a free ring around it, so no street, door or alley closes. ?decor=off leaves it all out. */
 const TD_OFF = typeof location !== 'undefined' && /[?&]decor=off\b/.test(location.search || '');
-const TD = { n: 0, towns: {}, pts: [], keep: [], why: {} };
+const TD_DEBUG = typeof location !== 'undefined' && /[?&]decor=debug\b/.test(location.search || '');
+const TD = { n: 0, towns: {}, pts: [], keep: [], why: {}, zones: [], authored: [] };
 const tdNo = w => { TD.why[w] = (TD.why[w] || 0) + 1; return false; };
 const TD_DENSITY = { abeerdoom: 1, vespar: .7, mynoc: .45, quay: .6 };   // the capital is packed; the mining town stays a working town
 
@@ -6767,6 +6770,7 @@ function tdFree(x, y, id, o) {
 const TD_SOLID = /fountain|well|statue|obelisk|gallows|stocks|scaffold|stall_|flower_cart|hay_wagon|pig_pen|chicken_coop|tree_|hedge|beehives/;
 function tdPut(id, x, y, o) {
   if (!tdHas(id)) return null; o = o || {};
+  if (!o.authored && !o.inside && tdZoneAt(x, y)) return tdNo('authored') || null;   // an authored zone takes only its own slots (shop interiors still dress)
   if (!o.force && !tdFree(x, y, id, o)) return null;
   const po = { col: !o.nocol && !!ENV_COL[id] && (!!o.inside || o.force || TD_SOLID.test(id)) }; if (o.d !== undefined) po.d = o.d; const p = kitProp(id, x, y, po); if (!p) return null;
   TD.pts.push([x, y, /statue|stall|well|fountain|obelisk|wagon|gallows|banner/.test(id) ? Math.max(tdRad(id), 1.7) : (tdRad(id) || .2)]); TD.n++; if (o.town) TD.towns[o.town] = (TD.towns[o.town] || 0) + 1;
@@ -6867,19 +6871,156 @@ function tdInside(z) {
 /* hand-placed set pieces (global coordinates) per town; each is tried, and skipped when the ground there is not free */
 const TD_SETS = {
   abeerdoom: [
-    // Exchange Square: the fountain at the heart, the king's statue, lanterns at the corners, the market around it
-    ['td_fountain', 426.5, 1050.5, { road: 1 }], ['td_statue_king', 419.5, 1046.5, { road: 1 }], ['td_flowerbed', 431.5, 1046.5, { road: 1 }],
-    ['td_stall_produce', 398.5, 1046, { road: 1 }], ['td_stall_fish', 406.5, 1046, { road: 1 }], ['td_stall_cloth', 436.5, 1058, { road: 1 }],
-    ['td_stall_bread', 428.5, 1058.5, { road: 1 }], ['td_stall_meat', 416.5, 1058.5, { road: 1 }], ['td_stall_pottery', 444.5, 1057, { road: 1 }],
-    ['td_flower_cart', 412.5, 1040.5, { road: 1 }], ['td_handcart', 438.5, 1041.5, { road: 1 }], ['td_notice_board', 421.5, 1040.5, { road: 1 }],
-    // Crown Green and the castle approach: banners, knights at the drawbridge, the lion pair
-    ['td_statue_knight', 386.5, 986.5, { road: 1 }], ['td_statue_knight', 386.5, 995.5, { road: 1 }], ['td_banner_red', 390.5, 984.5, {}], ['td_banner_red', 390.5, 997.5, {}],
-    ['td_statue_lion', 404.5, 986.5, {}], ['td_statue_lion', 404.5, 995.5, {}], ['td_obelisk', 398.5, 1002.5, {}],
+    // Exchange Square is an authored zone now (TD_AUTHORED.abeerdoom.exchange_square below)
+    // the castle courtyard, Crown Green and the Greymantle Hold yard are authored zones too (masterplan Stage 2)
     // the docks and the mews: crates of fish, hay, the stocks by the harbour watch
     ['td_fish_crates', 400.5, 1118.5, { road: 1 }], ['td_fish_crates', 516.5, 1118.5, { road: 1 }], ['td_stocks', 474.5, 1114.5, { road: 1 }],
     ['td_hay_wagon', 284.5, 1104.5, {}], ['td_hay_bales', 300.5, 1100.5, {}], ['td_hitching_rail', 294.5, 1110.5, {}] ],
   vespar: [], mynoc: [], quay: [] };
 
+/* authored zones (Abeerdoom urban masterplan Stage 1, docs/design/abeerdoom-urban-masterplan/STAGE0_SURVEY.md §5): a district
+   owns a rectangle and lists every prop in it by slot. The slots are placed first, with the normal tdPut and every tdFree rule
+   (never forced); then no automatic pass (sets, walls, streets, parks, plazas) puts anything inside the rectangle. A slot that
+   does not fit is skipped and reported in TD.authored with its reason, never moved or replaced. ?decor=debug prints the list. */
+const TD_AUTHORED = {
+  abeerdoom: [
+    { id: 'exchange_square', rect: [383.5, 1032.5, 444.9, 1062.9], slots: [
+      // one focal fountain with inward benches and beds
+      ['fountain.focal', 'td_fountain', 426.5, 1050.5], ['fountain.bench_w', 'td_bench_stone', 423.0, 1050.5], ['fountain.bench_e', 'td_bench_stone', 430.0, 1050.5],
+      ['fountain.bed_nw', 'td_flowerbed', 423.5, 1052.6], ['fountain.bed_ne', 'td_flowerbed', 429.5, 1052.6],
+      // the West Bank forecourt, kept clear and framed (the king walk leaves the door along y 1033.5)
+      ['forecourt.lamp_w', 'td_lantern', 397.5, 1036.0], ['forecourt.lamp_e', 'td_lantern', 403.5, 1036.0],
+      ['forecourt.planter_w', 'td_planter_box', 396.5, 1038.5], ['forecourt.planter_e', 'td_planter_box', 404.5, 1038.5],
+      // market row A west of King's Way and row B in front of Brightwater Provisions, stock at the stalls' backs
+      ['rowA.stall_produce', 'td_stall_produce', 410.5, 1037.5], ['rowA.stall_bread', 'td_stall_bread', 410.5, 1041.5],
+      ['rowA.flower_cart', 'td_flower_cart', 407.0, 1036.0], ['rowA.stock_crates', 'td_crates', 407.8, 1039.5],
+      ['rowB.stall_cloth', 'td_stall_cloth', 433.5, 1038.5], ['rowB.stall_pottery', 'td_stall_pottery', 433.5, 1042.5], ['rowB.stock_sacks', 'td_sacks', 436.2, 1040.5],
+      // the delivery corner beside the cart and packhorse
+      ['delivery.crates', 'td_crates', 387.5, 1052.8], ['delivery.barrels', 'td_barrels', 389.2, 1052.8],
+      // door aprons: the King's Rest and the Exchange Hall
+      ['kingsrest.planter_w', 'td_planter_box', 394.0, 1062.3], ['kingsrest.planter_e', 'td_planter_box', 400.0, 1062.3],
+      ['exhall.lamp_w', 'td_lantern', 425.0, 1062.3], ['exhall.lamp_e', 'td_lantern', 431.0, 1062.3],
+      // edge trees, the shrine framed by a lamp pair, corner lamps, a bench by the herald
+      ['edge.tree_nw', 'td_tree_planter', 386.5, 1040.5], ['edge.tree_w', 'td_tree_planter', 386.5, 1047.0],
+      ['edge.tree_se', 'td_tree_planter', 442.5, 1060.5], ['edge.tree_ne', 'td_tree_planter', 443.0, 1052.0],
+      ['shrine.lamp_w', 'td_lantern_double', 409.0, 1050.5], ['shrine.lamp_e', 'td_lantern_double', 420.0, 1050.5],
+      ['square.lamp_ne', 'td_lantern', 443.5, 1036.5], ['square.lamp_sw', 'td_lantern', 394.5, 1056.0],
+      ['herald.bench', 'td_bench_wood', 436.5, 1035.2] ] },
+    /* masterplan Stage 2: the royal and fortified spaces. Ceremonial and military, never a market: no stalls, wells or handcarts.
+       The king walk (gate → y 990.5 → the diagonal to x 313.5 → the hall door), the guard posts and the dummies stay clear. */
+    { id: 'castle_court', rect: [261.0, 964.2, 376.0, 1016.9], slots: [
+      // the gate: braziers inside the gatehouse, torches on the curtain wall either side
+      ['gate.brazier_n', 'td_brazier', 368.8, 986.5], ['gate.brazier_s', 'td_brazier', 368.8, 994.5],
+      ['gate.torch_n', 'td_torch_post', 374.4, 978.5], ['gate.torch_s', 'td_torch_post', 374.4, 1002.5],
+      // the procession avenue along y 990.5: planted trees with red and blue banners between them
+      ['avenue.tree_n1', 'td_tree_planter', 364.5, 987.2], ['avenue.tree_s1', 'td_tree_planter', 364.5, 993.8],
+      ['avenue.banner_n1', 'td_banner_red', 361.5, 986.8], ['avenue.banner_s1', 'td_banner_red', 361.5, 994.2],
+      ['avenue.tree_n2', 'td_tree_planter', 358.5, 987.2], ['avenue.tree_s2', 'td_tree_planter', 358.5, 993.8],
+      ['avenue.banner_n2', 'td_banner_blue', 355.5, 986.8], ['avenue.banner_s2', 'td_banner_blue', 355.5, 994.2],
+      ['avenue.tree_n3', 'td_tree_planter', 352.5, 987.2], ['avenue.tree_s3', 'td_tree_planter', 352.5, 993.8],
+      ['avenue.banner_n3', 'td_banner_red', 349.5, 986.8], ['avenue.banner_s3', 'td_banner_red', 349.5, 994.2],
+      ['avenue.tree_n4', 'td_tree_planter', 346.5, 987.2], ['avenue.tree_s4', 'td_tree_planter', 346.5, 993.8],
+      ['avenue.lamp_n', 'td_lantern_double', 343.0, 987.0], ['avenue.lamp_s', 'td_lantern_double', 343.0, 994.0],
+      // the turn to the hall: lamps along the diagonal and the last stretch north to the door
+      ['turn.tree_n1', 'td_tree_planter', 335.6, 985.4], ['turn.lamp_n', 'td_lantern_double', 329.1, 982.9], ['turn.tree_n2', 'td_tree_planter', 322.6, 980.4],
+      ['turn.tree_s1', 'td_tree_planter', 333.4, 991.0], ['turn.lamp_s', 'td_lantern_double', 326.9, 988.5], ['turn.tree_s2', 'td_tree_planter', 320.4, 986.0],
+      // the colours: a line of banners south of the turn, and a quiet corner between the hall and the drill ground
+      ['colours.banner_1', 'td_banner_red', 302.0, 996.5], ['colours.banner_2', 'td_banner_blue', 308.0, 996.5], ['colours.banner_3', 'td_banner_blue', 328.0, 996.5], ['colours.banner_4', 'td_banner_red', 334.0, 996.5],
+      ['corner.tree_w', 'td_tree_planter', 326.0, 970.5], ['corner.tree_e', 'td_tree_planter', 334.0, 970.5], ['corner.bench', 'td_bench_stone', 330.0, 975.0], ['corner.bed', 'td_flowerbed', 330.0, 970.5],
+      ['hallway.lamp_w', 'td_lantern_double', 310.5, 975.5], ['hallway.lamp_e', 'td_lantern_double', 316.5, 975.5],
+      ['hallway.bed_w', 'td_flowerbed', 310.0, 978.5], ['hallway.bed_e', 'td_flowerbed', 317.0, 978.5],
+      // the Great Hall door: a pair of knights framing it, flowerbeds and planters along the hall front
+      ['hall.knight_w', 'td_statue_knight', 308.5, 970.0], ['hall.knight_e', 'td_statue_knight', 318.5, 970.0],
+      ['hall.bed_w1', 'td_flowerbed', 302.0, 966.0], ['hall.bed_w2', 'td_flowerbed', 305.5, 966.0],
+      ['hall.bed_e1', 'td_flowerbed', 321.5, 966.0], ['hall.bed_e2', 'td_flowerbed', 325.0, 966.0],
+      ['hall.brazier_w', 'td_brazier', 304.0, 970.5], ['hall.brazier_e', 'td_brazier', 323.0, 970.5],
+      // the council chamber front
+      ['council.planter_w', 'td_planter_box', 272.5, 965.6], ['council.planter_e', 'td_planter_box', 282.5, 965.6],
+      ['council.lamp_w', 'td_lantern', 270.0, 966.0], ['council.lamp_e', 'td_lantern', 285.0, 966.0],
+      // the training corner by the dummies, in front of the barracks
+      ['drill.weapon_rack', 'td_weapon_rack', 341.5, 970.0], ['drill.polearm_rack', 'td_polearm_rack', 356.0, 970.0],
+      ['drill.shields', 'td_shield_display', 358.5, 973.5], ['drill.armour', 'td_armor_chain', 358.5, 977.0],
+      ['drill.target_w', 'td_hay_bales', 341.0, 975.5], ['drill.bench', 'td_bench_wood', 348.5, 977.5], ['drill.barrels', 'td_barrels', 353.0, 978.0],
+      ['barracks.rack_w', 'td_weapon_rack', 346.0, 965.5], ['barracks.rack_e', 'td_polearm_rack', 357.0, 965.5], ['barracks.brazier', 'td_brazier', 362.0, 966.5],
+      // the king's statue garden in the west court: beds, planted trees, benches facing it, a pair of lamps on the axis
+      ['statue.king', 'td_statue_king', 288.5, 990.5],
+      ['statue.bed_nw', 'td_flowerbed', 285.0, 987.0], ['statue.bed_ne', 'td_flowerbed', 292.0, 987.0], ['statue.bed_sw', 'td_flowerbed', 285.0, 994.0], ['statue.bed_se', 'td_flowerbed', 292.0, 994.0],
+      ['statue.tree_nw', 'td_tree_planter', 281.0, 984.5], ['statue.tree_ne', 'td_tree_planter', 296.0, 984.5], ['statue.tree_sw', 'td_tree_planter', 281.0, 996.5], ['statue.tree_se', 'td_tree_planter', 296.0, 996.5],
+      ['statue.bench_n', 'td_bench_stone', 288.5, 985.8], ['statue.bench_s', 'td_bench_stone', 288.5, 995.2],
+      ['statue.lamp_w', 'td_lantern_double', 279.0, 990.5], ['statue.lamp_e', 'td_lantern_double', 298.0, 990.5],
+      // the queen's walk: two rows of planted trees with benches between them, south of the statue garden
+      ['walk.tree_n1', 'td_tree_planter', 270.5, 1003.5], ['walk.tree_n2', 'td_tree_planter', 276.5, 1003.5], ['walk.tree_n3', 'td_tree_planter', 282.5, 1003.5], ['walk.tree_n4', 'td_tree_planter', 288.5, 1003.5], ['walk.tree_n5', 'td_tree_planter', 294.5, 1003.5],
+      ['walk.tree_s1', 'td_tree_planter', 270.5, 1010.5], ['walk.tree_s2', 'td_tree_planter', 276.5, 1010.5], ['walk.tree_s3', 'td_tree_planter', 282.5, 1010.5], ['walk.tree_s4', 'td_tree_planter', 288.5, 1010.5], ['walk.tree_s5', 'td_tree_planter', 294.5, 1010.5],
+      ['walk.bench_1', 'td_bench_stone', 273.5, 1007.0], ['walk.bench_2', 'td_bench_stone', 285.5, 1007.0], ['walk.bed_1', 'td_flowerbed', 279.5, 1007.0], ['walk.bed_2', 'td_flowerbed', 291.5, 1007.0],
+      // the west wall: planted trees and torches
+      ['west.tree_n', 'td_tree_planter', 264.5, 974.5], ['west.tree_s', 'td_tree_planter', 264.5, 1012.5], ['west.torch_n', 'td_torch_post', 263.0, 982.0], ['west.torch_s', 'td_torch_post', 263.0, 1000.0],
+      ['west.bed_n', 'td_flowerbed', 268.0, 970.0], ['west.lamp', 'td_lantern', 270.0, 993.5],
+      ['west.tree_c1', 'td_tree_planter', 270.5, 984.0], ['west.tree_c2', 'td_tree_planter', 270.5, 997.5], ['west.bench', 'td_bench_stone', 267.5, 990.5], ['west.lamp_n', 'td_lantern', 270.0, 987.5],
+      // the north edge of the court between the council chamber and the hall: planted trees and lamps
+      ['north.tree_1', 'td_tree_planter', 275.5, 969.5], ['north.tree_2', 'td_tree_planter', 281.5, 969.5], ['north.tree_3', 'td_tree_planter', 290.5, 969.5], ['north.tree_4', 'td_tree_planter', 296.5, 969.5],
+      ['north.lamp', 'td_lantern', 286.0, 969.5], ['north.lamp_e', 'td_lantern', 328.0, 972.0],
+      // the knights' memorial in the middle of the south court: an obelisk with beds, planted trees, benches and lamps
+      ['memorial.obelisk', 'td_obelisk', 318.5, 1004.0], ['memorial.bed_w', 'td_flowerbed', 315.0, 1004.0], ['memorial.bed_e', 'td_flowerbed', 322.0, 1004.0],
+      ['memorial.tree_nw', 'td_tree_planter', 314.0, 1000.0], ['memorial.tree_ne', 'td_tree_planter', 323.0, 1000.0], ['memorial.tree_sw', 'td_tree_planter', 314.0, 1008.0], ['memorial.tree_se', 'td_tree_planter', 323.0, 1008.0],
+      ['memorial.bench_n', 'td_bench_stone', 318.5, 999.5], ['memorial.lamp_w', 'td_lantern_double', 310.5, 1004.0], ['memorial.lamp_e', 'td_lantern_double', 326.5, 1004.0],
+      // the parade ground (south-east): kept open, framed by banners on its south edge and braziers at its corners
+      ['parade.brazier_w', 'td_brazier', 332.0, 1000.5], ['parade.brazier_e', 'td_brazier', 370.0, 1000.5],
+      ['parade.banner_1', 'td_banner_red', 334.0, 1014.5], ['parade.banner_2', 'td_banner_blue', 342.0, 1014.5], ['parade.banner_3', 'td_banner_red', 350.0, 1014.5],
+      ['parade.banner_4', 'td_banner_blue', 358.0, 1014.5], ['parade.banner_5', 'td_banner_red', 366.0, 1014.5],
+      ['parade.banner_n1', 'td_banner_blue', 340.0, 998.5], ['parade.banner_n2', 'td_banner_red', 348.0, 998.5], ['parade.banner_n3', 'td_banner_blue', 356.0, 998.5], ['parade.banner_n4', 'td_banner_red', 364.0, 998.5],
+      ['butts.target_1', 'td_hay_bales', 345.0, 1008.5], ['butts.target_2', 'td_hay_bales', 350.0, 1008.5], ['butts.target_3', 'td_hay_bales', 355.0, 1008.5], ['butts.bows', 'td_bow_rack', 350.0, 1003.5],
+      ['parade.rack', 'td_weapon_rack', 338.0, 1014.0], ['parade.polearms', 'td_polearm_rack', 362.0, 1014.0], ['parade.torch_e', 'td_torch_post', 374.4, 1012.0], ['parade.plate', 'td_armor_plate', 371.5, 1006.0], ['parade.mail', 'td_armor_chain', 371.5, 1009.0],
+      // the stores corner beside the cart way to the Castle Stores
+      ['stores.barrels', 'td_barrels', 304.5, 1013.5], ['stores.crates', 'td_crates', 305.5, 1015.5], ['stores.sacks', 'td_sacks', 319.0, 1014.0],
+      ['stores.firewood', 'td_firewood', 321.0, 1015.8], ['stores.hay', 'td_hay_bales', 302.0, 1015.6], ['stores.wheel', 'td_cart_wheel', 318.5, 1011.5] ] },
+    /* Crown Green: a formal green before the drawbridge. Knights at the drawbridge end, lions flanking the approach from Crown
+       Road, banners, the obelisk on the King's Lantern's axis, flowerbeds; Crown Road (y 990.5) and Castle Lane (x 388.5) stay open */
+    { id: 'crown_green', rect: [384.9, 975.5, 404.9, 1004.9], slots: [
+      ['draw.knight_n', 'td_statue_knight', 386.6, 987.45], ['draw.knight_s', 'td_statue_knight', 386.6, 993.55],
+      ['approach.lion_n', 'td_statue_lion', 402.5, 987.4], ['approach.lion_s', 'td_statue_lion', 402.5, 993.6],
+      ['banner.nw', 'td_banner_red', 391.0, 984.0], ['banner.ne', 'td_banner_blue', 398.0, 984.0], ['banner.sw', 'td_banner_blue', 391.5, 997.0], ['banner.se', 'td_banner_red', 398.0, 997.0],
+      ['lantern.bed_nw', 'td_flowerbed', 391.5, 987.5], ['lantern.bed_ne', 'td_flowerbed', 397.5, 987.5], ['lantern.bed_sw', 'td_flowerbed', 391.5, 993.5], ['lantern.bed_se', 'td_flowerbed', 397.5, 993.5],
+      ['north.tree_w', 'td_tree_planter', 387.0, 977.5], ['north.tree_e', 'td_tree_planter', 402.5, 977.5],
+      ['north.bed_w', 'td_flowerbed', 391.5, 977.8], ['north.bed_c', 'td_flowerbed', 394.5, 977.8], ['north.bed_e', 'td_flowerbed', 397.5, 977.8],
+      ['north.bench_w', 'td_bench_stone', 391.5, 980.8], ['north.bench_e', 'td_bench_stone', 397.5, 980.8], ['north.lamp', 'td_lantern_double', 394.5, 981.2],
+      ['south.obelisk', 'td_obelisk', 394.5, 1000.5], ['south.bed_w', 'td_flowerbed', 391.0, 1003.0], ['south.bed_e', 'td_flowerbed', 398.0, 1003.0],
+      ['south.tree_e1', 'td_tree_planter', 402.5, 998.0], ['south.tree_e2', 'td_tree_planter', 402.5, 1003.5], ['south.lamp', 'td_lantern', 391.0, 1000.5],
+      ['east.lamp_n', 'td_lantern', 404.3, 984.0], ['east.lamp_s', 'td_lantern', 404.3, 997.0] ] },
+    /* Greymantle Hold yard: a fortified estate's working yard, never a fair. The door-to-gate axis (x 461–466) stays clear */
+    { id: 'greymantle_yard', rect: [430.6, 820.2, 496.4, 857.4], slots: [
+      ['gate.brazier_w', 'td_brazier', 459.5, 854.5], ['gate.brazier_e', 'td_brazier', 468.0, 854.5],
+      // the door-to-gate avenue: planted trees between the lamps, the estate's banners along the front of the hold
+      ['axis.tree_w1', 'td_tree_planter', 459.5, 826.5], ['axis.tree_e1', 'td_tree_planter', 467.5, 826.5], ['axis.tree_w2', 'td_tree_planter', 459.5, 838.5], ['axis.tree_e2', 'td_tree_planter', 467.5, 838.5],
+      ['axis.tree_w3', 'td_tree_planter', 459.5, 850.5], ['axis.tree_e3', 'td_tree_planter', 467.5, 850.5],
+      ['front.banner_1', 'td_banner_blue', 444.0, 823.5], ['front.banner_2', 'td_banner_red', 450.5, 823.5], ['front.banner_3', 'td_banner_red', 473.5, 823.5], ['front.banner_4', 'td_banner_blue', 480.0, 823.5],
+      ['door.banner_w', 'td_banner_red', 457.0, 823.5], ['door.banner_e', 'td_banner_blue', 466.5, 823.5],
+      ['axis.lamp_w1', 'td_lantern_double', 459.0, 832.0], ['axis.lamp_e1', 'td_lantern_double', 468.0, 832.0], ['axis.lamp_w2', 'td_lantern_double', 459.0, 845.0], ['axis.lamp_e2', 'td_lantern_double', 468.0, 845.0],
+      // the stable side (west): hitching rail and trough by the gate, the hay wagon, bales, sacks and barrels
+      ['stable.rail', 'td_hitching_rail', 452.0, 853.5], ['stable.trough', 'td_trough', 448.5, 853.5], ['stable.hay', 'td_hay_bales', 444.5, 853.5],
+      ['stable.wagon', 'td_hay_wagon', 446.0, 845.5], ['stable.bales_1', 'td_hay_bales', 442.5, 840.0], ['stable.bales_2', 'td_hay_bales', 442.5, 837.0],
+      ['stable.sacks', 'td_sacks', 444.0, 828.0], ['stable.barrels', 'td_barrels', 442.0, 827.0], ['stable.crates', 'td_crates', 446.0, 826.5], ['stable.wheel', 'td_cart_wheel', 450.0, 839.0], ['stable.handcart', 'td_handcart', 452.5, 834.5], ['stable.crates_2', 'td_crates', 447.5, 831.5],
+      ['stable.hay_2', 'td_hay_bales', 455.0, 842.5], ['stable.sacks_2', 'td_sacks', 455.5, 846.5], ['stable.firewood', 'td_firewood', 450.5, 828.0],
+      ['stable.barrels_2', 'td_barrels', 454.5, 830.5], ['stable.rail_2', 'td_hitching_rail', 441.5, 848.5], ['stable.trough_2', 'td_trough', 441.5, 832.5],
+      // the arms side (east): racks, shields and mail on stands, bales as targets, a bench for the men-at-arms
+      ['arms.weapon_rack', 'td_weapon_rack', 483.5, 826.0], ['arms.polearms', 'td_polearm_rack', 483.5, 830.0], ['arms.shields', 'td_shield_display', 486.0, 834.5],
+      ['arms.mail', 'td_armor_chain', 486.0, 838.5], ['arms.plate', 'td_armor_plate', 486.0, 842.0], ['arms.target_1', 'td_hay_bales', 476.0, 846.5], ['arms.target_2', 'td_hay_bales', 479.5, 846.5],
+      ['arms.bench', 'td_bench_wood', 477.5, 838.0], ['arms.target_3', 'td_hay_bales', 483.0, 846.5], ['arms.barrels', 'td_barrels', 485.5, 851.0], ['arms.brazier', 'td_brazier', 474.0, 828.0],
+      ['arms.leather', 'td_armor_leather', 486.0, 830.0], ['arms.bows', 'td_bow_rack', 479.5, 851.5], ['arms.brazier_2', 'td_brazier', 472.5, 841.0],
+      ['arms.crates', 'td_crates', 471.5, 853.0], ['arms.bench_2', 'td_bench_wood', 477.5, 832.5], ['arms.lamp', 'td_lantern', 481.5, 838.0],
+      // the walls: cypress rows on the grass margins, firewood and a kitchen plot on the west, beehives and a coop on the east
+      ['west.cypress_1', 'td_tree_cypress', 434.5, 826.0], ['west.cypress_2', 'td_tree_cypress', 434.5, 834.0], ['west.cypress_3', 'td_tree_cypress', 434.5, 850.0],
+      ['west.firewood', 'td_firewood', 437.5, 830.0], ['west.veg', 'td_veg_plot', 435.0, 841.5], ['west.torch', 'td_torch_post', 438.5, 846.0],
+      ['east.cypress_1', 'td_tree_cypress', 492.5, 826.0], ['east.cypress_2', 'td_tree_cypress', 492.5, 842.0], ['east.cypress_3', 'td_tree_cypress', 492.5, 850.0],
+      ['east.beehives', 'td_beehives', 493.0, 834.0], ['east.coop', 'td_chicken_coop', 491.5, 854.0], ['east.torch', 'td_torch_post', 489.5, 846.0],
+      ['door.planter_w', 'td_planter_box', 456.0, 821.0], ['door.planter_e', 'td_planter_box', 467.5, 821.0] ] } ] };
+function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
+function tdAuthored(town) {
+  for (const z of TD_AUTHORED[town] || []) {
+    for (const [slot, id, x, y, o] of z.slots) { const w0 = Object.assign({}, TD.why), p = tdPut(id, x, y, Object.assign({ town, road: 1, authored: 1 }, o));
+      const why = p ? null : !tdHas(id) ? 'noart' : Object.keys(TD.why).find(k => (TD.why[k] || 0) !== (w0[k] || 0)) || '?';
+      TD.authored.push({ zone: z.id, slot, id, x, y, placed: !!p, why }); }
+    TD.zones.push(z); }   // closed to the automatic passes only after its own slots are in
+}
 /* the old canvas stand-ins (owner, 2026-11-29: "remove placeholders like this well or signs") are redrawn with the kit:
    every placed landmark keeps its spot, collider and save meaning; only its picture changes */
 const TD_SWAP = { well: 'td_well', bench: 'td_bench_wood', noticeboard: 'td_notice_board', trough: 'td_trough', hay: 'td_hay_bales', crates: 'td_crates', sacks: 'td_sacks',
@@ -6908,6 +7049,8 @@ function townDecor() {
   if (typeof ANN !== 'undefined') for (const z of ANN.zones) if (ids.has(z.id) || z.id === 'abeerdoom') zones.push(z);
   if (typeof AB_PLAN !== 'undefined' && !zones.some(z => z.id === 'abeerdoom')) { const [x0, y0, x1, y1] = AB_PLAN.box; zones.push({ id: 'abeerdoom', x0, y0, x1, y1 }); }
   if (typeof ZONES !== 'undefined' && ZONES.quay) zones.push(Object.assign({ id: 'quay' }, ZONES.quay));
+  for (const z of zones) tdAuthored(z.id);
+  if (TD_DEBUG && TD.authored.length && typeof console !== 'undefined') { console.info('[decor] authored slots: ' + TD.authored.filter(a => a.placed).length + ' of ' + TD.authored.length + ' placed'); console.table(TD.authored); }
   for (const z of zones) for (const [id, x, y, o] of (TD_SETS[z.id] || [])) tdPut(id, x, y, Object.assign({ town: z.id }, o));
   for (const z of zones) { const dens = TD_DENSITY[z.id] !== undefined ? TD_DENSITY[z.id] : .5; tdInside(z); tdWalls(z, dens); tdStreets(z, dens); tdParks(z, dens); tdPlazas(z, dens); }
 }
@@ -7883,11 +8026,10 @@ function genAbeerdoom(carve, disc) {
   { const [tx, ty] = C.throne; lm('ab_canopy', tx, ty - .45, { d: tx + ty - 1 }); lm('ab_throne', tx, ty, { col: .45 }); for (const dx of [-5, 5]) lm('ab_banner', tx + dx, ty - .5, { d: tx + dx + ty - 1 });
     for (const dx of [-9, -3, 3, 9]) for (const dy of [5.5, 10.5]) lm('ab_pillar', tx + dx, ty + dy, { col: .3 }); lm('rug', tx + .5, ty + 6, { extra: { len: 8 } }); }
   for (const [x, y] of [[372.6, 984], [372.6, 997], [384.4, 984], [384.4, 997], [312, 966.3], [316, 966.3]]) lm('ab_banner', x, y, { d: x + y + .2, extra: { pole: 1 } });
-  for (const [x, y] of [[344.5, 972.5], [348.5, 972.5], [352.5, 972.5]]) lm('dummy', x, y, { col: .3 }); lm('well', 330.5, 994.5, { col: .55 });
+  for (const [x, y] of [[344.5, 972.5], [348.5, 972.5], [352.5, 972.5]]) lm('dummy', x, y, { col: .3 });   // the courtyard's well went in masterplan Stage 2: the court is ceremonial (TD_AUTHORED castle_court)
   lm('monument', 394.5, 990.5, { col: .7, extra: { royal: 1 } });   // the King’s Lantern on Crown Green
   { const A = M.anchors; lm('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 }); lm('wagon', A.cart[0], A.cart[1], { col: .9 }); lm('hitch', A.packhorse[0] + 1.6, A.packhorse[1] - .2); lm('ab_packhorse', A.packhorse[0], A.packhorse[1], { col: .45 });
-    for (const [x, y] of [[396, 1040], [404, 1040], [424, 1056], [432, 1056], [440, 1052]]) { lm('awning', x + .5, y + .6); lm('crates', x - .4, y + 1.2, { col: .4 }); }
-    lm('well', 426.5, 1044.5, { col: .55 }); lm('bench', 408.5, 1044.6, { col: .3 }); lm('bench', 420.5, 1054.6, { col: .3 }); }
+    /* the square's stalls, well and benches are authored decoration now (TD_AUTHORED in src/towndecor.js, masterplan Stage 1) */ }
   for (const x of [351, 393, 433, 521, 557]) { for (let y = 1123; y <= 1140; y++) { const k = Gt(x, y); if (k === T.WA || k === T.SH) { S(x, y, T.BR); S(x + 1, y, T.BR); S(x + 2, y, T.BR); } }
     for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 5.5, 1135, { extra: { big: 1, o: 'z' } }); }
   for (const [x, y] of [[360, 1118], [378, 1117], [410, 1118], [446, 1118], [510, 1118], [530, 1117], [566, 1118]]) { place('crate_shipping', x + .5, y + .5, { col: true }); place('barrel_dock', x + 1.6, y + .3, { col: true }); }
