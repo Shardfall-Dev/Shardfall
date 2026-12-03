@@ -293,6 +293,13 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Same state dictionary as the Quay guild quests (`P.quest.guild`), the reward waits owed when the pack is full: no save-format change. Offline only (the server has no mining, crafting or quests).
 - **Tests:** `tests/abeerdoom-smoke/run.py` walks a pure miner through offer, mining, a forced failed smelt, retry, turn-in, a second claim, reload and a full pack.
 
+## vNEXT — Abeerdoom: East market and the quays
+
+- **The East market is a neighbourhood market.** It used to get four knight statues, a flower cart and two stalls from the automatic plaza pass. It now has seven everyday stalls (produce, bread, a butcher, cloth, pottery, fish, a second greengrocer) in two short rows facing a clear aisle, stock at their backs, a small garden on the west, one compact seating node, a scribe's pitch across East Row from Inkwell & Quill, and low planting and lamps on its margins. The East Bank forecourt stays open and only framed.
+- **The Royal Docks quays are working waterfronts.** The seven market stalls, tree planters, knights, benches and flower beds on the quays are gone. Crates, barrels, sacks, hay, firewood and carts now stand at the warehouse, customs, chandlery, shipwright and inn doors and along the deck; the fish hall has a fish stall, fish crates and a net line; torches stand beside each pier root; the quay passage and every pier approach stay clear.
+- Three more authored decoration zones (`TD_AUTHORED` in `src/towndecor.js`); every slot places with the normal clearance rules (224 of 224). Walk times are unchanged, every other town's decoration and the earlier zones are unchanged. Server world export regenerated (15 fewer colliders). No save change.
+- Report and before/after screenshots: `docs/design/abeerdoom-urban-masterplan/STAGE3_REPORT.md`; next stage: `STAGE4_HANDOFF.md` (residential and trades districts).
+
 ## v0.121 — choose how far a trainer teaches you (trainer onboarding)
 
 - **You choose the lesson** (owner, 2026-12-03). A trainer's panel lists every skill they teach with a "Train to" field and quick picks (+1, +5, +10, Purse, 33.0). The gain and price ("+2.0 to 2.0 · 20 gold, 80 left") show before you pay and update as you type. Unchosen, a lesson goes to 33.0 when you can pay for it, else as far as your purse goes, with the price shown. A lesson to a value you chose is paid in full or refused with its price ("That lesson costs 330 gold."); it never quietly takes the whole purse.

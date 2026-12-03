@@ -8,7 +8,7 @@
      3. inside:  what each shop sells, on display along its back and side walls (armour stands and weapon racks at the
                  smith and armourer, potions at the alchemist, bolts of cloth at the tailor, casks at the inn ...)
    Hand-placed set pieces per town (fountains, statues, market stalls, banners) come from TD_SETS; a district that is designed
-   prop by prop (Exchange Square, the castle courtyard, Crown Green, the Greymantle yard) is an authored zone (TD_AUTHORED) that
+   prop by prop (Exchange Square, the castle courtyard, Crown Green, the Greymantle yard, the East market, the Royal Docks quays) is an authored zone (TD_AUTHORED) that
    the automatic passes leave alone.
    Nothing is placed on a road, a door approach, a building, water, a blocking tile or another collider, and every
    collidable prop keeps a free ring around it, so no street, door or alley closes. ?decor=off leaves it all out. */
@@ -175,8 +175,7 @@ const TD_SETS = {
   abeerdoom: [
     // Exchange Square is an authored zone now (TD_AUTHORED.abeerdoom.exchange_square below)
     // the castle courtyard, Crown Green and the Greymantle Hold yard are authored zones too (masterplan Stage 2)
-    // the docks and the mews: crates of fish, hay, the stocks by the harbour watch
-    ['td_fish_crates', 400.5, 1118.5, { road: 1 }], ['td_fish_crates', 516.5, 1118.5, { road: 1 }], ['td_stocks', 474.5, 1114.5, { road: 1 }],
+    // the East market and the two Royal Docks quays are authored zones too (masterplan Stage 3); only the mews stay here
     ['td_hay_wagon', 284.5, 1104.5, {}], ['td_hay_bales', 300.5, 1100.5, {}], ['td_hitching_rail', 294.5, 1110.5, {}] ],
   vespar: [], mynoc: [], quay: [] };
 
@@ -314,7 +313,98 @@ const TD_AUTHORED = {
       ['west.firewood', 'td_firewood', 437.5, 830.0], ['west.veg', 'td_veg_plot', 435.0, 841.5], ['west.torch', 'td_torch_post', 438.5, 846.0],
       ['east.cypress_1', 'td_tree_cypress', 492.5, 826.0], ['east.cypress_2', 'td_tree_cypress', 492.5, 842.0], ['east.cypress_3', 'td_tree_cypress', 492.5, 850.0],
       ['east.beehives', 'td_beehives', 493.0, 834.0], ['east.coop', 'td_chicken_coop', 491.5, 854.0], ['east.torch', 'td_torch_post', 489.5, 846.0],
-      ['door.planter_w', 'td_planter_box', 456.0, 821.0], ['door.planter_e', 'td_planter_box', 467.5, 821.0] ] } ] };
+      ['door.planter_w', 'td_planter_box', 456.0, 821.0], ['door.planter_e', 'td_planter_box', 467.5, 821.0] ] }    ,
+    /* East market (masterplan Stage 3, drawing 04): the neighbourhood counterpart of Exchange Square. The bank forecourt
+       (x 558–567 from East Row to the aisle) stays open and is only framed; a small garden on the west; two short rows of
+       everyday stalls facing the aisle (y 1061–1065, x 569–599); low planting on both margins, a scribe's pitch opposite
+       Inkwell & Quill and one compact seating node. No monument, no knights. */
+    { id: 'east_market', rect: [550.0, 1051.0, 603.0, 1075.0], slots: [
+      // the East Bank forecourt: framed by lamps and low beds, never filled
+      ['forecourt.lamp_w', 'td_lantern', 557.0, 1052.4], ['forecourt.lamp_e', 'td_lantern', 568.0, 1052.4], ['forecourt.bed_w', 'td_flowerbed', 554.0, 1052.6], ['forecourt.bed_e', 'td_flowerbed', 571.5, 1052.6],
+      // the small garden west of the market
+      ['garden.tree_n', 'td_tree_small', 553.5, 1058.0], ['garden.tree_s', 'td_tree_small_b', 553.8, 1068.5], ['garden.bed_1', 'td_flowerbed', 553.5, 1061.5], ['garden.bed_2', 'td_flowerbed', 553.5, 1065.0],
+      ['garden.bench_n', 'td_bench_wood', 556.2, 1060.0], ['garden.bench_s', 'td_bench_stone', 556.2, 1066.5], ['garden.lamp', 'td_lantern', 555.8, 1063.3],
+      ['garden.shrub_1', 'td_shrub_flowering', 551.5, 1056.5], ['garden.shrub_2', 'td_shrub_round', 551.5, 1063.3], ['garden.shrub_3', 'td_shrub_flowering', 551.5, 1070.0], ['garden.planter', 'td_planter_box', 555.0, 1071.5],
+      // retail row north of the aisle: produce, bread and a butcher, stock at their backs
+      ['rowN.stall_produce', 'td_stall_produce', 572.5, 1058.5], ['rowN.stall_bread', 'td_stall_bread', 578.0, 1058.5], ['rowN.stall_meat', 'td_stall_meat', 583.5, 1058.5],
+      ['rowN.crates', 'td_crates', 572.5, 1056.0], ['rowN.sacks', 'td_sacks', 578.0, 1056.0], ['rowN.barrels', 'td_barrels', 583.5, 1056.0],
+      ['rowN.handcart', 'td_handcart', 588.5, 1056.3], ['rowN.flower_cart', 'td_flower_cart', 590.0, 1058.8],
+      // retail row south of the aisle: cloth, pottery, fish and a second greengrocer
+      ['rowS.stall_cloth', 'td_stall_cloth', 572.5, 1068.5], ['rowS.stall_pottery', 'td_stall_pottery', 578.0, 1068.5], ['rowS.stall_fish', 'td_stall_fish', 583.5, 1068.5], ['rowS.stall_produce', 'td_stall_produce', 589.0, 1068.5],
+      ['rowS.pots', 'td_flowerpots', 578.0, 1071.0], ['rowS.barrels', 'td_barrels', 583.5, 1071.0], ['rowS.crates', 'td_crates', 572.5, 1071.0], ['rowS.sacks', 'td_sacks', 589.0, 1071.0],
+      // the compact seating node in the north-east corner
+      ['seat.planter', 'td_tree_planter', 598.0, 1056.5], ['seat.bench_w', 'td_bench_stone', 595.5, 1058.4], ['seat.bench_e', 'td_bench_stone', 600.4, 1058.4], ['seat.lamp', 'td_lantern', 598.0, 1059.4],
+      // the scribe's pitch across East Row from Inkwell & Quill
+      ['scribe.board', 'td_notice_board', 575.0, 1052.8], ['scribe.bench', 'td_bench_wood', 577.7, 1053.2], ['scribe.shelf', 'td_scroll_shelf', 580.3, 1052.8],
+      // low planting along the north margin
+      ['north.lamp_1', 'td_lantern', 584.0, 1052.4], ['north.bed', 'td_flowerbed', 587.5, 1052.6], ['north.planter', 'td_planter_box', 591.0, 1052.6], ['north.tree', 'td_tree_planter', 595.0, 1052.8], ['north.lamp_2', 'td_lantern', 598.5, 1052.4], ['north.shrub', 'td_shrub_round', 601.5, 1052.6],
+      // and along the south margin
+      ['south.tree_w', 'td_tree_planter', 556.5, 1073.4], ['south.lamp_1', 'td_lantern', 561.5, 1073.4], ['south.bed_1', 'td_flowerbed', 565.5, 1073.4], ['south.shrub_1', 'td_shrub_round', 569.5, 1073.4], ['south.bench', 'td_bench_wood', 574.5, 1073.4],
+      ['south.tree', 'td_tree_small', 579.5, 1073.4], ['south.lamp_2', 'td_lantern', 584.5, 1073.4], ['south.planter', 'td_planter_box', 589.0, 1073.4], ['south.tree_e', 'td_tree_planter', 593.5, 1073.4], ['south.lamp_3', 'td_lantern', 598.0, 1073.4], ['south.shrub_2', 'td_shrub_flowering', 601.5, 1073.4],
+      // the east edge
+      ['edge.shrub_1', 'td_shrub_round', 601.8, 1062.0], ['edge.shrub_2', 'td_shrub_flowering', 601.8, 1066.0], ['edge.shrub_3', 'td_shrub_round', 601.8, 1070.0] ] },
+    /* Royal Docks, west quay and the warehouse street above it (masterplan Stage 3): a working waterfront. Cargo clusters at the
+       warehouse, customs and chandlery doors, nets and fish crates at the fish hall, timber at the shipwright, a passage
+       (y 1115.5–1119.5) and the pier roots (x 351–353, 392–394, 433–435) kept clear, torches at the piers. No park furniture,
+       no statues, no market stalls (one fish stall at the fish hall). */
+    { id: 'royal_quay', rect: [322.0, 1106.0, 474.9, 1123.0], slots: [
+      // door aprons: Warehouse 1 (334.5), the Shipwright (354.5), Warehouse 2 (373.5), Customs House (395.5)
+      ['ware1.crates_w', 'td_crates', 331.0, 1107.6], ['ware1.barrels_w', 'td_barrels', 326.8, 1107.6], ['ware1.sacks_e', 'td_sacks', 338.0, 1107.8], ['ware1.crates_e', 'td_crates', 340.4, 1107.5],
+      ['yard.firewood_w', 'td_firewood', 350.8, 1107.7], ['yard.wheel', 'td_cart_wheel', 358.0, 1107.8], ['yard.firewood_e', 'td_firewood', 360.6, 1107.5],
+      ['ware2.barrels_w', 'td_barrels', 369.9, 1107.8], ['ware2.crates_w', 'td_crates', 367.6, 1107.5], ['ware2.sacks_e', 'td_sacks', 377.0, 1107.8], ['ware2.crates_e', 'td_crates', 379.2, 1107.5],
+      ['customs.crates_w', 'td_crates', 391.9, 1107.6], ['customs.barrels_w', 'td_barrels', 389.5, 1108.0], ['customs.sacks_e', 'td_sacks', 399.0, 1107.8], ['customs.crates_e', 'td_crates', 401.3, 1107.5],
+      // the Gull & Anchor (429.5), the chandlery (445.5) and the west fish hall (459.5)
+      ['gull.barrels_w', 'td_barrels', 425.8, 1107.8], ['gull.barrels_e', 'td_barrels', 433.2, 1107.8], ['gull.bench', 'td_bench_wood', 436.0, 1108.3],
+      ['chandlery.sacks', 'td_sacks', 441.8, 1107.8], ['chandlery.barrels', 'td_barrels', 449.0, 1107.8], ['chandlery.hay', 'td_hay_bales', 451.0, 1108.4],
+      ['fish_w.stall', 'td_stall_fish', 454.0, 1108.4], ['fish_w.crates_a', 'td_fish_crates', 463.0, 1107.8], ['fish_w.crates_b', 'td_fish_crates', 465.2, 1108.6], ['fish_w.nets', 'td_washing_line', 467.2, 1107.4],
+      // the walls between the doors: stock waiting to go in
+      ['fill.crates_1', 'td_crates', 345.0, 1107.6], ['fill.firewood_1', 'td_firewood', 347.2, 1107.8], ['fill.barrels_1', 'td_barrels', 364.0, 1107.7], ['fill.sacks_1', 'td_sacks', 382.6, 1107.8],
+      ['fill.crates_2', 'td_crates', 405.4, 1107.6], ['fill.barrels_2', 'td_barrels', 408.4, 1107.8], ['fill.hay_1', 'td_hay_bales', 413.5, 1107.9], ['fill.sacks_2', 'td_sacks', 418.4, 1107.8], ['fill.crates_3', 'td_crates', 421.0, 1107.5],
+      ['fill.barrels_3', 'td_barrels', 438.6, 1107.8], ['fill.crates_4', 'td_crates', 471.0, 1106.7],
+      // lamps along Quay Street's north side
+      ...[326.5, 346.0, 364.5, 384.0, 409.5, 421.5, 439.0, 468.5, 473.0].map((x, i) => ['street.lamp_' + (i + 1), 'td_lantern', x, 1109.6]),
+      ['edge.crates_2', 'td_crates', 334.5, 1115.0], ['edge.barrels_2', 'td_barrels', 348.0, 1115.0], ['edge.sacks_2', 'td_sacks', 362.0, 1115.0], ['edge.hay', 'td_hay_bales', 380.0, 1115.0],
+      ['edge.crates_3', 'td_crates', 408.5, 1115.0], ['edge.barrels_3', 'td_barrels', 430.0, 1115.0], ['edge.crates_4', 'td_crates', 440.5, 1115.0], ['edge.barrels_4', 'td_barrels', 462.0, 1115.0],
+      // the quay edge on the street side: carts and stock beside the passage, never in it
+      ['edge.handcart_1', 'td_handcart', 343.5, 1114.9], ['edge.wagon', 'td_hay_wagon', 372.5, 1115.2], ['edge.barrels_1', 'td_barrels', 389.0, 1115.0], ['edge.crates_1', 'td_crates', 399.0, 1115.0],
+      ['edge.handcart_2', 'td_handcart', 424.5, 1114.9], ['edge.sacks', 'td_sacks', 452.0, 1114.9], ['edge.lamp_1', 'td_lantern', 330.5, 1114.5], ['edge.lamp_2', 'td_lantern', 416.5, 1114.5], ['edge.stocks', 'td_stocks', 474.5, 1114.5],
+      // the old fish crates at the quay (formerly a TD_SETS entry)
+      ['quay.fish_crates', 'td_fish_crates', 400.5, 1118.5],
+      // cargo clusters on the water side, clear of the pier roots
+      ['c1.crates', 'td_crates', 326.0, 1120.8], ['c1.barrels', 'td_barrels', 328.3, 1121.2], ['c1.sacks', 'td_sacks', 330.4, 1120.6],
+      ['c2.crates', 'td_crates', 338.0, 1120.9], ['c2.barrels', 'td_barrels', 340.4, 1121.3], ['c2.hay', 'td_hay_bales', 343.0, 1120.7],
+      ['c3.sacks', 'td_sacks', 365.0, 1121.3], ['c3.crates', 'td_crates', 367.4, 1121.0], ['c3.barrels', 'td_barrels', 369.8, 1121.3],
+      ['c4.sacks', 'td_sacks', 382.0, 1121.3], ['c4.handcart', 'td_handcart', 384.6, 1120.6], ['c4.crates', 'td_crates', 387.2, 1121.2],
+      ['c5.crates', 'td_crates', 404.0, 1121.0], ['c5.barrels', 'td_barrels', 406.4, 1121.3], ['c5.fish', 'td_fish_crates', 408.8, 1120.9],
+      ['c6.sacks', 'td_sacks', 418.0, 1121.3], ['c6.crates', 'td_crates', 420.4, 1120.9], ['c6.barrels', 'td_barrels', 422.8, 1121.3],
+      ['c7.hay', 'td_hay_bales', 442.0, 1121.0], ['c7.crates', 'td_crates', 444.8, 1121.2], ['c7.sacks', 'td_sacks', 447.2, 1120.8],
+      ['c8.barrels', 'td_barrels', 455.0, 1121.3], ['c8.crates', 'td_crates', 457.4, 1120.9], ['c8.sacks', 'td_sacks', 459.8, 1121.3],
+      ['d.crates_1', 'td_crates', 333.5, 1119.9], ['d.barrels_1', 'td_barrels', 346.4, 1119.9], ['d.crates_2', 'td_crates', 372.0, 1120.0], ['d.sacks_1', 'td_sacks', 378.0, 1120.1], ['d.barrels_2', 'td_barrels', 413.4, 1120.0],
+      ['d.crates_3', 'td_crates', 426.0, 1120.0], ['d.fish_1', 'td_fish_crates', 449.8, 1120.8], ['d.barrels_3', 'td_barrels', 462.4, 1120.9], ['d.hay_1', 'td_hay_bales', 452.4, 1120.2],
+      // torches at the pier roots (the piers run south from x 352, 393 and 434)
+      ['pier1.torch_w', 'td_torch_post', 349.2, 1121.4], ['pier1.torch_e', 'td_torch_post', 355.6, 1121.4], ['pier2.torch_w', 'td_torch_post', 390.2, 1121.4], ['pier3.torch_w', 'td_torch_post', 430.8, 1121.4], ['pier3.torch_e', 'td_torch_post', 438.4, 1121.4] ] },
+    /* Royal Docks, east quay: the same working waterfront on the far side of the Dock Bridge */
+    { id: 'east_quay', rect: [500.0, 1106.0, 586.9, 1123.0], slots: [
+      // door aprons: the east fish hall (510.5), East Quay Warehouse (528.5), Spice Warehouse (560.5), the Harbourmaster (577.5)
+      ['fishhall.stall', 'td_stall_fish', 505.0, 1108.4], ['fishhall.crates_a', 'td_fish_crates', 514.0, 1107.8], ['fishhall.crates_b', 'td_fish_crates', 516.2, 1108.6], ['fishhall.nets', 'td_washing_line', 519.5, 1107.6],
+      ['ware3.crates_w', 'td_crates', 524.9, 1107.6], ['ware3.barrels_w', 'td_barrels', 522.6, 1108.0], ['ware3.sacks_e', 'td_sacks', 532.0, 1107.8], ['ware3.crates_e', 'td_crates', 534.4, 1107.5],
+      ['ware4.crates_w', 'td_crates', 556.9, 1107.6], ['ware4.barrels_w', 'td_barrels', 554.5, 1108.0], ['ware4.sacks_e', 'td_sacks', 564.0, 1107.8], ['ware4.crates_e', 'td_crates', 566.3, 1107.5],
+      ['harbour.board', 'td_notice_board', 573.6, 1108.2], ['harbour.bench', 'td_bench_wood', 581.4, 1108.4], ['harbour.pots', 'td_flowerpots', 584.0, 1107.8],
+      ...[502.5, 523.0, 541.0, 557.5, 571.0, 585.0].map((x, i) => ['street.lamp_' + (i + 1), 'td_lantern', x, 1109.6]),
+      ['fill.crates_1', 'td_crates', 540.0, 1107.6], ['fill.barrels_1', 'td_barrels', 542.4, 1107.8], ['fill.sacks_1', 'td_sacks', 546.0, 1107.8], ['fill.hay_1', 'td_hay_bales', 537.4, 1108.0], ['fill.crates_2', 'td_crates', 570.0, 1106.7],
+      ['edge.crates_2', 'td_crates', 512.0, 1115.0], ['edge.barrels_2', 'td_barrels', 525.0, 1115.0], ['edge.sacks_2', 'td_sacks', 531.0, 1115.0], ['edge.hay', 'td_hay_bales', 556.0, 1115.0], ['edge.barrels_3', 'td_barrels', 565.0, 1115.0],
+      ['d.crates_1', 'td_crates', 509.0, 1120.0], ['d.barrels_1', 'td_barrels', 530.0, 1120.0], ['d.crates_2', 'td_crates', 551.4, 1120.0], ['d.fish_1', 'td_fish_crates', 566.0, 1120.8], ['d.barrels_2', 'td_barrels', 577.0, 1120.0], ['d.sacks_2', 'td_sacks', 584.0, 1120.9],
+      ['edge.handcart_1', 'td_handcart', 538.5, 1114.9], ['edge.wagon', 'td_hay_wagon', 548.0, 1115.2], ['edge.handcart_2', 'td_handcart', 573.5, 1114.9], ['edge.barrels', 'td_barrels', 502.5, 1115.0], ['edge.crates', 'td_crates', 580.0, 1115.0],
+      ['edge.lamp_1', 'td_lantern', 504.5, 1114.5], ['edge.lamp_2', 'td_lantern', 584.5, 1114.5],
+      ['quay.fish_crates', 'td_fish_crates', 516.5, 1118.5],
+      ['c1.crates', 'td_crates', 502.0, 1120.9], ['c1.barrels', 'td_barrels', 504.4, 1121.3], ['c1.sacks', 'td_sacks', 506.6, 1120.7],
+      ['c2.sacks', 'td_sacks', 513.0, 1121.3], ['c2.crates', 'td_crates', 515.4, 1120.9],
+      ['c3.hay', 'td_hay_bales', 534.0, 1121.0], ['c3.crates', 'td_crates', 536.8, 1121.2], ['c3.barrels', 'td_barrels', 539.0, 1121.3],
+      ['c4.sacks', 'td_sacks', 544.0, 1121.3], ['c4.crates', 'td_crates', 546.4, 1120.9], ['c4.barrels', 'td_barrels', 548.8, 1121.3],
+      ['c5.crates', 'td_crates', 570.0, 1121.0], ['c5.barrels', 'td_barrels', 572.4, 1121.3], ['c5.sacks', 'td_sacks', 574.6, 1120.8],
+      ['c6.hay', 'td_hay_bales', 579.0, 1121.0], ['c6.crates', 'td_crates', 581.6, 1121.2],
+      ['pier4.torch_w', 'td_torch_post', 519.2, 1121.4], ['pier4.torch_e', 'td_torch_post', 525.8, 1121.4], ['pier5.torch_w', 'td_torch_post', 555.2, 1121.4], ['pier5.torch_e', 'td_torch_post', 561.8, 1121.4] ] }
+  ] };
 function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
 function tdAuthored(town) {
   for (const z of TD_AUTHORED[town] || []) {

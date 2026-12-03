@@ -99,14 +99,26 @@ with sync_playwright() as p:
       const n = re => props.filter(p => re.test(p.k)).length;
       out.z[z.id] = { slots: slots.length, bad: slots.filter(a => !a.placed || !props.some(p => at(a, p))).map(a => [a.slot, a.placed, a.why]),
         stray: props.filter(p => /^td_/.test(p.k) && !slots.some(a => at(a, p))).map(p => [p.k, p.x, p.y]),
-        stalls: n(/stall_|^awning$|^stall$/), wells: n(/well/), carts: n(/handcart/), knights: n(/statue_knight/), lions: n(/statue_lion/), banners: n(/td_banner/), obelisk: n(/obelisk/), monument: n(/^monument$/) }; }""")['z']
-  for zid in ('castle_court', 'crown_green', 'greymantle_yard'):
+        stalls: n(/stall_|^awning$|^stall$/), wells: n(/well/), carts: n(/handcart/), statues: n(/statue|obelisk|fountain|^monument$/), park: n(/flowerbed|tree_|td_shrub|bench_stone/), nonFishStalls: props.filter(p => /stall_|^awning$|^stall$/.test(p.k) && !/stall_fish/.test(p.k)).length, fishStalls: n(/stall_fish/),
+        pierBlocked: props.filter(p => p.y > 1114 && [352.5, 393.5, 434.5, 522.5, 558.5].some(px => Math.abs(p.x - px) < 2.5)).map(p => [p.k, p.x, p.y]), knights: n(/statue_knight/), lions: n(/statue_lion/), banners: n(/td_banner/), obelisk: n(/obelisk/), monument: n(/^monument$/) }; }""")['z']
+  for zid in ('castle_court', 'crown_green', 'greymantle_yard', 'east_market', 'royal_quay', 'east_quay'):
     z = r.get(zid) or {'slots': 0, 'bad': ['zone missing'], 'stray': []}
     check(z['slots'] > 0 and not z['bad'], f"all {z['slots']} authored slots of {zid} are placed at their coordinates", z['bad'])
     check(not z['stray'], f"no automatic decoration inside {zid}, only its authored slots", z['stray'][:8])
   for zid in ('castle_court', 'greymantle_yard'):
     z = r.get(zid, {}); check(z.get('stalls') == 0 and z.get('wells') == 0, f"{zid} holds no market stall ({z.get('stalls')}) and no well ({z.get('wells')})", z)
   check(r.get('castle_court', {}).get('carts') == 0, 'the castle courtyard holds no handcart', r.get('castle_court'))
+  # 5b3. masterplan Stage 3: the East market is a neighbourhood market (4 to 8 stalls, no royal or military monument, the bank
+  # forecourt and the aisle open); the Royal Docks quays are a working waterfront (no statue, no fountain, no park planting,
+  # no stall but a fish stall, nothing in the pier approaches)
+  m = r.get('east_market', {})
+  check(4 <= m.get('stalls', 0) <= 8 and m.get('statues') == 0 and m.get('knights') == 0 and m.get('lions') == 0 and m.get('obelisk') == 0 and m.get('wells') == 0, f"the East market has {m.get('stalls')} stalls (4 to 8) and no statue, knight, lion, obelisk or well", m)
+  for zid in ('royal_quay', 'east_quay'):
+    q = r.get(zid, {})
+    check(q.get('statues') == 0 and q.get('park') == 0 and q.get('nonFishStalls') == 0 and q.get('fishStalls', 0) <= 1, f"{zid} is a working quay: no statue or fountain ({q.get('statues')}), no park planting or stone seat ({q.get('park')}), no market stall but the fish stall ({q.get('nonFishStalls')} other, {q.get('fishStalls')} fish)", q)
+    check(not q.get('pierBlocked'), f"{zid}: nothing stands in the approach to a pier", q.get('pierBlocked'))
+  rr = run(pg, """const keep = [], aisle = []; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { if (p.x >= 557.5 && p.x <= 567.5 && p.y >= 1051 && p.y <= 1066) keep.push([p.id, p.x, p.y]); if (p.x >= 569 && p.x <= 599 && p.y >= 1060.6 && p.y <= 1065.4) aisle.push([p.id, p.x, p.y]); } out.keep = keep; out.aisle = aisle;""")
+  check(not rr['keep'] and not rr['aisle'], 'the East Bank forecourt (x 558-567, down to the aisle) and the market aisle (y 1061-1065, x 569-599) hold no prop', rr)
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
