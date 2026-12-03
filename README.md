@@ -175,13 +175,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — potion cooldowns survive a reload (QA Stage 5b: SF-QA-010)
+## v0.124 — potion cooldowns survive a reload (QA Stage 5b: SF-QA-010)
 - Healing draughts, tonics, the antidote and the cinder flask keep their cooldowns, and the shared 1.2 s consumable gap, through an autosave, a manual save and a reload. Before, reloading reset them, so a second draught was accepted right after a reload.
 - Saved as seconds left (`char.consumeCd`, like the proc cooldowns' `char.procCd`) by `SF.consumeCdSave` / `SF.consumeCdLoad` in `src/rules.js`. Loading keeps only known families, clamps each to its own cooldown and the gap to 1.2 s, and drops damaged entries. The field is additive: no save version change, and older saves load with no cooldowns running, as before.
 - Skill usage delays (`P.cdA`: Hiding, Tracking, Taming and the other at most 10 s delays) are still not saved; audited and left unchanged, as the stage asked.
 - Tests: `tests/rules.test.js` (save/load round trip, older, damaged and tampered fields) and section 9 of `tests/stability-smoke/fixes.py` (autosave and manual save through a reload, exact expiry, the shared gap, older and damaged saves, a ghost).
 
-## vNEXT — GM item inspector (GM equipment Stage 5)
+## v0.124 — GM item inspector (GM equipment Stage 5)
 
 - The GM menu has a new **Inspect** tab. Pick any worn or backpack item (one level into bags too) and it shows the item id and uid, where it is, material (fixed or default), studs, quality, durability (now / max, new, broken), weight, the armour it gives (region AR and share of the total) or its damage (base, the item with quality and material, and what you deal before armour), strength needed, magic, value, owner, origin and maker.
 - It also shows which art the game draws for it, tagged **own**, **stand-in** or **missing**: the bag icon (own painted tile, a stand-in's tile, the equipment-art piece, or the silhouette/glyph), the paper doll (slot tile and figure piece) and the world sprite (the 3D sheet job: piece, helmet, gorget, belt, shield or weapon model, its stand-in or family model; jewellery is not drawn).
