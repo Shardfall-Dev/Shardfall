@@ -6444,28 +6444,28 @@ const MYNOC_PLAN = {
     { no: 4, id: 'bank', role: 'mynoc_bank', n: 'The Counting House', x: 541, y: 296, w: 9, d: 4, door: 'S', mat: 'stone', district: 'civic', kind: 'bank' },
     { no: 5, id: 'stable', role: 'mynoc_stable', n: 'Bridle Yard', x: 597, y: 306, w: 10, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'rivet', kind: 'stable' },
     { no: 6, id: 'music', role: 'mynoc_music', n: 'The Hollow Fiddle', x: 511, y: 300, w: 12, d: 6, door: 'S', mat: 'timber', district: 'artisan', kind: 'hall' },
-    { no: 7, id: 'butcher', role: 'mynoc_butcher', n: 'The Cleaver Block', x: 527, y: 280, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'shop', rooms: 1 },
+    { no: 7, id: 'butcher', role: 'mynoc_butcher', n: 'The Cleaver Block', x: 527, y: 280, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'shop', rooms: 1 },
     { no: 8, id: 'supply', role: 'mynoc_supply', n: 'Wick & Wedge', x: 571, y: 281, w: 8, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, wing: { at: 'N', w: 4, d: 4 }, kind: 'shop', rooms: 1 },
     { no: 9, id: 'milepost', role: 'mynoc_milepost', n: 'The Milepost', x: 546, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', district: 'arrival', kind: 'shop' },
-    { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 306, w: 8, d: 4, door: 'W', mat: 'stone', district: 'rivet', kind: 'healer' },
-    { no: 11, id: 'petition', role: 'mynoc_petition', n: 'Petition House', x: 522, y: 318, w: 8, d: 4, door: 'S', mat: 'stone', district: 'arrival', turn: 1, kind: 'hall' },
+    { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 302, w: 4, d: 8, door: 'W', mat: 'stone', district: 'rivet', kind: 'healer' },
+    { no: 11, id: 'petition', role: 'mynoc_petition', n: 'Petition House', x: 524, y: 314, w: 4, d: 8, door: 'S', mat: 'stone', district: 'arrival', turn: 1, kind: 'hall' },
     { no: 12, id: 'oath', role: 'mynoc_oath', n: 'The Iron Oath', x: 497, y: 318, w: 10, d: 4, door: 'N', mat: 'timber', wing: { at: 'W', w: 4, d: 4 }, district: 'artisan', kind: 'guild' },
     { no: 13, id: 'weigh', role: 'mynoc_weigh', n: 'The Weigh House', x: 577, y: 292, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'ore', kind: 'works' },
     { no: 14, id: 'guild', role: 'mynoc_guild', n: 'Deepdelvers’ Hall', x: 555, y: 278, w: 12, d: 6, door: 'S', mat: 'stone', district: 'workers', kind: 'guild' },
-    { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'E', mat: 'timber', district: 'rivet', kind: 'shop', rooms: 1 },
+    { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'E', gable: 1, mat: 'timber', district: 'rivet', kind: 'shop', rooms: 1 },
     { no: 16, id: 'architect', role: 'mynoc_architect', n: 'Beam & Measure', x: 499, y: 300, w: 8, d: 6, door: 'S', mat: 'stone', district: 'artisan', kind: 'shop' },
     { no: 17, id: 'tannery', role: 'mynoc_tannery', n: 'Barkvat Yard', x: 612, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'edge', kind: 'works' },
     { no: 18, id: 'inn', role: 'mynoc_inn', n: 'The Copper Kettle', x: 537, y: 278, w: 12, d: 6, door: 'S', mat: 'timber', district: 'workers', kind: 'inn', rooms: 3 },
     // homes: a foreman's house, a shared bunkhouse and miners' cottages stepping up the slope (rooms over shops above)
-    { id: 'foreman', role: 'mynoc_foreman', n: 'Foreman’s house', x: 512, y: 258, w: 8, d: 6, door: 'S', mat: 'stone', district: 'workers', turn: 1, kind: 'home', home: 4 },
+    { id: 'foreman', role: 'mynoc_foreman', n: 'Foreman’s house', x: 513, y: 254, w: 6, d: 10, door: 'S', mat: 'stone', district: 'workers', turn: 1, kind: 'home', home: 4 },
     { id: 'bunkhouse', role: 'mynoc_bunkhouse', n: 'Bunkhouse', x: 544, y: 268, w: 12, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'home', home: 8 },
-    { id: 'cottage1', role: 'cottage', n: 'Cottage', x: 505, y: 281, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 281, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 505, y: 268, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 268, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage1', role: 'cottage', n: 'Cottage', x: 507, y: 277, w: 4, d: 8, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 277, w: 4, d: 8, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 507, y: 265, w: 4, d: 8, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 267, w: 4, d: 6, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
     { id: 'cottage5', role: 'cottage', n: 'Cottage', x: 530, y: 267, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, wing: { at: 'S', w: 4, d: 4 }, kind: 'home', home: 2 },
-    { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 523, y: 260, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 260, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 } ],
+    { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 525, y: 256, w: 4, d: 8, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 256, w: 4, d: 8, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 } ],
   /* streets: t 'RD' cobbles, 'DI' packed earth; w = half width in tiles (annAlong radius) */
   streets: [
     { id: 'arrival', n: 'South Road', t: 'RD', w: 1.6, pts: [[531, 344], [535, 334], [539, 324], [543, 314]] },
@@ -6529,7 +6529,7 @@ function annMynoc(H) {
   for (const [x, y] of [[566, 273], [571, 270], [577, 273], [583, 270], [586, 275], [569, 276], [562, 270], [580, 266], [507, 262], [499, 268], [498, 279], [500, 292], [538, 263], [546, 262], [556, 264], [610, 300], [604, 313]]) if (Gt(x, y) === T.G) S(x, y, T.TR);
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
-    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open, turn: b.turn, wing: b.wing });   // wing: an L (Building shapes Stage 3)
+    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open, turn: b.turn, gable: b.gable, wing: b.wing });   // wing: an L (Building shapes Stage 3); gable: an E / W door on the short end wall of a "\\" building
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
@@ -6583,7 +6583,7 @@ function annMynoc(H) {
   const [z0, z1, z2, z3] = M.mineZone, [w0, w1, w2, w3] = M.zone, [p0, p1, p2, p3] = M.prot;
   H.town('mine', null, z0, z1, z2, z3); H.town('mynoc', 'Mynoc', w0, w1, w2, w3, 546, 308); H.prot(p0, p1, p2, p3);
   npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 564.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
-  npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
+  npc('healer', 'Sister Ewe, healer', 579.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
 /* customer side and work side of each interior (placeholder art keyed by id) */
@@ -7206,12 +7206,12 @@ const TD_AUTHORED = {
       ['lute.f0', 'td_barrels', 423.1, 872.7], ['lute.f1', 'td_barrels', 429.9, 872.7], ['lute.f2', 'td_bench_wood', 421.2, 872.9], ['lute.f3', 'td_bench_wood', 431.8, 872.9],
       ['lute.r0', 'td_bench_wood', 423.3, 881.7], ['lute.r1', 'td_bench_wood', 429.7, 881.7], ['lute.r2', 'td_barrels', 426.5, 881.7], ['lute.r3', 'td_lantern_double', 426.5, 883.4],
       ['lute.r4', 'td_tree_small', 420.5, 882.6], ['lute.r5', 'td_tree_small_b', 432.5, 883.0], ['lute.r6', 'td_bench_wood', 423.3, 884.4], ['lute.r7', 'td_bench_wood', 429.7, 884.4],
-      ['lute.r8', 'td_flowerpots', 426.5, 885.2], ['home1.f0', 'td_flowerpots', 437.8, 872.8], ['home1.f1', 'td_flowerpots', 443.2, 872.8], ['home1.r0', 'td_beehives', 438.2, 882.3],
-      ['home1.r1', 'td_shrub_flowering', 441.9, 881.8], ['home1.r2', 'td_tree_small_b', 443.6, 882.6], ['home2.f0', 'td_flowerpots', 449.8, 872.8], ['home2.f1', 'td_shrub_flowering', 455.2, 872.8],
-      ['home2.r0', 'td_washing_line', 452.0, 882.3], ['home2.r1', 'td_barrels', 455.4, 881.5], ['home2.r2', 'td_flowerpots', 448.6, 881.5], ['home3.f0', 'td_flowerpots', 461.8, 872.8],
+      ['lute.r8', 'td_flowerpots', 426.5, 885.2], ['home1.f0', 'td_flowerpots', 437.8, 872.8], ['home1.f1', 'td_flowerpots', 443.2, 872.8], ['home1.r0', 'td_beehives', 439.6, 886.3],
+      ['home1.r1', 'td_shrub_flowering', 442.4, 885.8], ['home1.r2', 'td_tree_small_b', 443.7, 886.6], ['home2.f0', 'td_flowerpots', 449.8, 872.8], ['home2.f1', 'td_shrub_flowering', 455.2, 872.8],
+      ['home2.r0', 'td_washing_line', 451.0, 886.3], ['home2.r1', 'td_barrels', 455.4, 881.5], ['home2.r2', 'td_flowerpots', 448.5, 885.5], ['home3.f0', 'td_flowerpots', 461.8, 872.8],
       ['home3.f1', 'td_planter_box', 467.2, 872.8], ['home3.r0', 'td_chicken_coop', 463.0, 882.2], ['home3.r1', 'td_hay_bales', 466.6, 881.7], ['home3.r2', 'td_firewood', 460.4, 881.6],
       ['guildhall.r0', 'td_tree_small', 451.5, 894.0], ['guildhall.r1', 'td_tree_small_b', 461.5, 894.0], ['guildhall.r2', 'td_shrub_round', 456.5, 894.4], ['guildhall.sw', 'td_shrub_flowering', 446.7, 899.5],
-      ['guildhall.se', 'td_shrub_round', 465.3, 902.5], ['bowyer.r0', 'td_crates', 425.5, 896.4], ['bowyer.r1', 'td_hay_bales', 428.0, 896.3], ['bowyer.se', 'td_barrels', 431.3, 903.2],
+      ['guildhall.se', 'td_shrub_round', 465.3, 902.5], ['bowyer.r0', 'td_crates', 425.3, 892.4], ['bowyer.r1', 'td_hay_bales', 426.8, 892.3], ['bowyer.se', 'td_barrels', 431.3, 903.2],
       ['clothier.r0', 'td_washing_line', 439.5, 895.8], ['clothier.r1', 'td_barrels', 443.0, 896.4], ['clothier.sw', 'td_flowerpots', 432.7, 900.8], ['north.lamp6b', 'td_lantern', 431.0, 869.9],
       ['north.lamp8b', 'td_lantern', 459.0, 869.9], ['kings.lamp1a', 'td_lantern', 413.6, 871.0], ['kings.lamp2b', 'td_lantern', 418.9, 884.0], ['kings.lamp3a', 'td_lantern', 413.6, 897.0],
     ] },
@@ -7220,10 +7220,10 @@ const TD_AUTHORED = {
       ['guildhall.f0', 'td_banner_blue', 452.7, 907.2], ['guildhall.f1', 'td_banner_red', 460.3, 907.2], ['guildhall.f2', 'td_planter_box', 450.0, 907.2], ['guildhall.f3', 'td_planter_box', 463.0, 907.2],
       ['guildhall.f4', 'td_lantern', 449.1, 907.5], ['guildhall.f5', 'td_lantern', 463.9, 908.0], ['bowyer.f0', 'td_bow_rack', 422.6, 907.4], ['bowyer.f1', 'td_hay_bales', 428.5, 907.4],
       ['clothier.f0', 'td_dress_form', 436.6, 907.3], ['clothier.f1', 'td_flowerpots', 442.4, 907.2], ['healer_w.f0', 'td_herb_rack', 422.5, 914.8], ['healer_w.f1', 'td_flowerbed', 428.5, 914.7],
-      ['healer_w.f2', 'td_flowerpots', 420.9, 914.8], ['healer_w.r0', 'td_veg_plot', 425.5, 924.2], ['healer_w.r1', 'td_herb_rack', 422.5, 923.7], ['healer_w.r2', 'td_shrub_round', 428.7, 923.8],
+      ['healer_w.f2', 'td_flowerpots', 420.9, 914.8], ['healer_w.r0', 'td_veg_plot', 421.3, 924.6], ['healer_w.r1', 'td_herb_rack', 419.9, 924.7], ['healer_w.r2', 'td_shrub_round', 429.1, 924.7],
       ['healer_w.se', 'td_flowerpots', 431.3, 919.9], ['home4.f0', 'td_flowerpots', 435.8, 914.8], ['home4.f1', 'td_flowerpots', 441.2, 914.8], 
       ['home5.f0', 'td_flowerpots', 447.8, 914.8], ['home5.f1', 'td_shrub_flowering', 453.2, 914.8],
-      ['home5.r0', 'td_washing_line', 450.0, 924.3], ['home5.r1', 'td_barrels', 453.4, 923.5], ['home5.r2', 'td_flowerpots', 446.6, 923.5], ['home6.f0', 'td_flowerpots', 459.8, 914.8],
+      ['home5.r0', 'td_washing_line', 451.0, 924.4], ['home5.r1', 'td_barrels', 453.4, 923.5], ['home5.r2', 'td_flowerpots', 445.9, 924.6], ['home6.f0', 'td_flowerpots', 459.8, 914.8],
       ['home6.f1', 'td_planter_box', 465.2, 914.8], ['home6.r0', 'td_chicken_coop', 461.0, 924.2], ['home6.r1', 'td_hay_bales', 464.6, 923.7], ['home6.r2', 'td_firewood', 458.4, 923.6],
       ['lute.lamp3b', 'td_lantern', 419.0, 913.4], ['lute.lamp3a', 'td_lantern', 419.0, 909.6], ['lute.lamp4b', 'td_lantern', 433.0, 914.4], ['lute.lamp4a', 'td_lantern', 433.0, 909.6],
       ['lute.lamp5b', 'td_lantern', 446.5, 914.4], ['lute.lamp5a', 'td_lantern', 447.0, 909.6], ['lute.lamp6b', 'td_lantern', 460.5, 914.4], ['lute.lamp6a', 'td_lantern', 461.0, 909.6],
@@ -7231,22 +7231,22 @@ const TD_AUTHORED = {
     ] },
     // Guild Street: joinery, tannery, forge, armoury, homes
     { id: 'guild_street', rect: [413.0, 925.0, 474.0, 961.0], slots: [
-      ['joinery.f0', 'td_firewood', 422.3, 937.3], ['joinery.f1', 'td_cart_wheel', 428.7, 937.3], ['joinery.f2', 'td_firewood', 430.3, 937.5], ['joinery.r0', 'td_crates', 425.5, 926.4],
-      ['joinery.r1', 'td_firewood', 422.3, 926.4], ['joinery.r2', 'td_barrels', 428.7, 926.4], ['joinery.r3', 'td_cart_wheel', 430.5, 926.2], ['joinery.sw', 'td_firewood', 418.7, 930.8],
-      ['tannery.f0', 'td_hide_rack', 436.2, 937.4], ['tannery.f1', 'td_hide_rack', 442.8, 937.4], ['tannery.f2', 'td_barrels', 444.5, 937.4], ['tannery.r0', 'td_barrels', 436.5, 926.4],
-      ['tannery.r1', 'td_trough', 439.5, 926.4], ['tannery.r2', 'td_rubbish', 442.5, 926.3], ['tannery.r3', 'td_hide_rack', 444.7, 926.3], ['tannery.se', 'td_barrels', 445.3, 933.2],
-      ['home7.f0', 'td_flowerpots', 449.8, 937.2], ['home7.f1', 'td_flowerpots', 455.2, 937.2], ['home7.r0', 'td_beehives', 450.2, 927.7], ['home7.r1', 'td_shrub_flowering', 453.9, 928.2],
-      ['home7.r2', 'td_tree_small_b', 455.6, 927.4], ['home8.f0', 'td_flowerpots', 461.8, 937.2], ['home8.f1', 'td_shrub_flowering', 467.2, 937.2], ['home8.r0', 'td_washing_line', 464.0, 927.7],
-      ['home8.r1', 'td_barrels', 467.4, 928.5], ['home8.r2', 'td_flowerpots', 460.6, 928.5], ['forge.f0', 'td_weapon_rack', 422.9, 942.5], ['forge.f1', 'td_polearm_rack', 421.0, 942.5],
+      ['joinery.f0', 'td_firewood', 422.3, 937.3], ['joinery.f1', 'td_cart_wheel', 428.7, 937.3], ['joinery.f2', 'td_firewood', 430.3, 937.5], ['joinery.r0', 'td_crates', 425.4, 927.0],
+      ['joinery.r1', 'td_firewood', 422.2, 927.0], ['joinery.r2', 'td_barrels', 429.1, 926.4], ['joinery.r3', 'td_cart_wheel', 430.5, 926.2], ['joinery.sw', 'td_firewood', 418.7, 930.8],
+      ['tannery.f0', 'td_hide_rack', 436.2, 937.4], ['tannery.f1', 'td_hide_rack', 442.8, 937.4], ['tannery.f2', 'td_barrels', 444.5, 937.4], ['tannery.r0', 'td_barrels', 436.4, 927.0],
+      ['tannery.r1', 'td_trough', 443.1, 926.4], ['tannery.r2', 'td_rubbish', 443.3, 925.5], ['tannery.r3', 'td_hide_rack', 444.7, 926.3], ['tannery.se', 'td_barrels', 445.3, 933.2],
+      ['home7.f0', 'td_flowerpots', 451.4, 939.2], ['home7.f1', 'td_flowerpots', 455.4, 939.2], ['home7.r0', 'td_beehives', 453.1, 925.3], ['home7.r1', 'td_shrub_flowering', 454.4, 926.2],
+      ['home7.r2', 'td_tree_small_b', 455.7, 925.4], ['home8.f0', 'td_flowerpots', 461.4, 939.2], ['home8.f1', 'td_shrub_flowering', 467.2, 937.2], ['home8.r0', 'td_washing_line', 463.0, 925.7],
+      ['home8.r1', 'td_barrels', 467.4, 928.5], ['home8.r2', 'td_flowerpots', 460.5, 926.5], ['forge.f0', 'td_weapon_rack', 422.9, 942.5], ['forge.f1', 'td_polearm_rack', 421.0, 942.5],
       ['forge.f2', 'td_barrels', 430.1, 942.7], ['forge.f3', 'td_firewood', 431.9, 942.6], ['forge.r0', 'td_firewood', 423.0, 951.6], ['forge.r1', 'td_crates', 426.5, 951.6],
       ['forge.r2', 'td_barrels', 430.0, 951.6], ['forge.r3', 'td_cart_wheel', 420.9, 951.6], ['forge.r4', 'td_firewood', 432.1, 951.8], ['forge.sw', 'td_crates', 418.7, 946.1],
-      ['forge.se', 'td_sacks', 433.3, 947.9], ['armoury.f0', 'td_armor_plate', 437.6, 942.6], ['armoury.f1', 'td_shield_display', 443.4, 942.6], ['armoury.r0', 'td_crates', 438.5, 951.6],
-      ['armoury.r1', 'td_barrels', 442.5, 951.6], ['armoury.r2', 'td_weapon_rack', 440.5, 951.7], ['armoury.se', 'td_polearm_rack', 445.3, 947.9], ['home9.f0', 'td_flowerpots', 449.8, 942.8],
+      ['forge.se', 'td_sacks', 433.3, 947.9], ['armoury.f0', 'td_armor_plate', 437.6, 942.6], ['armoury.f1', 'td_shield_display', 443.4, 942.6], ['armoury.r0', 'td_crates', 438.9, 955.6],
+      ['armoury.r1', 'td_barrels', 441.9, 955.6], ['armoury.r2', 'td_weapon_rack', 440.4, 955.7], ['armoury.se', 'td_polearm_rack', 445.3, 947.9], ['home9.f0', 'td_flowerpots', 449.8, 942.8],
       ['home9.f1', 'td_planter_box', 455.2, 942.8], ['home9.r2', 'td_firewood', 448.4, 951.6],
-      ['home10.f0', 'td_flowerpots', 461.8, 942.8], ['home10.f1', 'td_planter_box', 467.2, 942.8], ['home10.r0', 'td_chicken_coop', 463.0, 952.2], ['home10.r1', 'td_hay_bales', 466.6, 951.7],
-      ['home10.r2', 'td_firewood', 460.4, 951.6], ['guild.lamp3b', 'td_lantern', 413.5, 942.4], ['guild.lamp3a', 'td_lantern', 413.5, 937.6], ['guild.lamp5b', 'td_lantern', 438.5, 942.4],
-      ['guild.lamp5a', 'td_lantern', 437.5, 937.6], ['guild.lamp6b', 'td_lantern', 450.0, 941.9], ['guild.lamp6a', 'td_lantern', 450.0, 938.1], ['guild.lamp7b', 'td_lantern', 462.0, 941.9],
-      ['guild.lamp7a', 'td_lantern', 462.0, 938.1], ['kings.lamp6b', 'td_lantern', 418.9, 936.0], ['kings.lamp7a', 'td_lantern', 413.6, 949.0]
+      ['home10.f0', 'td_flowerpots', 461.8, 942.8], ['home10.f1', 'td_planter_box', 467.2, 942.8], ['home10.r0', 'td_chicken_coop', 462.3, 956.2], ['home10.r1', 'td_hay_bales', 465.0, 955.7],
+      ['home10.r2', 'td_firewood', 460.3, 955.6], ['guild.lamp3b', 'td_lantern', 413.5, 942.4], ['guild.lamp3a', 'td_lantern', 413.5, 937.6], ['guild.lamp5b', 'td_lantern', 438.5, 942.4],
+      ['guild.lamp5a', 'td_lantern', 437.5, 937.6], ['guild.lamp6b', 'td_lantern', 450.0, 941.9], ['guild.lamp6a', 'td_lantern', 449.9, 938.7], ['guild.lamp7b', 'td_lantern', 462.0, 941.9],
+      ['guild.lamp7a', 'td_lantern', 462.5, 939.0], ['kings.lamp6b', 'td_lantern', 418.9, 936.0], ['kings.lamp7a', 'td_lantern', 413.6, 949.0]
     ] },
     // Crown Office and Guild Street west
     { id: 'crown_office', rect: [386.0, 938.0, 413.0, 961.0], slots: [
@@ -7260,12 +7260,12 @@ const TD_AUTHORED = {
       ['drawbridge.f0', 'td_barrels', 450.7, 985.2], ['drawbridge.f1', 'td_barrels', 458.3, 985.2], ['drawbridge.f2', 'td_bench_wood', 448.8, 985.1], ['drawbridge.f3', 'td_hitching_rail', 461.5, 985.3],
       ['drawbridge.f4', 'td_trough', 459.9, 985.1], ['drawbridge.r0', 'td_bench_wood', 451.0, 972.3], ['drawbridge.r1', 'td_bench_wood', 458.0, 972.3], ['drawbridge.r2', 'td_lantern_double', 454.5, 971.4],
       ['drawbridge.r3', 'td_barrels', 454.5, 972.3], ['drawbridge.r4', 'td_tree_small', 448.0, 971.6], ['drawbridge.r5', 'td_tree_small_b', 461.0, 971.6], ['drawbridge.sw', 'td_hay_bales', 444.7, 977.5],
-      ['drawbridge.se', 'td_barrels', 463.3, 980.5], ['home11.f0', 'td_flowerpots', 421.8, 985.2], ['home11.f1', 'td_shrub_flowering', 427.2, 985.2], ['home11.r0', 'td_washing_line', 424.0, 975.7],
-      ['home11.r1', 'td_barrels', 427.4, 976.5], ['home11.r2', 'td_flowerpots', 420.6, 976.5], ['home12.f0', 'td_flowerpots', 433.8, 985.2], ['home12.f1', 'td_planter_box', 439.2, 985.2],
+      ['drawbridge.se', 'td_barrels', 463.3, 980.5], ['home11.f0', 'td_flowerpots', 423.4, 989.2], ['home11.f1', 'td_shrub_flowering', 427.1, 989.0], ['home11.r0', 'td_washing_line', 424.0, 975.7],
+      ['home11.r1', 'td_barrels', 427.4, 976.5], ['home11.r2', 'td_flowerpots', 420.6, 976.5], ['home12.f0', 'td_flowerpots', 433.4, 989.2], ['home12.f1', 'td_planter_box', 439.2, 985.2],
       ['home12.r0', 'td_chicken_coop', 435.0, 975.8], ['home12.r1', 'td_hay_bales', 438.6, 976.3], ['home12.r2', 'td_firewood', 432.4, 976.4], ['home13.f0', 'td_flowerpots', 421.8, 994.8],
       ['home13.f1', 'td_flowerpots', 427.2, 994.8], 
-      ['home14.f0', 'td_flowerpots', 433.8, 994.8], ['home14.f1', 'td_shrub_flowering', 439.2, 994.8], ['home14.r0', 'td_firewood', 434.0, 1003.6], ['home14.r1', 'td_firewood', 436.4, 1003.7],
-      ['home14.r2', 'td_sacks', 438.8, 1003.6], ['home14.r3', 'td_tree_small', 432.2, 1004.4], ['mint.f0', 'td_torch_post', 450.1, 994.7], ['mint.f1', 'td_torch_post', 456.9, 994.7],
+      ['home14.f0', 'td_flowerpots', 433.8, 994.8], ['home14.f1', 'td_shrub_flowering', 439.2, 994.8], ['home14.r0', 'td_firewood', 433.5, 1007.6], ['home14.r1', 'td_firewood', 435.3, 1007.7],
+      ['home14.r2', 'td_sacks', 437.1, 1007.6], ['home14.r3', 'td_tree_small', 432.1, 1008.4], ['mint.f0', 'td_torch_post', 450.1, 994.7], ['mint.f1', 'td_torch_post', 456.9, 994.7],
       ['mint.f2', 'td_weapon_rack', 447.5, 994.7], ['mint.f3', 'td_polearm_rack', 459.5, 994.7], ['mint.r0', 'td_crates', 451.0, 1005.7], ['mint.r1', 'td_sacks', 456.0, 1005.7],
       ['mint.r2', 'td_handcart', 453.5, 1006.2], ['mint.r3', 'td_barrels', 459.0, 1005.7], ['mint.se', 'td_crates', 461.3, 1001.2], ['crown.lamp3b', 'td_lantern_double', 413.0, 992.9],
       ['crown.lamp3a', 'td_lantern_double', 413.0, 987.1], ['crown.lamp6b', 'td_lantern_double', 449.0, 992.9], ['crown.lamp6a', 'td_lantern_double', 449.0, 987.1], ['crown.lamp7b', 'td_lantern_double', 461.0, 992.9],
@@ -7280,21 +7280,21 @@ const TD_AUTHORED = {
       ['lantern.r0', 'td_bench_wood', 560.0, 881.7], ['lantern.r1', 'td_bench_wood', 567.0, 881.7], ['lantern.r2', 'td_barrels', 563.5, 881.7], ['lantern.r3', 'td_lantern_double', 563.5, 883.4],
       ['lantern.r4', 'td_tree_small', 556.9, 882.6], ['lantern.r5', 'td_tree_small_b', 570.1, 883.0], ['lantern.r6', 'td_flowerpots', 563.5, 885.0], ['lantern.sw', 'td_hay_bales', 554.7, 874.8],
       ['home20.f0', 'td_flowerpots', 513.8, 872.8], ['home20.f1', 'td_shrub_flowering', 519.2, 872.8], 
-      ['home21.f0', 'td_flowerpots', 525.8, 872.8], ['home21.f1', 'td_planter_box', 531.2, 872.8], ['home21.r0', 'td_chicken_coop', 527.0, 882.2],
-      ['home21.r1', 'td_hay_bales', 530.6, 881.7], ['home21.r2', 'td_firewood', 524.4, 881.6], ['home22.f0', 'td_flowerpots', 537.8, 872.8], ['home22.f1', 'td_flowerpots', 543.2, 872.8],
-      ['home22.r0', 'td_beehives', 538.2, 882.3], ['home22.r1', 'td_shrub_flowering', 541.9, 881.8], ['home22.r2', 'td_tree_small_b', 543.6, 882.6], ['home23.f0', 'td_flowerpots', 577.8, 872.8],
+      ['home21.f0', 'td_flowerpots', 525.8, 872.8], ['home21.f1', 'td_planter_box', 531.2, 872.8], ['home21.r0', 'td_chicken_coop', 526.3, 886.2],
+      ['home21.r1', 'td_hay_bales', 529.0, 885.7], ['home21.r2', 'td_firewood', 524.3, 885.6], ['home22.f0', 'td_flowerpots', 537.8, 872.8], ['home22.f1', 'td_flowerpots', 543.2, 872.8],
+      ['home22.r0', 'td_beehives', 538.7, 886.3], ['home22.r1', 'td_shrub_flowering', 541.4, 885.8], ['home22.r2', 'td_tree_small_b', 542.7, 886.6], ['home23.f0', 'td_flowerpots', 577.8, 872.8],
       ['home23.f1', 'td_shrub_flowering', 583.2, 872.8], ['home23.r0', 'td_firewood', 578.0, 881.6], ['home23.r1', 'td_firewood', 580.4, 881.7], ['home23.r2', 'td_sacks', 582.8, 881.6],
-      ['home23.r3', 'td_tree_small', 576.2, 882.4], ['home24.f0', 'td_flowerpots', 591.8, 872.8], ['home24.f1', 'td_planter_box', 597.2, 872.8], ['home24.r0', 'td_veg_plot', 594.0, 882.2],
-      ['home24.r1', 'td_firewood', 590.8, 881.5], ['home24.r2', 'td_shrub_round', 597.4, 881.7], ['home25.f0', 'td_flowerpots', 613.8, 872.8], ['home25.f1', 'td_flowerpots', 619.2, 872.8],
+      ['home23.r3', 'td_tree_small', 576.2, 882.4], ['home24.f0', 'td_flowerpots', 591.8, 872.8], ['home24.f1', 'td_planter_box', 597.2, 872.8], ['home24.r0', 'td_veg_plot', 594.0, 886.2],
+      ['home24.r1', 'td_firewood', 591.6, 885.5], ['home24.r2', 'td_shrub_round', 596.5, 885.7], ['home25.f0', 'td_flowerpots', 613.8, 872.8], ['home25.f1', 'td_flowerpots', 619.2, 872.8],
       ['home25.r0', 'td_veg_plot', 613.8, 882.2], ['home25.r1', 'td_veg_plot', 618.4, 882.2], ['north.lamp12b', 'td_lantern', 514.5, 869.9], ['north.lamp14b', 'td_lantern', 533.0, 869.9],
       ['north.lamp16b', 'td_lantern', 561.0, 869.9], ['north.lamp18b', 'td_lantern', 589.0, 869.9]
     ] },
     // Orchard Lane homes
     { id: 'east_orchard', rect: [507.0, 893.0, 548.5, 912.0], slots: [
-      ['home26.f0', 'td_flowerpots', 513.8, 896.8], ['home26.f1', 'td_shrub_flowering', 519.2, 896.8], ['home26.r0', 'td_washing_line', 516.0, 906.3], ['home26.r1', 'td_barrels', 519.4, 905.5],
-      ['home26.r2', 'td_flowerpots', 512.6, 905.5], ['home27.f0', 'td_flowerpots', 525.8, 896.8], ['home27.f1', 'td_planter_box', 531.2, 896.8], ['home27.r0', 'td_chicken_coop', 527.0, 906.2],
-      ['home27.r1', 'td_hay_bales', 530.6, 905.7], ['home27.r2', 'td_firewood', 524.4, 905.6], ['home28.f0', 'td_flowerpots', 537.8, 896.8], ['home28.f1', 'td_flowerpots', 543.2, 896.8],
-      ['home28.r0', 'td_beehives', 538.2, 906.3], ['home28.r1', 'td_shrub_flowering', 541.9, 905.8], ['home28.r2', 'td_tree_small_b', 543.6, 906.6], ['orchard.lamp2b', 'td_lantern', 524.0, 896.3],
+      ['home26.f0', 'td_flowerpots', 513.8, 896.8], ['home26.f1', 'td_shrub_flowering', 519.2, 896.8], ['home26.r0', 'td_washing_line', 517.0, 910.3], ['home26.r1', 'td_barrels', 519.5, 909.5],
+      ['home26.r2', 'td_flowerpots', 512.6, 905.5], ['home27.f0', 'td_flowerpots', 525.8, 896.8], ['home27.f1', 'td_planter_box', 531.2, 896.8], ['home27.r0', 'td_chicken_coop', 526.3, 910.2],
+      ['home27.r1', 'td_hay_bales', 529.0, 909.7], ['home27.r2', 'td_firewood', 524.3, 909.6], ['home28.f0', 'td_flowerpots', 537.8, 896.8], ['home28.f1', 'td_flowerpots', 543.2, 896.8],
+      ['home28.r0', 'td_beehives', 538.7, 910.3], ['home28.r1', 'td_shrub_flowering', 541.4, 909.8], ['home28.r2', 'td_tree_small_b', 542.7, 910.6], ['orchard.lamp2b', 'td_lantern', 524.0, 896.3],
     ] },
     // Gazebo Garden
     { id: 'gazebo_garden', rect: [554.0, 895.0, 606.0, 944.0], slots: [
@@ -7315,25 +7315,25 @@ const TD_AUTHORED = {
     ] },
     // Lamplighter Lane homes
     { id: 'east_lamp', rect: [507.0, 944.0, 548.5, 977.0], slots: [
-      ['home29.f0', 'td_flowerpots', 513.8, 959.2], ['home29.f1', 'td_shrub_flowering', 519.2, 959.2], ['home29.r0', 'td_washing_line', 516.0, 947.7], ['home29.r1', 'td_barrels', 519.4, 948.5],
-      ['home29.r2', 'td_flowerpots', 512.6, 948.5], ['home30.f0', 'td_flowerpots', 525.8, 959.2], ['home30.f1', 'td_planter_box', 531.2, 959.2], ['home30.r0', 'td_chicken_coop', 527.0, 947.8],
+      ['home29.f0', 'td_flowerpots', 515.3, 961.2], ['home29.f1', 'td_shrub_flowering', 519.4, 961.2], ['home29.r0', 'td_washing_line', 516.0, 947.7], ['home29.r1', 'td_barrels', 519.4, 948.5],
+      ['home29.r2', 'td_flowerpots', 512.6, 948.5], ['home30.f0', 'td_flowerpots', 525.3, 963.2], ['home30.f1', 'td_planter_box', 531.2, 959.2], ['home30.r0', 'td_chicken_coop', 527.0, 947.8],
       ['home30.r1', 'td_hay_bales', 530.6, 948.3], ['home30.r2', 'td_firewood', 524.4, 948.4], ['home31.f0', 'td_flowerpots', 537.8, 959.2], ['home31.f1', 'td_flowerpots', 543.2, 959.2],
       ['home31.r0', 'td_beehives', 538.2, 947.7], ['home31.r1', 'td_shrub_flowering', 541.9, 948.2], ['home31.r2', 'td_tree_small_b', 543.6, 947.4], ['lamp.lamp1a', 'td_lantern', 511.0, 959.7],
-      ['lamp.lamp2b', 'td_lantern', 523.0, 964.3], ['lamp.lamp3a', 'td_lantern', 535.0, 959.7], ['lamp.lamp4b', 'td_lantern', 546.5, 964.3], ['needle.r0', 'td_washing_line', 511.5, 975.8],
+      ['lamp.lamp2b', 'td_lantern', 523.0, 964.3], ['lamp.lamp3a', 'td_lantern', 535.0, 959.7], ['lamp.lamp4b', 'td_lantern', 546.5, 964.3], ['needle.r0', 'td_washing_line', 511.3, 971.8],
       ['needle.r1', 'td_flowerpots', 515.1, 976.3]
     ] },
     // Temple Street west of Bell Street
     { id: 'east_temple_street', rect: [498.0, 977.0, 548.5, 1008.0], slots: [
-      ['needle.f0', 'td_dress_form', 508.6, 987.3], ['needle.f1', 'td_flowerpots', 514.4, 987.2], ['needle.se', 'td_shrub_round', 517.3, 983.2], ['home32.f0', 'td_flowerpots', 521.8, 987.2],
-      ['home32.f1', 'td_shrub_flowering', 527.2, 987.2], ['home32.r0', 'td_washing_line', 524.0, 977.7], ['home32.r1', 'td_barrels', 527.4, 978.5], ['home32.r2', 'td_flowerpots', 520.6, 978.5],
-      ['home33.f0', 'td_flowerpots', 533.8, 987.2], ['home33.f1', 'td_planter_box', 539.2, 987.2], ['home33.r0', 'td_chicken_coop', 535.0, 977.8], ['home33.r1', 'td_hay_bales', 538.6, 978.3],
-      ['home33.r2', 'td_firewood', 532.4, 978.4], ['spire.f0', 'td_herb_rack', 508.5, 992.8], ['spire.f1', 'td_lantern_double', 514.5, 992.7], ['spire.r0', 'td_tree_small', 508.5, 1004.0],
-      ['spire.r1', 'td_shrub_flowering', 514.5, 1003.8], ['spire.r2', 'td_flowerbed', 511.5, 1003.9], ['spire.sw', 'td_shrub_round', 504.7, 996.8], ['mortar.f0', 'td_herb_rack', 521.7, 992.8],
-      ['mortar.f1', 'td_barrels', 527.3, 992.8], ['mortar.r0', 'td_veg_plot', 524.5, 1002.2], ['mortar.r1', 'td_herb_rack', 527.5, 1001.7], ['mortar.se', 'td_flowerpots', 529.3, 997.9],
+      ['needle.f0', 'td_dress_form', 508.6, 987.3], ['needle.f1', 'td_flowerpots', 514.4, 987.2], ['needle.se', 'td_shrub_round', 517.3, 983.2], ['home32.f0', 'td_flowerpots', 523.3, 989.2],
+      ['home32.f1', 'td_shrub_flowering', 527.1, 989.0], ['home32.r0', 'td_washing_line', 529.2, 979.1], ['home32.r1', 'td_barrels', 529.1, 977.5], ['home32.r2', 'td_flowerpots', 520.6, 978.5],
+      ['home33.f0', 'td_flowerpots', 533.2, 989.2], ['home33.f1', 'td_planter_box', 539.2, 987.2], ['home33.r0', 'td_chicken_coop', 535.0, 977.8], ['home33.r1', 'td_hay_bales', 538.6, 978.3],
+      ['home33.r2', 'td_firewood', 532.4, 978.4], ['spire.f0', 'td_herb_rack', 508.5, 992.8], ['spire.f1', 'td_lantern_double', 514.5, 992.7], ['spire.r0', 'td_tree_small', 509.6, 1007.6],
+      ['spire.r1', 'td_shrub_flowering', 512.8, 1007.6], ['spire.r2', 'td_flowerbed', 511.0, 1007.7], ['spire.sw', 'td_shrub_round', 504.7, 996.8], ['mortar.f0', 'td_herb_rack', 521.7, 992.8],
+      ['mortar.f1', 'td_barrels', 527.3, 992.8], ['mortar.r0', 'td_veg_plot', 524.4, 1006.2], ['mortar.r1', 'td_herb_rack', 526.6, 1005.7], ['mortar.se', 'td_flowerpots', 529.3, 997.9],
       ['mercy.f0', 'td_flowerbed', 535.2, 992.7], ['mercy.f1', 'td_flowerbed', 541.8, 992.7], ['mercy.f2', 'td_bench_wood', 533.1, 992.9], ['mercy.f3', 'td_herb_rack', 543.9, 992.8],
       ['mercy.r0', 'td_veg_plot', 536.0, 1004.2], ['mercy.r1', 'td_veg_plot', 541.0, 1004.2], ['mercy.r2', 'td_shrub_round', 544.3, 1003.8], ['mercy.sw', 'td_flowerpots', 530.7, 996.8],
       ['temple.lamp2b', 'td_lantern', 509.5, 992.9], ['temple.lamp2a', 'td_lantern', 509.5, 987.1], ['temple.lamp3b', 'td_lantern', 520.5, 992.9], ['temple.lamp3a', 'td_lantern', 520.5, 987.1],
-      ['temple.lamp4b', 'td_lantern', 532.0, 992.9], ['temple.lamp4a', 'td_lantern', 532.5, 987.1], ['temple.lamp5b', 'td_lantern', 545.0, 992.9], ['temple.lamp5a', 'td_lantern', 545.0, 987.1],
+      ['temple.lamp4b', 'td_lantern', 532.0, 992.9], ['temple.lamp4a', 'td_lantern', 531.3, 987.1], ['temple.lamp5b', 'td_lantern', 545.0, 992.9], ['temple.lamp5a', 'td_lantern', 545.0, 987.1],
       ['bell.lamp11a', 'td_lantern', 545.4, 1001.0]
     ] },
     // the Hall of Lanterns and its approach
@@ -7342,7 +7342,7 @@ const TD_AUTHORED = {
       ['temple.f4', 'td_flowerbed', 559.1, 987.1], ['temple.f5', 'td_flowerbed', 575.9, 987.1], ['temple.f6', 'td_tree_planter', 557.1, 987.2], ['temple.f7', 'td_tree_planter', 577.9, 987.2],
       ['temple.r0', 'td_tree_cypress', 559.5, 964.0], ['temple.r1', 'td_tree_cypress', 564.5, 964.0], ['temple.r2', 'td_tree_cypress', 570.5, 964.0], ['temple.r3', 'td_tree_cypress', 575.5, 964.0],
       ['temple.r4', 'td_bench_stone', 562.0, 963.6], ['temple.r5', 'td_bench_stone', 573.0, 963.6], ['home34.f0', 'td_flowerpots', 585.8, 987.2], ['home34.f1', 'td_planter_box', 591.2, 987.2],
-      ['home34.r0', 'td_veg_plot', 588.0, 975.8], ['home34.r1', 'td_firewood', 584.8, 976.5], ['home34.r2', 'td_shrub_round', 591.4, 976.3], ['eastward.f0', 'td_torch_post', 560.0, 992.7],
+      ['home34.r0', 'td_veg_plot', 588.0, 973.8], ['home34.r1', 'td_firewood', 585.6, 974.5], ['home34.r2', 'td_shrub_round', 590.5, 974.3], ['eastward.f0', 'td_torch_post', 560.0, 992.7],
       ['eastward.f1', 'td_torch_post', 567.0, 992.7], ['eastward.f2', 'td_weapon_rack', 557.9, 992.7], ['eastward.f3', 'td_stocks', 569.3, 992.6], ['eastward.f4', 'td_notice_board', 570.9, 992.8],
       ['eastward.r0', 'td_hay_bales', 560.5, 1003.8], ['eastward.r1', 'td_hay_bales', 563.5, 1003.8], ['eastward.r2', 'td_crates', 567.0, 1003.7], ['eastward.r3', 'td_weapon_rack', 569.5, 1003.7],
       ['eastward.sw', 'td_barrels', 554.7, 996.8], ['home36.f0', 'td_flowerpots', 577.8, 992.8], ['home36.f1', 'td_planter_box', 583.2, 992.8], ['home36.r0', 'td_chicken_coop', 579.0, 1002.2],
@@ -7355,8 +7355,8 @@ const TD_AUTHORED = {
     // East Lane homes
     { id: 'east_lane', rect: [606.5, 962.0, 622.0, 1003.0], slots: [
       ['home35.f0', 'td_flowerpots', 614.8, 987.2], ['home35.f1', 'td_shrub_flowering', 620.2, 987.2], ['home35.r0', 'td_washing_line', 617.0, 975.7], ['home35.r1', 'td_barrels', 620.4, 976.5],
-      ['home35.r2', 'td_flowerpots', 613.6, 976.5], ['home38.f0', 'td_flowerpots', 613.8, 992.8], ['home38.f1', 'td_flowerpots', 619.2, 992.8], ['home38.r0', 'td_beehives', 614.2, 1002.3],
-      ['home38.r1', 'td_shrub_flowering', 617.9, 1001.8], ['home38.r2', 'td_tree_small_b', 619.6, 1002.6], ['eastlane.lamp8b', 'td_lantern', 608.4, 962.5], ['eastlane.lamp10b', 'td_lantern', 608.4, 987.5],
+      ['home35.r2', 'td_flowerpots', 613.6, 976.5], ['home38.f0', 'td_flowerpots', 613.8, 992.8], ['home38.f1', 'td_flowerpots', 619.2, 992.8], ['home38.r0', 'td_beehives', 612.1, 1002.5],
+      ['home38.r1', 'td_shrub_flowering', 620.1, 1002.6], ['home38.r2', 'td_tree_small_b', 621.1, 1002.7], ['eastlane.lamp8b', 'td_lantern', 608.4, 962.5], ['eastlane.lamp10b', 'td_lantern', 608.4, 987.5],
     ] },
     // East Gate rest bay
     { id: 'east_gate', rect: [622.0, 981.0, 641.0, 1001.0], slots: [
@@ -7371,13 +7371,13 @@ const TD_AUTHORED = {
     { id: 'east_row_w', rect: [498.0, 1027.0, 548.5, 1066.0], slots: [
       ['tradehouse.f0', 'td_crates', 509.7, 1045.0], ['tradehouse.f1', 'td_barrels', 517.3, 1045.0], ['tradehouse.r0', 'td_crates', 510.5, 1032.4], ['tradehouse.r1', 'td_sacks', 513.5, 1032.4],
       ['tradehouse.r2', 'td_barrels', 516.5, 1032.4], ['tradehouse.r3', 'td_handcart', 519.3, 1032.0], ['tradehouse.sw', 'td_sacks', 504.7, 1037.5], ['tradehouse.se', 'td_crates', 521.3, 1040.5],
-      ['home39.f0', 'td_flowerpots', 525.8, 1045.2], ['home39.f1', 'td_flowerpots', 531.2, 1045.2], ['home39.r0', 'td_beehives', 526.2, 1033.7], ['home39.r1', 'td_shrub_flowering', 529.9, 1034.2],
-      ['home39.r2', 'td_tree_small_b', 531.6, 1033.4], ['home40.f0', 'td_flowerpots', 537.8, 1045.2], ['home40.f1', 'td_shrub_flowering', 543.2, 1045.2], ['home40.r0', 'td_washing_line', 540.0, 1033.7],
+      ['home39.f0', 'td_flowerpots', 525.8, 1045.2], ['home39.f1', 'td_flowerpots', 531.2, 1045.2], ['home39.r0', 'td_beehives', 527.7, 1031.7], ['home39.r1', 'td_shrub_flowering', 530.4, 1032.2],
+      ['home39.r2', 'td_tree_small_b', 531.7, 1031.4], ['home40.f0', 'td_flowerpots', 537.8, 1045.2], ['home40.f1', 'td_shrub_flowering', 543.2, 1045.2], ['home40.r0', 'td_washing_line', 540.0, 1033.7],
       ['home40.r1', 'td_barrels', 543.4, 1034.5], ['home40.r2', 'td_flowerpots', 536.6, 1034.5], ['home42.f0', 'td_flowerpots', 507.8, 1052.8], ['home42.f1', 'td_shrub_flowering', 513.2, 1052.8],
       ['home42.r3', 'td_tree_small', 506.2, 1062.4],
       ['home43.f0', 'td_flowerpots', 519.8, 1052.8], ['home43.f1', 'td_planter_box', 525.2, 1052.8], 
-      ['home44.f0', 'td_flowerpots', 531.8, 1052.8], ['home44.f1', 'td_flowerpots', 537.2, 1052.8], ['home44.r0', 'td_veg_plot', 531.8, 1062.2],
-      ['home44.r1', 'td_veg_plot', 536.4, 1062.2], ['eastrow.lamp1b', 'td_lantern', 499.0, 1051.4], ['eastrow.lamp1a', 'td_lantern', 499.0, 1043.1], ['eastrow.lamp3a', 'td_lantern', 523.0, 1044.1],
+      ['home44.f0', 'td_flowerpots', 531.8, 1052.8], ['home44.f1', 'td_flowerpots', 537.2, 1052.8], ['home44.r0', 'td_veg_plot', 532.2, 1065.6],
+      ['home44.r1', 'td_veg_plot', 535.7, 1065.6], ['eastrow.lamp1b', 'td_lantern', 499.0, 1051.4], ['eastrow.lamp1a', 'td_lantern', 499.0, 1043.1], ['eastrow.lamp3a', 'td_lantern', 523.0, 1044.1],
       ['eastrow.lamp4a', 'td_lantern', 535.0, 1044.1], ['eastrow.lamp5b', 'td_lantern', 546.5, 1051.9], ['eastrow.lamp5a', 'td_lantern', 546.5, 1044.1], ['bell.lamp13a', 'td_lantern', 545.4, 1027.5],
       ['bell.lamp15a', 'td_lantern', 545.4, 1053.0]
     ] },
@@ -7560,10 +7560,10 @@ function genAnniabreen(carve, disc) {
   disc(AL.fork[0] + AO + 1, AL.fork[1] + 1, 5, (x, y) => tSet(x, y, T.RD));
   ANN.roads = { forest: annG(AL.forest), north: annG(AL.north), east: annG(AL.east), cart: annG(AL.cart) };
   const clear = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = Gt(x, y); if (k !== T.WA && k !== T.SH && k !== T.CL && k !== T.SA || t === 'all') S(x, y, typeof t === 'number' ? t : T.G); } };
-  const house = (x, y, w, d, side, mat, role, spur) => {   // a kit building; a short path from the door, then along to a street
+  const house = (x, y, w, d, side, mat, role, spur, turn) => {   // a kit building; a short path from the door, then along to a street (turn: ridge along Y, deeper than wide, door S / N on the gable end)
     for (let yy = y - 1; yy <= y + d; yy++) for (let xx = x - 1; xx <= x + w; xx++) { const k = Gt(xx, yy); if (k === T.TR || k === T.RK || k === T.MR || k === T.CL || k === T.SA) S(xx, yy, T.G); }
     if (side === 'E' || side === 'W') return houseZ(x, y, w, d, side, mat, role, spur);
-    const b = kitBuilding(x + AO, y, w, d, side, mat, role); const dx = x + (w >> 1), dy = side === 'S' ? y + d : y - 1, st = side === 'S' ? 1 : -1;
+    const b = kitBuilding(x + AO, y, w, d, side, mat, role, turn ? { turn: true } : undefined); const dx = x + (w >> 1), dy = side === 'S' ? y + d : y - 1, st = side === 'S' ? 1 : -1;
     for (let k = 0; k < 12; k++) { const yy = dy + k * st; if (k > 2 && spur === undefined && (Gt(dx, yy) === T.RD || Gt(dx + 1, yy) === T.RD)) break; if (k > 2 && spur !== undefined) break;
       for (const ox of [0, 1]) { const t = Gt(dx + ox, yy); if (t === T.FL || t === T.WA || t === T.WL || t === T.FN || t === T.BR || t === T.SBR) { k = 99; break; } S(dx + ox, yy, T.RD); } }
     if (spur !== undefined) { const yy = dy + 2 * st; for (let xx = Math.min(dx, spur); xx <= Math.max(dx, spur); xx++) for (const oy of [0, 1]) { const t = Gt(xx, yy + oy); if (t !== T.FL && t !== T.WA && t !== T.WL) S(xx, yy + oy, T.RD); } }
@@ -7607,10 +7607,10 @@ function genAnniabreen(carve, disc) {
     for (let x = 878; x <= 1006; x++) for (const y of [545, 546]) if (Gt(x, y) !== T.WA) S(x, y, T.RD);
     for (let x = 931; x <= 1003; x++) for (const y of [556, 557]) { const t = Gt(x, y); if (t !== T.WA && t !== T.SH && t !== T.BR) S(x, y, T.RD); else if (t === T.SH) S(x, y, T.BR); }
     house(880, 535, 8, 4, 'S', 'timber', 'vespar_tailor'); house(892, 535, 8, 4, 'S', 'timber', 'vespar_tinker'); house(916, 535, 10, 4, 'S', 'timber', 'vespar_supply');
-    for (const x of [950, 962, 976]) house(x, 533, 8, 4, 'S', 'timber', 'house');
-    for (const x of [944, 980]) house(x, 549, 6, 4, 'N', 'timber', 'house'); house(963, 549, 4, 6, 'W', 'timber', 'house', 546);
+    house(952, 529, 4, 8, 'S', 'timber', 'house', undefined, true); house(962, 533, 8, 4, 'S', 'timber', 'house'); house(978, 529, 4, 8, 'S', 'timber', 'house', undefined, true);   // both diagonals side by side (turned: deeper than wide)
+    house(945, 549, 4, 6, 'N', 'timber', 'house', undefined, true); house(980, 549, 6, 4, 'N', 'timber', 'house'); house(963, 547, 4, 8, 'W', 'timber', 'house', 546);
     // East bank: a row of houses and the footbridge
-    for (const x of [890, 936]) house(x, 500, 8, 4, 'S', 'timber', 'house'); house(920, 498, 4, 6, 'E', 'timber', 'house', 506); for (let x = 888; x <= 950; x++) for (const y of [506, 507]) if (Gt(x, y) !== T.WA && Gt(x, y) !== T.FL) S(x, y, T.RD);
+    house(892, 496, 4, 8, 'S', 'timber', 'house', undefined, true); house(936, 500, 8, 4, 'S', 'timber', 'house'); house(920, 498, 4, 8, 'E', 'timber', 'house', 506); for (let x = 888; x <= 950; x++) for (const y of [506, 507]) if (Gt(x, y) !== T.WA && Gt(x, y) !== T.FL) S(x, y, T.RD);
     // Customs Island: warehouses, the fish market and the harbour
     for (let x = 943; x <= 1015; x++) for (const y of [595, 596, 597]) if (Gt(x, y) !== T.WA) S(x, y, T.RD); for (let y = 582; y <= 597; y++) for (const x of [948, 949]) if (Gt(x, y) !== T.WA) S(x, y, T.RD);
     house(943, 575, 9, 4, 'S', 'stone', 'vespar_fishhall'); house(921, 573, 7, 4, 'S', 'stone', 'vespar_hall');
@@ -7670,7 +7670,7 @@ function genAnniabreen(carve, disc) {
     // the walled college: south arch from the lane, far arch to the library and the observatory
     const [wx0, wy0, wx1, wy1] = [1234, 572, 1296, 634];
     for (let y = wy0; y <= wy1; y++) for (let x = wx0; x <= wx1; x++) { const e = x === wx0 || x === wx1 || y === wy0 || y === wy1; if (e) { if ((y === wy0 || y === wy1) && x >= 1262 && x <= 1266) S(x, y, T.RD); else S(x, y, T.WL); } else S(x, y, T.RD); }
-    house(1238, 620, 9, 4, 'N', 'stone', 'moon_bank'); house(1284, 620, 9, 4, 'N', 'stone', 'moon_mage');
+    house(1240, 620, 4, 8, 'N', 'stone', 'moon_bank', undefined, true); house(1286, 620, 4, 8, 'N', 'stone', 'moon_mage', undefined, true);   // turned, gable doors onto the college court
     house(1238, 580, 14, 6, 'S', 'stone', 'college_hall'); house(1276, 580, 14, 6, 'S', 'stone', 'college_hall');
     road([[1264, 572], [1264, 540], [1266, 470], [1264, 446]], 3); house(1236, 528, 16, 6, 'S', 'stone', 'moon_library', 1264);
     const ob = house(AL.obs[0], AL.obs[1], 12, 6, 'S', 'stone', 'moon_observatory'); lm('dome', AL.obs[0] + 6, AL.obs[1] + 3, { d: AL.obs[0] + 12 + AL.obs[1] + 6 + .4 }); void ob;
@@ -8199,22 +8199,22 @@ const AB_PLAN = {
     // the Lute Quarter (north of Guild Street)
     { id: 'lute', role: 'ab_lute_inn', n: 'The Lute & Laurel', x: 420, y: 874, w: 12, d: 6, door: 'N', mat: 'timber', district: 'north', kind: 'inn', svc: 'inn' },
     { id: 'conservatory', role: 'ab_music', n: 'Abeerdoom Conservatory', x: 394, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'music', svc: 'music' },
-    { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 420, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', turn: 1, kind: 'shop', svc: 'bowyer' },
+    { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 422, y: 894, w: 6, d: 12, door: 'S', mat: 'timber', district: 'north', turn: 1, kind: 'shop', svc: 'bowyer' },
     { id: 'clothier', role: 'ab_clothier', n: 'Weft & Warp', x: 434, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', kind: 'shop', svc: 'clothier' },
     { id: 'guildhall', role: 'ab_guildhall', n: 'Hall of the Free Guilds', x: 448, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'guild', svc: 'guild' },
-    { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 420, y: 916, w: 10, d: 6, door: 'N', mat: 'stone', district: 'north', turn: 1, kind: 'healer', svc: 'healer' },
+    { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 422, y: 916, w: 6, d: 10, door: 'N', mat: 'stone', district: 'north', turn: 1, kind: 'healer', svc: 'healer' },
     { id: 'joinery', role: 'ab_joinery', n: 'Oakheart Joinery', x: 420, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', district: 'trades', kind: 'works', svc: 'carpenter' },
     { id: 'tannery', role: 'ab_tannery', n: 'Hidewater Tannery', x: 434, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', open: 'S', district: 'trades', kind: 'works', svc: 'tanner' },
     { id: 'office', role: 'ab_office', n: 'The Crown Office', x: 390, y: 948, w: 20, d: 10, door: 'S', mat: 'stone', district: 'trades', kind: 'hall', svc: 'directions' },
     // Guild Street and Crown Road
     { id: 'forge', role: 'ab_smith', n: 'Kingsforge', x: 420, y: 944, w: 12, d: 6, door: 'N', mat: 'stone', open: 'N', district: 'trades', kind: 'forge', svc: 'smith' },
-    { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 436, y: 944, w: 8, d: 6, door: 'N', mat: 'stone', district: 'trades', turn: 1, kind: 'shop', svc: 'armourer' },
+    { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 437, y: 944, w: 6, d: 10, door: 'N', mat: 'stone', district: 'trades', turn: 1, kind: 'shop', svc: 'armourer' },
     { id: 'drawbridge', role: 'ab_drawbridge_inn', n: 'The Drawbridge', x: 446, y: 974, w: 16, d: 10, door: 'S', mat: 'timber', district: 'trades', kind: 'inn', svc: 'tavern' },
     { id: 'mint', role: 'ab_mint', n: 'Royal Mint', x: 446, y: 996, w: 14, d: 8, door: 'N', mat: 'stone', district: 'trades', kind: 'hall' },
     // Exchange Square
     { id: 'westbank', role: 'ab_westbank', n: 'West Bank', x: 392, y: 1021, w: 16, d: 10, door: 'S', mat: 'stone', district: 'exchange', kind: 'bank', svc: 'bank' },
-    { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 422, y: 1023, w: 8, d: 8, door: 'S', mat: 'stone', district: 'exchange', turn: 1, kind: 'shop', svc: 'jeweller' },
-    { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 434, y: 1023, w: 10, d: 8, door: 'S', mat: 'timber', district: 'exchange', turn: 1, kind: 'shop', svc: 'provisioner' },
+    { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 423, y: 1021, w: 6, d: 10, door: 'S', mat: 'stone', district: 'exchange', turn: 1, kind: 'shop', svc: 'jeweller' },
+    { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 436, y: 1019, w: 6, d: 12, door: 'S', mat: 'timber', district: 'exchange', turn: 1, kind: 'shop', svc: 'provisioner' },
     { id: 'kingsrest', role: 'ab_kingsrest_inn', n: 'The King’s Rest', x: 390, y: 1066, w: 14, d: 8, door: 'N', mat: 'darktimber', wing: { at: 'W', w: 6, d: 6, door: 'S' }, district: 'exchange', kind: 'inn', svc: 'inn' },
     { id: 'exchangehall', role: 'ab_exchange', n: 'Exchange Hall', x: 422, y: 1066, w: 12, d: 8, door: 'N', mat: 'stone', district: 'exchange', kind: 'shop', svc: 'outfitter' },
     // the Royal Docks
@@ -8228,10 +8228,10 @@ const AB_PLAN = {
     { id: 'mews', role: 'ab_mews', n: 'The King’s Mews', x: 284, y: 1094, w: 14, d: 6, door: 'S', mat: 'timber', open: 'S', district: 'gates', kind: 'stable', svc: 'stable' },
     // East Abeerdoom
     { id: 'lantern', role: 'ab_lantern_inn', n: 'The Lantern Gate', x: 556, y: 872, w: 14, d: 8, door: 'N', mat: 'timber', district: 'east', kind: 'inn', svc: 'inn' },
-    { id: 'needle', role: 'ab_needle', n: 'The Gilded Needle', x: 506, y: 978, w: 10, d: 8, door: 'S', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'tailor' },
+    { id: 'needle', role: 'ab_needle', n: 'The Gilded Needle', x: 508, y: 974, w: 6, d: 12, door: 'S', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'tailor' },
     { id: 'temple', role: 'ab_temple', n: 'Hall of Lanterns', x: 556, y: 966, w: 22, d: 20, door: 'S', mat: 'stone', district: 'east', kind: 'temple', svc: 'temple' },
-    { id: 'spire', role: 'ab_spire', n: 'The Azure Spire', x: 506, y: 994, w: 10, d: 8, door: 'N', mat: 'stone', district: 'east', turn: 1, kind: 'mage', svc: 'mage' },
-    { id: 'mortar', role: 'ab_mortar', n: 'Mortar & Moon', x: 520, y: 994, w: 8, d: 6, door: 'N', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'reagents' },
+    { id: 'spire', role: 'ab_spire', n: 'The Azure Spire', x: 508, y: 994, w: 6, d: 12, door: 'N', mat: 'stone', district: 'east', turn: 1, kind: 'mage', svc: 'mage' },
+    { id: 'mortar', role: 'ab_mortar', n: 'Mortar & Moon', x: 521, y: 994, w: 6, d: 10, door: 'N', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'reagents' },
     { id: 'mercy', role: 'ab_mercy', n: 'Mercy House', x: 532, y: 994, w: 12, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'healer', svc: 'healer' },
     { id: 'eastward', role: 'ab_eastward', n: 'Eastward Watch House', x: 556, y: 994, w: 14, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'hall', svc: 'watch' },
     { id: 'tradehouse', role: 'ab_tradehouse', n: 'Rivergate Trading House', x: 506, y: 1034, w: 14, d: 10, door: 'S', mat: 'stone', district: 'east', kind: 'shop', svc: 'provisioner' },
@@ -8246,19 +8246,19 @@ const AB_PLAN = {
     { id: 'mausoleum', role: 'ab_mausoleum', n: 'The Royal Mausoleum', x: 300, y: 815, w: 14, d: 10, door: 'S', mat: 'stone', district: 'grave', kind: 'tomb' },
     { id: 'chapel', role: 'ab_chapel', n: 'Chapel of Rest', x: 300, y: 847, w: 12, d: 8, door: 'N', mat: 'stone', district: 'grave', kind: 'chapel' },
     { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', wing: { at: 'W', w: 4, d: 6 }, district: 'mine', kind: 'shop' } ],
-  /* homes: [x, y, w, d, door, mat] — houses between the stone civic buildings. Door E / W: the house is turned (ridge "/") and fronts a north-south lane shared with its neighbour (an E house and the W house across a 4-tile lane); N / S: fronts the east-west street. Footprints vary (6 or 8 wide, 6 to 10 deep) and so do walls and roofs (timber, whitewash, dark timber); a 7th entry gives a slate-roofed house an L wing (kitBuildingL: { at, w, d }) */
-  homes: [[436, 874, 8, 6, 'E', 'darktimber'], [448, 874, 8, 6, 'W', 'timber'], [460, 874, 8, 6, 'N', 'timber'], [434, 916, 8, 8, 'E', 'darktimber'],
-    [446, 916, 6, 6, 'W', 'whitewash'], [458, 916, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [448, 930, 8, 6, 'E', 'timber'], [460, 930, 8, 6, 'W', 'darktimber'],
-    [450, 944, 6, 8, 'E', 'timber'], [460, 944, 8, 6, 'W', 'timber'], [420, 978, 8, 6, 'E', 'whitewash'], [432, 978, 8, 6, 'W', 'timber'],
-    [420, 996, 8, 10, 'E', 'whitewash'], [432, 996, 8, 6, 'W', 'whitewash'], [438, 1066, 8, 6, 'N', 'darktimber', { at: 'E', w: 4, d: 6 }],
-    [452, 1034, 6, 6, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber', { at: 'S', w: 6, d: 4 }], [454, 1056, 6, 6, 'E', 'whitewash'], [464, 1056, 6, 8, 'W', 'timber'],
-    [512, 874, 8, 8, 'E', 'whitewash'], [524, 874, 8, 6, 'W', 'whitewash'], [536, 874, 8, 6, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
-    [590, 874, 8, 6, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [512, 898, 8, 6, 'E', 'timber'], [524, 898, 8, 6, 'W', 'whitewash'],
-    [536, 898, 8, 6, 'N', 'whitewash'], [512, 950, 8, 8, 'E', 'darktimber'], [524, 950, 8, 6, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
-    [520, 980, 8, 6, 'E', 'whitewash'], [532, 980, 6, 6, 'W', 'darktimber'], [584, 978, 8, 8, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
-    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [612, 994, 8, 6, 'N', 'whitewash'], [524, 1036, 8, 8, 'E', 'whitewash'],
-    [536, 1036, 6, 6, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 8, 'E', 'darktimber'], [518, 1054, 6, 8, 'W', 'timber'],
-    [530, 1054, 8, 6, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
+  /* homes: [x, y, w, d, door, mat] — houses between the stone civic buildings. Door E / W: the house is turned (ridge "/") and fronts a north-south lane shared with its neighbour (an E house and the W house across a 4-tile lane); N / S: fronts the east-west street (every other one turned, its door on the gable end). A turned house is deeper than it is wide (w < d), so its long walls and ridges run SW to NE on screen; an unturned one is wider than deep. Footprints vary (4 to 8 wide, 6 to 10 deep) and so do walls and roofs (timber, whitewash, dark timber); a 7th entry gives a slate-roofed house an L wing (kitBuildingL: { at, w, d }) */
+  homes: [[438, 874, 6, 10, 'E', 'darktimber'], [448, 874, 6, 10, 'W', 'timber'], [460, 874, 8, 6, 'N', 'timber'], [436, 916, 6, 10, 'E', 'darktimber'],
+    [446, 916, 4, 8, 'W', 'whitewash'], [458, 916, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [450, 928, 6, 10, 'E', 'timber'], [460, 928, 6, 10, 'W', 'darktimber'],
+    [450, 944, 6, 10, 'E', 'timber'], [460, 944, 6, 10, 'W', 'timber'], [422, 978, 6, 10, 'E', 'whitewash'], [432, 978, 6, 10, 'W', 'timber'],
+    [422, 996, 6, 12, 'E', 'whitewash'], [432, 996, 6, 10, 'W', 'whitewash'], [438, 1066, 8, 6, 'N', 'darktimber', { at: 'E', w: 4, d: 6 }],
+    [454, 1034, 4, 8, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber', { at: 'S', w: 6, d: 4 }], [456, 1056, 4, 8, 'E', 'whitewash'], [464, 1056, 6, 10, 'W', 'timber'],
+    [514, 874, 6, 10, 'E', 'whitewash'], [524, 874, 6, 10, 'W', 'whitewash'], [537, 874, 6, 10, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
+    [591, 874, 6, 10, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [514, 898, 6, 10, 'E', 'timber'], [524, 898, 6, 10, 'W', 'whitewash'],
+    [537, 898, 6, 10, 'N', 'whitewash'], [514, 950, 6, 10, 'E', 'darktimber'], [524, 950, 6, 10, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
+    [522, 978, 6, 10, 'E', 'whitewash'], [532, 980, 4, 8, 'W', 'darktimber'], [585, 976, 6, 10, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
+    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [613, 994, 6, 10, 'N', 'whitewash'], [526, 1034, 6, 10, 'E', 'whitewash'],
+    [536, 1036, 4, 8, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 10, 'E', 'darktimber'], [518, 1054, 6, 10, 'W', 'timber'],
+    [531, 1054, 6, 10, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
   /* streets: t 'RD' grey cobbles, 'DI' packed earth; w = half width (annAlong radius) */
   streets: [
     { id: 'mineroad', n: 'Mine Road', t: 'RD', w: 1.6, pts: [[591, 866], [591, 848]] },
@@ -8416,7 +8416,7 @@ function genAbeerdoom(carve, disc) {
   for (const b of M.buildings) AB.b[b.id] = build(b);
   AB.homes = M.homes.map(([x, y, w, d, door, mt, wg], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: door === 'N' || door === 'S' ? i % 2 : 0, mat: mt || 'timber', kind: 'home', wing: wg }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
   // the lanes: an E house and the W house across from it share a north-south lane, cut from the street at each end through the door tiles
-  for (const h of AB.homes) if (h.door === 'E') { const o = AB.homes.find(q => q.door === 'W' && q.y === h.y && q.x > h.x + h.w && q.x - h.x - h.w <= 6); if (!o) continue;
+  for (const h of AB.homes) if (h.door === 'E') { const o = AB.homes.find(q => q.door === 'W' && q.y < h.y + h.d && h.y < q.y + q.d && q.x > h.x + h.w && q.x - h.x - h.w <= 6); if (!o) continue;
     const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
     for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
@@ -8429,8 +8429,8 @@ function genAbeerdoom(carve, disc) {
     STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' });
     // the Castle Kitchens hearth: a permanent public cooking fire against the north wall, east of the butcher's block and clear of the south door
     const kc = AB.b.kitchens; if (kc) { const hx = kc.x + 11, hy = kc.y + 1; S(hx, hy, T.FP); STATIONS.push({ k: 'fire', x: hx, y: hy, town: 'abeerdoom' }); }
-    // Mortar & Moon: the capital's alchemy still (Abeerdoom had none, so a starting alchemist could not brew a single potion); east side inside, clear of the north door and Nim Halloway
-    const mm = AB.b.mortar; if (mm) { const sx = mm.x + 6, sy = mm.y + 1; S(sx, sy, T.ST); STATIONS.push({ k: 'still', x: sx, y: sy, town: 'abeerdoom' }); } }
+    // Mortar & Moon: the capital's alchemy still (Abeerdoom had none, so a starting alchemist could not brew a single potion); west side inside, clear of the north door, the walk in and Nim Halloway
+    const mm = AB.b.mortar; if (mm) { const sx = mm.x + 1, sy = mm.y + 3; S(sx, sy, T.ST); STATIONS.push({ k: 'still', x: sx, y: sy, town: 'abeerdoom' }); } }
   S(M.shrine[0], M.shrine[1], T.AK); SHRINES.push({ id: 'abeerdoom', n: 'Abeerdoom shrine', x: M.shrine[0], y: M.shrine[1] });
   // 7. lamps along the main routes, on the bridges' ends and at the gates
   for (const [x, y] of [[412, 1036], [446, 1036], [412, 1061], [446, 1060], [384, 986], [384, 995], [418, 986], [418, 942], [418, 914], [418, 870], [466, 1044], [466, 1052], [498, 1044], [498, 1052],

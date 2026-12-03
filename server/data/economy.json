@@ -1,7 +1,7 @@
 {
  "format": 1,
  "build": "0.143",
- "world": "a3994cd5",
+ "world": "8eb4e8f2",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -35,7 +35,7 @@
    "role": "armourer",
    "kind": "shop",
    "name": "Hester Vane, armourer",
-   "x": 439,
+   "x": 440,
    "y": 945.6,
    "town": "abeerdoom"
   },
@@ -188,8 +188,8 @@
    "role": "fletcher",
    "kind": "shop",
    "name": "Ewart Yarrow, bowyer",
-   "x": 423,
-   "y": 899.6,
+   "x": 425,
+   "y": 895.6,
    "town": "abeerdoom"
   },
   {
@@ -197,7 +197,7 @@
    "role": "healer",
    "kind": "trainer",
    "name": "Brother Cael, healer",
-   "x": 424.5,
+   "x": 426.5,
    "y": 918.6,
    "town": "abeerdoom"
   },
@@ -233,7 +233,7 @@
    "role": "healer",
    "kind": "trainer",
    "name": "Sister Ewe, healer",
-   "x": 1423.5,
+   "x": 1421.5,
    "y": 397.6,
    "town": "mynoc"
   },
@@ -341,8 +341,8 @@
    "role": "jeweller",
    "kind": "shop",
    "name": "Mireille Dask, jeweller",
-   "x": 425,
-   "y": 1024.6,
+   "x": 426,
+   "y": 1022.6,
    "town": "abeerdoom"
   },
   {
@@ -359,7 +359,7 @@
    "role": "mage",
    "kind": "shop",
    "name": "Magister Vell Arrant",
-   "x": 509.5,
+   "x": 511.5,
    "y": 997,
    "town": "abeerdoom"
   },
@@ -449,8 +449,8 @@
    "role": "provisioner",
    "kind": "shop",
    "name": "Hal Brightwater, provisioner",
-   "x": 437.5,
-   "y": 1024.6,
+   "x": 439.5,
+   "y": 1020.6,
    "town": "abeerdoom"
   },
   {
@@ -494,7 +494,7 @@
    "role": "reagents",
    "kind": "shop",
    "name": "Nim Halloway, reagent seller",
-   "x": 523,
+   "x": 524,
    "y": 995.6,
    "town": "abeerdoom"
   },
@@ -611,8 +611,8 @@
    "role": "tailor",
    "kind": "shop",
    "name": "Corisande Gale, tailor",
-   "x": 509,
-   "y": 979.6,
+   "x": 511,
+   "y": 975.6,
    "town": "abeerdoom"
   },
   {

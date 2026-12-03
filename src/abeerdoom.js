@@ -65,22 +65,22 @@ const AB_PLAN = {
     // the Lute Quarter (north of Guild Street)
     { id: 'lute', role: 'ab_lute_inn', n: 'The Lute & Laurel', x: 420, y: 874, w: 12, d: 6, door: 'N', mat: 'timber', district: 'north', kind: 'inn', svc: 'inn' },
     { id: 'conservatory', role: 'ab_music', n: 'Abeerdoom Conservatory', x: 394, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'music', svc: 'music' },
-    { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 420, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', turn: 1, kind: 'shop', svc: 'bowyer' },
+    { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 422, y: 894, w: 6, d: 12, door: 'S', mat: 'timber', district: 'north', turn: 1, kind: 'shop', svc: 'bowyer' },
     { id: 'clothier', role: 'ab_clothier', n: 'Weft & Warp', x: 434, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', kind: 'shop', svc: 'clothier' },
     { id: 'guildhall', role: 'ab_guildhall', n: 'Hall of the Free Guilds', x: 448, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'guild', svc: 'guild' },
-    { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 420, y: 916, w: 10, d: 6, door: 'N', mat: 'stone', district: 'north', turn: 1, kind: 'healer', svc: 'healer' },
+    { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 422, y: 916, w: 6, d: 10, door: 'N', mat: 'stone', district: 'north', turn: 1, kind: 'healer', svc: 'healer' },
     { id: 'joinery', role: 'ab_joinery', n: 'Oakheart Joinery', x: 420, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', district: 'trades', kind: 'works', svc: 'carpenter' },
     { id: 'tannery', role: 'ab_tannery', n: 'Hidewater Tannery', x: 434, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', open: 'S', district: 'trades', kind: 'works', svc: 'tanner' },
     { id: 'office', role: 'ab_office', n: 'The Crown Office', x: 390, y: 948, w: 20, d: 10, door: 'S', mat: 'stone', district: 'trades', kind: 'hall', svc: 'directions' },
     // Guild Street and Crown Road
     { id: 'forge', role: 'ab_smith', n: 'Kingsforge', x: 420, y: 944, w: 12, d: 6, door: 'N', mat: 'stone', open: 'N', district: 'trades', kind: 'forge', svc: 'smith' },
-    { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 436, y: 944, w: 8, d: 6, door: 'N', mat: 'stone', district: 'trades', turn: 1, kind: 'shop', svc: 'armourer' },
+    { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 437, y: 944, w: 6, d: 10, door: 'N', mat: 'stone', district: 'trades', turn: 1, kind: 'shop', svc: 'armourer' },
     { id: 'drawbridge', role: 'ab_drawbridge_inn', n: 'The Drawbridge', x: 446, y: 974, w: 16, d: 10, door: 'S', mat: 'timber', district: 'trades', kind: 'inn', svc: 'tavern' },
     { id: 'mint', role: 'ab_mint', n: 'Royal Mint', x: 446, y: 996, w: 14, d: 8, door: 'N', mat: 'stone', district: 'trades', kind: 'hall' },
     // Exchange Square
     { id: 'westbank', role: 'ab_westbank', n: 'West Bank', x: 392, y: 1021, w: 16, d: 10, door: 'S', mat: 'stone', district: 'exchange', kind: 'bank', svc: 'bank' },
-    { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 422, y: 1023, w: 8, d: 8, door: 'S', mat: 'stone', district: 'exchange', turn: 1, kind: 'shop', svc: 'jeweller' },
-    { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 434, y: 1023, w: 10, d: 8, door: 'S', mat: 'timber', district: 'exchange', turn: 1, kind: 'shop', svc: 'provisioner' },
+    { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 423, y: 1021, w: 6, d: 10, door: 'S', mat: 'stone', district: 'exchange', turn: 1, kind: 'shop', svc: 'jeweller' },
+    { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 436, y: 1019, w: 6, d: 12, door: 'S', mat: 'timber', district: 'exchange', turn: 1, kind: 'shop', svc: 'provisioner' },
     { id: 'kingsrest', role: 'ab_kingsrest_inn', n: 'The King’s Rest', x: 390, y: 1066, w: 14, d: 8, door: 'N', mat: 'darktimber', wing: { at: 'W', w: 6, d: 6, door: 'S' }, district: 'exchange', kind: 'inn', svc: 'inn' },
     { id: 'exchangehall', role: 'ab_exchange', n: 'Exchange Hall', x: 422, y: 1066, w: 12, d: 8, door: 'N', mat: 'stone', district: 'exchange', kind: 'shop', svc: 'outfitter' },
     // the Royal Docks
@@ -94,10 +94,10 @@ const AB_PLAN = {
     { id: 'mews', role: 'ab_mews', n: 'The King’s Mews', x: 284, y: 1094, w: 14, d: 6, door: 'S', mat: 'timber', open: 'S', district: 'gates', kind: 'stable', svc: 'stable' },
     // East Abeerdoom
     { id: 'lantern', role: 'ab_lantern_inn', n: 'The Lantern Gate', x: 556, y: 872, w: 14, d: 8, door: 'N', mat: 'timber', district: 'east', kind: 'inn', svc: 'inn' },
-    { id: 'needle', role: 'ab_needle', n: 'The Gilded Needle', x: 506, y: 978, w: 10, d: 8, door: 'S', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'tailor' },
+    { id: 'needle', role: 'ab_needle', n: 'The Gilded Needle', x: 508, y: 974, w: 6, d: 12, door: 'S', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'tailor' },
     { id: 'temple', role: 'ab_temple', n: 'Hall of Lanterns', x: 556, y: 966, w: 22, d: 20, door: 'S', mat: 'stone', district: 'east', kind: 'temple', svc: 'temple' },
-    { id: 'spire', role: 'ab_spire', n: 'The Azure Spire', x: 506, y: 994, w: 10, d: 8, door: 'N', mat: 'stone', district: 'east', turn: 1, kind: 'mage', svc: 'mage' },
-    { id: 'mortar', role: 'ab_mortar', n: 'Mortar & Moon', x: 520, y: 994, w: 8, d: 6, door: 'N', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'reagents' },
+    { id: 'spire', role: 'ab_spire', n: 'The Azure Spire', x: 508, y: 994, w: 6, d: 12, door: 'N', mat: 'stone', district: 'east', turn: 1, kind: 'mage', svc: 'mage' },
+    { id: 'mortar', role: 'ab_mortar', n: 'Mortar & Moon', x: 521, y: 994, w: 6, d: 10, door: 'N', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'reagents' },
     { id: 'mercy', role: 'ab_mercy', n: 'Mercy House', x: 532, y: 994, w: 12, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'healer', svc: 'healer' },
     { id: 'eastward', role: 'ab_eastward', n: 'Eastward Watch House', x: 556, y: 994, w: 14, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'hall', svc: 'watch' },
     { id: 'tradehouse', role: 'ab_tradehouse', n: 'Rivergate Trading House', x: 506, y: 1034, w: 14, d: 10, door: 'S', mat: 'stone', district: 'east', kind: 'shop', svc: 'provisioner' },
@@ -112,19 +112,19 @@ const AB_PLAN = {
     { id: 'mausoleum', role: 'ab_mausoleum', n: 'The Royal Mausoleum', x: 300, y: 815, w: 14, d: 10, door: 'S', mat: 'stone', district: 'grave', kind: 'tomb' },
     { id: 'chapel', role: 'ab_chapel', n: 'Chapel of Rest', x: 300, y: 847, w: 12, d: 8, door: 'N', mat: 'stone', district: 'grave', kind: 'chapel' },
     { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', wing: { at: 'W', w: 4, d: 6 }, district: 'mine', kind: 'shop' } ],
-  /* homes: [x, y, w, d, door, mat] — houses between the stone civic buildings. Door E / W: the house is turned (ridge "/") and fronts a north-south lane shared with its neighbour (an E house and the W house across a 4-tile lane); N / S: fronts the east-west street. Footprints vary (6 or 8 wide, 6 to 10 deep) and so do walls and roofs (timber, whitewash, dark timber); a 7th entry gives a slate-roofed house an L wing (kitBuildingL: { at, w, d }) */
-  homes: [[436, 874, 8, 6, 'E', 'darktimber'], [448, 874, 8, 6, 'W', 'timber'], [460, 874, 8, 6, 'N', 'timber'], [434, 916, 8, 8, 'E', 'darktimber'],
-    [446, 916, 6, 6, 'W', 'whitewash'], [458, 916, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [448, 930, 8, 6, 'E', 'timber'], [460, 930, 8, 6, 'W', 'darktimber'],
-    [450, 944, 6, 8, 'E', 'timber'], [460, 944, 8, 6, 'W', 'timber'], [420, 978, 8, 6, 'E', 'whitewash'], [432, 978, 8, 6, 'W', 'timber'],
-    [420, 996, 8, 10, 'E', 'whitewash'], [432, 996, 8, 6, 'W', 'whitewash'], [438, 1066, 8, 6, 'N', 'darktimber', { at: 'E', w: 4, d: 6 }],
-    [452, 1034, 6, 6, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber', { at: 'S', w: 6, d: 4 }], [454, 1056, 6, 6, 'E', 'whitewash'], [464, 1056, 6, 8, 'W', 'timber'],
-    [512, 874, 8, 8, 'E', 'whitewash'], [524, 874, 8, 6, 'W', 'whitewash'], [536, 874, 8, 6, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
-    [590, 874, 8, 6, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [512, 898, 8, 6, 'E', 'timber'], [524, 898, 8, 6, 'W', 'whitewash'],
-    [536, 898, 8, 6, 'N', 'whitewash'], [512, 950, 8, 8, 'E', 'darktimber'], [524, 950, 8, 6, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
-    [520, 980, 8, 6, 'E', 'whitewash'], [532, 980, 6, 6, 'W', 'darktimber'], [584, 978, 8, 8, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
-    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [612, 994, 8, 6, 'N', 'whitewash'], [524, 1036, 8, 8, 'E', 'whitewash'],
-    [536, 1036, 6, 6, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 8, 'E', 'darktimber'], [518, 1054, 6, 8, 'W', 'timber'],
-    [530, 1054, 8, 6, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
+  /* homes: [x, y, w, d, door, mat] — houses between the stone civic buildings. Door E / W: the house is turned (ridge "/") and fronts a north-south lane shared with its neighbour (an E house and the W house across a 4-tile lane); N / S: fronts the east-west street (every other one turned, its door on the gable end). A turned house is deeper than it is wide (w < d), so its long walls and ridges run SW to NE on screen; an unturned one is wider than deep. Footprints vary (4 to 8 wide, 6 to 10 deep) and so do walls and roofs (timber, whitewash, dark timber); a 7th entry gives a slate-roofed house an L wing (kitBuildingL: { at, w, d }) */
+  homes: [[438, 874, 6, 10, 'E', 'darktimber'], [448, 874, 6, 10, 'W', 'timber'], [460, 874, 8, 6, 'N', 'timber'], [436, 916, 6, 10, 'E', 'darktimber'],
+    [446, 916, 4, 8, 'W', 'whitewash'], [458, 916, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [450, 928, 6, 10, 'E', 'timber'], [460, 928, 6, 10, 'W', 'darktimber'],
+    [450, 944, 6, 10, 'E', 'timber'], [460, 944, 6, 10, 'W', 'timber'], [422, 978, 6, 10, 'E', 'whitewash'], [432, 978, 6, 10, 'W', 'timber'],
+    [422, 996, 6, 12, 'E', 'whitewash'], [432, 996, 6, 10, 'W', 'whitewash'], [438, 1066, 8, 6, 'N', 'darktimber', { at: 'E', w: 4, d: 6 }],
+    [454, 1034, 4, 8, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber', { at: 'S', w: 6, d: 4 }], [456, 1056, 4, 8, 'E', 'whitewash'], [464, 1056, 6, 10, 'W', 'timber'],
+    [514, 874, 6, 10, 'E', 'whitewash'], [524, 874, 6, 10, 'W', 'whitewash'], [537, 874, 6, 10, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
+    [591, 874, 6, 10, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [514, 898, 6, 10, 'E', 'timber'], [524, 898, 6, 10, 'W', 'whitewash'],
+    [537, 898, 6, 10, 'N', 'whitewash'], [514, 950, 6, 10, 'E', 'darktimber'], [524, 950, 6, 10, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
+    [522, 978, 6, 10, 'E', 'whitewash'], [532, 980, 4, 8, 'W', 'darktimber'], [585, 976, 6, 10, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
+    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [613, 994, 6, 10, 'N', 'whitewash'], [526, 1034, 6, 10, 'E', 'whitewash'],
+    [536, 1036, 4, 8, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 10, 'E', 'darktimber'], [518, 1054, 6, 10, 'W', 'timber'],
+    [531, 1054, 6, 10, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
   /* streets: t 'RD' grey cobbles, 'DI' packed earth; w = half width (annAlong radius) */
   streets: [
     { id: 'mineroad', n: 'Mine Road', t: 'RD', w: 1.6, pts: [[591, 866], [591, 848]] },
@@ -282,7 +282,7 @@ function genAbeerdoom(carve, disc) {
   for (const b of M.buildings) AB.b[b.id] = build(b);
   AB.homes = M.homes.map(([x, y, w, d, door, mt, wg], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: door === 'N' || door === 'S' ? i % 2 : 0, mat: mt || 'timber', kind: 'home', wing: wg }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
   // the lanes: an E house and the W house across from it share a north-south lane, cut from the street at each end through the door tiles
-  for (const h of AB.homes) if (h.door === 'E') { const o = AB.homes.find(q => q.door === 'W' && q.y === h.y && q.x > h.x + h.w && q.x - h.x - h.w <= 6); if (!o) continue;
+  for (const h of AB.homes) if (h.door === 'E') { const o = AB.homes.find(q => q.door === 'W' && q.y < h.y + h.d && h.y < q.y + q.d && q.x > h.x + h.w && q.x - h.x - h.w <= 6); if (!o) continue;
     const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
     for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
@@ -295,8 +295,8 @@ function genAbeerdoom(carve, disc) {
     STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' });
     // the Castle Kitchens hearth: a permanent public cooking fire against the north wall, east of the butcher's block and clear of the south door
     const kc = AB.b.kitchens; if (kc) { const hx = kc.x + 11, hy = kc.y + 1; S(hx, hy, T.FP); STATIONS.push({ k: 'fire', x: hx, y: hy, town: 'abeerdoom' }); }
-    // Mortar & Moon: the capital's alchemy still (Abeerdoom had none, so a starting alchemist could not brew a single potion); east side inside, clear of the north door and Nim Halloway
-    const mm = AB.b.mortar; if (mm) { const sx = mm.x + 6, sy = mm.y + 1; S(sx, sy, T.ST); STATIONS.push({ k: 'still', x: sx, y: sy, town: 'abeerdoom' }); } }
+    // Mortar & Moon: the capital's alchemy still (Abeerdoom had none, so a starting alchemist could not brew a single potion); west side inside, clear of the north door, the walk in and Nim Halloway
+    const mm = AB.b.mortar; if (mm) { const sx = mm.x + 1, sy = mm.y + 3; S(sx, sy, T.ST); STATIONS.push({ k: 'still', x: sx, y: sy, town: 'abeerdoom' }); } }
   S(M.shrine[0], M.shrine[1], T.AK); SHRINES.push({ id: 'abeerdoom', n: 'Abeerdoom shrine', x: M.shrine[0], y: M.shrine[1] });
   // 7. lamps along the main routes, on the bridges' ends and at the gates
   for (const [x, y] of [[412, 1036], [446, 1036], [412, 1061], [446, 1060], [384, 986], [384, 995], [418, 986], [418, 942], [418, 914], [418, 870], [466, 1044], [466, 1052], [498, 1044], [498, 1052],
