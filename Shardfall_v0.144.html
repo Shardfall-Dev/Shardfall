@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.142</title>
+<title>Shardfall v0.144</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -6452,25 +6452,25 @@ const MYNOC_PLAN = {
     { no: 7, id: 'butcher', role: 'mynoc_butcher', n: 'The Cleaver Block', x: 527, y: 280, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'shop', rooms: 1 },
     { no: 8, id: 'supply', role: 'mynoc_supply', n: 'Wick & Wedge', x: 571, y: 281, w: 8, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'shop', rooms: 1 },
     { no: 9, id: 'milepost', role: 'mynoc_milepost', n: 'The Milepost', x: 546, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', district: 'arrival', kind: 'shop' },
-    { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 306, w: 8, d: 4, door: 'S', mat: 'stone', district: 'rivet', turn: 1, kind: 'healer' },
+    { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 306, w: 8, d: 4, door: 'W', mat: 'stone', district: 'rivet', kind: 'healer' },
     { no: 11, id: 'petition', role: 'mynoc_petition', n: 'Petition House', x: 522, y: 318, w: 8, d: 4, door: 'S', mat: 'stone', district: 'arrival', turn: 1, kind: 'hall' },
     { no: 12, id: 'oath', role: 'mynoc_oath', n: 'The Iron Oath', x: 497, y: 318, w: 10, d: 4, door: 'N', mat: 'timber', district: 'artisan', kind: 'guild' },
     { no: 13, id: 'weigh', role: 'mynoc_weigh', n: 'The Weigh House', x: 577, y: 292, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'ore', kind: 'works' },
     { no: 14, id: 'guild', role: 'mynoc_guild', n: 'Deepdelvers’ Hall', x: 555, y: 278, w: 12, d: 6, door: 'S', mat: 'stone', district: 'workers', kind: 'guild' },
-    { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'S', mat: 'timber', district: 'rivet', turn: 1, kind: 'shop', rooms: 1 },
+    { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'E', mat: 'timber', district: 'rivet', kind: 'shop', rooms: 1 },
     { no: 16, id: 'architect', role: 'mynoc_architect', n: 'Beam & Measure', x: 499, y: 300, w: 8, d: 6, door: 'S', mat: 'stone', district: 'artisan', kind: 'shop' },
     { no: 17, id: 'tannery', role: 'mynoc_tannery', n: 'Barkvat Yard', x: 612, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'edge', kind: 'works' },
     { no: 18, id: 'inn', role: 'mynoc_inn', n: 'The Copper Kettle', x: 537, y: 278, w: 12, d: 6, door: 'S', mat: 'timber', district: 'workers', kind: 'inn', rooms: 3 },
     // homes: a foreman's house, a shared bunkhouse and miners' cottages stepping up the slope (rooms over shops above)
     { id: 'foreman', role: 'mynoc_foreman', n: 'Foreman’s house', x: 512, y: 258, w: 8, d: 6, door: 'S', mat: 'stone', district: 'workers', turn: 1, kind: 'home', home: 4 },
     { id: 'bunkhouse', role: 'mynoc_bunkhouse', n: 'Bunkhouse', x: 544, y: 268, w: 12, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'home', home: 8 },
-    { id: 'cottage1', role: 'cottage', n: 'Cottage', x: 505, y: 281, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'home', home: 2 },
-    { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 281, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 505, y: 268, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'home', home: 2 },
-    { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 268, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage1', role: 'cottage', n: 'Cottage', x: 505, y: 281, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 281, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 505, y: 268, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 268, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
     { id: 'cottage5', role: 'cottage', n: 'Cottage', x: 530, y: 267, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'home', home: 2 },
-    { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 523, y: 260, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 260, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'home', home: 2 } ],
+    { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 523, y: 260, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 260, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 } ],
   /* streets: t 'RD' cobbles, 'DI' packed earth; w = half width in tiles (annAlong radius) */
   streets: [
     { id: 'arrival', n: 'South Road', t: 'RD', w: 1.6, pts: [[531, 344], [535, 334], [539, 324], [543, 314]] },
@@ -6497,6 +6497,8 @@ const MYNOC_PLAN = {
     { id: 'tanyard', n: 'Barkvat frames', t: 'DI', rect: [621, 322, 628, 328] },
     { id: 'kitchen', n: 'Butcher’s delivery yard', t: 'DI', rect: [527, 276, 533, 279] } ],
   /* exposed bedrock: Steep Row bends around it */
+  /* lanes [x0, y0, x1, y1]: packed-earth ways for the doors on the west and east walls: the two alleys between cottages, the Cut between Cog & Pin and the Quiet Ward */
+  lanes: [[511, 281, 513, 287], [511, 268, 513, 273], [529, 260, 531, 265], [575, 306, 577, 309]],
   bedrock: [[521, 268, 527, 275]],
   shrine: [548, 303],
   anchors: {
@@ -6536,9 +6538,11 @@ function annMynoc(H) {
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
-    if (b.open) continue; const dx = b.x + (b.w >> 1), st = b.door === 'S' ? 1 : -1, dy = b.door === 'S' ? b.y + b.d : b.y - 1;
+    if (b.open || b.door === 'E' || b.door === 'W') continue; const dx = b.x + (b.w >> 1), st = b.door === 'S' ? 1 : -1, dy = b.door === 'S' ? b.y + b.d : b.y - 1;
     for (let k = 0; k < 3; k++) { const yy = dy + k * st, t = Gt(dx, yy); if (t !== T.G && k) break; if (t === T.G) S(dx, yy, T.DI); }
   }
+  // lanes: short north-south ways beside the turned buildings whose doors open on the west or east wall (a house's door onto the street, two doors across an alley)
+  for (const [x0, y0, x1, y1] of M.lanes) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const t = Gt(x, y); if (t === T.G || t === T.TR || t === T.DI) S(x, y, T.DI); }
   // 4. the forge and anvil stations (the player's smithing), the shrine on its old tile, lantern posts at the junctions
   const fg = [562, 295], an = [563, 296]; S(fg[0], fg[1], T.FG); S(an[0], an[1], T.AN);   // the anvil within 2 m of the forge (anvilHasForge)
   STATIONS.push({ k: 'forge', x: fg[0] + AO, y: fg[1], town: 'mynoc' }, { k: 'anvil', x: an[0] + AO, y: an[1], town: 'mynoc' });
@@ -6823,7 +6827,7 @@ const TD_STREET = ['td_bench_wood', 'td_flowerbed', 'td_tree_small', 'td_shrub_r
 function tdHas(id) { return typeof ENV_SPR !== 'undefined' && !!ENV_SPR[id]; }
 function tdRad(id) { const c = ENV_COL[id]; return c ? Math.max(c[0][2], c[0][3]) : 0; }
 function tdInB(x, y, m) { for (const B of KBUILD) if (x >= B.x - m && x < B.x + B.w + m && y >= B.y - m && y < B.y + B.h + m) return B; return null; }
-function tdDoorNear(x, y, r) { for (const B of KBUILD) { const d = B.door; if (!d) continue; const fy = d.side === 'S' ? d.y + 1.5 : d.y - 1.5; if (Math.abs(x - (d.x + .5)) < 1.6 + r && Math.abs(y - fy) < 2.6 + r) return true; } return false; }
+function tdDoorNear(x, y, r) { for (const B of KBUILD) { const d = B.door; if (!d) continue; if (d.axis === 'z') { const fx = d.side === 'E' ? d.x + 1.5 : d.x - 1.5; if (Math.abs(y - (d.y + .5)) < 1.6 + r && Math.abs(x - fx) < 2.6 + r) return true; continue; } const fy = d.side === 'S' ? d.y + 1.5 : d.y - 1.5; if (Math.abs(x - (d.x + .5)) < 1.6 + r && Math.abs(y - fy) < 2.6 + r) return true; } return false; }
 let TD_GROUND = null;   // made on first use (T is defined later in the build)
 /* a spot is free when the ground is open, nothing blocks within the prop's radius plus a walking ring, it is outside every
    building (or inside the given one) and clear of door approaches and other decoration */
@@ -7222,8 +7226,8 @@ const TD_AUTHORED = {
       ['guildhall.f4', 'td_lantern', 449.1, 907.5], ['guildhall.f5', 'td_lantern', 463.9, 908.0], ['bowyer.f0', 'td_bow_rack', 422.6, 907.4], ['bowyer.f1', 'td_hay_bales', 428.5, 907.4],
       ['clothier.f0', 'td_dress_form', 436.6, 907.3], ['clothier.f1', 'td_flowerpots', 442.4, 907.2], ['healer_w.f0', 'td_herb_rack', 422.5, 914.8], ['healer_w.f1', 'td_flowerbed', 428.5, 914.7],
       ['healer_w.f2', 'td_flowerpots', 420.9, 914.8], ['healer_w.r0', 'td_veg_plot', 425.5, 924.2], ['healer_w.r1', 'td_herb_rack', 422.5, 923.7], ['healer_w.r2', 'td_shrub_round', 428.7, 923.8],
-      ['healer_w.se', 'td_flowerpots', 431.3, 919.9], ['home4.f0', 'td_flowerpots', 435.8, 914.8], ['home4.f1', 'td_flowerpots', 441.2, 914.8], ['home4.r0', 'td_beehives', 436.2, 924.3],
-      ['home4.r1', 'td_shrub_flowering', 439.9, 923.8], ['home4.r2', 'td_tree_small_b', 441.6, 924.6], ['home5.f0', 'td_flowerpots', 447.8, 914.8], ['home5.f1', 'td_shrub_flowering', 453.2, 914.8],
+      ['healer_w.se', 'td_flowerpots', 431.3, 919.9], ['home4.f0', 'td_flowerpots', 435.8, 914.8], ['home4.f1', 'td_flowerpots', 441.2, 914.8], 
+      ['home5.f0', 'td_flowerpots', 447.8, 914.8], ['home5.f1', 'td_shrub_flowering', 453.2, 914.8],
       ['home5.r0', 'td_washing_line', 450.0, 924.3], ['home5.r1', 'td_barrels', 453.4, 923.5], ['home5.r2', 'td_flowerpots', 446.6, 923.5], ['home6.f0', 'td_flowerpots', 459.8, 914.8],
       ['home6.f1', 'td_planter_box', 465.2, 914.8], ['home6.r0', 'td_chicken_coop', 461.0, 924.2], ['home6.r1', 'td_hay_bales', 464.6, 923.7], ['home6.r2', 'td_firewood', 458.4, 923.6],
       ['lute.lamp3b', 'td_lantern', 419.0, 913.4], ['lute.lamp3a', 'td_lantern', 419.0, 909.6], ['lute.lamp4b', 'td_lantern', 433.0, 914.4], ['lute.lamp4a', 'td_lantern', 433.0, 909.6],
@@ -7243,7 +7247,7 @@ const TD_AUTHORED = {
       ['forge.r2', 'td_barrels', 430.0, 951.6], ['forge.r3', 'td_cart_wheel', 420.9, 951.6], ['forge.r4', 'td_firewood', 432.1, 951.8], ['forge.sw', 'td_crates', 418.7, 946.1],
       ['forge.se', 'td_sacks', 433.3, 947.9], ['armoury.f0', 'td_armor_plate', 437.6, 942.6], ['armoury.f1', 'td_shield_display', 443.4, 942.6], ['armoury.r0', 'td_crates', 438.5, 951.6],
       ['armoury.r1', 'td_barrels', 442.5, 951.6], ['armoury.r2', 'td_weapon_rack', 440.5, 951.7], ['armoury.se', 'td_polearm_rack', 445.3, 947.9], ['home9.f0', 'td_flowerpots', 449.8, 942.8],
-      ['home9.f1', 'td_planter_box', 455.2, 942.8], ['home9.r0', 'td_chicken_coop', 451.0, 952.2], ['home9.r1', 'td_hay_bales', 454.6, 951.7], ['home9.r2', 'td_firewood', 448.4, 951.6],
+      ['home9.f1', 'td_planter_box', 455.2, 942.8], ['home9.r2', 'td_firewood', 448.4, 951.6],
       ['home10.f0', 'td_flowerpots', 461.8, 942.8], ['home10.f1', 'td_planter_box', 467.2, 942.8], ['home10.r0', 'td_chicken_coop', 463.0, 952.2], ['home10.r1', 'td_hay_bales', 466.6, 951.7],
       ['home10.r2', 'td_firewood', 460.4, 951.6], ['guild.lamp3b', 'td_lantern', 413.5, 942.4], ['guild.lamp3a', 'td_lantern', 413.5, 937.6], ['guild.lamp5b', 'td_lantern', 438.5, 942.4],
       ['guild.lamp5a', 'td_lantern', 437.5, 937.6], ['guild.lamp6b', 'td_lantern', 450.0, 941.9], ['guild.lamp6a', 'td_lantern', 450.0, 938.1], ['guild.lamp7b', 'td_lantern', 462.0, 941.9],
@@ -7264,7 +7268,7 @@ const TD_AUTHORED = {
       ['drawbridge.se', 'td_barrels', 463.3, 980.5], ['home11.f0', 'td_flowerpots', 421.8, 985.2], ['home11.f1', 'td_shrub_flowering', 427.2, 985.2], ['home11.r0', 'td_washing_line', 424.0, 975.7],
       ['home11.r1', 'td_barrels', 427.4, 976.5], ['home11.r2', 'td_flowerpots', 420.6, 976.5], ['home12.f0', 'td_flowerpots', 433.8, 985.2], ['home12.f1', 'td_planter_box', 439.2, 985.2],
       ['home12.r0', 'td_chicken_coop', 435.0, 975.8], ['home12.r1', 'td_hay_bales', 438.6, 976.3], ['home12.r2', 'td_firewood', 432.4, 976.4], ['home13.f0', 'td_flowerpots', 421.8, 994.8],
-      ['home13.f1', 'td_flowerpots', 427.2, 994.8], ['home13.r0', 'td_beehives', 422.2, 1004.3], ['home13.r1', 'td_shrub_flowering', 425.9, 1003.8], ['home13.r2', 'td_tree_small_b', 427.6, 1004.6],
+      ['home13.f1', 'td_flowerpots', 427.2, 994.8], 
       ['home14.f0', 'td_flowerpots', 433.8, 994.8], ['home14.f1', 'td_shrub_flowering', 439.2, 994.8], ['home14.r0', 'td_firewood', 434.0, 1003.6], ['home14.r1', 'td_firewood', 436.4, 1003.7],
       ['home14.r2', 'td_sacks', 438.8, 1003.6], ['home14.r3', 'td_tree_small', 432.2, 1004.4], ['mint.f0', 'td_torch_post', 450.1, 994.7], ['mint.f1', 'td_torch_post', 456.9, 994.7],
       ['mint.f2', 'td_weapon_rack', 447.5, 994.7], ['mint.f3', 'td_polearm_rack', 459.5, 994.7], ['mint.r0', 'td_crates', 451.0, 1005.7], ['mint.r1', 'td_sacks', 456.0, 1005.7],
@@ -7280,8 +7284,8 @@ const TD_AUTHORED = {
       ['lantern.f0', 'td_barrels', 559.7, 870.8], ['lantern.f1', 'td_barrels', 567.3, 870.8], ['lantern.f2', 'td_bench_wood', 557.7, 870.9], ['lantern.f3', 'td_bench_wood', 569.3, 870.9],
       ['lantern.r0', 'td_bench_wood', 560.0, 881.7], ['lantern.r1', 'td_bench_wood', 567.0, 881.7], ['lantern.r2', 'td_barrels', 563.5, 881.7], ['lantern.r3', 'td_lantern_double', 563.5, 883.4],
       ['lantern.r4', 'td_tree_small', 556.9, 882.6], ['lantern.r5', 'td_tree_small_b', 570.1, 883.0], ['lantern.r6', 'td_flowerpots', 563.5, 885.0], ['lantern.sw', 'td_hay_bales', 554.7, 874.8],
-      ['home20.f0', 'td_flowerpots', 513.8, 872.8], ['home20.f1', 'td_shrub_flowering', 519.2, 872.8], ['home20.r0', 'td_washing_line', 516.0, 882.3], ['home20.r1', 'td_barrels', 519.4, 881.5],
-      ['home20.r2', 'td_flowerpots', 512.6, 881.5], ['home21.f0', 'td_flowerpots', 525.8, 872.8], ['home21.f1', 'td_planter_box', 531.2, 872.8], ['home21.r0', 'td_chicken_coop', 527.0, 882.2],
+      ['home20.f0', 'td_flowerpots', 513.8, 872.8], ['home20.f1', 'td_shrub_flowering', 519.2, 872.8], 
+      ['home21.f0', 'td_flowerpots', 525.8, 872.8], ['home21.f1', 'td_planter_box', 531.2, 872.8], ['home21.r0', 'td_chicken_coop', 527.0, 882.2],
       ['home21.r1', 'td_hay_bales', 530.6, 881.7], ['home21.r2', 'td_firewood', 524.4, 881.6], ['home22.f0', 'td_flowerpots', 537.8, 872.8], ['home22.f1', 'td_flowerpots', 543.2, 872.8],
       ['home22.r0', 'td_beehives', 538.2, 882.3], ['home22.r1', 'td_shrub_flowering', 541.9, 881.8], ['home22.r2', 'td_tree_small_b', 543.6, 882.6], ['home23.f0', 'td_flowerpots', 577.8, 872.8],
       ['home23.f1', 'td_shrub_flowering', 583.2, 872.8], ['home23.r0', 'td_firewood', 578.0, 881.6], ['home23.r1', 'td_firewood', 580.4, 881.7], ['home23.r2', 'td_sacks', 582.8, 881.6],
@@ -7375,9 +7379,9 @@ const TD_AUTHORED = {
       ['home39.f0', 'td_flowerpots', 525.8, 1045.2], ['home39.f1', 'td_flowerpots', 531.2, 1045.2], ['home39.r0', 'td_beehives', 526.2, 1033.7], ['home39.r1', 'td_shrub_flowering', 529.9, 1034.2],
       ['home39.r2', 'td_tree_small_b', 531.6, 1033.4], ['home40.f0', 'td_flowerpots', 537.8, 1045.2], ['home40.f1', 'td_shrub_flowering', 543.2, 1045.2], ['home40.r0', 'td_washing_line', 540.0, 1033.7],
       ['home40.r1', 'td_barrels', 543.4, 1034.5], ['home40.r2', 'td_flowerpots', 536.6, 1034.5], ['home42.f0', 'td_flowerpots', 507.8, 1052.8], ['home42.f1', 'td_shrub_flowering', 513.2, 1052.8],
-      ['home42.r0', 'td_firewood', 508.0, 1061.6], ['home42.r1', 'td_firewood', 510.4, 1061.7], ['home42.r2', 'td_sacks', 512.8, 1061.6], ['home42.r3', 'td_tree_small', 506.2, 1062.4],
-      ['home43.f0', 'td_flowerpots', 519.8, 1052.8], ['home43.f1', 'td_planter_box', 525.2, 1052.8], ['home43.r0', 'td_chicken_coop', 521.0, 1062.2], ['home43.r1', 'td_hay_bales', 524.6, 1061.7],
-      ['home43.r2', 'td_firewood', 518.4, 1061.6], ['home44.f0', 'td_flowerpots', 531.8, 1052.8], ['home44.f1', 'td_flowerpots', 537.2, 1052.8], ['home44.r0', 'td_veg_plot', 531.8, 1062.2],
+      ['home42.r3', 'td_tree_small', 506.2, 1062.4],
+      ['home43.f0', 'td_flowerpots', 519.8, 1052.8], ['home43.f1', 'td_planter_box', 525.2, 1052.8], 
+      ['home44.f0', 'td_flowerpots', 531.8, 1052.8], ['home44.f1', 'td_flowerpots', 537.2, 1052.8], ['home44.r0', 'td_veg_plot', 531.8, 1062.2],
       ['home44.r1', 'td_veg_plot', 536.4, 1062.2], ['eastrow.lamp1b', 'td_lantern', 499.0, 1051.4], ['eastrow.lamp1a', 'td_lantern', 499.0, 1043.1], ['eastrow.lamp3a', 'td_lantern', 523.0, 1044.1],
       ['eastrow.lamp4a', 'td_lantern', 535.0, 1044.1], ['eastrow.lamp5b', 'td_lantern', 546.5, 1051.9], ['eastrow.lamp5a', 'td_lantern', 546.5, 1044.1], ['bell.lamp13a', 'td_lantern', 545.4, 1027.5],
       ['bell.lamp15a', 'td_lantern', 545.4, 1053.0]
@@ -8247,14 +8251,19 @@ const AB_PLAN = {
     { id: 'mausoleum', role: 'ab_mausoleum', n: 'The Royal Mausoleum', x: 300, y: 815, w: 14, d: 10, door: 'S', mat: 'stone', district: 'grave', kind: 'tomb' },
     { id: 'chapel', role: 'ab_chapel', n: 'Chapel of Rest', x: 300, y: 847, w: 12, d: 8, door: 'N', mat: 'stone', district: 'grave', kind: 'chapel' },
     { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', district: 'mine', kind: 'shop' } ],
-  /* homes: [x, y, w, d, door] — plaster-and-timber houses between the stone civic buildings */
-  homes: [[436, 874, 8, 6, 'N'], [448, 874, 8, 6, 'N'], [460, 874, 8, 6, 'N'], [434, 916, 8, 6, 'N'], [446, 916, 8, 6, 'N'], [458, 916, 8, 6, 'N'], [448, 930, 8, 6, 'S'], [460, 930, 8, 6, 'S'],
-    [448, 944, 8, 6, 'N'], [460, 944, 8, 6, 'N'], [420, 978, 8, 6, 'S'], [432, 978, 8, 6, 'S'], [420, 996, 8, 6, 'N'], [432, 996, 8, 6, 'N'], [438, 1066, 8, 6, 'N'],
-    [450, 1034, 8, 6, 'S'], [462, 1034, 8, 6, 'S'], [452, 1056, 8, 6, 'N'], [464, 1056, 6, 6, 'N'],
-    [512, 874, 8, 6, 'N'], [524, 874, 8, 6, 'N'], [536, 874, 8, 6, 'N'], [576, 874, 8, 6, 'N'], [590, 874, 8, 6, 'N'], [612, 874, 8, 6, 'N'],
-    [512, 898, 8, 6, 'N'], [524, 898, 8, 6, 'N'], [536, 898, 8, 6, 'N'], [512, 950, 8, 8, 'S'], [524, 950, 8, 8, 'S'], [536, 950, 8, 8, 'S'],
-    [520, 980, 8, 6, 'S'], [532, 980, 8, 6, 'S'], [584, 978, 8, 8, 'S'], [612, 978, 10, 8, 'S'], [576, 994, 8, 6, 'N'], [590, 994, 8, 6, 'N'], [612, 994, 8, 6, 'N'],
-    [524, 1036, 8, 8, 'S'], [536, 1036, 8, 8, 'S'], [588, 1036, 8, 8, 'S'], [506, 1054, 8, 6, 'N'], [518, 1054, 8, 6, 'N'], [530, 1054, 8, 6, 'N'], [612, 1036, 8, 8, 'S'] ],
+  /* homes: [x, y, w, d, door, mat] — houses between the stone civic buildings. Door E / W: the house is turned (ridge "/") and fronts a north-south lane shared with its neighbour (an E house and the W house across a 4-tile lane); N / S: fronts the east-west street. Footprints vary (6 or 8 wide, 6 to 10 deep) and so do walls and roofs (timber, whitewash, dark timber) */
+  homes: [[436, 874, 8, 6, 'E', 'darktimber'], [448, 874, 8, 6, 'W', 'timber'], [460, 874, 8, 6, 'N', 'timber'], [434, 916, 8, 8, 'E', 'darktimber'],
+    [446, 916, 6, 6, 'W', 'whitewash'], [458, 916, 8, 6, 'N', 'darktimber'], [448, 930, 8, 6, 'E', 'timber'], [460, 930, 8, 6, 'W', 'darktimber'],
+    [450, 944, 6, 8, 'E', 'timber'], [460, 944, 8, 6, 'W', 'timber'], [420, 978, 8, 6, 'E', 'whitewash'], [432, 978, 8, 6, 'W', 'timber'],
+    [420, 996, 8, 10, 'E', 'whitewash'], [432, 996, 8, 6, 'W', 'whitewash'], [438, 1066, 8, 6, 'N', 'darktimber'],
+    [452, 1034, 6, 6, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber'], [454, 1056, 6, 6, 'E', 'whitewash'], [464, 1056, 6, 8, 'W', 'timber'],
+    [512, 874, 8, 8, 'E', 'whitewash'], [524, 874, 8, 6, 'W', 'whitewash'], [536, 874, 8, 6, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
+    [590, 874, 8, 6, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [512, 898, 8, 6, 'E', 'timber'], [524, 898, 8, 6, 'W', 'whitewash'],
+    [536, 898, 8, 6, 'N', 'whitewash'], [512, 950, 8, 8, 'E', 'darktimber'], [524, 950, 8, 6, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
+    [520, 980, 8, 6, 'E', 'whitewash'], [532, 980, 6, 6, 'W', 'darktimber'], [584, 978, 8, 8, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
+    [576, 994, 8, 6, 'N', 'darktimber'], [590, 994, 8, 6, 'N', 'whitewash'], [612, 994, 8, 6, 'N', 'whitewash'], [524, 1036, 8, 8, 'E', 'whitewash'],
+    [536, 1036, 6, 6, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 8, 'E', 'darktimber'], [518, 1054, 6, 8, 'W', 'timber'],
+    [530, 1054, 8, 6, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
   /* streets: t 'RD' grey cobbles, 'DI' packed earth; w = half width (annAlong radius) */
   streets: [
     { id: 'mineroad', n: 'Mine Road', t: 'RD', w: 1.6, pts: [[591, 866], [591, 848]] },
@@ -8406,10 +8415,15 @@ function genAbeerdoom(carve, disc) {
     const B = kitBuilding(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open, turn: b.turn });
     Object.assign(B, { id: home ? b.id : 'ab_' + b.id, n: b.n, kind: b.kind, town: 'abeerdoom', beds: home ? 2 : 0 });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';
-    if (!b.open) doorPath(b.x + (b.w >> 1), b.door === 'S' ? b.y + b.d : b.y - 1, b.door);
+    if (!b.open && b.door !== 'E' && b.door !== 'W') doorPath(b.x + (b.w >> 1), b.door === 'S' ? b.y + b.d : b.y - 1, b.door);
     return B; };
   for (const b of M.buildings) AB.b[b.id] = build(b);
-  AB.homes = M.homes.map(([x, y, w, d, door], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: i % 2, mat: 'timber', kind: 'home' }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
+  AB.homes = M.homes.map(([x, y, w, d, door, mt], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: door === 'N' || door === 'S' ? i % 2 : 0, mat: mt || 'timber', kind: 'home' }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
+  // the lanes: an E house and the W house across from it share a north-south lane, cut from the street at each end through the door tiles
+  for (const h of AB.homes) if (h.door === 'E') { const o = AB.homes.find(q => q.door === 'W' && q.y === h.y && q.x > h.x + h.w && q.x - h.x - h.w <= 6); if (!o) continue;
+    const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
+    for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });
@@ -8461,7 +8475,7 @@ function genAbeerdoom(carve, disc) {
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
-  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '→ the Royal Docks · Exchange Square']);
+  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
   sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
   sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
@@ -8641,7 +8655,7 @@ function abTalk(n) {
   if (n.role === 'royalboat') { if (P.ghost) return say(n, 'I cannot carry the dead. Find a healer first.'), true; const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return false;
     const fromA = Math.hypot(rt.a.x - n.x, rt.a.y - n.y) < Math.hypot(rt.b.x - n.x, rt.b.y - n.y); const to = fromA ? rt.b : rt.a; annTravel(to, `You sail to ${to.n}.`); return true; }
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
-  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.'])); return true; }
+  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
 }
 /* the Vespar captain of the royal packet answers on the far end too */
@@ -13360,7 +13374,7 @@ function sndTick() {
     const wa = near(t => t === T.WA, 13); if (wa) { opts.push(['world.surf', wa, 2]); if (z === 'quay' || z === 'beacon' || z === 'wreck') opts.push(['world.gull', { x: wa.x + (r() - .5) * 6, y: wa.y + (r() - .5) * 6 }, 1]); }
     if (z === 'ashfen' || z === 'silt' || z === 'ford' || z === 'camp') { const m = near(t => t === T.SH || t === T.RB || t === T.MR, 10); if (m) opts.push(['world.marsh', m, 2]); }
     if (z === 'beacon' || z === 'pine') opts.push(['world.wind', { x: P.x + (r() - .5) * 8, y: P.y + (r() - .5) * 8 }, 1]);
-    if (z === 'bell' && !still) opts.push(['world.bell', { x: ZONES.bell.cx + .5, y: ZONES.bell.cy + .5 }, 1, 1]);   // landmark: not again while you stand still
+    if (z === 'bell' && !still) opts.push(['world.bell', { x: ZONES.bellsite.cx + .5, y: ZONES.bellsite.cy + .5 }, 1, 1]);   // landmark: not again while you stand still
   }
   if (!opts.length) return; let tot = 0; for (const o of opts) tot += o[2]; let k = r() * tot, o = opts[0]; for (const c of opts) { k -= c[2]; if (k <= 0) { o = c; break; } }
   if (SFXA.play(o[0], { pos: o[1], amb: true, key: 'amb' }) && o[3]) SND.ambPos = { x: P.x, y: P.y };
@@ -14372,7 +14386,8 @@ const blockedAt = (fx, fy) => BLK[tAt(Math.floor(fx), Math.floor(fy))] === 1;
 const ZONES = {
   quay: { n: 'Saltmarsh Quay', x0: 56, y0: 262, x1: 128, y1: 338, guarded: true },
   camp: { n: 'Ashfen outlaw camp', cx: 472, cy: 290, r: 13 },
-  bell: { n: 'Sunken Bell', cx: 360, cy: 172, r: 12 },
+  bell: { n: 'old bell ruin', cx: 360, cy: 172, r: 12 },   // the Sunken Bell's first ruin in Ashfen: abandoned with the old start, its way down moved to Abeerdoom (zone 'bellruin')
+  bellsite: { n: 'Sunken Bell', cx: 244, cy: 1164, r: 6 },   // the Sunken Bell's ruin on the harbour shore south-west of Abeerdoom's West Gate (genBellSite)
   homes: { n: 'Homestead Belt (leases in M3)', x0: 230, y0: 80, x1: 420, y1: 128 } };
 /* dungeon levels: sealed 90×90 pockets of the one world map, reached by stairs (no loading screen). dg: which dungeon · zone: its zone id ·
    grade: the mining grade of its rock faces. The Sunken Bell's three come first; Hollowdeep's are added by src/hollowdeep.js (v0.91). */
@@ -14381,6 +14396,7 @@ function levelOf(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV 
 function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
   const lv = levelOf(x, y); if (lv) return lv.zone;
+  if (Math.hypot(x - ZONES.bellsite.cx, y - ZONES.bellsite.cy) < ZONES.bellsite.r + 4) return 'bell';
   if (x >= SW || y >= SW) return annZone(x, y);
   const cz = cemZoneAt(x, y); if (cz) return cz;
   const q = ZONES.quay; if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return 'quay';
@@ -14389,14 +14405,14 @@ function zoneAt(x, y) {
   if (Math.abs(x - riverX(y)) < 10 && Math.abs(y - 300) < 14) return 'ford';
   if (Math.hypot(x - LM.wreck.x, y - LM.wreck.y) < 24) return 'wreck';
   if (Math.hypot(x - ZONES.camp.cx, y - ZONES.camp.cy) < ZONES.camp.r + 2) return 'camp';
-  if (Math.hypot(x - ZONES.bell.cx, y - ZONES.bell.cy) < ZONES.bell.r + 4) return 'bell';
+  if (Math.hypot(x - ZONES.bell.cx, y - ZONES.bell.cy) < ZONES.bell.r + 4) return 'bellruin';
   if (Math.hypot(x - LM.pine.x, y - LM.pine.y) < 50) return 'pine';
   if (x > 400 && y > 370) return 'silt';
   const h = ZONES.homes; if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) return 'homes';
   if (x > 375) return 'ashfen';
   return 'roads';
 }
-const ZONE_NAME = { bell1: 'Sunken Bell · upper vault', bell2: 'Sunken Bell · drowned nave', bell3: 'Sunken Bell · bell chamber', quay: 'Saltmarsh Quay · protected', beacon: 'Shore Beacon · protected', safe: 'Protected road', cross: 'Brine Crossroads · wilderness', ford: 'Reedwater Ford · wilderness', wreck: 'Wreck Strand · wilderness', pine: 'Pinewatch Woods · wilderness', silt: 'Siltmarsh · wilderness', camp: 'Ashfen outlaw camp · unguarded', bell: 'Sunken Bell · sealed', homes: 'Homestead Belt', ashfen: 'Ashfen · wilderness', roads: 'Brine Roads · wilderness' };
+const ZONE_NAME = { bell1: 'Sunken Bell · upper vault', bell2: 'Sunken Bell · drowned nave', bell3: 'Sunken Bell · bell chamber', quay: 'Saltmarsh Quay · protected', beacon: 'Shore Beacon · protected', safe: 'Protected road', cross: 'Brine Crossroads · wilderness', ford: 'Reedwater Ford · wilderness', wreck: 'Wreck Strand · wilderness', pine: 'Pinewatch Woods · wilderness', silt: 'Siltmarsh · wilderness', camp: 'Ashfen outlaw camp · unguarded', bell: 'Sunken Bell · wilderness', bellruin: 'Old bell ruin · wilderness', homes: 'Homestead Belt', ashfen: 'Ashfen · wilderness', roads: 'Brine Roads · wilderness' };
 Object.assign(ZONE_NAME, ANN_ZONE_NAME); ZONE_NAME.cem_quay = 'Quayside Cemetery · wilderness';
 /* node tier by distance from the Quay: 0 (diff 15), 1 (45), 2 (70), rare 3 (85) */
 function nodeTier(x, y) {
@@ -14475,8 +14491,9 @@ function genWorld() {
   carve([[459, 290], [c.cx - c.r + 2, 290]], 3, T.RD);
   tSet(c.cx, c.cy, T.AK); tSet(c.cx + 5, c.cy + 4, T.FP); STATIONS.push({ k: 'fire', x: c.cx + 5, y: c.cy + 4 }); tSet(c.cx - 5, c.cy + 5, T.BN); STATIONS.push({ k: 'bench', x: c.cx - 5, y: c.cy + 5 });
   LIGHTS.push({ x: c.cx + 5, y: c.cy + 4, r: 6 });
-  // Sunken Bell ruin: the bell is the way down; a second hatch opens in north Ashfen
-  const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.SD); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
+  /* the old bell ruin (the Sunken Bell's first way down): still carved with the same draws, so the dungeon and everything after it stay put; its stair
+     is rubble now and the way down is the new ruin by Abeerdoom (genBellSite). The north Ashfen hatch below still leads to level 1. */
+  const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.DI); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
   disc(432, 216, 3.5, (x, y) => tSet(x, y, T.DI)); tSet(432, 216, T.SD); carve([[432, 219], [432, 250], [440, 276]], 1, T.DI);
   genDungeon(r, carve);
   for (const [x, y] of [[234, 288], [320, 304], [397, 279]]) placeChest(x, y, 0);
@@ -14492,6 +14509,7 @@ function genWorld() {
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -14520,13 +14538,26 @@ function genDungeon(r, carve) {
   const L1 = rooms[1], L2 = rooms[2], L3 = rooms[3];
   const e1 = st(L1[0], T.SU), e2 = st(L1[L1.length - 1], T.SU), d1 = st(L1[Math.floor(L1.length / 2)], T.SD);
   const u2 = st(L2[0], T.SU), d2 = st(L2[L2.length - 1], T.SD), u3 = st(L3[0], T.SU);
-  link(360, 172, e1[0], e1[1]); link(e1[0], e1[1], 360, 172); link(432, 216, e2[0], e2[1]); link(e2[0], e2[1], 432, 216);
+  const bs = ZONES.bellsite; link(bs.cx, bs.cy, e1[0], e1[1]); link(e1[0], e1[1], bs.cx, bs.cy); link(432, 216, e2[0], e2[1]); link(e2[0], e2[1], 432, 216);
   link(d1[0], d1[1], u2[0], u2[1]); link(u2[0], u2[1], d1[0], d1[1]); link(d2[0], d2[1], u3[0], u3[1]); link(u3[0], u3[1], d2[0], d2[1]);
   const mk = (o, type, max, extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.min(o.w, o.h) / 2 - 1, max, n: 0, next: 0 }, extra || {}));
   const rc = mulberry(2027), rpick = a => a[Math.floor(rc() * a.length)];   // dungeon spawn types and chests: their own seeded stream (Living World Phase 1), the same in every session; the map stream r is untouched
   L1.forEach((o, i) => { if (i === 0 || i === L1.length - 1) return; mk(o, rpick(['spider', 'smuggler', 'skeleton', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, i % 2 ? 1 : 0); });
   L2.forEach((o, i) => { if (i === 0) return; mk(o, rpick(['wisp', 'sentinel', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 1); });
   L3.forEach((o, i) => { if (i === 0) return; if (o.boss) { mk(o, 'bellkeeper', 1, { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; } mk(o, rpick(['sentinel', 'captain', 'wisp']), i % 3 === 0 ? 1 : 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 2); });
+}
+/* the Sunken Bell's ruin by Abeerdoom (owner, 2026-12-03: the beginner dungeon belongs near the capital, where every character starts):
+   a broken ring of old stones on the harbour shore south-west of the West Gate, the fallen bell beside the stair down, a lamp and a signpost,
+   and a dirt path up to the West Road. Its own seeded stream; laid after every population, and no stone goes where a spawner stands. */
+function genBellSite() {
+  const b = ZONES.bellsite, r = mulberry(5021), spawnNear = (x, y) => SPAWNS.some(s => Math.hypot(s.x - x - .5, s.y - y - .5) < 2);
+  for (const [x, y] of lpath(b.cx, b.cy - b.r, 238, 1106)) for (const ox of [0, 1]) { const t = tAt(x + ox, y); if (t === T.G || t === T.TR) tSet(x + ox, y, T.DI); }
+  for (let y = b.cy - b.r - 3; y <= b.cy + b.r + 3; y++) for (let x = b.cx - b.r - 3; x <= b.cx + b.r + 3; x++) if (tAt(x, y) === T.TR && Math.hypot(x - b.cx, y - b.cy) < b.r + 3) tSet(x, y, T.G);   // a clearing round the stones
+  for (let y = b.cy - b.r - 1; y <= b.cy + b.r + 1; y++) for (let x = b.cx - b.r - 1; x <= b.cx + b.r + 1; x++) { const d = Math.hypot(x - b.cx, y - b.cy) / b.r; if (d > 1.05 || tAt(x, y) === T.WA) continue;
+    const gap = Math.abs(x - b.cx) <= 1 && y < b.cy;   // the way in from the path
+    tSet(x, y, d > .8 && !gap && r() < .55 && !spawnNear(x, y) ? T.WL : T.DI); }
+  tSet(b.cx, b.cy, T.SD); tSet(b.cx + 1, b.cy - 1, T.BL); tSet(b.cx - 3, b.cy + 2, T.LP);
+  flm('sign', b.cx - 1.5, b.cy - b.r - 1.5, { col: .12 }); ANN.signs.push({ x: b.cx - 1.5, y: b.cy - b.r - 1.5, lines: ['The Sunken Bell', '↓ the way down: three levels to the Bellkeeper', '↑ the West Road · Abeerdoom'] });
 }
 function lpath(x0, y0, x1, y1) { const out = []; let x = x0, y = y0; while (x !== x1) { out.push([x, y]); x += Math.sign(x1 - x); } while (y !== y1) { out.push([x, y]); y += Math.sign(y1 - y); } out.push([x, y]); return out; }
 
@@ -16483,7 +16514,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper. Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. The Sunken Bell, a drowned ruin on the shore just south-west of Abeerdoom's West Gate, leads down three levels to the Bellkeeper (an old hatch in north Ashfen still reaches its upper vault). Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;

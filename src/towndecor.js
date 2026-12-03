@@ -47,7 +47,7 @@ const TD_STREET = ['td_bench_wood', 'td_flowerbed', 'td_tree_small', 'td_shrub_r
 function tdHas(id) { return typeof ENV_SPR !== 'undefined' && !!ENV_SPR[id]; }
 function tdRad(id) { const c = ENV_COL[id]; return c ? Math.max(c[0][2], c[0][3]) : 0; }
 function tdInB(x, y, m) { for (const B of KBUILD) if (x >= B.x - m && x < B.x + B.w + m && y >= B.y - m && y < B.y + B.h + m) return B; return null; }
-function tdDoorNear(x, y, r) { for (const B of KBUILD) { const d = B.door; if (!d) continue; const fy = d.side === 'S' ? d.y + 1.5 : d.y - 1.5; if (Math.abs(x - (d.x + .5)) < 1.6 + r && Math.abs(y - fy) < 2.6 + r) return true; } return false; }
+function tdDoorNear(x, y, r) { for (const B of KBUILD) { const d = B.door; if (!d) continue; if (d.axis === 'z') { const fx = d.side === 'E' ? d.x + 1.5 : d.x - 1.5; if (Math.abs(y - (d.y + .5)) < 1.6 + r && Math.abs(x - fx) < 2.6 + r) return true; continue; } const fy = d.side === 'S' ? d.y + 1.5 : d.y - 1.5; if (Math.abs(x - (d.x + .5)) < 1.6 + r && Math.abs(y - fy) < 2.6 + r) return true; } return false; }
 let TD_GROUND = null;   // made on first use (T is defined later in the build)
 /* a spot is free when the ground is open, nothing blocks within the prop's radius plus a walking ring, it is outside every
    building (or inside the given one) and clear of door approaches and other decoration */
@@ -446,8 +446,8 @@ const TD_AUTHORED = {
       ['guildhall.f4', 'td_lantern', 449.1, 907.5], ['guildhall.f5', 'td_lantern', 463.9, 908.0], ['bowyer.f0', 'td_bow_rack', 422.6, 907.4], ['bowyer.f1', 'td_hay_bales', 428.5, 907.4],
       ['clothier.f0', 'td_dress_form', 436.6, 907.3], ['clothier.f1', 'td_flowerpots', 442.4, 907.2], ['healer_w.f0', 'td_herb_rack', 422.5, 914.8], ['healer_w.f1', 'td_flowerbed', 428.5, 914.7],
       ['healer_w.f2', 'td_flowerpots', 420.9, 914.8], ['healer_w.r0', 'td_veg_plot', 425.5, 924.2], ['healer_w.r1', 'td_herb_rack', 422.5, 923.7], ['healer_w.r2', 'td_shrub_round', 428.7, 923.8],
-      ['healer_w.se', 'td_flowerpots', 431.3, 919.9], ['home4.f0', 'td_flowerpots', 435.8, 914.8], ['home4.f1', 'td_flowerpots', 441.2, 914.8], ['home4.r0', 'td_beehives', 436.2, 924.3],
-      ['home4.r1', 'td_shrub_flowering', 439.9, 923.8], ['home4.r2', 'td_tree_small_b', 441.6, 924.6], ['home5.f0', 'td_flowerpots', 447.8, 914.8], ['home5.f1', 'td_shrub_flowering', 453.2, 914.8],
+      ['healer_w.se', 'td_flowerpots', 431.3, 919.9], ['home4.f0', 'td_flowerpots', 435.8, 914.8], ['home4.f1', 'td_flowerpots', 441.2, 914.8], 
+      ['home5.f0', 'td_flowerpots', 447.8, 914.8], ['home5.f1', 'td_shrub_flowering', 453.2, 914.8],
       ['home5.r0', 'td_washing_line', 450.0, 924.3], ['home5.r1', 'td_barrels', 453.4, 923.5], ['home5.r2', 'td_flowerpots', 446.6, 923.5], ['home6.f0', 'td_flowerpots', 459.8, 914.8],
       ['home6.f1', 'td_planter_box', 465.2, 914.8], ['home6.r0', 'td_chicken_coop', 461.0, 924.2], ['home6.r1', 'td_hay_bales', 464.6, 923.7], ['home6.r2', 'td_firewood', 458.4, 923.6],
       ['lute.lamp3b', 'td_lantern', 419.0, 913.4], ['lute.lamp3a', 'td_lantern', 419.0, 909.6], ['lute.lamp4b', 'td_lantern', 433.0, 914.4], ['lute.lamp4a', 'td_lantern', 433.0, 909.6],
@@ -467,7 +467,7 @@ const TD_AUTHORED = {
       ['forge.r2', 'td_barrels', 430.0, 951.6], ['forge.r3', 'td_cart_wheel', 420.9, 951.6], ['forge.r4', 'td_firewood', 432.1, 951.8], ['forge.sw', 'td_crates', 418.7, 946.1],
       ['forge.se', 'td_sacks', 433.3, 947.9], ['armoury.f0', 'td_armor_plate', 437.6, 942.6], ['armoury.f1', 'td_shield_display', 443.4, 942.6], ['armoury.r0', 'td_crates', 438.5, 951.6],
       ['armoury.r1', 'td_barrels', 442.5, 951.6], ['armoury.r2', 'td_weapon_rack', 440.5, 951.7], ['armoury.se', 'td_polearm_rack', 445.3, 947.9], ['home9.f0', 'td_flowerpots', 449.8, 942.8],
-      ['home9.f1', 'td_planter_box', 455.2, 942.8], ['home9.r0', 'td_chicken_coop', 451.0, 952.2], ['home9.r1', 'td_hay_bales', 454.6, 951.7], ['home9.r2', 'td_firewood', 448.4, 951.6],
+      ['home9.f1', 'td_planter_box', 455.2, 942.8], ['home9.r2', 'td_firewood', 448.4, 951.6],
       ['home10.f0', 'td_flowerpots', 461.8, 942.8], ['home10.f1', 'td_planter_box', 467.2, 942.8], ['home10.r0', 'td_chicken_coop', 463.0, 952.2], ['home10.r1', 'td_hay_bales', 466.6, 951.7],
       ['home10.r2', 'td_firewood', 460.4, 951.6], ['guild.lamp3b', 'td_lantern', 413.5, 942.4], ['guild.lamp3a', 'td_lantern', 413.5, 937.6], ['guild.lamp5b', 'td_lantern', 438.5, 942.4],
       ['guild.lamp5a', 'td_lantern', 437.5, 937.6], ['guild.lamp6b', 'td_lantern', 450.0, 941.9], ['guild.lamp6a', 'td_lantern', 450.0, 938.1], ['guild.lamp7b', 'td_lantern', 462.0, 941.9],
@@ -488,7 +488,7 @@ const TD_AUTHORED = {
       ['drawbridge.se', 'td_barrels', 463.3, 980.5], ['home11.f0', 'td_flowerpots', 421.8, 985.2], ['home11.f1', 'td_shrub_flowering', 427.2, 985.2], ['home11.r0', 'td_washing_line', 424.0, 975.7],
       ['home11.r1', 'td_barrels', 427.4, 976.5], ['home11.r2', 'td_flowerpots', 420.6, 976.5], ['home12.f0', 'td_flowerpots', 433.8, 985.2], ['home12.f1', 'td_planter_box', 439.2, 985.2],
       ['home12.r0', 'td_chicken_coop', 435.0, 975.8], ['home12.r1', 'td_hay_bales', 438.6, 976.3], ['home12.r2', 'td_firewood', 432.4, 976.4], ['home13.f0', 'td_flowerpots', 421.8, 994.8],
-      ['home13.f1', 'td_flowerpots', 427.2, 994.8], ['home13.r0', 'td_beehives', 422.2, 1004.3], ['home13.r1', 'td_shrub_flowering', 425.9, 1003.8], ['home13.r2', 'td_tree_small_b', 427.6, 1004.6],
+      ['home13.f1', 'td_flowerpots', 427.2, 994.8], 
       ['home14.f0', 'td_flowerpots', 433.8, 994.8], ['home14.f1', 'td_shrub_flowering', 439.2, 994.8], ['home14.r0', 'td_firewood', 434.0, 1003.6], ['home14.r1', 'td_firewood', 436.4, 1003.7],
       ['home14.r2', 'td_sacks', 438.8, 1003.6], ['home14.r3', 'td_tree_small', 432.2, 1004.4], ['mint.f0', 'td_torch_post', 450.1, 994.7], ['mint.f1', 'td_torch_post', 456.9, 994.7],
       ['mint.f2', 'td_weapon_rack', 447.5, 994.7], ['mint.f3', 'td_polearm_rack', 459.5, 994.7], ['mint.r0', 'td_crates', 451.0, 1005.7], ['mint.r1', 'td_sacks', 456.0, 1005.7],
@@ -504,8 +504,8 @@ const TD_AUTHORED = {
       ['lantern.f0', 'td_barrels', 559.7, 870.8], ['lantern.f1', 'td_barrels', 567.3, 870.8], ['lantern.f2', 'td_bench_wood', 557.7, 870.9], ['lantern.f3', 'td_bench_wood', 569.3, 870.9],
       ['lantern.r0', 'td_bench_wood', 560.0, 881.7], ['lantern.r1', 'td_bench_wood', 567.0, 881.7], ['lantern.r2', 'td_barrels', 563.5, 881.7], ['lantern.r3', 'td_lantern_double', 563.5, 883.4],
       ['lantern.r4', 'td_tree_small', 556.9, 882.6], ['lantern.r5', 'td_tree_small_b', 570.1, 883.0], ['lantern.r6', 'td_flowerpots', 563.5, 885.0], ['lantern.sw', 'td_hay_bales', 554.7, 874.8],
-      ['home20.f0', 'td_flowerpots', 513.8, 872.8], ['home20.f1', 'td_shrub_flowering', 519.2, 872.8], ['home20.r0', 'td_washing_line', 516.0, 882.3], ['home20.r1', 'td_barrels', 519.4, 881.5],
-      ['home20.r2', 'td_flowerpots', 512.6, 881.5], ['home21.f0', 'td_flowerpots', 525.8, 872.8], ['home21.f1', 'td_planter_box', 531.2, 872.8], ['home21.r0', 'td_chicken_coop', 527.0, 882.2],
+      ['home20.f0', 'td_flowerpots', 513.8, 872.8], ['home20.f1', 'td_shrub_flowering', 519.2, 872.8], 
+      ['home21.f0', 'td_flowerpots', 525.8, 872.8], ['home21.f1', 'td_planter_box', 531.2, 872.8], ['home21.r0', 'td_chicken_coop', 527.0, 882.2],
       ['home21.r1', 'td_hay_bales', 530.6, 881.7], ['home21.r2', 'td_firewood', 524.4, 881.6], ['home22.f0', 'td_flowerpots', 537.8, 872.8], ['home22.f1', 'td_flowerpots', 543.2, 872.8],
       ['home22.r0', 'td_beehives', 538.2, 882.3], ['home22.r1', 'td_shrub_flowering', 541.9, 881.8], ['home22.r2', 'td_tree_small_b', 543.6, 882.6], ['home23.f0', 'td_flowerpots', 577.8, 872.8],
       ['home23.f1', 'td_shrub_flowering', 583.2, 872.8], ['home23.r0', 'td_firewood', 578.0, 881.6], ['home23.r1', 'td_firewood', 580.4, 881.7], ['home23.r2', 'td_sacks', 582.8, 881.6],
@@ -599,9 +599,9 @@ const TD_AUTHORED = {
       ['home39.f0', 'td_flowerpots', 525.8, 1045.2], ['home39.f1', 'td_flowerpots', 531.2, 1045.2], ['home39.r0', 'td_beehives', 526.2, 1033.7], ['home39.r1', 'td_shrub_flowering', 529.9, 1034.2],
       ['home39.r2', 'td_tree_small_b', 531.6, 1033.4], ['home40.f0', 'td_flowerpots', 537.8, 1045.2], ['home40.f1', 'td_shrub_flowering', 543.2, 1045.2], ['home40.r0', 'td_washing_line', 540.0, 1033.7],
       ['home40.r1', 'td_barrels', 543.4, 1034.5], ['home40.r2', 'td_flowerpots', 536.6, 1034.5], ['home42.f0', 'td_flowerpots', 507.8, 1052.8], ['home42.f1', 'td_shrub_flowering', 513.2, 1052.8],
-      ['home42.r0', 'td_firewood', 508.0, 1061.6], ['home42.r1', 'td_firewood', 510.4, 1061.7], ['home42.r2', 'td_sacks', 512.8, 1061.6], ['home42.r3', 'td_tree_small', 506.2, 1062.4],
-      ['home43.f0', 'td_flowerpots', 519.8, 1052.8], ['home43.f1', 'td_planter_box', 525.2, 1052.8], ['home43.r0', 'td_chicken_coop', 521.0, 1062.2], ['home43.r1', 'td_hay_bales', 524.6, 1061.7],
-      ['home43.r2', 'td_firewood', 518.4, 1061.6], ['home44.f0', 'td_flowerpots', 531.8, 1052.8], ['home44.f1', 'td_flowerpots', 537.2, 1052.8], ['home44.r0', 'td_veg_plot', 531.8, 1062.2],
+      ['home42.r3', 'td_tree_small', 506.2, 1062.4],
+      ['home43.f0', 'td_flowerpots', 519.8, 1052.8], ['home43.f1', 'td_planter_box', 525.2, 1052.8], 
+      ['home44.f0', 'td_flowerpots', 531.8, 1052.8], ['home44.f1', 'td_flowerpots', 537.2, 1052.8], ['home44.r0', 'td_veg_plot', 531.8, 1062.2],
       ['home44.r1', 'td_veg_plot', 536.4, 1062.2], ['eastrow.lamp1b', 'td_lantern', 499.0, 1051.4], ['eastrow.lamp1a', 'td_lantern', 499.0, 1043.1], ['eastrow.lamp3a', 'td_lantern', 523.0, 1044.1],
       ['eastrow.lamp4a', 'td_lantern', 535.0, 1044.1], ['eastrow.lamp5b', 'td_lantern', 546.5, 1051.9], ['eastrow.lamp5a', 'td_lantern', 546.5, 1044.1], ['bell.lamp13a', 'td_lantern', 545.4, 1027.5],
       ['bell.lamp15a', 'td_lantern', 545.4, 1053.0]

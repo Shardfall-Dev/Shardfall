@@ -37,7 +37,7 @@ with sync_playwright() as p:
   r = run(pg, """const M = S.MYNOC_PLAN, B = S.ANN.mynoc, A = S.ANN.anchors, npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y) && S.canStand(P, x, y);
     // half-tile flood fill: a step is allowed when both ends and the midpoint are standable
     const g = S.annWarp(M.box[0], M.box[1]), G0 = [Math.floor(g[0]), Math.floor(g[1])], NW = (M.box[2] - M.box[0]) * 2, NH = (M.box[3] - M.box[1]) * 2, seen = new Uint8Array(NW * NH);
-    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .25, q = [], start = [Math.round((A.gate_south.x - .5 - G0[0]) * 2), Math.round((A.gate_south.y - .25 - G0[1]) * 2)];
+    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .5, q = [], start = [Math.round((A.gate_south.x - .5 - G0[0]) * 2), Math.round((A.gate_south.y - .5 - G0[1]) * 2)];
     seen[start[1] * NW + start[0]] = 1; q.push(start);
     while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= NW || c >= NH || seen[c * NW + a]) continue;
       if (!st(cx(a), cy(c)) || !st((cx(a) + cx(i)) / 2, (cy(c) + cy(j)) / 2)) continue; seen[c * NW + a] = 1; q.push([a, c]); } }

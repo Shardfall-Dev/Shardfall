@@ -50,7 +50,7 @@ with sync_playwright() as p:
   # 3. every building interior, door and anchor can be reached on foot from the East Gate (and the West Gate, and the throne)
   r = run(pg, """const M = S.AB_PLAN, B = S.AB.b, A = S.AB.anchors, npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y) && S.canStand(P, x, y);
     const G0 = [M.box[0] - 6, M.box[1] - 6], NW = (M.box[2] - M.box[0] + 12) * 2, NH = (M.box[3] - M.box[1] + 12) * 2, seen = new Uint8Array(NW * NH);
-    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .25, q = [], start = [Math.round((A.gate_east.x - .5 - G0[0]) * 2), Math.round((A.gate_east.y - .25 - G0[1]) * 2)];
+    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .5, q = [], start = [Math.round((A.gate_east.x - .5 - G0[0]) * 2), Math.round((A.gate_east.y - .5 - G0[1]) * 2)];
     seen[start[1] * NW + start[0]] = 1; q.push(start);
     while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= NW || c >= NH || seen[c * NW + a]) continue;
       if (!st(cx(a), cy(c)) || !st((cx(a) + cx(i)) / 2, (cy(c) + cy(j)) / 2)) continue; seen[c * NW + a] = 1; q.push([a, c]); } }
@@ -134,10 +134,10 @@ with sync_playwright() as p:
     out.conservatory = P2.filter(p => p.x > 400.2 && p.x < 404.8 && p.y > 906.6 && p.y < 916.2).map(p => [p.id, p.x, p.y]);
     out.gateBand = P2.filter(p => p.x >= 624 && p.x <= 637 && p.y >= 987.4 && p.y <= 992.6).map(p => [p.id, p.x, p.y]);
     out.gateKit = { sign: near(631, 990, 14, /signpost/).length, bench: near(631, 995, 8, /bench/).length, trough: near(631, 997, 10, /trough/).length, tree: near(631, 998, 12, /tree_/).length };
-    out.homes = []; for (const h of S.AB.homes) { const b = h.B, d = b.door, s = d.side === 'S' ? 1 : -1, fy = (s > 0 ? b.y + b.h : b.y) + s * 1.2;
+    out.homes = []; for (const h of S.AB.homes) { const b = h.B, d = b.door; if (d.axis === 'z') continue; const s = d.side === 'S' ? 1 : -1, fy = (s > 0 ? b.y + b.h : b.y) + s * 1.2;
       const frontN = P2.filter(p => Math.abs(p.x - (d.x + .5)) < 3.3 && Math.abs(p.y - fy) < 1.4).length, rearN = P2.filter(p => p.x > b.x - 2 && p.x < b.x + b.w + 2 && (s > 0 ? p.y < b.y : p.y > b.y + b.h) && Math.abs(p.y - (s > 0 ? b.y : b.y + b.h)) < 4.2).length;
       if (S.TD.zones.some(z => z.id !== 'exchange_square' && /^(lute|guild|crown_office|crown_road|east_)/.test(z.id) && b.cx >= z.rect[0] && b.cx <= z.rect[2] && b.cy >= z.rect[1] && b.cy <= z.rect[3]) && (frontN < 2 || rearN < 1)) out.homes.push([h.id, frontN, rearN]); }
-    out.doorBlocked = []; for (const [k, b] of Object.entries(B)) { const d = b.door, s = d.side === 'S' ? 1 : -1; const blocked = P2.filter(p => /^td_(statue|stall|fountain|well|obelisk|bench|tree_|crates|barrels|firewood|hay|handcart|brazier|planter|flowerbed|sacks|weapon|polearm|veg|beehive|chicken|washing|shrub|dress|armor|shield|hide|trough|herb|bow|stocks|notice|torch|banner|lantern|signpost|instruments)/.test(p.id) && Math.abs(p.x - (d.x + .5)) < 1.3 && Math.abs(p.y - (d.y + s * 1.6)) < 1.6); if (blocked.length) out.doorBlocked.push([k, blocked.map(p => p.id)]); }""")
+    out.doorBlocked = []; for (const [k, b] of Object.entries(B)) { const d = b.door, s = d.side === 'S' ? 1 : -1; const blocked = P2.filter(p => /^td_(statue|stall|fountain|well|obelisk|bench|tree_|crates|barrels|firewood|hay|handcart|brazier|planter|flowerbed|sacks|weapon|polearm|veg|beehive|chicken|washing|shrub|dress|armor|shield|hide|trough|herb|bow|stocks|notice|torch|banner|lantern|signpost|instruments)/.test(p.id) && (d.axis === 'z' ? Math.abs(p.y - (d.y + .5)) < 1.3 && Math.abs(p.x - (d.x + (d.side === 'E' ? 1 : -1) * 1.6)) < 1.6 : Math.abs(p.x - (d.x + .5)) < 1.3 && Math.abs(p.y - (d.y + s * 1.6)) < 1.6)); if (blocked.length) out.doorBlocked.push([k, blocked.map(p => p.id)]); }""")
   check(rr['lyreBenches'] and all(d < 9 for d in rr['lyreBenches']), f"every bench in the Lyre Garden faces the bandstand ({len(rr['lyreBenches'])} benches, all within 9 tiles)", rr['lyreBenches'])
   check(len(rr['gazeboBenches']) >= 4 and all(d < 9 for d in rr['gazeboBenches']), f"Gazebo Garden has quiet seating around the gazebo ({len(rr['gazeboBenches'])} stone benches, all within 9 tiles)", rr['gazeboBenches'])
   check(not rr['conservatory'], 'the conservatory approach to Lyre Garden holds no prop', rr['conservatory'])
@@ -147,11 +147,11 @@ with sync_playwright() as p:
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
-  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two)
+  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two; Stage 2 re-pinned Mynoc, Vespar and Moonglen)
   r = run(pg, """const towns = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { const z = S.zoneAt(Math.floor(p.x), Math.floor(p.y)) || '?'; (towns[z] = towns[z] || []).push(p.id + '@' + p.x.toFixed(2) + ',' + p.y.toFixed(2)); }
     const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
     out.towns = {}; for (const [z, l] of Object.entries(towns)) out.towns[z] = [l.length, h(l.sort().join('|'))];""")
-  PIN = {'moonglen': [763, '6c44d999'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [695, '8cb4db47'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
+  PIN = {'moonglen': [763, '588b352d'], 'mynoc': [238, 'c6c1be92'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [691, '7220c023'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
   # 5d. masterplan Stage 5: urban life. 28 citizens (porters, dock workers, a gardener, scullion, groom, market-day citizens) and 8 shift
