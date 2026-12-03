@@ -119,7 +119,9 @@ with sync_playwright() as p:
     J(pg, "__SF.save()"); pg.reload(); pg.wait_for_selector('[data-c=cont]')
     check('Tess Vane' in pg.inner_text('[data-c=cont]'), 'title: Continue as the saved hero')
     pg.click('[data-c=cont]'); pg.wait_for_function('window.__SF && __SF.P')
-    st2 = P(pg, "({ gold: SF.count(P.pack, 'gold'), base: P.base, look: P.look, j: P.pack.items.filter(i => i.id === 'journal').length, sk: P.skills.swordsmanship.v })")
+    wl = P(pg, "__SF.LOG.map(l => l.t).filter(t => /^Welcome/.test(t))")
+    check(len(wl) == 1 and wl[0].startswith('Welcome back, Tess Vane') and 'Saltmarsh' not in wl[0], 'Continue greets the hero back, never "Welcome to Saltmarsh Quay" (QA-035)', wl)
+    st2 =P(pg, "({ gold: SF.count(P.pack, 'gold'), base: P.base, look: P.look, j: P.pack.items.filter(i => i.id === 'journal').length, sk: P.skills.swordsmanship.v })")
     check(st2['gold'] == 100 and st2['j'] == 1 and st2['base'] == {'str': 45, 'dex': 25, 'int': 10} and st2['look']['hairStyle'] == 'buns' and st2['sk'] == 500, 'Continue: no second kit, stats, skills and look kept', st2)
     # replacing needs explicit consent; a refused creation never touches the save
     pg.reload(); pg.wait_for_selector('[data-c=new]'); raw0 = J(pg, "localStorage.getItem('shardfall.save.v1')")
