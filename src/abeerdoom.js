@@ -65,22 +65,22 @@ const AB_PLAN = {
     // the Lute Quarter (north of Guild Street)
     { id: 'lute', role: 'ab_lute_inn', n: 'The Lute & Laurel', x: 420, y: 874, w: 12, d: 6, door: 'N', mat: 'timber', district: 'north', kind: 'inn', svc: 'inn' },
     { id: 'conservatory', role: 'ab_music', n: 'Abeerdoom Conservatory', x: 394, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'music', svc: 'music' },
-    { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 420, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', kind: 'shop', svc: 'bowyer' },
+    { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 420, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', turn: 1, kind: 'shop', svc: 'bowyer' },
     { id: 'clothier', role: 'ab_clothier', n: 'Weft & Warp', x: 434, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', kind: 'shop', svc: 'clothier' },
     { id: 'guildhall', role: 'ab_guildhall', n: 'Hall of the Free Guilds', x: 448, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'guild', svc: 'guild' },
-    { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 420, y: 916, w: 10, d: 6, door: 'N', mat: 'stone', district: 'north', kind: 'healer', svc: 'healer' },
+    { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 420, y: 916, w: 10, d: 6, door: 'N', mat: 'stone', district: 'north', turn: 1, kind: 'healer', svc: 'healer' },
     { id: 'joinery', role: 'ab_joinery', n: 'Oakheart Joinery', x: 420, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', district: 'trades', kind: 'works', svc: 'carpenter' },
     { id: 'tannery', role: 'ab_tannery', n: 'Hidewater Tannery', x: 434, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', open: 'S', district: 'trades', kind: 'works', svc: 'tanner' },
     { id: 'office', role: 'ab_office', n: 'The Crown Office', x: 390, y: 948, w: 20, d: 10, door: 'S', mat: 'stone', district: 'trades', kind: 'hall', svc: 'directions' },
     // Guild Street and Crown Road
     { id: 'forge', role: 'ab_smith', n: 'Kingsforge', x: 420, y: 944, w: 12, d: 6, door: 'N', mat: 'stone', open: 'N', district: 'trades', kind: 'forge', svc: 'smith' },
-    { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 436, y: 944, w: 8, d: 6, door: 'N', mat: 'stone', district: 'trades', kind: 'shop', svc: 'armourer' },
+    { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 436, y: 944, w: 8, d: 6, door: 'N', mat: 'stone', district: 'trades', turn: 1, kind: 'shop', svc: 'armourer' },
     { id: 'drawbridge', role: 'ab_drawbridge_inn', n: 'The Drawbridge', x: 446, y: 974, w: 16, d: 10, door: 'S', mat: 'timber', district: 'trades', kind: 'inn', svc: 'tavern' },
     { id: 'mint', role: 'ab_mint', n: 'Royal Mint', x: 446, y: 996, w: 14, d: 8, door: 'N', mat: 'stone', district: 'trades', kind: 'hall' },
     // Exchange Square
     { id: 'westbank', role: 'ab_westbank', n: 'West Bank', x: 392, y: 1021, w: 16, d: 10, door: 'S', mat: 'stone', district: 'exchange', kind: 'bank', svc: 'bank' },
-    { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 422, y: 1023, w: 8, d: 8, door: 'S', mat: 'stone', district: 'exchange', kind: 'shop', svc: 'jeweller' },
-    { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 434, y: 1023, w: 10, d: 8, door: 'S', mat: 'timber', district: 'exchange', kind: 'shop', svc: 'provisioner' },
+    { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 422, y: 1023, w: 8, d: 8, door: 'S', mat: 'stone', district: 'exchange', turn: 1, kind: 'shop', svc: 'jeweller' },
+    { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 434, y: 1023, w: 10, d: 8, door: 'S', mat: 'timber', district: 'exchange', turn: 1, kind: 'shop', svc: 'provisioner' },
     { id: 'kingsrest', role: 'ab_kingsrest_inn', n: 'The King’s Rest', x: 390, y: 1066, w: 14, d: 8, door: 'N', mat: 'timber', district: 'exchange', kind: 'inn', svc: 'inn' },
     { id: 'exchangehall', role: 'ab_exchange', n: 'Exchange Hall', x: 422, y: 1066, w: 12, d: 8, door: 'N', mat: 'stone', district: 'exchange', kind: 'shop', svc: 'outfitter' },
     // the Royal Docks
@@ -94,10 +94,10 @@ const AB_PLAN = {
     { id: 'mews', role: 'ab_mews', n: 'The King’s Mews', x: 284, y: 1094, w: 14, d: 6, door: 'S', mat: 'timber', open: 'S', district: 'gates', kind: 'stable', svc: 'stable' },
     // East Abeerdoom
     { id: 'lantern', role: 'ab_lantern_inn', n: 'The Lantern Gate', x: 556, y: 872, w: 14, d: 8, door: 'N', mat: 'timber', district: 'east', kind: 'inn', svc: 'inn' },
-    { id: 'needle', role: 'ab_needle', n: 'The Gilded Needle', x: 506, y: 978, w: 10, d: 8, door: 'S', mat: 'timber', district: 'east', kind: 'shop', svc: 'tailor' },
+    { id: 'needle', role: 'ab_needle', n: 'The Gilded Needle', x: 506, y: 978, w: 10, d: 8, door: 'S', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'tailor' },
     { id: 'temple', role: 'ab_temple', n: 'Hall of Lanterns', x: 556, y: 966, w: 22, d: 20, door: 'S', mat: 'stone', district: 'east', kind: 'temple', svc: 'temple' },
-    { id: 'spire', role: 'ab_spire', n: 'The Azure Spire', x: 506, y: 994, w: 10, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'mage', svc: 'mage' },
-    { id: 'mortar', role: 'ab_mortar', n: 'Mortar & Moon', x: 520, y: 994, w: 8, d: 6, door: 'N', mat: 'timber', district: 'east', kind: 'shop', svc: 'reagents' },
+    { id: 'spire', role: 'ab_spire', n: 'The Azure Spire', x: 506, y: 994, w: 10, d: 8, door: 'N', mat: 'stone', district: 'east', turn: 1, kind: 'mage', svc: 'mage' },
+    { id: 'mortar', role: 'ab_mortar', n: 'Mortar & Moon', x: 520, y: 994, w: 8, d: 6, door: 'N', mat: 'timber', district: 'east', turn: 1, kind: 'shop', svc: 'reagents' },
     { id: 'mercy', role: 'ab_mercy', n: 'Mercy House', x: 532, y: 994, w: 12, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'healer', svc: 'healer' },
     { id: 'eastward', role: 'ab_eastward', n: 'Eastward Watch House', x: 556, y: 994, w: 14, d: 8, door: 'N', mat: 'stone', district: 'east', kind: 'hall', svc: 'watch' },
     { id: 'tradehouse', role: 'ab_tradehouse', n: 'Rivergate Trading House', x: 506, y: 1034, w: 14, d: 10, door: 'S', mat: 'stone', district: 'east', kind: 'shop', svc: 'provisioner' },
@@ -268,13 +268,13 @@ function genAbeerdoom(carve, disc) {
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
   const build = (b, home) => {
     for (let y = b.y - 1; y <= b.y + b.d; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) { const t = Gt(x, y); if (t === T.TR || t === T.MR || t === T.RK) S(x, y, T.G); }
-    const B = kitBuilding(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open });
+    const B = kitBuilding(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open, turn: b.turn });
     Object.assign(B, { id: home ? b.id : 'ab_' + b.id, n: b.n, kind: b.kind, town: 'abeerdoom', beds: home ? 2 : 0 });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';
     if (!b.open) doorPath(b.x + (b.w >> 1), b.door === 'S' ? b.y + b.d : b.y - 1, b.door);
     return B; };
   for (const b of M.buildings) AB.b[b.id] = build(b);
-  AB.homes = M.homes.map(([x, y, w, d, door], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, mat: 'timber', kind: 'home' }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
+  AB.homes = M.homes.map(([x, y, w, d, door], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: i % 2, mat: 'timber', kind: 'home' }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });

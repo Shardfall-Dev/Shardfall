@@ -179,17 +179,23 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.142 — turned buildings in Mynoc and Abeerdoom (Building shapes Stage 2)
+
+Buildings in both orientations in the two big towns. `kitBuilding` gains `o.turn` (a ridge-along-Y "/" building whose door stays on the short north or south gable wall, so every street, door path, sign and NPC route is unchanged) and `o.gable` (an east or west door on the short wall of the "\\" building). Ten Mynoc buildings (`turn: 1` in `MYNOC_PLAN`: butcher, supply, ward, petition, tinker, foreman, four cottages) and about half of Abeerdoom's homes plus eight shops (`turn` in `AB_PLAN`, homes alternate) are turned. World export re-run; no save change. Tests: mynoc, abeerdoom, anniabreen smoke.
+
 ## v0.140 — worn shoes and boots walk with the legs
 
 The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, WarIdle, WarWalk, WarRun) had been rendered from a master made before the v1.2.0 animation clips, so the feet swung about seven frames out of step with the legs. They are re-rendered from the current clips (both bodies, 8 directions). `tools/art-pipeline/check_gear_phase.py` fails when a gear sheet drifts out of phase with the body again. Art only, no code change.
 
 
+## v0.142 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
 ## v0.141 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
 
 - All 49 weapon sheets (both bodies, 8 directions) now carry Cast1h, Hit and Death: 294 new sheets, 15,680 frames, rendered by `tools/art-pipeline/build_hero3d.py` (weapon jobs now include those three clips; use `--clips Cast1h,Hit,Death` to render only them). The game picks them up from `HERO3D.have` with no code change. Cells stay 128 px, so Death and Hit keep the known edge clipping (S6B-2). The `tests/gm-smoke/clips.py` sweep from the Stage 6b PR should be re-run against this build.
 ## v0.139 — gear graphics beyond idle: attack, cast, hit and death sweep (Batch 03 Stage 6)
 - **Test only, no gameplay change.** `tests/gm-smoke/clips.py` draws the real player renderer frame by frame in every clip (all 49 weapons in their attack families, locomotion, cast, hit and death; every armour set; male and female; 8 directions) and checks the sheets, weapon attachment, cell clipping and feet anchor. `drawPlayer3D` takes an optional `e.clipAt = [clip, frame]` for it.
 - Findings in `docs/qa/GM_EQUIPMENT_STAGE6B_2026-12-03.md`: weapons vanish in cast, hit and death (weapon sheets lack those clips, needs a render), death and hit frames are cut by the 128 px cell; no code-side defect.
+## v0.142 — tutorial integrity: practice-only credit, own dagger, exact rollback, no practice loot (QA Batch 03 Stage 1)
 ## v0.141 — tutorial integrity: practice-only credit, own dagger, exact rollback, no practice loot (QA Batch 03 Stage 1)
 - **B03-001/002 (confirmed).** A Blade for the Watch and The Cemetery Gate counted any rat or skeleton killed with your own blade, not only the practice creatures Hale's drill raises. Only `practice === 'yard'` / `'grave'` kills count now, matching the quest text (go to the yard, go to the cemetery gate).
 - **B03-003/004 (confirmed).** An Edge for Hammer & Mail ignored where the dagger was forged and took any non-starter iron dagger. The committed craft event now carries the station and its town (`stn`, `town`) and the item uid. ED1 only counts an anvil in Abeerdoom and records the uid it saw you forge (`quest.own`); Tobias takes only that dagger, so selling it and buying a replacement does not work. A save made before this fix has no recorded uid and keeps the old rule. FI1/M1 smelting still accepts any forge: their text says "the forge" and they have no station rule to enforce (left as intended).
@@ -198,6 +204,10 @@ The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, Wa
 - **B03-008 (confirmed).** Practice creatures respawn until a qualifying kill and gave full loot (gold, rare drops, maps) for kills that give no credit (ranged, spell). They now leave an empty body. A kill that does not count still does not progress the quest; practice stays repeatable but not profitable.
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
+## v0.142 — buildings fade when you are hidden behind them
+
+A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
+## v0.142 — buildings in both orientations: turned houses with east and west doors
 ## v0.141 — buildings fade when you are hidden behind them
 
 A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
@@ -211,6 +221,7 @@ A building's roof and far walls now turn see-through, only around the player, wh
 
 - With the backpack open, Tab still toggles war and peace, Space and the 1-3 keys still act on the hotbar and the spellbook, and the menu no longer swallows them. Checked by `tests/controls-smoke/run.py`.
 
+## v0.142 — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
 ## v0.141 — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
 
 This section also carries Stage 5 (urban life, below), because it builds on that branch.
