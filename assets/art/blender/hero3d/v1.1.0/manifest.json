@@ -1570,6 +1570,9 @@
     "WarWalk"
    ],
    "weapon_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1579,6 +1582,9 @@
     "WarWalk"
    ],
    "weapon_bardiche": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1588,6 +1594,9 @@
     "WarWalk"
    ],
    "weapon_battle_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1597,6 +1606,9 @@
     "WarWalk"
    ],
    "weapon_black_staff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1606,6 +1618,9 @@
     "WarWalk"
    ],
    "weapon_bone_harvester": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1615,6 +1630,9 @@
     "WarWalk"
    ],
    "weapon_broadsword": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1624,6 +1642,9 @@
     "WarWalk"
    ],
    "weapon_butcher_knife": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -1633,6 +1654,9 @@
     "WarWalk"
    ],
    "weapon_cleaver": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1643,6 +1667,9 @@
    ],
    "weapon_club": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1652,6 +1679,9 @@
    ],
    "weapon_composite_bow": [
     "Bow",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1660,6 +1690,9 @@
     "WarWalk"
    ],
    "weapon_crescent_blade": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1669,6 +1702,9 @@
     "WarWalk"
    ],
    "weapon_crook": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1678,7 +1714,10 @@
     "WarWalk"
    ],
    "weapon_crossbow": [
+    "Cast1h",
     "Crossbow",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1687,6 +1726,9 @@
     "WarWalk"
    ],
    "weapon_cutlass": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1696,6 +1738,9 @@
     "WarWalk"
    ],
    "weapon_dagger": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -1705,6 +1750,9 @@
     "WarWalk"
    ],
    "weapon_double_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1714,6 +1762,9 @@
     "WarWalk"
    ],
    "weapon_double_staff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1723,6 +1774,9 @@
     "WarWalk"
    ],
    "weapon_executioner_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1732,6 +1786,9 @@
     "WarWalk"
    ],
    "weapon_glaive": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1741,6 +1798,9 @@
     "WarWalk"
    ],
    "weapon_gnarled_staff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1751,6 +1811,9 @@
    ],
    "weapon_hammer_pick": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1759,6 +1822,9 @@
     "WarWalk"
    ],
    "weapon_hatchet": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1768,7 +1834,10 @@
     "WarWalk"
    ],
    "weapon_heavy_crossbow": [
+    "Cast1h",
     "Crossbow",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1777,6 +1846,9 @@
     "WarWalk"
    ],
    "weapon_katana": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1786,6 +1858,9 @@
     "WarWalk"
    ],
    "weapon_knife": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -1795,6 +1870,9 @@
     "WarWalk"
    ],
    "weapon_kryss": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -1804,6 +1882,9 @@
     "WarWalk"
    ],
    "weapon_lance": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1813,6 +1894,9 @@
     "WarWalk"
    ],
    "weapon_large_battle_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1822,6 +1906,9 @@
     "WarWalk"
    ],
    "weapon_longsword": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1832,6 +1919,9 @@
    ],
    "weapon_mace": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1841,6 +1931,9 @@
    ],
    "weapon_maul": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1849,6 +1942,9 @@
     "WarWalk"
    ],
    "weapon_northern_sword": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1859,6 +1955,9 @@
    ],
    "weapon_pickaxe": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1867,6 +1966,9 @@
     "WarWalk"
    ],
    "weapon_pike": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1876,6 +1978,9 @@
     "WarWalk"
    ],
    "weapon_quarterstaff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1885,7 +1990,10 @@
     "WarWalk"
    ],
    "weapon_repeating_crossbow": [
+    "Cast1h",
     "Crossbow",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1894,6 +2002,9 @@
     "WarWalk"
    ],
    "weapon_sai": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -1904,6 +2015,9 @@
    ],
    "weapon_scepter": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1912,6 +2026,9 @@
     "WarWalk"
    ],
    "weapon_scimitar": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1921,6 +2038,9 @@
     "WarWalk"
    ],
    "weapon_scythe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1930,6 +2050,9 @@
     "WarWalk"
    ],
    "weapon_short_spear": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1940,6 +2063,9 @@
    ],
    "weapon_shortbow": [
     "Bow",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1948,6 +2074,9 @@
     "WarWalk"
    ],
    "weapon_spear": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1958,6 +2087,9 @@
    ],
    "weapon_tetsubo": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -1966,6 +2098,9 @@
     "WarWalk"
    ],
    "weapon_two_handed_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1975,6 +2110,9 @@
     "WarWalk"
    ],
    "weapon_war_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -1984,6 +2122,9 @@
     "WarWalk"
    ],
    "weapon_war_fork": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -1994,6 +2135,9 @@
    ],
    "weapon_war_hammer": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -2003,6 +2147,9 @@
    ],
    "weapon_war_mace": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3225,6 +3372,9 @@
     "WarWalk"
    ],
    "weapon_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3234,6 +3384,9 @@
     "WarWalk"
    ],
    "weapon_bardiche": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3243,6 +3396,9 @@
     "WarWalk"
    ],
    "weapon_battle_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3252,6 +3408,9 @@
     "WarWalk"
    ],
    "weapon_black_staff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3261,6 +3420,9 @@
     "WarWalk"
    ],
    "weapon_bone_harvester": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3270,6 +3432,9 @@
     "WarWalk"
    ],
    "weapon_broadsword": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3279,6 +3444,9 @@
     "WarWalk"
    ],
    "weapon_butcher_knife": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -3288,6 +3456,9 @@
     "WarWalk"
    ],
    "weapon_cleaver": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3298,6 +3469,9 @@
    ],
    "weapon_club": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3307,6 +3481,9 @@
    ],
    "weapon_composite_bow": [
     "Bow",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3315,6 +3492,9 @@
     "WarWalk"
    ],
    "weapon_crescent_blade": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3324,6 +3504,9 @@
     "WarWalk"
    ],
    "weapon_crook": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3333,7 +3516,10 @@
     "WarWalk"
    ],
    "weapon_crossbow": [
+    "Cast1h",
     "Crossbow",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3342,6 +3528,9 @@
     "WarWalk"
    ],
    "weapon_cutlass": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3351,6 +3540,9 @@
     "WarWalk"
    ],
    "weapon_dagger": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -3360,6 +3552,9 @@
     "WarWalk"
    ],
    "weapon_double_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3369,6 +3564,9 @@
     "WarWalk"
    ],
    "weapon_double_staff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3378,6 +3576,9 @@
     "WarWalk"
    ],
    "weapon_executioner_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3387,6 +3588,9 @@
     "WarWalk"
    ],
    "weapon_glaive": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3396,6 +3600,9 @@
     "WarWalk"
    ],
    "weapon_gnarled_staff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3406,6 +3613,9 @@
    ],
    "weapon_hammer_pick": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3414,6 +3624,9 @@
     "WarWalk"
    ],
    "weapon_hatchet": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3423,7 +3636,10 @@
     "WarWalk"
    ],
    "weapon_heavy_crossbow": [
+    "Cast1h",
     "Crossbow",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3432,6 +3648,9 @@
     "WarWalk"
    ],
    "weapon_katana": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3441,6 +3660,9 @@
     "WarWalk"
    ],
    "weapon_knife": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -3450,6 +3672,9 @@
     "WarWalk"
    ],
    "weapon_kryss": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -3459,6 +3684,9 @@
     "WarWalk"
    ],
    "weapon_lance": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3468,6 +3696,9 @@
     "WarWalk"
    ],
    "weapon_large_battle_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3477,6 +3708,9 @@
     "WarWalk"
    ],
    "weapon_longsword": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3487,6 +3721,9 @@
    ],
    "weapon_mace": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3496,6 +3733,9 @@
    ],
    "weapon_maul": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3504,6 +3744,9 @@
     "WarWalk"
    ],
    "weapon_northern_sword": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3514,6 +3757,9 @@
    ],
    "weapon_pickaxe": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3522,6 +3768,9 @@
     "WarWalk"
    ],
    "weapon_pike": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3531,6 +3780,9 @@
     "WarWalk"
    ],
    "weapon_quarterstaff": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3540,7 +3792,10 @@
     "WarWalk"
    ],
    "weapon_repeating_crossbow": [
+    "Cast1h",
     "Crossbow",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3549,6 +3804,9 @@
     "WarWalk"
    ],
    "weapon_sai": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Thrust1h",
@@ -3559,6 +3817,9 @@
    ],
    "weapon_scepter": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3567,6 +3828,9 @@
     "WarWalk"
    ],
    "weapon_scimitar": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3576,6 +3840,9 @@
     "WarWalk"
    ],
    "weapon_scythe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3585,6 +3852,9 @@
     "WarWalk"
    ],
    "weapon_short_spear": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3595,6 +3865,9 @@
    ],
    "weapon_shortbow": [
     "Bow",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3603,6 +3876,9 @@
     "WarWalk"
    ],
    "weapon_spear": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3613,6 +3889,9 @@
    ],
    "weapon_tetsubo": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3621,6 +3900,9 @@
     "WarWalk"
    ],
    "weapon_two_handed_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3630,6 +3912,9 @@
     "WarWalk"
    ],
    "weapon_war_axe": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Slash1h",
@@ -3639,6 +3924,9 @@
     "WarWalk"
    ],
    "weapon_war_fork": [
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Polearm",
     "Run",
@@ -3649,6 +3937,9 @@
    ],
    "weapon_war_hammer": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",
@@ -3658,6 +3949,9 @@
    ],
    "weapon_war_mace": [
     "Bash1h",
+    "Cast1h",
+    "Death",
+    "Hit",
     "Idle",
     "Run",
     "Walk",

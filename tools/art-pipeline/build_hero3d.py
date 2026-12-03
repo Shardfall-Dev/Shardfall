@@ -19,7 +19,7 @@ Steps (each per body):
   embed    src/hero3d-art.js: the HERO3D table the game reads (paths, clips, families, game weapons)
 helmed   strip_hair.py on WORK/<body>_outfit_<set>.blend for each set in helmed.sets: the hair off, the face kept -> WORK/<body>_outfit_<set>_helmed.blend
            (part of the fit step; rendered and packed like any outfit as OUT/<body>/outfit_<set>_helmed/<Clip>.png; NPCs under a helmet wear it)
-Outfit jobs render every clip in the config; a weapon job renders Idle, Walk, Run, WarIdle, WarWalk and its family's attack clip;
+Outfit jobs render every clip in the config; a weapon job renders Idle, Walk, Run, WarIdle, WarWalk, WarRun, its family's attack clip, Cast1h, Hit and Death (the weapon stays in hand when casting, hit and dying);
 a helmet job every clip (rendered with the body as holdout, drawn over the outfit); a shield job the clips in shields.clips.
 --outfits none / --weapons none / --helmets none / --shields none leave that kind out.
 Blender: --blender, else $BLENDER, else "blender" on PATH. pack needs Pillow and numpy."""
@@ -68,7 +68,7 @@ def jobs_for(C, o, body):
     if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
     fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
     J = [('outfit_' + s, 'outfit', list(C['clips'])) for s in outfits]
-    J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', C['families'][fam[k]]]) for k in keys]   # UO shows the weapon in hand at peace too
+    J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', C['families'][fam[k]], 'Cast1h', 'Hit', 'Death']) for k in keys]   # UO shows the weapon in hand at peace too
     for kind, pre in (('helmets', 'helm'), ('shields', 'shield'), ('necks', 'neck'), ('belts', 'belt')):   # v0.88: overlay sheets for the head and the off hand; gorgets and belts (gear pieces)
         T = C.get(kind) or {}; ks = sorted({v for k, v in T.items() if k not in ('about', 'clips')})
         if o[kind] is not None: ks = [k for k in o[kind].split(',') if k in ks]
