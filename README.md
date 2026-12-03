@@ -282,6 +282,14 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - Not changed: where followers land after a gate or stairs (SF-QA-009), and the save format.
 - **Tests:** new `tests/pet-smoke/run.py` (real terrain; CI).
 
+## vNEXT — Strength requirements hold when buffs end (QA SF-QA-030)
+
+- **One Strength rule for worn gear** (`EQ.overStrength` in `src/equipment.js`, called from `recomputeStats` in `src/magic.js`). Whenever your effective Strength drops (Giant Strength or Threefold Blessing wearing off, Sap Strength, Threefold Curse, a point given up at the 225 cap), every worn piece that drop made too heavy goes back to the backpack with the message "… is too heavy for your Strength now". Before, a Strength buff let you equip a heavy weapon or armour and keep it for good after the buff ended. The backpack takes it even when you are overweight; nothing is dropped. Other stats changing never takes anything off.
+- **V1.1 migration kept:** a weapon the V1.1 migration left in hand above its new requirement is only taken off by a drop that once carried it (docs/combat/WEAPON_V1_1_MIGRATION.md).
+- **Reload while buffed:** buffs are not saved, so a save made while buffed records the buffed Strength (optional `strBuffed`, written only then) and the same rule runs on load. Older saves load unchanged; no save version change.
+- Offline only for now: online play keeps the server's item authority, and the server can reuse the same pure rule later.
+- **Tests:** new `tests/equipment-smoke/strength.py` (Chrome, the real spell and equip paths; `tests/equipment-smoke/run.py` runs it, so CI does too) and new `EQ.overStrength` checks in `tests/equipment.test.js`. Player wiki: one paragraph on the Armour page.
+
 ## v0.110 — adventurers never stall when every hunting ground is unreachable
 
 - **Stuck adventurers fixed (`src/adventurers.js`).** An adventurer homed in Skara no longer stands in the market for game hours when every hunting ground is out of walking reach. After two outings in a row where no ground was reached, it treats its town as having no game and moves on to another town. Regression scene 9b in `tests/world-smoke/phase5_adv.py` covers it.
