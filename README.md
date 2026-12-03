@@ -222,6 +222,13 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **The spatial index is exact between steps.** It was synced only at the start of each step, so actors that crossed a cell edge during the step (about one in three steps), or died, stayed filed under their old cell until the next step. A radius query near a cell edge could then miss them: the `world (4)` failure "answers radius queries exactly … same: false". The index is now synced again once every controller has moved and `spawnTick` has run (`ecoGridSync`, `src/ecology.js`).
 - **Tests:** `tests/world-smoke/phase2.py` walks from those corners and the gap at both paces (every step, and tier B's every fourth step) and requires each walk to arrive. The old build loops at the fence gap for the full 150 s. `tests/world-smoke/phase3.py` requires every live actor to be filed under the cell it ended each step in, over 400 steps, and no corpse to be filed at all.
 
+## vNEXT — pets obey Stay on Recall and Gate, and load onto legal ground (QA Stage 2: SF-QA-025, SF-QA-026)
+
+- **Recall and Gate leave a pet you told to Stay** (SF-QA-025): `moveWithFollowers` in `src/magic.js` now uses the same rule as the stairs: only following pets within reach and sight travel with you. Dead and rooted pets stay behind as before.
+- **A saved pet is always put on legal ground** (SF-QA-026, `petLoadPos` in `src/game.js`): a following pet's saved spot beside you is checked; if it is blocked or taken, a bounded, deterministic ring search finds the nearest standable tile. A Stay pet whose saved spot became illegal goes to the nearest legal tile within three steps of it, otherwise beside you. No two pets share a tile, and a pet is never dropped (worst case it stands on you).
+- Not changed: where followers land after a gate or stairs (SF-QA-009), and the save format.
+- **Tests:** new `tests/pet-smoke/run.py` (real terrain; CI).
+
 ## v0.110 — adventurers never stall when every hunting ground is unreachable
 
 - **Stuck adventurers fixed (`src/adventurers.js`).** An adventurer homed in Skara no longer stands in the market for game hours when every hunting ground is out of walking reach. After two outings in a row where no ground was reached, it treats its town as having no game and moves on to another town. Regression scene 9b in `tests/world-smoke/phase5_adv.py` covers it.
@@ -277,6 +284,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Tests:** new `tests/delayed-smoke/run.py` (Playwright, real Drop and task completion; CI line added). It failed 9 checks on v0.114 and passes with the fix. No save change, no server change.
 
 ## v0.114 — shops draw only the materials they actually use (QA SF-QA-001)
+- `tests/pet-smoke/run.py` — pet travel and placement (SF-QA-025, SF-QA-026): Recall and Gate leave a Stay pet where it is, a saved pet lands on legal ground near its own spot and never on another pet: `python3 tests/pet-smoke/run.py Shardfall_v0.113.html`
 
 - **Restocking no longer burns through a town's stores.** A smith, bowyer or fishmonger restocking from the town's ore, logs or fish used to round every partial restock up to a whole unit and to pay for the planned output before it was clamped to the shelf. The market brings every shop up to date every 20 s, so one sword (2 ore) cost 60 ore at that cadence, and a day away cost 24 ore for the same single sword. Now the planned output is capped to the shelf first and materials are drawn in whole units, with the part of a unit not yet worked kept on the shop (`shop.m`) and used for the next goods. The same restock costs the same ore whether the shop is updated every 20 s, every time someone looks, or once after a day away.
 - Stores are never overdrawn, the slow supply from afar (the trickle) and the essentials' emergency stock are unchanged.
