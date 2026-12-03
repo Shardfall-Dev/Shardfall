@@ -194,6 +194,10 @@ The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, Wa
 - **B03-008 (confirmed).** Practice creatures respawn until a qualifying kill and gave full loot (gold, rare drops, maps) for kills that give no credit (ranged, spell). They now leave an empty body. A kill that does not count still does not progress the quest; practice stays repeatable but not profitable.
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
+## v0.141 — buildings fade when you are hidden behind them
+
+A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
+
 ## v0.138 — Tab (war/peace), Space and 1-3 work with the backpack open
 
 - With the backpack open, Tab still toggles war and peace, Space and the 1-3 keys still act on the hotbar and the spellbook, and the menu no longer swallows them. Checked by `tests/controls-smoke/run.py`.
