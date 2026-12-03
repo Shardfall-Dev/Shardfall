@@ -6,35 +6,36 @@
   //    needs one who has not moved and still sees the target). A blow resolved for an attacker that is already dead (a creature's bolt
   //    already in the air) deals its damage and nothing else: no proc, no venom charge, no skill gain, no weapon wear.
   S.MON.rat.dmg = [0, 0]; S.MON.rat.aggro = 0; S.MON.rat.speed = 0; S.MON.boar.dmg = [0, 0]; S.MON.boar.aggro = 0; S.MON.boar.speed = 0;
+  const addr = (...a) => Object.assign(add(...a), { quest: 'yard' });   // the drill counts practice rats only (B03-001)
   const q = S.Q; q.guild = q.guild || {}; q.guild.BW1 = { s: 'active', p: [], at: S.GT };   // Hale's drill is on the yard-rats step
   const drill = () => q.guild.BW1.p[1] || 0, fresh = () => { q.guild.BW1.p = []; };   // each scenario starts the step at 0 (it caps at 2)
   const skills = () => ({ tactics: P.skills.tactics.v, anatomy: P.skills.anatomy.v });
   const rid = e => { e.gone = true; const i = S.ents.indexOf(e); if (i >= 0) S.ents.splice(i, 1); };
 
   // 1. control: a rat killed by a sword blow counts for the drill
-  { const sw = equip('sword'); S.skipGT(SF.PROC.SWAP_LOCK + .1); const r = add('rat', 1, 0, 1); P.sel = r; P.sw.ready = true; P.stam = 100;
+  { const sw = equip('sword'); S.skipGT(SF.PROC.SWAP_LOCK + .1); const r = addr('rat', 1, 0, 1); P.sel = r; P.sw.ready = true; P.stam = 100;
     S.setRng(() => .01); S.swingAt(P, r); S.setRng(null);
     out.swordKill = { ratDead: !!r.dead, drill: drill(), swordWorn: sw.cond < 100 }; rid(r); }
 
   // 2. B03-007: a lethal arrow, then a switch to a sword before it lands
-  { fresh(); const bow = equip('shortbow'); give('arrow', 5); const r = add('rat', 6, 0, 1); P.sel = r; P.sw.ready = true; P.movedAt = -99; P.stam = 100;
+  { fresh(); const bow = equip('shortbow'); give('arrow', 5); const r = addr('rat', 6, 0, 1); P.sel = r; P.sw.ready = true; P.movedAt = -99; P.stam = 100;
     S.setRng(() => .01); const fired = S.swingAt(P, r); const sw = equip('sword'); const swCond = sw.cond, bowCond = bow.cond;
     for (let i = 0; i < 22; i++) { S.update(.05); P.movedAt = -99; } S.setRng(null);
     out.arrowThenSword = { fired, ratDead: !!r.dead, drill: drill(), swordUntouched: sw.cond === swCond, bowWorn: bow.cond < bowCond }; rid(r); }
 
   // 3. B03-007 the other way: a sword kill straight after a bow swap still counts (the weapon that dealt the blow decides)
-  { fresh(); equip('shortbow'); const sw = equip('sword'); S.skipGT(SF.PROC.SWAP_LOCK + .1); const r = add('rat', 1, 0, 1); P.sel = r; P.sw.ready = true; P.stam = 100;
+  { fresh(); equip('shortbow'); const sw = equip('sword'); S.skipGT(SF.PROC.SWAP_LOCK + .1); const r = addr('rat', 1, 0, 1); P.sel = r; P.sw.ready = true; P.stam = 100;
     S.setRng(() => .01); S.swingAt(P, r); S.setRng(null);
     out.swordAfterBow = { ratDead: !!r.dead, drill: drill(), swordWorn: sw.cond < 100 }; rid(r); }
 
   // 3b. B03-007: physical kills that are not a weapon blow (a snare trap, Rebounding Armor's recoil, a cinder flask) with a sword in hand do not count
-  { fresh(); equip('sword'); const d0 = drill(); const r1 = add('rat', 1, 0, 1), r2 = add('rat', 1, 1, 1), r3 = add('rat', 2, 0, 1);
+  { fresh(); equip('sword'); const d0 = drill(); const r1 = addr('rat', 1, 0, 1), r2 = addr('rat', 1, 1, 1), r3 = addr('rat', 2, 0, 1);
     S.damageMon(r1, 5, 'phys', P, { quiet: 1 }); S.damageMon(r2, 5, 'phys', P); S.damageMon(r3, 5, 'phys', P, { area: 1 });
     out.nonWeaponKills = { dead: [r1, r2, r3].every(r => r.dead), drill: drill() - d0 }; [r1, r2, r3].forEach(rid); }
 
   // 3c. proc resolution: a second foe killed by the crescent blade's wide arc or Cleave is still that blade's kill (secondary damage carries its weapon)
   { fresh(); const cb = equip('crescentblade'); S.skipGT(SF.PROC.SWAP_LOCK + .1); const ch = SF.PROC.chance; SF.PROC.chance = () => 1;
-    const r1 = add('rat', 1, 0, 1e4), r2 = add('rat', 1.2, .6, 1); r2.lastHitBy = P; r2.target = P;
+    const r1 = addr('rat', 1, 0, 1e4), r2 = addr('rat', 1.2, .6, 1); r2.lastHitBy = P; r2.target = P;
     try { S.setRng(() => .01); S.applyBlow(S.fighter(P), r1); } finally { S.setRng(null); SF.PROC.chance = ch; }
     out.procKill = { weapon: cb.id, mainAlive: !r1.dead, secondDead: !!r2.dead, drill: drill() }; rid(r1); rid(r2); }
 
@@ -53,7 +54,7 @@
 
   // 5. B03-010: the archer dies while the arrow is in the air: the arrow is lost (no damage, no wear, no gain, no kill credit to a ghost)
   { P.ghost = false; P.hp = SF.maxHp(P); P.x = Math.floor(P.x) + .5; const bow = equip('shortbow'); give('arrow', 5); S.skipGT(SF.PROC.SWAP_LOCK + .1);
-    const m = add('boar', 6, 0, 1e5); m.pacified = S.GT + 1e4; const r = add('rat', 6, 1, 1); P.sel = r; P.sw.ready = true; P.movedAt = -99; P.stam = 100;
+    const m = add('boar', 6, 0, 1e5); m.pacified = S.GT + 1e4; const r = addr('rat', 6, 1, 1); P.sel = r; P.sw.ready = true; P.movedAt = -99; P.stam = 100;
     S.setRng(() => .01); const fired = S.swingAt(P, r); const bowCond = bow.cond;
     S.damagePlayer(1e6, m, 'phys'); const ghost = !!P.ghost, sk0 = skills(), d0 = drill();
     for (let i = 0; i < 22; i++) S.update(.05); S.setRng(null);
