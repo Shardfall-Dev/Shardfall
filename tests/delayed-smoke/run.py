@@ -103,6 +103,29 @@ with sync_playwright() as p:
     const chk = SF.SK.check; SF.SK.check = () => false; t.t1 = S.GT; step(.1); SF.SK.check = chk; out.kit = SF.count(P.pack, 'repairkit'); out.cond = it.cond""")
   check(r['kit'] == 1 and r['cond'] == 50, 'a genuinely failed repair still uses the kit and leaves the item worn', r)
 
+  # ---- Batch 02 stage 2: bard and veterinary targets are re-checked when they land (B02-007, B02-012) ----
+  BARD = """const mkm = (type, dx, dy) => { const m = S.spawnMon(type, 1, 0); m.x = P.x + dx; m.y = P.y + dy; m.hp = m.max; m.target = null; m.state = 'idle'; return m; };
+    for (const k of ['musicianship', 'provocation']) P.skills[k].v = 1000; if (!SF.count(P.pack, 'lute')) SF.addItem(P.pack, SF.newItem('lute', 1));
+    const rng0 = () => { S.setRng(() => 0.001); P.bardReady = 0; };"""
+  # provocation: the second tap is the final selection; the bard must still reach both creatures
+  r = E(pg, BARD + """home(); rng0(); const a = mkm('rat', 2, 0), b = mkm('boar', 3, 1); S.provokeStart(); S.pickTap([a]); out.asked = !!S.PICKT;
+    P.x -= 40; S.pickTap([b]); out.far = { a: !!a.target, b: !!b.target }; out.cd = S.cdLeft('provoke')""")
+  check(r['asked'] and not r['far']['a'] and not r['far']['b'] and r['cd'] <= 0, 'provoking when the bard has walked out of range starts no fight and spends no cooldown', r)
+  r = E(pg, BARD + """home(); rng0(); const a = mkm('rat', 2, 0), b = mkm('boar', 3, 1); S.provokeStart(); S.pickTap([a]); S.pickTap([b]); out.fight = a.target === b && b.target === a""")
+  check(r['fight'], 'a valid provocation still sets the two creatures against each other', r)
+  r = E(pg, BARD + """home(); rng0(); const a = mkm('rat', 2, 0), b = mkm('boar', 3, 1); const r0 = SF.SK.BARD.range(P.skills.provocation.v / 10) ; S.provokeStart(); S.pickTap([a]);
+    b.x = P.x + r0 + 6; b.y = P.y; a.x = b.x - 1; a.y = b.y; S.pickTap([b]); out.far = { a: !!a.target, b: !!b.target }""")
+  check(not r['far']['a'] and not r['far']['b'], 'a second creature outside the bard\'s range cannot be provoked even when it stands next to the first', r)
+  # veterinary
+  VET = """const pet = () => { const m = S.spawnMon('hound', 1, 0); m.x = P.x + 1; m.y = P.y; m.kind = 'pet'; m.name = 'your hound'; m.max = 60; m.hp = 10; m.target = null; m.loyal = 10; return m; };
+    P.skills.veterinary.v = 1000; P.skills.animallore.v = 1000; const bands = n => { const h = SF.count(P.pack, 'bandage'); if (h > n) SF.removeQty(P.pack, 'bandage', h - n); else if (h < n) SF.addItem(P.pack, SF.newItem('bandage', n - h)); };"""
+  for why, mut in [('released to the wild', "p.kind = 'mon'"), ('dead', "p.dead = true; p.hp = 0"), ('removed from the world', "p.gone = true")]:
+    r = E(pg, VET + f"""S.setRng(() => .01); home(); bands(3); const p = pet(); S.vetStart(p); out.task = P.task && P.task.kind; const t = P.task; {mut}; const r0 = rolls('veterinary'); const hp0 = p.hp; t.t1 = S.GT; step(.1);
+      out.rolls = rolls('veterinary') - r0; out.hp = p.hp - hp0; out.bands = SF.count(P.pack, 'bandage')""")
+    check(r['task'] == 'vet' and r['rolls'] == 0 and r['hp'] == 0 and r['bands'] == 3, f'a pet {why} while it is treated gets no roll, no healing, and the bandage comes back', r)
+  r = E(pg, VET + """S.setRng(() => .01); home(); bands(3); const p = pet(); S.vetStart(p); const t = P.task; t.t1 = S.GT; step(.1); out.healed = p.hp > 10; out.bands = SF.count(P.pack, 'bandage')""")
+  check(r['healed'] and r['bands'] == 2, 'a valid treatment still heals the pet and uses one bandage', r)
+
   check(not errs, 'no page errors', errs[:5])
   b.close()
 print(f'{len(fails)} failed' if fails else 'all delayed-action checks passed'); sys.exit(1 if fails else 0)
