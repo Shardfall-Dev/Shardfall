@@ -45,11 +45,11 @@
   "tabard":  {"fit": [], "hands": [], "glb": {"male": "assets/art/ludo/outfits/v1.1.0/model/tabard_rigged.glb", "female": "assets/art/ludo/outfits-female/v1.1.0/model/f_tabard_rigged.glb"}},
   "cloak":   {"fit": [], "hands": [], "glb": {"male": "assets/art/ludo/outfits/v1.1.0/model/cloak_rigged.glb", "female": "assets/art/ludo/outfits-female/v1.1.0/model/f_cloak_rigged.glb"}}
  },
- "clips_about": "animation overhaul (2026-12-02): looping Ludo library clips (hero-*-clips/v1.2.0); a loop is rendered over exactly one cycle (range_s picks one clean cycle of a longer take), 12 frames for walking and running. stride = tiles one full cycle covers in game (gaitFrame in src/game.js keeps the feet planted).",
+ "clips_about": "animation overhaul (2026-12-02): looping Ludo library clips (hero-*-clips/v1.2.0); a loop is rendered over exactly one cycle (range_s picks one clean cycle of a longer take), 12 frames for walking and running. stride = tiles one full cycle covers in game (gaitFrame in src/game.js). Measured on the male master (1 tile is about 0.98 m): walk 1.34, run 2.5, war walk 1.0, war run 1.2 tiles per cycle. The game moves faster than real walking (4.1 tiles/s walk), so the walk strides are set longer than measured to keep the cadence near two cycles a second; the feet slip a little instead of the legs blurring.",
  "hold_pose": {"about": "UO war mode keeps the weapon raised (owner): the right arm from R_Collar down holds the raised war mace pose (WarMace, imported but not rendered) while the body breathes, walks or runs.", "WarIdle": ["WarMace", "R_Collar"], "WarWalk": ["WarMace", "R_Collar"], "WarRun": ["WarMace", "R_Collar"]},
  "clips": {
-  "Idle": {"n": 10, "fps": 4}, "Walk": {"n": 12, "fps": 9, "stride": 1.6}, "Run": {"n": 12, "fps": 13, "stride": 2.6},
-  "WarIdle": {"n": 10, "fps": 4}, "WarWalk": {"n": 12, "fps": 9, "stride": 1.6, "range_s": [2.6, 3.9333]}, "WarRun": {"n": 12, "fps": 13, "stride": 2.6, "range_s": [1.5, 2.1333]},
+  "Idle": {"n": 10, "fps": 4}, "Walk": {"n": 12, "fps": 9, "stride": 2.0}, "Run": {"n": 12, "fps": 13, "stride": 2.6},
+  "WarIdle": {"n": 10, "fps": 4}, "WarWalk": {"n": 12, "fps": 9, "stride": 1.8, "range_s": [2.6, 3.9333]}, "WarRun": {"n": 12, "fps": 13, "stride": 2.2, "range_s": [1.5, 2.1333]},
   "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
   "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
   "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},

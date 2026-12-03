@@ -2434,7 +2434,7 @@ function h3Sheet(body, job, clip, ghost) {
    cycle covers (two steps), measured on the rendered clip; GAIT_STRIDE is the fallback for sheets that predate it. The phase
    lives on the actor (e._gait), starts at a per-actor offset so a crowd never steps in unison, and a jump of more than two tiles
    (teleport, stairs, recall) does not spin it. v is the smoothed ground speed in tiles per second, measured the same way. */
-const GAIT_STRIDE = { Walk: 1.6, WarWalk: 1.5, Run: 2.6, WarRun: 2.6 };
+const GAIT_STRIDE = { Walk: 2.0, WarWalk: 1.8, Run: 2.6, WarRun: 2.2 };
 function gaitSeed(e) { const id = e && (e.id ?? e.actorId); if (typeof id === 'number' && isFinite(id)) return ((id * .37) % 1 + 1) % 1; let h = 0; for (const ch of String(id ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; }
 function gaitOf(e) {
   let g = e._gait; if (!g) g = e._gait = { x: e.x, y: e.y, t: GT, ph: gaitSeed(e), v: 0 };
