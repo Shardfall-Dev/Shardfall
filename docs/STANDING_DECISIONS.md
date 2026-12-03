@@ -43,3 +43,7 @@ The owner's decisions and each system's contract, moved here word for word from 
 - The owner's Ludo.ai account is used for Shardfall assets. It holds a rigged male human model and walking animations.
 - Never generate anything or spend Ludo credits without asking the owner first. Say what you'll generate and roughly what it costs, then wait for a yes. Browsing docs, listing past generations and checking pricing are fine without asking.
 - Put generated art under `assets/art/`, following `docs/art/`.
+
+
+## Merchant buy-back of gear (owner, 2026-12-03)
+Asmax: "Have to be more expensive of course. As materials hard to get. But not superb." Merchants pay more for better material and quality gear, modestly: base price × (1 + 0.2 per step of the material-and-quality value above plain), capped at ×2, then reduced by wear (down to half at zero durability). Non-gear is unchanged. Tune it in `SF.GEAR_SELL` (`src/equipment.js`); do not make it steeper without the owner.

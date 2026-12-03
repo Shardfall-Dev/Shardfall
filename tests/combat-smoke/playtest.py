@@ -59,6 +59,7 @@ with sync_playwright() as p:
   pg.wait_for_timeout(14500)
   out['selfBand']['after'] = ev(f"() => ({{ done: !__SF.P.bandage, bandages: {b0} - __SF.SF.count(__SF.P.pack, 'bandage'), log: __SF.LOG.filter(l => /bandage|heal yourself|bleeding|slip/i.test(l.t)).slice(-2).map(l => l.t) }})")
   check(out['selfBand']['active'] and out['selfBand']['after']['done'] and out['selfBand']['after']['bandages'] == 1, 'self-bandage: one tap on the hotbar, one bandage, 15 s, a result line')
+  ev("() => { const P = __SF.P; P.hp = __SF.SF.maxHp(P); }")   # the bandage check leaves about 30 HP; back at the warren the rats could kill the player before the swap (CI, train #238)
   # buy a bow and arrows at Pell's, equip from the pack, shoot a rat
   ev("() => { const S = __SF, P = S.P; const n = S.ents.find(e => e.role === 'workshop'); P.x = n.x + 1; P.y = n.y + 1; P.talkTo = n; S.openPanel('shop'); }"); pg.wait_for_timeout(400)
   tap_sel('[data-a=buy][data-id=shortbow]'); tap_sel('[data-a=buy][data-id=arrow][data-n="10"]'); shot('3-bowyer.png')
