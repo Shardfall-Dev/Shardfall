@@ -34,9 +34,11 @@ with sync_playwright() as p:
         res = {}
         for name, eq in [('plain', PLAIN), ('valorite', VAL), ('mixed', MIX), ('robe', ROBE)]:
             pg.evaluate("e => { __SF.P.equip = e; }", eq); st = None
-            for _ in range(60):
-                pg.wait_for_timeout(150); st = pg.evaluate(STATS)
-                if st and st['n'] > 200 and name != 'plain' or st and st['n'] > 200 and _ > 5: break
+            prev = None
+            for _ in range(80):   # sample once the doll is stable (same pixels twice, 300 ms apart), not mid-load while sheets and tints arrive
+                pg.wait_for_timeout(300); st = pg.evaluate(STATS)
+                if st and st['n'] > 600 and prev is not None and st['key'] == prev: break
+                prev = st and st['key']
             res[name] = st; ok(st is not None and st['n'] > 600, '%s %s: the doll canvas is drawn (%s px)' % (body, name, st and st['n']))
             pg.query_selector('#eqwin').screenshot(path='%s/%s_%s.png' % (SHOTS, body, name))
         keys = {k: v['key'] for k, v in res.items() if v}
