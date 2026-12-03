@@ -337,7 +337,7 @@ function genAbeerdoom(carve, disc) {
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
-  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '→ the Royal Docks · Exchange Square']);
+  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
   sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
   sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
@@ -517,7 +517,7 @@ function abTalk(n) {
   if (n.role === 'royalboat') { if (P.ghost) return say(n, 'I cannot carry the dead. Find a healer first.'), true; const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return false;
     const fromA = Math.hypot(rt.a.x - n.x, rt.a.y - n.y) < Math.hypot(rt.b.x - n.x, rt.b.y - n.y); const to = fromA ? rt.b : rt.a; annTravel(to, `You sail to ${to.n}.`); return true; }
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
-  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.'])); return true; }
+  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
 }
 /* the Vespar captain of the royal packet answers on the far end too */
