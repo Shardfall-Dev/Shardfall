@@ -30,3 +30,10 @@ Open PRs: #161 (SF-QA-015/022 network order), #160 (SF-QA-018/023 save order), #
 
 ## Order and dependencies
 Stages 1, 2, 3, 4, 5 are independent and can run within the four-thread limit (2 and 3 both edit `src/game.js`: merge main in, never rebase). Stage 4 and 5 start with a design confirmation (do not change rules before it). Stage 6 (browser campaign) starts after Stages 1-5 merge, may split by archetype into at most three threads, and fixes nothing: new findings get IDs from SF-QA-032. Merges and version numbers go through the merge queue.
+
+## Stage 6 campaign findings (2026-12-03, v0.130; details in [SINGLEPLAYER_CAMPAIGN_STAGE6_2026-12-03.md](SINGLEPLAYER_CAMPAIGN_STAGE6_2026-12-03.md))
+| ID | Pri | Status | Where | Note |
+|---|---|---|---|---|
+| SF-QA-032 | P3 | FIXED-TESTED (vNEXT) | `src/head.html` | merge-conflict markers shipped since v0.127; `tests/check-build.py` now rejects them |
+| SF-QA-033 | P2 | FIXED-TESTED (vNEXT) | `src/game.js` `trainerHint` | first-screen teacher line is now for the character's own skills |
+| SF-QA-034 | P3 | OPEN (design) | Abeerdoom trainers | no teacher for Carpentry, Lumberjacking, Hiding, Lockpicking, Stealing in the capital |

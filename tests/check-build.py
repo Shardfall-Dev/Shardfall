@@ -18,6 +18,11 @@ with tempfile.TemporaryDirectory() as d:
   r = subprocess.run(['node', js, src], capture_output=True, text=True); print(r.stdout.strip())
   check(r.returncode == 0 and len(scripts) >= 3, f'all {len(scripts)} script blocks of {game} compile')
 
+# 1b. no merge-conflict markers in the page or its sources (v0.127 shipped "<<<<<<< HEAD" in src/head.html, which split the <head> and left stray text in <body>)
+bad = [f for f in ['src/head.html'] + [os.path.join('src', n) for n in sorted(os.listdir('src')) if n.endswith(('.js', '.html', '.css')) and n not in ('assets.js',)]
+       if re.search(r'^(<<<<<<< |=======$|>>>>>>> )', open(f, encoding='utf8', errors='ignore').read(), re.M)]
+check(not bad and not re.search(r'^(<<<<<<< |>>>>>>> )', html, re.M), 'no merge-conflict markers in the build or src/' + (': ' + ', '.join(bad) if bad else ''))
+
 # 2. the committed build is exactly what build.sh makes from src/ (no drift between source and the published file)
 if '--no-rebuild' not in sys.argv:
   v = re.match(r'Shardfall_v([\d.]+)\.html$', os.path.basename(game)).group(1)

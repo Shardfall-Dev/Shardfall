@@ -5,11 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<<<<<<< HEAD
 <title>Shardfall v0.130</title>
-=======
-<title>Shardfall v0.130</title>
->>>>>>> origin/main
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -16015,11 +16011,16 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.class
   if (q) q.textContent = o.text; if (b) b.disabled = !o.ok; });
 /* trainer onboarding: the nearest teacher (an arms trainer first), with a compass word and what they teach. short: help-panel form. */
 function trainerHint(short) {
-  const teach = e => !e.gone && e.kind === 'npc' && SF.SK.TRAINERS[e.role] && !SHOPS[e.role] && e.role !== 'guard' && e.role !== 'outlaw';
-  let best = null, bd = 1e9; for (const arms of [true, false]) { for (const e of ents) { if (!teach(e) || (arms && e.role !== 'trainer')) continue; const d = dist(e, P); if (d < bd) { bd = d; best = e; } } if (best && bd <= 160) break; }
+  /* QA-032: first the nearest teacher of a skill this character already has and can still learn (a mage is sent to the mage, not the barracks); else the old rule, an arms trainer first */
+  const teaches = e => !e.gone && e.kind === 'npc' && SF.SK.TRAINERS[e.role] && e.role !== 'guard' && e.role !== 'outlaw';
+  const mine = k => { const s = P.skills[k]; return !!s && s.v > 0 && SF.SK.trainQuote(P, k, 1e9, true).ok; };
+  let best = null, bd = 1e9;
+  for (const e of ents) { if (!teaches(e) || !SF.SK.TRAINERS[e.role].some(mine)) continue; const d = dist(e, P); if (d < bd) { bd = d; best = e; } }
+  if (!best || bd > 400) { best = null; bd = 1e9; const teach = e => !e.gone && e.kind === 'npc' && SF.SK.TRAINERS[e.role] && !SHOPS[e.role] && e.role !== 'guard' && e.role !== 'outlaw';
+    for (const arms of [true, false]) { for (const e of ents) { if (!teach(e) || (arms && e.role !== 'trainer')) continue; const d = dist(e, P); if (d < bd) { bd = d; best = e; } } if (best && bd <= 160) break; } }
   if (!best || bd > 400) return short ? '' : 'Townsfolk teach the skills of their trade for gold. Tap one to see what they teach.';
   const who = best.name.split(',')[0], where = bd < 6 ? 'right beside you' : `${Math.round(bd)} paces ${mypDirection(best.x - P.x, best.y - P.y)} of here`;
-  const sk = SF.SK.TRAINERS[best.role].slice(0, 4).map(k => SF.SKILL[k].n).join(', ');
+  const list = SF.SK.TRAINERS[best.role].slice(), sk = list.sort((a, b) => (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0)).slice(0, 4).map(k => SF.SKILL[k].n).join(', ');
   return short ? `${who} (${where} now) teaches ${sk}.` : `Townsfolk teach their trade's skills for gold, up to ${f1(SF.SK.TRAIN_CAP)}. ${who}, ${where}, teaches ${sk}: tap them, choose how far to learn and see the price before you pay.`;
 }
 function trainerPanel() { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; return [n.name, `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>` + trainerRows(n) + gqHere(n).map(gqBlock).join('')]; }

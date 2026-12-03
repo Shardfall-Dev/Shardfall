@@ -109,6 +109,16 @@ with sync_playwright() as p:
     pg.evaluate("o => __CC.quick(o)", {'name': 'Ada', 'template': 'advanced', 'stats': [45, 10, 25], 'skills': [['swordsmanship', 50], ['magery', 30], ['tactics', 20]]}); pg.wait_for_timeout(900)
     res = pg.evaluate(open(SCEN).read())
     for name, r in res.items(): check(r.get('ok'), 'scenario ' + name, r)
+  # ---------- QA-032: a new character is told who teaches THEIR skills (a mage is sent to the mage, not the barracks); and the page head has no stray text ----------
+  hint = {}
+  for t in ('mage', 'bard', 'swordsman'):
+    pg.goto('file://' + new); pg.wait_for_timeout(400); J('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(500)
+    pg.evaluate("o => __CC.quick(o)", {'name': 'Hint', 'template': t, 'town': 'abeerdoom'}); pg.wait_for_timeout(700)
+    hint[t] = pg.evaluate("() => __SF.LOG.map(l => l.t).find(t => /^Townsfolk teach/.test(t)) || ''")
+  check('Vell Arrant' in hint['mage'] and 'Magery' in hint['mage'], 'a new Abeerdoom mage is pointed at the mage trainer', hint)
+  check('Maud Ashgrove' in hint['bard'] or 'Salt Hanna' in hint['bard'], 'a new Abeerdoom bard is pointed at a music teacher', hint)
+  check('Roderic Hale' in hint['swordsman'] and 'Tactics' in hint['swordsman'], 'a new swordsman is still pointed at the arms trainer', hint)
+  check(J("() => !/^\\s*(<<<<<<<|>>>>>>>)/m.test(document.body.innerText) && document.title.startsWith('Shardfall v')"), 'no merge-conflict text on the page and a proper title')
   check(not errs, 'no page errors', errs[:5])
   b.close()
 print(f'{fails} FAILED' if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
