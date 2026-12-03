@@ -185,6 +185,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **B03-008 (confirmed).** Practice creatures respawn until a qualifying kill and gave full loot (gold, rare drops, maps) for kills that give no credit (ranged, spell). They now leave an empty body. A kill that does not count still does not progress the quest; practice stays repeatable but not profitable.
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
+## v0.138 — Tab (war/peace), Space and 1-3 work with the backpack open
+
+- With the backpack open, Tab still toggles war and peace, Space and the 1-3 keys still act on the hotbar and the spellbook, and the menu no longer swallows them. Checked by `tests/controls-smoke/run.py`.
+
 ## v0.136 — tamers, bards and rogues start with a weapon
 
 The three templates with no fighting skill started unarmed (a tamer died to a hound in under 30 s). Character creation now gives a tamer a shepherd's crook and a bard or rogue a dagger, when Strength allows. Existing items only; no change to saves.
