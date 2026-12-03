@@ -97,7 +97,10 @@ test('a timid hare bolts from a player who comes close, then calms down and goes
   const hare = p.spawnAt(keyOf('hare'), o.x, o.y)!; assert.ok(hare);
   for (let i = 0; i < 30; i++) w.step();
   assert.equal(hare.state, 'flee', hare.why); assert.ok(dist(hare, a) > 4.5, 'it ran away: ' + dist(hare, a).toFixed(2));
-  assert.ok(hare.speed >= DATA.species.hare.speed * MV.MOVE_SCALE * .95, 'at a run (game units): ' + hare.speed);   // its full species speed × the world speed constant
+  assert.ok(hare.speed >= MV.preyFlee(DATA.species.hare.speed, 0, true, false) * MV.MOVE_SCALE * .95, 'at a run (game units): ' + hare.speed);   // its first burst (shared/movement.js preyFlee) × the world speed constant
+  assert.ok(hare.speed <= MV.PREY.burst * MV.MOVE_SCALE * 1.01, 'but under a running character: ' + hare.speed);
+  for (let i = 0; i < 30; i++) w.step();   // past the burst (owner, 2026-12-03: a fleeing critter can be chased down)
+  if (hare.state === 'flee') assert.ok(hare.speed <= MV.PREY.run * MV.MOVE_SCALE * 1.01, 'then tired, under a walking character: ' + hare.speed);
   join(w, 'Watcher', o.x - 30, o.y); w.remove('Startle');   // someone farther off keeps the place alive (tiers) without scaring it
   for (let i = 0; i < 1200 && (hare.state as string) !== 'idle'; i++) w.step();
   assert.equal(hare.state, 'idle'); assert.ok(Math.hypot(hare.s.x - o.x, hare.s.y - o.y) < 1.3, 'back home');

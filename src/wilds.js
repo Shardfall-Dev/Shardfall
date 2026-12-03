@@ -70,4 +70,54 @@ function wildsGenerate() {
       if (camp.types.length) WILDS.camps.push(camp);
     }
   }
+  wildsStarter();
+}
+
+/* ================= STARTER GROUNDS (owner, 2026-12-03): the fields outside the capital's gates are for new characters =================
+   Abeerdoom is every new character's start, and the PR #197 playthrough found a fresh swordsman losing 13 of 14 first fights outside
+   both gates (marsh hound packs and bandit pairs; a lone hound still wins 5 fights in 8). UO-style, the land around the capital is
+   for learning: rabbits, rats and deer by the gates, the real danger further out.
+     · within WILDS_STARTER.safe of a gate only starter-fair creatures live (timid or passive wildlife and the rat). Every other
+       eco spawner there (hounds, bandits and their camps, boars, the wandering dead) moves straight out along its bearing from the
+       nearest gate to just past the ring: the old spawner keeps its key with a cap of 0 (no older spawner moves; its saved
+       creatures are dropped on load and the new post refills), the new post is an ordinary wilds spawner. The cemetery is not touched.
+     · between safe and soft, packs come one at a time (a lone hound or bandit, not three), at most two to a post.
+     · by every gate, critter posts: hares, rats and deer, so the first fights are a few steps out of town.
+   Own seeded stream after the wilds pass, so nothing else moves. Part of the wilds pass (`?wilds=off` leaves it out). */
+const WILDS_STARTER = { town: 'abeerdoom', safe: 230, soft: 350,   // metres from the nearest gate; a spawner's creatures roam ~25 m round it, so the first 200 m stay clear
+  fair: ['hare', 'deer', 'great_hart', 'sheep', 'cow', 'horse', 'rat', 'grey_wolf', 'timber_wolf'],
+  critters: [['hare', 3, 1, 22, 60], ['hare', 3, 1, 45, 110], ['rat', 3, 1, 30, 70], ['rat', 3, 1, 60, 120], ['deer', 3, 2, 50, 130], ['hare', 2, 1, 90, 170]],   // [type, max, pack, min, max metres from the gate]
+  moved: 0, singled: 0, critterPosts: 0 };
+function wildsStarterGates() { return typeof AB_PLAN !== 'undefined' && AB.mask ? ['gate_east', 'gate_west', 'gate_north'].map(k => AB_PLAN.anchors[k]) : []; }
+function wildsStarter() {
+  const G = wildsStarterGates(), S = WILDS_STARTER; WILDS.starter = S; if (!G.length) return; const rng = SIM.stream(2094, 'starter'), C = ECO_CELL, fair = new Set(S.fair);
+  const near = (x, y) => { let best = null, d = 1e9; for (const g of G) { const q = Math.hypot(x - g[0], y - g[1]); if (q < d) { d = q; best = g; } } return { g: best, d }; };
+  const ground = (x, y, gap) => { x = Math.floor(x); y = Math.floor(y); if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) return false;
+    if (levelAt(x, y) || VOID[y * W + x] || protAt(x, y)) return false; const t = tAt(x, y); if (t !== T.G && t !== T.DI) return false;
+    const z = zoneAt(x, y); if (z && (z.startsWith('site_') || z === 'camp' || z === 'causeway' || z === 'abgrave')) return false;
+    return canStand({ kind: 'mon' }, x + .5, y + .5) && ecoFarFromProt(x, y, gap); };
+  const regionAt = (x, y) => { const cx = Math.floor(x / C), cy = Math.floor(y / C); return ECOS.regions.get('wild:crown' + cx + ',' + cy) || ECOS.regions.get('wild:' + cx + ',' + cy); };
+  const out = (g, x, y) => {   // a post past the safe ring on the same bearing (a few tries to each side)
+    const a0 = Math.atan2(y - g[1], x - g[0]), r0 = S.safe + 12 + Math.floor(rng() * 70);   // spread over a band, not a wall at the ring
+    for (const da of [0, .15, -.15, .3, -.3, .5, -.5]) for (let k = 0; k < 20; k++) { const r = S.safe + 12 + (r0 - S.safe - 12 + k * 6) % 110; const px = g[0] + Math.cos(a0 + da) * r, py = g[1] + Math.sin(a0 + da) * r;
+      if (near(px, py).d > S.safe + 8 && ground(px, py, ECO_EDGE_GAP)) return [Math.floor(px) + .5, Math.floor(py) + .5]; }
+    return null; };
+  const camps = new Map(), base = SPAWNS.length;
+  for (let i = 0; i < base; i++) { const s = SPAWNS[i];
+    if (!(s.eco || s.wilds) || s.camp || s.cem || levelAt(Math.floor(s.x), Math.floor(s.y)) || (s.region && !s.region.startsWith('wild:'))) continue;
+    const { g, d } = near(s.x, s.y); if (d >= S.soft || fair.has(s.type)) continue;
+    const pr = ecoP(s.type); if (pr.temper === 'timid' || pr.temper === 'passive') continue;
+    if (d >= S.safe) { if ((s.pack || 1) > 1) { s.pack = 1; s.max = Math.min(s.max, 2); if (s.nightMax) s.nightMax = Math.min(s.nightMax, 2); S.singled++; } continue; }
+    let at = s.wildCamp ? camps.get(s.wildCamp) : undefined; if (at === undefined) { at = out(g, s.x, s.y); if (s.wildCamp) camps.set(s.wildCamp, at); }
+    const cap = { max: s.max, night: s.nightMax || 0 }; s.max = 0; if (s.nightMax) s.nightMax = 0; s.starterMoved = 1;
+    if (!at) continue; const reg = regionAt(at[0], at[1]) || { id: s.region, kind: s.biome };
+    const n = Object.assign({}, s, { x: at[0], y: at[1], max: Math.min(cap.max, 2), pack: 1, n: 0, next: 0, region: reg.id, wilds: s.wilds || 'mid', starterMoved: 0, movedFrom: s.key || (s.type + '@' + Math.round(s.x) + ',' + Math.round(s.y)) });
+    if (cap.night) n.nightMax = Math.min(cap.night, 2); delete n.key; SPAWNS.push(n); WILDS.added++; S.moved++;
+  }
+  for (const c of WILDS.camps) { const at = camps.get(c.id); if (at) { c.x = at[0]; c.y = at[1]; c.moved = 1; } }
+  for (const g of G) for (const [type, max, pack, r0, r1] of S.critters) { if (!MON[type]) continue;
+    for (let k = 0; k < 40; k++) { const a = rng() * 6.283, r = r0 + rng() * (r1 - r0), x = g[0] + Math.cos(a) * r, y = g[1] + Math.sin(a) * r;
+      if (near(x, y).d < r0 - 2 || !ground(x, y, type === 'rat' ? 14 : 6)) continue; const reg = regionAt(x, y); if (!reg) continue;
+      SPAWNS.push({ type, x: Math.floor(x) + .5, y: Math.floor(y) + .5, r: 14, max, pack, n: 0, next: 0, region: reg.id, eco: 1, biome: reg.kind, wilds: 'near', starter: 1 }); WILDS.added++; S.critterPosts++; break; }
+  }
 }
