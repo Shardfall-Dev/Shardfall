@@ -179,6 +179,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — playtest fixes: shrine crowd, citizen looks, phone bag
+
+- Abeerdoom's morning stroll (07:30–10:00) is now spread by person (`L.var.p0`: Exchange Square, East market, Lyre Garden or Gazebo Garden, nearest to home) instead of all fourteen citizens standing on the square where a new character starts at 09:00 (QA-0312-01).
+- Citizens, porters, dockers, gardeners and the rest of the Abeerdoom crews now have wardrobe roles (`W.PROF_ALIAS`, `W.ACTOR_ROLE`); before, every one hit the "unknown role / prof citizen → villager fallback" and looked alike (QA-0312-02). The watchman was fine in a GPU-less test render; the crowd was the real bug.
+- On a phone in landscape the Backpack opens clear of the action buttons as well as the minimap (QA-0312-03).
+
 ## v0.140 — worn shoes and boots walk with the legs
 
 The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, WarIdle, WarWalk, WarRun) had been rendered from a master made before the v1.2.0 animation clips, so the feet swung about seven frames out of step with the legs. They are re-rendered from the current clips (both bodies, 8 directions). `tools/art-pipeline/check_gear_phase.py` fails when a gear sheet drifts out of phase with the body again. Art only, no code change.
