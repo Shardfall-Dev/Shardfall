@@ -182,3 +182,64 @@ test('arrows: a bow needs arrows, each release spends one, and the shot lands a 
   assert.ok(shots >= 1 && shots <= 3, 'shots ' + shots); assert.equal(SF.count(ch.pack, 'arrow'), 3 - shots, 'one arrow per release');
   assert.ok(landed >= 1, 'the shots landed'); if (shots === 3 && !c.dead) assert.equal(a.armed, 0, 'out of arrows: stands down');
 });
+
+/* SF-QA-014 (extreme beta audit v0.110): every item has one persistent id (sid) across the whole world. A part taken from a
+   ground stack is a new stack with a new id; the remainder keeps its id; a whole stack keeps its id wherever it goes; a stack
+   that merges into another is gone with its id. */
+const sidsOf = (w: World) => { const l: string[] = []; for (const a of w.actors.values()) if (a.ch) for (const it of allItems(a.ch)) l.push(it.sid); for (const r of w.remains.values()) for (const it of r.cont.items) l.push(it.sid); return l; };
+const dupes = (l: string[]) => l.filter((s, i) => l.indexOf(s) !== i);
+function arrowPile(w: World, x: number, y: number, qty: number) { const it = SF.newItem('arrow', qty); const pile = (w as any).addRemains('realm', { name: 'dropped items', items: [it], x, y, sect: 0, life: 600, pile: true }); return { pile, it, sid: it.sid as string }; }
+const strip = (a: Actor, id: string) => { a.ch.pack.items = a.ch.pack.items.filter((i: any) => i.id !== id); a.ch.pack.ver++; };
+
+test('SF-QA-014: two characters split one ground stack: each part has its own id, the remainder keeps the original', () => {
+  const { w } = world(); const o = openPatch(8); const a = join(w, 'Quiver', o.x, o.y); const b = join(w, 'Fletch', o.x + .5, o.y); pop(w).clear();
+  strip(a, 'arrow'); strip(b, 'arrow');
+  const { pile, it, sid } = arrowPile(w, o.x + .2, o.y, 100);
+  assert.equal(w.item('Quiver', { op: 'take', from: pile.nid, item: sid, qty: 40 }), null);
+  assert.equal(it.sid, sid, 'the remainder on the ground keeps the original id'); assert.equal(it.qty, 60);
+  const mine = a.ch.pack.items.find((i: any) => i.id === 'arrow'); assert.ok(mine); assert.equal(mine.qty, 40);
+  assert.notEqual(mine.sid, sid, 'the part taken is a new stack with its own id');
+  assert.equal(w.item('Fletch', { op: 'take', from: pile.nid, item: sid }), null);
+  const theirs = b.ch.pack.items.find((i: any) => i.id === 'arrow'); assert.equal(theirs.qty, 60);
+  assert.equal(theirs.sid, sid, 'the whole remainder moves with its id');
+  assert.deepEqual(dupes(sidsOf(w)), [], 'no id is held twice anywhere in the world');
+  const ra = rowsOf(a.ch).map(r => r.id), rb = rowsOf(b.ch).map(r => r.id);
+  assert.deepEqual(ra.filter(id => rb.includes(id)), [], 'the two characters\' saved rows share no id');
+});
+
+test('SF-QA-014: 3,000 partial pickups (every split size) never duplicate an id; units are conserved', () => {
+  const { w } = world(); const o = openPatch(8); const a = join(w, 'Many', o.x, o.y); const b = join(w, 'More', o.x + .5, o.y); pop(w).clear();
+  for (let i = 0; i < 3000; i++) {
+    strip(a, 'arrow'); strip(b, 'arrow'); for (const r of [...w.remains.values()]) (w as any).removeRemains(r);
+    const n = 2 + i % 999, q = 1 + (i * 17) % (n - 1);
+    const { pile, sid } = arrowPile(w, o.x + .2, o.y, n);
+    assert.equal(w.item('Many', { op: 'take', from: pile.nid, item: sid, qty: q }), null, 'take ' + q + ' of ' + n);
+    assert.equal(w.item('More', { op: 'take', from: pile.nid, item: sid }), null);
+    assert.equal(SF.count(a.ch.pack, 'arrow') + SF.count(b.ch.pack, 'arrow'), n);
+    const d = dupes(sidsOf(w)); if (d.length) assert.fail(`run ${i} (n=${n}, q=${q}): duplicate ids ${d.join(',')}`);
+  }
+});
+
+test('SF-QA-014: three looters, take-all, merging into an own stack, drop splits and in-pack splits keep every id unique', () => {
+  const { w } = world(); const o = openPatch(8); const a = join(w, 'Lo1', o.x, o.y); const b = join(w, 'Lo2', o.x + .5, o.y); const c = join(w, 'Lo3', o.x, o.y + .5); pop(w).clear();
+  strip(a, 'arrow'); strip(b, 'arrow'); strip(c, 'arrow');
+  const { pile, sid } = arrowPile(w, o.x + .2, o.y + .2, 90);
+  assert.equal(w.item('Lo1', { op: 'take', from: pile.nid, item: sid, qty: 30 }), null);
+  assert.equal(w.item('Lo2', { op: 'take', from: pile.nid, item: sid, qty: 30 }), null);
+  assert.equal(w.item('Lo3', { op: 'takeall', from: pile.nid }), null);
+  assert.deepEqual([a, b, c].map(x => SF.count(x.ch.pack, 'arrow')), [30, 30, 30]);
+  assert.deepEqual(dupes(sidsOf(w)), [], 'three looters');
+  // a refused take changes nothing and a retry still gives a fresh id
+  const p2 = arrowPile(w, o.x + .2, o.y + .2, 50);
+  assert.ok(w.item('Lo1', { op: 'take', from: p2.pile.nid, item: p2.sid, qty: 51 }), 'more than the stack: refused');
+  assert.equal(w.item('Lo1', { op: 'take', from: p2.pile.nid, item: p2.sid, qty: 20 }), null);
+  const mine = a.ch.pack.items.filter((i: any) => i.id === 'arrow'); assert.equal(SF.count(a.ch.pack, 'arrow'), 50);
+  assert.ok(!mine.some((i: any) => i.sid === p2.sid), 'the 20 merged into the character\'s own stack (or a new id), never the ground id');
+  // drop a part, then another character takes it; split in the pack; three ways, still unique
+  const stack = a.ch.pack.items.find((i: any) => i.id === 'arrow');
+  assert.equal(w.item('Lo1', { op: 'drop', item: stack.sid, qty: 7 }), null);
+  const dp = [...w.remains.values()].find(r => r.pile && r.cont.items.some((i: any) => i.qty === 7))!;
+  assert.equal(w.item('Lo2', { op: 'take', from: dp.nid, item: dp.cont.items.find((i: any) => i.qty === 7).sid, qty: 3 }), null);
+  const bs = b.ch.pack.items.find((i: any) => i.id === 'arrow'); assert.equal(w.item('Lo2', { op: 'split', item: bs.sid, qty: 5 }), null);
+  assert.deepEqual(dupes(sidsOf(w)), [], 'after drops, takes and splits');
+});
