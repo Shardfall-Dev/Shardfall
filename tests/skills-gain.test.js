@@ -70,3 +70,24 @@ eq(Object.keys(SF.SKILL).filter(k => !Object.values(SK.TRAINERS).some(l => l.inc
 const MATS = r => r.prim === 'metal' ? SF.METALS.map(m => m[0]) : r.prim === 'wood' ? SF.WOODS.map(w => w[0]) : r.prim === 'hide' ? (SF.HIDES || []).map(h => h[0] || h.id).concat([undefined]) : [undefined];
 const topWin = {}; for (const r of SF.RECIPES) for (const m of MATS(r)) { let p; try { p = SF.craftPlan(ch({ [r.skill]: 99.9 }), SF.newContainer('pack'), r, m); } catch (e) { continue; } const w = SK.CRAFT_WINDOW(p.diff); topWin[r.skill] = Math.max(topWin[r.skill] || 0, w[1]); }
 for (const k of ['alchemy', 'blacksmithy', 'bowcraft', 'carpentry', 'cooking', 'tailoring', 'tinkering']) eq((topWin[k] || 0) > 100, true, `${SF.SKILL[k].n}: a recipe still teaches at 99.9 (window top ${topWin[k]})`);
+/* SF-QA-012: near the 700.0 cap a gain fills the free space first; skills set to Lower pay only the rest (never below 0, never more than needed) */
+{ const near = (total, lowers, roll) => { const c = ch({}); const six = ['tactics', 'swordsmanship', 'anatomy', 'healing', 'parrying', 'magery']; six.forEach(k => c.skills[k].v = 1000);
+    let rest = total - 6000 - lowers.reduce((a, l) => a + l[1], 0); for (const k of ['mining', 'carpentry', 'tailoring']) { const v = Math.min(rest, 1000); c.skills[k].v = v; rest -= v; }
+    for (const [k, v] of lowers) { c.skills[k].v = v; c.skills[k].lock = 'lower'; }
+    c.skills.cooking.v = 0; const w = SF.totalSkill(c); return { c, w, r: SK.learn(c, 'cooking', .5, true, { rng: () => roll }) }; };
+  // roll .99 -> 1 + floor(.99*4) = 4 tenths
+  let t = near(6998, [], .99); eq([t.r.gained, t.r.amount, SF.totalSkill(t.c)], [true, 2, 7000], '699.8, no donor: a 0.4 roll gains the 0.2 that is free');
+  t = near(6997, [], .99); eq([t.r.amount, SF.totalSkill(t.c)], [3, 7000], '699.7, no donor: gains 0.3');
+  t = near(6999, [], .99); eq([t.r.amount, SF.totalSkill(t.c)], [1, 7000], '699.9, no donor: gains 0.1');
+  t = near(7000, [], .99); eq([t.r.gained, t.r.reason, SF.totalSkill(t.c)], [false, 'skill cap 700 reached: set a skill to Lower', 7000], 'exactly 700.0, no donor: no gain');
+  t = near(6998, [['carpentry', 500]], .99); eq([t.r.amount, t.r.lowered, t.c.skills.carpentry.v, SF.totalSkill(t.c)], [4, 'carpentry', 498, 7000], '699.8 with a donor: 2 free + only 2 taken from the donor');
+  t = near(6999, [['carpentry', 500]], .5); eq([t.r.amount, t.c.skills.carpentry.v], [3, 498], 'roll .5 -> 3 tenths: 1 free, 2 from the donor');
+  t = near(7000, [['carpentry', 500]], .99); eq([t.r.amount, t.c.skills.carpentry.v, SF.totalSkill(t.c)], [4, 496, 7000], 'at 700.0 the donor pays the whole gain');
+  t = near(6998, [['carpentry', 1]], .99); eq([t.r.amount, t.c.skills.carpentry.v, SF.totalSkill(t.c)], [3, 0, 7000], 'a donor holding 0.1 gives only that: 2 free + 1');
+  t = near(6998, [['carpentry', 1], ['tailoring', 500]], .99); eq([t.r.amount, t.c.skills.carpentry.v, t.c.skills.tailoring.v, SF.totalSkill(t.c)], [4, 0, 499, 7000], 'several donors: the first is drained, the next pays the remainder');
+  t = near(6998, [['carpentry', 0]], .99); eq([t.r.amount, t.c.skills.carpentry.v], [2, 0], 'a donor at 0 is skipped');
+  for (const roll of [0, .25, .5, .99]) { const x = near(6998, [['carpentry', 500]], roll); eq([SF.totalSkill(x.c) <= 7000, x.c.skills.carpentry.v >= 0], [true, true], `roll ${roll}: the total never passes 700.0`); }
+  t = near(6995, [], .99); eq([t.r.amount, SF.totalSkill(t.c)], [4, 6999], 'room for the whole roll: nothing clamped');
+  const c = ch({ tactics: 99.9 }); const r = SK.learn(c, 'tactics', .5, true, { rng: () => 0 }); eq([r.amount, c.skills.tactics.v], [1, 1000], 'the per-skill cap of 100.0 still clamps'); }
+{ const c = ch({ blacksmithy: 50 }, { str: 50, dex: 50, int: 50 }); for (const k of ['tactics', 'swordsmanship', 'anatomy', 'healing', 'parrying', 'magery']) c.skills[k].v = 1000; c.skills.blacksmithy.v = 998; c.skills.mining.v = 0;
+  eq(SF.totalSkill(c), 6998, 'natural stat set up'); const r = SK.learn(c, 'blacksmithy', .5, true, { rng: () => 0 }); eq([r.stat && r.stat.stat, c.str], ['str', 51], 'a partial skill gain still lets the stats rise'); }

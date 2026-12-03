@@ -262,6 +262,10 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
 - **Tests:** new `tests/magery-smoke/invis.js` (expiry just before and after, a hound finding the caster again, skill Hiding kept, manual reveal, recast, moving), run by `tests/magery-smoke/run.py`.
 
+## vNEXT — near the skill cap, a gain fills the space that is left (QA: SF-QA-012)
+
+Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 with no skill set to Lower: nothing, though 0.2 was free), and with a donor the donor paid the whole gain even when part of it was free space. Now `SK.learn` fills the free space first and skills set to Lower pay only what is still missing, in rank order, never below 0; with no donor and no free space nothing changes (same message). Caps (100.0 per skill, 700.0 total) are unchanged and saves are untouched. Tests: `tests/skills-gain.test.js` (699.7/699.8/699.9, exactly 700.0, zero/one/several donors, rolls 0.1–0.4, per-skill cap, stats still rise).
+
 ## v0.115 — network messages in order, resync from the live world (QA Stage 3: SF-QA-015, SF-QA-022)
 
 - **Messages reach the client in the order they are numbered** (SF-QA-015, `server/src/realtime/gateway.ts`). Replies sent at once (pong, errors, refusals, welcome, kicked) used to overtake world messages still waiting for the tick flush, so the client saw seq n+1 before seq n, took it for a lost message and asked for a resync, which could repeat. An immediate message now first writes what was queued before it. The byte limit that closes a slow consumer, the 512-message queue limit, the rate limit and the close path are unchanged.
