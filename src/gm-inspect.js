@@ -36,7 +36,7 @@ function gmiBagArt(it) {
 const gmiItemLabel = id => SF.ITEMS[id] ? SF.ITEMS[id].n || id : id;
 // world sprite: the 3D player sheets (src/game.js h3*, src/npc3d.js n3*Job). Armour slots draw the piece sheet of the item's set;
 // helmets, gorgets, belts and shields their own model or a shared one; weapons their own model, a stand-in's, or the family's.
-const GMI_SET = id => /^plate/.test(id) ? 'plate' : /^chain/.test(id) ? 'chain' : /^ringmail/.test(id) ? 'chain' : /^(leather|studded|bone)/.test(id) ? 'leather' : null;
+const GMI_SET = id => /^plate/.test(id) ? 'plate' : /^chain/.test(id) ? 'chain' : /^ringmail/.test(id) ? 'chain' : /^(leather|studded|bone)/.test(id) ? 'leather' : /^dragon/.test(id) ? 'dragon' : null;
 function gmiWorldArt(it) {
   const d = SF.ITEMS[it.id] || {}, slot = d.slot; if (!slot) return { kind: 'none', text: 'not wearable' };
   if (typeof HERO3D === 'undefined') return { kind: 'missing', text: '3D sheets are not in this build' };
@@ -54,6 +54,8 @@ function gmiWorldArt(it) {
   if (slot === 'neck') return map('necks', 'neck_') || { kind: 'missing', text: 'no gorget model: the chest piece covers the neck' };
   if (slot === 'belt') return map('belts', 'belt_') || { kind: 'missing', text: 'no belt model' };
   if (slot === 'shield') return map('shields', 'shield_') || { kind: 'missing', text: 'no shield model' };
+  if (slot === 'feet') { const f = map('boots', 'feet_'); if (f) return f; }   // v0.132: boots and shoes are overlay sheets (gear pieces)
+  if (slot === 'hands') { const f = map('gloves', 'hands_'); if (f) return f; }   // v0.132: cloth gloves
   if (['chest', 'arms', 'hands', 'legs', 'feet'].includes(slot)) {
     const set = GMI_SET(it.id); if (!set) return { kind: 'missing', text: 'no piece sheet: drawn as the clothes under it' };
     const job = 'piece_' + set + '_' + (slot === 'feet' ? 'feet' : slot), mine = it.id.split('_')[0] === set;

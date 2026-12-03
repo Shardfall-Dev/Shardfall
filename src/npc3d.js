@@ -34,6 +34,8 @@ function n3OutfitOf(chestId, work) {
 }
 const n3HelmJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[id]; return m ? 'helm_' + m : null; };
 const n3NeckJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.necks && HERO3D.necks[id]; return m ? 'neck_' + m : null; };   // gorgets (gear pieces)
+const n3FeetJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.boots && HERO3D.boots[id]; return m ? 'feet_' + m : null; };   // boots, shoes (gear pieces, v0.132)
+const n3HandsJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.gloves && HERO3D.gloves[id]; return m ? 'hands_' + m : null; };   // cloth gloves (gear piece, v0.132)
 const n3BeltJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.belts && HERO3D.belts[id]; return m ? 'belt_' + m : null; };
 const n3ShieldJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.shields && HERO3D.shields[id]; return m ? 'shield_' + m : null; };
 function n3WeaponJob(id) {
@@ -144,4 +146,4 @@ function drawNpc3D(g, e, x, y) {
   return true;
 }
 /* test and developer access */
-globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
+globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, feetJob: n3FeetJob, handsJob: n3HandsJob, shieldJob: n3ShieldJob };

@@ -91,9 +91,11 @@
   "clips": ["Idle", "Walk", "Run", "WarIdle", "WarWalk", "WarRun", "Bash1h", "Slash1h", "Thrust1h", "Cast1h", "Hit", "Death"],
   "metal_shield": "metal_shield", "heater_shield": "heater_shield", "kite_shield": "kite_shield", "wooden_shield": "wooden_shield", "buckler": "wooden_shield"},
  "gear": {"about": "gear pieces modelled in Blender from the body (tools/art-pipeline/blender/make_gear_piece.py), no Ludo; the key is the piece name and the value its slot",
-  "plate_gorget": "neck", "leather_gorget": "neck", "studded_gorget": "neck", "chain_coif": "head", "leather_cap": "head", "cloth_cap": "head", "belt": "belt",
+  "plate_gorget": "neck", "leather_gorget": "neck", "studded_gorget": "neck", "chain_coif": "head", "leather_cap": "head", "cloth_cap": "head", "belt": "belt", "boots": "feet", "shoes": "feet", "cloth_gloves": "hands", "boots": "feet", "shoes": "feet", "cloth_gloves": "hands",
   "open_helm": "head", "norse_helm": "head", "bascinet": "head", "closed_helm": "head", "plate_helm": "head", "bone_helm": "head", "dragon_helm": "head"},
  "necks": {"about": "game item id -> gear piece: an overlay sheet at the neck, drawn over the chest piece. Every clip.",
   "plate_gorget": "plate_gorget", "leather_gorget": "leather_gorget", "studded_gorget": "studded_gorget"},
- "belts": {"about": "game item id -> gear piece: an overlay sheet at the waist, drawn over the chest piece. Every clip.", "belt": "belt"}
+ "belts": {"about": "game item id -> gear piece: an overlay sheet at the waist, drawn over the chest piece. Every clip.", "belt": "belt"},
+ "boots": {"about": "game item id -> gear piece: footwear, an overlay sheet drawn over the feet piece (v0.132). Every clip.", "boots": "boots", "shoes": "shoes"},
+ "gloves": {"about": "game item id -> gear piece: cloth gloves, an overlay sheet over the hands piece (v0.132). Every clip.", "cloth_gloves": "cloth_gloves"}
 }

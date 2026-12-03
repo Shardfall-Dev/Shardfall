@@ -18,8 +18,9 @@ import make_test_outfit as T
 import make_armor_set as A
 import helm_shapes as HS
 
-PIECES = ['plate_gorget', 'leather_gorget', 'studded_gorget', 'chain_coif', 'leather_cap', 'cloth_cap', 'belt'] + HS.HELMS
-SLOT = dict({'plate_gorget': 'neck', 'leather_gorget': 'neck', 'studded_gorget': 'neck', 'chain_coif': 'head', 'leather_cap': 'head', 'cloth_cap': 'head', 'belt': 'belt'}, **{h: 'head' for h in HS.HELMS})
+PIECES = ['plate_gorget', 'leather_gorget', 'studded_gorget', 'chain_coif', 'leather_cap', 'cloth_cap', 'belt', 'boots', 'shoes', 'cloth_gloves'] + HS.HELMS
+SLOT = dict({'plate_gorget': 'neck', 'leather_gorget': 'neck', 'studded_gorget': 'neck', 'chain_coif': 'head', 'leather_cap': 'head', 'cloth_cap': 'head', 'belt': 'belt',
+             'boots': 'feet', 'shoes': 'feet', 'cloth_gloves': 'hands'}, **{h: 'head' for h in HS.HELMS})
 IRON = {'kind': 'metal', 'rgb': '#8a8d92', 'metallic': 0.75, 'roughness': 0.45}
 HIDE = {'kind': 'hide', 'rgb': '#6b4a2b', 'roughness': 0.85, 'pattern': 'leather'}
 LINEN = {'kind': 'cloth', 'rgb': '#c8bca0', 'roughness': 0.9, 'pattern': 'cloth'}
@@ -94,6 +95,26 @@ def main():
             g = bmesh.ops.create_cube(bm, size=1.0)['verts']
             bmesh.ops.scale(bm, vec=Vector((0.050, 0.014, 0.046)), verts=g); bmesh.ops.translate(bm, verts=g, vec=Vector((0, fy, (z0 + z1) / 2)))
         T.rigid_piece('GEAR_belt_buckle', 'belt', 'Pelvis', [buckle], bk)
+    elif piece in ('boots', 'shoes'):
+        # v0.132: worn footwear (the feet slot). Cut from the lower leg and foot of the body, pushed off the skin, soled in the trim material.
+        # Boots run up the calf to a cuff; shoes stop just over the ankle. z is measured from the rig's ankles (the same script fits both bodies).
+        az = min(T.bone_head(arm, 'L_Ankle').z, T.bone_head(arm, 'R_Ankle').z); kz = min(T.bone_head(arm, 'L_Knee').z, T.bone_head(arm, 'R_Knee').z)
+        lowest = min((body.matrix_world @ v.co).z for v in body.data.vertices)
+        if piece == 'boots':
+            top = az + min(0.20, (kz - az) * 0.55)
+            keep = lambda p, d: d in ('L_Knee', 'R_Knee', 'L_Ankle', 'R_Ankle', 'L_Foot', 'R_Foot') and p.z < top
+            piece_of('GEAR_boots', keep, 0.014, [m('boots_leather', HIDE, 'R'), m('boots_trim', HIDE, 'G')], 0.008, split=lambda c: c.z < lowest + 0.022 or c.z > top - 0.03)
+        else:
+            top = az + 0.035
+            keep = lambda p, d: d in ('L_Ankle', 'R_Ankle', 'L_Foot', 'R_Foot') and p.z < top
+            piece_of('GEAR_shoes', keep, 0.011, [m('shoes_leather', HIDE, 'R'), m('shoes_sole', HIDE, 'G')], 0.007, split=lambda c: c.z < lowest + 0.02)
+    elif piece == 'cloth_gloves':
+        # v0.132: cloth gloves (the hands slot): the hand and fingers plus a short cuff on the forearm, in undyed linen (tinted in the game)
+        ws = {'L': T.bone_head(arm, 'L_Wrist'), 'R': T.bone_head(arm, 'R_Wrist')}
+        main = set(T.MAIN_BONES) if hasattr(T, 'MAIN_BONES') else {'Pelvis', 'Spine1', 'Spine2', 'Spine3', 'Neck', 'Head', 'L_Collar', 'R_Collar', 'L_Shoulder', 'R_Shoulder', 'L_Elbow', 'R_Elbow', 'L_Hip', 'R_Hip', 'L_Knee', 'R_Knee', 'L_Ankle', 'R_Ankle', 'L_Foot', 'R_Foot'}
+        wr = lambda p: ws['L'] if (p - ws['L']).length < (p - ws['R']).length else ws['R']
+        keep = lambda p, d: d is not None and (d.endswith('_Wrist') or (d[:2] in ('L_', 'R_') and d not in main and (p - wr(p)).length < 0.30) or (d.endswith('_Elbow') and (p - wr(p)).length < 0.075))
+        piece_of('GEAR_cloth_gloves', keep, 0.008, [m('gloves_cloth', LINEN, 'R'), m('gloves_cloth_cuff', LINEN, 'G')], 0.004, split=lambda c: (c - wr(c)).length > 0.05 and (c - wr(c)).length < 0.075)
     arm.data.pose_position = 'POSE'
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(out), compress=True, copy=True)

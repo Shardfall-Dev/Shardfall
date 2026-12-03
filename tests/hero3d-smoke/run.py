@@ -109,10 +109,10 @@ with sync_playwright() as p:
     pg.evaluate("() => { __SF.P.equip = {}; }")
     HELMS = [('open_helm', 'open'), ('norse_helm', 'open'), ('bascinet', 'open'), ('closed_helm', 'closed'), ('plate_helm', 'closed'), ('great_helm', 'closed'), ('bone_helm', 'closed'), ('dragon_helm', 'closed')]
     GEAR = [('head', 'chain_coif', 'helm_chain_coif'), ('head', 'leather_cap', 'helm_leather_cap'), ('head', 'cloth_cap', 'helm_cloth_cap'), ('neck', 'plate_gorget', 'neck_plate_gorget'),
-            ('neck', 'leather_gorget', 'neck_leather_gorget'), ('neck', 'studded_gorget', 'neck_studded_gorget'), ('belt', 'belt', 'belt_belt')] + \
+            ('neck', 'leather_gorget', 'neck_leather_gorget'), ('neck', 'studded_gorget', 'neck_studded_gorget'), ('belt', 'belt', 'belt_belt'), ('feet', 'boots', 'feet_boots'), ('feet', 'shoes', 'feet_shoes'), ('hands', 'cloth_gloves', 'hands_cloth_gloves')] + \
            [('head', h, 'helm_' + ('plate_helm' if h == 'great_helm' else h)) for h, _ in HELMS]
     for slot, iid, job in GEAR:
-        got = pg.evaluate("([s, i]) => ({ head: __NPC3D.helmJob, neck: __NPC3D.neckJob, belt: __NPC3D.beltJob })[s](i)", [slot, iid])
+        got = pg.evaluate("([s, i]) => ({ head: __NPC3D.helmJob, neck: __NPC3D.neckJob, belt: __NPC3D.beltJob, feet: __NPC3D.feetJob, hands: __NPC3D.handsJob })[s](i)", [slot, iid])
         ok(got == job, 'gear %s %s -> %s (%s)' % (slot, iid, job, got))
     for body in ('male', 'female'):
         have = pg.evaluate("b => __SF.HERO3D.have[b] || {}", body)
