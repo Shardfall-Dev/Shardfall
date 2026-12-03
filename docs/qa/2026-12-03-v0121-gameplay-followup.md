@@ -1,0 +1,17 @@
+# Gameplay QA follow-up — v0.121
+Baseline 3b3c660b47ee83670aeee54500c0443262c5862b. Static source review only; no browser, GM, or test execution. No game code changed. Check active PRs before assigning fixes.
+
+## Findings
+- P1 NEW-01/02: src/game.js 3024–3051, 3172: explicit target <= current or empty/NaN falls back to maximum affordable lesson. Example 10.0 skill, 200 gold, enter 5.0 => target 30.0. Distinguish untouched from invalid; disable Learn and reject invalid at transaction boundary. Test clearing, equal, lower, invalid, decimal, quick picks and gold changes.
+- P2 NEW-03: src/skills.js 198–214 clamps selected target to remaining total skill cap. Contract ambiguity: decide whether refuse or explicitly disclose adjusted target; never charge for a different undisclosed lesson.
+- P2 NEW-04: src/magic.js moveWithFollowers fallback stacks pets on player in cramped destination. Confirm runtime consequences; prefer leave behind with feedback if no legal spot.
+- P2 NEW-05: TRUI is global per skill. Verify reset on character/session/teacher changes; stale selections must not authorize purchase.
+- P2 NEW-06: trainer transaction checks distance/role but not sleeping eligibility (src/game.js 3023,3171). Verify panel stays open across NPC sleep/death/law transition; revalidate at commit.
+- P2 NEW-07: caster fallback at gate mouth bypasses occupancy checks if search fails; test fully occupied pocket, do not move if no legal landing. Risk; runtime unverified.
+- P3 NEW-08: trainerHint prioritizes arms instructor, not chosen profession. Design improvement aligned with skill-based onboarding, not a crash.
+- P2 NEW-09: src/game.js 1968–1972 stair transition assigns every following pet exactly P.x-.6,P.y+.6 without collision or separation validation. Reuse legal placement policy, test all stair directions with multiple pets, walls and occupied landing. Confirmed code path.
+- P2 NEW-10: src/game.js 3472,3497 batch token resets to 1 after cancellation. A pending .25s callback from old batch can match new batch token, run old recipe plan and cancel new batch if old materials unavailable. Reproduce cancel A between attempts, start B within .25s; use monotonic identity or object identity. Source risk.
+- P2 NEW-11: src/game.js 3754–3767 pet save normalizes every non-stay order to follow. Verify intended attack/guard persistence and status effects; not necessarily a bug, document intended reload behavior.
+
+## Next runtime pass
+Run existing CI plus new focused browser tests. Fresh characters (combat, mage, miner, smith, tamer); kill rats/skeletons, loot, bank, die, recover, reload. Shift+F5 GM catalog: enumerate all item definitions and valid metal/quality combinations; spawn each, verify inventory/paperdoll/world art, equip restrictions, stat changes, durability, repair, sell, drop and reload. Test melee/ranged/spell transitions, crafting last tool/material and interrupted batches, pet travel via stairs/recall/gates, town trainer legality. Desktop and mobile viewport. Report pass/fail/blocked, evidence, exact commit and screenshots. Do not claim a runtime pass from static review. Do not broaden to server refactoring. Follow CLAUDE.md model routing and standing decisions, separate PRs by subsystem, avoid duplicates in active PRs.
