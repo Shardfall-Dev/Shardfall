@@ -358,6 +358,11 @@ SF.assignPool = (c, key, tenths) => {
 };
 
 SF.POISON = { 1: 2, 2: 3, 3: 4, 4: 6 }; SF.POISON_TICKS = 4; SF.POISON_GAP = 2;   // per tick: lesser, regular, greater, deadly
+/* poison landing on someone already poisoned or not (pure; the game's applyPoison and the balance simulator both use it): none yet starts
+   a fresh poison whose first tick is SF.POISON_GAP s away; a stronger tier replaces it and keeps the pending tick; an equal or weaker
+   tier changes nothing (returns null), so repeated hits never restart the clock */
+SF.poisonOnto = (cur, tier, now) => !(tier > 0) ? null : !cur ? { tier, ticks: SF.POISON_TICKS, next: now + SF.POISON_GAP }
+  : tier > cur.tier ? { tier, ticks: SF.POISON_TICKS, next: cur.next } : null;
 SF.CONSUMABLES = {
   draught:  { n: 'Healing draught', heal: 24, cd: 16, fam: 'heal' },
   stamtonic:{ n: 'Stamina tonic', stam: 25, cd: 14, fam: 'stam' },
