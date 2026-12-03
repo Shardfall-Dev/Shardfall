@@ -269,6 +269,13 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Not changed (recorded for a follow-up):** townsfolk and NPC adventurers do not keep a robbed pack across a reload either. Their pack is rolled again from the same seed, so a reload restocks it. That is part of the town-life save, outside this creature fix.
 - **Tests:** new `tests/loot-smoke/steal_persist.py`, which `tests/loot-smoke/run.py` runs (so it runs in CI). It uses Playwright with five world creatures. It snoops through the Abilities window and steals with the real Steal buttons, then saves, reloads and presses Continue. It covers whole theft, partial theft, snooping only, an untouched creature, and a robbed creature killed before the save, and it checks the bodies after the reload. New population-row cases in `tests/persist.test.js` cover a bag, an empty bag, no bag, older twelve-field rows, and broken items, uids and bags. Both failed on v0.114 before the fix.
 
+## vNEXT — delayed actions re-check their target (QA SF-QA-027, 028, 029)
+
+- **Remove Trap (SF-QA-027):** a disarm that lands checks the same snare is still set and in reach, the chest still trapped, closed and in reach, or the trap box still armed in the pack. A stale completion no longer removes some other snare, grants a shard, rolls the skill or springs anything. A successful disarm and a genuinely failed one that springs are unchanged. Reached in play by a snare sprung by a creature, or a box dropped, while the task runs; the old code removed the last snare in the list.
+- **Carving (SF-QA-028):** the blade (knife, dagger or an edged weapon in hand) must still be there when the carve lands; drop it mid-carve and nothing is gained and the body stays uncarved. Broken edged weapons still qualify (not changed, not shown to be a defect).
+- **Repair (SF-QA-029):** a repair that lands checks the same item is still in the pack or worn, the anvil or bench is still in reach and a kit is still held before any kit is used or skill rolled. A real failed repair still uses the kit.
+- **Tests:** new `tests/delayed-smoke/run.py` (Playwright, real Drop and task completion; CI line added). It failed 9 checks on v0.114 and passes with the fix. No save change, no server change.
+
 ## v0.114 — shops draw only the materials they actually use (QA SF-QA-001)
 
 - **Restocking no longer burns through a town's stores.** A smith, bowyer or fishmonger restocking from the town's ore, logs or fish used to round every partial restock up to a whole unit and to pay for the planned output before it was clamped to the shelf. The market brings every shop up to date every 20 s, so one sword (2 ore) cost 60 ore at that cadence, and a day away cost 24 ore for the same single sword. Now the planned output is capped to the shelf first and materials are drawn in whole units, with the part of a unit not yet worked kept on the shop (`shop.m`) and used for the next goods. The same restock costs the same ore whether the shop is updated every 20 s, every time someone looks, or once after a day away.
@@ -342,6 +349,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Ghost HUD points at the right body** (`ghostBody`): the nearest body that still carries gear, newest first on a tie; emptied bodies only as a fallback. Resurrection and reclaiming your body are unchanged.
 - Online cemetery loot parity stays a separate server task.
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
+- `tests/delayed-smoke/run.py` — stale Remove Trap, carve and repair completions in Chrome (SF-QA-027/028/029): `python3 tests/delayed-smoke/run.py Shardfall_v0.114.html`
 - `tests/chest-smoke/run.py` — chest lifecycle in Chrome (SF-QA-011, SF-QA-013): Open Seal then Interact fires the armed trap once, picked and disarmed chests, rune plus ordinary trap, lethal traps and the ghost, a dropped last pick, Open Seal while picking, duplicate, out-of-reach and gone-chest completions, the lockbox, save and reload: `python3 tests/chest-smoke/run.py Shardfall_v0.113.html`
 - **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
 
