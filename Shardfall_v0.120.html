@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.119</title>
+<title>Shardfall v0.120</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -6075,9 +6075,29 @@ function travelCheck(dest) {
   if (P.mg && P.mg.travelLock > GT) return `You are locked in combat (${Math.ceil(P.mg.travelLock - GT)} s).`;
   if (dest && !standable(dest.x, dest.y)) return 'The destination is blocked.'; return null;
 }
-function moveWithFollowers(dest) {
-  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
-  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = dest.x; P.y = dest.y; for (const p of fol) { p.x = P.x - .6; p.y = P.y + .6; }
+/* where a traveller lands (SF-QA-009, v0.116): the first point of a fixed search order, starting at the preferred point and then rings
+   round the anchor, that is on the map, standable for that walker (walls, water, props, fields), on the anchor's level and in sight of it
+   (so never through a wall or into another pocket), and not on another actor. The anchor itself was already checked by travelCheck. */
+const LAND_RINGS = [.7, 1, 1.4, 1.8, 2.2], LAND_DIRS = [[1, 1], [1, 0], [0, 1], [1, -1], [-1, 1], [0, -1], [-1, 0], [-1, -1]];
+function landingSpot(anchor, pref, who, taken) {
+  const lv = levelAt(Math.floor(anchor.x), Math.floor(anchor.y)), pts = [pref];
+  for (const r of LAND_RINGS) for (const [dx, dy] of LAND_DIRS) { const k = r / Math.hypot(dx, dy); pts.push({ x: anchor.x + dx * k, y: anchor.y + dy * k }); }
+  for (const c of pts) {
+    if (!(c.x >= 0 && c.y >= 0 && c.x < W && c.y < H)) continue;
+    if (who === P ? !standable(c.x, c.y) : (BLK[tAt(Math.floor(c.x), Math.floor(c.y))] || [T.WA, T.BR].includes(tAt(Math.floor(c.x), Math.floor(c.y))) || !canStand(who, c.x, c.y))) continue;
+    if (levelAt(Math.floor(c.x), Math.floor(c.y)) !== lv || !los(anchor, c) || occupied(c.x, c.y, who) || taken.some(t => Math.hypot(t.x - c.x, t.y - c.y) < .45)) continue;
+    return { x: c.x, y: c.y };
+  }
+  return null;
+}
+/* dest: the exact point (Recall: the mark, checked by travelCheck). land: the gate mouth to land beside; the caster takes the nearest legal
+   point to it (the mouth itself as the last resort, which travelCheck checked). Followers each get a legal spot beside the caster, never on
+   each other; a pet with no free spot stands on the caster's own point, which is legal ground. */
+function moveWithFollowers(dest, land) {
+  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && e.order !== 'stay' && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
+  const to = land ? landingSpot(land, { x: land.x + .7, y: land.y + .7 }, P, []) || { x: land.x, y: land.y } : { x: dest.x, y: dest.y };
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = to.x; P.y = to.y;
+  const placed = [P]; for (const p of fol) { const s = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = s.x; p.y = s.y; placed.push(p); }
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
@@ -6104,8 +6124,8 @@ function gateTick() {
 function stepGate() {
   const p = GATE_PROMPT; if (!p) return; GATE_PROMPT = null; closePanel(); const g = p.g, from = g[p.k], to = g[p.k === 'a' ? 'b' : 'a'];
   if (!GATES.includes(g) || g.until <= GT || from.closed || Math.hypot(from.x - P.x, from.y - P.y) > .8) return log('The gate is no longer there.', '#ffb070');
-  const why = travelCheck(to); if (why) return log(why, '#ffb070');
-  moveWithFollowers({ x: to.x + .7, y: to.y + .7 }); P.gateDeb = { until: GT + MG.GATE_DEBOUNCE, out: false }; log('You step through the gate.', '#ffe08a');
+  const why = travelCheck(to); if (why) { P.gateDeb = { until: GT + MG.GATE_DEBOUNCE, out: false }; return log(why, '#ffb070'); }   // refused: step out before the gate asks again
+  moveWithFollowers(null, to); P.gateDeb = { until: GT + MG.GATE_DEBOUNCE, out: false }; log('You step through the gate.', '#ffe08a');
 }
 
 /* ---------- summons ---------- */
@@ -16035,12 +16055,24 @@ function showRecovery() { CCD.screen = 'home'; ccRender(); }
 /* where a saved pet appears (v0.33.1). A pet told to stay waits where it was left: the saved x/y, or for saves from before v0.33.1
    the character's saved position plus the saved offset (the same point). It is checked to be on the map and on standable ground;
    otherwise, and for a following pet, it appears beside you as before (offset kept when it was near, else one step east). */
+function petFreeSpot(ox, oy, kind) {                                         // nearest legal tile to (ox, oy): bounded, deterministic ring search, no two pets on one spot
+  const spot = { kind: 'pet', type: kind }, taken = (x, y) => ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - x, e.y - y) < .45);
+  for (let r = 0; r <= 5; r += .5) for (let k = 0, n = r ? Math.round(r * 8) : 1; k < n; k++) {
+    const a = k / n * Math.PI * 2, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r;
+    if (x >= 0 && y >= 0 && x < W && y < H && canStand(spot, x, y) && !taken(x, y)) return { x, y }; }
+  return null;
+}
 function petLoadPos(pt, c) {
   const fin = Number.isFinite, near = Math.hypot(pt.dx || 0, pt.dy || 0) < 12, beside = { x: P.x + (near && fin(pt.dx) ? pt.dx : 1), y: P.y + (near && fin(pt.dy) ? pt.dy : 0) };
-  if (pt.order !== 'stay') return beside;
-  const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
-  if (fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H && canStand({ kind: 'pet', type: pt.type }, x, y)) return { x, y };
-  return beside;
+  const legal = p => p.x >= 0 && p.y >= 0 && p.x < W && p.y < H && canStand({ kind: 'pet', type: pt.type }, p.x, p.y) && !ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - p.x, e.y - p.y) < .45);
+  if (pt.order === 'stay') {
+    const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
+    if (fin(x) && fin(y) && legal({ x, y })) return { x, y };
+    const nearSaved = fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H ? petFreeSpot(x, y, pt.type) : null;   // a Stay pet keeps to its own place when a legal tile is close by
+    if (nearSaved && Math.hypot(nearSaved.x - x, nearSaved.y - y) <= 3) return nearSaved;
+  }
+  if (legal(beside)) return beside;
+  return petFreeSpot(P.x, P.y, pt.type) || { x: P.x, y: P.y };               // never lose a pet: worst case it stands on the player
 }
 /* ---------- boot ---------- (the character creator is src/creation-ui.js) */
 /* boot(saved) continues a saved character; boot(null, payload) creates one from a creation payload, which is validated here
