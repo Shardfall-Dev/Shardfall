@@ -64,3 +64,7 @@ Findings, none fixed here (all would grow this diff or need art or design decisi
 2. On the phone the quest and message log under the status panel covers about a quarter of the left side of every view. It is HUD, not Abeerdoom, and was not touched.
 3. Greymantle's yard is the plainest composition; it has no authored zone beyond Stage 2's.
 4. No overlapping props, blocked door approaches, floating items or placement artefacts were seen in any of the 96 shots; no small visual fix was needed, so the city is unchanged apart from the walk.
+
+### Life follow-up (finding 1)
+
+Ten data rows in `ABL_ROSTER` and one schedule (`LIFE_SCHED.local`: stroll one quarter 07:30 to 13:00 and 14:00 to 19:00, lunch at an inn, supper at an inn). New places `court`, `crown`, `eastres`, `eastrow`; the East Market reuses `em`. Citizens 34 to 44. People within 14 tiles at 12:00, before and after: East Market 0-2 to 9, castle court 0 to 3, Crown Road 0 to 2, east homes 2 (unchanged, goal 2-5), temple approach 1 (unchanged). Crown Road still sits just under its 3-6 goal. The smoke test's frame-cost check passed (square 8.5 ms, castle 7.5 ms, docks 8.7 ms against Mynoc 9.7 ms), and the full game day finds nobody stuck. One local first placed on Lamplighter Street stood in a prop, so that row now strolls the east residential streets instead.
