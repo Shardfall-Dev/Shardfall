@@ -447,6 +447,43 @@ def roof_panel(side, seed, x_len=1.0):
         for c in range(4):
             box(c * 0.25 + 0.005, -0.07, RIDGE_H + 0.01, c * 0.25 + 0.245, 0.07, RIDGE_H + 0.09, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02)
 
+def roof_cut(side, cut, seed):
+    """Building shapes Stage 3 (L-shaped buildings): one tile of slate roof clipped along a diagonal, where a wing's roof meets the
+    main roof in a valley. Tile-local u along game x, v along game y. side 'near': the main roof's near panel (ridge at v = 0);
+    side 'far': a far panel. cut: 'a' keeps u + v <= 1, 'b' keeps u >= v (near panels), 'c' keeps u + v >= 1 (far panel).
+    With equal pitch and span the two roofs meet exactly on that diagonal; the game draws the wing's half mirrored (kitMirror),
+    so one set of pieces serves both orientations. A lead valley strip straddles the cut on both planes, so the half drawn last
+    always covers the seam."""
+    rnd = random.Random(seed); run = 1.0 + OVER; rise = RIDGE_H - EAVE_H; TP = 2.0; L = math.hypot(run, rise)
+    hN = lambda q: EAVE_H + rise * (run - q) / run          # near plane, falling from the ridge at q = 0
+    hF = lambda q: EAVE_H + rise * (q + OVER) / run         # far plane, rising to the ridge at q = 1
+    if cut == 'a': poly, own, oth, d0, d1, n = [(0, 0), (1, 0), (0, 1)], lambda u, v: hN(v), lambda u, v: hF(u), (0, 1), (1, 0), (-.7071, -.7071)
+    elif cut == 'b': poly, own, oth, d0, d1, n = [(0, 0), (1, 0), (1, 1)], lambda u, v: hN(v), lambda u, v: hN(u), (0, 0), (1, 1), (.7071, -.7071)
+    else: poly, own, oth, d0, d1, n = [(1, 0), (1, 1), (0, 1)], lambda u, v: hF(v), lambda u, v: hN(u), (0, 1), (1, 0), (.7071, .7071)
+    fr = (lambda u, v: (run - v) / run) if side == 'near' else (lambda u, v: (v + OVER) / run)
+    if has_tex('slate'):
+        bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); vv = [bm.verts.new(G(u, v, own(u, v) + .04)) for u, v in poly]
+        face = bm.faces.new(vv); face.normal_update()
+        if face.normal.z < 0: face.normal_flip()
+        for lp in face.loops:
+            u, v = poly[vv.index(lp.vert)]; lp[uvl].uv = (u / TP + CUR_OFF[0], fr(u, v) * L / TP)
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.05)
+        _obj(bm, 'slates', WHITE, mat_uv('slate'))
+    else:
+        bm = bmesh.new(); vv = [bm.verts.new(G(u, v, own(u, v) + .04)) for u, v in poly]; bm.faces.new(vv); _obj(bm, 'deck', hexcol('#2c3036'), mat_color())
+    # lead valley: a dark strip on each plane either side of the cut, 9 cm wide, just proud of the slates
+    w = 0.09; lead = hexcol('#262a2f')
+    for sgn, hf in ((1, own), (-1, oth)):
+        e0 = (d0[0] + (d1[0] - d0[0]) * .02, d0[1] + (d1[1] - d0[1]) * .02); e1 = (d0[0] + (d1[0] - d0[0]) * .98, d0[1] + (d1[1] - d0[1]) * .98)
+        q = [e0, e1, (e1[0] + n[0] * w * sgn, e1[1] + n[1] * w * sgn), (e0[0] + n[0] * w * sgn, e0[1] + n[1] * w * sgn)]
+        bm = bmesh.new(); vv = [bm.verts.new(G(u, v, hf(u, v) + .1)) for u, v in q]; f = bm.faces.new(vv); f.normal_update()
+        if f.normal.z < 0: f.normal_flip()
+        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.02); _obj(bm, 'lead', lead, mat_color(rough=0.5, noise=0.2))
+    if side == 'near':   # the main ridge runs on over the valley tile
+        c = 0.0
+        while c < 0.99:
+            box(c + 0.005, -0.07, RIDGE_H + 0.03, min(c + 0.245, 1.0), 0.07, RIDGE_H + 0.11, hexcol(PAL['ridge'], 0.06, rnd), bevel=0.02); c += 0.25
+
 def gable_piece(mat, side, seed):
     """the triangle of end wall under one roof panel, on the plane x = 0 (game). far: y 0..1 rising; near: y 0..1 falling."""
     rnd = random.Random(seed); t = WALL_T
@@ -1151,6 +1188,10 @@ def kit_mining_v1():
     K['roof_slate_verge_near_x'] = (off(lambda: roof_panel('near', 26, x_len=VERGE), 0, .5), 96, 190, 48, 168, 'wall')
     K['roof_slate_far_x_b'] = (off(lambda: roof_panel('far', 23), .5, 0), 128, 190, 48, 168, 'wall')
     K['roof_slate_near_x_b'] = (off(lambda: roof_panel('near', 24), .5, .5), 128, 190, 48, 168, 'wall')
+    # L-shaped buildings (Building shapes Stage 3): valley tiles where a wing's roof meets the main roof; _b = odd-tile texture phase
+    for cut, side, sd in (('a', 'near', 27), ('b', 'near', 28), ('c', 'far', 29)):
+        K[f'roof_slate_valley_{cut}_x'] = (off(lambda c=cut, s_=side, q=sd: roof_cut(s_, c, q), 0, .5 if side == 'near' else 0), 128, 190, 48, 168, 'wall')
+        K[f'roof_slate_valley_{cut}_x_b'] = (off(lambda c=cut, s_=side, q=sd: roof_cut(s_, c, q), .5, .5 if side == 'near' else 0), 128, 190, 48, 168, 'wall')
     K['chimney_forge'] = (lambda: chimney('forge', 31), 96, 260, 48, 236, 'wall')
     K['chimney_cottage'] = (lambda: chimney('cottage', 32), 48, 220, 24, 200, 'wall')
     K['post_timber'] = (lambda: timber_post(41), 32, 120, 16, 106, 'wall')

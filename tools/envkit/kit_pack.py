@@ -121,8 +121,19 @@ def r_mask(path, sprite, bb):
     return Image.fromarray(out, 'RGBA')
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True)
+    ap.add_argument('--merge', action='store_true', help='keep every shipped sprite of the kit exactly as it is and add (or replace) only the pieces found in --raw')
+    a = ap.parse_args()
     meta = json.load(open(os.path.join(a.raw, 'raw.json'))); sprites, anchors, kinds, masks = {}, {}, {}, {}
+    if a.merge:   # the shipped sprites, cut back out of the current atlas pixel for pixel (no second reduction)
+        old = json.load(open(os.path.join(ROOT, 'assets', 'art', 'envkit', a.kit, 'manifest.json'))); pages = {}
+        for pid, (cat, sx, sy, w, h, px, py) in old['sprites'].items():
+            if pid in meta: continue
+            if cat not in pages: pages[cat] = Image.open(os.path.join(ROOT, old['atlases'][cat])).convert('RGBA')
+            sprites[pid] = pages[cat].crop((sx, sy, sx + w, sy + h)); anchors[pid] = (px, py); kinds[pid] = old['kinds'][pid]
+        if old.get('masks'):
+            for pid, mp in old['masks'].items():
+                if pid not in meta: masks[pid] = Image.open(os.path.join(ROOT, mp)).convert('RGBA')
     for pid in sorted(meta):
         m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png'))
         ov = OVERRIDES.get(a.kit, {}).get(pid)
