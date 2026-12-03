@@ -39,6 +39,7 @@ function npcDies(e, src) {
   e.pack = SF.newContainer('pack', e.actorId);
   for (const s in e.equip) e.equip[s] = npcdRealItem(e.equip[s]);
   if (L && Array.isArray(L.cargo) && L.cargo.length) { e.pack.items.push(...L.cargo); L.cargo = []; }   // the merchant's cargo is on his body (v0.43)
+  npcPackSpent(e);   // their snoopable pack is not on the body (shop stock stays off it, SF-QA-003); they come back with a new one
   const gold = SIM.npcdPurse(L && L.prof, L && L.gold, R(), NPCD.cfg); if (gold > 0) e.pack.items.push(SF.newItem('gold', gold)); if (L && Number.isFinite(L.gold)) L.gold = 0;
   const body = SF.deathTransaction(e, GT, { x: e.x, y: e.y }); body.owner = e.actorId; body.key = e.actorId + '@' + GT.toFixed(2);
   addEnt({ kind: 'corpse', npcBody: e.actorId, name: npcdFirst(e) + "'s body", x: e.x, y: e.y, cont: body, expires: body.expires, gear: look, t0: GT, sect: e.sect || 0 });

@@ -99,14 +99,50 @@ with sync_playwright() as p:
       const n = re => props.filter(p => re.test(p.k)).length;
       out.z[z.id] = { slots: slots.length, bad: slots.filter(a => !a.placed || !props.some(p => at(a, p))).map(a => [a.slot, a.placed, a.why]),
         stray: props.filter(p => /^td_/.test(p.k) && !slots.some(a => at(a, p))).map(p => [p.k, p.x, p.y]),
-        stalls: n(/stall_|^awning$|^stall$/), wells: n(/well/), carts: n(/handcart/), knights: n(/statue_knight/), lions: n(/statue_lion/), banners: n(/td_banner/), obelisk: n(/obelisk/), monument: n(/^monument$/) }; }""")['z']
-  for zid in ('castle_court', 'crown_green', 'greymantle_yard'):
+        stalls: n(/stall_|^awning$|^stall$/), wells: n(/well/), carts: n(/handcart/), statues: n(/statue|obelisk|fountain|^monument$/), park: n(/flowerbed|tree_|td_shrub|bench_stone/), nonFishStalls: props.filter(p => /stall_|^awning$|^stall$/.test(p.k) && !/stall_fish/.test(p.k)).length, fishStalls: n(/stall_fish/),
+        pierBlocked: props.filter(p => p.y > 1114 && [352.5, 393.5, 434.5, 522.5, 558.5].some(px => Math.abs(p.x - px) < 2.5)).map(p => [p.k, p.x, p.y]), knights: n(/statue_knight/), lions: n(/statue_lion/), banners: n(/td_banner/), obelisk: n(/obelisk/), monument: n(/^monument$/) }; }""")['z']
+  STAGE4 = ('lyre_garden', 'lute_north', 'lute_quarter', 'lute_lane', 'guild_street', 'crown_office', 'crown_road', 'east_north', 'east_orchard', 'gazebo_garden', 'east_lamp', 'east_temple_street', 'east_temple', 'east_lane', 'east_gate', 'east_row_w', 'east_row_e')
+  for zid in ('castle_court', 'crown_green', 'greymantle_yard', 'east_market', 'royal_quay', 'east_quay') + STAGE4:
     z = r.get(zid) or {'slots': 0, 'bad': ['zone missing'], 'stray': []}
     check(z['slots'] > 0 and not z['bad'], f"all {z['slots']} authored slots of {zid} are placed at their coordinates", z['bad'])
     check(not z['stray'], f"no automatic decoration inside {zid}, only its authored slots", z['stray'][:8])
   for zid in ('castle_court', 'greymantle_yard'):
     z = r.get(zid, {}); check(z.get('stalls') == 0 and z.get('wells') == 0, f"{zid} holds no market stall ({z.get('stalls')}) and no well ({z.get('wells')})", z)
   check(r.get('castle_court', {}).get('carts') == 0, 'the castle courtyard holds no handcart', r.get('castle_court'))
+  # 5b3. masterplan Stage 3: the East market is a neighbourhood market (4 to 8 stalls, no royal or military monument, the bank
+  # forecourt and the aisle open); the Royal Docks quays are a working waterfront (no statue, no fountain, no park planting,
+  # no stall but a fish stall, nothing in the pier approaches)
+  m = r.get('east_market', {})
+  check(4 <= m.get('stalls', 0) <= 8 and m.get('statues') == 0 and m.get('knights') == 0 and m.get('lions') == 0 and m.get('obelisk') == 0 and m.get('wells') == 0, f"the East market has {m.get('stalls')} stalls (4 to 8) and no statue, knight, lion, obelisk or well", m)
+  for zid in ('royal_quay', 'east_quay'):
+    q = r.get(zid, {})
+    check(q.get('statues') == 0 and q.get('park') == 0 and q.get('nonFishStalls') == 0 and q.get('fishStalls', 0) <= 1, f"{zid} is a working quay: no statue or fountain ({q.get('statues')}), no park planting or stone seat ({q.get('park')}), no market stall but the fish stall ({q.get('nonFishStalls')} other, {q.get('fishStalls')} fish)", q)
+    check(not q.get('pierBlocked'), f"{zid}: nothing stands in the approach to a pier", q.get('pierBlocked'))
+  rr = run(pg, """const keep = [], aisle = []; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { if (p.x >= 557.5 && p.x <= 567.5 && p.y >= 1051 && p.y <= 1066) keep.push([p.id, p.x, p.y]); if (p.x >= 569 && p.x <= 599 && p.y >= 1060.6 && p.y <= 1065.4) aisle.push([p.id, p.x, p.y]); } out.keep = keep; out.aisle = aisle;""")
+  check(not rr['keep'] and not rr['aisle'], 'the East Bank forecourt (x 558-567, down to the aisle) and the market aisle (y 1061-1065, x 569-599) hold no prop', rr)
+  # 5b4. masterplan Stage 4: the trades, culture and homes. Seventeen authored zones (every slot placed, nothing automatic inside);
+  # no market stall, statue, knight, lion, obelisk or fountain stands in any of them (homes' rows, trade streets, gardens); every
+  # bench in the two gardens faces its focus (within 9 tiles of the bandstand or the gazebo); the conservatory approach, the
+  # East Gate plaza and the Temple Street frontage stay open; every home door has its two front props and a rear composition
+  for zid in STAGE4:
+    z = r.get(zid, {}); check(z.get('stalls') == 0 and z.get('statues') == 0 and z.get('wells') == 0, f"{zid} holds no market stall ({z.get('stalls')}), statue or fountain ({z.get('statues')}) and no well", z)
+  rr = run(pg, """const TD = S.TD, P2 = [], B = S.AB.b, out0 = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) P2.push(p);
+    const near = (cx, cy, R, re) => P2.filter(p => re.test(p.id) && Math.hypot(p.x - cx, p.y - cy) < R);
+    out.lyreBenches = P2.filter(p => /bench/.test(p.id) && p.x >= 386 && p.x <= 413 && p.y >= 914 && p.y <= 938).map(p => Math.hypot(p.x - 398.5, p.y - 924.5));
+    out.gazeboBenches = P2.filter(p => /bench_stone/.test(p.id) && p.x >= 554 && p.x <= 606 && p.y >= 898 && p.y <= 944).map(p => Math.hypot(p.x - 570.5, p.y - 914.5));
+    out.conservatory = P2.filter(p => p.x > 400.2 && p.x < 404.8 && p.y > 906.6 && p.y < 916.2).map(p => [p.id, p.x, p.y]);
+    out.gateBand = P2.filter(p => p.x >= 624 && p.x <= 637 && p.y >= 987.4 && p.y <= 992.6).map(p => [p.id, p.x, p.y]);
+    out.gateKit = { sign: near(631, 990, 14, /signpost/).length, bench: near(631, 995, 8, /bench/).length, trough: near(631, 997, 10, /trough/).length, tree: near(631, 998, 12, /tree_/).length };
+    out.homes = []; for (const h of S.AB.homes) { const b = h.B, d = b.door, s = d.side === 'S' ? 1 : -1, fy = (s > 0 ? b.y + b.h : b.y) + s * 1.2;
+      const frontN = P2.filter(p => Math.abs(p.x - (d.x + .5)) < 3.3 && Math.abs(p.y - fy) < 1.4).length, rearN = P2.filter(p => p.x > b.x - 2 && p.x < b.x + b.w + 2 && (s > 0 ? p.y < b.y : p.y > b.y + b.h) && Math.abs(p.y - (s > 0 ? b.y : b.y + b.h)) < 4.2).length;
+      if (S.TD.zones.some(z => z.id !== 'exchange_square' && /^(lute|guild|crown_office|crown_road|east_)/.test(z.id) && b.cx >= z.rect[0] && b.cx <= z.rect[2] && b.cy >= z.rect[1] && b.cy <= z.rect[3]) && (frontN < 2 || rearN < 1)) out.homes.push([h.id, frontN, rearN]); }
+    out.doorBlocked = []; for (const [k, b] of Object.entries(B)) { const d = b.door, s = d.side === 'S' ? 1 : -1; const blocked = P2.filter(p => /^td_(statue|stall|fountain|well|obelisk|bench|tree_|crates|barrels|firewood|hay|handcart|brazier|planter|flowerbed|sacks|weapon|polearm|veg|beehive|chicken|washing|shrub|dress|armor|shield|hide|trough|herb|bow|stocks|notice|torch|banner|lantern|signpost|instruments)/.test(p.id) && Math.abs(p.x - (d.x + .5)) < 1.3 && Math.abs(p.y - (d.y + s * 1.6)) < 1.6); if (blocked.length) out.doorBlocked.push([k, blocked.map(p => p.id)]); }""")
+  check(rr['lyreBenches'] and all(d < 9 for d in rr['lyreBenches']), f"every bench in the Lyre Garden faces the bandstand ({len(rr['lyreBenches'])} benches, all within 9 tiles)", rr['lyreBenches'])
+  check(len(rr['gazeboBenches']) >= 4 and all(d < 9 for d in rr['gazeboBenches']), f"Gazebo Garden has quiet seating around the gazebo ({len(rr['gazeboBenches'])} stone benches, all within 9 tiles)", rr['gazeboBenches'])
+  check(not rr['conservatory'], 'the conservatory approach to Lyre Garden holds no prop', rr['conservatory'])
+  check(not rr['gateBand'] and rr['gateKit']['sign'] >= 3 and rr['gateKit']['bench'] >= 2 and rr['gateKit']['trough'] >= 1 and rr['gateKit']['tree'] >= 3, 'the East Gate plaza road band is open; way-signs, a rest bay with benches, a trough and shade trees stand around it', [rr['gateBand'], rr['gateKit']])
+  check(not rr['homes'], 'every home in the Stage 4 districts has its front props and a rear composition', rr['homes'][:6])
+  check(not rr['doorBlocked'], 'no building door has a prop on its approach', rr['doorBlocked'][:6])
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that

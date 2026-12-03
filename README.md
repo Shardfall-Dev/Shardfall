@@ -234,6 +234,13 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - **No flask, no explosion (`src/game.js`, `throwFlask`).** Releasing an aimed cinder flask used to ignore whether the flask was still in the pack, and did not recheck the ghost state, the global consumable gap or the flask cooldown. Drop, bank or sell the flask (or drink another potion) while aiming and the throw still exploded, hurt creatures and set the cooldown. On release the game now checks the actor is alive, the target is in range, the gap and cooldown, and that the flask really leaves the pack, before anything is scheduled. On failure nothing changes and a line says why. Out of range keeps the aim so you can tap again. A flask already thrown still explodes. Saves: no change.
 - **Test:** `tests/combat-smoke/flask.js` (in `tests/combat-smoke/run.py`): valid throw (one flask, one explosion, cooldown and gap set), item gone while aiming, cooldown, gap, ghost, out of range, cancel, two taps, and a flask already in flight.
 
+## v0.129 — stolen goods stay stolen from townsfolk and adventurers
+
+- **Townsfolk packs persist.** A townsperson's pack, once snooped or robbed, is saved by their actor id (the save's new optional `npcPacks` block). After a reload they carry exactly what was left, with the same items, never a refilled pack. Untouched packs are still rolled only when someone looks. Older saves load unchanged (no block: nobody has been robbed). The save's item uid counter covers these packs.
+- **Adventurers are robbed from their real pack.** Snooping or stealing from an NPC adventurer now shows and takes from the pack they really carry (saved with them), instead of a separate made-up pack.
+- **Death and return.** A townsperson's body still holds only what they wore and a purse (shop stock stays off it, SF-QA-003). Their snoopable pack is spent at death, and when they come back they carry a new pack, a different roll (`packGen`, saved), so a robbed person is not refilled by a reload and a killed one is not emptied for ever.
+- Test: `python3 tests/loot-smoke/townsfolk_steal_persist.py Shardfall_v0.125.html` (also run by `tests/loot-smoke/run.py`).
+
 ## v0.124 — potion cooldowns survive a reload (QA Stage 5b: SF-QA-010)
 - Healing draughts, tonics, the antidote and the cinder flask keep their cooldowns, and the shared 1.2 s consumable gap, through an autosave, a manual save and a reload. Before, reloading reset them, so a second draught was accepted right after a reload.
 - Saved as seconds left (`char.consumeCd`, like the proc cooldowns' `char.procCd`) by `SF.consumeCdSave` / `SF.consumeCdLoad` in `src/rules.js`. Loading keeps only known families, clamps each to its own cooldown and the gap to 1.2 s, and drops damaged entries. The field is additive: no save version change, and older saves load with no cooldowns running, as before.
@@ -285,6 +292,22 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - **Creator suggestion:** a new Abeerdoom character who chose Mining gets a note and a "Suggested for you" card at the top of the journal (Track Greta / Later). The court stays the first objective until tracked.
 - Same state dictionary as the Quay guild quests (`P.quest.guild`), the reward waits owed when the pack is full: no save-format change. Offline only (the server has no mining, crafting or quests).
 - **Tests:** `tests/abeerdoom-smoke/run.py` walks a pure miner through offer, mining, a forced failed smelt, retry, turn-in, a second claim, reload and a full pack.
+
+## v0.129 — Abeerdoom: trades, culture and homes
+
+- **Guild Street, Crown Road and the Crown Office** are trade streets: demonstration racks and stock at the Kingsforge and Steelward Armoury fronts, lumber and hides at the joinery and tannery, signs and planters at the Crown Office, banners at the Hall of the Free Guilds, material racks and stock at every workshop's service side, lamp pairs along the streets and planted trees along Crown Road (the road itself stays clear). The Drawbridge inn gets a hitching rail and a trough, the Mint torch posts and weapon racks.
+- **The Lute Quarter and Lyre Garden**: low beds and lamps frame the conservatory approach, stone benches ring the bandstand, the Lute & Laurel and the Drawbridge have a courtyard of benches and barrels behind them, the clothier dries cloth on a line.
+- **East residential blocks**: every home in the capital's trade and east districts has flowerpots or a planter at its door and one rear composition (vegetable plot, washing line, beehives, chicken coop, woodpile). **Gazebo Garden** has a loop of stone benches, beds and shrubs around the gazebo, lamps and a looser planted ring; the **Hall of Lanterns** has a clear formal approach with braziers, lamps, beds and tree planters; Mercy House, the Azure Spire, Mortar & Moon, the Watch House and the Trading House have their own kits.
+- **East Gate rest bay**: the paved plaza keeps its road band open, with three way-signs, lamps and two benches at its edges, and a shaded rest bay south of it (trees, benches, a trough, a hitching rail, beds).
+- Seventeen more authored decoration zones (596 slots, all placed; `TD_AUTHORED` in `src/towndecor.js`, written by `tools/abeerdoom/stage4/`). Walk times are unchanged, every other town's decoration and the earlier zones are unchanged. Server world export regenerated (115 fewer colliders). No save change.
+- Report and before/after screenshots: `docs/design/abeerdoom-urban-masterplan/STAGE4_REPORT.md`; next stage: `STAGE5_HANDOFF.md` (urban life).
+
+## v0.129 — Abeerdoom: East market and the quays
+
+- **The East market is a neighbourhood market.** It used to get four knight statues, a flower cart and two stalls from the automatic plaza pass. It now has seven everyday stalls (produce, bread, a butcher, cloth, pottery, fish, a second greengrocer) in two short rows facing a clear aisle, stock at their backs, a small garden on the west, one compact seating node, a scribe's pitch across East Row from Inkwell & Quill, and low planting and lamps on its margins. The East Bank forecourt stays open and only framed.
+- **The Royal Docks quays are working waterfronts.** The seven market stalls, tree planters, knights, benches and flower beds on the quays are gone. Crates, barrels, sacks, hay, firewood and carts now stand at the warehouse, customs, chandlery, shipwright and inn doors and along the deck; the fish hall has a fish stall, fish crates and a net line; torches stand beside each pier root; the quay passage and every pier approach stay clear.
+- Three more authored decoration zones (`TD_AUTHORED` in `src/towndecor.js`); every slot places with the normal clearance rules (224 of 224). Walk times are unchanged, every other town's decoration and the earlier zones are unchanged. Server world export regenerated (15 fewer colliders). No save change.
+- Report and before/after screenshots: `docs/design/abeerdoom-urban-masterplan/STAGE3_REPORT.md`; next stage: `STAGE4_HANDOFF.md` (residential and trades districts).
 
 ## v0.121 — choose how far a trainer teaches you (trainer onboarding)
 
