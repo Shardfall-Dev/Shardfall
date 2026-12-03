@@ -196,7 +196,7 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
 - Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
 
-## vNEXT — Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (SF-QA-034)
+## v0.135 — Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (SF-QA-034)
 - **Joiner's Lessons tab.** Edwin Hartwood at Oakheart Joinery now teaches Carpentry and Lumberjacking from a Lessons tab beside Buy and Sell (`SK.TRAINERS.carpenter`), with the usual trainer rules: you choose how far the lesson goes, the price is shown first, the cap is 33.0.
 - **Nell Cutter, dock fixer.** A shady but friendly teacher on the Royal Docks quay (new role `rogue`, a normal NPC, not a hostile outlaw) teaches Hiding, Lockpicking and Stealing. Stealth still needs Hiding 80 and the trainer cap still applies.
 - The new-character "who teaches near here" line finds both (a carpenter is sent to the joiner, a thief to the dock fixer). `tests/abeerdoom-smoke/run.py` checks the teachers, their lessons and the hint.
