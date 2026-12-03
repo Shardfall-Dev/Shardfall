@@ -94,6 +94,7 @@ function lifeBuyer(e) {
 }
 function lifePlace(e, place) {
   const L = e.life, G = lifeTownGeo(L.town);
+  if (L.town === 'abeerdoom') { const p = ablPlace(e, place); if (p) return p; }   // Abeerdoom's citizens (src/abeerdoom-life.js)
   if (place && place[0] === '@') return mypPlace(e, place);   // a named building or spot (src/mynoc-people.js)
   switch (place) {
     case 'home': return L.home;
@@ -135,6 +136,7 @@ function lifePopulate(npc) {
   { const G = LIFE.towns.mynoc, p = lifeSpot({ id: 77 }, G.market, 5), e = npc('trader', 'Tobin, travelling merchant', p.x, p.y); e.town = 'mynoc';
     e.life = { prof: 'trader', town: 'mynoc', needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0, phase: 'selling', until: 0, route: ['mynoc', 'vespar'], legs: 0, gold: 120 }; e.home = { x: p.x, y: p.y }; LIFE.trader = e; LIFE.npcs.push(e); }
   ambPopulate(npc);   // v0.46: Hale, the merchant's caravan guard (src/ambush.js); ?amb=off leaves him out
+  ablPopulate(npc);   // Abeerdoom's citizens, porters, dock workers and shift guards (src/abeerdoom-life.js); last, so no older actor's id moves
   for (const e of LIFE.npcs) { npcArm(e); lifeResume(e); }   // phase 5: everyone with a life can be hurt and (guards) fight back
 }
 function lifeAdopt(e, prof, town, home, work) {
@@ -145,6 +147,7 @@ function lifeAdopt(e, prof, town, home, work) {
 function lifeResume(e) {
   const L = e.life; L.goal = null; L.thinkAt = 0; e.nav = null;
   if (L.escort) return ambEscortPlace(e);   // the caravan guard stands by the merchant (v0.46)
+  if (L.shift !== undefined) return ablResume(e);   // Abeerdoom's shift guards (src/abeerdoom-life.js)
   if (L.prof === 'guard') { const p = L.watch && lifeNight() ? L.post : lifeTownGeo(L.town).patrol[L.wp % lifeTownGeo(L.town).patrol.length]; lifeTeleport(e, p); return; }
   if (L.prof === 'trader') return;
   const b = SIM.scheduleAt(L.sched, hourOfDay()); if (!b) return; const p = lifePlace(e, b.place); lifeTeleport(e, p);
@@ -173,7 +176,7 @@ function lifeTick(e, dt) {
 }
 function lifeGo(e, g, o) {
   if (Math.hypot(g.x - e.x, g.y - e.y) < .5) { e.nav = null; return; }
-  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: 120000 }, o || {}));
+  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000 }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */
 function lifeDanger(e, r) {
@@ -200,6 +203,7 @@ function lifeDo(e, dt) {
   const L = e.life, g = L.goal; if (!g) return; const gd = Math.hypot(g.x - e.x, g.y - e.y), there = gd < 1.2 || (gd < 2.6 && e.nav && e.nav.state === 'done') || (g.near && !g.near.gone && dist(e, g.near) < 3.2);   // a journey that ends a step short (behind a counter) still counts as arrived
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
   L.doing = g.act;
+  if (L.town === 'abeerdoom' && ablDo(e, g, dt)) return;   // Abeerdoom's routines (src/abeerdoom-life.js)
   if (mypDo(e, g, dt)) return;   // Mynoc's routines: the forge, the ore run, deliveries, drill, music (src/mynoc-people.js)
   if (g.act === 'sleep') { if (P && dist(e, P) < 14 && GT > (L.zAt || 0)) { L.zAt = GT + 7; say(e, 'Zzz…'); } return; }
   if (g.act === 'wander' && GT > (L.wAt || 0)) { L.wAt = GT + 12 + (e.id % 9) * 2; const G = lifeTownGeo(L.town), p = lifeSpot(e, G.market, G.market.r, L.wn = (L.wn || 0) + 1); g.x = p.x; g.y = p.y; lifeGo(e, g); return; }
@@ -230,6 +234,7 @@ function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || 
 
 /* guards: patrol the town's doors and shrine by day; at night the watch stands at its post (gate) and the rest keep walking */
 function guardThink(e) {
+  if (e.life.site && ablGuardThink(e)) return;   // Abeerdoom's shift guards (src/abeerdoom-life.js)
   if (e.life.escort) return escortThink(e);   // the caravan guard walks with the merchant (v0.46, src/ambush.js)
   if (recGuardSeek(e)) return;   // v0.92: between fights a hurt guard sees the healer (src/recovery.js)
   const L = e.life, G = lifeTownGeo(L.town);
@@ -288,6 +293,7 @@ function lifeTalk(n) {
   if (mypTalk(n)) return true;   // Mynoc's clerk, counsellor, builder and shift boss (src/mynoc-people.js)
   if (L.prof === 'trader') { if (L.phase === 'selling') return false; say(n, 'On the road to ' + (L.dest === 'vespar' ? 'Vespar' : 'Mynoc') + '. Find me at the market there.'); return true; }
   if (L.escort) { const t = LIFE.trader; say(n, t && t.npcDead ? 'Tobin is gone. I wait for him at the market.' : t && t.life.phase === 'travel' ? pick(['Keep moving, friend. Bandits work this road.', 'Eyes on the rocks. That is where they hide.']) : pick(['I keep Tobin alive between the towns.', 'The road between Mynoc and Vespar is not safe. Brigands in the rocks.'])); return true; }
+  if (ablTalk(n)) return true;
   if (L.prof === 'guard') return false;
   if (L.doing === 'sleep' && L.goal && L.goal.act === 'sleep') { say(n, 'Zzz…'); log(n.name.split(',')[0] + ' is asleep.', '#b6a68a'); return true; }
   const met = L.mem.knows('talked with', aidOf(P)), first = (P.name || 'friend').split(' ')[0]; L.mem.note(GT, 'talked with', aidOf(P), null, 600);
@@ -311,7 +317,7 @@ function lifeDev() {
   const by = {}; for (const e of LIFE.npcs) if (!e.gone) { const k = e.life.doing || 'idle'; by[k] = (by[k] || 0) + 1; }
   const t = LIFE.trader && LIFE.trader.life;
   return `town life: ${LIFE.npcs.length} with routines · ${Object.entries(by).map(([k, v]) => k + ' ' + v).join(', ')}<br>
-  trader: ${t ? t.phase + (t.phase === 'travel' ? ' → ' + t.dest : ' at ' + t.town) + ', trips ' + t.legs : '—'} · stores: ${Object.entries(LIFE.stock).map(([k, s]) => k + ' ' + Object.entries(s).map(([i, q]) => q + ' ' + i).join('/')).join(', ')} · frights ${LIFE.events.frights} · strokes ${LIFE.events.strokes} · sales ${LIFE.events.trades}<br>${mypDev()}`;
+  trader: ${t ? t.phase + (t.phase === 'travel' ? ' → ' + t.dest : ' at ' + t.town) + ', trips ' + t.legs : '—'} · stores: ${Object.entries(LIFE.stock).map(([k, s]) => k + ' ' + Object.entries(s).map(([i, q]) => q + ' ' + i).join('/')).join(', ')} · frights ${LIFE.events.frights} · strokes ${LIFE.events.strokes} · sales ${LIFE.events.trades}<br>${mypDev()}<br>${ablDev()}`;
 }
 
 /* ---------- save: what townsfolk carry with them (needs, memory, haul, purse), the stores, and the trader's road ----------

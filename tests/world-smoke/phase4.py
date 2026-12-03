@@ -25,7 +25,7 @@ def new_char(pg, seed=None):
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess'}); pg.wait_for_timeout(300)
 J = lambda pg, js: pg.evaluate(js)
 HELP = """() => { const S = __SF; window.__T = {
-  L: () => S.LIFE.npcs, by: n => S.LIFE.npcs.find(e => e.name.startsWith(n)),
+  L: () => S.LIFE.npcs.filter(e => !e.life || e.life.town !== 'abeerdoom'), by: n => S.LIFE.npcs.find(e => e.name.startsWith(n)),   // the four old towns; Abeerdoom's people have their own checks (tests/abeerdoom-smoke)
   hour(h) { S.WS.clock.setHour(S.GT, h); },
   run(sec, each) { const n = Math.round(sec / .05); for (let i = 0; i < n; i++) { S.update(.05); if (each && i % 20 === 0 && each(i * .05)) return i * .05; } return sec; },
   calm() { for (const m of S.ents) if (m.kind === 'mon') m.pacified = 1e12; S.P.hidden = true; S.P.stepBudget = 1e9; },
@@ -40,7 +40,7 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, T = __T, L = T.L(), by = {}; for (const e of L) by[e.life.prof] = (by[e.life.prof] || 0) + 1;
     const sch = L.filter(e => e.life.sched); const bad = sch.filter(e => e.life.prof !== 'caravaner' && (!e.life.home || !e.life.home.b || S.zoneAt(Math.floor(e.life.home.b.cx), Math.floor(e.life.home.b.cy)) !== e.life.town || !e.life.work)).map(e => e.name);   // the caravan folk sleep at their camp (v0.55, src/mynoc-people.js)
     const valid = Object.entries(S.LIFE_SCHED).filter(([k, s]) => !S.SIM.validSchedule(s)).map(([k]) => k);
-    const res = S.ents.filter(e => e.kind === 'npc' && e.role === 'resident').map(e => [e.name, e.actorId, e.archetype]);
+    const res = S.ents.filter(e => e.kind === 'npc' && e.role === 'resident' && e.town !== 'abeerdoom').map(e => [e.name, e.actorId, e.archetype]);
     const fixed = ['banker', 'healer', 'boat', 'packet', 'ferry', 'quaywarden'].every(r => S.ents.filter(e => e.role === r).every(e => !e.life));
     return { n: L.length, by, bad, valid, res, fixed, trader: [S.LIFE.trader.actorId, S.LIFE.trader.archetype] }; }""")
   check(r['n'] >= 60 and r['by'].get('guard', 0) >= 10 and r['by'].get('shop', 0) + r['by'].get('smith', 0) >= 9 and r['by'].get('crewA') == 3 and r['by'].get('crewB') == 3 and r['by'].get('carter') == 1 and r['by'].get('innkeeper') == 3 and r['by'].get('astronomer') == 1 and r['by'].get('student') == 2, f"{r['n']} townsfolk with lives: {r['by']}", r)
