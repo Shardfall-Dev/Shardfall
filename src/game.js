@@ -530,21 +530,26 @@ function applyBlow(A, t, opt) {
   if (D.armorItem) { if (w.mace) { if (m.armorWear > 0) wear(D.armorItem, m.armorWear * aw, t !== P); } else wear(D.armorItem, .2 * aw, t !== P); }   // quiet: only your own gear reports wear in the log
   if (w.mace) drainStam(t, Math.round(rnd(SF.MACE_STAM[0], SF.MACE_STAM[1]) * ((w.inn && w.inn.drainMul) || 1)));
   if (a.adv) { advCheck(a, 'tactics'); advCheck(a, 'anatomy'); if (A.it && w.hp) wear(A.it, 25 / w.hp, true); }
-  if (a === P) { skillCheck('tactics', 0, 100); skillCheck('anatomy', 0, 100); if (A.it && w.hp) wear(A.it, 25 / w.hp);
-    const it = A.it; if (it && it.venom && it.venom.charges > 0 && w.poison) { it.venom.charges--; applyPoison(t, it.venom.tier); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
+  if (a === P) { skillCheck('tactics', 0, 100); skillCheck('anatomy', 0, 100); if (A.it && w.hp) wear(A.it, 25 / w.hp); }
   m.raw = raw;
-  // Riposte: the defender's weapon answers a successful parry (its own proc, its own cooldown), at the attacker, if in its reach
-  if (m.parried && tw && tw.proc === 'riposte' && fighterAlive(a) && dist(a, t) <= tw.reach + .05) {
+  /* Riposte (SF-QA-031, the contract SF.PROC.duel follows since v0.68.1): the defender's weapon answers a successful parry (its own
+     proc, its own cooldown) AFTER the blow it parried has resolved, and only from a defender still standing, at an attacker still
+     standing and in its reach. A blow that kills the defender arms no riposte, so one exchange never kills both sides. */
+  const riposte = () => {
+    if (!(m.parried && tw && tw.proc === 'riposte' && fighterAlive(t) && fighterAlive(a) && dist(a, t) <= tw.reach + .05)) return;
     const rp = SF.PROC.roll({ w: tw, event: 'parry', parrySkill: D.parry, parryChance: m.parryChance, now: GT, cd: procCdOf(t) }, PR);
     if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys'); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
-  }
-  if (m.final <= 0) { floater(t.x, t.y, m.parried ? 'parried' : 'absorbed', '#c8c8c8'); noHarmSound(t, m.parried); if (p && p.def.event === 'hit' && !p.def.pre) applyProcEffects(A, t, p, m, v, pvp); else if (p) procFeedback(a, t, p.def, ''); return m; }
+  };
+  if (m.final <= 0) { floater(t.x, t.y, m.parried ? 'parried' : 'absorbed', '#c8c8c8'); noHarmSound(t, m.parried); if (p && p.def.event === 'hit' && !p.def.pre) applyProcEffects(A, t, p, m, v, pvp); else if (p) procFeedback(a, t, p.def, ''); riposte(); return m; }
   const hx = { w, area: !!opt.area, blocked: !!m.parried };
   damageActor(t, m.final, 'phys', a, hx);
+  // a loaded blade poisons through the wound only (SF.PROC.venomHit, shared with the simulator): a blow parried or absorbed to 0 spends no charge
+  if (a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
   if (!A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
   if (p) { if (p.def.pre) procFeedback(a, t, p.def, ''); else if (fighterAlive(t) || p.id === 'cleave') applyProcEffects(A, t, p, m, v, pvp); }
   // the wide arc (crescent blade, scythe): one more foe takes a share of every hit, as secondary damage
   if (A.player && w.inn && w.inn.arc && !opt.ranged) { const f = cleaveFoes(a, t, w.reach, 1)[0]; if (f) secondaryBlow(a, f, v * w.inn.arc, 'phys'); }
+  riposte();
   return m;
 }
 /* a ready, legal swing (or bow release) by the player or the ally. Returns false when nothing was spent. */

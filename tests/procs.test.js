@@ -116,6 +116,23 @@ eq([P.chance(W.mace, 2.5, 100), P.chance(W.mace, 2.5, 100)], [P.chance(W.mace, 2
   eq([chg(2.5 + stg - .1), chg(2.5 + stg + .15)], [1, 2], 'a Scepter staggering a charging swing pushes that same swing back (2.5 s → 2.8 s), not the one after'); }
 { const a = {}, b = {}, x = {}, y = {}, op = []; for (const [t, at] of [[a, 0], [b, 1], [a, 2]]) op.push(P.openingHit(x, t, at)); eq(op, [true, true, false], 'Halberd opening per attacker and defender: A → B → A inside ten seconds is true, true, false');
   eq([P.openingHit(x, a, 11.9), P.openingHit(x, a, 22), P.openingHit(y, a, 22)], [false, true, true], 'a hit inside ten seconds refreshes the window; ten seconds without a hit on A makes A an opening again; another attacker has its own log'); }
+// SF-QA-031: one contract for live applyBlow and the simulator (the matched browser fixture is tests/combat-smoke/parity.js)
+{ const v = { tier: 3, charges: 2 };
+  eq([P.venomHit(v, W.dagger, 0), v.charges, P.venomHit(v, W.dagger, 5), v.charges, P.venomHit(v, W.mace, 5), v.charges], [0, 2, 3, 1, 0, 1], 'a loaded blade poisons through the wound only: a blow parried or absorbed to 0 spends no charge; a blunt weapon carries none');
+  eq([P.venomHit(null, W.dagger, 5), P.venomHit({ tier: 2, charges: 0 }, W.dagger, 5)], [0, 0], 'no venom, or a spent one, poisons nobody');
+  const g = SF.POISON_GAP, a = SF.poisonOnto(null, 2, 10);
+  eq([a, SF.poisonOnto(a, 2, 11), SF.poisonOnto(a, 1, 11), SF.poisonOnto(a, 3, 11), SF.poisonOnto(null, 0, 1)], [{ tier: 2, ticks: SF.POISON_TICKS, next: 10 + g }, null, null, { tier: 3, ticks: SF.POISON_TICKS, next: 10 + g }, null], 'poison: new starts its clock, equal or weaker changes nothing, stronger replaces and keeps the pending tick');
+  const bare = o => Object.assign({ w: W.sword, hp: 1, parry: 0, shieldAR: 0, armorAR: 0 }, o), dummy = { w: { dmg: [0, 0], int: 9, inn: {}, types: SF.parseTypes('C10') }, skill: 0, def: 0, hp: 1e6, human: false };
+  let S = P.duel(bare({ w: W.dagger, hp: 1e6 }), Object.assign({}, dummy, { armorAR: 1000 }), { rng: () => .01, maxT: 6, venom: 3 });
+  eq([S.hits.A > 2, S.dmg.A, S.poisonDmg || 0], [true, 0, 0], 'simulator: blows absorbed to 0 by armour never poison');
+  S = P.duel(bare({ w: Object.assign({}, W.dagger, { proc: null }), hp: 1e6 }), dummy, { rng: () => .01, maxT: 8, venom: 1 });
+  eq([S.swings.A > 4, (S.poisonDmg || 0) / SF.POISON[1]], [true, 3], 'simulator: a dagger hitting faster than the poison gap does not restart the poison: it ticks at 2, 4 and 6 s as in the game');
+  const ppc = P.parryProcChance; P.parryProcChance = () => 1;
+  try { S = P.duel(bare({}), bare({ parry: 100, shieldAR: 1 }), { rng: () => 0, maxT: .05 });
+    eq([S.winner, S.ripostes.B, S.procs.B, S.dmg.B], ['A', 0, 0, 0], 'simulator: a parried blow that kills the riposting defender arms no riposte (no proc counted, no cooldown)');
+    S = P.duel(bare({ hp: 1e6 }), bare({ hp: 1e6, parry: 100, shieldAR: 1 }), { rng: () => 0, maxT: .05 });
+    eq([S.ripostes.B, S.dmg.A > 0, S.dmg.B > 0], [1, true, true], 'simulator: a parried blow the defender survives lands, then the riposte answers it'); }
+  finally { P.parryProcChance = ppc; } }
 const R = SIM.run(SF, 40), A = SIM.analyse(SF, R);
 eq(Object.keys(R.scenarios).length >= 8, true, 'scenarios: PvE single, armoured, beast, group, poison, movement; PvP leather, plate, mage');
 eq(ids.filter(id => R.ppm[id].measured !== null && !(R.ppm[id].measured <= R.ppm[id].noCooldown * 1.1 && R.ppm[id].measured >= R.ppm[id].expected * .75)), [], 'measured proc rates sit between the cooldown-adjusted expectation and the no-cooldown PPM');

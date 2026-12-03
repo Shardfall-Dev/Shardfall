@@ -226,55 +226,55 @@ These numbers are produced by a model, not by people playing. They show relative
 
 | Weapon | Win | Sustained DPS | Fight DPS (real fights) | TTK s | Procs/min | Extra-hit share | Damage per stamina |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Viking Sword | 100% ± 0% | 10.23 ± 0.13 | 16.3 | 6.6 | 1.35 | 8% | 15.0 |
-| Spear | 100% ± 0% | 10.03 ± 0.12 | 15.7 | 6.6 | 1.20 | 8% | 14.7 |
+| Viking Sword | 100% ± 0% | 10.24 ± 0.14 | 16.8 | 6.3 | 1.35 | 8% | 15.0 |
+| Spear | 100% ± 0% | 10.04 ± 0.12 | 16.2 | 6.4 | 1.20 | 8% | 14.7 |
 | War Mace | 100% ± 0% | 9.86 ± 0.16 | 16.5 | 7.6 | 1.95 | 0% | 14.4 |
-| Longsword | 100% ± 0% | 9.83 ± 0.11 | 14.8 | 7.2 | 1.40 | 11% | 12.0 |
-| Double Bladed Staff | 100% ± 0% | 9.78 ± 0.13 | 15.4 | 7.2 | 1.78 | 12% | 26.7 |
+| Double Bladed Staff | 100% ± 0% | 9.83 ± 0.13 | 15.6 | 7.1 | 1.78 | 12% | 26.8 |
+| Longsword | 100% ± 0% | 9.74 ± 0.11 | 15.0 | 7.1 | 1.40 | 11% | 11.9 |
 | Two-Handed Axe | 100% ± 0% | 9.68 ± 0.14 | 16.6 | 6.8 | 1.75 | 0% | 16.6 |
-| Crescent Blade | 100% ± 0% | 9.62 ± 0.10 | 15.0 | 7.3 | 2.04 | 8% | 14.1 |
+| Crescent Blade | 100% ± 0% | 9.64 ± 0.11 | 15.6 | 6.9 | 2.04 | 8% | 14.1 |
 | Axe | 100% ± 0% | 9.60 ± 0.14 | 15.6 | 7.8 | 1.63 | 0% | 13.1 |
 | War Hammer | 100% ± 0% | 9.58 ± 0.17 | 16.4 | 7.2 | 2.01 | 0% | 12.4 |
 | Tetsubo | 100% ± 0% | 9.57 ± 0.15 | 17.4 | 6.5 | 1.91 | 0% | 11.6 |
-| Scythe | 100% ± 0% | 9.56 ± 0.12 | 15.9 | 6.7 | 1.73 | 9% | 15.5 |
 | Large Battle Axe | 100% ± 0% | 9.52 ± 0.17 | 17.3 | 6.7 | 1.64 | 0% | 12.3 |
+| Scythe | 100% ± 0% | 9.52 ± 0.12 | 16.2 | 6.5 | 1.73 | 9% | 15.4 |
 | Executioner's Axe | 100% ± 0% | 9.48 ± 0.16 | 17.7 | 6.6 | 1.25 | 0% | 11.5 |
 | Bardiche | 100% ± 0% | 9.48 ± 0.14 | 16.8 | 6.9 | 2.01 | 0% | 11.5 |
 | Halberd | 100% ± 0% | 9.37 ± 0.15 | 19.2 | 7.8 | 0.00 | 0% | 12.9 |
 | Heavy Crossbow | 100% ± 0% | 9.33 ± 0.16 | 16.3 | 7.6 | 1.58 | 0% | 14.4 |
-| Pike | 100% ± 0% | 9.27 ± 0.12 | 16.0 | 6.7 | 1.37 | 9% | 15.9 |
+| Kryss | 100% ± 0% | 9.26 ± 0.10 | 13.1 | 7.4 | 2.05 | 6% | 16.1 |
+| Pike | 100% ± 0% | 9.23 ± 0.13 | 16.2 | 6.5 | 1.37 | 9% | 15.8 |
 | Repeating Crossbow | 100% ± 0% | 9.23 ± 0.09 | 12.1 | 8.2 | 1.35 | 2% | 13.7 |
 | Composite Bow | 100% ± 0% | 9.22 ± 0.13 | 14.6 | 8.1 | 1.61 | 0% | 13.5 |
-| Pickaxe | 100% ± 0% | 9.17 ± 0.11 | 13.8 | 7.8 | 1.64 | 8% | 12.5 |
+| Katana | 100% ± 0% | 9.22 ± 0.08 | 12.8 | 7.5 | 1.37 | 8% | 15.4 |
+| Pickaxe | 100% ± 0% | 9.21 ± 0.11 | 14.1 | 7.7 | 1.64 | 9% | 12.6 |
 | Double Axe | 100% ± 0% | 9.15 ± 0.14 | 16.2 | 7.2 | 1.90 | 0% | 15.7 |
-| Broadsword | 100% ± 0% | 9.08 ± 0.10 | 13.6 | 7.7 | 2.16 | 8% | 22.2 |
 | Battle Axe | 100% ± 0% | 9.05 ± 0.13 | 15.7 | 7.5 | 1.93 | 0% | 14.7 |
-| Bone Harvester | 100% ± 0% | 9.04 ± 0.10 | 13.5 | 7.9 | 1.43 | 9% | 22.1 |
-| Kryss | 100% ± 0% | 9.02 ± 0.09 | 12.0 | 8.1 | 2.05 | 3% | 15.7 |
 | Crossbow | 100% ± 0% | 9.01 ± 0.13 | 15.3 | 7.5 | 2.15 | 0% | 30.9 |
-| Katana | 100% ± 0% | 8.99 ± 0.08 | 11.6 | 8.2 | 1.37 | 5% | 15.0 |
-| Short Spear | 100% ± 0% | 8.97 ± 0.11 | 13.3 | 7.9 | 1.75 | 8% | 22.0 |
-| Lance | 100% ± 0% | 8.83 ± 0.11 | 15.0 | 7.1 | 1.77 | 10% | 15.1 |
-| Scimitar | 100% ± 0% | 8.82 ± 0.10 | 12.7 | 7.9 | 1.78 | 11% | 19.6 |
+| Broadsword | 100% ± 0% | 8.99 ± 0.10 | 13.6 | 7.7 | 2.16 | 7% | 22.0 |
+| Bone Harvester | 100% ± 0% | 8.96 ± 0.11 | 13.5 | 7.9 | 1.43 | 8% | 21.9 |
+| Short Spear | 100% ± 0% | 8.86 ± 0.11 | 13.4 | 7.9 | 1.75 | 7% | 21.7 |
 | Black Staff | 100% ± 0% | 8.81 ± 0.12 | 13.4 | 8.3 | 1.85 | 4% | 24.0 |
-| War Fork | 100% ± 0% | 8.77 ± 0.10 | 13.0 | 7.7 | 1.72 | 11% | 19.5 |
+| Lance | 100% ± 0% | 8.78 ± 0.11 | 15.4 | 6.8 | 1.77 | 9% | 15.1 |
 | War Axe | 100% ± 0% | 8.74 ± 0.12 | 12.9 | 8.8 | 1.73 | 0% | 11.9 |
 | Maul | 100% ± 0% | 8.74 ± 0.12 | 13.3 | 8.5 | 1.80 | 0% | 11.9 |
+| Scimitar | 100% ± 0% | 8.72 ± 0.10 | 12.8 | 7.8 | 1.78 | 10% | 19.4 |
+| War Fork | 100% ± 0% | 8.68 ± 0.10 | 13.1 | 7.6 | 1.72 | 10% | 19.3 |
 | Bow | 100% ± 0% | 8.65 ± 0.13 | 12.7 | 8.5 | 2.04 | 0% | 21.2 |
-| Cutlass | 100% ± 0% | 8.58 ± 0.09 | 11.8 | 8.3 | 1.68 | 9% | 16.9 |
+| Cutlass | 100% ± 0% | 8.57 ± 0.09 | 12.7 | 7.7 | 1.68 | 9% | 16.9 |
 | Hammer Pick | 100% ± 0% | 8.39 ± 0.13 | 12.6 | 8.8 | 1.85 | 0% | 11.4 |
 | Mace | 100% ± 0% | 8.25 ± 0.10 | 12.0 | 9.1 | 1.56 | 0% | 20.2 |
 | Quarter Staff | 100% ± 0% | 8.10 ± 0.10 | 11.0 | 9.5 | 1.63 | 3% | 18.0 |
 | Cleaver | 100% ± 0% | 7.79 ± 0.10 | 10.4 | 9.6 | 1.81 | 2% | 15.3 |
 | Hatchet | 100% ± 0% | 7.46 ± 0.09 | 9.5 | 10.2 | 1.75 | 2% | — |
 | Scepter | 100% ± 0% | 7.24 ± 0.09 | 9.8 | 10.4 | 1.45 | 0% | 16.1 |
+| Sai | 100% ± 0% | 7.22 ± 0.07 | 10.0 | 9.3 | 1.65 | 9% | 12.6 |
 | Gnarled Staff | 100% ± 0% | 7.22 ± 0.09 | 9.6 | 10.6 | 0.00 | 0% | 16.0 |
-| Sai | 100% ± 0% | 6.99 ± 0.07 | 8.8 | 10.5 | 1.65 | 6% | 12.2 |
 | Shepherd's Crook | 100% ± 0% | 6.55 ± 0.08 | 8.1 | 11.7 | 1.64 | 0% | 11.4 |
 | Club | 100% ± 0% | 6.51 ± 0.09 | 8.2 | 11.8 | 2.21 | 0% | — |
-| Butcher Knife | 100% ± 0% | 6.16 ± 0.07 | 7.6 | 12.0 | 2.03 | 8% | 10.7 |
-| Dagger | 100% ± 0% | 5.77 ± 0.06 | 6.9 | 12.8 | 2.32 | 6% | — |
-| Skinning Knife | 100% ± 0% | 5.75 ± 0.06 | 7.0 | 12.7 | 2.17 | 5% | — |
+| Butcher Knife | 100% ± 0% | 6.43 ± 0.07 | 8.7 | 10.6 | 2.03 | 11% | 11.2 |
+| Dagger | 100% ± 0% | 5.97 ± 0.06 | 8.0 | 11.3 | 2.32 | 9% | — |
+| Skinning Knife | 100% ± 0% | 5.90 ± 0.06 | 8.0 | 11.2 | 2.17 | 8% | — |
 
 ## PvE: orc, 30% of the time out of reach
 
@@ -602,8 +602,8 @@ A niche is a fight scenario where the weapon is in the top quarter of all 49, th
 
 | Weapon | Niches |
 |---|---|
-| Broadsword | PvE: armoured troll (200 HP, AR 20) (best Swordsmanship one-handed at STR 35 or less); PvE: orc, greater venom on the blade (best Swordsmanship one-handed at STR 35 or less); PvP: vs longsword + buckler, leather (best Swordsmanship one-handed at STR 35 or less) |
-| Longsword | PvE: orc (80 HP, AR 9) (best Swordsmanship one-handed at STR 40 or less); PvE: armoured troll (200 HP, AR 20) (best Swordsmanship one-handed at STR 40 or less); PvE: dire wolf (beast, 60 HP, AR 4) (#3); PvE: orc pack (3 at once, damage to all) (best Swordsmanship one-handed at STR 40 or less); PvE: orc, greater venom on the blade (#4); PvP: vs longsword + buckler, leather (#10); PvP: vs war mace + buckler, plate (both in plate) (best Swordsmanship one-handed at STR 40 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (#7); role: defensive duelling (Riposte) |
+| Broadsword | PvE: armoured troll (200 HP, AR 20) (best Swordsmanship one-handed at STR 35 or less); PvP: vs longsword + buckler, leather (best Swordsmanship one-handed at STR 35 or less) |
+| Longsword | PvE: orc (80 HP, AR 9) (best Swordsmanship one-handed at STR 40 or less); PvE: armoured troll (200 HP, AR 20) (best Swordsmanship one-handed at STR 40 or less); PvE: dire wolf (beast, 60 HP, AR 4) (#3); PvE: orc pack (3 at once, damage to all) (best Swordsmanship one-handed at STR 40 or less); PvE: orc, greater venom on the blade (#5); PvP: vs longsword + buckler, leather (#10); PvP: vs war mace + buckler, plate (both in plate) (best Swordsmanship one-handed at STR 40 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (#7); role: defensive duelling (Riposte) |
 | Viking Sword | PvE: orc (80 HP, AR 9) (#9); PvE: armoured troll (200 HP, AR 20) (#13); PvE: dire wolf (beast, 60 HP, AR 4) (#9); PvE: orc pack (3 at once, damage to all) (#11); PvE: orc, greater venom on the blade (#1); PvE: orc, 30% of the time out of reach (#9); PvP: vs longsword + buckler, leather (#7); PvP: vs war mace + buckler, plate (both in plate) (best Swordsmanship one-handed); PvP: vs a mage in cloth (100 mana, wrestling 80) (#8) |
 | Katana | PvE: orc (80 HP, AR 9) (best Swordsmanship one-handed at STR 25 or less); PvE: armoured troll (200 HP, AR 20) (best Swordsmanship one-handed at STR 25 or less); PvE: dire wolf (beast, 60 HP, AR 4) (#6); PvE: orc pack (3 at once, damage to all) (best Swordsmanship one-handed at STR 25 or less); PvE: orc, greater venom on the blade (best Swordsmanship one-handed at STR 25 or less); PvE: orc, 30% of the time out of reach (best Swordsmanship one-handed at STR 25 or less); PvP: vs longsword + buckler, leather (best Swordsmanship one-handed at STR 25 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (#3) |
 | Scimitar | PvE: armoured troll (200 HP, AR 20) (best Swordsmanship one-handed at STR 30 or less); PvE: orc, 30% of the time out of reach (best Swordsmanship one-handed at STR 30 or less) |
@@ -614,13 +614,13 @@ A niche is a fight scenario where the weapon is in the top quarter of all 49, th
 | Battle Axe | PvE: orc, 30% of the time out of reach (#5); PvP: vs longsword + buckler, leather (#13); PvP: vs war mace + buckler, plate (both in plate) (best Swordsmanship two-handed at STR 55 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (#11); role: shield breaking |
 | Double Axe | PvE: armoured troll (200 HP, AR 20) (#11); PvE: orc pack (3 at once, damage to all) (#1); PvP: vs war mace + buckler, plate (both in plate) (#11); PvP: vs a mage in cloth (100 mana, wrestling 80) (#13); role: groups (Cleave) |
 | Executioner's Axe | PvE: orc (80 HP, AR 9) (#7); PvE: armoured troll (200 HP, AR 20) (#3); PvE: dire wolf (beast, 60 HP, AR 4) (#10); PvE: orc pack (3 at once, damage to all) (#10); PvE: orc, greater venom on the blade (#13); PvP: vs longsword + buckler, leather (#2); PvP: vs war mace + buckler, plate (both in plate) (#5); PvP: vs a mage in cloth (100 mana, wrestling 80) (#4); role: anti-healing (Deep Wound) |
-| Large Battle Axe | PvE: orc (80 HP, AR 9) (#6); PvE: armoured troll (200 HP, AR 20) (#2); PvE: dire wolf (beast, 60 HP, AR 4) (#7); PvE: orc pack (3 at once, damage to all) (#8); PvE: orc, greater venom on the blade (#12); PvP: vs longsword + buckler, leather (#11); PvP: vs war mace + buckler, plate (both in plate) (#7); PvP: vs a mage in cloth (100 mana, wrestling 80) (#6) |
+| Large Battle Axe | PvE: orc (80 HP, AR 9) (#6); PvE: armoured troll (200 HP, AR 20) (#2); PvE: dire wolf (beast, 60 HP, AR 4) (#7); PvE: orc pack (3 at once, damage to all) (#8); PvE: orc, greater venom on the blade (#11); PvP: vs longsword + buckler, leather (#11); PvP: vs war mace + buckler, plate (both in plate) (#7); PvP: vs a mage in cloth (100 mana, wrestling 80) (#6) |
 | Two-Handed Axe | PvE: orc (80 HP, AR 9) (#2); PvE: armoured troll (200 HP, AR 20) (#6); PvE: dire wolf (beast, 60 HP, AR 4) (#11); PvE: orc pack (3 at once, damage to all) (#4); PvE: orc, greater venom on the blade (#6); PvP: vs longsword + buckler, leather (#6); PvP: vs war mace + buckler, plate (both in plate) (#8); PvP: vs a mage in cloth (100 mana, wrestling 80) (#5); role: group armour shredding (Armour Dent helps every attacker) |
 | Hatchet | economy: 37.3 DPS per 100 gold (top quarter); stamina: no stamina per swing |
 | Pickaxe | PvP: vs war mace + buckler, plate (both in plate) (best Swordsmanship two-handed at STR 40 or less); economy: 35.0 DPS per 100 gold (top quarter) |
 | Bardiche | PvE: orc (80 HP, AR 9) (#8); PvE: armoured troll (200 HP, AR 20) (#9); PvE: orc pack (3 at once, damage to all) (#2); PvP: vs longsword + buckler, leather (#5); PvP: vs war mace + buckler, plate (both in plate) (#10); PvP: vs a mage in cloth (100 mana, wrestling 80) (#9); role: groups (Cleave); role: reach 2 tiles |
 | Halberd | PvE: orc (80 HP, AR 9) (#10); PvE: armoured troll (200 HP, AR 20) (#4); PvE: orc pack (3 at once, damage to all) (#12); PvE: orc, 30% of the time out of reach (#12); PvP: vs longsword + buckler, leather (#1); PvP: vs war mace + buckler, plate (both in plate) (#4); PvP: vs a mage in cloth (100 mana, wrestling 80) (#12); role: anti-mage (Concussion caps mana); role: reach 2 tiles |
-| Scythe | PvE: orc, greater venom on the blade (#11); PvE: orc, 30% of the time out of reach (#8); role: chase and kite control (Hamstring); role: reach 2 tiles |
+| Scythe | PvE: orc, greater venom on the blade (#12); PvE: orc, 30% of the time out of reach (#8); role: chase and kite control (Hamstring); role: reach 2 tiles |
 | Dagger | economy: 18.2 DPS per 100 gold (top quarter); stamina: no stamina per swing; access: lowest STR requirement in Fencing (10); role: poisoner (+2 venom charges) |
 | Kryss | PvE: orc (80 HP, AR 9) (best Fencing one-handed); PvE: armoured troll (200 HP, AR 20) (best Fencing one-handed at STR 20 or less); PvE: dire wolf (beast, 60 HP, AR 4) (#8); PvE: orc pack (3 at once, damage to all) (best Fencing one-handed); PvE: orc, greater venom on the blade (best Fencing one-handed); PvE: orc, 30% of the time out of reach (best Fencing one-handed at STR 20 or less); PvP: vs longsword + buckler, leather (best Fencing one-handed at STR 20 or less); PvP: vs war mace + buckler, plate (both in plate) (best Fencing one-handed at STR 20 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (#10) |
 | War Fork | PvE: orc, 30% of the time out of reach (best Fencing one-handed); PvP: vs war mace + buckler, plate (both in plate) (best Fencing one-handed at STR 35 or less) |
@@ -628,7 +628,7 @@ A niche is a fight scenario where the weapon is in the top quarter of all 49, th
 | Spear | PvE: orc (80 HP, AR 9) (best Fencing two-handed); PvE: armoured troll (200 HP, AR 20) (best Fencing two-handed); PvE: orc pack (3 at once, damage to all) (best Fencing two-handed); PvE: orc, greater venom on the blade (#2); PvE: orc, 30% of the time out of reach (#10); PvP: vs longsword + buckler, leather (#9); PvP: vs war mace + buckler, plate (both in plate) (best Fencing two-handed at STR 45 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (best Fencing two-handed); economy: 14.2 DPS per 100 gold (top quarter); role: control (Paralyzing Blow); role: reach 2 tiles |
 | Pike | PvP: vs war mace + buckler, plate (both in plate) (best Fencing two-handed); role: control (Paralyzing Blow); role: reach 3 tiles |
 | Lance | PvE: armoured troll (200 HP, AR 20) (best Fencing one-handed); PvP: vs longsword + buckler, leather (#12); PvP: vs war mace + buckler, plate (both in plate) (best Fencing one-handed) |
-| Double Bladed Staff | PvE: dire wolf (beast, 60 HP, AR 4) (best Fencing two-handed); PvE: orc, greater venom on the blade (#5) |
+| Double Bladed Staff | PvE: dire wolf (beast, 60 HP, AR 4) (best Fencing two-handed); PvE: orc, greater venom on the blade (#4) |
 | Sai | PvE: orc (80 HP, AR 9) (best Fencing one-handed at STR 15 or less); PvE: armoured troll (200 HP, AR 20) (best Fencing one-handed at STR 15 or less); PvE: dire wolf (beast, 60 HP, AR 4) (best Fencing one-handed at STR 15 or less); PvE: orc pack (3 at once, damage to all) (best Fencing one-handed at STR 15 or less); PvE: orc, greater venom on the blade (best Fencing one-handed at STR 15 or less); PvE: orc, 30% of the time out of reach (best Fencing one-handed at STR 15 or less); PvP: vs longsword + buckler, leather (best Fencing one-handed at STR 15 or less); PvP: vs war mace + buckler, plate (both in plate) (best Fencing one-handed at STR 15 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (best Fencing one-handed at STR 15 or less); role: defensive duelling (Riposte); role: parries without a shield |
 | Club | economy: 43.4 DPS per 100 gold (top quarter); stamina: no stamina per swing; access: lowest STR requirement in Mace Fighting (15); role: stamina pressure (slows the foe's swings) |
 | Mace | PvE: orc (80 HP, AR 9) (best Mace Fighting one-handed at STR 30 or less); PvE: armoured troll (200 HP, AR 20) (best Mace Fighting one-handed at STR 30 or less); PvE: dire wolf (beast, 60 HP, AR 4) (best Mace Fighting one-handed at STR 30 or less); PvE: orc pack (3 at once, damage to all) (best Mace Fighting one-handed at STR 30 or less); PvE: orc, greater venom on the blade (best Mace Fighting one-handed at STR 30 or less); PvP: vs longsword + buckler, leather (best Mace Fighting one-handed at STR 30 or less); PvP: vs war mace + buckler, plate (both in plate) (best Mace Fighting one-handed at STR 30 or less); PvP: vs a mage in cloth (100 mana, wrestling 80) (best Mace Fighting one-handed at STR 30 or less) |
