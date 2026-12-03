@@ -1,0 +1,11 @@
+17 scripts, 0 with syntax errors
+ok   all 17 script blocks of Shardfall_v0.122.html compile
+ok   Shardfall_v0.122.html is up to date with src/ (./build.sh 0.122 reproduces it byte for byte)
+ok   the page title names the build version v0.122
+ok   107 sound events, 249 takes: every WAV master present
+ok   every take has its web AAC copy
+ok   5 music tracks: MP3 and web copies present
+ok   the bestiary manifest is embedded in the build
+ok   missing equipment icons tracked: 101 listed, 101 entries
+ok   59 browser suites in CI launch Chrome by path (default /usr/bin/google-chrome, or the CHROME variable)
+ALL PASS

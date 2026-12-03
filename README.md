@@ -222,7 +222,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **The spatial index is exact between steps.** It was synced only at the start of each step, so actors that crossed a cell edge during the step (about one in three steps), or died, stayed filed under their old cell until the next step. A radius query near a cell edge could then miss them: the `world (4)` failure "answers radius queries exactly … same: false". The index is now synced again once every controller has moved and `spawnTick` has run (`ecoGridSync`, `src/ecology.js`).
 - **Tests:** `tests/world-smoke/phase2.py` walks from those corners and the gap at both paces (every step, and tier B's every fourth step) and requires each walk to arrive. The old build loops at the fence gap for the full 150 s. `tests/world-smoke/phase3.py` requires every live actor to be filed under the cell it ended each step in, over 400 steps, and no corpse to be filed at all.
 
-## vNEXT — pets obey Stay on Recall and Gate, and load onto legal ground (QA Stage 2: SF-QA-025, SF-QA-026)
+## v0.122 — pets obey Stay on Recall and Gate, and load onto legal ground (QA Stage 2: SF-QA-025, SF-QA-026)
 
 - **Recall and Gate leave a pet you told to Stay** (SF-QA-025): `moveWithFollowers` in `src/magic.js` now uses the same rule as the stairs: only following pets within reach and sight travel with you. Dead and rooted pets stay behind as before.
 - **A saved pet is always put on legal ground** (SF-QA-026, `petLoadPos` in `src/game.js`): a following pet's saved spot beside you is checked; if it is blocked or taken, a bounded, deterministic ring search finds the nearest standable tile. A Stay pet whose saved spot became illegal goes to the nearest legal tile within three steps of it, otherwise beside you. No two pets share a tile, and a pet is never dropped (worst case it stands on you).
@@ -268,7 +268,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Saves:** no change.
 - **Tests:** `tests/world-smoke/market_purchase.py` (new, in the world shards): the report case, several sellers, a dead seller, every seller dead, rising price, not enough gold, two shoppers a tick apart, the purse cap, a town with no dealer, save and reload, `?mkt=off`; each checks items and gold on both sides. `tests/market-accounting.test.js` section 7: the pure rule `SIM.mktBuyUpTo`.
 
-## vNEXT — stolen creature loot stays stolen after a reload (QA SF-QA-024)
+## v0.122 — stolen creature loot stays stolen after a reload (QA SF-QA-024)
 
 - **The bug, reproduced in the game.** With a world smuggler selected, Snooping from the Abilities window opens its pack and the Steal buttons take from it. After the game saved and the page was reloaded (Continue), the same smuggler (same actor id) had its whole pack back, and killing it dropped everything that had been stolen. Snooping or stealing rolls a creature's pack once (`npcPack`) and its body holds what is left (`killMon`), but the creature save (`ecoSave`, `SIM.packCreatures`) never wrote that pack, so a reload rolled it fresh.
 - **Fix (`src/ecology.js`, `src/world.js`, `src/game.js`).** A creature whose pack has been rolled now saves it with its item uids as an optional thirteenth field of its population row, and gets it back on load. A pack robbed bare comes back empty and is never refilled. A pack that was never rolled is not saved, so untouched creatures still roll their loot when it is needed. Raiders carrying a merchant's goods stay with the ambush save. The saved items count in the save's uid scan. `SIM.unpackCreatures` drops broken, unknown or repeated items. A bag that is not a list comes back empty, so a damaged save never refills a pack. Rare drops, treasure maps and cemetery loot are still rolled only when the creature dies.
@@ -276,7 +276,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Not changed (recorded for a follow-up):** townsfolk and NPC adventurers do not keep a robbed pack across a reload either. Their pack is rolled again from the same seed, so a reload restocks it. That is part of the town-life save, outside this creature fix.
 - **Tests:** new `tests/loot-smoke/steal_persist.py`, which `tests/loot-smoke/run.py` runs (so it runs in CI). It uses Playwright with five world creatures. It snoops through the Abilities window and steals with the real Steal buttons, then saves, reloads and presses Continue. It covers whole theft, partial theft, snooping only, an untouched creature, and a robbed creature killed before the save, and it checks the bodies after the reload. New population-row cases in `tests/persist.test.js` cover a bag, an empty bag, no bag, older twelve-field rows, and broken items, uids and bags. Both failed on v0.114 before the fix.
 
-## vNEXT — delayed actions re-check their target (QA SF-QA-027, 028, 029)
+## v0.122 — delayed actions re-check their target (QA SF-QA-027, 028, 029)
 
 - **Remove Trap (SF-QA-027):** a disarm that lands checks the same snare is still set and in reach, the chest still trapped, closed and in reach, or the trap box still armed in the pack. A stale completion no longer removes some other snare, grants a shard, rolls the skill or springs anything. A successful disarm and a genuinely failed one that springs are unchanged. Reached in play by a snare sprung by a creature, or a box dropped, while the task runs; the old code removed the last snare in the list.
 - **Carving (SF-QA-028):** the blade (knife, dagger or an edged weapon in hand) must still be there when the carve lands; drop it mid-carve and nothing is gained and the body stays uncarved. Broken edged weapons still qualify (not changed, not shown to be a defect).
@@ -293,7 +293,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 
 
 
-## vNEXT — Online death tells the truth (QA-020)
+## v0.122 — Online death tells the truth (QA-020)
 
 - The online death message now follows the real outcome: belongings stay on protected ground, otherwise they lie on your body for 12 minutes (the old text always said they stay with you).
 - Other players see the stripped look right after a death (`look` event after the corpse drop) and see you as a ghost, including when they arrive in view later (`ghost` in the player payload; remote ghosts render with the ghost tint, cleared on resurrection).
@@ -333,7 +333,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Gear audit, what still has no art:** gorgets (no neck piece), chain coif, leather cap and cloth cap (no helmet model), bone and dragon armour, rings, bracelets, necklaces and belts, and shirt and trousers colours (the creator colour does not tint the 3D clothes). Each needs a new Blender model or Ludo art; none is built here.
 - **Tests:** `tests/hero3d-smoke/run.py` checks the slot-to-set mapping for mixed suits and that plate chest over leather leggings draws stacked from piece sheets on both bodies.
 
-## vNEXT — Abeerdoom: royal courtyards
+## v0.122 — Abeerdoom: royal courtyards
 
 - **The castle courtyard is a royal court, not a market.** The automatic plaza pass used to fill it with 30 market stalls, wells and a scatter of statues; the old well by the procession is gone too. It now has braziers inside the gate, a procession avenue of planted trees and red and blue banners from the gate to the turn, lamps and trees along the turn to the Great Hall, two knight statues framing the hall door with flowerbeds and braziers along the hall front, a training corner by the dummies (weapon and polearm racks, shields, mail, hay targets), the king's statue in a garden of beds, trees and benches, a tree-lined walk with benches, a knights' memorial obelisk, a parade ground framed by banners with archery butts, and a stores corner by the cart way. 139 authored pieces; the king walk and every guard post stay clear.
 - **Crown Green finally has its ceremonial pieces.** The knights, lions, banners and obelisk that were always rejected now stand: knights at the drawbridge end, lions flanking the approach from Crown Road, four banners, the obelisk on the King's Lantern's axis, flowerbeds round the monument, a small formal garden with benches on the north side. Crown Road and Castle Lane stay open.
@@ -341,7 +341,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - All three are authored decoration zones (`TD_AUTHORED` in `src/towndecor.js`); every slot places with the normal clearance rules (234 of 234). Walk times are unchanged, every other town's decoration is unchanged, Exchange Square's slots are unchanged. Server world export regenerated (55 fewer colliders). No save change.
 - Report and before/after screenshots: `docs/design/abeerdoom-urban-masterplan/STAGE2_REPORT.md`; next stage: `STAGE3_HANDOFF.md` (East Bank market, Royal Docks quays).
 
-## vNEXT — Abeerdoom: an authored Exchange Square
+## v0.122 — Abeerdoom: an authored Exchange Square
 
 - **Exchange Square is designed, not scattered.** Three decoration systems used to stack in the square outside West Bank (14 market stalls in no rows, a well six tiles from the fountain, a stray statue). It now has one fountain with benches and flowerbeds, a clear bank forecourt framed by lamps and planters, four stalls in two short rows with their stock behind, the shrine framed by lamps, a delivery corner by the cart, door aprons for the King's Rest and the Exchange Hall, and four edge trees. The herald's noticeboard, cart, packhorse, signpost, shrine, guard post and every keeper stay. Walk times are unchanged.
 - **Authored decoration zones** (`TD_AUTHORED` in `src/towndecor.js`): a district can list its props slot by slot. The slots are placed with the normal clearance rules; then no automatic pass puts anything inside the zone (shop interiors still dress). A slot that does not fit is skipped and reported in `TD.authored`; `?decor=debug` prints the list. Every other town's decoration is unchanged.
