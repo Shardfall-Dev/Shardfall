@@ -175,7 +175,7 @@ with sync_playwright() as p:
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs
   r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")
-  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge', 'still'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, the Mortar & Moon alchemy still, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
   # 8b. the King's Mine: a mountain and a cave floor that are ore everywhere (UO-style), a pickaxe brings ore out of both
   r = run(pg, """let cliff = 0, floor = 0, reach = 0; const [x0, y0, x1, y1] = S.AB_PLAN.mine.rect;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const m = S.AB.mine && S.abMineAt(x, y), n = S.nodeAt(x, y); if (m === 1 && n && n.skill === 'mining') cliff++; if (m === 2 && n && n.skill === 'mining') floor++; }
@@ -248,7 +248,7 @@ with sync_playwright() as p:
   check(r['state'] == 'active' and r['step'] == 1 and 'barracks yard' in r['obj2']['t'],
         f"Accept starts A Blade for the Watch; with the starter sword in hand the objective is the yard ({r['obj2']['t']})", r)
   # the walker clears every creature at the start of each run, so the drill is spawned and fought inside one run (a rat still fighting you may finish its fight)
-  # a guard's kill, a spell's kill and a pet's kill give no credit; your own blade does, on yard rats and on any other rat
+  # a guard's kill, a spell's kill and a pet's kill give no credit; your own blade does, on the practice rats only (QA B03-001)
   r = run(pg, """const y = S.questObjective().at; tp(y.x, y.y + 2.5); S.TUT_PRACTICE.yard.next = 0; step(2); const rats = () => S.ents.filter(e => e.quest === 'yard' && !e.gone && e.hp > 0);
     out.spawned = rats().length; out.onGuarded = rats().every(m => S.protAt(Math.floor(m.x), Math.floor(m.y)));
     const guard = S.ents.find(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom'); const r0 = rats()[0]; S.damageMon(r0, 999, 'phys', guard); out.guardKill = S.gq('BW1').p[1] || 0;
@@ -318,6 +318,50 @@ with sync_playwright() as p:
   r = run(pg, """const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); const wt = document.querySelector('[data-a=tab][data-t=work]'); if (wt) wt.click(); const txt = document.querySelector('#panel').innerText;
     out.label = txt.includes('Come back at Blacksmithy 10') && txt.includes('lesson'); out.btn = !!document.querySelector('[data-a=gqacc][data-q=ED1]'); S.ACT.gqacc({ q: 'ED1' }); out.s = S.gq('ED1').s; out.bars = SF.count(P.pack, 'ironbar');""")
   check(r['label'] and not r['btn'] and r['s'] == 'none' and r['bars'] == 0, 'below Blacksmithy 10 Tobias offers a lesson and labels the dagger for later; nothing is handed over', r)
+  # QA Batch 03 Stage 1 (B03-001..006, 008): tutorial integrity
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Integ', template: 'swordsman', town: 'abeerdoom', skills: [['swordsmanship', 50], ['blacksmithy', 50]] })"); pg.wait_for_timeout(1200)
+  # B03-001/002: only the practice creatures count; an ordinary rat or skeleton killed with your own blade gives no credit
+  r = run(pg, """S.Q.guild = S.Q.guild || {}; S.Q.guild.BW1 = { s: 'active', p: [], at: 0 }; S.Q.guild.CG1 = { s: 'active', p: [], at: 0 };
+    const mk = (type, x, y) => S.addEnt({ kind: 'mon', type, x, y, hp: 20, max: 20, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 });
+    const kill = m => { P.sel = m; S.damageMon(m, 999, 'phys', P, { w: SF.weaponOf(P.equip.weapon) }); };
+    kill(mk('rat', P.x + 2, P.y)); kill(mk('skeleton', P.x - 2, P.y)); out.ordinary = [S.gq('BW1').p[1] || 0, S.gq('CG1').p[0] || 0];
+    const at = S.TUT_SPOT.yard(); tp(at.x, at.y + 2.5); S.TUT_PRACTICE.yard.next = 0; S.TUT_PRACTICE.grave.next = 0; step(2);
+    const pr = S.ents.find(e => e.quest === 'yard' && !e.gone); out.hasPractice = !!pr; if (pr) kill(pr); out.practice = S.gq('BW1').p[1] || 0;""")
+  check(r['ordinary'] == [0, 0] and r['hasPractice'] and r['practice'] == 1, 'an ordinary rat or skeleton killed with your own blade gives no tutorial credit; a practice rat does (B03-001/002)', r)
+  # B03-008: practice creatures leave an empty body, so kills that give no credit cannot farm loot; an ordinary rat still pays gold
+  r = run(pg, """const mk = (q) => S.addEnt({ kind: 'mon', type: 'rat', quest: q, x: P.x + 1.5, y: P.y, hp: 14, max: 14, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 5 });
+    const body = m => { P.sel = m; S.damageMon(m, 999, 'phys', P, { w: SF.weaponOf(P.equip.weapon) }); return S.ents.filter(e => e.kind === 'corpse').pop(); };
+    const a = body(mk('yard')), b = body(S.addEnt({ kind: 'mon', type: 'rat', x: P.x + 1.5, y: P.y, hp: 14, max: 14, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 5 }));
+    out.practice = a.cont.items.length; out.ordinary = b.cont.items.length;""")
+  check(r['practice'] == 0 and r['ordinary'] >= 1, f"a practice rat leaves an empty body; an ordinary rat still leaves loot ({r['practice']} vs {r['ordinary']} items)", r)
+  # B03-006: a practice creature never rises on top of you or of another actor
+  r = run(pg, """for (const e of S.ents.slice()) if (e.quest === 'yard') S.rmEnt(e); S.Q.guild.BW1 = { s: 'active', p: [0, 0], at: 0 };
+    const at = S.TUT_SPOT.yard(); tp(at.x, at.y); const blocker = S.addEnt({ kind: 'mon', type: 'rat', x: at.x + 1, y: at.y, hp: 20, max: 20, state: 'idle', home: { x: at.x, y: at.y }, sect: 0, ward: 0, purse: 0 });
+    S.TUT_PRACTICE.yard.next = 0; S.tutTick(); const rs = S.ents.filter(e => e.quest === 'yard' && !e.gone);
+    out.n = rs.length; out.minP = Math.min(...rs.map(m => Math.hypot(m.x - P.x, m.y - P.y))); out.minB = Math.min(...rs.map(m => Math.hypot(m.x - blocker.x, m.y - blocker.y)));""")
+  check(r['n'] == 2 and r['minP'] >= 1.2 and r['minB'] >= .8, f"practice rats rise clear of the player (nearest {r['minP']:.2f}) and of another creature ({r['minB']:.2f})", r)
+  # B03-005: a refused grant puts the pack back exactly, even with several stacks of one id with different metadata
+  r = run(pg, """S.Q.guild.ED1 = undefined; delete S.Q.guild.ED1; const c = P.pack; c.items.length = 0; const cp = SF.EQ.capFor(P);
+    c.items.push(SF.newItem('ironbar', 1)); c.items.push(Object.assign(SF.newItem('ironbar', 2), { q: 60 }));
+    const ki = SF.ITEMS.ironbar.kg, ks = SF.ITEMS.strap.kg, ka = SF.ITEMS.arrow.kg, LEAVE = 3 * ki + 1.5 * ks;   // weight is the only cap: leave room for the 3 bars (they join a stack) but not for the 3 straps
+    let free = cp.kg - SF.containerKg(c); const nb = Math.max(0, Math.floor((free - LEAVE) / ki) - 1); c.items.push(Object.assign(SF.newItem('ironbar', nb || 1), { q: 77 })); free = cp.kg - SF.containerKg(c);
+    const na = Math.floor((free - LEAVE) / ka); if (na > 0) c.items.push(Object.assign(SF.newItem('arrow', na), { q: 88 })); out.left = +(cp.kg - SF.containerKg(c) - 3 * ki).toFixed(2); out.need = +(3 * ks).toFixed(2);
+    const snap = JSON.stringify(c.items); const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); S.ACT.gqacc({ q: 'ED1' });
+    out.state = S.gq('ED1').s; out.same = JSON.stringify(c.items) === snap; out.bars = [c.items[0].qty, c.items[1].qty, c.items[1].q];""")
+  check(r['state'] == 'none' and r['same'] and r['bars'] == [1, 2, 60], 'a refused practice-materials grant leaves the pack exactly as it was (same stacks, same metadata)', r)
+  # B03-003/004: ED1 needs an Abeerdoom anvil and the very dagger you forged; a bought or sold-and-replaced dagger is refused
+  r = run(pg, """const c = P.pack; c.items.length = 0; for (const e of S.ents.slice()) if (e.quest) S.rmEnt(e);
+    const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); S.ACT.gqacc({ q: 'ED1' }); out.s = S.gq('ED1').s;
+    S.questEvent({ type: 'make', rid: 'dagger', out: 'dagger', mat: 'iron', qty: 1, uid: 999999, stn: 'anvil', town: 'mynoc' }); out.otherTown = S.gq('ED1').p[0] || 0;
+    S.questEvent({ type: 'make', rid: 'dagger', out: 'dagger', mat: 'iron', qty: 1, uid: 999998, stn: 'forge', town: 'abeerdoom' }); out.otherStation = S.gq('ED1').p[0] || 0;
+    const a = S.TUT_SPOT.anvil(); tp(a.x, a.y); step(15); S.setRng(() => 0); S.startCraft('dagger', 1, 'iron'); step(5); S.setRng(lcg(31));
+    out.made = S.gq('ED1').p[0] || 0; const mine = c.items.find(i => i.id === 'dagger'); out.own = (S.gq('ED1').own || []).includes(mine.uid);
+    c.items.splice(c.items.indexOf(mine), 1); const swap = Object.assign({}, mine, { uid: SF.newItem('dagger', 1).uid }); c.items.push(swap); out.swapReady = S.gqReady('ED1');
+    c.items.splice(c.items.indexOf(swap), 1); c.items.push(mine); out.ownReady = S.gqReady('ED1');
+    delete S.gq('ED1').own; c.items.splice(c.items.indexOf(mine), 1); c.items.push(swap); out.legacyReady = S.gqReady('ED1');""")
+  check(r['s'] == 'active' and r['otherTown'] == 0 and r['otherStation'] == 0 and r['made'] == 1 and r['own'], 'a dagger forged at another town\'s anvil or at a forge gives no credit; the forged dagger is recorded', r)
+  check(r['swapReady'] is False and r['ownReady'] is True and r['legacyReady'] is True, 'Tobias takes only the dagger you forged, not an identical one that replaced it; a save made before this fix keeps the old rule', r)
   # 8c. the cemetery: an iron fence closed but for the gate, the mausoleum and the chapel, rows of graves with open pits (cemetery kit)
   r = run(pg, """const [X0, Y0, X1, Y1] = S.AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4; let fence = 0, gaps = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) { if (S.tAt(x, y) === S.T.FN) fence++; else gaps.push([x, y]); }
@@ -369,6 +413,13 @@ with sync_playwright() as p:
     out.walkOut = walk([[k.door.x + .5, k.door.y - .8], [k.door.x + .5, k.door.y + 1.5], [k.door.x + .5, k.door.y - .8], [k.x + 2.5, k.y + 3.5]]);""")
   check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'fire' and r['fish'] == 0 and r['grilled'] == 1 and r['walkOut']['ok'],
         f"the Castle Kitchens hearth at {r['f']} is a public cooking fire: walked in through the door, Interact opens cooking, one fish grills; the doorway still works both ways", r)
+  r = run(pg, """const m = S.AB.b.mortar, f = S.STATIONS.find(s => s.k === 'still' && s.town === 'abeerdoom'); out.f = f && [f.x, f.y]; out.inside = f && f.x > m.x && f.x < m.x + m.w - 1 && f.y > m.y && f.y < m.y + m.h - 1; out.tile = f && S.tAt(f.x, f.y) === S.T.ST;
+    tp(m.door.x + .5, m.door.y - 1.5); out.walkIn = walk([[m.door.x + .5, m.door.y + .8], [f.x + .5, f.y + 1.5]]); P.pack.items.push(SF.newItem('blacksalt', 1), SF.newItem('vial', 1)); P.sel = null; S.interact(); out.panel = S.PANEL_K; out.st = S.CUI && S.CUI.st;
+    S.setRng(() => 0); S.startCraft('poison_lesser', 1, null); step(6); S.setRng(lcg(13)); out.salt = SF.count(P.pack, 'blacksalt'); out.poison = SF.count(P.pack, 'poison_lesser');""")
+  check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'still' and r['salt'] == 0 and r['poison'] == 1,
+        f"Mortar & Moon has an alchemy still at {r['f']}: walked in through the door, Interact opens the still, a vial of lesser poison is brewed (Abeerdoom had no still before)", r)
+  r = pg.evaluate("""() => { const S = __SF, t = k => { S.openCraft(k); const x = document.querySelector('#panel').innerText.split('\\n')[0]; S.closePanel(); return x; }; return { scribe: t('scribe'), map: t('map'), still: t('still'), fire: t('fire'), bench: t('bench') }; }""")
+  check(r == {'scribe': 'Inscription', 'map': 'Cartography', 'still': 'Alchemy still', 'fire': 'Cooking fire', 'bench': 'Workbench'}, "every crafting panel has a title (Inscription and Cartography used to read 'undefined')", r)
   # 10b. SF-QA-034: the capital teaches Carpentry, Lumberjacking (the joiner's Lessons tab) and Hiding, Lockpicking, Stealing (the dock fixer)
   pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Wood', template: 'carpenter', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
   r = run(pg, """const j = S.ents.find(e => e.kind === 'npc' && e.role === 'carpenter' && e.town === 'abeerdoom'), f = S.ents.find(e => e.kind === 'npc' && e.role === 'rogue' && e.town === 'abeerdoom');
