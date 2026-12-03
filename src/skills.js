@@ -167,9 +167,12 @@ SF.skillKey = id => { if (typeof id !== 'string' || !id) return null; if (SF.SKI
 Object.assign(SF, { CREATE_STATS: SK.CREATE.stats, CREATE_STAT_MIN: SK.CREATE.statMin, CREATE_STAT_MAX: SK.CREATE.statMax, CREATE_SKILLS: SK.CREATE.skills, CREATE_SKILL_MAX: SK.CREATE.skillMax, CREATE_SKILL_SLOTS: SK.CREATE.count });
 
 /* ---------- NPC trainers ----------
-   Townsfolk teach their profession's skills (UOSA NPC trainer table, mapped onto Shardfall's people), up to 30.0, at one gold per
-   0.1 point taught (reconstruction of the classic "the price is …" offer; a smaller purse buys a shorter lesson). No one sells stats. */
-SK.TRAIN_CAP = 300;   // tenths
+   Townsfolk teach their profession's skills (UOSA NPC trainer table, mapped onto Shardfall's people), up to 33.0 (owner, 2026-12-03),
+   at one gold per 0.1 point taught (reconstruction of the classic "the price is …" offer). The player chooses how far a lesson goes
+   (upTo: the value to reach, in tenths) and sees its price first; a lesson with a chosen target is paid in full or not given, so a
+   lesson never quietly takes the whole purse. Without upTo (older online clients) a smaller purse buys a shorter lesson. No one
+   sells stats. */
+SK.TRAIN_CAP = 330;   // tenths
 SK.TRAIN_PRICE = 1;   // gold per tenth
 SK.TRAINERS = {
   trainer: ['swordsmanship', 'macefighting', 'fencing', 'wrestling', 'tactics', 'parrying', 'archery'],
@@ -190,19 +193,25 @@ SK.TRAINERS = {
 SK.REQUIRES = { stealth: [['hiding', 80]], removetrap: [['lockpicking', 50], ['detectinghidden', 50]] };   // real skill
 SK.meetsReq = (ch, k) => (SK.REQUIRES[k] || []).every(([r, n]) => SK.base(ch, r) >= n);
 SK.reqText = k => (SK.REQUIRES[k] || []).map(([r, n]) => `${n} ${SF.SKILL[r].n}`).join(' and ');
-/* what a trainer can teach this character in one lesson: tenths and price; gold limits the lesson */
-SK.trainQuote = (ch, k, gold, free) => {
+/* what a trainer can teach this character in one lesson: tenths and price. upTo (tenths, optional) is the value the player chose
+   to reach; with it the lesson is all or nothing, without it gold limits the lesson. */
+SK.trainQuote = (ch, k, gold, free, upTo) => {
   const s = ch.skills[k]; if (!s) return { ok: false, reason: 'unknown skill' };
   if (s.lock !== 'raise') return { ok: false, reason: 'Set that skill to raise first.' };
   if (s.v >= SK.TRAIN_CAP) return { ok: false, reason: 'You already know all I can teach.' };
   if (!SK.meetsReq(ch, k)) return { ok: false, reason: `First learn ${SK.reqText(k)}.` };
-  let n = SK.TRAIN_CAP - s.v; n = Math.min(n, SF.SKILL_CAP - SF.totalSkill(ch));
+  const chosen = upTo !== undefined && upTo !== null;
+  if (chosen && !Number.isFinite(upTo)) return { ok: false, reason: 'Name how far thou wouldst learn.' };
+  const target = chosen ? Math.min(SK.TRAIN_CAP, Math.round(upTo)) : SK.TRAIN_CAP;
+  if (target <= s.v) return { ok: false, reason: 'Thou knowest that much already.' };
+  let n = target - s.v; n = Math.min(n, SF.SKILL_CAP - SF.totalSkill(ch));
   if (n <= 0) return { ok: false, reason: 'That would pass the 700 cap.' };
+  if (!free && chosen && gold < n * SK.TRAIN_PRICE) return { ok: false, reason: `That lesson costs ${n * SK.TRAIN_PRICE} gold.`, tenths: n, price: n * SK.TRAIN_PRICE, short: true };
   if (!free) n = Math.min(n, Math.floor(gold / SK.TRAIN_PRICE));
   if (n <= 0) return { ok: false, reason: 'You cannot afford even a short lesson.' };
   return { ok: true, tenths: n, price: free ? 0 : n * SK.TRAIN_PRICE, to: s.v + n, full: s.v + n >= SK.TRAIN_CAP };
 };
-SK.train = (ch, k, gold, free) => { const q = SK.trainQuote(ch, k, gold, free); if (!q.ok) return q; ch.skills[k].v += q.tenths; return q; };
+SK.train = (ch, k, gold, free, upTo) => { const q = SK.trainQuote(ch, k, gold, free, upTo); if (!q.ok) return q; ch.skills[k].v += q.tenths; return q; };
 
 /* ---------- difficulty windows for common uses ---------- */
 SK.CRAFT_WINDOW = diff => [diff - 44, diff + 36];            // matches SF.craftChance (.55 at diff, 0 at −44, 1 at +36)
@@ -402,7 +411,7 @@ SF.reindexRecipes();
 
 /* ================= every skill's road from 0 to 100.0 in this build (checked by tests/skills-mech.test.js) =================
    Each entry lists difficulty windows the game really offers (from its recipes, creatures and objects). A road exists when, from
-   the trainer's 30.0 (or 0), some window still teaches at every value up to 99.9. CREATURE_DIFF mirrors MON[*].diff in src/game.js
+   the trainer's 33.0 (or 0), some window still teaches at every value up to 99.9. CREATURE_DIFF mirrors MON[*].diff in src/game.js
    (a browser test checks they agree). */
 SK.CREATURE_DIFF = { rat: 15, hare: 15, boar: 40, hound: 60, deer: 30, wreckcrab: 30, snapper: 50, spider: 55, smuggler: 55, wisp: 60, skeleton: 55, sentinel: 75, captain: 85, bellkeeper: 95, slime: 30, dire_wolf: 65, giant_spider: 65, orc: 60, lizardman: 60, harpy: 60, gargoyle: 72, troll: 78, ettin: 80, earth_elemental: 82, bear: 68, lich_lord: 95 };
 SK.routes = () => {
