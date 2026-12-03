@@ -181,6 +181,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Welcome line on Continue (SF-QA-035).** Loading a saved game always logged "Welcome to Saltmarsh Quay, <name>. Bank what you cannot afford to lose." even for an Abeerdoom or Mynoc character. A loaded game now says "Welcome back, <name>."; a new character still gets the town welcome. `tests/creation-smoke/run.py` checks it after Continue.
 - Stage 6 browser campaign, second pass (archer, bard, tamer, thief, all 206 recipes, skill progression, saves from v0.93 to v0.110, the Quay start): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md`.
 
+## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
+
+Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
+- **Three new single-slot piece sets**, rendered on the owner's PC with Blender, no Ludo credits, both bodies, 8 directions, every clip (`piece_shoes_feet`, `piece_boots_feet`, `piece_cloth_hands`). They are cut from the body like the other gear pieces (`make_armor_set.py` outfits `gear_*`, then `piece_core.py`), declared under `pieces.gear` in `tools/art-pipeline/configs/hero3d_v1.json` and built by `build_hero3d.py --pieces shoes,boots,cloth`.
+- **`h3Pieces`** picks them from the worn item: boots and shoes draw over any leggings (they win over the leggings' own feet), cloth gloves draw on the hands unless an armoured glove is worn. Boots and shoes take their hide colour like the other pieces. The paper doll uses the same code.
+- **Dragon armour already drew** (`piece_dragon_*`, red scale on the bone geometry); the GM inspector's list was stale and called it, bone and studded "missing" or "drawn as leather". `src/gm-inspect.js` now follows `h3Set`.
+- Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
+- Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
+
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.
 - **Page head cleaned (SF-QA-032).** `src/head.html` had leftover merge-conflict markers around the title since v0.127. Removed; `tests/check-build.py` now fails on conflict markers in the build or in `src/`, and the skills browser suite checks the title and page text.

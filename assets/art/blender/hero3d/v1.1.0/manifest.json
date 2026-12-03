@@ -332,7 +332,10 @@
    "chain",
    "plate",
    "bone",
-   "dragon"
+   "dragon",
+   "shoes",
+   "boots",
+   "cloth"
   ],
   "slots": [
    "legs",
@@ -932,6 +935,23 @@
     "WarRun",
     "WarWalk"
    ],
+   "piece_boots_feet": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
    "piece_chain_arms": [
     "Bash1h",
     "Bow",
@@ -1001,6 +1021,23 @@
     "WarWalk"
    ],
    "piece_chain_legs": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
+   "piece_cloth_hands": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -1358,6 +1395,23 @@
     "WarWalk"
    ],
    "piece_plate_legs": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
+   "piece_shoes_feet": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -2536,6 +2590,23 @@
     "WarRun",
     "WarWalk"
    ],
+   "piece_boots_feet": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
    "piece_chain_arms": [
     "Bash1h",
     "Bow",
@@ -2605,6 +2676,23 @@
     "WarWalk"
    ],
    "piece_chain_legs": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
+   "piece_cloth_hands": [
     "Bash1h",
     "Bow",
     "Cast1h",
@@ -2962,6 +3050,23 @@
     "WarWalk"
    ],
    "piece_plate_legs": [
+    "Bash1h",
+    "Bow",
+    "Cast1h",
+    "Crossbow",
+    "Death",
+    "Hit",
+    "Idle",
+    "Polearm",
+    "Run",
+    "Slash1h",
+    "Thrust1h",
+    "Walk",
+    "WarIdle",
+    "WarRun",
+    "WarWalk"
+   ],
+   "piece_shoes_feet": [
     "Bash1h",
     "Bow",
     "Cast1h",
