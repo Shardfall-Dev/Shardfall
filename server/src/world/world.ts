@@ -488,7 +488,7 @@ export class World {
           const q = cmd.op === 'take' && cmd.qty !== undefined ? cmd.qty : it.qty;
           const res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
         }
-        if (took) { this.inventoryChanged(a, true); this.remainsChanged(r); }
+        if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true); this.remainsChanged(r); }   // SF-QA-014: a part taken never shares an id with what stays on the ground
         return took ? (why && cmd.op === 'takeall' ? 'Stopped: ' + why : null) : why || 'Not possible.';
       }
       case 'split': {

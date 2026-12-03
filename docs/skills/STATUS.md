@@ -19,7 +19,7 @@ skill code as a reconstruction of the classic checks. UOSA is itself a reconstru
 - **Real and displayed.** Real (trained) skill counts toward 700.0, gates prerequisites (Stealth's 80 Hiding, Remove Trap's 50/50,
   First Aid's 60/60 and 80/80, Veterinary's 60/60) and is what trainers and the migration move. Displayed skill adds a stat lift of at
   most 5.0 points (stat 100, skill 0), fading to 0 at 100.0 — **Shardfall choice** for the size. The Skills page toggles the two.
-- **Caps kept:** 100.0 per skill, 700.0 total, 100 per stat, 225 stats. At 700.0 a gain is paid by a skill set to Lower (atomic).
+- **Caps kept:** 100.0 per skill, 700.0 total, 100 per stat, 225 stats. At 700.0 a gain is paid by a skill set to Lower (atomic); near it, free space is used first and Lower skills pay only the rest, so a gain is trimmed, not refused (SF-QA-012).
 - **Stats grow by use.** Each gain event may raise the stats its skill leans on (chance weight / 33.3 per stat, RunUO-style weights —
   a reconstruction); at 225 a gain in one stat lowers another (Second Age atrophy; no stat locks in this era; never below 10). No one
   sells stats any more.

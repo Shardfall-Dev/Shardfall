@@ -139,6 +139,7 @@ jobs:
           run keys        python3 tests/keys-smoke/run.py "$G"
           run map         python3 tests/map-smoke/run.py "$G"
           run controls    python3 tests/controls-smoke/run.py "$G"
+          run los         python3 tests/los-smoke/run.py "$G"
           run gm          python3 tests/gm-smoke/run.py "$G"
           run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
           exit $fail

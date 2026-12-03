@@ -148,6 +148,9 @@ PROC.innateMul = (w, o) => {
 };
 /* armour effectiveness multiplier for one hit: innate penetration + proc penetration + dent, never below half */
 PROC.arMul = (w, o) => { const i = w.inn || {}; const pen = (i.arPen || 0) + (i.arPenMetal && SF.METAL_ARMOR[o.cls] ? i.arPenMetal : 0) + (o.procPen || 0); return Math.max(.5, (1 - Math.min(.5, pen)) * (o.dent || 1)); };
+/* a loaded blade on a landed primary blow (pure; live applyBlow and PROC.duel): the venom enters through the wound, so only a blow that
+   still deals damage after parry and armour (final > 0) spends a charge and returns the tier to apply; anything else returns 0 */
+PROC.venomHit = (v, w, final) => { if (!v || !(v.charges > 0) || !(w && w.poison) || !(final > 0)) return 0; v.charges--; return v.tier; };
 PROC.describe = w => { const d = w && w.proc && PROC.DEFS[w.proc]; return d ? d.n + ': ' + d.text : ''; };
 
 /* ---------------- the balance simulator (pure; tools/weapon_sim.js writes the report, tests run a reduced pass) ----------------
@@ -175,12 +178,10 @@ PROC.duel = (A0, B0, opts) => {
     const v = raw.value * pre.dmgMul * tm; a.t0hit = now;
     const m = SF.mitigate(v, { parry: d.parry, shieldAR: d.shieldAR, wParry: d.shieldAR ? 0 : (d.w && d.w.inn && d.w.inn.wParry) || 0, parryBonus: (d.shieldAR ? (d.w && d.w.inn && d.w.inn.parryShield) || 0 : 0) - ((w.inn && w.inn.shieldPress) || 0),
       shieldMul: PROC.shieldMul(d, now), armorAR: d.armorAR, arMul: PROC.arMul(w, { cls: d.cls, procPen: pre.arPen, dent: PROC.armorMul(d, now) }), player: d.human }, rng);
-    let riposte = null;   // v0.68.1: the riposte answers the blow, so it lands after it, and only from a defender still standing
-    if (m.parried) { S.parries[side(d)]++; if (d.wfx.shield) d.wfx.shield.until = 0;
-      const rp = PROC.roll({ w: d.w, event: 'parry', parrySkill: d.parry, parryChance: m.parryChance, now, cd: d.cd }, rng);
-      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); riposte = rm.final; } }
+    if (m.parried) { S.parries[side(d)]++; if (d.wfx.shield) d.wfx.shield.until = 0; }
     deal(a, d, m.final, true);
-    if (a.venom && a.venom.charges > 0 && w.poison && m.final > 0) { a.venom.charges--; d.poisonS = { src: k, tier: a.venom.tier, ticks: SF.POISON_TICKS, next: now + SF.POISON_GAP }; }   // a loaded blade (Poisoning)
+    const vt = PROC.venomHit(a.venom, w, m.final);   // a loaded blade (Poisoning): through the wound only; an equal tier keeps the running poison
+    if (vt) { const np = SF.poisonOnto(d.poisonS, vt, now); if (np) d.poisonS = Object.assign(np, { src: k }); }
     for (const e of PROC.post(p, w, pvp, { final: m.final, raw: v })) {
       if (e.k === 'extra') deal(a, d, e.amount, false);
       else if (e.k === 'bleed') PROC.addBleed(d, k, e.total, e.dur, now);
@@ -190,7 +191,11 @@ PROC.duel = (A0, B0, opts) => {
       else if (e.k === 'cleave') { const extra = opts.extraFoes || 0; for (let i = 0; i < Math.min(extra, e.n); i++) { const cm = SF.mitigate(e.raw, { armorAR: d.armorAR, player: d.human }, rng); S.procDmg[k] += cm.final; S.cleaveDmg = (S.cleaveDmg || 0) + cm.final; } }
     }
     if (w.inn && w.inn.arc && opts.extraFoes) { const am = SF.mitigate(v * w.inn.arc, { armorAR: d.armorAR, player: d.human }, rng); S.procDmg[k] += am.final; S.cleaveDmg = (S.cleaveDmg || 0) + am.final; }
-    if (riposte !== null && d.hp > 0) deal(d, a, riposte, false);
+    // the riposte answers the blow (v0.68.1, SF-QA-031: the same order as live applyBlow): it rolls once the blow and its proc have
+    // resolved, and only from a defender still standing at an attacker still standing, so a lethal blow arms no riposte
+    if (m.parried && d.hp > 0 && a.hp > 0) {
+      const rp = PROC.roll({ w: d.w, event: 'parry', parrySkill: d.parry, parryChance: m.parryChance, now, cd: d.cd }, rng);
+      if (rp) { S.procs[side(d)]++; S.ripostes[side(d)]++; const rr = SF.rawDamage({ range: d.w.dmg, tactics: d.tactics, anatomy: d.anatomy, str: d.str }, rng); const rm = SF.mitigate(rr.value * ((d.w.inn && d.w.inn.riposteMul) || rp.def.mag), { armorAR: a.armorAR, arMul: PROC.armorMul(a, now), player: a.human }, rng); deal(d, a, rm.final, false); } }
   };
   /* movement: the attacker (A) spends `move` of each 10 s cycle out of reach; a rooted or slowed side closes the distance later.
      Ranged weapons fire from range, so the defender's melee waits until it closes (only modelled for melee vs ranged). */

@@ -358,6 +358,11 @@ SF.assignPool = (c, key, tenths) => {
 };
 
 SF.POISON = { 1: 2, 2: 3, 3: 4, 4: 6 }; SF.POISON_TICKS = 4; SF.POISON_GAP = 2;   // per tick: lesser, regular, greater, deadly
+/* poison landing on someone already poisoned or not (pure; the game's applyPoison and the balance simulator both use it): none yet starts
+   a fresh poison whose first tick is SF.POISON_GAP s away; a stronger tier replaces it and keeps the pending tick; an equal or weaker
+   tier changes nothing (returns null), so repeated hits never restart the clock */
+SF.poisonOnto = (cur, tier, now) => !(tier > 0) ? null : !cur ? { tier, ticks: SF.POISON_TICKS, next: now + SF.POISON_GAP }
+  : tier > cur.tier ? { tier, ticks: SF.POISON_TICKS, next: cur.next } : null;
 SF.CONSUMABLES = {
   draught:  { n: 'Healing draught', heal: 24, cd: 16, fam: 'heal' },
   stamtonic:{ n: 'Stamina tonic', stam: 25, cd: 14, fam: 'stam' },
@@ -530,7 +535,9 @@ SF.transfer = (from, to, uid, qty, opt) => {
   const it = from.items[idx]; if (!SF.itemShapeOk(it)) return { ok: false, reason: 'that item is damaged' };
   if (qty === undefined) qty = it.qty; else if (!SF.validQty(qty) || qty > it.qty) return { ok: false, reason: 'invalid quantity' };
   if (qty < it.qty && !SF.ITEMS[it.id].stack) return { ok: false, reason: 'that does not split' };
-  const moving = qty === it.qty ? it : Object.assign({}, it, { uid: UID++, qty });
+  // a part split off is a new stack: a new session uid and no persistent id (the server gives it its own; SF-QA-014). The
+  // remainder keeps its ids, a whole stack moves with them, and a stack that merges into another is gone with its ids.
+  let moving = it; if (qty < it.qty) { moving = Object.assign({}, it, { uid: UID++, qty }); delete moving.sid; }
   const r = SF.addItem(to, moving === it ? it : moving, opt.cap);
   if (!r.ok) return r;
   if (moving === it) { from.items.splice(idx, 1); } else { it.qty -= qty; }
