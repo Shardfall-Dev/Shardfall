@@ -95,8 +95,8 @@ for (const t of CR.TEMPLATES.filter(t => !t.advanced)) {
   eq(Object.keys(SF.MAGERY.REAGENTS).filter(r => SF.count(mg.pack, r) > 0).sort(), ['black_pearl', 'garlic', 'ginseng', 'nightshade', 'spider_silk'].filter(r => SF.MAGERY.STARTER.some(id => SF.MAGERY.SPELLS.find(s => s.id === id).regs.includes(r))).sort(), 'Mage: only the reagents the starter spells use');
   const bs = kit('blacksmith'); eq([SF.count(bs.pack, 'pickaxe'), SF.count(bs.pack, 'tongs'), bs.equip.weapon], [1, 1, null], 'Blacksmith: pickaxe and tongs, no weapon');
   const cp = kit('carpenter'); eq([SF.count(cp.pack, 'hatchet'), SF.count(cp.pack, 'knife')], [1, 1], 'Carpenter: hatchet and knife');
-  const rg = kit('rogue'); eq([SF.count(rg.pack, 'lockpick'), rg.equip.weapon], [5, null], 'Rogue: lockpicks, no weapon');
-  const bd = kit('bard'); eq(SF.count(bd.pack, 'lute'), 1, 'Bard: lute'); const tm = kit('tamer'); eq(tm.equip.weapon, null, 'Tamer: no weapon');
+  const rg = kit('rogue'); eq([SF.count(rg.pack, 'lockpick'), (rg.equip.weapon || {}).id], [5, 'dagger'], 'Rogue: lockpicks and a dagger');
+  const bd = kit('bard'); eq([SF.count(bd.pack, 'lute'), (bd.equip.weapon || {}).id], [1, 'dagger'], 'Bard: lute and a dagger'); const tm = kit('tamer'); eq((tm.equip.weapon || {}).id, 'crook', 'Tamer: shepherd\'s crook');
   const lo = V({ str: 10, dex: 60, int: 10, skills: [['macefighting', 50], ['parrying', 50]] }).value; const lc = mkCh(lo); const lm = CR.kit(lo); CR.applyKit(lc, lm);
   eq([lc.equip.weapon, lc.equip.shield, lm.notes.length], [null, null, 1], 'Mace at 10 Strength: no unusable mace, no shield, a note');
   const sp = V({ str: 20, dex: 50, int: 10, skills: [['swordsmanship', 50], ['parrying', 50]] }).value; const sc = mkCh(sp); CR.applyKit(sc, CR.kit(sp));
