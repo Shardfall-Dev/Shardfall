@@ -60,3 +60,45 @@ test('forged item messages are refused: unknown ids, other people\'s items, bad 
   assert.deepEqual(await rows(b.ch.id), bItems, 'the victim\'s items are untouched');
   w.close();
 });
+
+/* SF-QA-014: two characters split one dropped stack. Each must end with its own rows: no shared id, no ownership taken over
+   by the later save, every unit in the database once, and the same after both reconnect (in either order). */
+test('SF-QA-014: a stack split between two finders keeps unique ids and both owners in the database, across reconnects', async () => {
+  const a = await player('Splitter'); const b = await player('Sharer');
+  await srv.db.query(`update game.characters set position = $2 where id = any($1)`, [[a.ch.id, b.ch.id], JSON.stringify({ map: 'anniabreen', town: 'quay', x: 92.5, y: 304.5 })]);
+  // a stack of 3 or more from the dropper's kit; the finder holds none of that item, so nothing merges and hides the split
+  const stackRow = (await srv.db.query('select id, item_def from game.items where character_id = $1 and container = $2 and qty >= 3 order by qty desc limit 1', [a.ch.id, 'pack'])).rows[0];
+  assert.ok(stackRow, 'a stack of 3 or more in the starter kit'); const def = stackRow.item_def;
+  await srv.db.query('delete from game.items where character_id = $1 and item_def = $2', [b.ch.id, def]);
+  const A = await join(a); const B = await join(b);
+  const invA = await A.w.wait(m => m.type === 'inv'); await B.w.wait(m => m.type === 'inv');
+  const stack = invA.p.pack.find((i: any) => i.id === stackRow.id); assert.ok(stack);
+  const unitsOf = async () => Number((await srv.db.query('select coalesce(sum(qty), 0) as n from game.items where character_id = any($1) and item_def = $2', [[a.ch.id, b.ch.id], def])).rows[0].n);
+  const heldA = invA.p.pack.filter((i: any) => i.itemDef === def).reduce((s: number, i: any) => s + i.qty, 0);
+  assert.equal(await unitsOf(), heldA);
+  assert.equal(await cmd(A.w, { op: 'drop', item: stack.id }), null);
+  const pile = await B.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains' && m.p.items.some((i: any) => i.id === stack.id), 5000);
+  const part = 1;
+  assert.equal(await cmd(B.w, { op: 'take', from: pile.p.nid, item: stack.id, qty: part }), null, 'the finder takes part of it');
+  assert.equal(await cmd(A.w, { op: 'take', from: pile.p.nid, item: stack.id }), null, 'the dropper takes the rest back');
+  await sleep(500);
+  const all = (await srv.db.query('select id, character_id, qty from game.items where character_id = any($1) and item_def = $2', [[a.ch.id, b.ch.id], def])).rows;
+  const bRows = all.filter((r: any) => r.character_id === b.ch.id);
+  assert.equal(bRows.reduce((s: number, r: any) => s + r.qty, 0), part, 'the finder owns the part it took, in the database');
+  assert.ok(!bRows.some((r: any) => r.id === stack.id), 'the part has its own id, not the dropped stack\'s');
+  assert.equal(await unitsOf(), heldA, 'every unit is in the database once: none lost, none duplicated');
+  // reconnect both, in both orders: each sees exactly its own units
+  A.w.close(); B.w.close(); await sleep(400);
+  for (const order of [[a, b], [b, a]]) {
+    const ws: WsClient[] = [];
+    for (const p of order) { const J = await join(p); ws.push(J.w); }
+    const [i1, i2] = await Promise.all(ws.map(w => w.wait(m => m.type === 'inv')));
+    const byChar = new Map([[order[0].ch.id, i1], [order[1].ch.id, i2]]);
+    const n = (inv: any) => inv.p.pack.filter((i: any) => i.itemDef === def).reduce((s: number, i: any) => s + i.qty, 0);
+    assert.equal(n(byChar.get(a.ch.id)), heldA - part, 'the dropper has the rest after reconnecting');
+    assert.equal(n(byChar.get(b.ch.id)), part, 'the finder has its part after reconnecting');
+    const ids = [...i1.p.pack, ...i2.p.pack, ...Object.values(i1.p.equip), ...Object.values(i2.p.equip)].filter(Boolean).map((i: any) => i.id);
+    assert.equal(new Set(ids).size, ids.length, 'no id is shown to both characters');
+    for (const w of ws) w.close(); await sleep(400);
+  }
+});

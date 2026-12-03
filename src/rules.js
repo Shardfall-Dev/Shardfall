@@ -535,7 +535,9 @@ SF.transfer = (from, to, uid, qty, opt) => {
   const it = from.items[idx]; if (!SF.itemShapeOk(it)) return { ok: false, reason: 'that item is damaged' };
   if (qty === undefined) qty = it.qty; else if (!SF.validQty(qty) || qty > it.qty) return { ok: false, reason: 'invalid quantity' };
   if (qty < it.qty && !SF.ITEMS[it.id].stack) return { ok: false, reason: 'that does not split' };
-  const moving = qty === it.qty ? it : Object.assign({}, it, { uid: UID++, qty });
+  // a part split off is a new stack: a new session uid and no persistent id (the server gives it its own; SF-QA-014). The
+  // remainder keeps its ids, a whole stack moves with them, and a stack that merges into another is gone with its ids.
+  let moving = it; if (qty < it.qty) { moving = Object.assign({}, it, { uid: UID++, qty }); delete moving.sid; }
   const r = SF.addItem(to, moving === it ? it : moving, opt.cap);
   if (!r.ok) return r;
   if (moving === it) { from.items.splice(idx, 1); } else { it.qty -= qty; }
