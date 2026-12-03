@@ -198,6 +198,12 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - **Poisoning food (B03-009).** The unit split off a stack now carries the stack's own fields (condition, material), and a food that disappears while the dose is being applied says so. Not reproduced as written: pack slots are unlimited (`EQ.capFor`) and the split adds no weight, so no item was ever lost.
 - Tests: two new scenarios in `tests/skills-smoke/scenarios.js` (failing on v0.131, passing now).
 
+## vNEXT — counters need an awake giver; pets spread on stairs (B03-012, stairs)
+
+- **B03-012 confirmed and fixed.** A quest button (accept, claim, pay, more) and every shop, bank and trainer counter now check one rule, `npcAvail`: the person is still there, not asleep at home, not downed, not dead, and within 4 m. A panel left open when the giver falls asleep or is knocked down closes instead of staying live. Line of sight is deliberately not required: counters and desks sit behind walls and furniture.
+- **Stair pet stacking fixed.** Pets that take stairs with you now land on separate legal spots (same placement as Recall and Gate) instead of all on one tile.
+- New browser suite `tests/npc-avail-smoke/run.py` (red on v0.131: 4 failures; green now).
+
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.
 - **Page head cleaned (SF-QA-032).** `src/head.html` had leftover merge-conflict markers around the title since v0.127. Removed; `tests/check-build.py` now fails on conflict markers in the build or in `src/`, and the skills browser suite checks the title and page text.
