@@ -236,6 +236,11 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - **Death and return.** A townsperson's body holds what was left in their pack along with their purse and clothes ("the body holds everything they carried"). When they come back they carry a new pack, a different roll (`packGen`, saved), so a robbed person is not refilled by a reload and a killed one is not emptied for ever.
 - Test: `python3 tests/loot-smoke/townsfolk_steal_persist.py Shardfall_v0.125.html` (also run by `tests/loot-smoke/run.py`).
 
+## vNEXT — the cinder flask is committed on release (QA Stage 4a: SF-QA-008)
+
+- **No flask, no explosion (`src/game.js`, `throwFlask`).** Releasing an aimed cinder flask used to ignore whether the flask was still in the pack, and did not recheck the ghost state, the global consumable gap or the flask cooldown. Drop, bank or sell the flask (or drink another potion) while aiming and the throw still exploded, hurt creatures and set the cooldown. On release the game now checks the actor is alive, the target is in range, the gap and cooldown, and that the flask really leaves the pack, before anything is scheduled. On failure nothing changes and a line says why. Out of range keeps the aim so you can tap again. A flask already thrown still explodes. Saves: no change.
+- **Test:** `tests/combat-smoke/flask.js` (in `tests/combat-smoke/run.py`): valid throw (one flask, one explosion, cooldown and gap set), item gone while aiming, cooldown, gap, ghost, out of range, cancel, two taps, and a flask already in flight.
+
 ## v0.124 — potion cooldowns survive a reload (QA Stage 5b: SF-QA-010)
 - Healing draughts, tonics, the antidote and the cinder flask keep their cooldowns, and the shared 1.2 s consumable gap, through an autosave, a manual save and a reload. Before, reloading reset them, so a second draught was accepted right after a reload.
 - Saved as seconds left (`char.consumeCd`, like the proc cooldowns' `char.procCd`) by `SF.consumeCdSave` / `SF.consumeCdLoad` in `src/rules.js`. Loading keeps only known families, clamps each to its own cooldown and the gap to 1.2 s, and drops damaged entries. The field is additive: no save version change, and older saves load with no cooldowns running, as before.
