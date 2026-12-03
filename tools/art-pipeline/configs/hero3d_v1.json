@@ -79,7 +79,8 @@
   "repeatingcrossbow": ["repeating_crossbow", "Crossbow"], "cleaver": ["cleaver", "Sword"], "butcherknife": ["butcher_knife", "Dagger"], "crook": ["crook", "Glaive"]
  },
  "pieces": {"about": "per-piece armour (UO paperdoll stacking): each dressed set is also rendered one slot at a time with a hidden, inset body core as holdout, so the game can stack chest, arms, hands, legs and feet from different sets back to front (src/game.js h3Pieces). The head always comes from head_from, so the face stays the same under any armour.",
-  "sets": ["common", "work", "leather", "chain", "plate", "bone", "dragon"],
+  "sets": ["common", "work", "leather", "chain", "plate", "bone", "dragon", "shoes", "boots", "cloth"],
+  "gear": {"about": "single-slot worn clothing modelled from the body (armor_sets_v1.json outfits gear_*; make_armor_set.py on the master, then piece_core.py): shoes and boots draw the feet slot over any legs, cloth gloves the hands slot. The game picks them from the worn item (src/game.js h3Pieces).", "shoes": {"outfit": "gear_shoes", "slot": "feet"}, "boots": {"outfit": "gear_boots", "slot": "feet"}, "cloth": {"outfit": "gear_gloves", "slot": "hands"}},
   "derived": {"about": "sets with no Ludo outfit of their own: plates modelled in Blender over the base set's fitted outfit (armor bible M14 scale; dragon is the bone geometry in red scale until it gets its own art)",
    "bone": {"base": "leather", "script": "make_scale_set.py", "pattern": "bone"}, "dragon": {"base": "leather", "script": "make_scale_set.py", "pattern": "dragon"}}, "slots": ["legs", "feet", "chest", "arms", "hands"], "head_slot": "hair", "head_from": "common",
   "order": ["legs", "feet", "chest", "arms", "hands", "hair"], "inset": 0.025,

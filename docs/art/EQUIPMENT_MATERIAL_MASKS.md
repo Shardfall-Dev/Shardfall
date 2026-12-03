@@ -51,5 +51,5 @@ dragon scale) are not tinted here; bone and dragon get their own art (helmet rem
 - Whole-outfit sheets (robe, tabard, cloak, and NPC body outfits) are not material-tinted; the NPC outfit already takes the
   wardrobe cloth colours. Piece sheets for NPCs would let their armour take materials too.
 - Quality has no visual tint (the register lists it as optional; materials were the owner's ask).
-- Wrong aliases stay as they are until their art lands: bone and studded drawn as leather, ringmail as chain, dragon unmapped.
+- Wrong aliases stay as they are until their art lands: studded drawn as leather, ringmail as chain (bone and dragon have piece sets of their own; boots, shoes and cloth gloves draw their own pieces).
 - The paper-doll figure (default art) is the Scout portrait, not the worn gear: Stage 4.
