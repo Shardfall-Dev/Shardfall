@@ -63,6 +63,24 @@ with sync_playwright() as p:
   check(not r['unreached'], f"every building interior in Abeerdoom can be walked into from the East Gate ({r['cells']} cells, start {r['start']})", r['unreached'])
   check(not r['doorBad'], 'both sides of every door are standable for the player and for townsfolk', r['doorBad'])
   check(not r['anchors'] and r['throneSide'] and r['westGate'], 'every named anchor, the West Gate and the foot of the throne can be reached on foot', r['anchors'])
+  # 3b. L-shaped buildings (Building shapes Stage 3), in Abeerdoom and Mynoc: the wing is open to the main block (one room, no wall or
+  # collider across the join), its outer walls block, standing in the wing counts as inside the main block (one roof fades), and on
+  # slate roofs the two roofs meet in valley pieces (the main block's halves a / b, the wing's c / d, drawn after the main roof)
+  r = run(pg, """const npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y); out.L = []; out.bad = [];
+    for (const B of S.KBUILD) { if (!B.wings) continue; const W = B.wings[0], turn = B.axis === 'z', e = { id: B.id, wing: [W.x, W.y, W.w, W.h] }; out.L.push(B.id);
+      if (W.main !== B || W.role !== 'wing' || !S.KBUILD.includes(W)) out.bad.push([B.id, 'wing record']);
+      if (S.insideBuild(W.x + W.w / 2, W.y + W.h / 2) !== B) out.bad.push([B.id, 'wing not inside main']);
+      // across the join: from inside the main block to inside the wing, every quarter tile standable
+      const [ax, ay, bx, by] = turn ? [B.x + B.w - 1.5, W.y + W.h / 2, W.x + 1.5, W.y + W.h / 2] : [W.x + W.w / 2, B.y + B.h - 1.5, W.x + W.w / 2, W.y + 1.5];
+      for (let k = 0; k <= 12; k++) { const x = ax + (bx - ax) * k / 12, y = ay + (by - ay) * k / 12; if (!st(x, y)) { out.bad.push([B.id, 'join blocked', +x.toFixed(2), +y.toFixed(2)]); break; } }
+      // the wing's outer walls block: its far end and both sides, away from any door
+      const wd = W.door; const probes = turn ? [[W.x + W.w, W.y + 1.5], [W.x + 1.5, W.y], [W.x + 1.5, W.y + W.h]] : [[W.x + 1.5, W.y + W.h], [W.x, W.y + 1.5], [W.x + W.w, W.y + 1.5]];
+      for (const [x, y] of probes) { if (wd && Math.hypot(x - (wd.x + .5), y - (wd.y + .5)) < 1.6) continue; if (st(x, y)) out.bad.push([B.id, 'outer wall open', x, y]); }
+      const ids = [...B.roof, ...W.roof].map(r => r[0]), slate = /slate/.test(B.roof.map(r => r[0]).join());
+      if (slate && !(['a', 'b'].every(k => B.roof.some(r => r[0].startsWith('roof_slate_valley_' + k))) && ['c', 'd'].every(k => W.roof.some(r => r[0].startsWith('roof_slate_valley_' + k)))))
+        out.bad.push([B.id, 'valley pieces', ids.filter(i => /valley/.test(i)).length]);
+      if (slate && W.roof.some(r => /gable/.test(r[0]) && (turn ? r[1] <= W.x + .5 : r[2] <= W.y + .5))) out.bad.push([B.id, 'wing gable at the join']); }""")
+  check(len(r['L']) >= 8 and not r['bad'], f"{len(r['L'])} L-shaped buildings: one room across the join, outer walls block, the wing counts as inside the main block, slate roofs meet in valley pieces", r['bad'])
   # 4. bridges: every deck is walkable end to end; the water on either side of each river bridge is not
   r = run(pg, """out.br = {}; for (const b of S.AB_PLAN.bridges) { const [x0, y0, x1, y1] = b.rect, my = (y0 + y1 + 1) / 2, mx = (x0 + x1 + 1) / 2; let deck = true, side = 0, sideW = 0;
       if (b.moat && b.id === 'holddraw') { for (let y = y0; y <= y1; y++) if (!S.canStand(P, mx, y + .5)) deck = false; }
@@ -147,11 +165,11 @@ with sync_playwright() as p:
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
-  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two; Stage 2 re-pinned Mynoc, Vespar and Moonglen)
+  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two; Stage 2 re-pinned Mynoc, Vespar and Moonglen; Stage 3 L wings re-pinned Mynoc)
   r = run(pg, """const towns = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { const z = S.zoneAt(Math.floor(p.x), Math.floor(p.y)) || '?'; (towns[z] = towns[z] || []).push(p.id + '@' + p.x.toFixed(2) + ',' + p.y.toFixed(2)); }
     const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
     out.towns = {}; for (const [z, l] of Object.entries(towns)) out.towns[z] = [l.length, h(l.sort().join('|'))];""")
-  PIN = {'moonglen': [763, '588b352d'], 'mynoc': [238, 'c6c1be92'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [691, '7220c023'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
+  PIN = {'moonglen': [763, '588b352d'], 'mynoc': [244, '9adceece'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [691, '7220c023'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
   # 5c2. the walk between the Lyre Garden and the Gazebo Garden goes round by the Exchange Bridge: the navigator, given the wide box town life

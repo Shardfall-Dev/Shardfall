@@ -16,7 +16,7 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 |---|---|---|---|
 | 1 (done in this PR) | Turned buildings: ridge along Y ("/" on screen), door on the east or west wall. Roof and gables are the X pieces mirrored at draw time (`kitMirror`); doors are axis-aware (`doorMid`). Five buildings in Vespar and Moonglen turned. | none (mirrored) | one Opus session |
 | 2 (done) | Doors on the gable ends as well (a door on the short wall of either orientation), `door` per building in `MYNOC_PLAN` / `AB_PLAN` accepting `E` / `W`, and turned buildings in Mynoc and Abeerdoom (after Abeerdoom Stage 6 merges). Town smoke tests and NPC anchors follow. | none | small to moderate |
-| 3 | L-shaped buildings: two wings sharing floor and walls, with a valley where the roofs meet. Needs roof valley / hip pieces and an inner corner. | Blender renders on the owner's PC (Remote Control), no Ludo | larger |
+| 3 (done) | L-shaped buildings: two wings sharing floor and walls, with a valley where the roofs meet. Needs roof valley / hip pieces and an inner corner. | Blender renders on the owner's PC (Remote Control), no Ludo | larger |
 | 4 | Two storeys: an upper floor level with stairs, upper walls, the roof lifted a storey, and the upper floor hidden while the player is downstairs (and the ground floor's ceiling while upstairs). Collision, line of sight, navigation and the server export gain a floor level. Needs a short design first. | upper-floor wall and stair pieces | largest |
 
 ## Notes
@@ -27,3 +27,15 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 ## Stage 2 as built
 
 `kitBuilding(..., { turn: true })` with door `S`/`N` builds the turned building with its door on the short gable wall (same door tile as the unturned one, so paths and anchors stay). `{ gable: true }` with door `E`/`W` puts the door on the short end wall of a "\\" building. Towns use `turn` in their plan data; Mynoc 10 buildings, Abeerdoom homes alternate plus 8 shops. Buildings with open fronts and wide halls (w > 8 in Mynoc) stay unturned: a turned wide building becomes a long sawtooth of ridges.
+
+## Stage 3 as built (L shapes)
+
+`kitBuildingL(x, y, w, d, doorSide, mat, role, { turn, wing: { at, w, d, door } })` in `src/game.js`.
+
+- Unturned main block (ridge along X): the wing hangs south from its west (`at: 'W'`) or east (`'E'`) end, ridge along Y; `wing.w` even. Turned main block (`turn`): the wing runs east from its north (`'N'`) or south (`'S'`) end, ridge along X; `wing.d` even. Wings only go on the camera's side (south or east), so the valleys face the viewer; a wing behind would need the same pieces on the main roof's far slope.
+- The main block's wall is cut where the wing joins (`o.cut`), the wing has no wall on that side and skips corners it shares with the main block (`o.skipCorners`); walls, colliders, doors, lanterns and steps are the ordinary kit pieces. The main block's door must sit on a wall the wing does not cover; `wing.door` gives the wing its own door (gable end or long side).
+- Roofs are 2-tile gabled pairs, so each of the wing's ridges runs into the main block's last ridge. On that row the main block draws valley halves `a` / `b` instead of its near slope (`o.valley`), and the wing starts one row early with halves `c` / `d` (`o.join`) instead of its gable and verge. `a`, `b`, `d` are the plain near tile and `c` the far tile, bisected along the diagonal where two equal-pitch roofs meet; `c` (never seen: it faces away) and `d` carry the lead valley line, and they are drawn last. The wing's halves are drawn mirrored like the rest of its roof (`kitMirror`), so they keep its light, and one set of eight sprites (with `_b` texture phases) serves both layouts.
+- Turned roofs are lifted by the wall-height difference (`lift`, 5 px for whitewash and dark timber, 0 for granite and grey ashlar); the wing's valley halves are lifted with it, and the lead line covers the step.
+- `KBUILD` gets both rectangles: the wing is `{ role: 'wing', main }`. `insideBuild` returns the main block (roof fade, overhead names, town life); `tdKind` uses the main block's role and shop interiors dress only the main block.
+- Only the slate roof has valley art. Another roof gets the same footprint with the wing's gable butted against the main eave (no valley).
+- Art: `roof_cut` in `tools/envkit/kit_blender.py`, rendered on the owner's PC (Remote Control) and packed with `kit_pack.py --merge --calibrate roof_slate_near_x` (keeps the shipped sprites byte for byte, measures the new machine against the shipped kit). Pass an absolute `--out` on Windows: a relative one lands at the drive root.
