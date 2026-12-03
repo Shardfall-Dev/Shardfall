@@ -174,7 +174,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.119 — Rune Gate and Recall land you and your pets on legal ground (QA Stage 5a: SF-QA-009)
+## v0.120 — Rune Gate and Recall land you and your pets on legal ground (QA Stage 5a: SF-QA-009)
 
 - **Gate landing is checked** (SF-QA-009, `landingSpot` and `moveWithFollowers` in `src/magic.js`). The far gate mouth was checked, but you landed 0.7 tiles south-east of it with no check, so a rune marked beside a wall, the shore, a prop or the map's edge put you inside the wall, in the water, inside the prop or off the map. You now land on the first legal point of a fixed search (the usual spot, then rings round the mouth up to 2.2 tiles): on the map, standable, on the mouth's level, in sight of it (never through a wall) and not on another creature; the mouth itself, which the gate already checks, is the last resort.
 - **Followers land on legal ground too**, each on its own spot beside you, in sight of you, never on each other (Gate and Recall). A pet with no free spot stands on your own point. Recall still puts you exactly on the mark.
@@ -182,12 +182,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Not changed: who follows (SF-QA-025), the debounce, travel locks, Recall's own checks, and the save format.
 - **Tests:** new `tests/magery-smoke/landing.js` (in the Magery browser run, CI): real map spots beside a wall, the shore and a prop found by scanning the map, a creature on the landing spot, the map's last tile and a walled one-tile pocket (synthetic, restored), two pets through a Gate and a Recall, and a refused step.
 
-## vNEXT — pets obey Stay on Recall and Gate, and load onto legal ground (QA Stage 2: SF-QA-025, SF-QA-026)
 
-- **Recall and Gate leave a pet you told to Stay** (SF-QA-025): `moveWithFollowers` in `src/magic.js` now uses the same rule as the stairs: only following pets within reach and sight travel with you. Dead and rooted pets stay behind as before.
-- **A saved pet is always put on legal ground** (SF-QA-026, `petLoadPos` in `src/game.js`): a following pet's saved spot beside you is checked; if it is blocked or taken, a bounded, deterministic ring search finds the nearest standable tile. A Stay pet whose saved spot became illegal goes to the nearest legal tile within three steps of it, otherwise beside you. No two pets share a tile, and a pet is never dropped (worst case it stands on you).
-- Not changed: where followers land after a gate or stairs (SF-QA-009), and the save format.
-- **Tests:** new `tests/pet-smoke/run.py` (real terrain; CI).
+## v0.119 — Veil of Invisibility ends cleanly (SF-QA-007)
+
+- **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
+- **Tests:** new `tests/magery-smoke/invis.js` (expiry just before and after, a hound finding the caster again, skill Hiding kept, manual reveal, recast, moving), run by `tests/magery-smoke/run.py`.
 
 ## v0.115 — network messages in order, resync from the live world (QA Stage 3: SF-QA-015, SF-QA-022)
 
@@ -266,7 +265,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
 - **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
 
-## vNEXT — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
+## v0.119 — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
 
 - The chain coif, leather cap, cloth cap, plate, leather and studded gorgets and the belt are modelled in Blender from the body (`tools/art-pipeline/blender/make_gear_piece.py`, no Ludo) and rendered as overlay sheets for both bodies, every clip (`helm_*`, `neck_*`, `belt_belt` jobs). The coif is a mail hood with the face bare. The player and NPCs with real equipment draw them (`n3NeckJob`, `n3BeltJob`).
 - The creator's clothing colour (or a dyed shirt or trousers) now tints the worn common and work clothes on the player, the way NPCs already were tinted. Models are neutral reference materials, so Stage 2's mask architecture can recolour them; no per-material sheets.
@@ -274,7 +273,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Contact sheet: `docs/qa/gear_pieces_contact_sheet.png` (idle, south frame, both bodies). Known nit: a small notch beside the forehead on the female coif.
 - Tests: `tests/hero3d-smoke/run.py` checks the mappings, every clip, that each piece changes the figure, the coif face and the tint colours.
 
-## vNEXT — per-piece armour: each worn piece shows on its own
+## v0.119 — per-piece armour: each worn piece shows on its own
 
 - **Armour is drawn piece by piece, the UO way.** Before, the chest piece picked one whole-body outfit, so a plate chest dressed you in full plate and leggings, sleeves and gloves never showed. Now every dressed set (common clothes, work clothes, leather, chain, plate) is also rendered as separate legs, feet, chest, arms, hands and head layers, and the game stacks the set worn in each slot back to front and outlines the whole figure once (`h3Pieces` and `h3Stack` in `src/game.js`).
 - **Which set each slot shows:** plate, chain or ringmail, leather or studded by the item worn there. An empty armour slot shows the clothes under it (the chest's own clothes when the chest is cloth, else common clothes), feet follow armoured leggings, and the head always comes from the common set so your face stays the same under any armour.
@@ -292,7 +291,6 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Ghost HUD points at the right body** (`ghostBody`): the nearest body that still carries gear, newest first on a tie; emptied bodies only as a fallback. Resurrection and reclaiming your body are unchanged.
 - Online cemetery loot parity stays a separate server task.
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
-- `tests/pet-smoke/run.py` — pet travel and placement (SF-QA-025, SF-QA-026): Recall and Gate leave a Stay pet where it is, a saved pet lands on legal ground near its own spot and never on another pet: `python3 tests/pet-smoke/run.py Shardfall_v0.113.html`
 - `tests/chest-smoke/run.py` — chest lifecycle in Chrome (SF-QA-011, SF-QA-013): Open Seal then Interact fires the armed trap once, picked and disarmed chests, rune plus ordinary trap, lethal traps and the ghost, a dropped last pick, Open Seal while picking, duplicate, out-of-reach and gone-chest completions, the lockbox, save and reload: `python3 tests/chest-smoke/run.py Shardfall_v0.113.html`
 - **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
 
