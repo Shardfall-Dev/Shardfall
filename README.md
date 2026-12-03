@@ -176,6 +176,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/paperdoll-smoke/run.py` — the 3D paper doll in Chrome: canvas drawn for four gear sets on both bodies, differs with the gear, valorite plate leans blue, equals the world draw call, ghost.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — paper doll polish: bigger figure, softer metal, no hair through helmets
+
+- **The paper-doll figure fills its frame** (the canvas is cropped to the figure and drawn about 1.5x larger, same pixel art, same code as the world sprite).
+- **Tinted metal keeps its form**: `matTintPixels` stretches the painted shading 1.45x, desaturates the material colour a little and lets 12% of the original steel through, so valorite and the other metals no longer read as a flat saturated fill. Icons, worn pieces and overlays all use it.
+- **No hair through helmets** (player paper doll and world sprite): enclosed helms drop the head piece, open helms, the coif and the caps keep only the face (`h3HairMode`, `h3FaceStrip`), and the plate, leather and chain piece sheets, which each carry a second, bigger head with its own hair, lose that extra head (`h3Unhair`, erased per frame inside the real head's box, no new sheets). NPCs still draw whole outfit sheets and are unchanged.
+- A dyed cloak takes its dye on the player.
+
 ## vNEXT — a paper doll that wears what you wear (GM equipment Stage 4)
 
 - The Character window's doll is now the character's own 3D figure, front view: the same code the world uses draws it (`paintPlayerDoll` in `src/game.js`), so helm, coif, gorget, chest, arms, gloves, legs, belt, shield, weapon, robe, tabard and cloak layer on the body exactly as in the world, in their material colour (valorite is blue, gold mail golden, spined leather green), for both bodies and for a ghost. The doll and the world can no longer disagree.

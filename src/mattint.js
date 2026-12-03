@@ -30,7 +30,7 @@ function matTintSpec(it) {
 const mtRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 /* recolour an RGBA buffer in place (pure; tests call it through __MATTINT) */
 function matTintPixels(a, spec) {
-  const G = spec.g && mtRgb(spec.g), W = spec.w && mtRgb(spec.w), n = a.length, wg = new Float32Array(n >> 2), ww = new Float32Array(n >> 2);
+  const soft = c => { const l = .299 * c[0] + .587 * c[1] + .114 * c[2]; return c.map(v => v + (l - v) * .2); }, G = spec.g && soft(mtRgb(spec.g)), W = spec.w && mtRgb(spec.w), n = a.length, wg = new Float32Array(n >> 2), ww = new Float32Array(n >> 2);
   let sg = 0, ng = 0, sw = 0, nw = 0;
   for (let i = 0, p = 0; i < n; i += 4, p++) {
     if (!a[i + 3]) continue; const R = a[i], Gc = a[i + 1], B = a[i + 2], mx = Math.max(R, Gc, B), mn = Math.min(R, Gc, B), sat = (mx - mn) / 255, L = .299 * R + .587 * Gc + .114 * B;
@@ -38,9 +38,9 @@ function matTintPixels(a, spec) {
     if (G) { const k = Math.min(1, Math.max(0, (.16 - sat) / .08)) * dark; if (k > 0) { wg[p] = k; sg += L * k; ng += k; } }
     if (W && R >= Gc && Gc >= B * .85) { const k = Math.min(1, Math.max(0, (sat - .05) / .05)) * Math.min(1, Math.max(0, (150 - L) / 30)) * Math.min(1, Math.max(0, (L - 20) / 15)); if (k > 0) { ww[p] = k; sw += L * k; nw += k; } }
   }
-  const mg = ng ? sg / ng : 128, mw = nw ? sw / nw : 128, tone = (c, t) => t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .55) : c * t;
+  const mg = ng ? sg / ng : 128, mw = nw ? sw / nw : 128, tone = (c, t) => { t = Math.max(.12, 1 + (t - 1) * 1.45); return t > 1 ? c + (255 - c) * Math.min(1, (t - 1) * .6) : c * t; };   // v0.121: shading stretched 1.45x so a tinted metal keeps its form, not a flat fill
   for (let i = 0, p = 0; i < n; i += 4, p++) {
-    let kg = wg[p], kw = ww[p]; if (!kg && !kw) continue; if (kg + kw > 1) { const s = kg + kw; kg /= s; kw /= s; }
+    let kg = wg[p] * .88, kw = ww[p]; if (!kg && !kw) continue;   // 12% of the painted steel stays through, with its speculars if (kg + kw > 1) { const s = kg + kw; kg /= s; kw /= s; }
     const R = a[i], Gc = a[i + 1], B = a[i + 2], L = .299 * R + .587 * Gc + .114 * B, f = 1 - kg - kw, tg = L / mg, tw = L / mw;
     a[i] = R * f + (kg ? tone(G[0], tg) * kg : 0) + (kw ? tone(W[0], tw) * kw : 0);
     a[i + 1] = Gc * f + (kg ? tone(G[1], tg) * kg : 0) + (kw ? tone(W[1], tw) * kw : 0);
