@@ -8995,7 +8995,7 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
      the goal when the line between them is clear), so the walker's path is unchanged; the search it skips was most of the cost of
      the busier wilds (creatures walking home after a chase or a scare, ~500 nodes each). */
   if (o.straight !== false && (sx !== gx || sy !== gy)) { const pass = navPass(o); if (pass(sx, sy) && pass(gx, gy) && navClear(pass, o)(sx, sy, gx, gy)) { NAV.searches++; NAV.straight = (NAV.straight || 0) + 1; job.status = 'found'; job.path = [[sx, sy], [gx, gy]]; NAV.cache.set(key, job.path); return job; } }
-  const pad = 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
+  const pad = o.pad || 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
   const pass = navPass(o); job.o = o; job.search = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: o.maxNodes || 30000, goalR: o.goalR || 1.5, bounds: b }); job.pass = pass;
   (o.low ? NAV.low : NAV.jobs).push(job); NAV.searches++; return job;   // low: a background lane (NPC adventurers' long walks, v0.36)
 }
@@ -10177,7 +10177,7 @@ function lifeTick(e, dt) {
 }
 function lifeGo(e, g, o) {
   if (Math.hypot(g.x - e.x, g.y - e.y) < .5) { e.nav = null; return; }
-  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000 }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search
+  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000, pad: e.life && e.life.town === 'abeerdoom' ? 130 : undefined }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */
 function lifeDanger(e, r) {
@@ -10819,8 +10819,8 @@ function ablPopulate(npc) {
     const near = (x, y) => Math.hypot(x - hb.cx, y - hb.cy);   // afternoon stops and inns near home: long cross-city searches are slow and nobody strolls two blocks of river away for an hour
     L.inns = ABL_INNS.slice().sort((a, b) => near(AB.b[a].cx, AB.b[a].cy) - near(AB.b[b].cx, AB.b[b].cy)).slice(0, 3);
     const spots = [['garden', 570, 914], ['lyre', 398, 925], ['sq', 415, 1051], ['em', 576, 1063]].sort((a, b) => near(a[1], a[2]) - near(b[1], b[2])).map(a => a[0]).slice(0, 3);
-    const p1 = spots[(i + (e.id % 3)) % spots.length], ok = spots.filter(x => !(x === 'lyre' && p1 === 'garden') && !(x === 'garden' && p1 === 'lyre'));   // no walk from the Lyre Garden to the Gazebo Garden: the navigator finds no way round the river between them
-    L.var = { p1, p2: ok[(i + 1 + (e.id % 2)) % ok.length] };
+    const p1 = spots[(i + (e.id % 3)) % spots.length];   // the walk between the gardens goes round by the Exchange Bridge: townlife searches Abeerdoom with a wide box (pad 130)
+    L.var = { p1, p2: spots[(i + 1 + (e.id % 2)) % spots.length] };
     L.work = prof === 'citizen' || prof === 'porter' ? ablAnchor(workKey === 'cargo' ? 'dock_ship' : 'square') : null;
     ABL.people.push(e); i++; }
   // standing guards: the seventeen named posts keep their names and places but now fight; four wardens are new (West Gate, Mine Road)

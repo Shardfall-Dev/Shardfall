@@ -129,8 +129,8 @@ function ablPopulate(npc) {
     const near = (x, y) => Math.hypot(x - hb.cx, y - hb.cy);   // afternoon stops and inns near home: long cross-city searches are slow and nobody strolls two blocks of river away for an hour
     L.inns = ABL_INNS.slice().sort((a, b) => near(AB.b[a].cx, AB.b[a].cy) - near(AB.b[b].cx, AB.b[b].cy)).slice(0, 3);
     const spots = [['garden', 570, 914], ['lyre', 398, 925], ['sq', 415, 1051], ['em', 576, 1063]].sort((a, b) => near(a[1], a[2]) - near(b[1], b[2])).map(a => a[0]).slice(0, 3);
-    const p1 = spots[(i + (e.id % 3)) % spots.length], ok = spots.filter(x => !(x === 'lyre' && p1 === 'garden') && !(x === 'garden' && p1 === 'lyre'));   // no walk from the Lyre Garden to the Gazebo Garden: the navigator finds no way round the river between them
-    L.var = { p1, p2: ok[(i + 1 + (e.id % 2)) % ok.length] };
+    const p1 = spots[(i + (e.id % 3)) % spots.length];   // the walk between the gardens goes round by the Exchange Bridge: townlife searches Abeerdoom with a wide box (pad 130)
+    L.var = { p1, p2: spots[(i + 1 + (e.id % 2)) % spots.length] };
     L.work = prof === 'citizen' || prof === 'porter' ? ablAnchor(workKey === 'cargo' ? 'dock_ship' : 'square') : null;
     ABL.people.push(e); i++; }
   // standing guards: the seventeen named posts keep their names and places but now fight; four wardens are new (West Gate, Mine Road)

@@ -154,6 +154,12 @@ with sync_playwright() as p:
   PIN = {'moonglen': [763, '6c44d999'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [695, '8cb4db47'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
+  # 5c2. the walk between the Lyre Garden and the Gazebo Garden goes round by the Exchange Bridge: the navigator, given the wide box town life
+  # gives Abeerdoom (pad 130), finds it both ways (with the old 40-tile box it said "unreachable")
+  r = pg.evaluate("""() => { const S = __SF, res = {}; for (const [k, a, b] of [['there', [398, 925], [580, 930]], ['back', [580, 930], [398, 925]]]) {
+    const j = S.navRequest(a[0], a[1], b[0], b[1], { doors: true, direct: true, maxNodes: 400000, pad: 130 }); let g = 0; while (j.status === 'running' && g++ < 2000) S.navTick();
+    res[k] = { status: j.status, n: j.path && j.path.length, reason: j.reason }; } return res; }""")
+  check(r['there']['status'] == 'found' and r['back']['status'] == 'found', 'the navigator finds a way from the Lyre Garden to the Gazebo Garden and back', r)
   # 5d. masterplan Stage 5: urban life. 28 citizens (porters, dock workers, a gardener, scullion, groom, market-day citizens) and 8 shift
   # guards live on town life's machinery; the 62 named service NPCs keep their posts; a game day runs with nobody stuck, standing in a
   # building or inside a prop; the cargo run delivers; shifts change; the city is busy at noon and empty of citizens at three in the morning.
