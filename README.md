@@ -196,6 +196,12 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
 - Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
 
+## vNEXT — appraisal values gear by its real material and quality; poisoning food keeps the stack's fields (B03-009, B03-011)
+- **Appraise (B03-011).** Item Identification used to price every piece of gear from its base id, so a valorite exceptional gorget read the same 14–42 gold as a plain iron one while the item panel's "Estimated value" said 236. Gear is now appraised from `SF.EQ.value` (material, quality, wear), and the line adds what a merchant would pay (`SF.sellPrice`, unchanged). Magic stays secret until identified.
+- **Merchant buy-back (owner, 2026-12-03).** Gear now sells for the base price times a modest premium for its material and quality (+0.2 per step above plain, never above ×2), reduced by wear (down to half). Valorite exceptional gorget: 14 → 28 gold; non-gear unchanged. `SF.GEAR_SELL`, `SF.sellPrice` in `src/equipment.js`.
+- **Poisoning food (B03-009).** The unit split off a stack now carries the stack's own fields (condition, material), and a food that disappears while the dose is being applied says so. Not reproduced as written: pack slots are unlimited (`EQ.capFor`) and the split adds no weight, so no item was ever lost.
+- Tests: two new scenarios in `tests/skills-smoke/scenarios.js` (failing on v0.131, passing now).
+
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.
 - **Page head cleaned (SF-QA-032).** `src/head.html` had leftover merge-conflict markers around the title since v0.127. Removed; `tests/check-build.py` now fails on conflict markers in the build or in `src/`, and the skills browser suite checks the title and page text.
