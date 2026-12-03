@@ -47,4 +47,15 @@ bm = re.search(r'"mobs"\s*:\s*\[', html) or re.search(r'BESTIARY', html)
 check(bool(bm), 'the bestiary manifest is embedded in the build')
 mi = json.load(open('assets/equipment-icons/missing-icons.json'))
 check(mi.get('count') == len(mi.get('items', [])), f"missing equipment icons tracked: {mi.get('count')} listed, {len(mi.get('items', []))} entries")
+# every browser suite CI runs uses the runner's Google Chrome. Playwright's own Chromium is not installed on the runners, so a
+# suite that launches without a browser path fails only after minutes, with "Executable doesn't exist ... chrome-headless-shell".
+# (Cloud sessions have Playwright's Chromium, which is why a new suite can pass there and fail here.) ci.yml also sets CHROME.
+ci = open('.github/workflows/ci.yml', encoding='utf8').read()
+wl = re.search(r"for extra in (\[[^\]]*\])", open('tests/world-smoke/run.py', encoding='utf8').read())
+suites = sorted(set(re.findall(r'python3 (tests/[\w/.-]+\.py)', ci)) | {'tests/world-smoke/' + n for n in (json.loads(wl.group(1).replace("'", '"')) if wl else [])})
+unpinned = [t for t in suites if os.path.exists(t) and 'chromium.launch(' in open(t, encoding='utf8').read()
+            and not re.search(r"google-chrome|environ(?:\.get\(|\[)\s*'CHROME'", open(t, encoding='utf8').read())]
+check(not unpinned, f'{len(suites)} browser suites in CI launch Chrome by path (default /usr/bin/google-chrome, or the CHROME variable)'
+      + (f': {unpinned} launch Playwright\'s own Chromium, which the runners do not have' if unpinned else ''))
+
 print(fails and f'{fails} FAILED' or 'ALL PASS'); sys.exit(1 if fails else 0)

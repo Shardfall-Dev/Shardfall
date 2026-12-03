@@ -78,7 +78,9 @@ with sync_playwright() as p:
     if pet: check(pet['t'] == 'Biscuit (tame)' and pet['c'] == '#7ee08a', 'a pet shows its own name, green, tagged tame', [pet['t'], pet['c']])
     if sm: check(sm[0]['c'] == '#7ee08a', 'a summon is green and tagged summoned', sm[0]['t'])
     # the label hugs the measured top: bottom edge = screen feet − height / zoom factor
-    geo = pg.evaluate("() => { const S = __SF, m = __m.troll, l = S.NPM.pool.find(l => l.e === m), s = S.screenOf(m); return { y: l.y, oy: l.oy, feet: s.y, nh: m._nh, f: S.CAM.f }; }")
+    # render first, in the same call: the page's own animation frames run between two evaluate calls, so a label read from the
+    # last frame could sit 1-2 px off the troll's position and height of the next one (failed at 1.7 px on a runner)
+    geo = pg.evaluate("() => { const S = __SF, m = __m.troll; S.render(); const l = S.NPM.pool.find(l => l.e === m), s = S.screenOf(m); return { y: l.y, oy: l.oy, feet: s.y, nh: m._nh, f: S.CAM.f }; }")
     check(abs(geo['y'] + geo['oy'] * 0 - (geo['feet'] - geo['nh'] / geo['f'] - 2)) <= 1.5, 'the name is placed from the real sprite top through the camera transform', geo)
     pg.screenshot(path=os.path.join(shots, 'desktop_creatures.png'))
 

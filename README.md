@@ -186,6 +186,15 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Idles breathe out of step** (per-actor offset), and the player flinches with the Hit clip when struck while standing.
 - Tests: `tests/hero3d-smoke/run.py` checks the gait (no advance standing still, half a stride = half a cycle, teleports ignored); the coif check now counts the face opening inside the coif instead of probing fixed pixels.
 
+## v0.120 — Rune Gate and Recall land you and your pets on legal ground (QA Stage 5a: SF-QA-009)
+
+- **Gate landing is checked** (SF-QA-009, `landingSpot` and `moveWithFollowers` in `src/magic.js`). The far gate mouth was checked, but you landed 0.7 tiles south-east of it with no check, so a rune marked beside a wall, the shore, a prop or the map's edge put you inside the wall, in the water, inside the prop or off the map. You now land on the first legal point of a fixed search (the usual spot, then rings round the mouth up to 2.2 tiles): on the map, standable, on the mouth's level, in sight of it (never through a wall) and not on another creature; the mouth itself, which the gate already checks, is the last resort.
+- **Followers land on legal ground too**, each on its own spot beside you, in sight of you, never on each other (Gate and Recall). A pet with no free spot stands on your own point. Recall still puts you exactly on the mark.
+- **A refused step** (overweight, rooted, the far mouth blocked) no longer throws the gate prompt up again every frame: step out of the mouth and back in to be asked again. The gate stays open.
+- Not changed: who follows (SF-QA-025), the debounce, travel locks, Recall's own checks, and the save format.
+- **Tests:** new `tests/magery-smoke/landing.js` (in the Magery browser run, CI): real map spots beside a wall, the shore and a prop found by scanning the map, a creature on the landing spot, the map's last tile and a walled one-tile pocket (synthetic, restored), two pets through a Gate and a Recall, and a refused step.
+
+
 ## v0.119 — Veil of Invisibility ends cleanly (SF-QA-007)
 
 - **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.

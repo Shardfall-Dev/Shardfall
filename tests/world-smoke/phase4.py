@@ -133,8 +133,21 @@ with sync_playwright() as p:
   check(r['lise'] and r['stores'] > 0, 'memories and the town stores survive the reload', r)
 
   # 10. cost
-  r = J(pg, """() => { const S = __SF; S.update(.05); const t = performance.now(); for (let i = 0; i < 2000; i++) S.update(.05); return { ms: (performance.now() - t) / 2000 }; }""")
-  check(r['ms'] < 5, f"{r['ms']:.2f} ms per simulation step with town life running", r)   # 5 ms, not 3: shared runners measured 1.9-3.5 ms for the same build (see phase3.py)
+  # Town life's own share of the step is timed by wrapping its controllers (CONTROL: CivilianAI, MerchantAI, GuardAI → lifeTick).
+  # The whole step is mostly the rest of the world (3,300 actors since the v0.94 wilds and the towns up to v0.118): about 0.3 ms of
+  # a 4.2 ms step was town life in the cloud container. The old check (whole step under 5 ms) had become a test of the world's
+  # size, and failed at 5.2-5.9 ms on GitHub runners for builds that never touched town life. Medians of 20 batches of 100 steps
+  # drop the batch that a collection or a busy runner hit. Town life's budget is 3-5x its usual cost (0.2-0.3 ms). The whole
+  # step is printed, not checked: phase3.py holds the world's step budget, over a far longer run.
+  r = J(pg, """() => { const S = __SF, C = S.CONTROL, keys = ['CivilianAI', 'MerchantAI', 'GuardAI'], orig = {}; let life = 0;
+    for (const k of keys) { orig[k] = C[k]; C[k] = (e, dt) => { const t = performance.now(); try { return orig[k](e, dt); } finally { life += performance.now() - t; } }; }
+    const whole = [], own = []; try { for (let i = 0; i < 100; i++) S.update(.05);
+      for (let b = 0; b < 20; b++) { life = 0; const t = performance.now(); for (let i = 0; i < 100; i++) S.update(.05); whole.push((performance.now() - t) / 100); own.push(life / 100); }
+    } finally { for (const k of keys) C[k] = orig[k]; }
+    const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    return { ms: med(whole), life: med(own), slowest: Math.max(...whole), npcs: S.LIFE.npcs.length, actors: S.ents.length }; }""")
+  check(r['life'] < 1, f"town life costs {r['life']:.2f} ms per simulation step for {r['npcs']} townsfolk", r)
+  print(f"     the whole step with town life running: {r['ms']:.2f} ms (median; slowest batch {r['slowest']:.2f} ms, {r['actors']} actors)")
   check(not errs, 'no page errors after the reload', errs[:5])
   ctx.close(); b.close()
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)
