@@ -37,7 +37,7 @@ function notoOf(e) {
 const notoColor = e => NOTO_COLOR[notoOf(e) || 'innocent'];
 /* the town whose jurisdiction holds this point, or 'wild' */
 function lawRegion(x, y) {
-  for (const k in LIFE.towns) { const G = lifeTownGeo(k); if (G && Math.hypot(x - G.center.x, y - G.center.y) < NPC_JURISDICTION) return k; }
+  for (const k in LIFE.towns) { const G = lifeTownGeo(k); if (G && (G.jur ? G.jur(x, y, 0) : Math.hypot(x - G.center.x, y - G.center.y) < NPC_JURISDICTION)) return k; }
   return 'wild';
 }
 /* may this guard fight t now? creatures by the creature rules; you when grey or red, or when you attacked him */
@@ -127,6 +127,19 @@ function lawRefuses(n) {
   if (!line) return false; LAWF.refusals++; say(n, line); return true;
 }
 
+/* ---------- "Guards!" (UO): say it overhead and the watch comes for the criminal you can see (masterplan Stage 6) ----------
+   Offline there are two kinds of player killer: the grey or red NPC adventurers and outlaws. The cry reaches the guards through npcCallGuards (Abeerdoom: the whole
+   city, three guards, a clear walk only). One cry per 6 s, only in a guarded place, only for a criminal or murderer you can see; nobody is summoned for nothing. */
+const LAW_CRY = { at: -99 };
+function lawCallOut() {
+  if (!P || P.ghost || GT - LAW_CRY.at < 6) return false; LAW_CRY.at = GT;
+  if (lawRegion(P.x, P.y) === 'wild') { log('There are no guards here to hear you.', '#ffb070'); return false; }
+  let foe = null, bd = 18; for (const c of ADV.list) { if (!lawGuardTarget(null, c)) continue; const d = dist(P, c); if (d < bd && los(P, c)) { bd = d; foe = c; } }
+  if (!foe) { log('There is no criminal in sight for the guards to take.', '#ffb070'); return false; }
+  const before = NPCF.calls; npcCallGuards(P, foe);
+  if (NPCF.calls > before) { LAWF.cries = (LAWF.cries || 0) + 1; log('The watch hears you and comes.', '#7ee08a'); return true; }
+  log('No guard can reach you from here.', '#ffb070'); return false;
+}
 /* ---------- each step: your notoriety changes are announced; records are pruned now and then ---------- */
 function lawNotoCheck(before) {
   const n = notoOf(P); if (n === LAW_P.noto) return;

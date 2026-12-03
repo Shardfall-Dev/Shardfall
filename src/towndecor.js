@@ -175,8 +175,8 @@ const TD_SETS = {
   abeerdoom: [
     // Exchange Square is an authored zone now (TD_AUTHORED.abeerdoom.exchange_square below)
     // the castle courtyard, Crown Green and the Greymantle Hold yard are authored zones too (masterplan Stage 2)
-    // the East market and the two Royal Docks quays are authored zones too (masterplan Stage 3); only the mews stay here
-    ['td_hay_wagon', 284.5, 1104.5, {}], ['td_hay_bales', 300.5, 1100.5, {}], ['td_hitching_rail', 294.5, 1110.5, {}] ],
+    // the East market and the two Royal Docks quays are authored zones too (masterplan Stage 3); the mews moved into the West Gate yard zone (Stage 6)
+  ],
   vespar: [], mynoc: [], quay: [] };
 
 /* authored zones (Abeerdoom urban masterplan Stage 1, docs/design/abeerdoom-urban-masterplan/STAGE0_SURVEY.md §5): a district
@@ -613,7 +613,30 @@ const TD_AUTHORED = {
       ['home45.r1', 'td_hay_bales', 618.6, 1034.3], ['home45.r2', 'td_firewood', 612.4, 1034.4], ['eastlane.lamp13a', 'td_lantern', 603.6, 1027.0], ['eastlane.lamp14b', 'td_lantern', 608.4, 1040.0],
     ] },
     /* stage4:end */
+    /* stage6:begin */
+    // the West Gate yard: the King's Mews forecourt north of the road, the travellers' camp south of it, the gate's lamps and board
+    { id: 'west_gate_yard', rect: [268, 1086, 308, 1124], slots: [
+      ['mews.hay_wagon', 'td_hay_wagon', 284.5, 1104.5], ['mews.hay_bales', 'td_hay_bales', 300.5, 1100.5], ['mews.rail_e', 'td_hitching_rail', 294.5, 1107.0],
+      ['mews.rail_w', 'td_hitching_rail', 281.5, 1107.0], ['mews.trough', 'td_trough', 289.0, 1104.5], ['mews.sacks', 'td_sacks', 280.6, 1100.4], ['mews.firewood', 'td_firewood', 301.4, 1097.6],
+      ['mews.lamp_w', 'td_lantern', 282.0, 1101.0], ['mews.lamp_e', 'td_lantern', 297.0, 1101.0], ['mews.planter', 'td_planter_box', 289.0, 1102.0],
+      ['gate.lamp_n', 'td_lantern', 303.6, 1108.4], ['gate.lamp_s', 'td_lantern', 303.6, 1116.6], ['gate.banner_n', 'td_banner_red', 305.0, 1107.5], ['gate.banner_s', 'td_banner_red', 306.0, 1117.5],
+      ['gate.board', 'td_notice_board', 298.5, 1107.0], ['gate.stocks', 'td_stocks', 298.6, 1116.4],
+      ['camp.handcart', 'td_handcart', 281.6, 1118.4], ['camp.barrels', 'td_barrels', 284.0, 1119.0], ['camp.crates', 'td_crates', 276.6, 1117.6], ['camp.brazier', 'td_brazier', 279.4, 1120.4],
+      ['camp.bench', 'td_bench_wood', 277.6, 1115.8], ['camp.hay', 'td_hay_bales', 288.4, 1118.6], ['camp.wheel', 'td_cart_wheel', 291.6, 1119.4], ['camp.trough', 'td_trough', 294.0, 1118.6],
+      ['camp.tree', 'td_tree_small', 273.4, 1114.4], ['camp.tree2', 'td_tree_small_b', 272.4, 1108.0], ['road.lamp_w', 'td_lantern', 274.0, 1110.0]
+    ] },
+    // the King's Mine forge yard: the forge and smith on the west, the ore stacks and carts in the middle, the foreman's side on the east
+    { id: 'mine_yard', rect: [554, 849, 597, 862], slots: [
+      ['forge.firewood_a', 'td_firewood', 563.0, 851.5], ['forge.firewood_b', 'td_firewood', 565.5, 850.5], ['forge.water', 'td_barrels', 564.6, 859.0], ['forge.trough', 'td_trough', 569.4, 859.6],
+      ['forge.rack', 'td_weapon_rack', 571.0, 852.0], ['forge.brazier', 'td_brazier', 573.6, 853.4], ['forge.slag', 'td_rubbish', 558.0, 853.4], ['forge.bench', 'td_bench_wood', 561.6, 860.2],
+      ['ore.crates_a', 'td_crates', 576.0, 858.8], ['ore.sacks_a', 'td_sacks', 577.8, 859.0], ['ore.cart_a', 'td_handcart', 581.6, 857.6], ['ore.cart_b', 'td_handcart', 584.6, 853.6],
+      ['ore.crates_b', 'td_crates', 580.2, 852.2], ['ore.wheel', 'td_cart_wheel', 583.0, 860.4], ['ore.hay', 'td_hay_bales', 559.6, 857.4],
+      ['road.lamp_w', 'td_lantern', 588.6, 852.6], ['road.lamp_e', 'td_lantern', 593.4, 852.6], ['yard.board', 'td_notice_board', 586.2, 850.6], ['yard.torch', 'td_torch_post', 575.0, 850.4],
+      ['foreman.barrels', 'td_barrels', 595.4, 858.6], ['foreman.sacks', 'td_sacks', 594.0, 859.4], ['foreman.lamp', 'td_lantern', 596.0, 853.8]
+    ] },
+    /* stage6:end */
   ] };
+TD.free = tdFree; TD.AUTH = TD_AUTHORED;   // for the smoke tests and slot placement tools
 function tdZoneAt(x, y) { for (const z of TD.zones) { const [x0, y0, x1, y1] = z.rect; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return z; } return null; }
 function tdAuthored(town) {
   for (const z of TD_AUTHORED[town] || []) {
