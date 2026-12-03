@@ -183,11 +183,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Chest windows die with the lid (B02-006).** The loot window checks the live chest (still open, same container, before its refill time) on every Take, so loot cannot be taken from a stale window after the chest relocks.
 - Rejected: B02-003 (repair already revalidates the item, station and kit before using the kit, SF-QA-029). Test: `tests/loot-smoke/item_integrity.py`.
 
-## vNEXT — Continue greets the hero back (SF-QA-035)
+## v0.135 — Continue greets the hero back (SF-QA-035)
 - **Welcome line on Continue (SF-QA-035).** Loading a saved game always logged "Welcome to Saltmarsh Quay, <name>. Bank what you cannot afford to lose." even for an Abeerdoom or Mynoc character. A loaded game now says "Welcome back, <name>."; a new character still gets the town welcome. `tests/creation-smoke/run.py` checks it after Continue.
 - Stage 6 browser campaign, second pass (archer, bard, tamer, thief, all 206 recipes, skill progression, saves from v0.93 to v0.110, the Quay start): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md`.
 
-## vNEXT — bard range and veterinary patients are re-checked (QA Batch 02 stage 2: B02-007, B02-012)
+## v0.135 — bard range and veterinary patients are re-checked (QA Batch 02 stage 2: B02-007, B02-012)
 
 - **Provocation:** the second tap is the final selection, so the bard must still reach and see both creatures then (range from the player and line of sight, not only the distance between the two). Walking away between the two taps starts no fight and spends no cooldown.
 - **Veterinary:** a treatment that lands on a pet that was released, died or left the world rolls no skill, heals nothing and gives the bandage back.
@@ -203,12 +203,12 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
 - Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
 
-## vNEXT — safe resurrection spots and honest wake-up messages (QA B02-004, B02-013)
+## v0.135 — safe resurrection spots and honest wake-up messages (QA B02-004, B02-013)
 - **Safe landing (B02-004).** Coming back at a shrine used to place the player a fixed 1.2 m south of the shrine stone, even with a creature, healer or guard standing there (confirmed at four of the eight shrines: Mynoc, Vespar, Skara, Moonglen). `restSpot` in `src/game.js` now picks the nearest open spot a body can stand on (`canStand`), off the shrine stone, inside the 2.5 m shrine reach and free of creatures and townsfolk. A ghost restored beside a healer or guard who stands on it is nudged to free ground the same way.
 - **Honest message (B02-013).** The wake-up line always said "Your body still holds your belongings", even after a protected-road death (no body), an emptied body, or a crumbled one. It now says which. A protected-road death sets the optional saved field `deathSafe` (no save version change; old saves without it fall back to the body checks).
 - Test: `tests/death-smoke/run.py` (every shrine with the real Return to shrine button, a creature on the spot, interact beside a shrine, a healer, a guard, all four message cases, the saved flag); added to CI.
 
-## vNEXT — item cards, the Character window and the swing agree (Batch 02 Stage 4, B02-009/010)
+## v0.135 — item cards, the Character window and the swing agree (Batch 02 Stage 4, B02-009/010)
 - **Confirmed by test, fixed.** Weapon cards and the Character window's damage ignored the identified magic damage level and the durability factor that `SF.rawDamage` applies on every swing, and armour totals leaked unidentified defence levels. `SF.itemDamage` now returns the magic bonus and wear (`worn` range, `avg`), cards and comparisons use it, a worn blade shows "blows land at N% of that", identified accuracy shows on the card, and the Character window's Damage is the worn weapon's real range times your skills.
 - **Unidentified magic stays hidden** on cards, comparisons, the item popup and the Character window totals (`SF.itemDamage(it, {hideMagic})`, `EQ.regionAR(it, hide)`, `EQ.effective(ch, {hideUnid})`); combat still uses it, as before. Identified levels read "Damage +7", "Accuracy +15 skill", "Defense +2 armor" instead of raw keys.
 - **Rejected / already fine:** the old `bagStats` in `src/game.js` is replaced at load by the richer `itemTip` (material, quality, durability and armour-by-material were already shown), so the audit's "base stats only" does not hold for v0.131. Tests: `tests/equipment.test.js`, `tests/equipment-smoke/stats.py`.
