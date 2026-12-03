@@ -37,7 +37,8 @@ with sync_playwright() as p:
     pg.keyboard.press('Enter'); pg.keyboard.type('never mind'); pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
     check(pg.evaluate("() => document.querySelector('#chatbox').hidden") and pg.evaluate("() => __SF.P.say.t") != 'never mind', 'Escape cancels without saying')
     pg.evaluate("() => { for (const e of __SF.ents) if (e.say) e.say = null }")
-    pg.evaluate("() => { __SF.CHAT.lim = SF_CHAT.limiter(); }")
+    # a fake clock for the limiter (it reads performance.now): one millisecond per line, so the wall clock cannot refill tokens
+    pg.evaluate("() => { const real = SF_CHAT.limiter(); let t = 0; __SF.CHAT.lim = { take: (_, text) => real.take(t += 1, text) }; }")
     for i in range(6):
         pg.keyboard.press('Enter'); pg.keyboard.type('line number ' + str(i)); pg.keyboard.press('Enter'); pg.wait_for_timeout(30)
     check(pg.evaluate("() => __SF.P.say.t") == 'line number 2', 'a burst of six lines: only the first three get through', pg.evaluate("() => __SF.P.say.t"))
