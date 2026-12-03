@@ -50,7 +50,9 @@ with sync_playwright() as p:
     pg.locator('#ipop [data-a=equip]').first.click()
   def click_ent():   # a click on the rat selects it (a click on a busy frame can be lost: click again)
     for _ in range(4):
-      xy = ev(f"(() => {{ const e = {rat()}; return e ? __SF.screenOf(e) : null; }})()"); pg.mouse.click(xy['x'], xy['y'] - 12); pg.wait_for_timeout(200)
+      xy = ev(f"(() => {{ const e = {rat()}; return e ? __SF.screenOf(e) : null; }})()")
+      if not xy: return False   # no rat to click (removed by something else): the scenario's own check reports it instead of a crash
+      pg.mouse.click(xy['x'], xy['y'] - 12); pg.wait_for_timeout(200)
       if ev("() => !!(__SF.P.sel && __SF.P.sel.type === 'rat')"): return True
     return False
   def attack_with_bow():   # select the rat, press Attack (Space), wait until exactly one arrow leaves the pack
