@@ -106,12 +106,16 @@ with sync_playwright() as p:
                 if n > 0: break
                 pg.wait_for_timeout(150)
             ok(n > 0, '%s: wearing %s changes %d pixels of the figure' % (body, iid, n))
-    # the coif leaves the face bare: its sheet has no pixels over the face of the south-facing frame
+    # the coif leaves the face bare: its south-facing idle frame has an opening inside its outline
     if pg.evaluate("() => !!(__SF.HERO3D.have.male || {}).helm_chain_coif"):
         bare = pg.evaluate("""async () => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + 'male/helm_chain_coif/Idle.png'; });
             if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
-            const d = g.getImageData(62, 38, 3, 5).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
-        ok(bare is not None and bare < 15 * 0.34, 'the chain coif leaves the face of the south frame bare (%s opaque of 15 px)' % bare)
+            const d = g.getImageData(0, 0, 128, 128).data, A = (x, y) => d[(y * 128 + x) * 4 + 3] > 0; let top = -1;
+            for (let y = 0; y < 128 && top < 0; y++) for (let x = 0; x < 128; x++) if (A(x, y)) { top = y; break; }
+            let n = 0; for (let y = top; y < top + 16; y++) { let l = -1, r = -1; for (let x = 0; x < 128; x++) if (A(x, y)) { if (l < 0) l = x; r = x; } for (let x = l + 1; x < r; x++) n += !A(x, y); } return n; }""")
+        # the face opening counted as see-through pixels inside the coif's outline over the head (the coif ~30, closed helms 10-13);
+        # a fixed probe broke when the new idle bowed the head a few pixels
+        ok(bare is not None and bare >= 20, 'the chain coif leaves an opening for the face in the south frame (%s see-through px inside its outline)' % bare)
     # creator shirt colour tints the worn linen; undyed trousers stay untinted
     pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
     t = pg.evaluate("() => __SF.h3ClothTint()")

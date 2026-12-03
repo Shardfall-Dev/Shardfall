@@ -48,6 +48,7 @@ def args():
         elif k == '--out': o['out'] = v
         elif k == '--anim': o['anim'].append(v.split('=', 1))
         elif k == '--anim-glb': o['anim_glb'].append(v.split('=', 1))
+        elif k == '--hold-pose': o.setdefault('hold', []).append(v)   # TARGET=SOURCE:BONE (see hold_pose)
         elif k == '--master-info': o['info'] = v
         elif k == '--centre': o['centre'] = v       # root (default: the first bone, a biped's pelvis) or bbox (quadrupeds)
         else: raise SystemExit('import_ludo_base: unknown option %s' % k)
@@ -266,6 +267,30 @@ def centre_corpse(arm, A0, meshes, path, name, act, info):
     return act2
 
 
+def hold_pose(arm, target, source, bone):
+    """--hold-pose WarWalk=WarIdle:R_Collar: the bone and everything under it hold their pose from the first frame of the
+    source action through the whole target action, while the rest of the body plays the target (UO war mode: the weapon arm
+    stays raised as in the war stance while the legs walk or run). Keys go at every frame of the target's range, so the
+    arm follows the torso it hangs from."""
+    T, S = bpy.data.actions.get(target), bpy.data.actions.get(source)
+    if not T or not S or bone not in arm.data.bones: raise SystemExit('import_ludo_base: --hold-pose %s=%s:%s: no such action or bone' % (target, source, bone))
+    sub = [b.name for b in arm.data.bones if b.name == bone or any(p.name == bone for p in b.parent_recursive)]
+    if not arm.animation_data: arm.animation_data_create()
+    sc = bpy.context.scene; prev = arm.animation_data.action; f0 = int(round(S.frame_range[0]))
+    def use(act):
+        arm.animation_data.action = act
+        if act is not None and hasattr(arm.animation_data, 'action_slot') and getattr(act, 'slots', None):
+            try: arm.animation_data.action_slot = act.slots[0]
+            except Exception: pass
+    use(S); sc.frame_set(f0); q = {bn: arm.pose.bones[bn].rotation_quaternion.copy() for bn in sub}
+    use(T); b = int(round(T.frame_range[1]))
+    for f in range(0, b + 1):   # overwrite every frame up to the end of the used range (keyframe_insert replaces a key at that frame)
+        for bn in sub:
+            pb = arm.pose.bones[bn]; pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = q[bn]; pb.keyframe_insert('rotation_quaternion', frame=f, group=bn)
+    use(prev)
+    print('import_ludo_base: %s holds %s (%d bones) from %s frame %d' % (target, bone, len(sub), source, f0))
+
+
 def find_cycle(pose_q, names):
     """the shortest lag after which every bone's rotation repeats (None if the clip does not repeat)"""
     n = len(pose_q) - 1
@@ -371,6 +396,7 @@ def main():
             clips[game_name] = dict(ci, source=os.path.basename(path), mode='converted')
             print('import_ludo_base: %s <- %s: %d frames at %g fps, %s' % (game_name, os.path.basename(path), ci['frames'], ci['fps'],
                   'one cycle = frames %d-%d (%.2f cycles in the clip)' % (ci['cycle_start'], ci['cycle_start'] + ci['cycle_frames'], ci['cycles']) if ci['cycle_frames'] else 'does not repeat'))
+    for h in o.get('hold', []): hold_pose(arm, *h.replace(':', '=').split('='))
     if not arm.animation_data: arm.animation_data_create()
     if named: arm.animation_data.action = bpy.data.actions[named[0]]
 

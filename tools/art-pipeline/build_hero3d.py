@@ -119,6 +119,8 @@ def main():
         if 'master' in steps and stale(master, o):
             rest = ['--glb', B['glb'], '--layers', 'tools/art-pipeline/configs/hero_male.json', '--height', str(B['height']), '--anim', 'Ref=' + B['ref_anim'], '--out', master]
             for n, f in B['clips'].items(): rest += ['--anim-glb', '%s=%s' % (n, f)]
+            for t, h in (C.get('hold_pose') or {}).items():
+                if t != 'about': rest += ['--hold-pose', '%s=%s:%s' % (t, h[0], h[1])]
             blender(o, None, 'import_ludo_base.py', rest, os.path.join(ROOT, W, 'logs', '%s_master.log' % body))
         J = jobs_for(C, o, body)
         for job, layer, clips in J:
