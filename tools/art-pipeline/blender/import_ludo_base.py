@@ -283,7 +283,7 @@ def hold_pose(arm, target, source, bone):
             try: arm.animation_data.action_slot = act.slots[0]
             except Exception: pass
     use(S); sc.frame_set(f0); q = {bn: arm.pose.bones[bn].rotation_quaternion.copy() for bn in sub}
-    use(T); b = int(round(T.frame_range[1]))
+    use(T); b = int(round(max(T.frame_range[1], getattr(T, 'curve_frame_range', T.frame_range)[1])))   # the keys, not a manual range: range_s may cut a cycle past frame_range
     for f in range(0, b + 1):   # overwrite every frame up to the end of the used range (keyframe_insert replaces a key at that frame)
         for bn in sub:
             pb = arm.pose.bones[bn]; pb.rotation_mode = 'QUATERNION'; pb.rotation_quaternion = q[bn]; pb.keyframe_insert('rotation_quaternion', frame=f, group=bn)
