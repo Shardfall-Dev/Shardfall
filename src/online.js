@@ -513,7 +513,7 @@ function owGain(p) {
   const k = p.skill;
   if (p.lesson && P.skills[k] && Number.isFinite(p.value)) {   // a lesson bought at a counter (Server Trainers v1): told like game.js ACT.train
     const L = p.lesson, e = P.talkTo; P.skills[k].v = p.value;
-    if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'That is all thy gold will buy.');
+    if (e && e.keeper) say(e, L.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.');
     log(`${String(L.keeper || 'Your teacher').split(',')[0]} teaches you ${SF.SKILL[k].n}: ${f1(L.from)} → ${f1(p.value)} for ${L.price} gold.`, '#7fd4ff'); try { snd('loot.coin'); } catch (x) { }
     if (PANEL) renderPanel(); return;
   } if (P.skills[k] && Number.isFinite(p.value) && !p.stat) { const d = p.value - P.skills[k].v; P.skills[k].v = p.value; if (d > 0) { log(`${SF.SKILL[k].n} +${f1(d)} (${f1(p.value)})`, '#7fd4ff', 'skill'); if (GT - SND.gainAt > 1.5) { SND.gainAt = GT; try { snd('skill.gain'); } catch (e) { } } } }
@@ -591,7 +591,8 @@ function owCounterAct(a, d) {
     if (a === 'sell') { const it = P.pack.items.find(i => i.sid === sid); if (!it) return; send({ op: 'sell', item: sid, qty: d.all ? it.qty : 1 }); try { snd('loot.coin'); } catch (x) { } return; }
     send({ op: a === 'dep' ? 'deposit' : 'withdraw', item: sid }); return;
   }
-  if (a === 'train') { if (d.k) send({ op: 'train', skill: d.k }); return; }   // a lesson: the server decides how far the purse goes
+  if (a === 'train') { if (!d.k || !P.skills[d.k]) return; if (d.t !== undefined) TRUI[d.k] = +d.t; const q = trainQuoteUI(d.k); if (!q.ok) return log(q.reason, '#ffb070');
+    send({ op: 'train', skill: d.k, upTo: trainTo(d.k) }); delete TRUI[d.k]; return; }   // a lesson to the value the player chose: the server prices it and takes the gold
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
 }
 /* war mode online (v0.67): the stance is shown here; the server swings only while you are armed, and arming always takes the

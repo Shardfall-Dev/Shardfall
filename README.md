@@ -174,7 +174,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — people walk instead of shuffling (animation overhaul)
+## v0.121 — choose how far a trainer teaches you (trainer onboarding)
+
+- **You choose the lesson** (owner, 2026-12-03). A trainer's panel lists every skill they teach with a "Train to" field and quick picks (+1, +5, +10, Purse, 33.0). The gain and price ("+2.0 to 2.0 · 20 gold, 80 left") show before you pay and update as you type. Unchosen, a lesson goes to 33.0 when you can pay for it, else as far as your purse goes, with the price shown. A lesson to a value you chose is paid in full or refused with its price ("That lesson costs 330 gold."); it never quietly takes the whole purse.
+- **The trainer cap is 33.0** (was 30.0): `SK.TRAIN_CAP` = 330 tenths, still one gold per tenth (`src/skills.js`; `SK.trainQuote(ch, k, gold, free, upTo)`).
+- **New characters are told who teaches**: the welcome journal names the nearest arms trainer (or else the nearest teacher), how far and in which direction, and what they teach (Sergeant-at-arms Roderic Hale in Abeerdoom, Master Vey on the Quay). The How to play page says the same.
+- **Online**: the counter `train` message may carry `upTo` (the skill value in tenths to reach; never a price or a number of points). The server clamps it to 33.0 and the 700 cap, prices it and gives it whole or refuses (`server/src/world/economy.ts train`). Old clients without `upTo` keep the purse rule. Protocol version unchanged (additive field).
+- Not changed: who teaches what (`SK.TRAINERS`), the price, the save format.
+- **Tests:** `tests/skills-gain.test.js` (train to 2.0, 20.0, past 33.0, refused when the purse is short, free lessons), `tests/skills-smoke/run.py` (the Train-to field, live price, refusal takes nothing, Learn by the real button), `tests/server/unit/trainers.test.ts` (protocol `upTo`, server all-or-nothing lessons), `tests/e2e/live_world.ts` (fills the field before Learn).
+
+## v0.121 — people walk instead of shuffling (animation overhaul)
 
 Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he is bent in half". Diagnosis: the 3D walk and run sheets took 8 frames spread across a whole 4-second clip, so every frame landed in a different step (the run even aliased backwards); the idle was 4 near-identical frames; the war walk was a deep crouch; and the cycle ran on the clock while people moved at any speed.
 

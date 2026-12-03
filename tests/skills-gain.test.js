@@ -50,9 +50,18 @@ eq(SK.validateCreation({ str: 61, dex: 10, int: 9, skills: {} }).length, 1, 'sta
 eq(SK.validateCreation({ str: 40, dex: 20, int: 20, skills: { magery: 30, tactics: 30, wrestling: 20, healing: 20 } }), ['Choose at most 3 starting skills.'], 'at most three skills');
 eq(SK.validateCreation({ str: 40, dex: 20, int: 20, skills: { stealth: 50 } }), ['Stealth and Remove Trap cannot be starting skills.'], 'no Stealth at creation');
 /* trainers */
-{ const c = ch({ magery: 12 }); let q = SK.trainQuote(c, 'magery', 1000, false); eq([q.ok, q.tenths, q.price, q.to], [true, 180, 180, 300], 'a mage teaches 12.0 → 30.0 for 180 gold');
+{ const c = ch({ magery: 12 }); let q = SK.trainQuote(c, 'magery', 1000, false); eq([q.ok, q.tenths, q.price, q.to], [true, 210, 210, 330], 'a mage teaches 12.0 → 33.0 for 210 gold');
   q = SK.trainQuote(c, 'magery', 50, false); eq([q.tenths, q.to], [50, 170], 'fifty gold buys five points'); SK.train(c, 'magery', 50, false); eq(c.skills.magery.v, 170, 'lesson applied');
-  c.skills.magery.v = 300; eq(SK.trainQuote(c, 'magery', 999, false).reason, 'You already know all I can teach.', 'no lessons past 30.0');
+  c.skills.magery.v = 330; eq(SK.trainQuote(c, 'magery', 999, false).reason, 'You already know all I can teach.', 'no lessons past 33.0');
+  // owner 2026-12-03: the player chooses how far (upTo, tenths); the price is known first and a chosen lesson is all or nothing
+  const d = ch({ tactics: 0 }); q = SK.trainQuote(d, 'tactics', 1000, false, 20); eq([q.ok, q.tenths, q.price, q.to], [true, 20, 20, 20], 'train to 2.0: 2.0 points for 20 gold');
+  q = SK.trainQuote(d, 'tactics', 1000, false, 200); eq([q.tenths, q.price], [200, 200], 'train to 20.0 for 200 gold');
+  q = SK.trainQuote(d, 'tactics', 1000, false, 999); eq([q.to, q.price], [330, 330], 'a target past 33.0 stops at the trainer cap');
+  q = SK.trainQuote(d, 'tactics', 100, false, 330); eq([q.ok, q.price, q.short, q.reason], [false, 330, true, 'That lesson costs 330 gold.'], 'a lesson the purse cannot pay is refused with its price, not shortened');
+  SK.train(d, 'tactics', 100, false, 330); eq(d.skills.tactics.v, 0, 'a refused lesson teaches nothing');
+  SK.train(d, 'tactics', 100, false, 50); eq(d.skills.tactics.v, 50, 'train to 5.0 with 100 gold');
+  eq(SK.trainQuote(d, 'tactics', 100, false, 50).reason, 'Thou knowest that much already.', 'a target at or under the skill teaches nothing');
+  eq(SK.trainQuote(d, 'tactics', 0, true, 120).price, 0, 'a free lesson to a chosen value costs nothing');
   eq(SK.trainQuote(ch({}), 'stealth', 999, false).ok, false, 'Stealth lessons need 80 Hiding first'); eq(SK.trainQuote(ch({ hiding: 80 }), 'stealth', 999, false).ok, true, 'and then work');
   const h = ch({ tactics: 0 }); h.skills.tactics.lock = 'hold'; eq(SK.trainQuote(h, 'tactics', 999, false).ok, false, 'a held skill cannot be taught'); }
 eq(Object.values(SK.TRAINERS).flat().filter(k => !SF.SKILL[k]), [], 'every trainer teaches real skills');

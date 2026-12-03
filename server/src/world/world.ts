@@ -56,7 +56,7 @@ export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostRet
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper;
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string }
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number }
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
@@ -542,7 +542,7 @@ export class World {
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;
       case 'withdraw': { const it = cmd.item ? findSid(ch.bank.items, cmd.item) : null; r = withdraw(SF, ch, it); break; }
-      case 'train': r = train(SF, ch, post, cmd.skill || ''); break;   // Server Trainers v1
+      case 'train': r = train(SF, ch, post, cmd.skill || '', cmd.upTo); break;   // Server Trainers v1
       default: return 'Unknown counter command.';
     }
     if (!r.ok) return r.reason;
