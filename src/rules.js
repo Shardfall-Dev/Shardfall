@@ -366,6 +366,16 @@ SF.CONSUMABLES = {
   cinder:   { n: 'Cinder flask', blast: 15, radius: 2.4, fuse: 1.3, cd: 14, fam: 'flask' }
 };
 SF.CONSUME_GAP = 1.2;
+/* consumable timers through a save (SF-QA-010): per family and the shared gap, saved as seconds left like the proc cooldowns
+   (SF.PROC.cdSave). Loading keeps only known families, clamps each to its own longest cooldown and the gap to SF.CONSUME_GAP,
+   and drops damaged entries, so a tampered or broken save can never lock a potion for long and an older save without them loads as before. */
+SF.CONSUME_FAMS = () => { const o = {}; for (const k in SF.CONSUMABLES) { const c = SF.CONSUMABLES[k]; o[c.fam] = Math.max(o[c.fam] || 0, c.cd); } return o; };
+SF.consumeCdSave = (cd, gap, now) => { const o = {}; for (const k in cd || {}) { const left = Math.round((cd[k] - now) * 100) / 100; if (left > 0) o[k] = left; }
+  const g = Math.round(((gap || 0) - now) * 100) / 100; if (g > 0) o._gap = g; return o; };
+SF.consumeCdLoad = (o, now) => { const F = SF.CONSUME_FAMS(), cd = {}; let gap = 0;
+  if (o && typeof o === 'object' && !Array.isArray(o)) for (const k in o) { const v = +o[k]; if (!Number.isFinite(v) || v <= 0) continue;
+    if (k === '_gap') gap = now + Math.min(v, SF.CONSUME_GAP); else if (Object.prototype.hasOwnProperty.call(F, k)) cd[k] = now + Math.min(v, F[k]); }
+  return { cd, gap }; };
 
 /* ---------------- magic (§7) ---------------- */
 SF.REAGENT = { R: 'reedash', S: 'shelldust', M: 'marshroot', L: 'lanternoil', B: 'blacksalt' };

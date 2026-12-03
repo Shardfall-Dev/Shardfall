@@ -7,6 +7,7 @@
 #  6 an adventurer's two bodies both come back with their items and decay times; a save with one body still loads
 #  7 Eat in the item popup and the context menu eats the stack that was chosen, the hotbar still eats clean food first
 #  8 the Sell tab shows exactly the gold the sale pays, for a fresh and a worn pickaxe
+#  9 SF-QA-010: potion cooldowns and the consumable gap survive autosave, manual save and reload, and expire exactly; older or damaged saves load
 # usage: python3 tests/stability-smoke/fixes.py Shardfall_v0.61.3.html [chrome]
 import json, os, sys
 from playwright.sync_api import sync_playwright
@@ -164,5 +165,42 @@ with sync_playwright() as p:
   check(r2['pile'] and r2['name'] == "Tobin's cargo" and r2['linked'] and r2['owner'] and r2['phase'] == 'travel' and r2['near'] is not None and r2['near'] < 8, 'saved after the drop, the goods reload as Tobin\'s cargo, linked to him, with Tobin on the road beside them', r2)
   check(r2['back'] == r and r2['gone'], 'Tobin goes back for them: the same goods (uids) return to his cart', [r, r2])
   check(not [e for e in errs if 'save could not' not in e], 'no page errors in the gameplay runs', errs[:5]); ctx.close()
+
+  # ---- 9. SF-QA-010: consumable cooldowns survive a reload
+  ctx = b.new_context(viewport={'width': 1280, 'height': 720}); errs = []
+  pg = new_page(ctx, errs); J(pg, 'localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]'); make(pg, 'Dram')
+  DRINK = """() => { const S = __SF, P = S.P, SF = S.SF; SF.addItem(P.pack, SF.newItem('draught', 5)); P.hp = 5; P.hotbar[0] = { k: 'item', id: 'draught' }; P.hbPage = 0; const n0 = SF.count(P.pack, 'draught'); S.useSlot(0); return { n0, n: SF.count(P.pack, 'draught'), left: (P.cd && P.cd.heal || 0) - S.GT, gap: (P.consumeGap || 0) - S.GT }; }"""
+  TRY = """() => { const S = __SF, P = S.P, SF = S.SF; P.hp = 5; P.hotbar[0] = { k: 'item', id: 'draught' }; P.hbPage = 0; const n0 = SF.count(P.pack, 'draught'); S.useSlot(0); return { drank: SF.count(P.pack, 'draught') < n0, left: Math.round(((P.cd && P.cd.heal) || 0) - S.GT), gap: Math.round(((P.consumeGap || 0) - S.GT) * 10) / 10 }; }"""
+  J(pg, RUN, 12); r = J(pg, DRINK); check(r['n'] == r['n0'] - 1 and abs(r['left'] - 16) < 1e-6, 'a healing draught is drunk and starts its 16 s cooldown', r)
+  J(pg, RUN, 4)   # the autosave (every 15 s of game time) falls inside these 4 s; nothing calls save() by hand
+  st = (json.loads(J(pg, f"() => localStorage.getItem('{KEY}')"))['char'].get('consumeCd') or {}).get('heal')
+  check(st is not None and 12 <= st < 16, 'the autosave wrote the draught cooldown as seconds left', st)
+  # a reload runs a few real-time frames before the checks, so the seconds left are read with a small allowance below the saved value
+  cont(pg); r = J(pg, TRY); check(not r['drank'] and st is not None and st - 4 <= r['left'] <= st + .5, 'after an autosave and reload, a second draught is refused with the seconds that were left', [r, st])
+  J(pg, '__SF.save()'); st = json.loads(J(pg, f"() => localStorage.getItem('{KEY}')"))['char']['consumeCd'].get('heal')
+  cont(pg); r = J(pg, TRY); check(not r['drank'] and st - 4 <= r['left'] <= st + .5, 'after a manual save and reload, the same cooldown keeps counting down', [r, st])
+  # exact expiry, stepped inside one call so no real-time frame slips in
+  r = J(pg, """() => { const S = __SF, P = S.P, SF = S.SF, step = s => { for (let i = 0, n = Math.round(s / .01); i < n; i++) S.update(.01); };
+    const tryOne = () => { P.hp = 5; const n0 = SF.count(P.pack, 'draught'); S.useSlot(0); return SF.count(P.pack, 'draught') < n0; };
+    step(P.cd.heal - S.GT - .05); const before = tryOne(); step(.1); const after = tryOne(); return { before, after, left: Math.round((P.cd.heal - S.GT) * 100) / 100 }; }""")
+  check(r['before'] is False and r['after'] is True and abs(r['left'] - 16) < .02, 'refused 0.05 s before expiry, drunk 0.05 s after, and the cooldown starts over', r)
+  # the shared gap: the 1.2 s gap after a draught is saved and refuses a stamina tonic straight after the reload
+  r = J(pg, "() => { const S = __SF, P = S.P, SF = S.SF; SF.addItem(P.pack, SF.newItem('stamtonic', 1)); P.hotbar[1] = { k: 'item', id: 'stamtonic' }; P.consumeGap = S.GT + 1.2; S.save(); return JSON.parse(localStorage.getItem('shardfall.save.v1')).char.consumeCd._gap; }")
+  check(r == 1.2, 'the shared consumable gap is saved', r)
+  # a reload easily takes more than 1.2 s of frames, so the gap is checked on the restored state right after load, before any frame of play
+  r = J(pg, """() => { const S = __SF, raw = localStorage.getItem('shardfall.save.v1'), o = JSON.parse(raw), SF = S.SF, back = SF.consumeCdLoad(o.char.consumeCd, 0); return Math.round(back.gap * 10) / 10; }""")
+  check(r == 1.2, 'and the loader restores it in full', r)
+  # an older save without the field, and a damaged one, load and drink as before
+  raw = J(pg, f"() => {{ __SF.save(); return localStorage.getItem('{KEY}'); }}"); o = json.loads(raw); o['char'].pop('consumeCd', None)
+  pg.goto(URL); pg.wait_for_selector('#cc'); J(pg, f"(v) => localStorage.setItem('{KEY}', v)", json.dumps(o)); cont(pg); r = J(pg, TRY)
+  check(r['drank'], 'a save without consumable timers (older builds) loads and the draught works at once', r)
+  o['char']['consumeCd'] = {'heal': 'broken', 'mana': -4, 'bogus': 7, '_gap': 1e9}
+  pg.goto(URL); pg.wait_for_selector('#cc'); J(pg, f"(v) => localStorage.setItem('{KEY}', v)", json.dumps(o)); cont(pg); r = J(pg, TRY)
+  check(r['drank'] is False and r['gap'] <= 1.2, 'a damaged timer field loads; a huge gap is clamped to 1.2 s', r)
+  J(pg, RUN, 1.3); r = J(pg, TRY); check(r['drank'], 'and the draught works once that short gap is over', r)
+  # death: cooldowns still run out while a ghost, and the ghost reloads with them
+  J(pg, "() => { const S = __SF; S.P.cd = S.P.cd || {}; S.P.cd.heal = S.GT + 16; S.damagePlayer(9999, null, 'phys'); S.save(); }"); cont(pg)
+  r = J(pg, "() => { const S = __SF; return { ghost: !!S.P.ghost, left: Math.round(((S.P.cd && S.P.cd.heal) || S.GT) - S.GT) }; }"); check(r['ghost'] and 12 <= r['left'] <= 16, 'a ghost reloads with its potion cooldown', r)
+  check(not [e for e in errs if 'save could not' not in e], 'no page errors in the cooldown runs', errs[:5]); ctx.close()
   b.close()
 print(fails and f'{fails} FAILED' or 'ALL PASS'); sys.exit(1 if fails else 0)

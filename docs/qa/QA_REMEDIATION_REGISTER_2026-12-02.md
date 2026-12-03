@@ -21,7 +21,7 @@ Baseline: main `60ac796849d532dbe75722c67cad0093341f69e7` (v0.106, PR #139), che
 | SF-QA-007 | P1 | OPEN | `src/magic.js` magicTick ~445 | 4b | Sonnet med | none |
 | SF-QA-008 | P1 | OPEN | `src/game.js` useConsumable/throwFlask ~911-925 | 4a | Sonnet med | #141, #144 touch game.js (other hunks) |
 | SF-QA-009 | P1 | OPEN | `src/magic.js` stepGate ~340-375 | 5a | Opus med | none |
-| SF-QA-010 | P1 | OPEN | `src/game.js` saveData ~3637, useConsumable ~913 | 5b (after 4a) | Opus med | #141, #144 touch game.js |
+| SF-QA-010 | P1 | FIXED-TESTED | `src/game.js` saveData/load; `src/rules.js` SF.consumeCdSave/Load | 5b (after 4a) | Opus med | skill delays `P.cdA` (≤10 s) audited, still not saved |
 | SF-QA-011 | P1 | OPEN | `src/magic.js` chestSpell ~279; `src/game.js` openChest ~1935 | 2 | Opus med | #141, #144 touch game.js |
 | SF-QA-012 | P2 | OPEN (confirm intended policy) | `src/skills.js` learn ~94-101 | 6a | Sonnet med | none |
 | SF-QA-013 | P1 | OPEN | `src/game.js` TASKS.lock ~1744, lockUse ~1657 | 2 (with 011) | Opus med | #141, #144 touch game.js |
