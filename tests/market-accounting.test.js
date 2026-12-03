@@ -1,4 +1,4 @@
-// usage: node tests/market-accounting.test.js Shardfall_v0.107.html — SF-QA-001 (QA report docs/qa/CONSOLIDATED_QA_V0106_2026-12-02.md):
+// usage: node tests/market-accounting.test.js Shardfall_v0.107.html — SF-QA-001 and SF-QA-002 (section 7) (QA report docs/qa/CONSOLIDATED_QA_V0106_2026-12-02.md):
 // a shop's restock draws on the town's stores by what it actually makes, whatever the cadence it is brought up to date at
 // (the 20 s market tick, a player looking at the shop, one catch-up after hours away, a save and reload in between).
 // Before the fix one sword (price 64, 2 ore apiece) cost 60 ore when touched every 20 s, 2 ore in one touch, and 24 ore in one
@@ -91,5 +91,28 @@ eq(SIM.mktLoad([{ k: 'x', t: 0, g: 1, s: {}, m: { ore: 'q', pine: -3, fish: 0.5 
 // ---- 6. essentials keep their emergency stock (unchanged)
 { const sh = SIM.newShop([arrow]); sh.s.arrow = 0; sh.t = 0; const st = { pine: 0 }; SIM.mktTouch(sh, [arrow], 20, HOUR, st);
   eq(SIM.mktHave(sh, arrow) >= SIM.MKT_CFG.minStack && SIM.mktBuy(sh, arrow, 5, 1000).ok && st.pine === 0, true, 'arrows with no logs: emergency stock still sells, no logs drawn'); }
+
+// ---- 7. SF-QA-002: an NPC's order is one transaction: units sold = shelf drop + emergency stock, cost = the sum of each unit's
+//         price = what the purse takes (below its cap); never more than the shelf holds or the gold covers; nothing changes on 0
+if (SIM.mktBuyUpTo) {
+  const ar = { id: 'arrow', price: 1, stack: true, ess: true }, dr = { id: 'draught', price: 25, stack: true, ess: true }, sw = { id: 'sword', price: 64, stack: false, ess: false };
+  const unit = (it, n) => SIM.mktPrice({ s: { [it.id]: Math.max(0, n) } }, it);
+  { const sh = { t: 0, g: 0, s: { arrow: 2 } }, r = SIM.mktBuyUpTo(sh, ar, 80, 1000); let c = 0; for (let i = 0; i < 10; i++) c += unit(ar, 2 - i);
+    eq([r.qty, r.emergency, r.cost, sh.g, sh.s.arrow], [10, 8, c, c, 0], 'the report case: an order of 80 from a shelf of 2 (floor 10) sells 10 (2 + 8 emergency) for the sum of their prices'); }
+  { const sh = { t: 0, g: 0, s: { draught: 10 } }, r = SIM.mktBuyUpTo(sh, dr, 2, 1000);
+    eq([r.qty, r.cost, sh.g], [2, unit(dr, 10) + unit(dr, 9), unit(dr, 10) + unit(dr, 9)], 'rising price: each unit at its own price (' + unit(dr, 10) + ' then ' + unit(dr, 9) + ')'); }
+  { const sh = { t: 0, g: 0, s: { arrow: 2 } }, r = SIM.mktBuyUpTo(sh, ar, 80, 10);
+    eq([r.qty, r.cost, sh.g], [6, 10, 10], 'gold limit: 10 gold buys 1 + 1 + 4 × 2'); }
+  { const sh = { t: 0, g: 7, s: { sword: 0 } }, r = SIM.mktBuyUpTo(sh, sw, 3, 1000);
+    eq([r.qty, r.cost, sh.g, sh.s.sword], [0, 0, 7, 0], 'an empty shelf of a non-essential: nothing sold, nothing changed'); }
+  { const sh = { t: 0, g: 7, s: { draught: 10 } }, r = SIM.mktBuyUpTo(sh, dr, 2, 10);
+    eq([r.qty, r.cost, sh.g, sh.s.draught], [0, 0, 7, 10], 'cannot afford one: nothing sold, nothing changed'); }
+  { const sh = { t: 0, g: SIM.MKT_CFG.purseCap - 3, s: { arrow: 2 } }, r = SIM.mktBuyUpTo(sh, ar, 10);
+    eq([r.qty, sh.g], [10, SIM.MKT_CFG.purseCap], 'no gold limit; the purse stops at its cap (the rest is the documented sink)'); }
+  { const sh = { t: 0, g: 0, s: { arrow: 30 } }, a = SIM.mktBuyUpTo(sh, ar, 5, 100), b = SIM.mktBuyUpTo(sh, ar, 5, 100);
+    eq([a.qty + b.qty, a.cost + b.cost, sh.g, sh.s.arrow], [10, a.cost + b.cost, a.cost + b.cost, 20], 'two orders in a row: stock and gold conserved across both'); }
+  { const sh = { t: 0, g: 0, s: { arrow: 7 } }; SIM.mktBuyUpTo(sh, ar, 3, 100); const back = SIM.mktLoad(JSON.parse(JSON.stringify(SIM.mktRows({ k: sh })))).shops.k;
+    eq([back.s.arrow, back.g], [4, sh.g], 'saved and reloaded after an order: the shelf and purse it left'); }
+} else { fails++; console.log('FAIL SIM.mktBuyUpTo is missing (SF-QA-002)'); }
 
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
