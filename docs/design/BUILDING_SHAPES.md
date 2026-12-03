@@ -14,7 +14,7 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 
 | Stage | What | Art | Rough usage |
 |---|---|---|---|
-| 1 (done in this PR) | Turned buildings: ridge along Y ("/" on screen), door on the east or west wall. Roof and gables are the X pieces mirrored at draw time (`kitMirror`); doors are axis-aware (`doorMid`). Six buildings in Vespar and Moonglen turned. | none (mirrored) | one Opus session |
+| 1 (done in this PR) | Turned buildings: ridge along Y ("/" on screen), door on the east or west wall. Roof and gables are the X pieces mirrored at draw time (`kitMirror`); doors are axis-aware (`doorMid`). Five buildings in Vespar and Moonglen turned. | none (mirrored) | one Opus session |
 | 2 | Doors on the gable ends as well (a door on the short wall of either orientation), `door` per building in `MYNOC_PLAN` / `AB_PLAN` accepting `E` / `W`, and turned buildings in Mynoc and Abeerdoom (after Abeerdoom Stage 6 merges). Town smoke tests and NPC anchors follow. | none | small to moderate |
 | 3 | L-shaped buildings: two wings sharing floor and walls, with a valley where the roofs meet. Needs roof valley / hip pieces and an inner corner. | Blender renders on the owner's PC (Remote Control), no Ludo | larger |
 | 4 | Two storeys: an upper floor level with stairs, upper walls, the roof lifted a storey, and the upper floor hidden while the player is downstairs (and the ground floor's ceiling while upstairs). Collision, line of sight, navigation and the server export gain a floor level. Needs a short design first. | upper-floor wall and stair pieces | largest |
