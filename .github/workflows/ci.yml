@@ -111,6 +111,7 @@ jobs:
           run bestiary    python3 tests/bestiary-smoke/run.py "$G"
           run bestiary2   python3 tests/bestiary2-smoke/run.py "$G"
           run cemetery    python3 tests/cemetery-smoke/run.py "$G"
+          run delayed     python3 tests/delayed-smoke/run.py "$G"
           run loot        python3 tests/loot-smoke/run.py "$G"
           run chest       python3 tests/chest-smoke/run.py "$G"
           run pets        python3 tests/pet-smoke/run.py "$G"

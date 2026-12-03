@@ -522,19 +522,23 @@ SIM.tierDue = (tier, stepN, id, every) => tier === 'A' ? true : tier === 'B' ? (
 
 /* Population persistence. Spawned creatures are saved one by one (§26: regional populations, actor identity), as compact
    rows, so a region the player thinned out stays thin after a reload and every creature keeps its id:
-     [actorId, type, spawnerKey, x, y, hp, homeX, homeY, packId, flags, purse, fedAgo]   flags: 1 pack leader · 2 hidden
+     [actorId, type, spawnerKey, x, y, hp, homeX, homeY, packId, flags, purse, fedAgo, bag?]   flags: 1 pack leader · 2 hidden
+   bag (SF-QA-024): the creature's own pack once it has been rolled (snooped or robbed), as items with their uids. A row without
+   it means the pack was never rolled (its loot is rolled when needed); an empty bag means it was robbed bare and stays bare.
+   Older builds read the first twelve fields and ignore the bag; older saves have no bag, so nothing changes for them.
    unpackCreatures validates rows before anything is spawned from them: unknown species or spawners, broken numbers, a
-   repeated id and more creatures than a spawner can hold are dropped (and counted), never duplicated. */
+   repeated id and more creatures than a spawner can hold are dropped (and counted), never duplicated. A bag's broken or
+   repeated items are dropped (o.validItem); a bag that is not a list comes back empty, never refilled. */
 SIM.POP_VERSION = 1;
 const r1 = v => Math.round(v * 10) / 10;
-SIM.packCreatures = list => list.map(c => [c.id, c.type, c.sp, r1(c.x), r1(c.y), Math.max(1, Math.round(c.hp)), r1(c.hx), r1(c.hy), c.pack | 0, (c.lead ? 1 : 0) | (c.hidden ? 2 : 0), c.purse | 0, Math.max(0, Math.round(c.fedAgo || 0))]);
+SIM.packCreatures = list => list.map(c => { const r = [c.id, c.type, c.sp, r1(c.x), r1(c.y), Math.max(1, Math.round(c.hp)), r1(c.hx), r1(c.hy), c.pack | 0, (c.lead ? 1 : 0) | (c.hidden ? 2 : 0), c.purse | 0, Math.max(0, Math.round(c.fedAgo || 0))]; if (Array.isArray(c.bag)) r.push(c.bag); return r; });
 SIM.unpackCreatures = (rows, o) => {
-  const out = [], seen = new Set(), per = new Map(); let dropped = 0; const why = {};
+  const out = [], seen = new Set(), per = new Map(), uids = new Set(); let dropped = 0; const why = {};
   const drop = k => { dropped++; why[k] = (why[k] || 0) + 1; };
   const fin = v => typeof v === 'number' && Number.isFinite(v);
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!Array.isArray(r) || r.length < 8) { drop('shape'); continue; }
-    const [id, type, sp, x, y, hp, hx, hy, pack, flags, purse, fedAgo] = r;
+    const [id, type, sp, x, y, hp, hx, hy, pack, flags, purse, fedAgo, bag] = r;
     if (typeof id !== 'string' || !id) { drop('id'); continue; }
     if (seen.has(id)) { drop('duplicate'); continue; }
     if (!o.validType(type)) { drop('species'); continue; }
@@ -543,7 +547,12 @@ SIM.unpackCreatures = (rows, o) => {
     if ((per.get(sp) || 0) >= cap) { drop('over cap'); continue; }
     seen.add(id); per.set(sp, (per.get(sp) || 0) + 1);
     const max = o.maxHp(type);
-    out.push({ id, type, sp, x, y, hp: Math.min(max, Math.max(1, hp)), hx, hy, pack: fin(pack) ? pack | 0 : 0, lead: !!((flags | 0) & 1), hidden: !!((flags | 0) & 2), purse: fin(purse) ? Math.max(0, purse | 0) : 0, fedAgo: fin(fedAgo) ? Math.max(0, fedAgo) : 0 });
+    const c = { id, type, sp, x, y, hp: Math.min(max, Math.max(1, hp)), hx, hy, pack: fin(pack) ? pack | 0 : 0, lead: !!((flags | 0) & 1), hidden: !!((flags | 0) & 2), purse: fin(purse) ? Math.max(0, purse | 0) : 0, fedAgo: fin(fedAgo) ? Math.max(0, fedAgo) : 0 };
+    if (bag !== undefined && bag !== null) {   // a rolled pack: what is left in it, each item once; never refilled
+      if (!Array.isArray(bag)) { drop('bag'); c.bag = []; }
+      else c.bag = bag.filter(it => { const ok = it && typeof it === 'object' && (o.validItem ? o.validItem(it) : true) && Number.isFinite(it.uid) && !uids.has(it.uid); if (!ok) { drop('bag item'); return false; } uids.add(it.uid); return true; });
+    }
+    out.push(c);
   }
   return { list: out, dropped, why };
 };
