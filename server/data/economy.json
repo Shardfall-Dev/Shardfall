@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.130",
+ "build": "0.131",
  "world": "ece58b27",
  "posts": [
   {
@@ -17,8 +17,8 @@
    "role": "armourer",
    "kind": "shop",
    "name": "Ansel, armourer",
-   "x": 1406.48,
-   "y": 398.74,
+   "x": 1406.3,
+   "y": 397.67,
    "town": "mynoc"
   },
   {
@@ -125,8 +125,8 @@
    "role": "butcher",
    "kind": "shop",
    "name": "Hesk, butcher",
-   "x": 1372.64,
-   "y": 371.5,
+   "x": 1370.61,
+   "y": 372.62,
    "town": "mynoc"
   },
   {
@@ -269,8 +269,8 @@
    "role": "innkeeper",
    "kind": "shop",
    "name": "Bess Kettleby, publican",
-   "x": 1387.54,
-   "y": 372.3,
+   "x": 1381.72,
+   "y": 372.5,
    "town": "mynoc"
   },
   {
@@ -386,8 +386,8 @@
    "role": "musician",
    "kind": "shop",
    "name": "Lark, fiddler",
-   "x": 1361.56,
-   "y": 391.18,
+   "x": 1355.64,
+   "y": 391.5,
    "town": "mynoc"
   },
   {
@@ -404,8 +404,8 @@
    "role": "outfitter",
    "kind": "shop",
    "name": "Dalla, outfitter",
-   "x": 1390.61,
-   "y": 414.62,
+   "x": 1390.49,
+   "y": 413.68,
    "town": "mynoc"
   },
   {
@@ -496,6 +496,15 @@
    "name": "Nim Halloway, reagent seller",
    "x": 523,
    "y": 995.6,
+   "town": "abeerdoom"
+  },
+  {
+   "key": "rogue|Nell Cutter, dock fixer",
+   "role": "rogue",
+   "kind": "trainer",
+   "name": "Nell Cutter, dock fixer",
+   "x": 452.5,
+   "y": 1117.5,
    "town": "abeerdoom"
   },
   {
@@ -593,8 +602,8 @@
    "role": "stable",
    "kind": "trainer",
    "name": "Wat, stablehand",
-   "x": 1443.28,
-   "y": 402.9,
+   "x": 1444.25,
+   "y": 402.61,
    "town": "mynoc"
   },
   {
@@ -638,8 +647,8 @@
    "role": "tanner",
    "kind": "shop",
    "name": "Rurik, tanner",
-   "x": 1456.39,
-   "y": 413.35,
+   "x": 1458.54,
+   "y": 413.3,
    "town": "mynoc"
   },
   {
@@ -656,8 +665,8 @@
    "role": "tinker",
    "kind": "shop",
    "name": "Tess Copperpot, tinker",
-   "x": 1412.48,
-   "y": 398.83,
+   "x": 1412.39,
+   "y": 397.59,
    "town": "mynoc"
   },
   {
@@ -683,8 +692,8 @@
    "role": "trainer",
    "kind": "trainer",
    "name": "Veteran Gorm Ashby",
-   "x": 1343.85,
-   "y": 403.29,
+   "x": 1344.43,
+   "y": 402.03,
    "town": "mynoc"
   },
   {
@@ -701,8 +710,8 @@
    "role": "weighmaster",
    "kind": "shop",
    "name": "Sabine Coll, weighmaster",
-   "x": 1421.79,
-   "y": 384.5,
+   "x": 1423.71,
+   "y": 384.72,
    "town": "mynoc"
   },
   {
@@ -1431,6 +1440,10 @@
   "butcher": [
    "cooking"
   ],
+  "carpenter": [
+   "carpentry",
+   "lumberjacking"
+  ],
   "fishmonger": [
    "fishing"
   ],
@@ -1492,6 +1505,11 @@
   "reagents": [
    "alchemy",
    "tasteidentification"
+  ],
+  "rogue": [
+   "hiding",
+   "lockpicking",
+   "stealing"
   ],
   "scholar": [
    "cartography",
