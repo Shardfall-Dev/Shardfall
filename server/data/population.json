@@ -1,8 +1,8 @@
 {
  "format": 1,
- "build": "0.143",
- "world": "0586d2a1",
- "groundSha256": "fcbe21a2e8b031eab3aaefe23b58da4f4cd143469e3bd8ec5bd43439c765a13c",
+ "build": "0.142",
+ "world": "3d20ce69",
+ "groundSha256": "f8668134af681b6987c9f068bca94c200fb051d0b26a310132d67208b71750dc",
  "sightBlock": [
   3,
   7,
