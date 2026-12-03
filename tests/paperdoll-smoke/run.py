@@ -33,10 +33,11 @@ with sync_playwright() as p:
         if not pg.is_visible('#eqwin'): pg.keyboard.press('c'); pg.wait_for_timeout(400)
         res = {}
         for name, eq in [('plain', PLAIN), ('valorite', VAL), ('mixed', MIX), ('robe', ROBE)]:
-            pg.evaluate("e => { __SF.P.equip = e; }", eq); st = None
+            pg.evaluate("e => { __SF.P.equip = e; }", eq); st = None; prev = None
             for _ in range(60):
                 pg.wait_for_timeout(150); st = pg.evaluate(STATS)
-                if st and st['n'] > 200 and name != 'plain' or st and st['n'] > 200 and _ > 5: break
+                if st and st['n'] > 200 and _ > 5 and prev is not None and st['key'] == prev: break   # stable for two polls: every sheet and tint strip has loaded (a doll drawn mid-load shows the untinted outfit)
+                prev = st['key'] if st else None
             res[name] = st; ok(st is not None and st['n'] > 600, '%s %s: the doll canvas is drawn (%s px)' % (body, name, st and st['n']))
             pg.query_selector('#eqwin').screenshot(path='%s/%s_%s.png' % (SHOTS, body, name))
         keys = {k: v['key'] for k, v in res.items() if v}
