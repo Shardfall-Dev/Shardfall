@@ -1,107 +1,107 @@
 id	slot	bag	bag_note	doll	world	world_note
-axe	weapon	alias	painted tile of battleaxe	alias	alias	weapon_battle_axe (stand-in battleaxe)
-bardiche	weapon	alias	painted tile of glaive	alias	alias	weapon_glaive (stand-in glaive)
-bascinet	head	own	equipment-art piece, in its material	own	own	helm_bascinet
+axe	weapon	own	painted tile	own	own	weapon_axe
+bardiche	weapon	own	painted tile	own	own	weapon_bardiche
+bascinet	head	own	painted tile	own	own	helm_bascinet
 battleaxe	weapon	own	painted tile	own	own	weapon_battle_axe
-belt	belt	own	equipment-art piece, in its material	own	own	belt_belt
-blackstaff	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-bone_arms	arms	own	equipment-art piece, in its material	own	own	piece_bone_arms
-bone_chest	chest	own	equipment-art piece, in its material	own	own	piece_bone_chest
-bone_gloves	hands	own	equipment-art piece, in its material	own	own	piece_bone_hands
-bone_helm	head	own	equipment-art piece, in its material	own	own	helm_bone_helm
-bone_legs	legs	own	equipment-art piece, in its material	own	own	piece_bone_legs
-boneharvester	weapon	alias	painted tile of sword	alias	alias	weapon_longsword (stand-in sword)
-boots	feet	own	equipment-art piece, in its material	base	base	piece_common_feet
+belt	belt	own	painted tile	own	own	belt_belt
+blackstaff	weapon	own	painted tile	own	own	weapon_black_staff
+bone_arms	arms	own	painted tile	own	own	piece_bone_arms
+bone_chest	chest	own	painted tile	own	own	piece_bone_chest
+bone_gloves	hands	own	painted tile	own	own	piece_bone_hands
+bone_helm	head	own	painted tile	own	own	helm_bone_helm
+bone_legs	legs	own	painted tile	own	own	piece_bone_legs
+boneharvester	weapon	own	painted tile	own	own	weapon_bone_harvester
+boots	feet	own	painted tile	base	base	piece_common_feet
 bracelet	bracelet	missing		none	none	jewellery is not drawn
-broadsword	weapon	alias	painted tile of sword	alias	alias	weapon_longsword (stand-in sword)
+broadsword	weapon	own	painted tile	own	own	weapon_broadsword
 buckler	shield	own	painted tile	own	own	shield_wooden_shield
-butcherknife	weapon	alias	painted tile of knife	alias	alias	weapon_knife (stand-in knife)
-chain_coif	head	own	equipment-art piece, in its material	own	own	helm_chain_coif
-chain_leggings	legs	own	equipment-art piece, in its material	own	own	piece_chain_legs
-chain_tunic	chest	alias	painted tile of chain	own	own	piece_chain_chest
-cleaver	weapon	alias	painted tile of hatchet	alias	alias	weapon_hatchet (stand-in hatchet)
-cloak	cloak	own	equipment-art piece, in its material	own	own	outfit_cloak
-closed_helm	head	own	equipment-art piece, in its material	own	own	helm_closed_helm
+butcherknife	weapon	own	painted tile	own	own	weapon_butcher_knife
+chain_coif	head	own	painted tile	own	own	helm_chain_coif
+chain_leggings	legs	own	painted tile	own	own	piece_chain_legs
+chain_tunic	chest	own	painted tile	own	own	piece_chain_chest
+cleaver	weapon	own	painted tile	own	own	weapon_cleaver
+cloak	cloak	own	painted tile	own	own	outfit_cloak
+closed_helm	head	own	painted tile	own	own	helm_closed_helm
 cloth_cap	head	own	painted tile	own	own	helm_cloth_cap
-cloth_gloves	hands	missing		base	base	piece_common_hands
-club	weapon	alias	painted tile of mace	alias	alias	weapon_war_mace (stand-in mace)
-compositebow	weapon	alias	painted tile of shortbow	alias	alias	weapon_shortbow (stand-in shortbow)
-crescentblade	weapon	alias	painted tile of glaive	alias	alias	weapon_glaive (stand-in glaive)
+cloth_gloves	hands	own	painted tile	base	base	piece_common_hands
+club	weapon	own	painted tile	own	own	weapon_club
+compositebow	weapon	own	painted tile	own	own	weapon_composite_bow
+crescentblade	weapon	own	painted tile	own	own	weapon_crescent_blade
 crossbow	weapon	own	painted tile	own	own	weapon_crossbow
-cutlass	weapon	alias	painted tile of sword	alias	alias	weapon_longsword (stand-in sword)
+cutlass	weapon	own	painted tile	own	own	weapon_cutlass
 dagger	weapon	own	painted tile	own	own	weapon_dagger
-doubleaxe	weapon	alias	painted tile of battleaxe	alias	alias	weapon_battle_axe (stand-in battleaxe)
-doublestaff	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-dragon_arms	arms	own	equipment-art piece, in its material	own	own	piece_dragon_arms
-dragon_chest	chest	own	equipment-art piece, in its material	own	own	piece_dragon_chest
-dragon_gloves	hands	own	equipment-art piece, in its material	own	own	piece_dragon_hands
-dragon_helm	head	own	equipment-art piece, in its material	own	own	helm_dragon_helm
-dragon_legs	legs	own	equipment-art piece, in its material	own	own	piece_dragon_legs
-executionersaxe	weapon	alias	painted tile of battleaxe	alias	alias	weapon_battle_axe (stand-in battleaxe)
+doubleaxe	weapon	own	painted tile	own	own	weapon_double_axe
+doublestaff	weapon	own	painted tile	own	own	weapon_double_staff
+dragon_arms	arms	own	painted tile	own	own	piece_dragon_arms
+dragon_chest	chest	own	painted tile	own	own	piece_dragon_chest
+dragon_gloves	hands	own	painted tile	own	own	piece_dragon_hands
+dragon_helm	head	own	painted tile	own	own	helm_dragon_helm
+dragon_legs	legs	own	painted tile	own	own	piece_dragon_legs
+executionersaxe	weapon	own	painted tile	own	own	weapon_executioner_axe
 garment	tunic	own	painted tile	missing	missing	
 glaive	weapon	own	painted tile	own	own	weapon_glaive
-gnarledstaff	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-great_helm	head	own	equipment-art piece, in its material	own	own	helm_plate_helm
+gnarledstaff	weapon	own	painted tile	own	own	weapon_gnarled_staff
+great_helm	head	own	painted tile	own	own	helm_plate_helm
 hammer	weapon	own	painted tile	own	own	weapon_war_hammer
-hammerpick	weapon	alias	painted tile of hammer	alias	alias	weapon_war_hammer (stand-in hammer)
+hammerpick	weapon	own	painted tile	own	own	weapon_hammer_pick
 hatchet	weapon	own	painted tile	own	own	weapon_hatchet
-heater_shield	shield	own	equipment-art piece, in its material	own	own	shield_heater_shield
+heater_shield	shield	own	painted tile	own	own	shield_heater_shield
 heavycrossbow	weapon	own	painted tile	own	own	weapon_heavy_crossbow
-katana	weapon	alias	painted tile of sword	alias	alias	weapon_longsword (stand-in sword)
-kite_shield	shield	own	equipment-art piece, in its material	own	own	shield_kite_shield
+katana	weapon	own	painted tile	own	own	weapon_katana
+kite_shield	shield	own	painted tile	own	own	shield_kite_shield
 knife	weapon	own	painted tile	own	own	weapon_knife
 kryss	weapon	own	painted tile	own	own	weapon_kryss
-lance	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-largebattleaxe	weapon	alias	painted tile of battleaxe	alias	alias	weapon_battle_axe (stand-in battleaxe)
-leather_cap	head	own	equipment-art piece, in its material	own	own	helm_leather_cap
-leather_gloves	hands	own	equipment-art piece, in its material	own	own	piece_leather_hands
+lance	weapon	own	painted tile	own	own	weapon_lance
+largebattleaxe	weapon	own	painted tile	own	own	weapon_large_battle_axe
+leather_cap	head	own	painted tile	own	own	helm_leather_cap
+leather_gloves	hands	own	painted tile	own	own	piece_leather_hands
 leather_gorget	neck	own	painted tile	own	own	neck_leather_gorget
-leather_leggings	legs	own	equipment-art piece, in its material	own	own	piece_leather_legs
-leather_sleeves	arms	own	equipment-art piece, in its material	own	own	piece_leather_arms
-leather_tunic	chest	alias	painted tile of leather	own	own	piece_leather_chest
-mace	weapon	own	painted tile	own	own	weapon_war_mace
-maul	weapon	alias	painted tile of hammer	alias	alias	weapon_war_hammer (stand-in hammer)
-metal_shield	shield	own	equipment-art piece, in its material	own	own	shield_metal_shield
+leather_leggings	legs	own	painted tile	own	own	piece_leather_legs
+leather_sleeves	arms	own	painted tile	own	own	piece_leather_arms
+leather_tunic	chest	own	painted tile	own	own	piece_leather_chest
+mace	weapon	own	painted tile	own	own	weapon_mace
+maul	weapon	own	painted tile	own	own	weapon_maul
+metal_shield	shield	own	painted tile	own	own	shield_metal_shield
 necklace	necklace	missing		none	none	jewellery is not drawn
-norse_helm	head	own	equipment-art piece, in its material	own	own	helm_norse_helm
-open_helm	head	own	equipment-art piece, in its material	own	own	helm_open_helm
+norse_helm	head	own	painted tile	own	own	helm_norse_helm
+open_helm	head	own	painted tile	own	own	helm_open_helm
 pickaxe	weapon	own	painted tile	own	own	weapon_pickaxe
-pike	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-plate_arms	arms	own	equipment-art piece, in its material	own	own	piece_plate_arms
-plate_chest	chest	alias	painted tile of plate	own	own	piece_plate_chest
-plate_gauntlets	hands	own	equipment-art piece, in its material	own	own	piece_plate_hands
+pike	weapon	own	painted tile	own	own	weapon_pike
+plate_arms	arms	own	painted tile	own	own	piece_plate_arms
+plate_chest	chest	own	painted tile	own	own	piece_plate_chest
+plate_gauntlets	hands	own	painted tile	own	own	piece_plate_hands
 plate_gorget	neck	own	painted tile	own	own	neck_plate_gorget
-plate_helm	head	own	equipment-art piece, in its material	own	own	helm_plate_helm
-plate_leggings	legs	own	equipment-art piece, in its material	own	own	piece_plate_legs
-quarterstaff	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-repeatingcrossbow	weapon	alias	painted tile of crossbow	alias	alias	weapon_crossbow (stand-in crossbow)
+plate_helm	head	own	painted tile	own	own	helm_plate_helm
+plate_leggings	legs	own	painted tile	own	own	piece_plate_legs
+quarterstaff	weapon	own	painted tile	own	own	weapon_quarterstaff
+repeatingcrossbow	weapon	own	painted tile	own	own	weapon_repeating_crossbow
 ring	ring	missing		none	none	jewellery is not drawn
-ringmail_gloves	hands	own	equipment-art piece, in its material	own	own	piece_chain_hands
-ringmail_leggings	legs	own	equipment-art piece, in its material	own	own	piece_chain_legs
-ringmail_sleeves	arms	own	equipment-art piece, in its material	own	own	piece_chain_arms
-ringmail_tunic	chest	own	equipment-art piece, in its material	own	own	piece_chain_chest
-robe	robe	own	equipment-art piece, in its material	own	own	outfit_robe
-sai	weapon	alias	painted tile of dagger	alias	alias	weapon_dagger (stand-in dagger)
-scepter	weapon	alias	painted tile of mace	alias	alias	weapon_war_mace (stand-in mace)
-scimitar	weapon	alias	painted tile of sword	alias	alias	weapon_longsword (stand-in sword)
-scythe	weapon	alias	painted tile of glaive	alias	alias	weapon_glaive (stand-in glaive)
-shirt	shirt	alias	painted tile of clothvest	base	base	common clothes in the creator colour / dye
+ringmail_gloves	hands	own	painted tile	own	own	piece_chain_hands
+ringmail_leggings	legs	own	painted tile	own	own	piece_chain_legs
+ringmail_sleeves	arms	own	painted tile	own	own	piece_chain_arms
+ringmail_tunic	chest	own	painted tile	own	own	piece_chain_chest
+robe	robe	own	painted tile	own	own	outfit_robe
+sai	weapon	own	painted tile	own	own	weapon_sai
+scepter	weapon	own	painted tile	own	own	weapon_scepter
+scimitar	weapon	own	painted tile	own	own	weapon_scimitar
+scythe	weapon	own	painted tile	own	own	weapon_scythe
+shirt	shirt	own	painted tile	base	base	common clothes in the creator colour / dye
 shoes	feet	own	painted tile	base	base	piece_common_feet
 shortbow	weapon	own	painted tile	own	own	weapon_shortbow
-shortspear	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
+shortspear	weapon	own	painted tile	own	own	weapon_short_spear
 spear	weapon	own	painted tile	own	own	weapon_spear
-studded_gloves	hands	own	equipment-art piece, in its material	own	own	piece_leather_hands
+studded_gloves	hands	own	painted tile	own	own	piece_leather_hands
 studded_gorget	neck	own	painted tile	own	own	neck_studded_gorget
-studded_leggings	legs	own	equipment-art piece, in its material	own	own	piece_leather_legs
-studded_sleeves	arms	own	equipment-art piece, in its material	own	own	piece_leather_arms
-studded_tunic	chest	own	equipment-art piece, in its material	own	own	piece_leather_chest
+studded_leggings	legs	own	painted tile	own	own	piece_leather_legs
+studded_sleeves	arms	own	painted tile	own	own	piece_leather_arms
+studded_tunic	chest	own	painted tile	own	own	piece_leather_chest
 sword	weapon	own	painted tile	own	own	weapon_longsword
-tabard	tunic	missing		own	own	outfit_tabard
-tetsubo	weapon	alias	painted tile of hammer	alias	alias	weapon_war_hammer (stand-in hammer)
+tabard	tunic	own	painted tile	own	own	outfit_tabard
+tetsubo	weapon	own	painted tile	own	own	weapon_tetsubo
 trousers	trousers	own	painted tile	base	base	common clothes in the creator colour / dye
-twohandedaxe	weapon	alias	painted tile of battleaxe	alias	alias	weapon_battle_axe (stand-in battleaxe)
-vikingsword	weapon	alias	painted tile of sword	alias	alias	weapon_longsword (stand-in sword)
+twohandedaxe	weapon	own	painted tile	own	own	weapon_two_handed_axe
+vikingsword	weapon	own	painted tile	own	own	weapon_northern_sword
 waraxe	weapon	own	painted tile	own	own	weapon_war_axe
-warfork	weapon	alias	painted tile of spear	alias	alias	weapon_spear (stand-in spear)
-warmace	weapon	own	painted tile	alias	alias	weapon_war_mace (stand-in mace)
-wooden_shield	shield	own	equipment-art piece, in its material	own	own	shield_wooden_shield
+warfork	weapon	own	painted tile	own	own	weapon_war_fork
+warmace	weapon	own	painted tile	own	own	weapon_war_mace
+wooden_shield	shield	own	painted tile	own	own	shield_wooden_shield
