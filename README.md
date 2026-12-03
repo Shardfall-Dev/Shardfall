@@ -236,6 +236,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
 - **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
 
+## vNEXT — Abeerdoom: trades, culture and homes
+
+- **Guild Street, Crown Road and the Crown Office** are trade streets: demonstration racks and stock at the Kingsforge and Steelward Armoury fronts, lumber and hides at the joinery and tannery, signs and planters at the Crown Office, banners at the Hall of the Free Guilds, material racks and stock at every workshop's service side, lamp pairs along the streets and planted trees along Crown Road (the road itself stays clear). The Drawbridge inn gets a hitching rail and a trough, the Mint torch posts and weapon racks.
+- **The Lute Quarter and Lyre Garden**: low beds and lamps frame the conservatory approach, stone benches ring the bandstand, the Lute & Laurel and the Drawbridge have a courtyard of benches and barrels behind them, the clothier dries cloth on a line.
+- **East residential blocks**: every home in the capital's trade and east districts has flowerpots or a planter at its door and one rear composition (vegetable plot, washing line, beehives, chicken coop, woodpile). **Gazebo Garden** has a loop of stone benches, beds and shrubs around the gazebo, lamps and a looser planted ring; the **Hall of Lanterns** has a clear formal approach with braziers, lamps, beds and tree planters; Mercy House, the Azure Spire, Mortar & Moon, the Watch House and the Trading House have their own kits.
+- **East Gate rest bay**: the paved plaza keeps its road band open, with three way-signs, lamps and two benches at its edges, and a shaded rest bay south of it (trees, benches, a trough, a hitching rail, beds).
+- Seventeen more authored decoration zones (596 slots, all placed; `TD_AUTHORED` in `src/towndecor.js`, written by `tools/abeerdoom/stage4/`). Walk times are unchanged, every other town's decoration and the earlier zones are unchanged. Server world export regenerated (115 fewer colliders). No save change.
+- Report and before/after screenshots: `docs/design/abeerdoom-urban-masterplan/STAGE4_REPORT.md`; next stage: `STAGE5_HANDOFF.md` (urban life).
+
 ## vNEXT — Abeerdoom: East market and the quays
 
 - **The East market is a neighbourhood market.** It used to get four knight statues, a flower cart and two stalls from the automatic plaza pass. It now has seven everyday stalls (produce, bread, a butcher, cloth, pottery, fish, a second greengrocer) in two short rows facing a clear aisle, stock at their backs, a small garden on the west, one compact seating node, a scribe's pitch across East Row from Inkwell & Quill, and low planting and lamps on its margins. The East Bank forecourt stays open and only framed.
