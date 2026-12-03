@@ -11040,6 +11040,7 @@ function npcDies(e, src) {
   e.pack = SF.newContainer('pack', e.actorId);
   for (const s in e.equip) e.equip[s] = npcdRealItem(e.equip[s]);
   if (L && Array.isArray(L.cargo) && L.cargo.length) { e.pack.items.push(...L.cargo); L.cargo = []; }   // the merchant's cargo is on his body (v0.43)
+  npcPackToBody(e, e.pack);   // what was left in the pack they carried (snooped, robbed or untouched) is on the body too
   const gold = SIM.npcdPurse(L && L.prof, L && L.gold, R(), NPCD.cfg); if (gold > 0) e.pack.items.push(SF.newItem('gold', gold)); if (L && Number.isFinite(L.gold)) L.gold = 0;
   const body = SF.deathTransaction(e, GT, { x: e.x, y: e.y }); body.owner = e.actorId; body.key = e.actorId + '@' + GT.toFixed(2);
   addEnt({ kind: 'corpse', npcBody: e.actorId, name: npcdFirst(e) + "'s body", x: e.x, y: e.y, cont: body, expires: body.expires, gear: look, t0: GT, sect: e.sect || 0 });
@@ -13928,8 +13929,31 @@ function untrapUse(item, snare) {   // snare: a revealed world snare already cho
   P.cdA.untrap = 0; log('There is no known trap here.', '#ffb070');
 }
 /* ---- Stealing (and Snooping's open pack, phase D) ---- */
+/* Townsfolk packs (snooped or robbed) persist: a rolled pack is saved by actor id (the save's `npcPacks`), so a reload brings back
+   exactly what is left, never a refilled pack. An NPC adventurer's pack is its real pack (src/adventurers.js, saved with it). When a
+   townsperson dies, the body holds what was left in the pack; they come back with a new pack (packGen: a different roll). */
+const NPCPACK = { orphans: {} };   // saved rows whose NPC is not in the world at load (kept for the next save)
+const npcPackKey = e => e && e.kind === 'npc' && !e.adv && !e.online && !e.dev && e.actorId ? e.actorId : null;
+const npcPackItems = a => Array.isArray(a) ? a.filter(it => it && SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0) : [];
+function npcPacksSave() {
+  const out = Object.assign({}, NPCPACK.orphans), seen = new Set();
+  for (const e of [...ents, ...(typeof LIFE !== 'undefined' ? LIFE.npcs : [])]) { const k = npcPackKey(e); if (!k || seen.has(k)) continue; seen.add(k); delete out[k];
+    if (!e.pack2 && !(e.packGen > 0)) continue; const r = {}; if (e.pack2) r.items = e.pack2.items; if (e.packGen > 0) r.gen = e.packGen; out[k] = r; }
+  return out;
+}
+function npcPacksLoad(s) {
+  NPCPACK.orphans = {}; if (!s || typeof s !== 'object' || Array.isArray(s)) return; const by = new Map();
+  for (const e of [...ents, ...(typeof LIFE !== 'undefined' ? LIFE.npcs : [])]) { const k = npcPackKey(e); if (k && !by.has(k)) by.set(k, e); }
+  for (const k in s) { const r = s[k]; if (!r || typeof r !== 'object') continue; const e = by.get(k), gen = Number.isFinite(r.gen) && r.gen > 0 ? Math.floor(r.gen) : 0, items = Array.isArray(r.items) ? npcPackItems(r.items) : null;
+    if (!e) { NPCPACK.orphans[k] = Object.assign({}, items ? { items } : {}, gen ? { gen } : {}); continue; }
+    if (gen) e.packGen = gen; if (items) { const c = SF.newContainer('pack', k); c.items = items; e.pack2 = c; } }
+}
+function npcPacksScan(scan) { for (const e of [...ents, ...(typeof LIFE !== 'undefined' ? LIFE.npcs : [])]) if (npcPackKey(e) && e.pack2) e.pack2.items.forEach(scan); for (const k in NPCPACK.orphans) (NPCPACK.orphans[k].items || []).forEach(scan); }
+/* a townsperson dies: the rest of their pack goes on the body (npcDies), and the one who comes back carries a new pack */
+function npcPackToBody(e, body) { if (!npcPackKey(e)) return; const pk = npcPack(e); body.items.push(...pk.items); pk.items = []; delete e.pack2; e.packGen = (e.packGen || 0) + 1; }
 function npcPack(e) {
-  if (e.pack2) return e.pack2; const rng = mulberry(hash(e.id * 977 + (e.actorId ? e.actorId.length : 0), 41)), c = SF.newContainer('pack', e.actorId || e.id), add = (id, a, b) => { const q = a + Math.floor(rng() * (b - a + 1)); if (q > 0) c.items.push(SF.newItem(id, q, SF.ITEMS[id].stack ? null : { cond: 100 })); };
+  if (e.adv && e.pack) return e.pack;   // an adventurer's own pack: what you steal is gone from it, and it is saved with them
+  if (e.pack2) return e.pack2; const rng = mulberry(hash(e.id * 977 + (e.actorId ? e.actorId.length : 0) + (e.packGen || 0) * 7919, 41)), c = SF.newContainer('pack', e.actorId || e.id), add = (id, a, b) => { const q = a + Math.floor(rng() * (b - a + 1)); if (q > 0) c.items.push(SF.newItem(id, q, SF.ITEMS[id].stack ? null : { cond: 100 })); };
   if (e.kind === 'mon') { const d = MON[e.type]; for (const k in d.loot) add(k, d.loot[k][0], d.loot[k][1]); if (e.purse) { c.items.push(SF.newItem('gold', e.purse)); e.purse = 0; } }
   else { add('gold', 3, 25); const role = { apothecary: ['vial', 'marshroot'], reagents: ['blacksalt', 'shelldust'], mage: ['blankscroll', 'black_pearl'], smith: ['ironshard', 'rivet'], tinker: ['lockpick', 'ironshard'], provisioner: ['bandage', 'travelloaf'], fishmonger: ['fish', 'fish'], healer: ['bandage', 'bandage'], innkeeper: ['cookedmeat', 'softcheese'], tailor: ['cloth', 'strap'], scholar: ['blankmap', 'blankscroll'] }[e.role] || ['travelloaf', 'softcheese'];
     add(role[0], 1, 4); add(role[1], 0, 3); if (rng() < .3) add('bandage', 1, 3); }
@@ -15987,9 +16011,9 @@ function saveData() {
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT) }));   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
-    npcdScanItems(scan); remainsScan(scan); lifeScanItems(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43): real uids
+    npcdScanItems(scan); remainsScan(scan); lifeScanItems(scan); npcPacksScan(scan);   // + townsfolk packs that were snooped or robbed   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43): real uids
     const adv = advSave(); advScanItems(adv, scan);   // NPC adventurers (v0.36): their items carry real uids
-    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, remains: remainsSave(), uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
+    return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, npcPacks: npcPacksSave(), remains: remainsSave(), uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
   }
 }
 /* another tab of the same game wrote the save: stop saving here so the two never overwrite each other's progress */
@@ -16126,7 +16150,7 @@ function boot(saved, fresh) {
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
   NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
-  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); remainsLoad(saved && saved.remains); seedTraps();
+  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); npcPacksLoad(saved && saved.npcPacks); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
@@ -16177,7 +16201,7 @@ Object.assign(window.__SF, { ACT, lootGuard, ghostBody, playerDies, resurrect, f
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)
-Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
+Object.assign(window.__SF, { skillCheck, skillUse, noteLearn, SKUI, SKLOG, useAbility, ABIL, TASKS, pickTap, tameStart, loreUse, vetStart, feedPet, peaceUse, enticeUse, provokeStart, provokeUse, stealStart, npcPack, npcPacksSave, NPCPACK, poisonApply, lockUse, untrapUse, stealthUse, hide, finishHide, reveal, trackStart, trackFollow, magicStrike, petLoyaltyTick, petCommand, evalUse, meditate, playMusic, tamedPets, chestTrapRoll, itemSkill, eat, CHESTS, cdLeft, onPlayerMoved, begUse, campUse, lightKindling, makeCamp, forensicUse, herdPick, herdUse, snoopUse, spiritUse, digUse, treasureUp, newTreasureMap, magicLoot, CAMPS, ITEM_SKILL, ghostSpeech, killMon, MG: SF.MAGERY });
 /* ================= HOLLOWDEEP (v0.91): the mining dungeon under the Northern Ridge ================= /
    The first of the five sealed frontier mouths to open (plan: docs/design/DUNGEONS.md). Despair under the mountain: an abandoned mining
    deep, dark and wet. Three levels, each harder than the one above, each with more and better ore than the one above:

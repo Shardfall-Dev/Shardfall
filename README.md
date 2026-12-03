@@ -174,6 +174,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — stolen goods stay stolen from townsfolk and adventurers
+
+- **Townsfolk packs persist.** A townsperson's pack, once snooped or robbed, is saved by their actor id (the save's new optional `npcPacks` block). After a reload they carry exactly what was left, with the same items, never a refilled pack. Untouched packs are still rolled only when someone looks. Older saves load unchanged (no block: nobody has been robbed). The save's item uid counter covers these packs.
+- **Adventurers are robbed from their real pack.** Snooping or stealing from an NPC adventurer now shows and takes from the pack they really carry (saved with them), instead of a separate made-up pack.
+- **Death and return.** A townsperson's body holds what was left in their pack along with their purse and clothes ("the body holds everything they carried"). When they come back they carry a new pack, a different roll (`packGen`, saved), so a robbed person is not refilled by a reload and a killed one is not emptied for ever.
+- Test: `python3 tests/loot-smoke/townsfolk_steal_persist.py Shardfall_v0.120.html` (also run by `tests/loot-smoke/run.py`).
+
 ## vNEXT — people walk instead of shuffling (animation overhaul)
 
 Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he is bent in half". Diagnosis: the 3D walk and run sheets took 8 frames spread across a whole 4-second clip, so every frame landed in a different step (the run even aliased backwards); the idle was 4 near-identical frames; the war walk was a deep crouch; and the cycle ran on the clock while people moved at any speed.
