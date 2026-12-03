@@ -179,6 +179,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — three QA regressions fixed (items, counter orders, server data version)
+
+- A non-stacking item (a dagger, a sword) with more than one unit is now an invalid item shape: `SF.itemShapeOk`, `EQ.audit` and `EQ.canEquip` refuse it, and `EQ.normalize` repairs a loaded save by splitting it into that many single items (no unit is lost).
+- The counter refuses a purchase of more than one non-stacking item before it reaches `ACT.buy` (the normal UI only offers one; a console or scripted order took the gold and stock for several and delivered one).
+- `server/data/*.json` build numbers match the client again. `tools/export-world.py --check` now also compares the build number when `EXPORT_CHECK_BUILD=1`, which the merge queue sets, so a renumbering at merge time re-exports.
+- Counters only: `MKT.stats.extGold` totals gold the open-market fallback pays adventurers from outside the town (the fallback itself is unchanged), and `tests/qa/economy-soak.py` runs a seeded multi-day economy soak. Regression tests: `node --test tests/qa/adversarial-v0144.test.cjs`.
+
 ## v0.144 — the Sunken Bell moves next to Abeerdoom
 
 - The beginner dungeon is now a short walk from the capital: a ruin on the harbour shore about 80 m south-west of the West Gate (`ZONES.bellsite`, `genBellSite` in `src/game.js`), with a dirt path from the West Road, a lamp, the fallen bell and a signpost. The West Gate sign and the city guards point the way. Its three levels and the Bellkeeper are unchanged.
