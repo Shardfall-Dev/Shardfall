@@ -174,6 +174,23 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Abeerdoom starter fixes: one objective everywhere, Brann at the counter, a kitchen fire; First Iron
+
+- **The journal tracks what the HUD and map track.** A new Abeerdoom character's journal (L) opened on the Saltmarsh errand ("Now: Speak to the Quaywarden") while the HUD and map pointed at Lord Scottish, and its safety note described the Quay. Every journal tab now starts with **Tracked:** (the same objective as the HUD chip, the map `!` and the guide arrow). Abeerdoom characters get an **Abeerdoom** tab: the court step (struck through after the audience, with what to do next), the First Iron suggestion for miners, and where the guard protects you (streets, squares, castle, docks), the unguarded cemetery, and the full-loot ground outside the walls. The Quay tab shows the beacon errand as "not started" until you take it; Saltmarsh characters see it as before.
+- **Outside the gates the place name says wilderness.** The city's zone box reaches past the West Gate and the walls (about 10,000 tiles where wolves and bandits roam) and was labelled "Abeerdoom · protected" although death there is full loot. Unguarded ground in the box now reads "Abeerdoom outskirts · wilderness".
+- **Quaywarden Brann acts only beside you.** Accept, Take a new wick, Claim reward and Collect are refused once you walk off (the same 4-tile counter rule as shops); a refused click changes nothing. Guild quest buttons (Accept, Show and claim, Collect) follow the same rule. Accepting needs room for the wick.
+- **The beacon reward respects your pack.** At full weight or slots the 5 bandages and 40 gold wait with Brann (a `?` over him, a **Collect** button); whatever fits is paid, the rest stays owed, and it is paid exactly once (saved in `quest.owed`, an optional field: no save-format change).
+- **The Castle Kitchens have a public cooking fire**: a hearth against the north wall, east of the butcher's block and clear of the south door. Interact beside it opens cooking (grill fish, cook meat).
+- **Creator note tells the truth.** In the world the 3D sprite shows the body you chose and your shirt colour; skin tone, hair, beard and cloak are only on the portrait for now.
+- **Tests:** `tests/abeerdoom-smoke/run.py` adds the journal, outskirts label, Brann range and capacity, reload and kitchen checks; `tests/sfx-smoke` and `tests/backpack-smoke` stand beside Brann before using his buttons.
+
+### First Iron (Abeerdoom tutorial 1, from PR #152)
+
+- **Greta Delve, the mine foreman, offers First Iron** (gold `!` over her head; the **Work** tab of her shop). Mine 3 iron ore at the mountain face by the King's Mine mouth, smelt 1 iron bar at the mine forge, show the bar to Greta (you keep it). Reward: 20 gold and a second, starter-flagged pickaxe, paid once. Smelting rolls Blacksmithy, not Mining, so the step shows your real chance (about 39% for a pure miner) and a failed try costs 1 ore; the guide arrow then points back to the same face. Anyone may take it; nothing is accepted until you press Accept.
+- **Creator suggestion:** a new Abeerdoom character who chose Mining gets a note and a "Suggested for you" card at the top of the journal (Track Greta / Later). The court stays the first objective until tracked.
+- Same state dictionary as the Quay guild quests (`P.quest.guild`), the reward waits owed when the pack is full: no save-format change. Offline only (the server has no mining, crafting or quests).
+- **Tests:** `tests/abeerdoom-smoke/run.py` walks a pure miner through offer, mining, a forced failed smelt, retry, turn-in, a second claim, reload and a full pack.
+
 ## vNEXT — people walk instead of shuffling (animation overhaul)
 
 Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he is bent in half". Diagnosis: the 3D walk and run sheets took 8 frames spread across a whole 4-second clip, so every frame landed in a different step (the run even aliased backwards); the idle was 4 near-identical frames; the war walk was a deep crouch; and the cycle ran on the clock while people moved at any speed.
@@ -305,13 +322,6 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Tests:** new `tests/loot-smoke/run.py` (Playwright, real fight/death/resurrection with the real loot buttons; CI).
 - `tests/chest-smoke/run.py` — chest lifecycle in Chrome (SF-QA-011, SF-QA-013): Open Seal then Interact fires the armed trap once, picked and disarmed chests, rune plus ordinary trap, lethal traps and the ghost, a dropped last pick, Open Seal while picking, duplicate, out-of-reach and gone-chest completions, the lockbox, save and reload: `python3 tests/chest-smoke/run.py Shardfall_v0.113.html`
 - **Tests:** new `tests/chest-smoke/run.py` (Playwright, the real Open Seal, Interact, Drop and lockpick task; CI). `tests/magery-smoke/spells.js` now expects Open Seal to leave the lid shut.
-
-## vNEXT — First Iron (Abeerdoom tutorial 1)
-
-- **Greta Delve, the mine foreman, offers First Iron** (gold `!` over her head; the **Work** tab of her shop). Mine 3 iron ore at the mountain face by the King's Mine mouth, smelt 1 iron bar at the mine forge, show the bar to Greta (you keep it). Reward: 20 gold and a second, starter-flagged pickaxe, paid once. Smelting rolls Blacksmithy, not Mining, so the step shows your real chance (about 39% for a pure miner) and a failed try costs 1 ore; the guide arrow then points back to the same face. Anyone may take it; nothing is accepted until you press Accept.
-- **Creator suggestion:** a new Abeerdoom character who chose Mining gets a note and a "Suggested for you" card at the top of the journal (Track Greta / Later). The court stays the first objective until tracked.
-- Same state dictionary as the Quay guild quests (`P.quest.guild`), the reward waits owed when the pack is full: no save-format change. Offline only (the server has no mining, crafting or quests).
-- **Tests:** `tests/abeerdoom-smoke/run.py` walks a pure miner through offer, mining, a forced failed smelt, retry, turn-in, a second claim, reload and a full pack.
 
 ## v0.108 — GM spawn list shows the chosen material and quality
 

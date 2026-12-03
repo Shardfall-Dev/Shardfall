@@ -209,7 +209,7 @@ with sync_playwright() as pw:
     J(page, "__SF.setRng(null)")
 
     # ---------- starter quest ----------
-    clear(page); J(page, "(() => { const S = __SF; S.Q.beacon = 0; S.ACT.qaccept(); S.Q.beacon = 2; S.ACT.qturn(); })()"); page.wait_for_timeout(200)
+    clear(page); J(page, "(() => { const S = __SF, qw = S.ents.find(e => e.role === 'quaywarden'); S.P.x = qw.x; S.P.y = qw.y + 1; S.P.talkTo = qw; S.Q.beacon = 0; S.ACT.qaccept(); S.P.talkTo = qw; S.Q.beacon = 2; S.ACT.qturn(); })()"); page.wait_for_timeout(200)
     check('starter quest: accept and reward cues on the stage changes', [e for e in played(page) if not e.startswith('world.')] == ['quest.accept', 'quest.complete'], played(page))   # random ambience may fall in the window
 
     # ---------- concurrency, concealment, zone change ----------

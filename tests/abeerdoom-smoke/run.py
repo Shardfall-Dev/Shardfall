@@ -95,7 +95,7 @@ with sync_playwright() as p:
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs
   r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")
-  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
   # 8b. the King's Mine: a mountain and a cave floor that are ore everywhere (UO-style), a pickaxe brings ore out of both
   r = run(pg, """let cliff = 0, floor = 0, reach = 0; const [x0, y0, x1, y1] = S.AB_PLAN.mine.rect;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const m = S.AB.mine && S.abMineAt(x, y), n = S.nodeAt(x, y); if (m === 1 && n && n.skill === 'mining') cliff++; if (m === 2 && n && n.skill === 'mining') floor++; }
@@ -143,10 +143,10 @@ with sync_playwright() as p:
   check(r['tabDefault'] and r['claimBtn'] and r['state'] == 'done' and r['dGold'] == 20 and r['dPick'] == 1 and r['newPick'] >= 2 and r['bar'] == 1 and r['track'] is None and r['dGold2'] == 20 and r['dPick2'] == 1 and r['owed'] == 0,
         'turn-in pays exactly 20 gold and one starter-flagged pickaxe, keeps the bar, and a second claim or collect pays nothing', r)
   pg.evaluate("() => __SF.save()"); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)
-  r = pg.evaluate("() => { const S = __SF, SF = S.SF, q = S.gq('FI1'); S.ACT.gqclaim({ q: 'FI1' }); return { s: q.s, pending: q.pending || 0, items: (q.pendingItems || []).length, picks: SF.count(S.P.pack, 'pickaxe'), gold: SF.count(S.P.pack, 'gold') }; }")
+  r = pg.evaluate("() => { const S = __SF, SF = S.SF, q = S.gq('FI1'), g = S.ents.find(e => e.kind === 'npc' && e.name.startsWith('Greta Delve')); S.P.x = g.x; S.P.y = g.y + 1.5; S.P.talkTo = g; S.ACT.gqclaim({ q: 'FI1' }); return { s: q.s, pending: q.pending || 0, items: (q.pendingItems || []).length, picks: SF.count(S.P.pack, 'pickaxe'), gold: SF.count(S.P.pack, 'gold') }; }")
   check(r['s'] == 'done' and r['pending'] == 0 and r['items'] == 0 and r['picks'] == 2, 'after a save and reload First Iron is still done and a claim pays nothing more', r)
   # a full pack never loses the reward: it waits owed, and is paid once when there is room
-  r = run(pg, """const q = S.gq('FI1'); q.pending = 20; q.pendingItems = [{ id: 'pickaxe', starter: true }]; const g0 = SF.count(P.pack, 'gold'), p0 = SF.count(P.pack, 'pickaxe');
+  r = run(pg, """tp(595.5, 851.4); talkTo('Greta Delve'); const q = S.gq('FI1'); q.pending = 20; q.pendingItems = [{ id: 'pickaxe', starter: true }]; const g0 = SF.count(P.pack, 'gold'), p0 = SF.count(P.pack, 'pickaxe');
     const bag = P.pack.items.slice(); P.pack.items.push(SF.newItem('ironbar', 400)); S.ACT.gqpay({ q: 'FI1' }); out.blocked = [q.pending, q.pendingItems.length, SF.count(P.pack, 'gold') - g0];
     P.pack.items.pop(); S.ACT.gqpay({ q: 'FI1' }); out.paid = [q.pending, (q.pendingItems || []).length, SF.count(P.pack, 'gold') - g0, SF.count(P.pack, 'pickaxe') - p0]; S.ACT.gqpay({ q: 'FI1' }); out.again = [SF.count(P.pack, 'gold') - g0, SF.count(P.pack, 'pickaxe') - p0];""")
   check(r['blocked'][0] == 20 and r['blocked'][1] == 1 and r['paid'] == [0, 0, 20, 1] and r['again'] == [20, 1], 'a full pack keeps the reward owed (nothing lost), and it is paid once when there is room', r)
@@ -175,6 +175,37 @@ with sync_playwright() as p:
   pg.evaluate("() => { const S = __SF; S.P.x = 340.5; S.P.y = 990.5; S.save(); }"); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(1000)
   r = run(pg, """out.at = posG(); out.zone = S.zoneAt(Math.floor(P.x), Math.floor(P.y)); out.king = !!npcNamed('Lord Scottish'); const w = walk([[372, 990.5], [381.5, 990.5], [388.5, 990.5], [388.5, 1033.5], [416.5, 1040], [416.5, 1112.5], [302.5, 1112.5], [280.5, 1112.5], [244.5, 1107], [236.5, 1101]], { maxT: 150 }); out.walk = w; out.out = S.zoneAt(Math.floor(P.x), Math.floor(P.y));""")
   check(r['zone'] == 'abeerdoom' and r['king'] and r['walk']['ok'] and r['out'] == 'crownlands', 'a save made in the castle courtyard reloads there; the court is still in place; the player leaves by the West Bridge into the Crownlands', r)
+  # 12. starter fix pass (QA 2026-12-03): the journal tracks what the HUD and map track; Brann acts only beside him and pays within the pack's caps; the Castle Kitchens hearth cooks
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Tess', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  r = run(pg, """const txt = () => document.querySelector('#panel').innerText; S.openPanel('journal'); out.j = txt(); S.closePanel(); out.obj = S.questObjective().t;
+    P.cx.abAud = { n: 1 }; S.openPanel('journal'); out.j2 = txt(); S.closePanel(); out.obj2 = S.questObjective(); delete P.cx.abAud;
+    const lbl = (x, y) => { tp(x, y); S.refreshHud(); return document.querySelector('#zone').textContent; }; out.square = lbl(414.5, 1051.7); out.outskirts = lbl(297.5, 1131.5); out.prot = S.protAt(297.5, 1131.5);""")
+  check(('Tracked: ' + r['obj']) in r['j'] and 'Lord Scottish' in r['obj'] and 'Now: Speak to the Quaywarden' not in r['j'] and 'Abeerdoom’s streets' in r['j'] and 'Everywhere else is full-loot' not in r['j'],
+        'a fresh Abeerdoom character: the journal tracks the same court objective as the HUD and describes Abeerdoom’s protection, not the Quay’s', r['j'][:400])
+  check(r['obj2'] is None and 'Tracked: nothing' in r['j2'] and 'You have been received at court' in r['j2'], 'after the royal audience the HUD clears and the journal says so, with what to do next', r['j2'][:400])
+  check(r['square'] == 'Abeerdoom · protected' and not r['prot'] and r['outskirts'] == 'Abeerdoom outskirts · wilderness', 'past the West Gate the place name says wilderness, not protected (it is full-loot ground)', r)
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Salt', template: 'swordsman', town: 'quay' })"); pg.wait_for_timeout(900)
+  r = run(pg, """const qw = S.ents.find(e => e.role === 'quaywarden'), at = d => { tp(qw.x + d, qw.y + d); P.talkTo = qw; }, inv = () => [S.Q.beacon, SF.count(P.pack, 'wick'), SF.count(P.pack, 'bandage'), SF.count(P.pack, 'gold')];
+    at(1); S.openPanel('quest'); at(6.6); S.ACT.qaccept(); out.far = inv(); at(1); S.ACT.qaccept(); out.near = inv();
+    SF.removeQty(P.pack, 'wick', 1); at(6.6); S.ACT.qwick(); out.wickFar = inv(); S.Q.beacon = 2; S.ACT.qturn(); out.turnFar = inv();
+    at(1); const c = SF.EQ.capFor(P); let left = c.kg - SF.containerKg(P.pack); SF.addItem(P.pack, SF.newItem('ironbar', Math.floor(left / SF.ITEMS.ironbar.kg))); left = c.kg - SF.containerKg(P.pack); SF.addItem(P.pack, SF.newItem('gold', Math.round(left / .001)));
+    const b0 = SF.count(P.pack, 'bandage'), g0 = SF.count(P.pack, 'gold'); S.ACT.qturn(); out.full = [S.Q.beacon, SF.count(P.pack, 'bandage') - b0, SF.count(P.pack, 'gold') - g0, Object.assign({}, S.Q.owed)];
+    SF.removeQty(P.pack, 'gold', 60); const g1 = SF.count(P.pack, 'gold'); S.ACT.qpay(); out.part = [SF.count(P.pack, 'bandage') - b0, SF.count(P.pack, 'gold') - g1, Object.assign({}, S.Q.owed)];
+    SF.removeQty(P.pack, 'ironbar', 5); S.ACT.qpay(); out.all = [SF.count(P.pack, 'bandage') - b0, SF.count(P.pack, 'gold') - g1, S.Q.owed || null]; S.save(); out.tot = [SF.count(P.pack, 'bandage'), SF.count(P.pack, 'gold')];""")
+  check(r['far'] == [0, 0, 10, 100] and r['near'][:2] == [1, 1] and r['wickFar'][1] == 0 and r['turnFar'][0] == 2 and r['turnFar'][2:] == [10, 100],
+        'Brann’s Accept, new wick and Claim do nothing from 9 tiles away; beside him Accept gives the wick', r)
+  check(r['full'][:3] == [3, 0, 0] and r['full'][3] == {'bandage': 5, 'gold': 40} and r['part'] == [0, 40, {'bandage': 5, 'gold': 0}] and r['all'] == [5, 40, None],
+        'at exactly full pack weight the beacon reward waits with Brann; room for part pays the gold, then room for all pays the bandages', r)
+  pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)
+  r = run(pg, """const qw = S.ents.find(e => e.role === 'quaywarden'); tp(qw.x + 1, qw.y + 1); P.talkTo = qw; S.ACT.qturn(); S.ACT.qpay(); out.tot = [SF.count(P.pack, 'bandage'), SF.count(P.pack, 'gold')]; out.b = S.Q.beacon; out.owed = S.Q.owed || null;""")
+  check(r['b'] == 3 and r['owed'] is None, f"after a reload the beacon reward is not paid again (bandages and gold {r['tot']})", r)
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Cook', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  r = run(pg, """const k = S.AB.b.kitchens, f = S.STATIONS.find(s => s.k === 'fire' && s.town === 'abeerdoom'); out.f = f && [f.x, f.y]; out.inside = f && f.x >= k.x && f.x < k.x + k.w && f.y >= k.y && f.y < k.y + k.h; out.tile = f && S.tAt(f.x, f.y) === S.T.FP;
+    tp(k.door.x + .5, k.door.y + 1.5); out.walkIn = walk([[k.door.x + .5, k.door.y - .8], [f.x + .5, f.y + 1.5]]); P.pack.items.push(SF.newItem('fish', 1)); P.sel = null; S.interact(); out.panel = S.PANEL_K; out.st = S.CUI && S.CUI.st;
+    S.setRng(() => 0); S.startCraft('cookedfish', 1, null); step(6); S.setRng(lcg(13)); out.fish = SF.count(P.pack, 'fish'); out.grilled = SF.count(P.pack, 'cookedfish');
+    out.walkOut = walk([[k.door.x + .5, k.door.y - .8], [k.door.x + .5, k.door.y + 1.5], [k.door.x + .5, k.door.y - .8], [k.x + 2.5, k.y + 3.5]]);""")
+  check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'fire' and r['fish'] == 0 and r['grilled'] == 1 and r['walkOut']['ok'],
+        f"the Castle Kitchens hearth at {r['f']} is a public cooking fire: walked in through the door, Interact opens cooking, one fish grills; the doorway still works both ways", r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
