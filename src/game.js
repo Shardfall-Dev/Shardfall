@@ -1507,23 +1507,20 @@ function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
   const inB = P && insideBuild(P.x, P.y);
-  if (p.roof) { const a = inB === p.grp ? .12 : roofHides(p.grp) ? .3 : 1; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, a); return; }
+  if (p.roof) { const inside = inB === p.grp; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
   envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === p.grp ? .35 : p.grp && inB !== p.grp && wallHides(p) ? .3 : 1);
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
 const HIDE_REACH = 5.5;   // storey + roof height in (x+y) units: HH = 16 px per unit
-function hidesPlayer(wx, wy, d, reach) {
+function hidesPlayer(wx, wy, d, reach, wide) {
   if (!P) return false;
   const du = (wx - wy) - (P.x - P.y), ds = (wx + wy) - (P.x + P.y);
-  return d > P.x + P.y && Math.abs(du) <= 1.1 && ds > 0.05 && ds <= reach;
+  return d > P.x + P.y && Math.abs(du) <= (wide || 1.1) && ds > 0.05 && ds <= reach;
 }
 function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5); }
-function roofHides(b) {
-  if (!P || P.x < b.x - 2 || P.x > b.x + b.w + 2 || P.y < b.y - 8 || P.y > b.y + b.h + 1) return false;
-  for (let fx = b.x; fx <= b.x + b.w; fx++) for (let fy = b.y; fy <= b.y + b.h; fy++) if (hidesPlayer(fx, fy, b.x + b.w + b.y + b.h - .4, HIDE_REACH)) return true;
-  return false;
-}
+/* roof tiles over the player fade tile by tile, so only the part of a building the player is behind goes see-through */
+function roofTileHides(b, x, y) { return P && P.x > b.x - 3 && P.x < b.x + b.w + 3 && P.y > b.y - 8 && P.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2, 4.5) && Math.hypot(x - P.x, y - P.y) < 8; }
 /* ---- town dressing: props with small colliders ---- */
 function dressQuay() {
   const prop = (id, x, y) => place(id, x, y, { col: true });

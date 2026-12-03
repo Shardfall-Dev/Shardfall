@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 ## vNEXT — buildings fade when you are hidden behind them
 
-A building's roof and far walls now turn see-through when the player stands behind it, not only inside it, so a door on the north (back) side and the walk up to it stay visible (`roofHides` / `wallHides` in `src/game.js`).
+A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofHides` / `wallHides` in `src/game.js`).
 
 ## v0.136 — tamers, bards and rogues start with a weapon
 
