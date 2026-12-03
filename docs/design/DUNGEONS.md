@@ -5,7 +5,7 @@ Owner decisions (Asmax, 2026-11-29): every dungeon has its own theme and difficu
 ## How a dungeon works in the game
 
 - **Same map, no loading screen.** Each level is a sealed 90×90 pocket of the one world map (`LEVELS` in `src/game.js`: `dg` dungeon, `zone`, `name`, mining `grade`). Stairs move you there at once (`STAIRS`, `worldTick`), with a half-second fade from black. A save is still a spot on the map, so no save format change is needed for a new dungeon.
-- Pockets sit in empty sea, away from all land (Sunken Bell: the Saltmarsh corners; Hollowdeep: x 10–300, y 1420–1510; Liar's Keep: x 310–600, y 1420–1510; the next free pocket starts at x 610 on that row). Underground, the renderer draws only the level you are on and only that level's own props (`p.dun`).
+- Pockets sit in empty sea, away from all land (Sunken Bell: the Saltmarsh corners; Hollowdeep: x 10–300, y 1420–1510; Liar's Keep: x 310–600, y 1420–1510; Gilt Maw: x 2330–2610, y 1420–1510 in the south-east sea. On the south-west row only x 610–700 is still clear of the Southern Reach, so the next dungeon needs another empty stretch: scan for 98×98 squares of open water, as Gilt Maw did). Underground, the renderer draws only the level you are on and only that level's own props (`p.dun`).
 - A new dungeon generates from its own seeded stream after the rest of the world, so nothing outside its pockets moves (the Hollowdeep smoke test and `tools/export-world.py --check` both see this).
 - Rock faces in a level roll their ore from that level's table (`SF.DUNGEON_ORE[zone]` in `src/rules.js`); mining gates (`SF.METAL[m].mine`) still apply. Levels without a table use their grade's region table (`SF.REGIONS`).
 - Creatures: spawners in rooms, one ecosystem region per level (`dungeon:<zone>`). Bosses use the Bellkeeper's rules (`boss`, `delay`, `aoe`, `ranged2`, `ward`).
@@ -46,6 +46,24 @@ Faces hold 12 / 14 / 16 strokes. Level 1 beats the G1 table, level 2 is about G2
 - **False walls and levers:** levels 2 and 3 each hide a small vault reached by a one-wide passage whose first stone is a false wall. A lever in the hall beside it opens it (and one inside the vault means nobody is shut in after a reload; the walls close again on a fresh load). Each vault holds two chests, tier 3 on the throne level.
 - **Chests:** level 1 tier 1–2, level 2 tier 2, level 3 tier 2–3 (trapped half the time from tier 2, as in the Bell).
 - **Art:** procedural placeholders in the kit's palette: cracked mirrors, theatre masks, curtains, torn banners, candelabra, the throne and its carpet, levers. A Blender kit (mirror, mask, curtain, mimic) can replace them later, as `hollowdeep-v1` did for Hollowdeep.
+
+## Gilt Maw (tier 4) — built
+
+A collapsed treasury swallowed by a serpent nest (Covetous in spirit): gold everywhere, and nearly all of it bites. `src/giltmaw.js`, test `tests/giltmaw-smoke/run.py`. It sits above Hollowdeep: creatures average about 67 / 86 / 89 difficulty by level (Hollowdeep 64 to 82), and its boss has 900 hit points (Hollow Mother 700).
+
+| Level | Zone | Mining grade | Creatures | Rock faces | Ore table (specialty roll per face) |
+|---|---|---|---|---|---|
+| 1 · the counting rooms | `gm1` | G2 | alligators, lizardmen, a giant serpent; 3 hoard piles | 4 | iron 8, dull copper 6, shadow iron 12, copper 18, bronze 22, golden 20, agapite 10, verite 4 |
+| 2 · the vault coils | `gm2` | G3 | giant serpents, ogres as vault guards, alligators; 4 hoard piles | 5 | iron 4, copper 10, bronze 18, golden 30, agapite 24, verite 12, valorite 2 |
+| 3 · the hoard | `gm3` | G3 | giant serpent pairs, ogres; 6 hoard piles round the boss; the Gilded Wyrm | 6 | bronze 10, golden 32, agapite 32, verite 22, valorite 4 |
+
+Faces hold 16 / 18 / 20 strokes. The golden dungeon: golden and agapite are at least 30% of every level; level 1 beats Hollowdeep's first level, the deep levels stay under Hollowdeep's (still the mining dungeon); valorite at most 4%, no mithril.
+
+- **Entrance:** the old sealed cave in the north-east cliffs above Vespar (`FRONT_SITES` `giltmaw`, about 1923, 606). The mouth's minimap badge lights up because the site is open.
+- **The creatures:** the alligator and the giant serpent had their own pack v1.3.0 sheets but no stat line; they are now Bestiary 2.0 own-art creatures (`B2` in `src/bestiary2.js`, alligator from the bear by the official uo.com numbers, giant serpent from the troll by the community numbers, its bite poisons one time in three). The living wilds already listed them for the swamps, so four wild spawners appear there too (new keys; no older spawner moved).
+- **The Gilded Wyrm:** the giant serpent at 2.6× (art scale 2.3), its own sheet painted gold through the colour mask. 900 hp, 44–60 melee with a Deadly-capped poison bite, a 2.8 m tail sweep, spat venom (22–32, range 7). At half its life the hoard stirs once: three wyrm brood (70 hp, no loot) come out and slither away after 45 s. Loot: 700–1100 gold, spined hides, golden and agapite ore; ring, necklace, bracelet, verite and (rarely) valorite ore as rare drops; three tier-3 chests in the hoard hall.
+- **Greed:** every chest in the Maw is trapped (70 on level 1, 85 below; Remove Trap or pay for it). Hoard piles pay 25–70 / 50–120 / 90–200 gold once; a pile may wake what sleeps in it (an alligator up top, a giant serpent below, about a third to nearly half the time). Take more than three piles on one level and the Maw curses you (poison). Taken piles refill after 20 minutes out of sight, and the level forgives you once all of its piles have.
+- **Art:** procedural placeholders in the kit's palette: hoard heaps with glints, spilled coin, counting tables with ledgers and scales, cracked round vault doors, serpent skeletons, gilded urns and braziers. A Blender kit (vault doors, gold piles, serpent bones) can replace them later.
 
 ## The full plan (draft 2, 2026-11-29)
 

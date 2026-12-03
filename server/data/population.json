@@ -1,8 +1,8 @@
 {
  "format": 1,
- "build": "0.145",
- "world": "6ca8659e",
- "groundSha256": "8abca63639894d09c6e360ff256984f1192cc693e2a0e40cf534c5b9f22d136d",
+ "build": "0.144",
+ "world": "c2e1f81d",
+ "groundSha256": "dcf2a5bc52f07a247270134e1c92a4f28078813085c19d62b2863bd28ebbcb69",
  "sightBlock": [
   3,
   7,
@@ -12,6 +12,45 @@
   36
  ],
  "species": {
+  "alligator": {
+   "n": "alligator",
+   "size": 1.25,
+   "hp": 120,
+   "speed": 3,
+   "aggro": 6,
+   "leash": 22,
+   "reach": 1.5,
+   "atk": 62,
+   "def": 55,
+   "dmg": [
+    22,
+    34
+   ],
+   "tele": 0.8,
+   "rec": 1.7,
+   "armor": 22,
+   "diff": 68,
+   "loot": {
+    "gold": [
+     0,
+     5
+    ]
+   },
+   "f": "predators",
+   "hours": "always",
+   "temper": "territorial",
+   "hear": 8,
+   "terr": 30,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 240,
+   "cour": 0.85,
+   "nv": 0.5,
+   "flee": 0.15
+  },
   "bandit": {
    "n": "road bandit",
    "size": 1,
@@ -587,6 +626,44 @@
    "cour": 1,
    "nv": 1,
    "night": true
+  },
+  "giant_serpent": {
+   "n": "giant serpent",
+   "size": 1.4,
+   "hp": 168,
+   "speed": 3.4,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 80,
+   "def": 70,
+   "dmg": [
+    30,
+    44
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 20,
+   "diff": 88,
+   "loot": {
+    "gold": [
+     18,
+     43
+    ]
+   },
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 18,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 300,
+   "cour": 0.9,
+   "nv": 0.6
   },
   "giant_spider": {
    "n": "giant spider",
@@ -10925,6 +11002,15 @@
    "region": "wild:5,8"
   },
   {
+   "key": "alligator@785,1347",
+   "type": "alligator",
+   "x": 784.5,
+   "y": 1346.5,
+   "r": 22,
+   "max": 1,
+   "region": "wild:5,8"
+  },
+  {
    "key": "lizardman@829,1291",
    "type": "lizardman",
    "x": 828.5,
@@ -10979,6 +11065,15 @@
    "y": 1424.5,
    "r": 22,
    "max": 2,
+   "region": "wild:5,9"
+  },
+  {
+   "key": "giant_serpent@873,1401",
+   "type": "giant_serpent",
+   "x": 872.5,
+   "y": 1400.5,
+   "r": 22,
+   "max": 1,
    "region": "wild:5,9"
   },
   {
@@ -11652,6 +11747,15 @@
    "region": "wild:6,8"
   },
   {
+   "key": "alligator@911,1235",
+   "type": "alligator",
+   "x": 910.5,
+   "y": 1234.5,
+   "r": 22,
+   "max": 1,
+   "region": "wild:6,8"
+  },
+  {
    "key": "bandit@1043,1281",
    "type": "bandit",
    "x": 1042.5,
@@ -11706,6 +11810,15 @@
    "y": 1460.5,
    "r": 22,
    "max": 2,
+   "region": "wild:6,9"
+  },
+  {
+   "key": "alligator@963,1365",
+   "type": "alligator",
+   "x": 962.5,
+   "y": 1364.5,
+   "r": 22,
+   "max": 1,
    "region": "wild:6,9"
   },
   {
