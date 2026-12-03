@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.135</title>
+<title>Shardfall v0.136</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -3090,6 +3090,11 @@ CR.kit = v => {
     const s = fight[0], w = CR.WEAPON_PREF[s].find(id => SF.EQ.strReq({ id }) <= v.str);
     if (w) { m.wear.weapon = w; if (w === 'shortbow') m.pack.push(['arrow', CR.STARTER.arrows]); }
     else notes.push(`No ${SF.SKILL[s].n} weapon is light enough for ${v.str} Strength; buy one when you are stronger.`);
+  }
+  // v0.133: tamers, bards and rogues have no fighting skill; give them a basic hand weapon (crook / dagger) so they can defend themselves
+  if (!m.wear.weapon) {
+    const w = pos('animaltaming') ? 'crook' : (['musicianship', 'provocation', 'peacemaking', 'hiding', 'stealing', 'lockpicking'].some(pos) ? 'dagger' : null);
+    if (w && SF.EQ.strReq({ id: w }) <= v.str) m.wear.weapon = w;
   }
   if (pos('parrying') && m.wear.weapon && !SF.WEAPONS[SF.ITEMS[m.wear.weapon].wpn].two) m.wear.shield = 'buckler';
   const tools = new Set(); for (const [s, t] of CR.TOOL_FOR) if (pos(s) && m.wear.weapon !== t) tools.add(t);
