@@ -200,6 +200,11 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
 - Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
 
+## v0.135 — Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (SF-QA-034)
+- **Joiner's Lessons tab.** Edwin Hartwood at Oakheart Joinery now teaches Carpentry and Lumberjacking from a Lessons tab beside Buy and Sell (`SK.TRAINERS.carpenter`), with the usual trainer rules: you choose how far the lesson goes, the price is shown first, the cap is 33.0.
+- **Nell Cutter, dock fixer.** A shady but friendly teacher on the Royal Docks quay (new role `rogue`, a normal NPC, not a hostile outlaw) teaches Hiding, Lockpicking and Stealing. Stealth still needs Hiding 80 and the trainer cap still applies.
+- The new-character "who teaches near here" line finds both (a carpenter is sent to the joiner, a thief to the dock fixer). `tests/abeerdoom-smoke/run.py` checks the teachers, their lessons and the hint.
+
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.
 - **Page head cleaned (SF-QA-032).** `src/head.html` had leftover merge-conflict markers around the title since v0.127. Removed; `tests/check-build.py` now fails on conflict markers in the build or in `src/`, and the skills browser suite checks the title and page text.
