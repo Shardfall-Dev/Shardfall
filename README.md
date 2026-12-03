@@ -186,6 +186,11 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Idles breathe out of step** (per-actor offset), and the player flinches with the Hit clip when struck while standing.
 - Tests: `tests/hero3d-smoke/run.py` checks the gait (no advance standing still, half a stride = half a cycle, teleports ignored); the coif check now counts the face opening inside the coif instead of probing fixed pixels.
 
+## v0.119 — Veil of Invisibility ends cleanly (SF-QA-007)
+
+- **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
+- **Tests:** new `tests/magery-smoke/invis.js` (expiry just before and after, a hound finding the caster again, skill Hiding kept, manual reveal, recast, moving), run by `tests/magery-smoke/run.py`.
+
 ## v0.115 — network messages in order, resync from the live world (QA Stage 3: SF-QA-015, SF-QA-022)
 
 - **Messages reach the client in the order they are numbered** (SF-QA-015, `server/src/realtime/gateway.ts`). Replies sent at once (pong, errors, refusals, welcome, kicked) used to overtake world messages still waiting for the tick flush, so the client saw seq n+1 before seq n, took it for a lost message and asked for a resync, which could repeat. An immediate message now first writes what was queued before it. The byte limit that closes a slow consumer, the 512-message queue limit, the rate limit and the close path are unchanged.
@@ -263,7 +268,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
 - **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
 
-## vNEXT — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
+## v0.119 — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
 
 - The chain coif, leather cap, cloth cap, plate, leather and studded gorgets and the belt are modelled in Blender from the body (`tools/art-pipeline/blender/make_gear_piece.py`, no Ludo) and rendered as overlay sheets for both bodies, every clip (`helm_*`, `neck_*`, `belt_belt` jobs). The coif is a mail hood with the face bare. The player and NPCs with real equipment draw them (`n3NeckJob`, `n3BeltJob`).
 - The creator's clothing colour (or a dyed shirt or trousers) now tints the worn common and work clothes on the player, the way NPCs already were tinted. Models are neutral reference materials, so Stage 2's mask architecture can recolour them; no per-material sheets.
@@ -271,7 +276,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - Contact sheet: `docs/qa/gear_pieces_contact_sheet.png` (idle, south frame, both bodies). Known nit: a small notch beside the forehead on the female coif.
 - Tests: `tests/hero3d-smoke/run.py` checks the mappings, every clip, that each piece changes the figure, the coif face and the tint colours.
 
-## vNEXT — per-piece armour: each worn piece shows on its own
+## v0.119 — per-piece armour: each worn piece shows on its own
 
 - **Armour is drawn piece by piece, the UO way.** Before, the chest piece picked one whole-body outfit, so a plate chest dressed you in full plate and leggings, sleeves and gloves never showed. Now every dressed set (common clothes, work clothes, leather, chain, plate) is also rendered as separate legs, feet, chest, arms, hands and head layers, and the game stacks the set worn in each slot back to front and outlines the whole figure once (`h3Pieces` and `h3Stack` in `src/game.js`).
 - **Which set each slot shows:** plate, chain or ringmail, leather or studded by the item worn there. An empty armour slot shows the clothes under it (the chest's own clothes when the chest is cloth, else common clothes), feet follow armoured leggings, and the head always comes from the common set so your face stays the same under any armour.

@@ -19,7 +19,7 @@
    "n": 12,
    "fps": 9,
    "loop": true,
-   "stride": 1.6
+   "stride": 2.0
   },
   "Run": {
    "n": 12,
@@ -36,13 +36,13 @@
    "n": 12,
    "fps": 9,
    "loop": true,
-   "stride": 1.6
+   "stride": 1.8
   },
   "WarRun": {
    "n": 12,
    "fps": 13,
    "loop": true,
-   "stride": 2.6
+   "stride": 2.2
   },
   "Bash1h": {
    "n": 8,
