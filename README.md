@@ -176,6 +176,11 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/paperdoll-smoke/run.py` — the 3D paper doll in Chrome: canvas drawn for four gear sets on both bodies, differs with the gear, valorite plate leans blue, equals the world draw call, ghost.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — no hair under NPC helmets
+
+- **NPCs and adventurers in a helmet show no hair round it** (side and back views most of all): every outfit set (common, work, leather, chain, plate, tabard, cloak) has a helmed variant on both bodies, `outfit_<set>_helmed`, rendered with the hair taken off and the face kept (`tools/art-pipeline/blender/strip_hair.py`, a new step in `build_hero3d.py`, `helmed` in `configs/hero3d_v1.json`). `src/npc3d.js` uses it whenever the helmet has a model; the plain outfit draws while it loads. Players and the paper doll are unchanged. Before/after: `docs/art/npc_hair_under_helmets_before_after.png`. 0 Ludo credits. Saves: no change.
+- Tests: `tests/npc3d-smoke/run.py` checks that every helmeted NPC wears the helmed outfit and that bare-headed NPCs keep their hair.
+
 ## vNEXT — paper doll polish: bigger figure, softer metal, no hair through helmets
 
 - **The paper-doll figure fills its frame** (the canvas is cropped to the figure and drawn about 1.5x larger, same pixel art, same code as the world sprite).

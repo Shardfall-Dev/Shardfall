@@ -12,7 +12,8 @@
      · held: the wardrobe weapon (guards, bandits) or the working prop when it is one of the rendered tools (pickaxe, hatchet,
        knife), drawn as the second sheet like the player's weapon;
      · helmet and shield: overlay sheets (HERO3D.helmets / HERO3D.shields, rendered with the body as holdout) for the helmet
-       and shield ids that have a model; caps, coifs and a shield beside a two-handed weapon draw nothing.
+       and shield ids that have a model; a shield beside a two-handed weapon draws nothing. Under a helmet the outfit sheet is
+       its helmed variant (outfit_<set>_helmed: hair off, face kept, tools/art-pipeline/blender/strip_hair.py) where one exists.
    Draw order: outfit, shield, weapon, helmet. A sheet that is not rendered yet simply draws nothing.
    Not rendered yet (the wardrobe still records them): cloth and leather caps, coifs, cloaks, tabards and heraldry, robes
    (drawn as recoloured common clothes), aprons on non-work outfits, and the props without a model.
@@ -71,7 +72,9 @@ function n3Look(e) {
         mat: { head: pc.head, neck: pc.neck, belt: pc.belt, shield: D.shield, weapon: D.weapon && { id: D.weapon.item || D.weapon.id, material: D.weapon.material } } };   // wardrobe materials tint the overlays
     }
   }
-  if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || '') + (L.mode || ''); }
+  if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit;
+    if (L.hj && HERO3D.have[L.body]['outfit_' + L.outfit + '_helmed']) { L.job0 = L.job; L.job += '_helmed'; }   // under a helmet: the same outfit with the hair taken off (face kept), so no hair shows round the helmet
+    L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || '') + (L.mode || ''); }
   return e._n3 = L;
 }
 /* the simulation's state → the 3D clip and frame (visual only) */
@@ -128,12 +131,13 @@ function drawNpc3D(g, e, x, y) {
   const L = n3Look(e); if (!L) return false;
   const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
   if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }
-  const [clip, fr] = n3Clip(e, L), im = h3Sheet(L.body, L.job, clip, false) || h3Sheet(L.body, L.job, 'Idle', false); if (!im) return false;
-  const useClip = im === h3Sheet(L.body, L.job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
+  const [clip, fr] = n3Clip(e, L), job = h3Sheet(L.body, L.job, clip, false) || !L.job0 ? L.job : L.job0;   // the helmed sheet still loading: the plain outfit meanwhile
+  const im = h3Sheet(L.body, job, clip, false) || h3Sheet(L.body, job, 'Idle', false); if (!im) return false;
+  const useClip = im === h3Sheet(L.body, job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
   if (e.ghost) g.globalAlpha = .75;
   g.imageSmoothingEnabled = false;
-  const st = (L.shirt || L.trous) && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
+  const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
   const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y, false);   // overlays in their item's material (src/mattint.js)
   over(L.nj, T.neck); over(L.bj, T.belt); over(L.sj, T.shield); if (!e.downed) over(L.wj, T.weapon); over(L.hj, T.head);
