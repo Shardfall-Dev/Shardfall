@@ -19,6 +19,7 @@
 const NPC_DOWN_TIME = 60;          // seconds lying wounded before getting up
 const NPC_GUARD_SIGHT = 16;        // a guard notices a fight this far away (and in line of sight)
 const NPC_JURISDICTION = 60;       // guards defend this far from their town's centre; a creature beyond JUR + 12 is let go
+const NPC_CALL_WIDE = 120;       // Abeerdoom's guards answer a cry this far away (the whole city, by a clear walk)
 const NPC_CALL_RANGE = 30;         // a cry for help reaches guards this far away
 /* fighting profiles by profession; skills are UO values (0–100) */
 const NPC_FIGHT = {
@@ -81,11 +82,13 @@ function npcFlee(e, src, what) {
 function npcCallGuards(victim, foe) {
   if (!foe || (foe.kind === 'mon' ? !alive(foe) : !lawGuardTarget(null, foe))) return; let n = 0;   // a creature, or you when the law makes you a target
   const near = LIFE.npcs.filter(g => npcUp(g) && g.npcFight.fights && g !== victim).sort((a, b) => dist(a, victim) - dist(b, victim));   // the nearest answer first
+  const wide = lawRegion(victim.x, victim.y) === 'abeerdoom';   // Abeerdoom's watch hears a cry across the whole city (the bells carry it), but only guards who can walk to the spot answer
   for (const g of near) {
     if (g.foe && fighterAlive(g.foe) && dist(g, g.foe) < 8) continue;   // already busy close by
-    const d = dist(g, victim); if (d > NPC_CALL_RANGE && !(victim.life && victim.life.town === g.life.town && d < NPC_CALL_RANGE * 1.6)) continue;
+    const d = dist(g, victim), gw = wide && g.life.town === 'abeerdoom'; if (d > (gw ? NPC_CALL_WIDE : NPC_CALL_RANGE) && !(victim.life && victim.life.town === g.life.town && d < NPC_CALL_RANGE * 1.6)) continue;
     if (!npcInJurisdiction(g, foe, 0)) continue;
-    if (npcEngage(g, foe, 'answered ' + (victim === P ? 'your' : (victim.name || 'a').split(',')[0] + '\'s') + ' cry for help')) n++; if (n >= 2) break; }
+    if (gw && d > NPC_CALL_RANGE && !ablClearLine(g, victim)) continue;
+    if (npcEngage(g, foe, 'answered ' + (victim === P ? 'your' : (victim.name || 'a').split(',')[0] + '\'s') + ' cry for help')) n++; if (n >= (gw ? 3 : 2)) break; }
   if (n) { NPCF.calls++; if (foe === P) LAWF.guardCalls++; }
 }
 /* knocked down: out of the fight, lying where they fell, until NPC_DOWN_TIME has passed */
@@ -120,7 +123,7 @@ function npcCombatTick(e, dt) {
   return guardFightTick(e, dt);
 }
 /* is the creature inside the guard's town's jurisdiction? (slack: extra metres before letting it go) */
-function npcInJurisdiction(g, c, slack) { if (g.life && g.life.escort) return ambEscortReach(g, c, slack); const G = lifeTownGeo(g.life.town); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
+function npcInJurisdiction(g, c, slack) { if (g.life && g.life.escort) return ambEscortReach(g, c, slack); const G = lifeTownGeo(g.life.town); if (G.jur) return G.jur(c.x, c.y, slack); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
 /* a creature is a threat a guard acts on when it is fighting a person, or when it is hostile to townsfolk and right beside the guard */
 function npcThreat(g, c) {
   if (c.kind !== 'mon' || !alive(c) || c.hidden || c.pacified > GT || c.quest === 'yard') return false;   // Hale's yard rats are the recruit's drill: the watch stands back

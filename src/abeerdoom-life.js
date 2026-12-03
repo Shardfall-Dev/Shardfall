@@ -14,7 +14,7 @@
        than faked (docs/server/LIVING_WORLD.md). ?ablife=off leaves them out (comparison and the performance check). */
 
 const ABL = { on: typeof location === 'undefined' || !/[?&#]ablife=off\b/.test(location.search + location.hash),
-  people: [], guards: [], events: { hauls: 0, drops: 0, handovers: 0, strolls: 0, tended: 0, docked: 0 }, stock: { ware: 0, market: 0 } };
+  people: [], guards: [], fixed: [], events: { hauls: 0, drops: 0, handovers: 0, strolls: 0, tended: 0, docked: 0 }, stock: { ware: 0, market: 0 } };
 
 /* [name, profession, base point for the home (anchor key or [x, y]), work place key] */
 const ABL_ROSTER = [
@@ -25,7 +25,12 @@ const ABL_ROSTER = [
   ['Cecily Fairweather', 'citizen', 'square', 'sq'], ['Dorian Ashlock', 'citizen', 'square', 'sq'], ['Eglantine Vo', 'citizen', [560, 1040], 'em'], ['Garrow Sparrow', 'citizen', [560, 1040], 'em'],
   ['Gwendal Prosser', 'citizen', [398, 925], 'lyre'], ['Hettie Brook', 'citizen', [398, 925], 'lyre'], ['Ulmer Larkspur', 'citizen', [580, 920], 'garden'], ['Jessamy Cole', 'citizen', [580, 920], 'garden'],
   ['Kit Wetherby', 'citizen', 'lute_inn', 'lyre'], ['Thessaly Dray', 'citizen', 'drawbridge_inn', 'sq'], ['Nessa Orchard', 'citizen', [530, 900], 'garden'], ['Ozias Penn', 'citizen', [530, 960], 'em'],
-  ['Philippa Rowe', 'citizen', 'green', 'sq'], ['Perdita Hargrave', 'citizen', [520, 1000], 'em'] ];
+  ['Philippa Rowe', 'citizen', 'green', 'sq'], ['Perdita Hargrave', 'citizen', [520, 1000], 'em'],
+  // masterplan Stage 6: the West Gate yard's grooms and travellers, the King's Mine's haulers (data rows; the places are 'wg' and 'mineyard')
+  ['Corwin Marsh, groom', 'groom', 'gate_west', 'mews'], ['Isaura Wayfarer, traveller', 'traveller', 'gate_west', 'wg'], ['Leofric Roame, traveller', 'traveller', 'gate_west', 'wg'],
+  ['Orrin Slate, hauler', 'hauler', 'mine_forge', 'mineyard'], ['Sigrid Pitt, hauler', 'hauler', 'mine_forge', 'mineyard'], ['Tamsin Coalby, hauler', 'hauler', 'mine_forge', 'mineyard'] ];
+/* the gate and mine wardens and the old fixed posts: standing guards that fight (masterplan Stage 6) */
+const ABL_WARDENS = [['Gatewarden Cadoc', 304.6, 1110.3], ['Gatewarden Hesper', 304.6, 1114.7], ['Mine-warden Torvald', 588.4, 856.6], ['Mine-warden Ysolde', 594.4, 856.6]];
 /* patrol sites: the post where the shift changes, the route between existing guard posts, where the off-shift rests */
 const ABL_SITES = [
   { id: 'castle', n: 'castle gate', post: 'post_gate_n', rest: 'barracks', route: ['post_gate_n', 'green', [416.5, 990.5], 'post_crown_br'] },
@@ -48,7 +53,8 @@ Object.assign(LIFE_SCHED, {
   docker:    [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
   gardener:  [[20, 5, 'sleep', 'home'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
   scullion:  [[21, 4.5, 'sleep', 'home'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
-LIFE_SCHED.netmender = LIFE_SCHED.docker; LIFE_SCHED.groom = LIFE_SCHED.gardener;
+LIFE_SCHED.netmender = LIFE_SCHED.docker; LIFE_SCHED.groom = LIFE_SCHED.gardener; LIFE_SCHED.hauler = LIFE_SCHED.docker;
+LIFE_SCHED.traveller = LIFE_SCHED.citizen.map(([a, b, act, pl]) => [a, b, act, pl === 'sq' || pl === 'em' ? 'wg' : pl]);
 const ablShift = (sched, off) => sched.map(([a, b, act, pl]) => [((a + off) % 24 + 24) % 24, ((b + off) % 24 + 24) % 24, act, pl]);
 
 /* ---------- places ---------- */
@@ -64,6 +70,8 @@ function ablPlace(e, place) {
     case 'em': c = { x: 576, y: 1063 }; r = 9; break;
     case 'quay': c = { x: 332 + (e.id * 41) % 136, y: 1117.6 }; r = 1.3; break;   // east of the West Bridge gap (x 312 to 319 is the bridge's water)
     case 'equay': c = { x: 505 + (e.id * 29) % 75, y: 1117.6 }; r = 1.3; break;
+    case 'wg': c = { x: 280, y: 1117 }; r = 3.4; break;   // the travellers' camp south of the West Road
+    case 'mineyard': c = { x: 577, y: 856 }; r = 5.2; break;   // the ore stacks and carts of the forge yard
     case 'garden': c = ablAnchor('gazebo'); r = 9; break;
     case 'lyre': c = { x: 398, y: 925.5 }; r = 7; break;
     case 'green': c = ablAnchor('green'); r = 6; break;
@@ -83,11 +91,24 @@ function ablPlace(e, place) {
     if (canStand({ kind: 'npc' }, p.x, p.y) && !ablInB(p.x, p.y) && !ablBanks().some(d => Math.hypot(d.x - p.x, d.y - p.y) < 3.6)) return p; }
   return { x: L.home.x, y: L.home.y, b: L.home.b };   // nothing free here just now: stay home rather than walk at an unreachable point
 }
+/* jurisdiction: the whole walled city (the box of AB_PLAN, and a little beyond its gates), never the unguarded cemetery. The old 60 m circle round the square left the
+   West Gate, the King's Mine and the East Gate outside the law. slack = metres beyond the edge before a guard lets a runaway go. */
+function ablJur(x, y, slack) {
+  const [x0, y0, x1, y1] = AB_PLAN.box, k = 6 + (slack || 0);
+  if (x < x0 - k || y < y0 - k || x > x1 + k || y > y1 + k) return false;
+  return zoneAt(Math.floor(x), Math.floor(y)) !== 'abgrave';   // the cemetery is the unguarded zone: the watch stops at its fence
+}
+/* a straight dry line between two points: guards steer straight, so a call is answered only by those who can walk to the caller */
+function ablClearLine(a, b) {
+  const d = Math.hypot(b.x - a.x, b.y - a.y), n = Math.ceil(d / .8), npcT = { kind: 'npc' };
+  for (let i = 1; i < n; i++) { const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t; if (!canStand(npcT, x, y)) return false; }
+  return true;
+}
 /* ---------- the town's geometry for town life (the centre, the inns, a patrol ring, the buildings) ---------- */
 function ablGeo() {
   const blds = Object.values(AB.b).filter(b => b.id !== 'ab_wall' && Number.isFinite(b.cx)), c = ablAnchor('square'), lute = AB.b.lute;
   const G = { id: 'abeerdoom', blds, homes: AB.homes.map(h => h.B), center: { x: c.x, y: c.y },
-    hall: lute ? { x: lute.cx, y: lute.cy, b: lute, r: 2 } : { x: c.x, y: c.y + 3, r: 3 }, market: { x: c.x, y: c.y + 4, r: 8 }, guards: [], patrol: [] };
+    hall: lute ? { x: lute.cx, y: lute.cy, b: lute, r: 2 } : { x: c.x, y: c.y + 3, r: 3 }, market: { x: c.x, y: c.y + 4, r: 8 }, guards: [], patrol: [], jur: ablJur };
   G.patrol = [G.center].concat(ABL_SITES[0].route.map(ablAnchor));
   return G;
 }
@@ -112,6 +133,11 @@ function ablPopulate(npc) {
     L.var = { p1, p2: ok[(i + 1 + (e.id % 2)) % ok.length] };
     L.work = prof === 'citizen' || prof === 'porter' ? ablAnchor(workKey === 'cargo' ? 'dock_ship' : 'square') : null;
     ABL.people.push(e); i++; }
+  // standing guards: the seventeen named posts keep their names and places but now fight; four wardens are new (West Gate, Mine Road)
+  ABL.fixed.length = 0;
+  const hold = e => { e.life = { prof: 'guard', town: 'abeerdoom', post: { x: e.x, y: e.y }, fixed: true, watch: true, wp: 0, needs: SIM.newNeeds(), mem: SIM.newMemory(8), mind: {}, goal: null, thinkAt: 0, doing: 'guard' }; e.home = { x: e.x, y: e.y }; LIFE.npcs.push(e); ABL.fixed.push(e); };
+  for (const e of ents) if (e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && !e.life) hold(e);
+  for (const [name, x, y] of ABL_WARDENS) hold(Object.assign(npc('guard', name, x, y), { town: 'abeerdoom' }));
   for (const e of ABL.people) { const L = e.life; if (!L.work) { const q = ablPlace(e, L.workKey); L.work = q || { x: e.x, y: e.y }; } }
   ABL_SITES.forEach((S, si) => ABL_GUARD_NAMES[si].forEach((name, k) => {
     const rb = AB.b[S.rest], p = ablAnchor(S.post), e = npc('guard', name, rb ? rb.cx : p.x, rb ? rb.cy : p.y); e.town = 'abeerdoom';
@@ -128,6 +154,9 @@ function ablResume(e) {
 }
 function ablGuardThink(e) {
   if (recGuardSeek(e)) return true;   // a hurt guard sees the healer between fights (src/recovery.js)
+  if (e.life.fixed) {   // a standing post: back to it after a fight, otherwise on watch (the shift guards patrol, these hold)
+    const L = e.life; L.doing = 'guard'; if (Math.hypot(L.post.x - e.x, L.post.y - e.y) > 1.3) { if (!L.goal || L.goal.act !== 'post') { L.goal = { act: 'post', x: L.post.x, y: L.post.y }; L.mind.why = 'back to the post'; lifeGo(e, L.goal); } else if (!e.nav || e.nav.state !== 'moving') lifeGo(e, L.goal); } else L.goal = null;
+    return true; }
   const L = e.life, S = L.site, h = hourOfDay(), on = ablOnShift(L, h), night = lifeNight(), rt = S.route;
   const go = (act, p, why) => { L.goal = { act, x: p.x, y: p.y, wait: 0 }; L.mind.why = why; lifeGo(e, L.goal); };
   if (L.st === 'off') {

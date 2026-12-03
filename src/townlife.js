@@ -147,6 +147,7 @@ function lifeAdopt(e, prof, town, home, work) {
 function lifeResume(e) {
   const L = e.life; L.goal = null; L.thinkAt = 0; e.nav = null;
   if (L.escort) return ambEscortPlace(e);   // the caravan guard stands by the merchant (v0.46)
+  if (L.fixed) { lifeTeleport(e, L.post); return; }   // a standing post (Abeerdoom, masterplan Stage 6)
   if (L.shift !== undefined) return ablResume(e);   // Abeerdoom's shift guards (src/abeerdoom-life.js)
   if (L.prof === 'guard') { const p = L.watch && lifeNight() ? L.post : lifeTownGeo(L.town).patrol[L.wp % lifeTownGeo(L.town).patrol.length]; lifeTeleport(e, p); return; }
   if (L.prof === 'trader') return;
@@ -234,7 +235,7 @@ function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || 
 
 /* guards: patrol the town's doors and shrine by day; at night the watch stands at its post (gate) and the rest keep walking */
 function guardThink(e) {
-  if (e.life.site && ablGuardThink(e)) return;   // Abeerdoom's shift guards (src/abeerdoom-life.js)
+  if ((e.life.site || e.life.fixed) && ablGuardThink(e)) return;   // Abeerdoom's shift guards (src/abeerdoom-life.js)
   if (e.life.escort) return escortThink(e);   // the caravan guard walks with the merchant (v0.46, src/ambush.js)
   if (recGuardSeek(e)) return;   // v0.92: between fights a hurt guard sees the healer (src/recovery.js)
   const L = e.life, G = lifeTownGeo(L.town);

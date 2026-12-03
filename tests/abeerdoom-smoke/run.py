@@ -102,7 +102,8 @@ with sync_playwright() as p:
         stalls: n(/stall_|^awning$|^stall$/), wells: n(/well/), carts: n(/handcart/), statues: n(/statue|obelisk|fountain|^monument$/), park: n(/flowerbed|tree_|td_shrub|bench_stone/), nonFishStalls: props.filter(p => /stall_|^awning$|^stall$/.test(p.k) && !/stall_fish/.test(p.k)).length, fishStalls: n(/stall_fish/),
         pierBlocked: props.filter(p => p.y > 1114 && [352.5, 393.5, 434.5, 522.5, 558.5].some(px => Math.abs(p.x - px) < 2.5)).map(p => [p.k, p.x, p.y]), knights: n(/statue_knight/), lions: n(/statue_lion/), banners: n(/td_banner/), obelisk: n(/obelisk/), monument: n(/^monument$/) }; }""")['z']
   STAGE4 = ('lyre_garden', 'lute_north', 'lute_quarter', 'lute_lane', 'guild_street', 'crown_office', 'crown_road', 'east_north', 'east_orchard', 'gazebo_garden', 'east_lamp', 'east_temple_street', 'east_temple', 'east_lane', 'east_gate', 'east_row_w', 'east_row_e')
-  for zid in ('castle_court', 'crown_green', 'greymantle_yard', 'east_market', 'royal_quay', 'east_quay') + STAGE4:
+  STAGE6 = ('west_gate_yard', 'mine_yard')
+  for zid in ('castle_court', 'crown_green', 'greymantle_yard', 'east_market', 'royal_quay', 'east_quay') + STAGE4 + STAGE6:
     z = r.get(zid) or {'slots': 0, 'bad': ['zone missing'], 'stray': []}
     check(z['slots'] > 0 and not z['bad'], f"all {z['slots']} authored slots of {zid} are placed at their coordinates", z['bad'])
     check(not z['stray'], f"no automatic decoration inside {zid}, only its authored slots", z['stray'][:8])
@@ -168,8 +169,8 @@ with sync_playwright() as p:
     return { people: A.people.length, guards: A.guards.length, named: named.length, namedLife: named.filter(e => e.life && e.life.prof && e.role !== 'guard').length, clash, dup: ids.length - new Set(ids).size,
       sched: A.people.filter(e => !S.SIM.validSchedule(e.life.sched)).length, homes: new Set(A.people.map(e => e.life.home.b && e.life.home.b.id)).size, inLife: A.people.concat(A.guards).every(e => S.LIFE.npcs.includes(e)),
       geo: !!S.LIFE.towns.abeerdoom }; }""")
-  check(r['people'] == 28 and r['guards'] == 8 and r['named'] >= 62 and r['namedLife'] == 0 and not r['clash'] and r['dup'] == 0 and r['sched'] == 0 and r['homes'] == 28 and r['inLife'] and r['geo'],
-        'Abeerdoom has 28 citizens with their own homes and 8 shift guards on town life; the 62 named service NPCs have no routine; first names clash with nobody; its geometry is registered with town life', r)
+  check(r['people'] == 34 and r['guards'] == 8 and r['named'] >= 62 and r['namedLife'] == 0 and not r['clash'] and r['dup'] == 0 and r['sched'] == 0 and r['homes'] == 34 and r['inLife'] and r['geo'],
+        'Abeerdoom has 34 citizens (six more in Stage 6: a groom and two travellers at the West Gate, three haulers at the mine) with their own homes and 8 shift guards on town life; the 62 named service NPCs have no routine; first names clash with nobody; its geometry is registered with town life', r)
   r = pq.evaluate("""() => { const S = __SF, A = S.ABL, mine = new Set(A.people.concat(A.guards)), named = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom' && !mine.has(e) && !e.gone);
     const before = named.map(e => [e.x, e.y]); for (const m of S.ents) if (m.kind === 'mon') m.pacified = 1e12; S.P.hidden = true; S.P.stepBudget = 1e9;
     const sec = S.WS.clock.secondsPerHour(), B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2);
@@ -192,8 +193,30 @@ with sync_playwright() as p:
   r = pt.evaluate("""() => { const S = __SF, A = S.ABL, B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2), out = {};
     for (const h of [3, 8, 12, 15.5, 20]) { S.WS.clock.setHour(S.GT, h); for (const e of A.people) S.lifeResume(e); out[h] = A.people.filter(e => !inB(e.x, e.y)).length; }
     const spots = new Set(); S.WS.clock.setHour(S.GT, 12); for (const e of A.people) { S.lifeResume(e); spots.add(Math.round(e.x / 4) + ',' + Math.round(e.y / 4)); } out.spread = spots.size; return out; }""")
-  check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] <= 20 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00, spread over {r['spread']} blocks", r)
+  check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] <= 26 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00, spread over {r['spread']} blocks", r)
   pt.close()
+  # 5e. masterplan Stage 6: the whole city is in the watch's jurisdiction (the old 60 m circle left the West Gate, the King's Mine and the East Gate outside the law), the 17
+  # named posts and four new wardens (West Gate, Mine Road) hold their posts and fight, "Guards!" brings the watch for a criminal in sight, the cemetery stays unguarded
+  pq = life_page('?adv=off&tiers=off')
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, out = {}, G = S.LIFE.towns.abeerdoom;
+    out.fixed = A.fixed.length; out.fixedFight = A.fixed.every(e => e.life.fixed && e.npcFight && e.npcFight.fights && S.LIFE.npcs.includes(e)); out.hasJur = typeof G.jur === 'function';
+    out.reg = { west: S.lawRegion(288, 1112), mine: S.lawRegion(592, 856), east: S.lawRegion(620, 990), castle: S.lawRegion(330, 950), sq: S.lawRegion(414, 1050), grave: S.lawRegion(320, 840), wild: S.lawRegion(150, 900) };
+    const named = n => S.ents.find(e => e.kind === 'npc' && e.name.startsWith(n)); out.wardens = ['Gatewarden Cadoc', 'Gatewarden Hesper', 'Mine-warden Torvald', 'Mine-warden Ysolde'].map(n => { const e = named(n); return e && [Math.round(e.x), Math.round(e.y), !!(e.life && e.life.fixed)]; });
+    return out; }""")
+  check(r['fixed'] >= 21 and r['fixedFight'] and r['hasJur'], f"{r['fixed']} standing guards (the 17 named posts and 4 new wardens) fight on town life", r)
+  check(r['reg']['west'] == 'abeerdoom' and r['reg']['mine'] == 'abeerdoom' and r['reg']['east'] == 'abeerdoom' and r['reg']['castle'] == 'abeerdoom' and r['reg']['sq'] == 'abeerdoom' and r['reg']['grave'] == 'wild' and r['reg']['wild'] == 'wild',
+        'the law covers the West Gate, the King\'s Mine, the East Gate, the castle and the square; the cemetery and the Crownlands stay outside it', r['reg'])
+  check(all(w and w[2] for w in r['wardens']), 'four wardens stand at the West Gate and on Mine Road', r['wardens'])
+  # a criminal in the West Gate yard and one at the mine each draw guards (the player is the offender; a grey player is a lawful target)
+  for label, (px, py) in (('the West Gate yard', (292.5, 1114.5)), ('the King\'s Mine yard', (582.5, 855.5)), ('the far East Gate', (620.5, 992.5)), ('the Great Hall steps', (300.5, 975.5))):
+    r = pq.evaluate("""([px, py]) => { const S = __SF, P = S.P, A = S.ABL; P.x = px; P.y = py; P.hidden = false; S.P.hp = S.SF.maxHp(P) * 100; for (const g of S.LIFE.npcs) if (g.role === 'guard') g.foe = null;
+      const vic = S.ents.find(e => e.kind === 'npc' && e.life && e.life.prof === 'citizen'); vic.x = px + 1.2; vic.y = py; S.lawCrime(P, vic, 'attack'); const n0 = S.notoOf(P);
+      let hit = null; for (let t = 0; t < 40 && !hit; t += .1) { S.update(.1); const g = S.LIFE.npcs.find(g => g.role === 'guard' && g.foe === P); if (g) hit = [g.name, Math.round(Math.hypot(g.x - px, g.y - py)), t.toFixed(1)]; }
+      return { noto: n0, hit, region: S.lawRegion(px, py) }; }""", [px, py])
+    check(r['noto'] == 'criminal' and r['region'] == 'abeerdoom' and r['hit'] is not None, f"a crime at {label} brings the watch after the offender ({r['hit']})", r)
+  r = pq.evaluate("""() => { const S = __SF, P = S.P; const n0 = S.LAWF.cries || 0; P.x = 288.5; P.y = 1120; for (const g of S.LIFE.npcs) g.foe = null; S.lawCallOut(); return { cries: (S.LAWF.cries || 0) - n0, log: S.LOG.slice(-1)[0] && (S.LOG.slice(-1)[0].t || S.LOG.slice(-1)[0]) }; }""")
+  check(r['cries'] == 0, 'saying "Guards!" with no criminal in sight summons nobody', r)
+  pq.close()
   # 6. the two banks share one ledger: deposit a marked item at West Bank, save, reload, withdraw it at East Bank, exactly one copy
   r = run(pg, """const ring = S.SF.newItem('ring', 1, { name: 'Tess’s marked ring', mark: 'abeerdoom-test' }); P.pack.items.push(ring);
     const wb = npcNamed('Aldous'); tp(wb.x, wb.y + 1.4); talkTo('Aldous'); out.panel1 = S.PANEL_K; S.ACT.dep({ u: ring.uid }); S.closePanel(); S.save();

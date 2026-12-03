@@ -178,7 +178,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Abeerdoom: urban life (masterplan Stage 5)
+## vNEXT — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
+
+This section also carries Stage 5 (urban life, below), because it builds on that branch.
+- **Guards for the whole city.** Abeerdoom's law was a 60 m circle round Exchange Square, so the West Gate, the King's Mine and the East Gate were outside it (a player killer there was in the wilds and no guard moved). The jurisdiction is now the walled city (the plan's box, a little past its gates); the cemetery stays the unguarded zone, the Crownlands stay wild. `ablJur` in `src/abeerdoom-life.js`, used by `npcInJurisdiction` and `lawRegion`.
+- **More guards that fight.** The 17 named posts used to stand and talk but never fight (no life). They now hold their posts, fight and go back to them; four wardens are new: two at the West Gate, two on Mine Road. The shift guards of Stage 5 are unchanged.
+- **UO-style "Guards!".** Say it overhead (Enter) and the watch comes for the criminal or murderer you can see (grey or red adventurers and outlaws, within 18 m, in sight). In Abeerdoom the cry carries the whole city: up to three guards answer, if they have a clear walk to you; elsewhere the old 30 m rule holds. One cry per 6 s, nothing happens with nobody in sight. A cry is also made by victims and witnesses as before.
+- **West Gate yard** and **King's Mine forge yard** are authored zones (`TD_AUTHORED`, 27 and 22 slots, all placed; the mews props moved in from `TD_SETS`). Grooms (1), travellers (2) and mine haulers (3) join the citizens (`ABL_ROSTER` rows; places `wg` and `mineyard`): 34 citizens in all.
+- Client-side offline only; the server does not simulate Abeerdoom's guards or law yet, so online none of this exists (no fake actors). No save-format change.
+- Report: `docs/design/abeerdoom-urban-masterplan/STAGE6_REPORT.md`. Checks: `tests/abeerdoom-smoke/run.py` (sections 5b2 and 5e).
+
+## Stage 5 — Abeerdoom: urban life (masterplan Stage 5)
 
 Abeerdoom had 62 named service NPCs standing at fixed posts and nobody else. It now has people: **28 citizens** (4 porters, 6 dockers and a netmender on the two quays, a gardener on Crown Green, a scullion in the castle kitchens, a groom at the mews, and 14 market-day citizens) with a home each, and **8 patrol guards** in day/night pairs. Nothing is scripted to a bell: every citizen's day is shifted by a seeded offset of up to about half an hour, and the afternoon stops (Gazebo Garden, Lyre Garden, Exchange Square, East market) are chosen per person.
 
