@@ -32,6 +32,8 @@ function n3OutfitOf(chestId, work) {
   return work ? 'work' : 'common';
 }
 const n3HelmJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.helmets && HERO3D.helmets[id]; return m ? 'helm_' + m : null; };
+const n3NeckJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.necks && HERO3D.necks[id]; return m ? 'neck_' + m : null; };   // gorgets (gear pieces)
+const n3BeltJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.belts && HERO3D.belts[id]; return m ? 'belt_' + m : null; };
 const n3ShieldJob = id => { const m = id && typeof HERO3D !== 'undefined' && HERO3D.shields && HERO3D.shields[id]; return m ? 'shield_' + m : null; };
 function n3WeaponJob(id) {
   if (!id) return null; const m = HERO3D.weapons[id]; if (m) return 'weapon_' + m[0];
@@ -48,7 +50,7 @@ function n3Look(e) {
     const q = e.equip, w = q.weapon, wid = w && ((SF.ITEMS[w.id] && SF.ITEMS[w.id].wpn) || w.id);
     const two = !!(SF.WEAPONS[wid] && SF.WEAPONS[wid].two);
     L = { body, outfit: n3OutfitOf(q.chest && q.chest.id, !!q.tunic), wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null, shirt: null, trous: null,
-      hj: n3HelmJob(q.head && q.head.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id) };
+      hj: n3HelmJob(q.head && q.head.id), nj: n3NeckJob(q.neck && q.neck.id), bj: n3BeltJob(q.belt && q.belt.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id) };
   } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
     const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
     if (e._n3 !== undefined && e._n3Sig === sig) return e._n3; e._n3Sig = sig;
@@ -65,7 +67,7 @@ function n3Look(e) {
       const top = pc.robe || pc.shirt, wid = D.weapon ? D.weapon.id : (D.prop && N3_PROP[D.prop]) || null;
       L = { body, outfit, mode, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
         shirt: cloth || mode === 'robe' ? n3Hex(top && top.dye) : mode === 'light' ? n3Hex(pc.tunic.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null,
-        hj: n3HelmJob(pc.head && pc.head.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null };
+        hj: n3HelmJob(pc.head && pc.head.id), nj: n3NeckJob(pc.neck && pc.neck.id), bj: n3BeltJob(pc.belt && pc.belt.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null };
     }
   }
   if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || '') + (L.mode || ''); }
@@ -110,7 +112,7 @@ function n3Tint(a, shirt, trous, w, hem, mode) {
 function n3Strip(L, clip, dir, im) {
   const k = L.key + '/' + clip + '/' + dir; let s = N3.strips.get(k);
   if (s) { N3.strips.delete(k); N3.strips.set(k, s); return s; }   // least recently used goes first
-  if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++;
+  if (!L.force) { if (N3.frame !== NPM.frame) { N3.frame = NPM.frame; N3.built = 0; } if (N3.built >= N3.PER_FRAME) return null; N3.built++; }   // L.force: the player's own strips are never skipped
   const C = HERO3D.cell[0], w = im.width; s = document.createElement('canvas'); s.width = w; s.height = C; const g = s.getContext('2d');
   g.drawImage(im, 0, dir * C, w, C, 0, 0, w, C);
   try { const d = g.getImageData(0, 0, w, C); n3Tint(d.data, L.shirt, L.trous, w, N3_HEM[L.body], L.mode); g.putImageData(d, 0, 0); } catch (_) { N3.noTint = true; return null; }
@@ -123,8 +125,8 @@ function drawNpc3D(g, e, x, y) {
   if (N3.off || H3.off || typeof HERO3D === 'undefined') return false;
   if (!(e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && MON[e.type] && MON[e.type].scout))) return false;
   const L = n3Look(e); if (!L) return false;
-  const pre = L.key + L.wj + L.hj + L.sj;
-  if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj]) if (j) h3Sheet(L.body, j, c, false); }
+  const pre = L.key + L.wj + L.hj + L.sj + L.nj + L.bj;
+  if (e._n3Pre !== pre) { e._n3Pre = pre; for (const c of ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', 'Hit', 'Death']) for (const j of [L.job, L.wj, L.hj, L.sj, L.nj, L.bj]) if (j) h3Sheet(L.body, j, c, false); }
   const [clip, fr] = n3Clip(e, L), im = h3Sheet(L.body, L.job, clip, false) || h3Sheet(L.body, L.job, 'Idle', false); if (!im) return false;
   const useClip = im === h3Sheet(L.body, L.job, clip, false) ? clip : 'Idle', f = useClip === clip ? fr : 0;
   const C = HERO3D.cell[0], A = HERO3D.anchor, dir = e.sect || 0, X = Math.round(x - A[0]), Y = Math.round(y - A[1]);
@@ -133,8 +135,8 @@ function drawNpc3D(g, e, x, y) {
   const st = (L.shirt || L.trous) && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
   const over = j => { const s = j && h3Sheet(L.body, j, useClip, false); if (s) g.drawImage(s, f * C, dir * C, C, C, X, Y, C, C); };
-  over(L.sj); if (!e.downed) over(L.wj); over(L.hj);
+  over(L.nj); over(L.bj); over(L.sj); if (!e.downed) over(L.wj); over(L.hj);
   return true;
 }
 /* test and developer access */
-globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, shieldJob: n3ShieldJob };
+globalThis.__NPC3D = { N3, look: n3Look, clip: n3Clip, draw: drawNpc3D, outfitOf: n3OutfitOf, tint: n3Tint, helmJob: n3HelmJob, neckJob: n3NeckJob, beltJob: n3BeltJob, shieldJob: n3ShieldJob };
