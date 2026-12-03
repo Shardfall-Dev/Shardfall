@@ -195,6 +195,13 @@ The three templates with no fighting skill started unarmed (a tamer died to a ho
 
 The phone held-spell check in `tests/magery-smoke/run.py` pins the prepare roll, so a fizzle can't hide the held-spell button, and it taps only a shown button. No game code changed.
 
+## vNEXT — bard range and veterinary patients are re-checked (QA Batch 02 stage 2: B02-007, B02-012)
+
+- **Provocation:** the second tap is the final selection, so the bard must still reach and see both creatures then (range from the player and line of sight, not only the distance between the two). Walking away between the two taps starts no fight and spends no cooldown.
+- **Veterinary:** a treatment that lands on a pet that was released, died or left the world rolls no skill, heals nothing and gives the bandage back.
+- **Remove Trap (B02-005, B02-008): already fixed in v0.122 (SF-QA-027)**; the new delayed-action checks still pass for them on the current build, so no change was needed.
+- Test: `python3 tests/delayed-smoke/run.py Shardfall_v0.132.html` (new Provocation and Veterinary cases).
+
 ## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
 
 Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
