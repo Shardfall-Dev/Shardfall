@@ -221,7 +221,7 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Rendered with the animation overhaul's clips (sheets in `assets/art/blender/hero3d/v1.1.0`). 0 Ludo credits spent. Saves: no change.
 - **Tests:** `tests/hero3d-smoke/run.py` checks every remodelled helmet on both bodies (sheet size, no empty frame, face visible through open helmets, dark slit or sockets on closed ones), every clip of every bone and dragon piece, their colours, and the bone/dragon piece mapping. Contact sheet and in-game shots: `tools/art-pipeline/plans/hero3d_helms_bone_dragon_contact.png`, `hero3d_helms_bone_dragon_ingame.png`.
 
-## vNEXT — Strength requirements hold when buffs end (QA SF-QA-030)
+## v0.128 — Strength requirements hold when buffs end (QA SF-QA-030)
 
 - **One Strength rule for worn gear** (`EQ.overStrength` in `src/equipment.js`, called from `recomputeStats` in `src/magic.js`). Whenever your effective Strength drops (Giant Strength or Threefold Blessing wearing off, Sap Strength, Threefold Curse, a point given up at the 225 cap), every worn piece that drop made too heavy goes back to the backpack with the message "… is too heavy for your Strength now". Before, a Strength buff let you equip a heavy weapon or armour and keep it for good after the buff ended. The backpack takes it even when you are overweight; nothing is dropped. Other stats changing never takes anything off.
 - **V1.1 migration kept:** a weapon the V1.1 migration left in hand above its new requirement is only taken off by a drop that once carried it (docs/combat/WEAPON_V1_1_MIGRATION.md).
@@ -229,14 +229,14 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Offline only for now: online play keeps the server's item authority, and the server can reuse the same pure rule later.
 - **Tests:** new `tests/equipment-smoke/strength.py` (Chrome, the real spell and equip paths; `tests/equipment-smoke/run.py` runs it, so CI does too) and new `EQ.overStrength` checks in `tests/equipment.test.js`. Player wiki: one paragraph on the Armour page.
 
-## vNEXT — stolen goods stay stolen from townsfolk and adventurers
+## v0.128 — stolen goods stay stolen from townsfolk and adventurers
 
 - **Townsfolk packs persist.** A townsperson's pack, once snooped or robbed, is saved by their actor id (the save's new optional `npcPacks` block). After a reload they carry exactly what was left, with the same items, never a refilled pack. Untouched packs are still rolled only when someone looks. Older saves load unchanged (no block: nobody has been robbed). The save's item uid counter covers these packs.
 - **Adventurers are robbed from their real pack.** Snooping or stealing from an NPC adventurer now shows and takes from the pack they really carry (saved with them), instead of a separate made-up pack.
 - **Death and return.** A townsperson's body holds what was left in their pack along with their purse and clothes ("the body holds everything they carried"). When they come back they carry a new pack, a different roll (`packGen`, saved), so a robbed person is not refilled by a reload and a killed one is not emptied for ever.
 - Test: `python3 tests/loot-smoke/townsfolk_steal_persist.py Shardfall_v0.125.html` (also run by `tests/loot-smoke/run.py`).
 
-## vNEXT — the cinder flask is committed on release (QA Stage 4a: SF-QA-008)
+## v0.128 — the cinder flask is committed on release (QA Stage 4a: SF-QA-008)
 
 - **No flask, no explosion (`src/game.js`, `throwFlask`).** Releasing an aimed cinder flask used to ignore whether the flask was still in the pack, and did not recheck the ghost state, the global consumable gap or the flask cooldown. Drop, bank or sell the flask (or drink another potion) while aiming and the throw still exploded, hurt creatures and set the cooldown. On release the game now checks the actor is alive, the target is in range, the gap and cooldown, and that the flask really leaves the pack, before anything is scheduled. On failure nothing changes and a line says why. Out of range keeps the aim so you can tap again. A flask already thrown still explodes. Saves: no change.
 - **Test:** `tests/combat-smoke/flask.js` (in `tests/combat-smoke/run.py`): valid throw (one flask, one explosion, cooldown and gap set), item gone while aiming, cooldown, gap, ghost, out of range, cancel, two taps, and a flask already in flight.
