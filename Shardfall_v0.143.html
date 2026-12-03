@@ -10177,12 +10177,12 @@ function lifeTick(e, dt) {
     else if (GT - L.wd.t > 6 && L.goal) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
       L.wd = null; e.nav = null; if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
     navStep(e, dt * (L.hurry ? 1.35 : 1)); lifeSeparate(e); return; }
-  if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0)) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
+  if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0)) { L.retryAt = GT + 5; if (L.town === 'abeerdoom') L.wide = true; lifeGo(e, L.goal); }   // Abeerdoom: the river detours need a wider search, but only after the ordinary one failed (a wide search for every walk crowds the shared path queue and starves the wild creatures)
   e.speed = 0; if (L.prof !== 'trader') lifeDo(e, dt); lifeSeparate(e);
 }
 function lifeGo(e, g, o) {
   if (Math.hypot(g.x - e.x, g.y - e.y) < .5) { e.nav = null; return; }
-  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000, pad: e.life && e.life.town === 'abeerdoom' ? 130 : undefined }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search
+  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000, pad: e.life && e.life.wide ? 130 : undefined }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */
 function lifeDanger(e, r) {
