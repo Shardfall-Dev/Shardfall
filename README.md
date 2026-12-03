@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — playtest fixes: shrine crowd, citizen looks, phone bag
+## v0.143 — playtest fixes: shrine crowd, citizen looks, phone bag
 
 - Abeerdoom's morning stroll (07:30–10:00) is now spread by person (`L.var.p0`: Exchange Square, East market, Lyre Garden or Gazebo Garden, nearest to home) instead of all fourteen citizens standing on the square where a new character starts at 09:00 (QA-0312-01).
 - Citizens, porters, dockers, gardeners and the rest of the Abeerdoom crews now have wardrobe roles (`W.PROF_ALIAS`, `W.ACTOR_ROLE`); before, every one hit the "unknown role / prof citizen → villager fallback" and looked alike (QA-0312-02). The watchman was fine in a GPU-less test render; the crowd was the real bug.
@@ -187,6 +187,9 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 ## v0.142 — turned buildings in Mynoc and Abeerdoom (Building shapes Stage 2)
 
 Buildings in both orientations in the two big towns. `kitBuilding` gains `o.turn` (a ridge-along-Y "/" building whose door stays on the short north or south gable wall, so every street, door path, sign and NPC route is unchanged) and `o.gable` (an east or west door on the short wall of the "\\" building). Ten Mynoc buildings (`turn: 1` in `MYNOC_PLAN`: butcher, supply, ward, petition, tinker, foreman, four cottages) and about half of Abeerdoom's homes plus eight shops (`turn` in `AB_PLAN`, homes alternate) are turned. World export re-run; no save change. Tests: mynoc, abeerdoom, anniabreen smoke.
+## v0.143 — Abeerdoom: acceptance pass and the walk between the gardens
+
+The navigator could not find the way from the Lyre Garden to the Gazebo Garden: the route goes south round the river by the Exchange Bridge, outside the 40-tile search box a walk normally gets. Town life now gives Abeerdoom walkers a wider box (`pad` 130 in `lifeGo`, read by `navRequest`); other towns and creatures keep 40. Citizens may pick any two gardens for their afternoon walks again (Stage 5 kept them off that pair). Ten more citizens (the `local` routine in `src/abeerdoom-life.js`) keep to one quarter all day: the East Market (2), the castle court (3), Crown Road (3) and the east streets (2); Abeerdoom now has 44 citizens. Measured at 12:00 within 14 tiles: East Market 9 (was 0 to 2), castle court 3, Crown Road 2. The final scored city acceptance pass is written up at the end of `docs/design/abeerdoom-urban-masterplan/STAGE6_REPORT.md`, with 96 desktop and phone screenshots by day and night in the project files. No save change, no art.
 
 ## v0.140 — worn shoes and boots walk with the legs
 
