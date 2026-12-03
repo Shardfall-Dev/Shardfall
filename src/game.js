@@ -3679,7 +3679,7 @@ function guildJournal() {
 let CUI = null;
 const FAMILY = { forge: ['forge', 'anvil'], anvil: ['forge', 'anvil'], bench: ['bench'], still: ['still'], fire: ['fire'], map: ['any'], scribe: ['any'] };
 const FAMILY_SKILL = { map: 'cartography', scribe: 'inscription' };
-const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire' };
+const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', map: 'Cartography', scribe: 'Inscription' };
 const recipeCat = r => r.cat || SF.SKILL[r.skill].n;
 const recipeName = r => r.name || SF.ITEMS[r.out].n;
 function openCraft(k) { CUI = { st: k, cat: null, rid: null, mat: null, n: 10, x0: P.x, y0: P.y }; openPanel('craft'); }
