@@ -174,6 +174,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — every backpack item has a real picture (GM equipment Stage 4b)
+
+Asmax saw plate arms and plate legs in the backpack as plain generated squares. The cause: those pictures belong to the equipment-art atlas and were drawn only with the "new equipment art" setting on. Now every one is a real 64 px tile in the backpack icon pack, with the setting on or off, and `src/mattint.js` (when it lands) tints them like the other tiles.
+
+- **v1.0.4**: 32 roster weapons (axe, bardiche, blackstaff, boneharvester, broadsword, butcherknife, cleaver, club, compositebow, crescentblade, cutlass, doubleaxe, doublestaff, executionersaxe, gnarledstaff, hammerpick, katana, lance, largebattleaxe, maul, pike, quarterstaff, repeatingcrossbow, sai, scepter, scimitar, scythe, shortspear, tetsubo, twohandedaxe, vikingsword, warfork), each rendered from the model its world sprite uses. `tools/art-pipeline/icons/make_weapon_icons.py` (needs the Stage 3b models, #181).
+- **v1.0.5**: 44 armour, helmet, shield, cloak and robe tiles baked from the equipment-art atlas (`bake_gear_art_icons.py`): plate, chain, ringmail, leather, studded, bone and dragon arms, legs, gloves, chests, every helmet, the four shields, belt, boots.
+- **v1.0.6**: shirt and tabard (garment cut from the Ludo outfit model), cloth gloves (leather gloves moved to linen).
+- **v1.0.3**: the six piece tiles (cloth cap, three gorgets, trousers, shoes) are committed now; their PNGs were ignored by `.gitignore` in the earlier PR.
+- Jewellery stays undrawn (accepted). 0 Ludo credits, no Blender. The embed list in `tools/embed_backpack_icons.py` now includes v1.0.3 to v1.0.6; the atlas grows to 1024 x 1024.
+
 ## vNEXT — people walk instead of shuffling (animation overhaul)
 
 Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he is bent in half". Diagnosis: the 3D walk and run sheets took 8 frames spread across a whole 4-second clip, so every frame landed in a different step (the run even aliased backwards); the idle was 4 near-identical frames; the war walk was a deep crouch; and the cycle ran on the clock while people moved at any speed.

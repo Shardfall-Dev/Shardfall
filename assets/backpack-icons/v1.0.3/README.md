@@ -1,0 +1,2 @@
+# Backpack icons v1.0.3 (GM equipment Stage 4)
+Six tiles cropped from the existing hero3d renders (male, row S, idle frame 0; bounding box scaled to 56 px): cloth_cap, leather_gorget, plate_gorget, studded_gorget, trousers, shoes. 0 Ludo credits, no Blender. Stopgap quality: the source pieces are small (about 16 px), so proper 64 px renders from Blender on the owner's PC would replace them (tools/art-pipeline/icons). Not covered: cloth_gloves and tabard (too small or whole-body in the sheets), and the jewellery.
