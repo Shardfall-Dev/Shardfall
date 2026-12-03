@@ -129,6 +129,7 @@ def run(pg, tag, phone):
 
     # ---------- the wick: A Light for the Quay ----------
     q = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0; const Q = S.Q; Q.beacon = 0; delete Q.crabDead;
+      const qw = S.ents.find(e => e.role === 'quaywarden'); P.x = qw.x; P.y = qw.y + 1; P.talkTo = qw;   // Brann hands the wick over only beside him
       S.ACT.qaccept(); const got = SF.count(P.pack, 'wick'); S.ACT.bag();
       const icon = !!document.querySelector('#panel .bagcell > .bagico[data-icon=wick]');
       Q.crabDead = true; P.x = S.LM.beacon.x + 1.5; P.y = S.LM.beacon.y + .5; S.interact();
