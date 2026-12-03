@@ -298,7 +298,7 @@ function playerMove(dt) {
   if (P.rooted > GT) sp = 0; if (P.slowUntil > GT) sp *= 1 - SF.TRAP.slow;
   if (P.opening) sp = 0;
   const dx = vx * sp * dt, dy = vy * sp * dt; const moved = (dx || dy) ? moveBy(P, dx, dy) : 0;
-  P.speed = moved / Math.max(dt, 1e-6); updateFacing(P, vx * want, vy * want);
+  P.speed = moved / Math.max(dt, 1e-6); P.sprinting = !!(sprint && moved > 0); updateFacing(P, vx * want, vy * want);   // sprinting: the 3D run clip (P.speed is per-axis, so it reads higher on diagonals)
   if (sprint && moved > 0) { P.stam = Math.max(0, P.stam - SF.SPRINT_DRAIN * enc.stam * dt); P.lastDrain = GT; if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); } }
   if (moved > 0) onPlayerMoved(moved);
 }
@@ -2434,19 +2434,42 @@ function h3Sheet(body, job, clip, ghost) {
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
   g.putImageData(d, 0, 0); H3.ghost[k] = c; return c;
 }
+/* gait (v0.118, animation overhaul): the walk and run cycles advance with the ground an actor covers, not with the clock, so the
+   feet stay planted at any speed (slowed, encumbered, sprinting, a hasted NPC). HERO3D.clips[c].stride is the tiles one full
+   cycle covers (two steps), measured on the rendered clip; GAIT_STRIDE is the fallback for sheets that predate it. The phase
+   lives on the actor (e._gait), starts at a per-actor offset so a crowd never steps in unison, and a jump of more than two tiles
+   (teleport, stairs, recall) does not spin it. v is the smoothed ground speed in tiles per second, measured the same way. */
+const GAIT_STRIDE = { Walk: 2.0, WarWalk: 1.8, Run: 2.6, WarRun: 2.2 };
+function gaitSeed(e) { const id = e && (e.id ?? e.actorId); if (typeof id === 'number' && isFinite(id)) return ((id * .37) % 1 + 1) % 1; let h = 0; for (const ch of String(id ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; }
+function gaitOf(e) {
+  let g = e._gait; if (!g) g = e._gait = { x: e.x, y: e.y, t: GT, ph: gaitSeed(e), v: 0 };
+  const d = Math.hypot(e.x - g.x, e.y - g.y), dt = GT - g.t; if (dt <= 0 && d === 0) return g;
+  g.x = e.x; g.y = e.y; g.t = GT; if (d > 2) return g;
+  g.d = d; if (dt > 0) g.v += (d / dt - g.v) * Math.min(1, dt * 6);
+  return g;
+}
+function gaitFrame(e, clip) {
+  const C = HERO3D.clips[clip] || { n: 1 }, g = gaitOf(e), st = C.stride || GAIT_STRIDE[clip] || 1.6;
+  if (g.d) { g.ph = (g.ph + g.d / st) % 1; g.d = 0; }
+  return Math.floor(g.ph * C.n) % C.n;
+}
+const gaitRun = e => e === P ? !!P.sprinting : gaitOf(e).v > (SF.WALK + SF.SPRINT) * .5 * MOVE_SCALE;   // NPCs: faster than halfway to a sprint
 /* the Scout clip the simulation picked → the 3D clip and frame (visual only; timing stays the simulation's) */
 function h3Clip(k, f) {
-  const n = c => (HERO3D.clips[c] || { n: 1 }).n, scaled = (c, src) => Math.min(n(c) - 1, Math.floor(f * n(c) / Math.max(1, src)));
-  if (k === 'Walk') return P.speed > 5.6 ? ['Run', Math.floor(GT * 12) % n('Run')] : ['Walk', f % n('Walk')];
-  if (/_Walk$/.test(k)) return ['WarWalk', f % n('WarWalk')];
-  if (/_Ready$/.test(k)) return ['WarIdle', Math.floor(GT * 4) % n('WarIdle')];
+  const n = c => (HERO3D.clips[c] || { n: 1 }).n, has = c => !!HERO3D.clips[c], scaled = (c, src) => Math.min(n(c) - 1, Math.floor(f * n(c) / Math.max(1, src)));
+  if (k === 'Walk') { const c = gaitRun(P) ? 'Run' : 'Walk'; return [c, gaitFrame(P, c)]; }
+  if (/_Walk$/.test(k)) { const c = gaitRun(P) && has('WarRun') ? 'WarRun' : 'WarWalk'; return [c, gaitFrame(P, c)]; }
+  if (/_Ready$/.test(k)) return ['WarIdle', h3Loop('WarIdle', P)];
   if (/_Attack$/.test(k)) { const c = ANIM_CLIPS[k], a = HERO3D.families[k.replace(/_Attack$/, '')] || 'Bash1h'; return [a, scaled(a, c ? c.n : 8)]; }
   if (/^Cast/.test(k)) { const o = { CastPrepare: [0, 6, 3], CastHold: [3, 4, 2], CastRelease: [5, 8, 3] }[k] || [0, 8, 8]; return ['Cast1h', Math.min(n('Cast1h') - 1, o[0] + Math.floor(f * o[2] / o[1]))]; }
-  return ['Idle', Math.floor(GT * 4) % n('Idle')];
+  const ht = GT - (P.lastHit ?? -99); if (ht >= 0 && ht < .3 && has('Hit')) return ['Hit', Math.min(n('Hit') - 1, Math.floor(ht / .3 * n('Hit')))];   // a flinch when struck standing still
+  return ['Idle', h3Loop('Idle', P)];
 }
+/* a looping clip by the clock at its own frame rate, offset per actor (idles breathe out of step) */
+function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
 function drawPlayer3D(g, e, x, y) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', e.speed > .3 ? Math.floor(GT * 12) % 8 : 0] : playerClip(), [clip, fr] = h3Clip(k, f);
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = h3Clip(k, f);
   const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
   const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '');
   if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
@@ -3805,12 +3828,24 @@ function showRecovery() { CCD.screen = 'home'; ccRender(); }
 /* where a saved pet appears (v0.33.1). A pet told to stay waits where it was left: the saved x/y, or for saves from before v0.33.1
    the character's saved position plus the saved offset (the same point). It is checked to be on the map and on standable ground;
    otherwise, and for a following pet, it appears beside you as before (offset kept when it was near, else one step east). */
+function petFreeSpot(ox, oy, kind) {                                         // nearest legal tile to (ox, oy): bounded, deterministic ring search, no two pets on one spot
+  const spot = { kind: 'pet', type: kind }, taken = (x, y) => ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - x, e.y - y) < .45);
+  for (let r = 0; r <= 5; r += .5) for (let k = 0, n = r ? Math.round(r * 8) : 1; k < n; k++) {
+    const a = k / n * Math.PI * 2, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r;
+    if (x >= 0 && y >= 0 && x < W && y < H && canStand(spot, x, y) && !taken(x, y)) return { x, y }; }
+  return null;
+}
 function petLoadPos(pt, c) {
   const fin = Number.isFinite, near = Math.hypot(pt.dx || 0, pt.dy || 0) < 12, beside = { x: P.x + (near && fin(pt.dx) ? pt.dx : 1), y: P.y + (near && fin(pt.dy) ? pt.dy : 0) };
-  if (pt.order !== 'stay') return beside;
-  const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
-  if (fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H && canStand({ kind: 'pet', type: pt.type }, x, y)) return { x, y };
-  return beside;
+  const legal = p => p.x >= 0 && p.y >= 0 && p.x < W && p.y < H && canStand({ kind: 'pet', type: pt.type }, p.x, p.y) && !ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - p.x, e.y - p.y) < .45);
+  if (pt.order === 'stay') {
+    const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
+    if (fin(x) && fin(y) && legal({ x, y })) return { x, y };
+    const nearSaved = fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H ? petFreeSpot(x, y, pt.type) : null;   // a Stay pet keeps to its own place when a legal tile is close by
+    if (nearSaved && Math.hypot(nearSaved.x - x, nearSaved.y - y) <= 3) return nearSaved;
+  }
+  if (legal(beside)) return beside;
+  return petFreeSpot(P.x, P.y, pt.type) || { x: P.x, y: P.y };               // never lose a pet: worst case it stands on the player
 }
 /* ---------- boot ---------- (the character creator is src/creation-ui.js) */
 /* boot(saved) continues a saved character; boot(null, payload) creates one from a creation payload, which is validated here
@@ -3886,7 +3921,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
+window.__SF = { WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)

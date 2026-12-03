@@ -195,7 +195,7 @@ function effectOn(sp, t, x) {
     case 'provision': { const food = pick(['travelloaf', 'cookedfish', 'softcheese']); const r = SF.addItem(P.pack, SF.newItem(food, 1), cap()); if (!r.ok) { log('Your pack is full; Conjure Rations waits for room.', '#ffb070'); return false; } log('You conjure ' + SF.ITEMS[food].n.toLowerCase() + '.', '#7ee08a'); return true; }
     case 'mana_attack': case 'mana_transfer': return manaSpell(sp, a, ctx);
     case 'control': return bindActor(a, M, ctx, sp);
-    case 'concealment': { if (a !== P) { floater(a.x, a.y, 'shimmers', '#c8e0ff'); a.invisUntil = GT + MG.invisibility(M); return true; } const g = mgOf(P); g.invis = GT + MG.invisibility(M); g.invisAt = { x: P.x, y: P.y, hit: P.lastHit || -1 }; P.hidden = true; P.stepBudget = 0; for (const e of ents) if (e.target === P) { e.target = null; if (e.state !== 'idle') e.state = 'return'; } log('You fade from sight. Moving, attacking or casting ends the veil.', '#c8e0ff'); return true; }
+    case 'concealment': { if (a !== P) { floater(a.x, a.y, 'shimmers', '#c8e0ff'); a.invisUntil = GT + MG.invisibility(M); return true; } const g = mgOf(P), live = g.invis > GT; g.invis = GT + MG.invisibility(M); g.invisAt = { x: P.x, y: P.y, hit: P.lastHit || -1 }; if (!live) g.invisOwn = !P.hidden; P.hidden = true; P.stepBudget = 0; for (const e of ents) if (e.target === P) { e.target = null; if (e.state !== 'idle') e.state = 'return'; } log('You fade from sight. Moving, attacking or casting ends the veil.', '#c8e0ff'); return true; }
     case 'disguise': { const g = mgOf(P); g.disguise = { name: pick(['Hooded traveller', 'Grey wanderer', 'Marsh pilgrim', 'Salt-stained sailor']), until: GT + MG.incognito(M) }; log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); return true; }
     case 'transformation': { const form = x.form || (mgOf(P).lastForm) || 'hound'; const g = mgOf(P); g.form = { type: form, until: GT + MG.polymorph(M) }; g.lastForm = form; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .6 }); log('You take the form of a ' + MON[form].n + '.', '#c8e0ff'); return true; }
     case 'movement': { if (!standable(t.x, t.y) || occupied(t.x, t.y, P)) { log('Blink Step needs open, legal ground.', '#ffb070'); return false; } FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); P.x = t.x; P.y = t.y; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .4 }); return true; }
@@ -345,9 +345,29 @@ function travelCheck(dest) {
   if (P.mg && P.mg.travelLock > GT) return `You are locked in combat (${Math.ceil(P.mg.travelLock - GT)} s).`;
   if (dest && !standable(dest.x, dest.y)) return 'The destination is blocked.'; return null;
 }
-function moveWithFollowers(dest) {
-  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
-  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = dest.x; P.y = dest.y; for (const p of fol) { p.x = P.x - .6; p.y = P.y + .6; }
+/* where a traveller lands (SF-QA-009, v0.116): the first point of a fixed search order, starting at the preferred point and then rings
+   round the anchor, that is on the map, standable for that walker (walls, water, props, fields), on the anchor's level and in sight of it
+   (so never through a wall or into another pocket), and not on another actor. The anchor itself was already checked by travelCheck. */
+const LAND_RINGS = [.7, 1, 1.4, 1.8, 2.2], LAND_DIRS = [[1, 1], [1, 0], [0, 1], [1, -1], [-1, 1], [0, -1], [-1, 0], [-1, -1]];
+function landingSpot(anchor, pref, who, taken) {
+  const lv = levelAt(Math.floor(anchor.x), Math.floor(anchor.y)), pts = [pref];
+  for (const r of LAND_RINGS) for (const [dx, dy] of LAND_DIRS) { const k = r / Math.hypot(dx, dy); pts.push({ x: anchor.x + dx * k, y: anchor.y + dy * k }); }
+  for (const c of pts) {
+    if (!(c.x >= 0 && c.y >= 0 && c.x < W && c.y < H)) continue;
+    if (who === P ? !standable(c.x, c.y) : (BLK[tAt(Math.floor(c.x), Math.floor(c.y))] || [T.WA, T.BR].includes(tAt(Math.floor(c.x), Math.floor(c.y))) || !canStand(who, c.x, c.y))) continue;
+    if (levelAt(Math.floor(c.x), Math.floor(c.y)) !== lv || !los(anchor, c) || occupied(c.x, c.y, who) || taken.some(t => Math.hypot(t.x - c.x, t.y - c.y) < .45)) continue;
+    return { x: c.x, y: c.y };
+  }
+  return null;
+}
+/* dest: the exact point (Recall: the mark, checked by travelCheck). land: the gate mouth to land beside; the caster takes the nearest legal
+   point to it (the mouth itself as the last resort, which travelCheck checked). Followers each get a legal spot beside the caster, never on
+   each other; a pet with no free spot stands on the caster's own point, which is legal ground. */
+function moveWithFollowers(dest, land) {
+  const fol = ents.filter(e => e.kind === 'pet' && !e.gone && !e.dead && e.order !== 'stay' && dist(e, P) <= 3 && los(P, e) && !(e.rooted > GT));
+  const to = land ? landingSpot(land, { x: land.x + .7, y: land.y + .7 }, P, []) || { x: land.x, y: land.y } : { x: dest.x, y: dest.y };
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 }); P.x = to.x; P.y = to.y;
+  const placed = [P]; for (const p of fol) { const s = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = s.x; p.y = s.y; placed.push(p); }
   P.armed = false; P.sel = null; FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8 });
 }
 function runeSpell(sp, uid, M, x) {
@@ -374,8 +394,8 @@ function gateTick() {
 function stepGate() {
   const p = GATE_PROMPT; if (!p) return; GATE_PROMPT = null; closePanel(); const g = p.g, from = g[p.k], to = g[p.k === 'a' ? 'b' : 'a'];
   if (!GATES.includes(g) || g.until <= GT || from.closed || Math.hypot(from.x - P.x, from.y - P.y) > .8) return log('The gate is no longer there.', '#ffb070');
-  const why = travelCheck(to); if (why) return log(why, '#ffb070');
-  moveWithFollowers({ x: to.x + .7, y: to.y + .7 }); P.gateDeb = { until: GT + MG.GATE_DEBOUNCE, out: false }; log('You step through the gate.', '#ffe08a');
+  const why = travelCheck(to); if (why) { P.gateDeb = { until: GT + MG.GATE_DEBOUNCE, out: false }; return log(why, '#ffb070'); }   // refused: step out before the gate asks again
+  moveWithFollowers(null, to); P.gateDeb = { until: GT + MG.GATE_DEBOUNCE, out: false }; log('You step through the gate.', '#ffe08a');
 }
 
 /* ---------- summons ---------- */
@@ -444,7 +464,7 @@ function magicTick(dt) {
   fieldTick(); gateTick(); if (RESOLVED.size > 4000) RESOLVED.clear();
   if (!P) return; const g = mgOf(P);
   if (P.ghost) { if (g.mods || g.invis || g.form || g.disguise || g.armor || g.reactive || g.mirror || g.night) { P.mg = { mig: g.mig, travelLock: g.travelLock }; recomputeStats(); } return; }
-  if (g.invis && (g.invis <= GT || !P.hidden || Math.hypot(P.x - g.invisAt.x, P.y - g.invisAt.y) > .05 || P.armed || (P.lastHit || -1) > g.invisAt.hit)) { if (P.hidden && g.invis > GT) reveal('Your invisibility ends.'); g.invis = 0; }
+  if (g.invis && (g.invis <= GT || !P.hidden || Math.hypot(P.x - g.invisAt.x, P.y - g.invisAt.y) > .05 || P.armed || (P.lastHit || -1) > g.invisAt.hit)) { if (P.hidden && g.invisOwn !== false) reveal('Your invisibility ends.'); g.invis = 0; g.invisOwn = undefined; }   // SF-QA-007: the veil ends hiding only if the spell made it (Hiding skill state from before the cast stays)
   if (g.form && g.form.until <= GT) { g.form = null; log('You return to your own shape.'); }
   if (g.disguise && g.disguise.until <= GT) { g.disguise = null; log('Your borrowed face fades.'); }
   if (g.mods) for (const s in g.mods) for (const k of ['pos', 'neg']) if (g.mods[s][k] && g.mods[s][k].until <= GT) g.mods[s][k] = null;

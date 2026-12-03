@@ -1,0 +1,84 @@
+{
+ "pipeline": "tools/art-pipeline 1.0.0",
+ "about": "Looping locomotion and idle clips from Ludo library presets (animation overhaul 2026-12-02, owner OK up to 150 credits): animate3DModelPreset on the male base, 0.5 credits each. Replace the v1.1.0 prompt clips whose 4-second takes were sampled across several steps.",
+ "clips": {
+  "walk": {
+   "preset_id": "walk_loop_quaternius",
+   "jobs": [
+    {
+     "tool": "animate3DModelPreset",
+     "id": "ee9dcb76-d9c5-44ed-aae4-6d036c7f6b85",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/walk.glb",
+   "sha256": "dc2e6225ceef14ac53546d8e78c7e86397e95d7e06d271578ba0f7faa2b97a8c",
+   "bytes": 92188
+  },
+  "run": {
+   "preset_id": "jog_fwd_loop_quaternius",
+   "jobs": [
+    {
+     "tool": "animate3DModelPreset",
+     "id": "ca433c12-b862-40a5-8cbe-a3bf39711afe",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/run.glb",
+   "sha256": "828cd588335f058fabe43cfff309798a51696c424f64027534af1e246e440859",
+   "bytes": 74684
+  },
+  "idle": {
+   "preset_id": "idle_loop_quaternius",
+   "jobs": [
+    {
+     "tool": "animate3DModelPreset",
+     "id": "0f1c61c0-8fea-48c4-9120-82d55656bdd9",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/idle.glb",
+   "sha256": "5375f70211f9e92cbcb0f982681a32e30a51fcf42ed04fad9362c68e760f7583",
+   "bytes": 143348
+  },
+  "war_idle": {
+   "preset_id": "sword_idle_quaternius",
+   "jobs": [
+    {
+     "tool": "animate3DModelPreset",
+     "id": "3ad2dcf4-f3b4-4955-8dc2-7a428de553f0",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/war_idle.glb",
+   "sha256": "f83967a84bb45bb767a242274cf4563cba718504ff141c94821a4f0e0d033215",
+   "bytes": 106796
+  },
+  "war_walk": {
+   "preset_id": "walk_blade_1h",
+   "jobs": [
+    {
+     "tool": "animate3DModelPreset",
+     "id": "0961439c-fec7-4224-b7a5-d8b0c98bdf48",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/war_walk.glb",
+   "sha256": "b4e65d4a2636e021a95598e5a2e3a85b9dedb681632074a458a89d53c4db016e",
+   "bytes": 209236
+  },
+  "war_run": {
+   "preset_id": "run_blade_1h",
+   "jobs": [
+    {
+     "tool": "animate3DModelPreset",
+     "id": "e8408d1d-0a3b-4c1d-bbee-ebd62a468643",
+     "credits": 0.5
+    }
+   ],
+   "path": "clips/war_run.glb",
+   "sha256": "efdc1e666008668cc86ef0da0c92df6175b1f512700d831717c1ac31fa24374f",
+   "bytes": 209232
+  }
+ }
+}

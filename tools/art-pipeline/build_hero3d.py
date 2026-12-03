@@ -65,7 +65,7 @@ def jobs_for(C, o, body):
     if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
     fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
     J = [('outfit_' + s, 'outfit', list(C['clips'])) for s in outfits]
-    J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', C['families'][fam[k]]]) for k in keys]   # UO shows the weapon in hand at peace too
+    J += [('weapon_' + k, 'weapon', ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'WarRun', C['families'][fam[k]]]) for k in keys]   # UO shows the weapon in hand at peace too
     for kind, pre in (('helmets', 'helm'), ('shields', 'shield'), ('necks', 'neck'), ('belts', 'belt')):   # v0.88: overlay sheets for the head and the off hand; gorgets and belts (gear pieces)
         T = C.get(kind) or {}; ks = sorted({v for k, v in T.items() if k not in ('about', 'clips')})
         if o[kind] is not None: ks = [k for k in o[kind].split(',') if k in ks]
@@ -92,6 +92,7 @@ def render_config(C, o, body, job, layer, clips):
     for c in clips:
         A = C['clips'][c]; a = {'name': c, 'action': c, 'frames': A['n'], 'fps': A.get('fps', 10), 'loop': A.get('loop', True)}
         if A.get('turn_deg'): a['turn_deg'] = A['turn_deg']
+        if A.get('range_s'): a['range_s'] = A['range_s']   # one clean cycle of a longer take (seconds)
         cfg['actions'].append(a)
     cfg['out'] = os.path.abspath(os.path.join(ROOT, W, 'render', body, job)); cfg['pack_name'] = 'Shardfall_Hero3D_%s_%s' % (body, job)
     p = os.path.join(ROOT, W, 'cfg_%s_%s.json' % (body, job)); json.dump(cfg, open(p, 'w'), indent=1)
@@ -119,6 +120,8 @@ def main():
         if 'master' in steps and stale(master, o):
             rest = ['--glb', B['glb'], '--layers', 'tools/art-pipeline/configs/hero_male.json', '--height', str(B['height']), '--anim', 'Ref=' + B['ref_anim'], '--out', master]
             for n, f in B['clips'].items(): rest += ['--anim-glb', '%s=%s' % (n, f)]
+            for t, h in (C.get('hold_pose') or {}).items():
+                if t != 'about': rest += ['--hold-pose', '%s=%s:%s' % (t, h[0], h[1])]
             blender(o, None, 'import_ludo_base.py', rest, os.path.join(ROOT, W, 'logs', '%s_master.log' % body))
         J = jobs_for(C, o, body)
         for job, layer, clips in J:
@@ -221,7 +224,7 @@ def embed(C, o):
             cl = sorted(f[:-4] for f in os.listdir(os.path.join(bd, job)) if f.endswith('.png'))
             if cl: have.setdefault(body, {})[job] = cl
     T = {'version': C['version'], 'base': C['out'].rstrip('/') + '/', 'cell': C['render']['cell'], 'anchor': C['render']['anchor'],
-         'clips': {k: {'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)} for k, v in C['clips'].items()},
+         'clips': {k: dict({'n': v['n'], 'fps': v.get('fps', 10), 'loop': v.get('loop', True)}, **({'stride': v['stride']} if v.get('stride') else {})) for k, v in C['clips'].items()},
          'families': {k: v for k, v in C['families'].items() if k != 'about'}, 'weapons': {k: v for k, v in C['weapons'].items() if k != 'about'},
          'helmets': {k: v for k, v in (C.get('helmets') or {}).items() if k != 'about'},
          'necks': {k: v for k, v in (C.get('necks') or {}).items() if k != 'about'}, 'belts': {k: v for k, v in (C.get('belts') or {}).items() if k != 'about'}, 'shields': {k: v for k, v in (C.get('shields') or {}).items() if k not in ('about', 'clips')},
