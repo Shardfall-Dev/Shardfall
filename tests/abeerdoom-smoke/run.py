@@ -369,6 +369,20 @@ with sync_playwright() as p:
     out.walkOut = walk([[k.door.x + .5, k.door.y - .8], [k.door.x + .5, k.door.y + 1.5], [k.door.x + .5, k.door.y - .8], [k.x + 2.5, k.y + 3.5]]);""")
   check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'fire' and r['fish'] == 0 and r['grilled'] == 1 and r['walkOut']['ok'],
         f"the Castle Kitchens hearth at {r['f']} is a public cooking fire: walked in through the door, Interact opens cooking, one fish grills; the doorway still works both ways", r)
+  # 10b. SF-QA-034: the capital teaches Carpentry, Lumberjacking (the joiner's Lessons tab) and Hiding, Lockpicking, Stealing (the dock fixer)
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Wood', template: 'carpenter', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  r = run(pg, """const j = S.ents.find(e => e.kind === 'npc' && e.role === 'carpenter' && e.town === 'abeerdoom'), f = S.ents.find(e => e.kind === 'npc' && e.role === 'rogue' && e.town === 'abeerdoom');
+    out.j = !!j; out.f = f && [f.name, f.x, f.y]; out.fStand = !!f && S.canStand(f.x, f.y); out.jt = S.SF.SK.TRAINERS.carpenter; out.ft = S.SF.SK.TRAINERS.rogue;
+    out.zone = f && S.zoneAt(Math.floor(f.x), Math.floor(f.y)); P.skills.carpentry.v = 100; P.skills.lumberjacking.v = 100; out.hint = S.trainerHint(true);
+     tp(j.x + 1, j.y + 1.5); P.talkTo = j; S.SF.addItem(P.pack, S.SF.newItem('gold', 200)); S.talk(j); out.jp = S.PANEL_K; S.ACT.tab({ t: 'learn' }); out.html = document.body.innerHTML.includes('Lumberjacking') && document.body.innerHTML.includes('Carpentry');
+    const g0 = SF.count(P.pack, 'gold'), l0 = P.skills.lumberjacking.v; S.ACT.train({ k: 'lumberjacking' }); out.learned = [P.skills.lumberjacking.v - l0, g0 - SF.count(P.pack, 'gold')];
+    tp(f.x + 1, f.y + 1.5); P.talkTo = f; S.talk(f); out.fp = S.PANEL_K; out.fhtml = ['Hiding', 'Lockpicking', 'Stealing'].every(n => document.body.innerHTML.includes(n));
+    const h0 = P.skills.hiding.v; S.ACT.train({ k: 'hiding' }); out.hid = P.skills.hiding.v - h0;""")
+  check(r['j'] and r['f'] and r['fStand'] and r['zone'] == 'abeerdoom' and r['jt'] == ['carpentry', 'lumberjacking'] and r['ft'] == ['hiding', 'lockpicking', 'stealing'],
+        f"Abeerdoom has a joiner who teaches Carpentry and Lumberjacking and a dock fixer ({r['f']}) who teaches Hiding, Lockpicking and Stealing", r)
+  check(r['jp'] == 'shop' and r['html'] and r['learned'][0] > 0 and r['learned'][1] == r['learned'][0], f"the joiner's Lessons tab teaches Lumberjacking at a gold per tenth ({r['learned']})", r)
+  check(r['fp'] == 'trainer' and r['fhtml'] and r['hid'] > 0, f"the dock fixer's panel lists the three thief skills and teaches Hiding ({r['hid']} tenths)", r)
+  check('Edwin' in r['hint'] and ('Carpentry' in r['hint']), f"a new carpenter's trainer line names the joiner ({r['hint']})", r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")
