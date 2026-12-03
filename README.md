@@ -185,6 +185,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **B03-008 (confirmed).** Practice creatures respawn until a qualifying kill and gave full loot (gold, rare drops, maps) for kills that give no credit (ranged, spell). They now leave an empty body. A kill that does not count still does not progress the quest; practice stays repeatable but not profitable.
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
+## v0.136 — tamers, bards and rogues start with a weapon
+
+The three templates with no fighting skill started unarmed (a tamer died to a hound in under 30 s). Character creation now gives a tamer a shepherd's crook and a bard or rogue a dagger, when Strength allows. Existing items only; no change to saves.
+
+## v0.134 — Continue greets the hero back (SF-QA-035)
+- **Welcome line on Continue (SF-QA-035).** Loading a saved game always logged "Welcome to Saltmarsh Quay, <name>. Bank what you cannot afford to lose." even for an Abeerdoom or Mynoc character. A loaded game now says "Welcome back, <name>."; a new character still gets the town welcome. `tests/creation-smoke/run.py` checks it after Continue.
+- Stage 6 browser campaign, second pass (archer, bard, tamer, thief, all 206 recipes, skill progression, saves from v0.93 to v0.110, the Quay start): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md`.
 
 ## v0.133 — item and loot integrity (QA Batch 02 Stage 1: B02-001, B02-006, B02-011)
 - **Dropped items keep a full lifetime (B02-001).** An item dropped beside an older pile used to inherit that pile's remaining time and could vanish within seconds. Joining a heap now renews it to a full 600 s, and an already-expired heap is never joined.

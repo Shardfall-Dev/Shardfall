@@ -3100,6 +3100,11 @@ CR.kit = v => {
     if (w) { m.wear.weapon = w; if (w === 'shortbow') m.pack.push(['arrow', CR.STARTER.arrows]); }
     else notes.push(`No ${SF.SKILL[s].n} weapon is light enough for ${v.str} Strength; buy one when you are stronger.`);
   }
+  // v0.133: tamers, bards and rogues have no fighting skill; give them a basic hand weapon (crook / dagger) so they can defend themselves
+  if (!m.wear.weapon) {
+    const w = pos('animaltaming') ? 'crook' : (['musicianship', 'provocation', 'peacemaking', 'hiding', 'stealing', 'lockpicking'].some(pos) ? 'dagger' : null);
+    if (w && SF.EQ.strReq({ id: w }) <= v.str) m.wear.weapon = w;
+  }
   if (pos('parrying') && m.wear.weapon && !SF.WEAPONS[SF.ITEMS[m.wear.weapon].wpn].two) m.wear.shield = 'buckler';
   const tools = new Set(); for (const [s, t] of CR.TOOL_FOR) if (pos(s) && m.wear.weapon !== t) tools.add(t);
   for (const t of tools) m.pack.push([t, 1]);
