@@ -35,8 +35,9 @@ with sync_playwright() as p:
     for (const id of ['shortbow', 'sword']) SF.addItem(P.pack, SF.newItem(id, 1, { cond: 100, maxc: 100, omax: 100 })); SF.addItem(P.pack, SF.newItem('arrow', 10)); }""")
   rat = lambda: "(() => { const S = __SF; return S.ents.filter(e => e.kind === 'mon' && e.type === 'rat' && !e.gone)[0] || null; })()"
   def put_rat(dx):
-    ev(f"""() => {{ const S = __SF, P = S.P, d = S.MON.rat; for (const e of S.ents.slice()) if (e.kind === 'mon' || e.kind === 'corpse') {{ e.gone = true; S.ents.splice(S.ents.indexOf(e), 1); }}
-      S.ents.push({{ kind: 'mon', type: 'rat', name: d.n, x: P.x + {dx}, y: P.y, hp: 1, max: 1, state: 'idle', home: {{ x: P.x + {dx}, y: P.y }}, sect: 0, ward: 0, id: 99000 + Math.floor(Math.random() * 999), speed: 0 }}); }}""")
+    ev(f"""() => {{ const S = __SF, P = S.P, d = S.MON.rat; delete S.TUT_PRACTICE.yard;   // switch the drill's own ticker off so it neither removes this practice rat nor raises more
+      for (const e of S.ents.slice()) if (e.kind === 'mon' || e.kind === 'corpse') {{ e.gone = true; S.ents.splice(S.ents.indexOf(e), 1); }}
+      S.ents.push({{ kind: 'mon', type: 'rat', quest: 'yard', name: d.n, x: P.x + {dx}, y: P.y, hp: 1, max: 1, state: 'idle', home: {{ x: P.x + {dx}, y: P.y }}, sect: 0, ward: 0, id: 99000 + Math.floor(Math.random() * 999), speed: 0 }}); }}""")
   def open_bag():
     for _ in range(4):
       if ev("() => __SF.PANEL_K") == 'bag' and pg.locator('.bagcell').count() > 0: return

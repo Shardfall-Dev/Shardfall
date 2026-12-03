@@ -324,14 +324,14 @@ with sync_playwright() as p:
   # B03-001/002: only the practice creatures count; an ordinary rat or skeleton killed with your own blade gives no credit
   r = run(pg, """S.Q.guild = S.Q.guild || {}; S.Q.guild.BW1 = { s: 'active', p: [], at: 0 }; S.Q.guild.CG1 = { s: 'active', p: [], at: 0 };
     const mk = (type, x, y) => S.addEnt({ kind: 'mon', type, x, y, hp: 20, max: 20, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 });
-    const kill = m => { P.sel = m; S.damageMon(m, 999, 'phys', P); };
+    const kill = m => { P.sel = m; S.damageMon(m, 999, 'phys', P, { w: SF.weaponOf(P.equip.weapon) }); };
     kill(mk('rat', P.x + 2, P.y)); kill(mk('skeleton', P.x - 2, P.y)); out.ordinary = [S.gq('BW1').p[1] || 0, S.gq('CG1').p[0] || 0];
     const at = S.TUT_SPOT.yard(); tp(at.x, at.y + 2.5); S.TUT_PRACTICE.yard.next = 0; S.TUT_PRACTICE.grave.next = 0; step(2);
     const pr = S.ents.find(e => e.quest === 'yard' && !e.gone); out.hasPractice = !!pr; if (pr) kill(pr); out.practice = S.gq('BW1').p[1] || 0;""")
   check(r['ordinary'] == [0, 0] and r['hasPractice'] and r['practice'] == 1, 'an ordinary rat or skeleton killed with your own blade gives no tutorial credit; a practice rat does (B03-001/002)', r)
   # B03-008: practice creatures leave an empty body, so kills that give no credit cannot farm loot; an ordinary rat still pays gold
   r = run(pg, """const mk = (q) => S.addEnt({ kind: 'mon', type: 'rat', quest: q, x: P.x + 1.5, y: P.y, hp: 14, max: 14, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 5 });
-    const body = m => { P.sel = m; S.damageMon(m, 999, 'phys', P); return S.ents.filter(e => e.kind === 'corpse').pop(); };
+    const body = m => { P.sel = m; S.damageMon(m, 999, 'phys', P, { w: SF.weaponOf(P.equip.weapon) }); return S.ents.filter(e => e.kind === 'corpse').pop(); };
     const a = body(mk('yard')), b = body(S.addEnt({ kind: 'mon', type: 'rat', x: P.x + 1.5, y: P.y, hp: 14, max: 14, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 5 }));
     out.practice = a.cont.items.length; out.ordinary = b.cont.items.length;""")
   check(r['practice'] == 0 and r['ordinary'] >= 1, f"a practice rat leaves an empty body; an ordinary rat still leaves loot ({r['practice']} vs {r['ordinary']} items)", r)
