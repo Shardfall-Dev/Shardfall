@@ -7,14 +7,21 @@ Design inputs: [ABEERDOOM_SKILL_TUTORIALS.md](ABEERDOOM_SKILL_TUTORIALS.md) and 
 | Stage | Task | Depends on | Branch / owner | Base SHA | Status | Next action |
 |---|---|---|---|---|---|---|
 | 0 | Queue + coverage matrix (this file) | none | `claude/project-thread-novg3b` | 60ac796 | PR open | merge (docs only) |
-| 1 | Shared quest definitions, Abeerdoom-only offline creation, recommendations, `!`, journal, tracking; First Iron | 0 | new branch from main | main at start | not started | run the prompt below |
-| 2 | Sword/rat, cemetery follow-up, smith/dagger | 1; a practice encounter (see Findings 3) | new | after 1 | not started | |
+| 1 | Shared quest definitions, Abeerdoom-only offline creation, recommendations, `!`, journal, tracking; First Iron | 0 | #152 via #197 | | merged (v0.123) | |
+| 2 | Sword/rat, cemetery follow-up, smith/dagger | 1; a practice encounter (see Findings 3) | `claude/project-thread-palagl` | 8e1ea8a (v0.123) | PR open | merge; then Stage 4 (Hale's wrestling and archery tracks, other givers) |
 | 3 | Server-owned creation, quest state, claims | 1; server has no mining/crafting/quests | new | after 1 | not started | Opus medium |
 | 4 | Remaining skills in batches by giver | 1, 2; 11 skills have no teacher (below) | new, one per batch | | not started | |
 | 5 | Wiki Getting Started + tutorial index from shipped data | 1+ | new | | not started | |
 | 6 | Integration playtest | all | new | | not started | |
 
 Open PRs checked: none touch quests, trainers or the creator. #143 (urban masterplan) will move Abeerdoom's square, so key every giver by role/actor name, never by coordinate. Existing quest code: `GQD`/`gq*` guild quests (`src/game.js` ~3187), the Saltmarsh beacon (`P.quest.beacon`), the Abeerdoom audience (`abObjective`, `P.cx.abAud`).
+
+## Stage 2 as built (v0.123 base)
+
+- **A Blade for the Watch** (`BW1`, Hale): equip a sword (mace or spear also count; a recruit with none is lent a starter sword), kill 2 rats with your own weapon in war mode. Two quest-flagged **barracks rats** (14 hp, 2 to 4 damage) rise in the grass yard south of the barracks (`TUT_SPOT.yard`, barracks door − 7, + 3.6) only for a character on the step and near it; guards ignore them (`npcThreat`). Kill credit is `questEvent({ type: 'kill' })` from `killMon` when the killing blow is your own physical weapon blow, so guard, pet and spell kills give none. 15 gold + 5 bandages.
+- **The Cemetery Gate** (`CG1`, after `BW1`): one quest-flagged **restless skeleton** (30 hp, 4 to 8 damage) just inside the east-fence gate; any skeleton you kill with your weapon counts. 8 of 8 fresh swordsmen won (Findings 4: an ordinary skeleton won 10 of 10). Retreat: guarded ground starts a few tiles east; ordinary dead cannot stand there, the practice skeleton can (the watch then fights it, which gives no credit; it rises again 20 s later). Text tells day from night. 10 gold.
+- **An Edge for Hammer & Mail** (`ED1`, Tobias, Blacksmithy 10): Accept grants 3 iron bars + 3 straps (+ tongs if none), all or nothing; forge 1 iron dagger at the mine-forge anvil; deliver a non-starter iron dagger. One top-up of 2 sets when the bars or straps run out. Below 10 the panel offers his lesson and labels the dagger for later. 20 gold + fresh starter tongs.
+- Not in this stage: wrestling (unequipped) and archery tracks, online (the server has no quest state; Stage 3).
 
 ## Coverage count
 

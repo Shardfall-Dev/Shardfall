@@ -123,7 +123,7 @@ function npcCombatTick(e, dt) {
 function npcInJurisdiction(g, c, slack) { if (g.life && g.life.escort) return ambEscortReach(g, c, slack); const G = lifeTownGeo(g.life.town); return Math.hypot(c.x - G.center.x, c.y - G.center.y) < NPC_JURISDICTION + (slack || 0); }
 /* a creature is a threat a guard acts on when it is fighting a person, or when it is hostile to townsfolk and right beside the guard */
 function npcThreat(g, c) {
-  if (c.kind !== 'mon' || !alive(c) || c.hidden || c.pacified > GT) return false;
+  if (c.kind !== 'mon' || !alive(c) || c.hidden || c.pacified > GT || c.quest === 'yard') return false;   // Hale's yard rats are the recruit's drill: the watch stands back
   const t = c.target; if (t && (t === P || isAlly(t) || npcCombatant(t)) && (c.state === 'chase' || c.state === 'tele' || c.state === 'strike' || c.state === 'rec')) return true;
   return dist(g, c) < 5 && (ecoEnemy(c, g) || c.target === g);
 }

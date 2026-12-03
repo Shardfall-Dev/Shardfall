@@ -52,6 +52,17 @@
     return { moved, speed: moved / dt, sprinting: sprint && moved > 0 };
   };
 
+  /* prey flight (owner, 2026-12-03: "critters running too fast, no way to chase them"). A timid creature running from a character
+     bolts for M.PREY.burstT seconds at no more than M.PREY.burst m/s (under SF.SPRINT 5.3), then runs on at M.PREY.run m/s (under
+     SF.WALK 4.1), so a walking character closes in slowly and a running one quickly, UO-style. One burst per scare: it has to rest
+     M.PREY.rest seconds before it can bolt again, and a creature below half health limps (× M.PREY.limp). Never faster than its
+     own speed (a sheep stays a sheep). Pure, shared by the game (src/game.js aiMon) and the server (creatures.ts). */
+  M.PREY = { burst: 4.6, burstT: 2, run: 3.4, rest: 30, limp: .8 };
+  M.preyFlee = function (speed, since, fresh, hurt) {
+    const v = fresh && since < M.PREY.burstT ? M.PREY.burst : M.PREY.run * (hurt ? M.PREY.limp : 1);
+    return Math.min(speed, v);
+  };
+
   /* ctxFor(SF, ch) — the movement context for a character from the shared rules (src/rules.js, src/equipment.js) */
   M.ctxFor = function (SF, ch) {
     return { walk: SF.WALK, sprint: SF.SPRINT, drain: SF.SPRINT_DRAIN, regen: SF.STAM_REGEN, delay: SF.STAM_DELAY, stamMax: SF.maxStam(ch),
