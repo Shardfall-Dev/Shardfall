@@ -281,7 +281,9 @@ function genAbeerdoom(carve, disc) {
     const c = AB.b.mint; void c;
     // the King's Mine forge yard: a smelting forge and an anvil in the open, under the mountain
     const A = M.anchors, [mfx, mfy] = [Math.floor(A.mine_forge[0]) - 1, Math.floor(A.mine_forge[1]) - 2]; S(mfx, mfy, T.FG); S(mfx + 2, mfy, T.AN);
-    STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' }); }
+    STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' });
+    // the Castle Kitchens hearth: a permanent public cooking fire against the north wall, east of the butcher's block and clear of the south door
+    const kc = AB.b.kitchens; if (kc) { const hx = kc.x + 11, hy = kc.y + 1; S(hx, hy, T.FP); STATIONS.push({ k: 'fire', x: hx, y: hy, town: 'abeerdoom' }); } }
   S(M.shrine[0], M.shrine[1], T.AK); SHRINES.push({ id: 'abeerdoom', n: 'Abeerdoom shrine', x: M.shrine[0], y: M.shrine[1] });
   // 7. lamps along the main routes, on the bridges' ends and at the gates
   for (const [x, y] of [[412, 1036], [446, 1036], [412, 1061], [446, 1060], [384, 986], [384, 995], [418, 986], [418, 942], [418, 914], [418, 870], [466, 1044], [466, 1052], [498, 1044], [498, 1052],
