@@ -6,7 +6,9 @@ No per-material sprite sets: one neutral sheet per piece.
 
     blender -b work/hero3d/male_master.blend -P tools/art-pipeline/blender/make_gear_piece.py -- --piece plate_gorget --out work/hero3d/male_gear_plate_gorget.blend
 
-Pieces (slot collection): plate_gorget, leather_gorget, studded_gorget (neck); chain_coif, leather_cap, cloth_cap (head); belt (belt).
+Pieces (slot collection): plate_gorget, leather_gorget, studded_gorget (neck); chain_coif, leather_cap, cloth_cap (head); belt (belt);
+the remodelled helmets open_helm, norse_helm, bascinet, closed_helm, plate_helm, bone_helm, dragon_helm (head, helm_shapes.py; the
+bascinet's mail aventail is cut from the body here, like the coif's hood).
 Measurements are taken from the rig (bone heads, body height), so the same script fits the male and the female body."""
 import bpy, bmesh, math, os, sys
 from mathutils import Vector
@@ -14,9 +16,10 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_test_outfit as T
 import make_armor_set as A
+import helm_shapes as HS
 
-PIECES = ['plate_gorget', 'leather_gorget', 'studded_gorget', 'chain_coif', 'leather_cap', 'cloth_cap', 'belt']
-SLOT = {'plate_gorget': 'neck', 'leather_gorget': 'neck', 'studded_gorget': 'neck', 'chain_coif': 'head', 'leather_cap': 'head', 'cloth_cap': 'head', 'belt': 'belt'}
+PIECES = ['plate_gorget', 'leather_gorget', 'studded_gorget', 'chain_coif', 'leather_cap', 'cloth_cap', 'belt'] + HS.HELMS
+SLOT = dict({'plate_gorget': 'neck', 'leather_gorget': 'neck', 'studded_gorget': 'neck', 'chain_coif': 'head', 'leather_cap': 'head', 'cloth_cap': 'head', 'belt': 'belt'}, **{h: 'head' for h in HS.HELMS})
 IRON = {'kind': 'metal', 'rgb': '#8a8d92', 'metallic': 0.75, 'roughness': 0.45}
 HIDE = {'kind': 'hide', 'rgb': '#6b4a2b', 'roughness': 0.85, 'pattern': 'leather'}
 LINEN = {'kind': 'cloth', 'rgb': '#c8bca0', 'roughness': 0.9, 'pattern': 'cloth'}
@@ -43,7 +46,12 @@ def main():
     def piece_of(name, keep, off, mats, rim, split=None):
         ob, nv, _ = T.skinned_piece(body, arm, name, layer, keep, off, mats, prune, split=split); solid(ob, rim); return ob
 
-    if piece in ('plate_gorget', 'leather_gorget', 'studded_gorget'):
+    if piece in HS.HELMS:
+        if piece == 'bascinet':        # mail aventail: the coif's neck and shoulder hood, chin bare
+            keep = lambda p, d: d in ('Neck', 'Spine3', 'L_Collar', 'R_Collar', 'Head') and neck.z - 0.045 < p.z < head.z + 0.004 and abs(p.x) < 0.15 and not (p.z > head.z - 0.035 and p.y < head.y - 0.04)
+            piece_of('GEAR_bascinet_aventail', keep, 0.013, [m('aventail_mail', dict(IRON, pattern='mail'), 'R'), m('aventail_edge', IRON, 'G')], 0.007, split=lambda c: c.z < neck.z - 0.045)
+        print('make_gear_piece: %s: %s' % (piece, HS.build(piece, arm, body, m)))
+    elif piece in ('plate_gorget', 'leather_gorget', 'studded_gorget'):
         z0, z1 = neck.z - 0.035, neck.z + 0.085
         keep = lambda p, d: z0 < p.z < z1 and abs(p.x) < 0.125 and d in ('Neck', 'Head', 'Spine3', 'L_Collar', 'R_Collar')
         if piece == 'plate_gorget':

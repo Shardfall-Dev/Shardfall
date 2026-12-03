@@ -1,0 +1,9 @@
+{
+  "note": "Rows of docs/art/GEAR_ASSET_TABLE.tsv that may stay 'missing' (kind:id). Each needs a reason. Everything else must have an own or alias picture.",
+  "accepted": {
+    "bag:ring": "jewellery has no painted tile; the backpack shows the slot silhouette in the metal colour (too small at 128 px to render)",
+    "bag:bracelet": "same as ring",
+    "bag:necklace": "same as ring",
+    "world:garment": "legacy 'garment' tunic: not sold or crafted, converted on load; never drawn"
+  }
+}

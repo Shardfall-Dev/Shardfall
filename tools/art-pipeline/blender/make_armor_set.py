@@ -58,7 +58,7 @@ def make_material(name, spec, ch):
     pat = spec.get('pattern')
     # value-only patterns (they darken, never shift hue, so the ratio recolour stays exact). At 72 px a figure is
     # 2.5 cm per pixel: the patterns are read as texture and banding, not as single rings or stitches.
-    if pat in ('mail', 'lames', 'leather', 'cloth', 'metal'):
+    if pat in ('mail', 'lames', 'leather', 'cloth', 'metal', 'bone', 'scale'):
         tc = nt.nodes.new('ShaderNodeTexCoord'); mix = nt.nodes.new('ShaderNodeVectorMath'); mix.operation = 'MULTIPLY'
         mix.inputs[0].default_value = base     # base colour x pattern (a vector multiply works on every Blender 4.2+)
         if pat == 'lames':        # horizontal plate bands about 5 cm apart, a dark line at each overlap
@@ -71,10 +71,15 @@ def make_material(name, spec, ch):
             br = nt.nodes.new('ShaderNodeTexBrick'); br.inputs['Scale'].default_value = 60.0; br.inputs['Mortar Size'].default_value = 0.035
             br.inputs['Color1'].default_value = (1, 1, 1, 1); br.inputs['Color2'].default_value = (0.82, 0.82, 0.82, 1); br.inputs['Mortar'].default_value = (0.45, 0.45, 0.45, 1)
             nt.links.new(tc.outputs['Object'], br.inputs['Vector']); src = br.outputs['Color']
-        else:                     # leather grain / cloth weave / hammered metal: soft noise
-            nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = {'leather': 28.0, 'cloth': 55.0, 'metal': 16.0}[pat]
+        elif pat == 'scale':      # dragon scale: small Voronoi cells, dark at the cell edges (about 1.5 cm scales)
+            vo = nt.nodes.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 70.0; ramp = nt.nodes.new('ShaderNodeValToRGB')
+            ramp.color_ramp.elements[0].position = 0.0; ramp.color_ramp.elements[0].color = (1, 1, 1, 1)
+            ramp.color_ramp.elements[1].position = 0.75; ramp.color_ramp.elements[1].color = (0.5, 0.5, 0.5, 1)
+            nt.links.new(tc.outputs['Object'], vo.inputs['Vector']); nt.links.new(vo.outputs['Distance'], ramp.inputs['Fac']); src = ramp.outputs['Color']
+        else:                     # leather grain / cloth weave / hammered metal / aged bone: soft noise
+            nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = {'leather': 28.0, 'cloth': 55.0, 'metal': 16.0, 'bone': 22.0}[pat]
             nz.inputs['Detail'].default_value = 4.0; ramp = nt.nodes.new('ShaderNodeValToRGB')
-            lo = {'leather': 0.72, 'cloth': 0.86, 'metal': 0.8}[pat]
+            lo = {'leather': 0.72, 'cloth': 0.86, 'metal': 0.8, 'bone': 0.8}[pat]
             ramp.color_ramp.elements[0].color = (lo, lo, lo, 1); ramp.color_ramp.elements[1].color = (1, 1, 1, 1)
             nt.links.new(tc.outputs['Object'], nz.inputs['Vector']); nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac']); src = ramp.outputs['Color']
         nt.links.new(src, mix.inputs[1]); nt.links.new(mix.outputs[0], b.inputs['Base Color'])

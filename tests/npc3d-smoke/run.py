@@ -17,7 +17,7 @@ fails = []
 def ok(c, m): print(('ok   ' if c else 'FAIL ') + m); c or fails.append(m)
 
 LOOKS = """() => __SF.ents.filter(e => !e.gone && (e.kind === 'npc' || e.kind === 'ally' || (e.kind === 'mon' && __SF.MON[e.type] && __SF.MON[e.type].scout)))
-  .map(e => { const L = __NPC3D.look(e); return { id: e.actorId || e.name, kind: e.kind, role: e.role || '', adv: !!e.adv, L: L && { body: L.body, outfit: L.outfit, wj: L.wj, hj: L.hj, sj: L.sj, shirt: L.shirt, trous: L.trous, role: L.role, rank: L.rank } }; })"""
+  .map(e => { const L = __NPC3D.look(e); return { id: e.actorId || e.name, kind: e.kind, role: e.role || '', adv: !!e.adv, L: L && { body: L.body, outfit: L.outfit, job: L.job, wj: L.wj, hj: L.hj, sj: L.sj, shirt: L.shirt, trous: L.trous, role: L.role, rank: L.rank } }; })"""
 DRAW = """id => { const e = __SF.ents.find(x => (x.actorId || x.name) === id); const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d');
   const r = __SF.drawNpc3D(g, e, 100, 150); if (!r) return null; const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; }"""
 with sync_playwright() as p:
@@ -41,6 +41,11 @@ with sync_playwright() as p:
     if pg.evaluate('!!(__SF.HERO3D.helmets && __SF.HERO3D.shields)'):
         ok(sum(1 for r in guards if r['L']['hj']) >= len(guards) // 2, '%d of %d guards wear a rendered helmet' % (sum(1 for r in guards if r['L']['hj']), len(guards)))
         ok(any(r['L']['sj'] for r in guards), '%d guards carry a rendered shield' % sum(1 for r in guards if r['L']['sj']))
+        hel = pg.evaluate("() => { const o = {}; for (const b of ['male', 'female']) o[b] = Object.keys(__SF.HERO3D.have[b] || {}).filter(j => /_helmed$/.test(j)); return o; }")
+        helmed = [r for r in looks if r['L']['hj'] and 'outfit_%s_helmed' % r['L']['outfit'] in hel.get(r['L']['body'], [])]
+        ok(all(r['L']['job'] == 'outfit_%s_helmed' % r['L']['outfit'] for r in helmed), '%d NPCs under a helmet wear the helmed outfit (no hair round the helmet)' % len(helmed))
+        ok(not any(r['L']['job'].endswith('_helmed') for r in looks if not r['L']['hj']), 'NPCs without a helmet keep their hair')
+        print('     helmeted outfits:', json.dumps({o: sum(1 for r in looks if r['L']['hj'] and r['L']['outfit'] == o) for o in sorted({r['L']['outfit'] for r in looks if r['L']['hj']})}))
         ok(not any(r['L']['sj'] and r['L']['wj'] in ('weapon_spear', 'weapon_glaive', 'weapon_shortbow') for r in looks), 'no shield beside a two-handed weapon')
     ok(all(r['L']['outfit'] == 'work' for r in looks if r['L']['role'] == 'blacksmith'), 'blacksmiths wear the work clothes (apron)')
     robed = [r for r in looks if r['L']['role'] in ('mage', 'priest', 'healer', 'scholar', 'banker', 'noble')]
