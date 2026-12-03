@@ -11,7 +11,7 @@ Object.assign(MON, {
   wisp:      { n: 'ash wisp', col: '#ff8a30', size: .8, h: 40, hp: 30, atk: 60, def: 45, dmg: [9, 13], reach: 7, tele: .8, rec: 1.6, speed: 3.4, aggro: 9, leash: 18, armor: 0, diff: 60, ranged: 1, keep: 4, loot: { reedash: [2, 4], lanternoil: [1, 2] } },
   sentinel:  { n: 'bell sentinel', col: '#7a6a48', size: 1.3, h: 70, hp: 120, atk: 65, def: 70, dmg: [12, 18], reach: 1.6, tele: 1.1, rec: 2.2, speed: 3.2, aggro: 6, leash: 16, armor: 40, diff: 75, ward: 20, loot: { ironbar: [1, 3], bellshard: [0, 1], gold: [10, 30] }, rare: [['mace', .2], ['waraxe', .1]] },
   captain:   { n: 'drowned captain', scout: '#1e4a5a', size: 1.1, h: 70, hp: 160, atk: 75, def: 75, dmg: [14, 20], reach: 1.6, tele: .6, rec: 1.3, speed: 4.0, aggro: 8, leash: 20, armor: 25, diff: 85, loot: { gold: [60, 120], bellshard: [1, 2], draught: [0, 2] }, rare: [['chain_tunic', .25], ['glaive', .2], ['crossbow', .15], ['heavycrossbow', .1]] },
-  bellkeeper:{ n: 'the Bellkeeper', col: '#8a6a30', size: 2.2, h: 120, hp: 450, atk: 80, def: 80, dmg: [18, 26], reach: 2.6, tele: 1.4, rec: 2.0, speed: 2.6, aggro: 12, leash: 14, armor: 35, diff: 95, boss: 1, aoe: 2.6, ward: 40, wardEvery: 20, ranged2: { dmg: [12, 18], range: 9, tele: 1.0 }, loot: { gold: [300, 500], bellshard: [3, 6], blacksalt: [4, 8] }, rare: [['plate_chest', .5], ['plate_leggings', .35], ['great_helm', .2], ['glaive', .3]] } });
+  bellkeeper:{ n: 'the Bellkeeper', col: '#8a6a30', size: 2.2, h: 120, hp: 450, atk: 90, def: 80, dmg: [26, 36], reach: 2.6, tele: 1.2, rec: 1.3, speed: 2.6, aggro: 12, leash: 14, armor: 35, diff: 95, boss: 1, aoe: 2.6, ward: 40, wardEvery: 20, ranged2: { dmg: [16, 24], range: 9, tele: 1.0 }, loot: { gold: [300, 500], bellshard: [3, 6], blacksalt: [4, 8] }, rare: [['plate_chest', .5], ['plate_leggings', .35], ['great_helm', .2], ['glaive', .3]] } });
 /* Bestiary v1 creatures (art: src/bestiary-art.js). Stats are provisional placeholders on the existing tiers; spawn placement and balance are separate work, so none are in SPAWNS yet. h = sprite height in px. */
 Object.assign(MON, {
   slime:           { n: 'bog slime',       size: .8,  h: 42,  hp: 35,  atk: 35, def: 25, dmg: [4, 7],   reach: 1.1, tele: .7,  rec: 1.4, speed: 2.2, aggro: 5,  leash: 14, armor: 2,  diff: 30, poison: [1, .25], loot: { gold: [0, 6], marshroot: [0, 2] } },
@@ -24,7 +24,7 @@ Object.assign(MON, {
   troll:           { n: 'troll',           size: 1.8, h: 125, artScale: 1.3,  hp: 160, atk: 70, def: 60, dmg: [14, 20], reach: 1.6, tele: .9,  rec: 1.8, speed: 3.6, aggro: 7,  leash: 18, armor: 24, diff: 78, loot: { gold: [25, 60] }, skin: { hide_troll: [4, 5], meat: [3, 4], bone: [2, 3] } },
   ettin:           { n: 'ettin',           size: 2, h: 141, artScale: 1.5,  hp: 190, atk: 72, def: 62, dmg: [15, 22], reach: 1.7, tele: 1.0, rec: 2.0, speed: 3.4, aggro: 7,  leash: 18, armor: 26, diff: 80, loot: { gold: [30, 70] }, skin: { hide_horned: [2, 4], bone: [2, 4] } },
   earth_elemental: { n: 'earth elemental', size: 1.5, h: 100, hp: 220, atk: 70, def: 70, dmg: [14, 21], reach: 1.6, tele: 1.1, rec: 2.1, speed: 2.6, aggro: 6,  leash: 14, armor: 45, diff: 82, loot: { gold: [10, 40], ironbar: [1, 4] } },
-  lich_lord:       { n: 'the Lich Lord',   size: 2, h: 138, artScale: 1.3, hp: 520, atk: 85, def: 82, dmg: [16, 24], reach: 1.8, tele: 1.0, rec: 1.7, speed: 3.0, aggro: 12, leash: 16, armor: 30, diff: 95, boss: 1, fallLine: 'The cold light leaves its eyes.', ranged2: { dmg: [13, 19], range: 9, tele: 1.0 }, loot: { gold: [300, 500], bellshard: [2, 4], blacksalt: [3, 6], bone: [6, 10] }, rare: [['plate_chest', .4]] } });
+  lich_lord:       { n: 'the Lich Lord',   size: 2, h: 138, artScale: 1.3, hp: 520, atk: 90, def: 82, dmg: [24, 34], reach: 1.8, tele: .9, rec: 1.2, speed: 3.0, aggro: 12, leash: 16, armor: 30, diff: 95, boss: 1, fallLine: 'The cold light leaves its eyes.', ranged2: { dmg: [18, 26], range: 9, tele: 1.0 }, loot: { gold: [300, 500], bellshard: [2, 4], blacksalt: [3, 6], bone: [6, 10] }, rare: [['plate_chest', .4]] } });
 Object.assign(MON.wisp, { magic: 4 }); MON.lich_lord.ranged2.magic = 6;   // the wisp's fire and the Lich Lord's bolt are spells (circles 4 and 6) for Resisting Spells
 const SPAWNS = [
   { type: 'rat', x: 80, y: 246, r: 18, max: 5 }, { type: 'rat', x: 80, y: 356, r: 18, max: 5 }, { type: 'rat', x: 150, y: 300, r: 16, max: 4 },
@@ -651,7 +651,7 @@ function attackTick() {
 function damageMon(m, amt, kind, src, hx) {
   if (isAlly(m)) return damageAlly(m, amt, src, kind, hx);
   if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
-  if (m.ward > 0 && kind !== 'poison') { const a = Math.min(m.ward, amt); m.ward -= a; amt -= a; floater(m.x, m.y, 'ward ' + a, '#e8d090'); if (m.ward <= 0) floater(m.x, m.y, 'ward broken', '#e8d090'); if (amt <= 0) { if (sndOnce('ward' + m.id, .6)) sndAt('magic.ward', m, { gain: .6 }); return; } }
+  if (m.ward > 0 && kind !== 'poison') { const md = MON[m.type] || {}, a = Math.min(m.ward, md.boss ? Math.ceil(amt * SF.BOSS_WARD_SHARE) : amt); m.ward -= a; amt -= a; floater(m.x, m.y, 'ward ' + a, '#e8d090'); if (m.ward <= 0) { floater(m.x, m.y, 'ward broken', '#e8d090'); if (md.wardEvery) m.wardAt = GT + md.wardEvery; }   /* a boss ward takes only part of each blow and re-forms wardEvery seconds after it breaks, so it can never swallow a fighter's whole damage */ if (amt <= 0) { if (sndOnce('ward' + m.id, .6)) sndAt('magic.ward', m, { gain: .6 }); return; } }
   m.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(m), source: aidOf(src), amount: amt, kind: kind || 'phys', x: m.x, y: m.y }); floater(m.x, m.y, String(amt), kind === 'spell' ? '#c8a0ff' : kind === 'poison' ? '#7be07b' : '#ffd27a'); hitSound(m, kind, src, hx, m.hp <= 0); if (src === P || (src && (src.kind === 'pet' || src.kind === 'ally'))) { P.lastCombat = GT; m.pHit = GT; }   // pHit: you had a hand in it, so no adventurer claims the body
   m.pacified = 0; if (m.rooted > GT && !(m.pinHold > GT)) m.rooted = 0;
   if (m.hidden) m.hidden = false;
@@ -689,7 +689,7 @@ function aiMon(m, dt) {
   const seeP = () => !(m.pacified > GT) && ecoSeesPlayer(m);   // perception (Living World phase 3): night, sleep and Hiding count; only enemies and territorial creatures
   let anchor, home, hunting, pursuit; const frame = () => { anchor = m.anchor || m.home; home = Math.hypot(m.x - anchor.x, m.y - anchor.y); hunting = m.chaseKind === 'hunt' || !!(m.raid && m.raid.phase === 'strike'); pursuit = (pr.pur || d.leash) * (hunting ? 2 : 1); }; frame();   // a hunt may run further than a territorial chase
   const step = (tx, ty, spd, away) => { if (m.rooted > GT) return; let dx = tx - m.x, dy = ty - m.y; if (away) { dx = -dx; dy = -dy; } const l = Math.hypot(dx, dy); if (l < .05) return; const s = Math.min(l, spd * MOVE_SCALE * (m.slowUntil > GT ? .75 : 1) * dt); const mv = moveSplit(m, dx / l * s, dy / l * s); if (mv < s * .3) moveSplit(m, -dy / l * s, dx / l * s); m.speed = mv / dt; updateFacing(m, dx, dy); };
-  if (d.ward && d.wardEvery && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
+  if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
   if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
@@ -768,6 +768,7 @@ function makeAlly(sv0) {
   return a;
 }
 SF.ALLY_GHOST_WAIT = 180;
+SF.BOSS_WARD_SHARE = .5;   // a boss ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow
 const allyOf = () => ents.find(e => isAlly(e) && !e.gone);
 function damageAlly(a, amt, src, kind, hx) {
   if (!isAlly(a) || a.ghost || amt <= 0) return; a.hp -= amt; a.lastHit = GT; a.lastCombat = GT; simEmit('ActorDamaged', { actor: aidOf(a), source: aidOf(src), amount: amt, kind: kind || 'phys', x: a.x, y: a.y });
@@ -1118,6 +1119,7 @@ function update(dt) {
   if (DEV.on) DEV.aiMs = DEV.aiMs * .95 + (performance.now() - aiT0) * .05;
   sndTick();
   if (GT - spawnT > 1) { spawnT = GT; spawnTick(); }
+  ecoGridSync();   // the index matches where everyone ended the step (see ecology.js)
   if (GT - saveT > 15) { saveT = GT; save(); }   // save() reports a failure itself, once until a save succeeds again
 }
 /* controllers (master spec §3). The player's controller is the input code above (playerMove, attackTick, prepTick); creatures run
@@ -1657,7 +1659,7 @@ const nearChest = () => [...CHESTS.values()].find(c => Math.hypot(c.x + .5 - P.x
 function lockUse(item) {
   if (!SF.count(P.pack, 'lockpick')) return log('You need lockpicks.', '#ffb070');
   const c = item ? null : nearChest(), box = item || (!c && P.pack.items.find(i => i.id === 'lockbox' && i.locked));
-  if (c && !c.open) { P.task = { kind: 'lock', chest: c, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; sndAt('lock.pick', { x: c.x + .5, y: c.y + .5 }); return; }
+  if (c && !c.open) { if (c.unsealed > GT) return log('That lock is already undone. Open the chest.', '#ffb070'); P.task = { kind: 'lock', chest: c, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; sndAt('lock.pick', { x: c.x + .5, y: c.y + .5 }); return; }
   if (box) { if (!box.locked) return log('That box is not locked. Lock it first.', '#ffb070'); P.task = { kind: 'lock', box, label: 'Picking lock', t0: GT, t1: GT + SF.LOCK_TIME, still: true, x0: P.x, y0: P.y }; snd('lock.pick', { key: 'P' }); return; }
   log('Stand at a locked chest, or carry a locked tinker\'s lockbox.', '#ffb070');
 }
@@ -1743,9 +1745,15 @@ const TASKS = {
     else log('You fail to safely remove the trap.', '#ffb070'); },
   lock: t => {
     if (t.chest) { const c = t.chest, diff = SF.CHEST_DIFF[c.tier];
-      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.open = true; c.picked = { by: P.name, at: GT }; c.refill = GT + 600; c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); if (c.trap) springChestTrap(c); openChest(c, true); }
+      // SF-QA-013: the pick lands only on the same chest, still locked, still in reach, with a pick still in the pack; a stale
+      // completion changes nothing (no skill roll, no trap, no loot)
+      if (P.ghost || CHESTS.get(c.y * W + c.x) !== c || Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2.5) return log('You are no longer at that lock.', '#ffb070');
+      if (c.open || c.unsealed > GT) return log('That lock is already open.', '#ffb070');
+      if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
+      if (skillCheck('lockpicking', ...SKD.lockWindow(diff))) { c.picked = { by: P.name, at: GT }; log('The lock quickly yields to your skill.', '#ffe08a'); sndAt('door.unlock', { x: c.x + .5, y: c.y + .5 }); liftLid(c); }
       else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } return; }
-    const b = t.box; if (!b || !findU(P.pack, b.uid)) return;
+    const b = t.box; if (P.ghost || !b || !findU(P.pack, b.uid) || !b.locked) return;   // SF-QA-013: a stale completion does nothing
+    if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
     if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
     else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } },
   appraise: t => { const it = t.item, d = SF.ITEMS[it.id], p = SF.PRICES[it.id] || 1; const ok = skillCheck('itemidentification', 0, 100);
@@ -1931,13 +1939,21 @@ function treasureLoad(cx, rows) {
     const k = t.y * W + t.x; if (t.opened && !live.has(k)) continue; const was = CHESTS.get(k); if (was && !was.treasure) continue;
     tSet(t.x, t.y, T.CH); CHESTS.set(k, { x: t.x, y: t.y, tier: t.tier === 2 ? 2 : 1, open: false, refill: 0, treasure: t.lvl, under: Number.isFinite(t.under) ? t.under : T.G, trap: Math.max(0, +t.trap || 0), trapSeen: !!t.trapSeen }); }
 }
-/* fresh: the lid actually opens; otherwise this only reopens the loot panel of an open chest (UI only) */
-function openChest(c, fresh) { springRuneTrap(c, false); P.lootOpen = { kind: 'chest', x: c.x + .5, y: c.y + .5, cont: c.cont, name: 'chest', expires: c.refill }; openPanel('loot'); if (fresh) sndAt('chest.open', P.lootOpen, { delay: .3 }); else snd('ui.open'); }
+/* SF-QA-011/013: the one physical opening of a locked chest's lid, whatever undid the lock (a picked lock, or Open Seal and then
+   Interact). The loot is rolled once and never again while the chest stays open; an armed ordinary trap fires once, before anything
+   shows; a rune trap fires in openChest. */
+function liftLid(c) { c.open = true; c.unsealed = 0; c.refill = GT + 600; if (!c.cont) c.cont = c.treasure ? treasureLoot(c) : chestLoot(c.tier); if (c.trap) springChestTrap(c); openChest(c, true); }
+/* a chest whose open time ran out relocks with a new trap roll (a dug treasure chest is gone instead: false) */
+function chestRelock(c) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); return false; } c.open = false; c.cont = null; c.unsealed = 0; chestTrapRoll(c); return true; }
+/* fresh: the lid actually opens; otherwise this only reopens the loot panel of an open chest (UI only). A trap that killed the
+   opener shows the ghost nothing; the contents stay in the chest. */
+function openChest(c, fresh) { springRuneTrap(c, false); if (P.ghost) return; P.lootOpen = { kind: 'chest', x: c.x + .5, y: c.y + .5, cont: c.cont, name: 'chest', expires: c.refill }; openPanel('loot'); if (fresh) sndAt('chest.open', P.lootOpen, { delay: .3 }); else snd('ui.open'); }
 function springOnPlayer() { snd('trap.spring', { key: 'P' }); damagePlayer(SF.TRAP.dmg, null, 'phys', { quiet: 1 }); P.slowUntil = GT + SF.TRAP.slowFor; log('A snare bites your leg! Slowed.', '#ff8a6a'); }
 function interactExtra() {
   // chests
   for (const c of CHESTS.values()) { if (Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2) continue;
-    if (c.open && GT > c.refill) { if (c.treasure) { CHESTS.delete(c.y * W + c.x); tSet(c.x, c.y, c.under); continue; } c.open = false; c.cont = null; chestTrapRoll(c); }
+    if (c.open && GT > c.refill && !chestRelock(c)) continue;
+    if (!c.open && c.unsealed > GT) { liftLid(c); return true; }   // Open Seal undid the lock: the lid lifts and an armed trap fires (SF-QA-011)
     if (!c.open && c.trap && !SF.count(P.pack, 'lockpick') && c.trapSeen) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }
     if (c.open) { openChest(c); return true; }
     if (!SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
@@ -2363,6 +2379,35 @@ function h3Outfit() {
   if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone)/.test(ch)) return 'leather';
   return q.tunic ? 'work' : 'common';
 }
+/* per-piece armour (UO paperdoll stacking): every dressed set is also rendered one slot at a time (piece_<set>_<slot> sheets,
+   tools/art-pipeline/build_hero3d.py "pieces"), so a plate chest over leather leggings shows exactly that. Each slot takes the set
+   of the armour worn there; an empty armour slot shows the clothes under it (the chest's own set when the chest is cloth, else
+   common clothes), feet follow armoured leggings, and the head always comes from HERO3D.pieces.head_from so the face never
+   changes. Bone has no art of its own yet and is drawn as leather; the gorget has no piece (the neck belongs to the chest). */
+const h3Set = it => { const id = (it && it.id) || ''; return /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^(leather|studded|bone)/.test(id) ? 'leather' : null; };
+function h3Pieces() {
+  const q = P.equip || {}, PC = HERO3D.pieces; if (!PC) return null; const chest = h3Outfit(), cloth = chest === 'common' || chest === 'work' ? chest : 'common';
+  const legs = h3Set(q.legs), S = { legs: legs || cloth, feet: legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || cloth };
+  S[PC.head_slot] = PC.head_from; return PC.order.map(sl => 'piece_' + S[sl] + '_' + sl);
+}
+/* worn clothes the piece sheets do not cover (v0.116): the robe, the tabard and the cloak have whole-outfit sheets (the v1.1 outfits, as the
+   wardrobe uses for NPCs), so the player draws them too. A robe (nothing armoured on the chest) is the robe outfit in the robe's cloth colour;
+   a tabard over mail is the tabard outfit; a cloak over leather or cloth is the hooded-cloak outfit. They only replace the stacked pieces when
+   no worn armour piece belongs to another set (a plate gauntlet under a robe sleeve keeps the pieces), so mixed gear never changes silently. */
+function h3Whole() {
+  const q = P.equip || {}, have = HERO3D.have[h3Body()] || {}, ch = h3Outfit(), sets = ['legs', 'arms', 'hands'].map(s => h3Set(q[s])).filter(Boolean);
+  const same = o => sets.every(s => s === o), hex = it => { const d = it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye : null; return d || (SF.GEAR && SF.GEAR.clothHex ? SF.GEAR.clothHex(P.look) : null); };
+  if (q.robe && !q.chest && have.outfit_robe && sets.length === 0) return { job: 'outfit_robe', mode: 'robe', shirt: hex(q.robe) };
+  if (ch === 'chain' && q.tunic && q.tunic.id === 'tabard' && have.outfit_tabard && same('chain')) return { job: 'outfit_tabard', mode: 'light', shirt: hex(q.tunic) };
+  if (q.cloak && !q.robe && (ch === 'leather' || ch === 'common') && have.outfit_cloak && (ch === 'leather' ? same('leather') : sets.length === 0)) return { job: 'outfit_cloak', mode: null, shirt: null };
+  return null;
+}
+/* the colours the worn cloth takes (v0.117): the creator's clothing colour for the shirt, a dyed pair of trousers for the legs; null when nothing tints */
+function h3ClothTint() {
+  const q = P.equip || {}, ok = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null;
+  const s = ok(q.shirt && q.shirt.dye) || (SF.GEAR && SF.GEAR.clothHex ? ok(SF.GEAR.clothHex(P.look)) : null), t = ok(q.trousers && q.trousers.dye);
+  return s || t ? { s, t } : null;
+}
 function h3Body() { const b = P.look && P.look.body === 'female' ? 'female' : 'male'; return HERO3D.have[b] ? b : 'male'; }
 function h3Weapon() {
   const w = P.equip && P.equip.weapon; if (!w) return null; const m = h3WeaponLook(w.id); return m ? 'weapon_' + m[0] : null;
@@ -2397,15 +2442,29 @@ function h3Clip(k, f) {
 function drawPlayer3D(g, e, x, y) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
   const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', e.speed > .3 ? Math.floor(GT * 12) % 8 : 0] : playerClip(), [clip, fr] = h3Clip(k, f);
-  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pk = body + job + wj;
-  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '');
-  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id)]) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
-  const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const C = HERO3D.cell[0], A = HERO3D.anchor, row = (e.sect || 0) * C;
-  const X = Math.round(x - A[0]), Y = Math.round(y - A[1]); g.imageSmoothingEnabled = false; g.drawImage(im, fr * C, row, C, C, X, Y, C, C);
-  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
+  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '');
+  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  const C = HERO3D.cell[0], A = HERO3D.anchor, row = (e.sect || 0) * C, X = Math.round(x - A[0]), Y = Math.round(y - A[1]); g.imageSmoothingEnabled = false;
+  const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
+  const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
+  const ps = !wh && pcs && pcs.map(j => { const im = h3Sheet(body, j, clip, false); if (!im || !tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; });
+  if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(whim, fr * C, row, C, C, X, Y, C, C); }   // robe, tabard or cloak outfit
+  else if (ps && ps.every(Boolean)) g.drawImage(h3Stack(ps, fr * C, row, C), X - 1, Y - 1);   // every piece of this clip loaded: the stacked figure
+  else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = j => { const s = j && h3Sheet(body, j, clip, false); if (s) g.drawImage(s, fr * C, row, C, C, X, Y, C, C); };   // v0.88: shield, weapon, helmet overlays (src/npc3d.js)
-  over(sj); over(wj); over(hj);
+  over(nj); over(bj); over(sj); over(wj); over(hj);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
+}
+/* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
+   are drawn inside the body); the pack step's outline is 1 px, 4-neighbour, in the same brown */
+function h3Stack(ps, sx, sy, C) {
+  if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); H3.cv.width = H3.cv.height = H3.ov.width = H3.ov.height = C + 2; }
+  const a = H3.cv.getContext('2d'), o = H3.ov.getContext('2d'); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, C + 2, C + 2); a.imageSmoothingEnabled = false;
+  for (const im of ps) { const t = im.tint; a.drawImage(t ? t : im, sx, t ? 0 : sy, C, C, 1, 1, C, C); }   // a tinted piece is a one-row strip (n3Strip)
+  o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, C + 2, C + 2); for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(H3.cv, dx - 1, dy - 1);
+  o.globalCompositeOperation = 'source-in'; o.fillStyle = '#1c140e'; o.fillRect(0, 0, C + 2, C + 2); o.globalCompositeOperation = 'source-over'; o.drawImage(H3.cv, 0, 0); return H3.ov;
 }
 function drawPlayerAnim(g, e, x, y, col) {
   if (drawPlayer3D(g, e, x, y)) return true;
@@ -3822,7 +3881,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { WILDS, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
+window.__SF = { WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)

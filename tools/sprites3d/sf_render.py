@@ -90,9 +90,18 @@ def armature(c):
 
 def set_engine(scene, want):
     items = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items]
+    if want != 'eevee':   # the bpy wheel (cloud renders) starts with the Cycles add-on off, and setting the engine then does nothing
+        try:
+            import addon_utils
+            if not addon_utils.check('cycles')[1]: addon_utils.enable('cycles', default_set=True)
+            items = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items]
+        except Exception as ex: print('sf_render: could not enable Cycles (%s)' % ex)
     order = ['BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'] if want == 'eevee' else ['CYCLES']
     for e in order:
         if e in items: scene.render.engine = e; return e
+        try: scene.render.engine = e   # add-on engines (Cycles) are missing from the static enum list
+        except TypeError: continue
+        if scene.render.engine == e: return e
     scene.render.engine = items[0]; return items[0]
 
 
@@ -105,7 +114,10 @@ def setup_scene(c):
     r.filter_size = 0.75; r.dither_intensity = 0.0     # no dither noise: masks must stay pure R/G/B, depth must stay exact
     try: sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
     except Exception: pass
-    if eng == 'CYCLES': sc.cycles.samples = 64
+    if eng == 'CYCLES':   # "cycles_samples": 16 with the denoiser off is ~8x faster than EEVEE on a CPU-only machine (software Vulkan)
+        sc.cycles.samples = int(c.get('cycles_samples', 64)); sc.cycles.use_denoising = False
+        # no use_persistent_data: twice as fast, but in long runs it dropped the textures and rendered whole clips black
+    elif c.get('taa_samples') or c.get('eevee_samples'): sc.eevee.taa_render_samples = int(c.get('taa_samples') or c['eevee_samples'])   # fewer anti-aliasing samples: software GL without a GPU renders 64 of them in ~30 s a frame
     # camera: orthographic, from the south, looking down at elevation_deg; the world origin (the feet) lands on the anchor
     cam = bpy.data.objects.get('SF_Camera')
     if not cam:
@@ -216,6 +228,12 @@ def apply_look(c):
                 src = ro.links[0].from_socket; mx = m.node_tree.nodes.new('ShaderNodeMath'); mx.operation = 'MAXIMUM'
                 mx.inputs[1].default_value = mr; m.node_tree.links.new(src, mx.inputs[0]); m.node_tree.links.new(mx.outputs[0], ro)
             else: ro.default_value = max(ro.default_value, mr)
+            if 'max_metallic' in L:                    # optional: a metal creature (the Bellkeeper) has no environment to reflect, so full metal renders black
+                me = b.inputs['Metallic']; cap = float(L['max_metallic'])
+                if me.is_linked:
+                    src = me.links[0].from_socket; mn = m.node_tree.nodes.new('ShaderNodeMath'); mn.operation = 'MINIMUM'
+                    mn.inputs[1].default_value = cap; m.node_tree.links.new(src, mn.inputs[0]); m.node_tree.links.new(mn.outputs[0], me)
+                else: me.default_value = min(me.default_value, cap)
             n += 1
     print('sf_render: matte look on %d material(s)' % n)
 

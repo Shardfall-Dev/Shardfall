@@ -203,6 +203,8 @@ export class World {
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
     return { actor: a, resumed: false };
   }
+  /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
+  reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Set(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
   detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Set(); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */

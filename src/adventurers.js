@@ -202,7 +202,7 @@ function advThink(e) {
   if (!A.crim && A.mode === 'town' && A.rec.trips > 0 && A.rec.trips % 3 === 0 && A.movedTrip !== A.rec.trips && R() < .5 && Object.keys(LIFE_TOWNS).some(k => k !== A.town && !(A.dry && A.dry[k] > GT))) {   // v0.55: never move on when every other town is still 'dry' (to was undefined: soak crash in lifeTownGeo)
     A.movedTrip = A.rec.trips; const others = Object.keys(LIFE_TOWNS).filter(k => k !== A.town && !(A.dry && A.dry[k] > GT)); const to = others[Math.floor(R() * others.length)];
     if (to) { A.town = to; e.town = to; A.spot = null; e.nav = null; ADV.stats.moves++; advSay(e, 'On to ' + ADV_TOWN_N[to] + '!'); advSet(e, 'return', ['moving on to ' + ADV_TOWN_N[to]]); return; } }   // v0.43.2: every other town hunted out (dry): it stays (to was undefined and lifeTownGeo threw)
-  if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
+  if (A.mode !== 'hunt') { e.nav = null; A.grounds = 0; A.ground = null; A.reached = false; if (A.mode === 'town') advSay(e, ['Back to the hunt.', 'Time to earn my keep.', 'Off I go.']); }
   advSet(e, 'hunt', d.why);
 }
 /* v0.47.2: run home, and at home with nowhere left to run, turn and fight. An outlaw's camp has no guards: one that fled home from a
@@ -367,7 +367,13 @@ function advTravel(e, dt) {
     if (advFar(e)) navTo(e, G.center.x, G.center.y + 2, Object.assign({}, ADV_NAV, { direct: false, speed: SF.WALK * .6, name: nm }));   // v0.45.1: a long way home goes by the roads, leg by leg
     else advGo(e, G.center.x, G.center.y + 2, nm); return; }
   // hunt
-  if (!A.ground) { if (A.grounds >= C.grounds) { advGiveUp(e, 'no luck hunting'); return; } A.ground = advPickGround(e); A.groundAt = 0;
+  if (!A.ground) { if (A.grounds >= C.grounds) {
+      /* every ground of this outing out of reach (none walked to, only failed paths): twice running, the game here lies where a
+         hunter from this town cannot walk (Skara's quarry beyond its cliffs). Before, it rested five minutes and tried again for
+         ever, standing in the market for game hours (soak: "stands in the same spot"); now it treats the town as having no game */
+      if (!A.reached && !A.crim && A.grounds > 0) A.lost = (A.lost || 0) + 1; else A.lost = 0;
+      if (A.lost >= 2) { A.lost = 0; A.noGameAt = GT; A.ground = null; } else { advGiveUp(e, 'no luck hunting'); return; } }
+    else A.ground = advPickGround(e); A.groundAt = 0;
     if (!A.ground && A.crim) { A.grounds = C.grounds; advGiveUp(e, 'no game near the camp'); return; }   // outlaws stay by their camp
     if (!A.ground) { const was = A.town; A.grounds = C.grounds;
       if (A.noGameAt === undefined || GT - A.noGameAt > 600) { A.noGameAt = GT; advSet(e, 'return', ['no game near ' + ADV_TOWN_N[was]]); return; }
@@ -375,7 +381,7 @@ function advTravel(e, dt) {
       advSay(e, 'Nothing to hunt here. On to ' + ADV_TOWN_N[to] + '.'); advSet(e, 'return', ['no game near ' + ADV_TOWN_N[was] + ': moving on to ' + ADV_TOWN_N[to]]); return; } }
   const gd = Math.hypot(A.ground.x - e.x, A.ground.y - e.y);
   if (gd > 5 && !A.groundAt && !(e.nav && e.nav.state === 'done')) { advGo(e, A.ground.x, A.ground.y, 'hunting ground', false, 60000); return; }   // a smaller search: an unreachable ground fails fast
-  if (!A.groundAt) A.groundAt = GT;
+  if (!A.groundAt) { A.groundAt = GT; A.reached = true; A.lost = 0; }
   if (GT - A.groundAt > C.searchFor) { A.ground = null; A.grounds++; return; }   // nothing here: try another ground
   if (GT > (A.wanderAt || 0)) { A.wanderAt = GT + 6 + R() * 6; const a = R() * Math.PI * 2, r = 3 + R() * 7, sn = navSnap(Math.floor(A.ground.x + Math.cos(a) * r), Math.floor(A.ground.y + Math.sin(a) * r), 3); if (sn) navTo(e, sn[0] + .5, sn[1] + .5, { direct: true, doors: false, speed: SF.WALK * .5, name: 'searching', low: true }); }
   e.speed = 0;
@@ -450,8 +456,14 @@ function advRekit(e) {
 function advShop(e) {
   const A = e.adv, have = {}; for (const it of e.pack.items) have[it.id] = (have[it.id] || 0) + it.qty;
   const r = SIM.advShopping(A.style, have, advPurse(e) + A.bank - 20, mktTownPrices(A.town), advRegsOf(e), expShopCfg(e) || ADV.cfg); if (!r.buys.length) return false;   // v0.92: today's prices in its town; more for an expedition (src/expeditions.js)
-  for (const b of r.buys) { advPay(e, b.cost); advGive(e, b.id, b.qty); mktAdvBuy(A.town, b.id, b.qty); } ADV.stats.bought++;
-  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: r.buys.map(b => b.qty + ' ' + b.id).join(', ') } }); return true;
+  /* SF-QA-002: the quote plans the order; the shelves decide it. It gets what the keepers really sold and pays what they really
+     charged (both sides from one result, src/market.js mktAdvPurchase); only goods no keeper in town deals in come from outside at
+     the quoted price, as before. It keeps 20 gold back, as the plan does. */
+  const got = []; let funds = advPurse(e) + A.bank - 20;
+  for (const b of r.buys) { const m = mktAdvPurchase(A.town, b.id, b.qty, funds), each = b.cost / b.qty, q = m ? m.qty : Math.min(b.qty, Math.floor(funds / each)), c = m ? m.cost : q * each; if (!(q > 0)) continue;
+    advPay(e, c); advGive(e, b.id, q); funds -= c; got.push(q + ' ' + b.id); }
+  if (!got.length) return false; ADV.stats.bought++;
+  simEmit('ItemTransferred', { actor: aidOf(e), x: e.x, y: e.y, detail: { what: 'bought supplies', items: got.join(', ') } }); return true;
 }
 function advBank(e) { const p = advPurse(e); if (p <= 80) return false; SF.removeQty(e.pack, 'gold', p - 60); e.adv.bank += p - 60; return true; }
 

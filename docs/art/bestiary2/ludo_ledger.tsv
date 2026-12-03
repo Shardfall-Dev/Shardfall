@@ -110,3 +110,10 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-11-29T14:23Z	outfits-v1.1.0	f_outfit_robe	create3DModel prop+rig smpl	4eb9d35f-e622-4fbf-80ab-ce44162ad3cd	5	succeeded	outfit, not a creature
 2026-11-29T14:23Z	outfits-v1.1.0	f_outfit_tabard	create3DModel prop+rig smpl	b9cb3471-12b6-4835-a8e0-e4c114181b94	5	succeeded	outfit, not a creature
 2026-11-29T14:23Z	outfits-v1.1.0	f_outfit_cloak	create3DModel prop+rig smpl	c3a08a9e-647d-47eb-9bb7-53052fa78ba7	5	succeeded	outfit, not a creature
+2026-12-02T17:30Z	bellkeeper-v1	bellkeeper	create3DModelImage	73d88389-f1c6-401e-bbe0-ac2b00d37828	0.5	succeeded	concept 1
+2026-12-02T17:33Z	bellkeeper-v1	bellkeeper	create3DModel prop+rig	d6cef24e-f2d7-4db4-b609-9b8f1ec62b90	5	succeeded	model1
+2026-12-02T17:36Z	bellkeeper-v1	bellkeeper	animate3DModel idle	e32c2a70-aed2-4739-a20a-96057651b72f	0.5	succeeded	clips1 (4 candidates; none used directly, see assets/art/ludo/bellkeeper/v1.0.0/manifest.json)
+2026-12-02T17:36Z	bellkeeper-v1	bellkeeper	animate3DModel slam	1a6e3928-5e67-40a5-bd5a-337badcf343c	0.5	succeeded	clips1 (4 candidates; none used directly, see assets/art/ludo/bellkeeper/v1.0.0/manifest.json)
+2026-12-02T17:36Z	bellkeeper-v1	bellkeeper	animate3DModel hit	8ad59769-5994-412b-b7a3-d97fc69cc5de	0.5	succeeded	clips1 (4 candidates; none used directly, see assets/art/ludo/bellkeeper/v1.0.0/manifest.json)
+2026-12-02T17:36Z	bellkeeper-v1	bellkeeper	animate3DModel collapse	e571a9da-fcdc-4442-ae43-e5b3288f7682	0.5	succeeded	clips1 (4 candidates; none used directly, see assets/art/ludo/bellkeeper/v1.0.0/manifest.json)
+2026-12-02T20:00Z	ledger	update					bellkeeper-v1: concept, model+rig and four clip jobs all succeeded (getApiJob), total 7.5 credits; balance 354.01 -> 346.51 (getAccount)

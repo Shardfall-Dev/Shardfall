@@ -141,6 +141,17 @@ async def main():
             after = await pb.evaluate(f"(() => {{ const e = [...__ONLINE.world.remotes.values()].find(e => e.name === '{na}'); return [e.x, e.y]; }})()")
             check(abs(after[0] - a1['p'][0]) < .05 and abs(after[1] - a1['p'][1]) < .05, f'B sees A where the server put A ({after} vs {a1["p"]})')
             check(before != after, 'B saw A move')
+            # SF-QA-015/022: a gap in the numbering asks for one resync; the live snapshot rebuilds the view (B again, our place) and
+            # walking goes on without corrections. In normal play no gap ever appears (the wire is in order).
+            check(await pa.evaluate("__ONLINE.state.lobby.resyncs || 0") == 0, 'no resync in normal play (messages arrive in order)')
+            await pa.evaluate("__ONLINE.state.lobby.seq -= 3")   # pretend three messages were lost
+            await pa.wait_for_function("__ONLINE.state.lobby.resyncs === 1 && !__ONLINE.state.lobby.resyncing", timeout=8000)
+            await pa.wait_for_function(f"{names}.includes('{nb}')", timeout=8000)
+            r = await pa.evaluate("({ resyncs: __ONLINE.state.lobby.resyncs, p: [__ONLINE.world.ps.x, __ONLINE.world.ps.y], hp: __ONLINE.player.hp, items: __ONLINE.player.pack.items.length })")
+            check(r['resyncs'] == 1 and abs(r['p'][0] - a1['p'][0]) < .05 and abs(r['p'][1] - a1['p'][1]) < .05 and r['items'] > 0, f'a forced gap: one resync, B shown again, same place, inventory kept ({r})')
+            await pa.keyboard.down('a'); await pa.wait_for_timeout(600); await pa.keyboard.up('a'); await pa.wait_for_timeout(800)
+            a2 = await pa.evaluate("({ p: [__ONLINE.world.ps.x, __ONLINE.world.ps.y], pending: __ONLINE.world.pending.length, corrections: __ONLINE.world.corrections, resyncs: __ONLINE.state.lobby.resyncs })")
+            check(a2['pending'] == 0 and a2['corrections'] == 0 and a2['resyncs'] == 1 and abs(a2['p'][0] - r['p'][0]) > 1, f'walking after the resync: acknowledged, no corrections, no further resync ({a2})')
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
             # B leaves the world: A sees B go

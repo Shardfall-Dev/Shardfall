@@ -59,7 +59,7 @@ const ECO = {
   earth_elemental: { f: 'elementals', hab: ['caves', 'mines'], hours: 'always', temper: 'hostile', agg: .6, cour: 1, int: .2, nv: 1, hear: 6, terr: 10, social: 'solo', grp: [1, 1], resp: 360, art: 'bestiary v1', snd: null, sndNote: 'no take yet (backlog)' },
   sentinel:    { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: .7, cour: 1, int: .2, nv: 1, hear: 6, terr: 10, social: 'solo', grp: [1, 2], resp: 120, art: 'procedural', snd: null },
   captain:     { f: 'undead', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: .8, cour: 1, int: .6, nv: 1, hear: 8, terr: 12, social: 'solo', grp: [1, 1], resp: 180, art: 'scout tint', snd: null },
-  bellkeeper:  { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .5, nv: 1, hear: 10, terr: 8, social: 'solo', grp: [1, 1], resp: 600, art: 'procedural (boss)', snd: null, boss: true },
+  bellkeeper:  { f: 'constructs', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .5, nv: 1, hear: 10, terr: 8, social: 'solo', grp: [1, 1], resp: 600, art: 'Ludo model, own sheet (bestiary v1.3.0), procedural fallback (boss)', snd: null, boss: true },
   lich_lord:   { f: 'undead', hab: ['crypt'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .9, nv: 1, hear: 12, terr: 10, social: 'solo', grp: [1, 1], resp: 900, art: 'bestiary v1 (boss)', snd: null, boss: true } };
 const ECO_DEFAULT = { f: 'wildlife', hab: [], hours: 'always', temper: 'hostile', agg: .5, cour: .7, int: .3, nv: .5, hear: 6, terr: 12, social: 'solo', grp: [1, 1], resp: 90, art: '?', snd: null };
 const ecoP = t => ECO[t] || ECO_DEFAULT;
@@ -355,11 +355,15 @@ function ecoCampTick() {
   }
 }
 
+/* the spatial index follows every live actor into its cell: synced before the step's systems and again once every
+   controller has moved and spawnTick has run, so a query between steps (or at the start of the next) never misses an actor that
+   crossed a cell edge, or finds one that became a corpse, during the step. A moved actor costs one key compare. */
+function ecoGridSync() { const G = ECOS.grid; for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); } }
 /* ---------- per-step upkeep: index, light, think tiers, population and sound ---------- */
 function ecoTick() {
-  ECOS.stepN++; const G = ECOS.grid;
-  if (ECOS.stepN % 200 === 0) { G.clear(); }
-  for (const e of ents) { if (e.gone || e.kind === 'corpse') { if (e._gk !== undefined) G.remove(e); continue; } G.move(e); }
+  ECOS.stepN++;
+  if (ECOS.stepN % 200 === 0) ECOS.grid.clear();
+  ecoGridSync();
   if (ECOS.stepN % 10 === 1) { const L = lightNow(); ECOS.dark = levelAt(Math.floor(P.x), Math.floor(P.y)) ? .8 : L.dark; ECOS.period = WS ? WS.clock.periodAt(GT) : 'day'; }
   if (ECOS.stepN % 20 === 7) { ecoCampTick(); ecoSinkTick(); }
   patEncTick(); recTick(); mktTick(); expTick();   // v0.92: medics treat people (src/recovery.js), shops restock (src/market.js), expeditions plan (src/expeditions.js)
