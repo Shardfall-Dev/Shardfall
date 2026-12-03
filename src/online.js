@@ -319,15 +319,15 @@ function onEconomySource() {
 }
 /* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
    temperament (MON + the ecosystem profiles, src/ecology.js), every spawner the offline game builds (Anniabreen, the stretch,
-   frontier camps, the ecosystem's habitat regions) except those inside the Sunken Bell levels (not reachable online yet) and
-   quest spawners, and a per-tile ground mask (one byte per tile): bit 1 protected ground (creatures never step on it, game.js canStand),
+   frontier camps, the ecosystem's habitat regions) except those inside the Sunken Bell levels (not reachable online yet),
+   quest spawners and the posts the starter grounds emptied (their creatures moved further out), and a per-tile ground mask (one byte per tile): bit 1 protected ground (creatures never step on it, game.js canStand),
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
   const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'ranged', 'keep', 'aoe', 'loot', 'purse'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee'];
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
-    if (s.quest || !MON[s.type] || levelAt(Math.floor(s.x), Math.floor(s.y))) continue;
+    if (s.quest || !MON[s.type] || levelAt(Math.floor(s.x), Math.floor(s.y)) || (s.starterMoved && !s.max && !s.nightMax)) continue;   // a post the starter grounds emptied (src/wilds.js) spawns nothing
     const o = { key: s.key, type: s.type, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: s.r, max: s.max };
     if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
     spawners.push(o); types.add(s.type);
