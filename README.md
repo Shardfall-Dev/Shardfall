@@ -193,6 +193,9 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Veterinary:** a treatment that lands on a pet that was released, died or left the world rolls no skill, heals nothing and gives the bandage back.
 - **Remove Trap (B02-005, B02-008): already fixed in v0.122 (SF-QA-027)**; the new delayed-action checks still pass for them on the current build, so no change was needed.
 - Test: `python3 tests/delayed-smoke/run.py Shardfall_v0.132.html` (new Provocation and Veterinary cases).
+## v0.133 — magery smoke no longer flakes (test only, no version bump)
+
+The phone held-spell check in `tests/magery-smoke/run.py` pins the prepare roll, so a fizzle can't hide the held-spell button, and it taps only a shown button. No game code changed.
 
 ## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
 
