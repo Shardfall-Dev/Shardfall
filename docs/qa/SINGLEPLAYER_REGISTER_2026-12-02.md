@@ -36,4 +36,5 @@ Stages 1, 2, 3, 4, 5 are independent and can run within the four-thread limit (2
 |---|---|---|---|---|
 | SF-QA-032 | P3 | FIXED-TESTED (vNEXT) | `src/head.html` | merge-conflict markers shipped since v0.127; `tests/check-build.py` now rejects them |
 | SF-QA-033 | P2 | FIXED-TESTED (vNEXT) | `src/game.js` `trainerHint` | first-screen teacher line is now for the character's own skills |
-| SF-QA-034 | P3 | OPEN (design) | Abeerdoom trainers | no teacher for Carpentry, Lumberjacking, Hiding, Lockpicking, Stealing in the capital |
+| SF-QA-034 | P3 | FIXED (vNEXT) | Abeerdoom trainers | no teacher for Carpentry, Lumberjacking, Hiding, Lockpicking, Stealing in the capital |
+| SF-QA-035 | P3 | FIXED-TESTED (vNEXT) | `src/game.js` boot welcome line | Continue always said "Welcome to Saltmarsh Quay", even for an Abeerdoom or Mynoc character; details in [SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md](SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md) |

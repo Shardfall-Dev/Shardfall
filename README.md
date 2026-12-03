@@ -178,9 +178,61 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — gear graphics beyond idle: attack, cast, hit and death sweep (Batch 03 Stage 6)
+## v0.144 — gear graphics beyond idle: attack, cast, hit and death sweep (Batch 03 Stage 6)
 - **Test only, no gameplay change.** `tests/gm-smoke/clips.py` draws the real player renderer frame by frame in every clip (all 49 weapons in their attack families, locomotion, cast, hit and death; every armour set; male and female; 8 directions) and checks the sheets, weapon attachment, cell clipping and feet anchor. `drawPlayer3D` takes an optional `e.clipAt = [clip, frame]` for it.
 - Findings in `docs/qa/GM_EQUIPMENT_STAGE6B_2026-12-03.md`: weapons vanish in cast, hit and death (weapon sheets lack those clips, needs a render), death and hit frames are cut by the 128 px cell; no code-side defect.
+## v0.138 — Tab (war/peace), Space and 1-3 work with the backpack open
+
+- With the backpack open, Tab still toggles war and peace, Space and the 1-3 keys still act on the hotbar and the spellbook, and the menu no longer swallows them. Checked by `tests/controls-smoke/run.py`.
+
+## v0.136 — tamers, bards and rogues start with a weapon
+
+The three templates with no fighting skill started unarmed (a tamer died to a hound in under 30 s). Character creation now gives a tamer a shepherd's crook and a bard or rogue a dagger, when Strength allows. Existing items only; no change to saves.
+
+## v0.134 — Continue greets the hero back (SF-QA-035)
+- **Welcome line on Continue (SF-QA-035).** Loading a saved game always logged "Welcome to Saltmarsh Quay, <name>. Bank what you cannot afford to lose." even for an Abeerdoom or Mynoc character. A loaded game now says "Welcome back, <name>."; a new character still gets the town welcome. `tests/creation-smoke/run.py` checks it after Continue.
+- Stage 6 browser campaign, second pass (archer, bard, tamer, thief, all 206 recipes, skill progression, saves from v0.93 to v0.110, the Quay start): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md`.
+
+## v0.133 — item and loot integrity (QA Batch 02 Stage 1: B02-001, B02-006, B02-011)
+- **Dropped items keep a full lifetime (B02-001).** An item dropped beside an older pile used to inherit that pile's remaining time and could vanish within seconds. Joining a heap now renews it to a full 600 s, and an already-expired heap is never joined.
+- **Merchant cargo stays separate (B02-011).** Your drops only join heaps of your own dropped items, never Tobin's abandoned cargo or raiders' stolen goods, so cargo recovery and expiry are not affected by what you drop.
+- **Chest windows die with the lid (B02-006).** The loot window checks the live chest (still open, same container, before its refill time) on every Take, so loot cannot be taken from a stale window after the chest relocks.
+- Rejected: B02-003 (repair already revalidates the item, station and kit before using the kit, SF-QA-029). Test: `tests/loot-smoke/item_integrity.py`.
+
+## v0.133 — magery smoke no longer flakes (test only, no version bump)
+
+The phone held-spell check in `tests/magery-smoke/run.py` pins the prepare roll, so a fizzle can't hide the held-spell button, and it taps only a shown button. No game code changed.
+
+## v0.137 — bard range and veterinary patients are re-checked (QA Batch 02 stage 2: B02-007, B02-012)
+
+- **Provocation:** the second tap is the final selection, so the bard must still reach and see both creatures then (range from the player and line of sight, not only the distance between the two). Walking away between the two taps starts no fight and spends no cooldown.
+- **Veterinary:** a treatment that lands on a pet that was released, died or left the world rolls no skill, heals nothing and gives the bandage back.
+- **Remove Trap (B02-005, B02-008): already fixed in v0.122 (SF-QA-027)**; the new delayed-action checks still pass for them on the current build, so no change was needed.
+- Test: `python3 tests/delayed-smoke/run.py Shardfall_v0.132.html` (new Provocation and Veterinary cases).
+
+## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
+
+Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
+- **Three new single-slot piece sets**, rendered on the owner's PC with Blender, no Ludo credits, both bodies, 8 directions, every clip (`piece_shoes_feet`, `piece_boots_feet`, `piece_cloth_hands`). They are cut from the body like the other gear pieces (`make_armor_set.py` outfits `gear_*`, then `piece_core.py`), declared under `pieces.gear` in `tools/art-pipeline/configs/hero3d_v1.json` and built by `build_hero3d.py --pieces shoes,boots,cloth`.
+- **`h3Pieces`** picks them from the worn item: boots and shoes draw over any leggings (they win over the leggings' own feet), cloth gloves draw on the hands unless an armoured glove is worn. Boots and shoes take their hide colour like the other pieces. The paper doll uses the same code.
+- **Dragon armour already drew** (`piece_dragon_*`, red scale on the bone geometry); the GM inspector's list was stale and called it, bone and studded "missing" or "drawn as leather". `src/gm-inspect.js` now follows `h3Set`.
+- Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
+- Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
+
+## v0.135 — Abeerdoom teaches Carpentry, Lumberjacking, Hiding, Lockpicking and Stealing (SF-QA-034)
+- **Joiner's Lessons tab.** Edwin Hartwood at Oakheart Joinery now teaches Carpentry and Lumberjacking from a Lessons tab beside Buy and Sell (`SK.TRAINERS.carpenter`), with the usual trainer rules: you choose how far the lesson goes, the price is shown first, the cap is 33.0.
+- **Nell Cutter, dock fixer.** A shady but friendly teacher on the Royal Docks quay (new role `rogue`, a normal NPC, not a hostile outlaw) teaches Hiding, Lockpicking and Stealing. Stealth still needs Hiding 80 and the trainer cap still applies.
+- The new-character "who teaches near here" line finds both (a carpenter is sent to the joiner, a thief to the dock fixer). `tests/abeerdoom-smoke/run.py` checks the teachers, their lessons and the hint.
+
+## v0.137 — safe resurrection spots and honest wake-up messages (QA B02-004, B02-013)
+- **Safe landing (B02-004).** Coming back at a shrine used to place the player a fixed 1.2 m south of the shrine stone, even with a creature, healer or guard standing there (confirmed at four of the eight shrines: Mynoc, Vespar, Skara, Moonglen). `restSpot` in `src/game.js` now picks the nearest open spot a body can stand on (`canStand`), off the shrine stone, inside the 2.5 m shrine reach and free of creatures and townsfolk. A ghost restored beside a healer or guard who stands on it is nudged to free ground the same way.
+- **Honest message (B02-013).** The wake-up line always said "Your body still holds your belongings", even after a protected-road death (no body), an emptied body, or a crumbled one. It now says which. A protected-road death sets the optional saved field `deathSafe` (no save version change; old saves without it fall back to the body checks).
+- Test: `tests/death-smoke/run.py` (every shrine with the real Return to shrine button, a creature on the spot, interact beside a shrine, a healer, a guard, all four message cases, the saved flag); added to CI.
+
+## v0.137 — item cards, the Character window and the swing agree (Batch 02 Stage 4, B02-009/010)
+- **Confirmed by test, fixed.** Weapon cards and the Character window's damage ignored the identified magic damage level and the durability factor that `SF.rawDamage` applies on every swing, and armour totals leaked unidentified defence levels. `SF.itemDamage` now returns the magic bonus and wear (`worn` range, `avg`), cards and comparisons use it, a worn blade shows "blows land at N% of that", identified accuracy shows on the card, and the Character window's Damage is the worn weapon's real range times your skills.
+- **Unidentified magic stays hidden** on cards, comparisons, the item popup and the Character window totals (`SF.itemDamage(it, {hideMagic})`, `EQ.regionAR(it, hide)`, `EQ.effective(ch, {hideUnid})`); combat still uses it, as before. Identified levels read "Damage +7", "Accuracy +15 skill", "Defense +2 armor" instead of raw keys.
+- **Rejected / already fine:** the old `bagStats` in `src/game.js` is replaced at load by the richer `itemTip` (material, quality, durability and armour-by-material were already shown), so the audit's "base stats only" does not hold for v0.131. Tests: `tests/equipment.test.js`, `tests/equipment-smoke/stats.py`.
 
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.
