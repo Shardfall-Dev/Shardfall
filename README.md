@@ -234,7 +234,7 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - **No flask, no explosion (`src/game.js`, `throwFlask`).** Releasing an aimed cinder flask used to ignore whether the flask was still in the pack, and did not recheck the ghost state, the global consumable gap or the flask cooldown. Drop, bank or sell the flask (or drink another potion) while aiming and the throw still exploded, hurt creatures and set the cooldown. On release the game now checks the actor is alive, the target is in range, the gap and cooldown, and that the flask really leaves the pack, before anything is scheduled. On failure nothing changes and a line says why. Out of range keeps the aim so you can tap again. A flask already thrown still explodes. Saves: no change.
 - **Test:** `tests/combat-smoke/flask.js` (in `tests/combat-smoke/run.py`): valid throw (one flask, one explosion, cooldown and gap set), item gone while aiming, cooldown, gap, ghost, out of range, cancel, two taps, and a flask already in flight.
 
-## vNEXT — stolen goods stay stolen from townsfolk and adventurers
+## v0.129 — stolen goods stay stolen from townsfolk and adventurers
 
 - **Townsfolk packs persist.** A townsperson's pack, once snooped or robbed, is saved by their actor id (the save's new optional `npcPacks` block). After a reload they carry exactly what was left, with the same items, never a refilled pack. Untouched packs are still rolled only when someone looks. Older saves load unchanged (no block: nobody has been robbed). The save's item uid counter covers these packs.
 - **Adventurers are robbed from their real pack.** Snooping or stealing from an NPC adventurer now shows and takes from the pack they really carry (saved with them), instead of a separate made-up pack.
@@ -293,7 +293,7 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Same state dictionary as the Quay guild quests (`P.quest.guild`), the reward waits owed when the pack is full: no save-format change. Offline only (the server has no mining, crafting or quests).
 - **Tests:** `tests/abeerdoom-smoke/run.py` walks a pure miner through offer, mining, a forced failed smelt, retry, turn-in, a second claim, reload and a full pack.
 
-## vNEXT — Abeerdoom: trades, culture and homes
+## v0.129 — Abeerdoom: trades, culture and homes
 
 - **Guild Street, Crown Road and the Crown Office** are trade streets: demonstration racks and stock at the Kingsforge and Steelward Armoury fronts, lumber and hides at the joinery and tannery, signs and planters at the Crown Office, banners at the Hall of the Free Guilds, material racks and stock at every workshop's service side, lamp pairs along the streets and planted trees along Crown Road (the road itself stays clear). The Drawbridge inn gets a hitching rail and a trough, the Mint torch posts and weapon racks.
 - **The Lute Quarter and Lyre Garden**: low beds and lamps frame the conservatory approach, stone benches ring the bandstand, the Lute & Laurel and the Drawbridge have a courtyard of benches and barrels behind them, the clothier dries cloth on a line.
@@ -302,7 +302,7 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Seventeen more authored decoration zones (596 slots, all placed; `TD_AUTHORED` in `src/towndecor.js`, written by `tools/abeerdoom/stage4/`). Walk times are unchanged, every other town's decoration and the earlier zones are unchanged. Server world export regenerated (115 fewer colliders). No save change.
 - Report and before/after screenshots: `docs/design/abeerdoom-urban-masterplan/STAGE4_REPORT.md`; next stage: `STAGE5_HANDOFF.md` (urban life).
 
-## vNEXT — Abeerdoom: East market and the quays
+## v0.129 — Abeerdoom: East market and the quays
 
 - **The East market is a neighbourhood market.** It used to get four knight statues, a flower cart and two stalls from the automatic plaza pass. It now has seven everyday stalls (produce, bread, a butcher, cloth, pottery, fish, a second greengrocer) in two short rows facing a clear aisle, stock at their backs, a small garden on the west, one compact seating node, a scribe's pitch across East Row from Inkwell & Quill, and low planting and lamps on its margins. The East Bank forecourt stays open and only framed.
 - **The Royal Docks quays are working waterfronts.** The seven market stalls, tree planters, knights, benches and flower beds on the quays are gone. Crates, barrels, sacks, hay, firewood and carts now stand at the warehouse, customs, chandlery, shipwright and inn doors and along the deck; the fish hall has a fish stall, fish crates and a net line; torches stand beside each pier root; the quay passage and every pier approach stay clear.

@@ -1,12 +1,12 @@
 {
   "format": 1,
-  "build": "0.128",
-  "hash": "009aa084",
+  "build": "0.129",
+  "hash": "ece58b27",
   "W": 2620,
   "H": 1520,
-  "colliders": 8411,
-  "sha256": "3e8bfefb60ed2161a46c44ccb552d43639b61c2151c6b5c48da54da697874744",
-  "bytes": 4251894,
+  "colliders": 8281,
+  "sha256": "e41240cb98c22853773b47dae482c5bf7b6809f4d15a31d6834f30b6acb9f82c",
+  "bytes": 4247734,
   "spawns": {
     "abeerdoom": {
       "x": 414.5,
