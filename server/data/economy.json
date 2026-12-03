@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.137",
- "world": "fb606c10",
+ "build": "0.141",
+ "world": "6b15bdd5",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -485,8 +485,8 @@
    "role": "reagents",
    "kind": "shop",
    "name": "Nettle, reagent seller",
-   "x": 2329.5,
-   "y": 923.4,
+   "x": 2335.4,
+   "y": 923.6,
    "town": "moonglen"
   },
   {
