@@ -177,7 +177,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — saves land in order and progress is saved whole (SF-QA-018, SF-QA-023)
+## v0.127 — saves land in order and progress is saved whole (SF-QA-018, SF-QA-023)
 - **No rollback after leaving and coming back (SF-QA-018).** Every write of a character's state, items and positions alike, is captured from the live actor and runs in the one save queue, in order. When a character leaves the world (another character of the account, grace over, a kick), its next `hello` waits for that character's own queued writes before reading the database, and only when it has some: other players and other characters never wait. If the character leaves the world while it is being read, the read is repeated.
 - **Failed saves are retried after the character has left.** A write that fails for a character no longer in the world is kept and retried by the 30 s save, by the next `hello` and at shutdown. While it still fails, the `hello` is refused with `try_later` instead of starting the character from older rows.
 - **A paid lesson is saved whole (SF-QA-023).** The items write now carries the character's skills, stats, health, mana and ghost flag in the same transaction, so a lesson's gold and skill (or a death's pack and ghost) are both saved or neither. A position save never writes the skill of a character whose items write failed. No save-format change: old saves load as before.
@@ -270,7 +270,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
 - **Tests:** new `tests/magery-smoke/invis.js` (expiry just before and after, a hound finding the caster again, skill Hiding kept, manual reveal, recast, moving), run by `tests/magery-smoke/run.py`.
 
-## vNEXT — near the skill cap, a gain fills the space that is left (QA: SF-QA-012)
+## v0.127 — near the skill cap, a gain fills the space that is left (QA: SF-QA-012)
 
 Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 with no skill set to Lower: nothing, though 0.2 was free), and with a donor the donor paid the whole gain even when part of it was free space. Now `SK.learn` fills the free space first and skills set to Lower pay only what is still missing, in rank order, never below 0; with no donor and no free space nothing changes (same message). Caps (100.0 per skill, 700.0 total) are unchanged and saves are untouched. Tests: `tests/skills-gain.test.js` (699.7/699.8/699.9, exactly 700.0, zero/one/several donors, rolls 0.1–0.4, per-skill cap, stats still rise).
 
@@ -348,7 +348,7 @@ Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 
 - **Repair (SF-QA-029):** a repair that lands checks the same item is still in the pack or worn, the anvil or bench is still in reach and a kit is still held before any kit is used or skill rolled. A real failed repair still uses the kit.
 - **Tests:** new `tests/delayed-smoke/run.py` (Playwright, real Drop and task completion; CI line added). It failed 9 checks on v0.114 and passes with the fix. No save change, no server change.
 
-## vNEXT — live combat and the balance simulator follow one contract (QA SF-QA-031)
+## v0.127 — live combat and the balance simulator follow one contract (QA SF-QA-031)
 
 The intended rules were settled from the repo before changing anything: the riposte order is the v0.100 contract (README v0.100, `docs/combat/WEAPON_V1_1_BALANCE.md`), and a loaded blade poisons through the wound, as creature venom in the game and the simulator already did. No weapon numbers, ids or procs changed; no save change; no server change.
 
@@ -375,7 +375,7 @@ The intended rules were settled from the repo before changing anything: the ripo
 - Other players see the stripped look right after a death (`look` event after the corpse drop) and see you as a ghost, including when they arrive in view later (`ghost` in the player payload; remote ghosts render with the ghost tint, cleared on resurrection).
 - Tests: two QA-020 cases in `tests/server/unit/combat.test.ts`.
 
-## vNEXT — one persistent id per item in the whole world (SF-QA-014)
+## v0.127 — one persistent id per item in the whole world (SF-QA-014)
 
 - **Root cause:** a part taken from a stack on the ground (`SF.transfer` with a quantity) copied every field of the stack, the server's persistent item id (`sid`) included, and only got a new session `uid`. The server's `stamp` only looked for repeats inside one character, so two characters could each hold a stack with the same id. Their saves (`saveInventory`, `on conflict (id)`) then handed the database row to whoever saved last: the other character lost those units on the next login. Reproduced red against the real PostgreSQL stack before the fix (the finder's row was taken over; one unit gone after reconnect).
 - **Fix at the split:** a part split off is a new stack with no persistent id (`src/rules.js` `SF.transfer`, `src/equipment.js` `EQ.copyFields` for drop and split); the server gives it a fresh one. The remainder keeps its id, a whole stack moves with its id, and a stack merged into another is gone with its id. As a second guard the server's take / take-all re-stamps anything the taker holds that shares an id with what stays on the ground (`server/src/world/world.ts`).
