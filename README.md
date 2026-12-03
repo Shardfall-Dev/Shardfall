@@ -180,6 +180,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 ## vNEXT — magery smoke no longer flakes (test only)
 
 The phone held-spell check in `tests/magery-smoke/run.py` pins the prepare roll, so a fizzle can't hide the held-spell button, and it taps only a shown button. No game code changed.
+## v0.134 — Continue greets the hero back (SF-QA-035)
+- **Welcome line on Continue (SF-QA-035).** Loading a saved game always logged "Welcome to Saltmarsh Quay, <name>. Bank what you cannot afford to lose." even for an Abeerdoom or Mynoc character. A loaded game now says "Welcome back, <name>."; a new character still gets the town welcome. `tests/creation-smoke/run.py` checks it after Continue.
+- Stage 6 browser campaign, second pass (archer, bard, tamer, thief, all 206 recipes, skill progression, saves from v0.93 to v0.110, the Quay start): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md`.
+
+## v0.133 — item and loot integrity (QA Batch 02 Stage 1: B02-001, B02-006, B02-011)
+- **Dropped items keep a full lifetime (B02-001).** An item dropped beside an older pile used to inherit that pile's remaining time and could vanish within seconds. Joining a heap now renews it to a full 600 s, and an already-expired heap is never joined.
+- **Merchant cargo stays separate (B02-011).** Your drops only join heaps of your own dropped items, never Tobin's abandoned cargo or raiders' stolen goods, so cargo recovery and expiry are not affected by what you drop.
+- **Chest windows die with the lid (B02-006).** The loot window checks the live chest (still open, same container, before its refill time) on every Take, so loot cannot be taken from a stale window after the chest relocks.
+- Rejected: B02-003 (repair already revalidates the item, station and kit before using the kit, SF-QA-029). Test: `tests/loot-smoke/item_integrity.py`.
 
 ## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
 

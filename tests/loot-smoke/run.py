@@ -16,6 +16,8 @@ def check(c, msg, extra=None):
 import subprocess   # townsfolk and NPC adventurers: stolen loot stays stolen across save, reload and an NPC's return from death
 r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'townsfolk_steal_persist.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:]) if r.returncode != 0 else None
 if r.returncode != 0: fails.append('townsfolk_steal_persist.py')
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'item_integrity.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:]) if r.returncode != 0 else None   # Batch 02 Stage 1: dropped piles, merchant cargo, stale chest windows
+if r.returncode != 0: fails.append('item_integrity.py')
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
