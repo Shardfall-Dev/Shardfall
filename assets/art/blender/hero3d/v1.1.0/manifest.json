@@ -266,6 +266,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "helm_chain_coif": [
@@ -333,6 +334,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "helm_leather_cap": [
@@ -604,6 +606,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_chest": [
@@ -620,6 +623,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_feet": [
@@ -636,6 +640,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_hands": [
@@ -652,6 +657,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_legs": [
@@ -668,6 +674,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_chain_arms": [
@@ -871,6 +878,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_chest": [
@@ -887,6 +895,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_feet": [
@@ -903,6 +912,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_hands": [
@@ -919,6 +929,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_legs": [
@@ -935,6 +946,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_leather_arms": [
@@ -1433,6 +1445,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "helm_chain_coif": [
@@ -1500,6 +1513,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "helm_leather_cap": [
@@ -1771,6 +1785,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_chest": [
@@ -1787,6 +1802,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_feet": [
@@ -1803,6 +1819,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_hands": [
@@ -1819,6 +1836,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_bone_legs": [
@@ -1835,6 +1853,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_chain_arms": [
@@ -2038,6 +2057,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_chest": [
@@ -2054,6 +2074,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_feet": [
@@ -2070,6 +2091,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_hands": [
@@ -2086,6 +2108,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_dragon_legs": [
@@ -2102,6 +2125,7 @@
     "Thrust1h",
     "Walk",
     "WarIdle",
+    "WarRun",
     "WarWalk"
    ],
    "piece_leather_arms": [
