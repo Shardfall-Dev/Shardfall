@@ -263,7 +263,9 @@ const carriedText = () => { const en = encumb(); return `${fmtWt(en.wt)} / ${fmt
 function wear(it, amt, quiet) { if (!it || !SF.WEARABLE(it.id)) return; if (it.cond === undefined) { it.cond = 100; it.maxc = 100; } const before = it.cond; it.cond = Math.max(0, it.cond - amt); if (quiet) return; const lim = .2 * (it.maxc || 100); if (before >= lim && it.cond < lim) log(SF.itemName(it) + ' is badly worn (−15%). Repair it soon.', '#ffb070'); if (before > 0 && it.cond <= 0) log(SF.itemName(it) + ' has broken and gives no benefit.', '#ff6a5a'); }
 const inCombat = () => GT - (P.lastCombat || -99) < 6;
 function give(id, q, extra) { const r = SF.addItem(P.pack, SF.newItem(id, q, extra), cap()); if (!r.ok) { log('Your pack is full: ' + r.reason + '. ' + SF.ITEMS[id].n + ' left on the ground.', '#ffb070'); dropPile(SF.newItem(id, q, extra)); } return r.ok; }
-function dropPile(it) { let c = ents.find(e => e.kind === 'corpse' && e.pile && Math.hypot(e.x - P.x, e.y - P.y) < 1); if (!c) { const cont = SF.newContainer('pile'); c = addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: P.x, y: P.y, cont, expires: GT + 600 }); } c.cont.items.push(it); }
+/* Batch 02 B02-001/011: items you drop join only an unexpired heap of your own dropped items (never a merchant's cargo pile or raiders' goods),
+   and joining renews the heap's lifetime to a full 600 s, so a fresh drop never vanishes with the old pile's last seconds. */
+function dropPile(it) { let c = ents.find(e => e.kind === 'corpse' && e.pile && !e.cargo && !e.gone && e.name === 'dropped items' && e.expires > GT && Math.hypot(e.x - P.x, e.y - P.y) < 1); if (!c) { const cont = SF.newContainer('pile'); c = addEnt({ kind: 'corpse', pile: true, name: 'dropped items', x: P.x, y: P.y, cont, expires: GT + 600 }); } else c.expires = Math.max(c.expires, GT + 600); c.cont.items.push(it); }
 
 /* ---------- movement ---------- */
 /* trees, rock faces and shrubs block only at the trunk or boulder (v0.20), so a walker can thread a wood or a rock field */
@@ -450,11 +452,11 @@ function procFeedback(a, t, def, extra) {
 const procWho = a => a === P ? 'You' : isAlly(a) ? a.name : a.kind === 'mon' ? 'The ' + ((MON[a.type] && MON[a.type].n) || 'creature') : String(a.name || 'Someone').split(',')[0];
 /* secondary damage (Double Strike, Cleave, the wide arc, Riposte, bleeding): the target's own armour and halving, once; never a proc,
    never poison, never a skill gain, never weapon wear */
-function secondaryBlow(a, t, value, kind) {
+function secondaryBlow(a, t, value, kind, w) {
   if (!fighterAlive(t) || !(value > 0)) return 0; const D = fighter(t);
   if (D.regions) { const rg = SF.EQ.regionArmor(t, SF.EQ.pickRegion(R)); D.armorAR = rg.ar + magicArmor(t); }
   const m = SF.mitigate(value, { armorAR: D.armorAR, arMul: SF.PROC.armorMul(t, GT), player: D.player }, R);
-  if (m.final > 0) damageActor(t, m.final, kind || 'phys', a, { quiet: true }); return m.final;
+  if (m.final > 0) damageActor(t, m.final, kind || 'phys', a, { quiet: true, w }); return m.final;   // w: the weapon whose proc or arc dealt it (kill credit, B03-007)
 }
 /* foes a cleave or a wide arc may also strike: creatures already fighting the attacker, near it and near the first target (never
    bystanders, townsfolk or pets, so a swing cannot start a crime or a fight by itself) */
@@ -475,12 +477,12 @@ function procCC(a, t, e, def, pvp) {
 function applyProcEffects(A, t, p, m, v, pvp) {
   const a = A.a, w = A.w; let extra = '';
   for (const e of SF.PROC.post(p, w, pvp, { final: m.final, raw: v })) {
-    if (e.k === 'extra') { if (m.final > 0 && fighterAlive(t)) { damageActor(t, e.amount, 'phys', a, { quiet: true }); extra = e.amount + ' more'; } }   // resolved damage: no second mitigation
+    if (e.k === 'extra') { if (m.final > 0 && fighterAlive(t)) { damageActor(t, e.amount, 'phys', a, { quiet: true, w }); extra = e.amount + ' more'; } }   // resolved damage: no second mitigation
     else if (e.k === 'bleed') { if (e.total >= 1) SF.PROC.addBleed(t, a, e.total, e.dur, GT); }
     else if (e.k === 'stam') { const got = SF.PROC.drain(t, e.frac, maxStamOf(t), GT); drainStam(t, Math.round(got)); }
     else if (e.k === 'status') { SF.PROC.setStatus(t, e.s, e.mag, e.dur, GT); if (e.s === 'conc') { t.manaMul = 1 - e.mag; if (t === P) P.mana = Math.min(P.mana, SF.maxMana(P)); else if (t.mana !== undefined) t.mana = Math.min(t.mana, SF.maxMana(t)); } }
     else if (e.k === 'cc') procCC(a, t, e, p.def, pvp);
-    else if (e.k === 'cleave') { for (const f of cleaveFoes(a, t, w.reach, e.n)) { secondaryBlow(a, f, e.raw, 'phys'); provoke(f, a); } }
+    else if (e.k === 'cleave') { for (const f of cleaveFoes(a, t, w.reach, e.n)) { secondaryBlow(a, f, e.raw, 'phys', w); provoke(f, a); } }
   }
   procFeedback(a, t, p.def, extra);
 }
@@ -505,9 +507,12 @@ function procTick() {
    opt.ranged, opt.area as before. Only a primary blow rolls the weapon's proc (secondary damage goes through secondaryBlow). */
 function applyBlow(A, t, opt) {
   opt = opt || {}; if (!fighterAlive(t)) return null; const a = A.a, D = fighter(t), pvp = pvpOf(a, t), w = A.w || {};
+  /* B03-010: a blow resolved for an attacker already dead (a creature's bolt still in the air) deals its damage and nothing else:
+     no proc, no venom charge, no creature poison, no skill gain, no weapon wear, no wide arc. The dead take no actions. */
+  const live = fighterAlive(a);
   // the proc roll: a player-like fighter's weapon, or a creature that fights with one (MON_WPN). Skill = its weapon skill (creatures: attack rating)
   let p = null; const pw = A.player ? w : A.cw;
-  if (pw && pw.proc) p = SF.PROC.roll({ w: pw, event: 'hit', interval: A.interval || (A.player ? swingDelayOf(a, pw) : 2.5), skill: A.player ? skOf(a, pw.skill) : Math.min(100, A.atk), now: GT, cd: procCdOf(a), target: { boss: isBossT(t), mana: manaOfT(t) > 0 } }, PR);
+  if (live && pw && pw.proc) p = SF.PROC.roll({ w: pw, event: 'hit', interval: A.interval || (A.player ? swingDelayOf(a, pw) : 2.5), skill: A.player ? skOf(a, pw.skill) : Math.min(100, A.atk), now: GT, cd: procCdOf(a), target: { boss: isBossT(t), mana: manaOfT(t) > 0 } }, PR);
   const pre = SF.PROC.pre(p, pw || w, pvp);
   const raw = SF.rawDamage(A.player ? { range: w.dmg, precision: pre.precision, reliable: w.inn && w.inn.reliable, bonus: SF.SK.magicDmg(A.it) + (A.it ? SF.METAL_DMG[SF.matOf(A.it)] || 0 : 0), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str } : { range: A.range, scale: A.scale, precision: pre.precision }, R);
   let v = raw.value;
@@ -529,8 +534,8 @@ function applyBlow(A, t, opt) {
   const aw = (w.inn && w.inn.armorWear) || 1;
   if (D.armorItem) { if (w.mace) { if (m.armorWear > 0) wear(D.armorItem, m.armorWear * aw, t !== P); } else wear(D.armorItem, .2 * aw, t !== P); }   // quiet: only your own gear reports wear in the log
   if (w.mace) drainStam(t, Math.round(rnd(SF.MACE_STAM[0], SF.MACE_STAM[1]) * ((w.inn && w.inn.drainMul) || 1)));
-  if (a.adv) { advCheck(a, 'tactics'); advCheck(a, 'anatomy'); if (A.it && w.hp) wear(A.it, 25 / w.hp, true); }
-  if (a === P) { skillCheck('tactics', 0, 100); skillCheck('anatomy', 0, 100); if (A.it && w.hp) wear(A.it, 25 / w.hp); }
+  if (live && a.adv) { advCheck(a, 'tactics'); advCheck(a, 'anatomy'); if (A.it && w.hp) wear(A.it, 25 / w.hp, true); }
+  if (live && a === P) { skillCheck('tactics', 0, 100); skillCheck('anatomy', 0, 100); if (A.it && w.hp) wear(A.it, 25 / w.hp); }
   m.raw = raw;
   /* Riposte (SF-QA-031, the contract SF.PROC.duel follows since v0.68.1): the defender's weapon answers a successful parry (its own
      proc, its own cooldown) AFTER the blow it parried has resolved, and only from a defender still standing, at an attacker still
@@ -538,17 +543,17 @@ function applyBlow(A, t, opt) {
   const riposte = () => {
     if (!(m.parried && tw && tw.proc === 'riposte' && fighterAlive(t) && fighterAlive(a) && dist(a, t) <= tw.reach + .05)) return;
     const rp = SF.PROC.roll({ w: tw, event: 'parry', parrySkill: D.parry, parryChance: m.parryChance, now: GT, cd: procCdOf(t) }, PR);
-    if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys'); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
+    if (rp) { const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, R); const n = secondaryBlow(t, a, rr.value * (ti.riposteMul || rp.def.mag), 'phys', tw); procFeedback(t, a, rp.def, n ? n + ' damage' : ''); }
   };
   if (m.final <= 0) { floater(t.x, t.y, m.parried ? 'parried' : 'absorbed', '#c8c8c8'); noHarmSound(t, m.parried); if (p && p.def.event === 'hit' && !p.def.pre) applyProcEffects(A, t, p, m, v, pvp); else if (p) procFeedback(a, t, p.def, ''); riposte(); return m; }
-  const hx = { w, area: !!opt.area, blocked: !!m.parried };
+  const hx = { w, area: !!opt.area, blocked: !!m.parried, ranged: !!opt.ranged };   // hx.w: the weapon that dealt this blow, whatever is in hand when it lands (B03-007)
   damageActor(t, m.final, 'phys', a, hx);
   // a loaded blade poisons through the wound only (SF.PROC.venomHit, shared with the simulator): a blow parried or absorbed to 0 spends no charge
-  if (a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
-  if (!A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
+  if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
+  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
   if (p) { if (p.def.pre) procFeedback(a, t, p.def, ''); else if (fighterAlive(t) || p.id === 'cleave') applyProcEffects(A, t, p, m, v, pvp); }
   // the wide arc (crescent blade, scythe): one more foe takes a share of every hit, as secondary damage
-  if (A.player && w.inn && w.inn.arc && !opt.ranged) { const f = cleaveFoes(a, t, w.reach, 1)[0]; if (f) secondaryBlow(a, f, v * w.inn.arc, 'phys'); }
+  if (live && A.player && w.inn && w.inn.arc && !opt.ranged) { const f = cleaveFoes(a, t, w.reach, 1)[0]; if (f) secondaryBlow(a, f, v * w.inn.arc, 'phys', w); }
   riposte();
   return m;
 }
@@ -583,9 +588,11 @@ function swingAt(a, t) {
   if (hit) applyBlow(A, t); else missFx(t, a);
   return true;
 }
-/* the arrow lands one second after release: the archer must not have moved, the target must still be alive, in range and in sight */
+/* the arrow lands one second after release: the archer must still be alive and must not have moved, the target must still be alive,
+   in range and in sight. B03-010: an archer who dies while the arrow is in the air loses it (no damage, wear, gain or kill credit to a ghost). */
 function arrowLands(s) {
   const a = s.a, t = s.t; a.shots = Math.max(0, (a.shots || 1) - 1);
+  if (!fighterAlive(a)) return;
   if (!fighterAlive(t)) { if (a === P) log('Your target fell before the shot landed.', '#a8a8a8'); return; }
   if (Math.hypot(a.x - s.x0, a.y - s.y0) > SF.ARCHERY.drift) { floater(t.x, t.y, 'wide', '#c8c8c8'); if (a === P) log('You moved while the shot was in the air; it goes wide.', '#a8a8a8'); return; }
   if (dist(a, t) > s.w.reach + .5 || !los(a, t)) { floater(t.x, t.y, 'blocked', '#c8c8c8'); if (a === P) log('Your shot is blocked.', '#a8a8a8'); return; }
@@ -663,17 +670,18 @@ function damageMon(m, amt, kind, src, hx) {
   if (m.hidden) m.hidden = false;
   if (!m.target || m.target === P && src && (src.kind === 'pet' || src.kind === 'ally') && R() < .3 || (m.provoked && m.provoked < GT)) { m.target = src.kind ? src : P; m.chaseKind = 'attack'; m.provoked = 0; m.state = m.state === 'idle' || m.state === 'return' ? 'chase' : m.state; }
   if (m.hp > 0) ecoHurt(m, src);
-  if (m.hp <= 0) { m._kind = kind || 'phys'; killMon(m, src); }
+  if (m.hp <= 0) { m._kind = kind || 'phys'; killMon(m, src, hx); }
 }
 
-function killMon(m, src) {
+function killMon(m, src, hx) {
   if (m._killed) return; m._killed = true;                                                       // death resolves exactly once: one corpse, one loot roll
   simEmit('ActorKilled', { actor: aidOf(m), killer: aidOf(src), species: m.type || null, x: m.x, y: m.y });
   if (CRE[m.type] && SFXA.has(CRE[m.type] + '.death')) sndAt(CRE[m.type] + '.death', m, { prio: 4 });
   m.dead = true; rmEnt(m); ecoDied(m, src); if (m.sp) m.sp.n--; const d = MON[m.type]; const mine = src === P || (src && (src.kind === 'pet' || src.kind === 'ally'));
   if (m.kind === 'pet') { log((m.name || d.n) + ' has died.', '#ff6a5a'); return; }
   if (m.quest === true) questCrabKilled();
-  if (src === P && m._kind === 'phys') { const w = wDef(); questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: w.skill, ranged: !!w.ammo }); }   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
+  const kw = hx && hx.w;   // B03-007: the weapon that dealt the killing blow (a bow whose arrow lands after a swap to a sword is still the bow), never the one in hand now
+  if (src === P && m._kind === 'phys' && kw && kw.skill) questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: kw.skill, ranged: !!(kw.ammo || hx.ranged) });   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
   const cont = SF.newContainer('corpse'); const drill = typeof m.quest === 'string';   // a tutorial's practice creature leaves an empty body: kills that give no credit must not farm loot
   if (drill) { /* no loot, rare drop, map or purse */ } else if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of drill ? [] : d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
@@ -1061,6 +1069,7 @@ function lootGuard(c, reach, quiet) {
   const no = (m, close) => { if (close && P.lootOpen) { closePanel(); P.lootOpen = null; } if (!quiet) log(m, '#ffb070'); return false; };
   if (P.ghost) return no('You are a ghost: your hands pass through the remains.', true);
   if (!c || c.gone || (c.kind === 'corpse' && GT > c.expires)) return no('The remains are gone.', true);
+  if (c.kind === 'chest') { const lc = CHESTS.get(Math.floor(c.y) * W + Math.floor(c.x)); if (!lc || !lc.open || lc.cont !== c.cont || GT > lc.refill) return no('The chest has locked again.', true); }   // B02-006: the window holds a snapshot; the live chest must still be this open one
   if (dist(c, P) > reach) return no('Move within ' + Math.round(reach) + ' m.');
   if (!los(P, c)) return no('No line of sight.');
   return true;
@@ -1781,7 +1790,9 @@ const TASKS = {
     const ok = skillCheck('poisoning', t.win[0], t.win[1]);
     if (!ok) return log('You fail to apply a sufficient dose of poison.', '#ffb070');
     if (t.target === 'weapon') { const w = poisonableWeapon(); if (!w || w.uid !== t.tuid) return log('Your weapon is no longer in hand; the dose is wasted.'); w.venom = { tier: t.lvl, charges: SKD.poisonCharges(t.lvl) + (((SF.weaponOf(w) || {}).inn || {}).charges || 0) }; /* V1.1: the dagger and butcher knife hold two more */ log(`You apply the poison. Your weapon carries it for ${w.venom.charges} hits.`, '#7be07b'); }
-    else { const f = findU(P.pack, t.tuid); if (!f) return; if (f.qty > 1) { f.qty--; P.pack.ver++; SF.addItem(P.pack, SF.newItem(f.id, 1, { poison: t.lvl, cond: 100 })); } else f.poison = t.lvl; log('You apply the poison to the food.', '#7be07b'); } },
+    else { const f = findU(P.pack, t.tuid); if (!f) return log('That food is gone; the dose is wasted.', '#ffb070');
+      /* B03-009: one unit splits off carrying what the stack had (condition, material) and the poison; it adds nothing to the pack, so weight and slots cannot change and nothing is lost */
+      if (f.qty > 1) { f.qty--; P.pack.ver++; SF.addItem(P.pack, SF.newItem(f.id, 1, Object.assign(Object.fromEntries(Object.entries(f).filter(([k]) => !['uid', 'id', 'qty', 'sid'].includes(k))), { poison: t.lvl }))); } else f.poison = t.lvl; log('You apply the poison to the food.', '#7be07b'); } },
   trap: () => { if (!SF.removeQty(P.pack, 'trapkit', 1)) return log('You no longer have a snare kit. No snare is set.', '#ffb070'); snd('trap.set', { key: 'P' }); TRAPS.push({ x: P.x, y: P.y, owner: 'P', hidden: false, armedAt: GT + SF.TRAP.arm, until: GT + SF.TRAP.life, diff: 40 }); log('Snare set. It arms in a second and lasts 3 minutes.'); },
   disarm: t => {
     // SF-QA-027: the target must still be the same armed, present thing within reach, or nothing happens (no roll, no reward, no spring)
@@ -1806,11 +1817,11 @@ const TASKS = {
     if (!SF.count(P.pack, 'lockpick')) return log('You no longer have a lockpick.', '#ffb070');
     if (skillCheck('lockpicking', ...SKD.lockWindow(b.lockLvl || 20))) { b.locked = false; b.picked = { by: P.name, at: GT }; P.pack.ver++; log('The lock quickly yields to your skill.', '#ffe08a'); snd('door.unlock', { key: 'P' }); }
     else { if (R() < .3) { SF.removeQty(P.pack, 'lockpick', 1); log('You broke the lockpick.'); } else log('You are unable to pick the lock.'); } },
-  appraise: t => { const it = t.item, d = SF.ITEMS[it.id], p = SF.PRICES[it.id] || 1; const ok = skillCheck('itemidentification', 0, 100);
+  appraise: t => { const it = t.item, d = SF.ITEMS[it.id], p = d.fam ? Math.max(1, SF.EQ.value(it)) : (SF.PRICES[it.id] || 1); const ok = skillCheck('itemidentification', 0, 100);
     if (!ok) return log('You are not certain…', '#a8a8a8'); const err = (1 - sv('itemidentification') / 100) * .5;
     if (it.unid) { delete it.unid; P.pack.ver++; }
     const lo = Math.max(1, Math.round(p * .4 * (1 - err))), hi = Math.round(p * 1.2 * (1 + err));
-    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}.`, '#e8d8b0'); },
+    log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}${d.trade && d.fam ? ` (a merchant pays about ${SF.sellPrice(it)} gold for it)` : ''}.`, '#e8d8b0'); },
   repair: t => { const it = t.item, k = SF.repairSkill(it.id);
     // SF-QA-029: the same item still has to be in the pack or worn, the station still in reach and the kit still held, before any kit is used or skill rolled
     const f = SF.EQ.find(P, it.uid); if (P.ghost || !f || f.item !== it) return log('That item is gone; nothing is repaired.', '#ffb070');
@@ -2024,7 +2035,7 @@ function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone 
 function worldTick(dt) {
   // stairs between the surface and the Sunken Bell levels
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
-  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; for (const p of fol) { p.x = P.x - .6; p.y = P.y + .6; } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
@@ -2478,7 +2489,8 @@ const h3Set = it => {
 };
 function h3Pieces() {
   const q = P.equip || {}, PC = HERO3D.pieces; if (!PC) return null; const ch = h3Outfit(), cloth = ch === 'common' || ch === 'work' ? ch : 'common', chest = h3Set(q.chest) || ch;
-  const legs = h3Set(q.legs), S = { legs: legs || cloth, feet: legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || cloth };
+  const legs = h3Set(q.legs), has = x => PC.sets.indexOf(x) >= 0, shod = q.feet && /^(boots|shoes)$/.test(q.feet.id) && has(q.feet.id) ? q.feet.id : null, gloved = q.hands && q.hands.id === 'cloth_gloves' && has('cloth') ? 'cloth' : null;   // worn boots, shoes and cloth gloves draw their own pieces (shoes and boots over any leggings; no gauntlet piece wins over cloth gloves)
+  const S = { legs: legs || cloth, feet: shod || legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || gloved || cloth };
   S[PC.head_slot] = PC.head_from; return PC.order.map(sl => 'piece_' + S[sl] + '_' + sl);
 }
 /* worn clothes the piece sheets do not cover (v0.116): the robe, the tabard and the cloak have whole-outfit sheets (the v1.1 outfits, as the
@@ -2567,7 +2579,7 @@ function drawPlayer3D(g, e, x, y, still) {
   const ps = !wh && pcs && pcs.map(j => { const r = ((j, im) => {
     if (!im) return im;
     if (j === hairJ && hairMode) return hairMode === 2 ? { skip: true } : { tint: h3FaceStrip(body + '/' + j + '/' + clip, im, e.sect || 0) };   // 2: closed helm, nothing of the head shows; 1: open helm, coif or cap, the face only
-    const pm = /^piece_(leather|chain|plate)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings)
+    const pm = /^piece_(leather|chain|plate|boots|shoes)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[/^(boots|shoes)$/.test(pm[1]) ? 'feet' : pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings; worn boots and shoes take their own hide)
     if (pm) { const st = mit ? matStrip(body + '/' + j + '/' + clip, im, e.sect || 0, matTintSpec(mit), true) : null; return st ? { tint: st } : im; }
     if (!tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; })(j, h3Sheet(body, j, clip, false)); return r && j !== hairJ && hairIm ? h3Unhair(r, hairIm, e.sect || 0) : r; });
   if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(whim, fr * C, row, C, C, X, Y, C, C); }   // robe, tabard or cloak outfit
@@ -3196,7 +3208,7 @@ function trainerHint(short) {
   const list = SF.SK.TRAINERS[best.role].slice(), sk = list.sort((a, b) => (mine(b) ? 1 : 0) - (mine(a) ? 1 : 0)).slice(0, 4).map(k => SF.SKILL[k].n).join(', ');
   return short ? `${who} (${where} now) teaches ${sk}.` : `Townsfolk teach their trade's skills for gold, up to ${f1(SF.SK.TRAIN_CAP)}. ${who}, ${where}, teaches ${sk}: tap them, choose how far to learn and see the price before you pay.`;
 }
-function trainerPanel() { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; return [n.name, `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>` + trainerRows(n) + gqHere(n).map(gqBlock).join('')]; }
+function trainerPanel() { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; return [n.name, `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>` + trainerRows(n) + gqHere(n).map(gqBlock).join('')]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -3230,7 +3242,7 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n); const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && mktPurse(n) !== null ? ' · keeper has ' + mktPurse(n) : ''}</span></div>`;
+  shop: () => { const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n); const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && mktPurse(n) !== null ? ' · keeper has ' + mktPurse(n) : ''}</span></div>`;
     if (tab === 'work') h += work.map(gqBlock).join('');
     else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
@@ -3335,7 +3347,7 @@ let ROTOK = false;
 const COUNTER_ACT = { depgold: 'bank', dep: 'bank', depeq: 'bank', wd: 'bank', buy: 'shop', sell: 'shop', train: 'trainer' };
 /* v0.61.3: a lesson is bought from whoever teaches it (SF.SK.TRAINERS by role): a teacher's own Lessons panel (Master Vey, the
    guards) or the Lessons tab of a shopkeeper who also teaches (Harl the smith). */
-function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || n.gone || dist(n, P) > 4) return false;
+function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || !npcAvail(n) || dist(n, P) > 4) return false;
   if (kind === 'trainer') return !!SF.SK.TRAINERS[trainerRole(n)] && (PANEL === 'trainer' || (PANEL === 'shop' && !!SHOPS[n.role]));
   return PANEL === kind && (kind === 'bank' ? !!MERCHANT_ROLES[n.role] : !!SHOPS[n.role]); }
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
@@ -3560,7 +3572,9 @@ function questEvent(e) {
     if (moved && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
 }
 /* a guild quest's buttons act only beside its giver (the same rule as Brann's and the shop counters) */
-function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && n && !n.gone && !P.ghost && gqGiver(d, n) && dist(n, P) <= 4) return true; log('You are too far away.', '#ffb070'); closePanel(); return false; }
+/* B03-012: one rule for every counter and quest button: the person must still be there, awake and on their feet, and within 4 m */
+const npcAvail = n => !!n && !n.gone && !n.ghost && !n.downed && !n.npcDead && !(n.life && n.life.doing === 'sleep' && n.life.goal && n.life.goal.act === 'sleep');
+function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && npcAvail(n) && !P.ghost && gqGiver(d, n) && dist(n, P) <= 4) return true; log('You are too far away.', '#ffb070'); closePanel(); return false; }
 function gqAccept(id) {
   const d = GQD[id]; if (gq(id).s !== 'none') return; if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
   if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
@@ -3613,7 +3627,7 @@ function gqBlock(id) {
   return h;
 }
 function guildPanel() {
-  const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const G = GUILDS.find(g => g.npc === n.role && !g.town); let h = `<p class="note">${esc(G.buys)}</p>`;
+  const n = P.talkTo; if (!npcAvail(n) || dist(n, P) > 4) return null; const G = GUILDS.find(g => g.npc === n.role && !g.town); let h = `<p class="note">${esc(G.buys)}</p>`;
   for (const id of G.q) h += gqBlock(id);
   if (n.role === 'qsmith' && P.cx.ledger) h += ledgerHtml();
   return [n.name, h];
@@ -3666,7 +3680,7 @@ function guildJournal() {
 let CUI = null;
 const FAMILY = { forge: ['forge', 'anvil'], anvil: ['forge', 'anvil'], bench: ['bench'], still: ['still'], fire: ['fire'], map: ['any'], scribe: ['any'] };
 const FAMILY_SKILL = { map: 'cartography', scribe: 'inscription' };
-const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire' };
+const STATION_N = { forge: 'Public forge and anvil', anvil: 'Public forge and anvil', bench: 'Workbench', still: 'Alchemy still', fire: 'Cooking fire', map: 'Cartography', scribe: 'Inscription' };
 const recipeCat = r => r.cat || SF.SKILL[r.skill].n;
 const recipeName = r => r.name || SF.ITEMS[r.out].n;
 function openCraft(k) { CUI = { st: k, cat: null, rid: null, mat: null, n: 10, x0: P.x, y0: P.y }; openPanel('craft'); }
@@ -4218,7 +4232,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
 window.__SF = { paintPlayerDoll, WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });
-Object.assign(window.__SF, { ACT, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
+Object.assign(window.__SF, { ACT, dropPile, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { TIER, tierStep, tierBusy, tierInspect, tierMeasure, ECO_POP, ecoRestore, ecoSpawnKeys, ecoLoad });   // Living World phase 6 (src/tiers.js, src/ecology.js)
 Object.defineProperties(window.__SF, { PICKT: { get: () => PICKT }, TRACKS: { get: () => TRACKS }, TRACKUI: { get: () => TRACKUI } });   // live views (Object.assign would copy a getter's value)

@@ -175,7 +175,7 @@ with sync_playwright() as p:
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs
   r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")
-  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge', 'still'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, the Mortar & Moon alchemy still, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
   # 8b. the King's Mine: a mountain and a cave floor that are ore everywhere (UO-style), a pickaxe brings ore out of both
   r = run(pg, """let cliff = 0, floor = 0, reach = 0; const [x0, y0, x1, y1] = S.AB_PLAN.mine.rect;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const m = S.AB.mine && S.abMineAt(x, y), n = S.nodeAt(x, y); if (m === 1 && n && n.skill === 'mining') cliff++; if (m === 2 && n && n.skill === 'mining') floor++; }
@@ -413,6 +413,13 @@ with sync_playwright() as p:
     out.walkOut = walk([[k.door.x + .5, k.door.y - .8], [k.door.x + .5, k.door.y + 1.5], [k.door.x + .5, k.door.y - .8], [k.x + 2.5, k.y + 3.5]]);""")
   check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'fire' and r['fish'] == 0 and r['grilled'] == 1 and r['walkOut']['ok'],
         f"the Castle Kitchens hearth at {r['f']} is a public cooking fire: walked in through the door, Interact opens cooking, one fish grills; the doorway still works both ways", r)
+  r = run(pg, """const m = S.AB.b.mortar, f = S.STATIONS.find(s => s.k === 'still' && s.town === 'abeerdoom'); out.f = f && [f.x, f.y]; out.inside = f && f.x > m.x && f.x < m.x + m.w - 1 && f.y > m.y && f.y < m.y + m.h - 1; out.tile = f && S.tAt(f.x, f.y) === S.T.ST;
+    tp(m.door.x + .5, m.door.y - 1.5); out.walkIn = walk([[m.door.x + .5, m.door.y + .8], [f.x + .5, f.y + 1.5]]); P.pack.items.push(SF.newItem('blacksalt', 1), SF.newItem('vial', 1)); P.sel = null; S.interact(); out.panel = S.PANEL_K; out.st = S.CUI && S.CUI.st;
+    S.setRng(() => 0); S.startCraft('poison_lesser', 1, null); step(6); S.setRng(lcg(13)); out.salt = SF.count(P.pack, 'blacksalt'); out.poison = SF.count(P.pack, 'poison_lesser');""")
+  check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'still' and r['salt'] == 0 and r['poison'] == 1,
+        f"Mortar & Moon has an alchemy still at {r['f']}: walked in through the door, Interact opens the still, a vial of lesser poison is brewed (Abeerdoom had no still before)", r)
+  r = pg.evaluate("""() => { const S = __SF, t = k => { S.openCraft(k); const x = document.querySelector('#panel').innerText.split('\\n')[0]; S.closePanel(); return x; }; return { scribe: t('scribe'), map: t('map'), still: t('still'), fire: t('fire'), bench: t('bench') }; }""")
+  check(r == {'scribe': 'Inscription', 'map': 'Cartography', 'still': 'Alchemy still', 'fire': 'Cooking fire', 'bench': 'Workbench'}, "every crafting panel has a title (Inscription and Cartography used to read 'undefined')", r)
   # 11. drawing cost: Exchange Square against Mynoc's Charter Square (same viewport)
   r = pg.evaluate("""() => { const S = __SF, t = (x, y) => { S.P.x = x; S.P.y = y; S.update(.05); for (let i = 0; i < 5; i++) S.render(); /* best of five bursts: a shared CI runner stalls now and then, and the fastest burst is the real draw cost */ let best = 1e9; for (let k = 0; k < 5; k++) { const t0 = performance.now(); for (let i = 0; i < 20; i++) S.render(); best = Math.min(best, (performance.now() - t0) / 20); } return best; };
     const [mx, my] = S.annWarp(546.5, 306.5); return { square: t(414.5, 1047.5), castle: t(340.5, 990.5), docks: t(400.5, 1116.5), mynoc: t(mx, my) }; }""")

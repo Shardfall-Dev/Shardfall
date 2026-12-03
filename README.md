@@ -186,6 +186,45 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
 
+## v0.133 — item and loot integrity (QA Batch 02 Stage 1: B02-001, B02-006, B02-011)
+- **Dropped items keep a full lifetime (B02-001).** An item dropped beside an older pile used to inherit that pile's remaining time and could vanish within seconds. Joining a heap now renews it to a full 600 s, and an already-expired heap is never joined.
+- **Merchant cargo stays separate (B02-011).** Your drops only join heaps of your own dropped items, never Tobin's abandoned cargo or raiders' stolen goods, so cargo recovery and expiry are not affected by what you drop.
+- **Chest windows die with the lid (B02-006).** The loot window checks the live chest (still open, same container, before its refill time) on every Take, so loot cannot be taken from a stale window after the chest relocks.
+- Rejected: B02-003 (repair already revalidates the item, station and kit before using the kit, SF-QA-029). Test: `tests/loot-smoke/item_integrity.py`.
+
+## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
+
+Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
+- **Three new single-slot piece sets**, rendered on the owner's PC with Blender, no Ludo credits, both bodies, 8 directions, every clip (`piece_shoes_feet`, `piece_boots_feet`, `piece_cloth_hands`). They are cut from the body like the other gear pieces (`make_armor_set.py` outfits `gear_*`, then `piece_core.py`), declared under `pieces.gear` in `tools/art-pipeline/configs/hero3d_v1.json` and built by `build_hero3d.py --pieces shoes,boots,cloth`.
+- **`h3Pieces`** picks them from the worn item: boots and shoes draw over any leggings (they win over the leggings' own feet), cloth gloves draw on the hands unless an armoured glove is worn. Boots and shoes take their hide colour like the other pieces. The paper doll uses the same code.
+- **Dragon armour already drew** (`piece_dragon_*`, red scale on the bone geometry); the GM inspector's list was stale and called it, bone and studded "missing" or "drawn as leather". `src/gm-inspect.js` now follows `h3Set`.
+- Limits: a robe, tabard or cloak whole-outfit sheet still replaces the stacked pieces, so gloves and footwear do not show under those. Jewellery stays undrawn.
+- Tests: `tests/hero3d-smoke/run.py` has four new piece cases.
+
+## v0.136 — appraisal values gear by its real material and quality; poisoning food keeps the stack's fields (B03-009, B03-011)
+- **Appraise (B03-011).** Item Identification used to price every piece of gear from its base id, so a valorite exceptional gorget read the same 14–42 gold as a plain iron one while the item panel's "Estimated value" said 236. Gear is now appraised from `SF.EQ.value` (material, quality, wear), and the line adds what a merchant would pay (`SF.sellPrice`, unchanged). Magic stays secret until identified.
+- **Merchant buy-back (owner, 2026-12-03).** Gear now sells for the base price times a modest premium for its material and quality (+0.2 per step above plain, never above ×2), reduced by wear (down to half). Valorite exceptional gorget: 14 → 28 gold; non-gear unchanged. `SF.GEAR_SELL`, `SF.sellPrice` in `src/equipment.js`.
+- **Poisoning food (B03-009).** The unit split off a stack now carries the stack's own fields (condition, material), and a food that disappears while the dose is being applied says so. Not reproduced as written: pack slots are unlimited (`EQ.capFor`) and the split adds no weight, so no item was ever lost.
+- Tests: two new scenarios in `tests/skills-smoke/scenarios.js` (failing on v0.131, passing now).
+
+## v0.136 — counters need an awake giver; pets spread on stairs (B03-012, stairs)
+
+- **B03-012 confirmed and fixed.** A quest button (accept, claim, pay, more) and every shop, bank and trainer counter now check one rule, `npcAvail`: the person is still there, not asleep at home, not downed, not dead, and within 4 m. A panel left open when the giver falls asleep or is knocked down closes instead of staying live. Line of sight is deliberately not required: counters and desks sit behind walls and furniture.
+- **Stair pet stacking fixed.** Pets that take stairs with you now land on separate legal spots (same placement as Recall and Gate) instead of all on one tile.
+- New browser suite `tests/npc-avail-smoke/run.py` (red on v0.131: 4 failures; green now).
+
+## v0.136 — kills are credited to the weapon that dealt them; the dead take no combat actions (QA Batch 03 Stage 2: B03-007, B03-010)
+- **Kill credit follows the blow, not the hand (B03-007).** A kill counted for Hale's drills (A Blade for the Watch, The Cemetery Gate) by the weapon in your hand when the creature died, not the one that killed it. An arrow loosed from a bow that landed after you switched to a sword counted as a sword kill. Every physical blow now carries its weapon to the kill (`hx.w` from `applyBlow`, and from Cleave, Double Strike, the wide arc and Riposte through `secondaryBlow`), and `killMon` uses only that. A physical kill that is no weapon blow (a snare trap, Rebounding Armor's recoil, a cinder flask) no longer counts as a weapon kill either; a weapon proc's or wide arc's kill still counts for that weapon.
+- **In-flight projectile contract (B03-010).** Decided, as the audit asked: an arrow or bolt the player, Wren or a townsperson looses needs a living archer when it lands, just as it already needs one who has not moved and still sees the target. An archer who dies while it is in the air loses it: no damage, no weapon wear, no skill gain, no kill credit to a ghost. A creature's bolt already in the air still lands where it was aimed (unchanged), but a blow resolved for any attacker that is already dead deals its damage and nothing else: no proc, no venom charge, no creature poison, no skill gain, no weapon wear, no wide arc. Target death before impact is unchanged ("Your target fell before the shot landed.").
+- **Tests.** `tests/combat-smoke/attribution.js` (in the combat suite): a sword kill counts; a lethal arrow, then a swap to the sword before impact (bow wears, sword untouched, no drill credit); a sword kill straight after a bow swap counts; trap, recoil and flask kills do not count; a crescent blade's arc or Cleave kill counts; a blow from a dead attacker (damage only, no venom, wear or gain); an archer who dies with the arrow in the air. On v0.131 it failed 9 checks and passes with the fix. `tests/combat-smoke/attribution-play.py` plays the same three cases with real controls (mouse click on the rat, Space for Attack, the backpack to swap weapons mid-flight): on v0.131 a bow kill counted for the sword drill and a dead archer's arrow killed the rat, wore the bow and gave skill gains; with the fix all checks pass.
+- `tests/combat-smoke/run.py` takes `COMBAT_ONLY=a.js,b.js` to run only those scenarios.
+
+## v0.136 — an alchemy still in Abeerdoom; Inscription and Cartography panels have titles (Batch 03 Stage 5)
+- **Alchemy works in the capital.** Abeerdoom had no alchemy still (only the Quay's apothecary did), so an Abeerdoom alchemist could not brew a single poison, antidote or draught. Mortar & Moon (Nim Halloway's reagent shop) now has one inside, east of the door. No other tile moves; the still is a station like the joinery bench (Interact opens it).
+- **Crafting panel titles.** The Inscription and Cartography panels were titled "undefined" (no name for their station). Fixed.
+- Stage 5 browser campaign (no GM, real Make button and real dice): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE5_BATCH03_2026-12-03.md`.
+- Tests: `tests/abeerdoom-smoke/run.py` (the still is in place and brews lesser poison; every crafting panel has a title).
+
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.
 - **Page head cleaned (SF-QA-032).** `src/head.html` had leftover merge-conflict markers around the title since v0.127. Removed; `tests/check-build.py` now fails on conflict markers in the build or in `src/`, and the skills browser suite checks the title and page text.

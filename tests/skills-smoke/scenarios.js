@@ -106,6 +106,24 @@
     return { ok: !it.unid && /ruin/.test(lastLog(1)[0]), unid: it.unid, log: lastLog(1) }; });
   run('magic damage reaches the blow', () => { const w = SF.newItem('kryss', 1, { cond: 100, maxc: 100, magic: { k: 'dmg', l: 5 } }); P.equip.weapon = w; const A = S.fighter(P); A.tactics = 50; A.anatomy = 0; A.str = 0;
     const plain = S.SF.rawDamage({ dice: A.w.dice, roll: 10, tactics: 50 }, () => 0).value, magic = S.SF.rawDamage({ dice: A.w.dice, roll: 10, bonus: S.SF.SK.magicDmg(w), tactics: 50 }, () => 0).value; return { ok: magic > plain, plain, magic }; });
+  run('poisoning food: one unit splits off keeping the stack\'s fields; nothing is lost; a vanished food says so (B03-009)', () => {
+    set('poisoning', 100); rng0(); for (const id of ['cookedmeat', 'venom', 'vial']) SF.removeQty(P.pack, id, SF.count(P.pack, id)); const meat = SF.newItem('cookedmeat', 3, { cond: 77 }); SF.addItem(P.pack, meat); SF.addItem(P.pack, SF.newItem('venom', 2));
+    const pot = P.pack.items.find(i => i.id === 'venom'), kg0 = SF.containerKg(P.pack), n0 = SF.count(P.pack, 'cookedmeat'); S.poisonApply(pot.uid, String(meat.uid)); step(2.2);
+    const bad = P.pack.items.find(i => i.id === 'cookedmeat' && i.poison), good = P.pack.items.find(i => i.id === 'cookedmeat' && !i.poison);
+    const split = !!bad && bad.qty === 1 && bad.cond === 77 && good && good.qty === n0 - 1 && good.uid === meat.uid && Math.abs(SF.containerKg(P.pack) - (kg0 - SF.ITEMS.venom.kg + SF.ITEMS.vial.kg)) < 1e-6;
+    const pot2 = P.pack.items.find(i => i.id === 'venom'), v0 = SF.count(P.pack, 'venom'); S.poisonApply(pot2.uid, String(good.uid)); P.pack.items.splice(P.pack.items.indexOf(good), 1); step(2.2);
+    const said = /food is gone/.test(lastLog(3).join(' '));
+    return { ok: split && said && v0 === 1, split, said, bad, good, log: lastLog(3) }; });
+  run('appraise: gear is valued by material, quality and wear, and says what a merchant pays (B03-011)', () => {
+    set('itemidentification', 100); const g = Object.values(SF.ITEMS).find(d => d.fam === 'plate' && d.prim === 'metal').id, txt = {};
+    for (const [k, extra] of [['iron', { material: 'iron' }], ['valorite', { material: 'valorite', quality: 'exceptional' }]]) { const it = SF.newItem(g, 1, Object.assign({ cond: 100, maxc: 100 }, extra)); SF.addItem(P.pack, it); rng0(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: S.GT, t1: S.GT + .1 }; step(.2); txt[k] = lastLog(1)[0]; txt[k + 'v'] = SF.EQ.value(it); }
+    const hi = t => +/–(\d+) gold/.exec(t)[1], lo = t => +/about (\d+)–/.exec(t)[1];
+    return { ok: lo(txt.valorite) > hi(txt.iron) && /a merchant pays about \d+ gold/.test(txt.valorite) && lo(txt.valorite) >= Math.round(txt.valoritev * .35) && /\(exceptional\)/.test(txt.valorite), txt }; });
+  run('merchant buy-back: better material and quality pay more, capped at x2, worn pieces pay less (B03-011)', () => {
+    const g = Object.values(SF.ITEMS).find(d => d.fam === 'plate' && d.prim === 'metal').id, mk = (o) => SF.newItem(g, 1, Object.assign({ cond: 100, maxc: 100 }, o));
+    const iron = SF.sellPrice(mk({ material: 'iron' })), exc = SF.sellPrice(mk({ material: 'iron', quality: 'exceptional' })), val = SF.sellPrice(mk({ material: 'valorite', quality: 'exceptional' })), worn = SF.sellPrice(mk({ material: 'valorite', quality: 'exceptional', cond: 10 }));
+    const base = SF.sellPrice(mk({ material: 'iron' }), .4), ore = SF.sellPrice(SF.newItem('ironbar', 1));
+    return { ok: exc >= iron && val > exc && val <= iron * 2 + 1 && worn < val && worn >= Math.floor(val / 2) - 1 && ore === Math.max(1, Math.floor(SF.PRICES.ironbar * .4)), iron, exc, val, worn, ore }; });
   run('the creature table used by the GM-road test matches the game', () => { const bad = Object.entries(SK.CREATURE_DIFF).filter(([k, d]) => !S.MON[k] || S.MON[k].diff !== d); return { ok: !bad.length, bad }; });
   return out;
 })();
