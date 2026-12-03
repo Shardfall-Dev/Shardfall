@@ -8,6 +8,7 @@ import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS, ACTIVE_RADIUS, type Creature } from '../../../server/src/world/creatures';
 import { World, type Actor } from '../../../server/src/world/world';
+import { cpuPerCall } from './timing';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim();
@@ -157,10 +158,12 @@ test('without creatures configured the world is the movement world: no populatio
   assert.equal(w.populations.size, 0); assert.equal(w.clockInfo(), null); w.step();
 });
 
-test('a creature step is cheap: 120 players spread over the map, one tick under 8 ms on average', () => {
+test('a creature step is cheap: 120 players spread over the map, one tick under 8 ms of CPU (median of batches)', () => {
   const { w } = world(12); const pts: [number, number][] = []; const p0 = (join(w, 'P0', 330, 300), pop(w));
   for (let i = 1; i < 120; i++) { const sp = DATA.spawners[(i * 37) % DATA.spawners.length]; const q = COL.nearestStand(T.world, sp.x, sp.y, 12); if (q) pts.push([q.x, q.y]); }
   pts.forEach(([x, y], i) => join(w, 'P' + (i + 1), x, y));
-  const t0 = performance.now(); for (let i = 0; i < 200; i++) w.step(); const avg = (performance.now() - t0) / 200;
-  assert.ok(avg < 8, 'average tick ' + avg.toFixed(2) + ' ms with ' + p0.creatures.size + ' creatures, ' + w.stats.creaturesActive + ' active');
+  // CPU time, median of 10 batches of 20 ticks after 20 warm-up ticks (tests/server/unit/timing.ts): the wall clock read 10 ms
+  // for a 5 ms tick on a 4-core runner while the other unit files ran beside this one
+  const ms = cpuPerCall(() => w.step(), { warm: 20, batches: 10, per: 20 });
+  assert.ok(ms < 8, 'a tick costs ' + ms.toFixed(2) + ' ms of CPU with ' + p0.creatures.size + ' creatures, ' + w.stats.creaturesActive + ' active');
 });

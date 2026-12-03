@@ -145,6 +145,7 @@ async function run(page: any, w: World, me: () => Actor, shots: string | null, p
   check(await page.evaluate(() => !!document.querySelector('#panel:not([hidden]) [data-a=train][data-k=parrying]')), 'tapping the trainer opens the game’s lesson panel with Learn buttons');
   await shot('5-lessons');
   const p0 = a.ch.skills.parrying.v, gl = SF.count(a.ch.pack, 'gold'), want = Math.min(SF.SK.TRAIN_CAP - p0, gl);
+  await page.fill('#panel input.trn[data-k=parrying]', ((p0 + want) / 10).toFixed(1)); await wait(100);   // the player chooses how far (owner, 2026-12-03)
   await page.click('#panel [data-a=train][data-k=parrying]'); await wait(400);
   check(a.ch.skills.parrying.v === p0 + want && SF.count(a.ch.pack, 'gold') === gl - want, `Learn Parrying with the real button: the server taught ${want / 10} points for ${want} gold`);
   check(await page.evaluate((v: number) => (window as any).__ONLINE.player.skills.parrying.v === v, a.ch.skills.parrying.v), 'the client’s skill follows the server');

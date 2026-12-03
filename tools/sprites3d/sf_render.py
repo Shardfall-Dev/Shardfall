@@ -90,9 +90,18 @@ def armature(c):
 
 def set_engine(scene, want):
     items = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items]
+    if want != 'eevee':   # the bpy wheel (cloud renders) starts with the Cycles add-on off, and setting the engine then does nothing
+        try:
+            import addon_utils
+            if not addon_utils.check('cycles')[1]: addon_utils.enable('cycles', default_set=True)
+            items = [e.identifier for e in bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items]
+        except Exception as ex: print('sf_render: could not enable Cycles (%s)' % ex)
     order = ['BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'] if want == 'eevee' else ['CYCLES']
     for e in order:
         if e in items: scene.render.engine = e; return e
+        try: scene.render.engine = e   # add-on engines (Cycles) are missing from the static enum list
+        except TypeError: continue
+        if scene.render.engine == e: return e
     scene.render.engine = items[0]; return items[0]
 
 
@@ -105,8 +114,10 @@ def setup_scene(c):
     r.filter_size = 0.75; r.dither_intensity = 0.0     # no dither noise: masks must stay pure R/G/B, depth must stay exact
     try: sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'
     except Exception: pass
-    if eng == 'CYCLES': sc.cycles.samples = 64
-    elif c.get('taa_samples'): sc.eevee.taa_render_samples = int(c['taa_samples'])   # optional: fewer anti-aliasing samples (software GL without a GPU renders 64 of them in ~30 s a frame)
+    if eng == 'CYCLES':   # "cycles_samples": 16 with the denoiser off is ~8x faster than EEVEE on a CPU-only machine (software Vulkan)
+        sc.cycles.samples = int(c.get('cycles_samples', 64)); sc.cycles.use_denoising = False
+        # no use_persistent_data: twice as fast, but in long runs it dropped the textures and rendered whole clips black
+    elif c.get('taa_samples') or c.get('eevee_samples'): sc.eevee.taa_render_samples = int(c.get('taa_samples') or c['eevee_samples'])   # fewer anti-aliasing samples: software GL without a GPU renders 64 of them in ~30 s a frame
     # camera: orthographic, from the south, looking down at elevation_deg; the world origin (the feet) lands on the anchor
     cam = bpy.data.objects.get('SF_Camera')
     if not cam:
@@ -273,7 +284,9 @@ def set_action(arm, action_name):
 
 
 def frame_times(act, A):
-    s, e = (A['range'] if A.get('range') else act.frame_range)
+    if A.get('range_s'):   # seconds into the take (one clean cycle of a longer mocap take), at the scene's frame rate
+        sc = bpy.context.scene; fps = sc.render.fps / (sc.render.fps_base or 1); s, e = A['range_s'][0] * fps, A['range_s'][1] * fps   # absolute: the importer may already have trimmed the action to one detected cycle, so its frame_range is not the take's start
+    else: s, e = (A['range'] if A.get('range') else act.frame_range)
     n = A['frames']
     if n == 1: return [s]
     step = (e - s) / n if A['loop'] else (e - s) / (n - 1)   # a loop never repeats its first pose as its last frame

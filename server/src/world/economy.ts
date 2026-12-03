@@ -13,8 +13,8 @@
        withdraw within the carrying capacity. The bank is kept and saved by the server (Server Items v1).
    Since Server Trainers v1 the townsfolk who teach keep their posts too ('trainer' posts: Master Vey, the healers, the mage, the
    stablehand…), and every teacher, shopkeepers among them, gives lessons by game.js ACT.train on the shared rules:
-     · train: only a skill this keeper's role teaches (SK.TRAINERS), up to SK.TRAIN_CAP (30.0) at SK.TRAIN_PRICE gold per tenth,
-       a lighter purse buying a shorter lesson, never past the 700 cap, never a skill on Hold or Lower, and never without its
+     · train: only a skill this keeper's role teaches (SK.TRAINERS), up to SK.TRAIN_CAP (33.0) at SK.TRAIN_PRICE gold per tenth,
+       to the value the player chose (upTo, paid in full or refused) or, without one, as far as the purse goes, never past the 700 cap, never a skill on Hold or Lower, and never without its
        required skills (SK.trainQuote / SK.train). Online characters have no free lessons (new characters start with none).
    Gold is an item like any other (id 'gold', a server id, saved rows): buying removes units, selling adds a new stack. Nothing
    here trusts the client for a price, a quantity it does not hold, a keeper it is not beside or an item it does not own.
@@ -64,10 +64,10 @@ export function lessonsFor(SF: any, post: Post, ch: any) {
   return teaches(SF, post).map(k => { const q = SF.SK.trainQuote(ch, k, gold, false), v = ch.skills[k] ? ch.skills[k].v : 0;
     return q.ok ? { skill: k, value: v, to: q.to, price: q.price } : { skill: k, value: v, reason: q.reason }; });
 }
-/* one lesson (game.js ACT.train): the rules decide how far this purse goes; the gold is taken in the same step */
-export function train(SF: any, ch: any, post: Post, k: string): Result {
+/* one lesson (game.js ACT.train): to upTo (tenths) when the player chose one, all or nothing; else as far as this purse goes; the gold is taken in the same step */
+export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): Result {
   if (!teaches(SF, post).includes(k)) return { ok: false, reason: 'Speak to a teacher of that skill.' };
-  const gold = SF.count(ch.pack, 'gold'), q = SF.SK.trainQuote(ch, k, gold, false); if (!q.ok) return { ok: false, reason: q.reason };
+  const gold = SF.count(ch.pack, 'gold'), q = SF.SK.trainQuote(ch, k, gold, false, upTo); if (!q.ok) return { ok: false, reason: q.reason };
   if (!q.price || q.price > gold || !SF.removeQty(ch.pack, 'gold', q.price)) return { ok: false, reason: 'You cannot afford even a short lesson.' };
   const from = ch.skills[k].v; ch.skills[k].v += q.tenths;
   return { ok: true, gold: -q.price, skill: k, from, to: ch.skills[k].v, full: !!q.full };

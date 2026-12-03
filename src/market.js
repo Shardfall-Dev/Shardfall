@@ -11,6 +11,10 @@
        Mynoc's woodcutters, Vespar's fish. A town whose miners are dead or idle soon runs short of metal goods.
      · The travelling merchant's cargo restocks the shops of the town he reaches; cargo lost to raiders never arrives.
      · The NPC adventurers buy their supplies from these shelves at these prices and sell their loot into them.
+     · A shop is a store, not something its keeper carries (SF-QA-003, UO's vendors in spirit): a keeper who dies drops what he wore
+       and a purse on his body, while the shelves and the shop's purse stay in the shop. While he is dead the counter is closed (nobody
+       buys, sells or is quoted there), but the shop keeps restocking from the town's stores and can take the merchant's cargo that no
+       living keeper deals in; the same keeper comes back to the same shop (src/npcdeath.js).
    Saved as rows in the save's life.mkt (additive: an older save starts with every shop full; an older build ignores the rows).
    ?mkt=off brings back the fixed prices and endless shelves. */
 
@@ -42,8 +46,12 @@ function mktShop(n) {
   if (r.made) MKT.stats.made += r.made; for (const i in r.used) MKT.stats.used[i] = (MKT.stats.used[i] || 0) + r.used[i];
   return s;
 }
-/* every shopkeeper, by town (found once) */
-function mktKeepers() { if (MKT.keepers) return MKT.keepers; MKT.keepers = {}; for (const n of ents) if (n.kind === 'npc' && SHOPS[n.role] && !n.gone && !n.adv) (MKT.keepers[mktTownOf(n)] || (MKT.keepers[mktTownOf(n)] = [])).push(n); return MKT.keepers; }
+/* every shopkeeper, by town (found once). The dead are out of `ents` but their shops are not closed for good (SF-QA-003: a keeper who
+   was dead when this list was first made, for instance at a reload, used to drop out of the town's market for the whole session) */
+const mktOpen = n => !n.gone && !n.npcDead;   // the counter is open: the keeper is alive and here
+function mktKeepers() { if (MKT.keepers) return MKT.keepers; MKT.keepers = {}; const dead = typeof NPCD !== 'undefined' ? NPCD.dead : [];
+  for (const n of ents.concat(dead)) if (n.kind === 'npc' && SHOPS[n.role] && (!n.gone || n.npcDead) && !n.adv) { const t = mktTownOf(n), K = MKT.keepers[t] || (MKT.keepers[t] = []); if (!K.includes(n)) K.push(n); }
+  return MKT.keepers; }
 /* every 20 s every shop catches up, so the town's stores are drawn on as goods are made even with nobody shopping */
 function mktTick() { if (!MKT.on || GT < MKT.at) return; MKT.at = GT + 20; const K = mktKeepers(); for (const t in K) for (const n of K[t]) mktShop(n); }
 
@@ -75,9 +83,9 @@ function mktPurse(n) { return MKT.on ? Math.floor(mktShop(n).g) : null; }
 
 /* ---------- the town as one market (the adventurers, the merchant) ---------- */
 /* the keeper in town with the best price for id (null if nobody there sells it) */
-function mktSeller(town, id) { let best = null, bp = Infinity; for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead) continue; const d = mktDef(n, id); if (!d) continue; const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } } return best; }
+function mktSeller(town, id) { let best = null, bp = Infinity; for (const n of (mktKeepers()[town] || [])) { if (!mktOpen(n)) continue; const d = mktDef(n, id); if (!d) continue; const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } } return best; }
 /* today's prices in a town, for SIM.advShopping (what nobody there sells keeps the usual price) */
-function mktTownPrices(town) { if (!MKT.on) return SF.PRICES; const out = Object.create(SF.PRICES); for (const n of (mktKeepers()[town] || [])) for (const d of mktDefs(n)) { const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (!(out.hasOwnProperty(d.id)) || p < out[d.id]) out[d.id] = p; } return out; }
+function mktTownPrices(town) { if (!MKT.on) return SF.PRICES; const out = Object.create(SF.PRICES); for (const n of (mktKeepers()[town] || [])) if (mktOpen(n)) for (const d of mktDefs(n)) { const s = mktShop(n); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (!(out.hasOwnProperty(d.id)) || p < out[d.id]) out[d.id] = p; } return out; }
 /* an adventurer buys up to qty of id in town with at most `gold` (SF-QA-002). Returns null when the town's market does not deal in
    it (?mkt=off, or no keeper in town stocks it): the adventurer buys it the old flat way, from outside the town (a documented
    external source). Otherwise { qty, cost }: what it really got and really paid, cheapest living keeper first, each keeper at most
@@ -88,7 +96,7 @@ function mktAdvPurchase(town, id, qty, gold) {
   if (!MKT.on) return null; const ks = (mktKeepers()[town] || []).filter(n => mktDef(n, id)); if (!ks.length) return null;
   const out = { qty: 0, cost: 0 }, tried = new Set(); let left = gold === undefined ? Infinity : Math.max(0, gold);
   while (out.qty < qty) {
-    let best = null, bp = Infinity; for (const n of ks) { if (tried.has(n) || n.gone || n.npcDead) continue; const s = mktShop(n), d = mktDef(n, id); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } }
+    let best = null, bp = Infinity; for (const n of ks) { if (tried.has(n) || !mktOpen(n)) continue; const s = mktShop(n), d = mktDef(n, id); if (SIM.mktHave(s, d, MKT.cfg) <= 0) continue; const p = SIM.mktPrice(s, d, MKT.cfg); if (p < bp) { bp = p; best = n; } }
     if (!best || bp > left) break; tried.add(best);
     const r = SIM.mktBuyUpTo(mktShop(best), mktDef(best, id), qty - out.qty, left, MKT.cfg); out.qty += r.qty; out.cost += r.cost; left -= r.cost; MKT.stats.advBought += r.qty; if (r.emergency) MKT.stats.emergency = (MKT.stats.emergency || 0) + r.emergency;
   }
@@ -98,13 +106,15 @@ function mktAdvPurchase(town, id, qty, gold) {
 /* an adventurer sells loot in town: to a keeper who deals in it (gold from the purse), else at half price to the general market */
 function mktAdvSell(town, it) {
   const half = Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); if (!MKT.on) return half;
-  for (const n of (mktKeepers()[town] || [])) { if (n.gone || n.npcDead || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; return r.gold + Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); } }
+  for (const n of (mktKeepers()[town] || [])) { if (!mktOpen(n) || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; return r.gold + Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); } }
   return half;
 }
-/* the merchant arrives: his cargo goes onto the shelves of the town's keepers who sell those goods */
+/* the merchant arrives: his cargo goes onto the shelves of the town's keepers who sell those goods. SF-QA-003: living keepers first,
+   and what one shelf has no room for goes to the next keeper who deals in it; a keeper who is dead keeps his shop (it is the same
+   shop when he comes back, src/npcdeath.js), so when nobody living deals in a good it is stored on his shelves, to sell on his return */
 function mktDeliver(town, cargo) {
-  if (!MKT.on || !cargo) return 0; let n = 0;
-  for (const it of cargo) for (const k of (mktKeepers()[town] || [])) { const d = mktDef(k, it.id); if (!d) continue; const q = SIM.mktDeliver(mktShop(k), d, it.qty); n += q; break; }
+  if (!MKT.on || !cargo) return 0; let n = 0; const ks = mktKeepers()[town] || [], order = ks.filter(mktOpen).concat(ks.filter(k => !mktOpen(k)));
+  for (const it of cargo) { let left = Math.max(0, it.qty | 0); for (const k of order) { if (!left) break; const d = mktDef(k, it.id); if (!d) continue; const q = SIM.mktDeliver(mktShop(k), d, left); n += q; left -= q; } }
   MKT.stats.delivered += n; return n;
 }
 

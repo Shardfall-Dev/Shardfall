@@ -85,7 +85,7 @@ ${table(['Profession', 'Style', 'Skills', 'STR / DEX / INT', 'Town'], tpl)}
 ${table(['Town', 'About', 'Services'], CR.TOWNS.map(t => [`<b>${esc(t.n)}</b>`, esc(t.d), esc((t.services || []).join(', '))]))}
 <h2>Your first hour</h2>
 <ol>
-<li>Talk to the townsfolk (tap or click them). Trainers will teach basic skills for a little gold, up to ${tenth(SK.TRAIN_CAP)}.</li>
+<li>Talk to the townsfolk (tap or click them). Trainers will teach basic skills for a little gold, up to ${tenth(SK.TRAIN_CAP)}: you choose how far each lesson goes and see the price before you pay.</li>
 <li>Gather: mine ore, fell trees or fish, then smelt and craft. See <a href="crafting.html">Crafting</a>.</li>
 <li>Fight the gentle wildlife near town first (rats, hares, deer). See the <a href="bestiary.html">Bestiary</a> before you travel far.</li>
 <li>Carry bandages: <a href="skills.html#healing">Healing</a> works while you fight, and healers in every town will bring you back if you fall.</li>

@@ -97,6 +97,17 @@ with sync_playwright() as p:
   check(r['door'] == {'state': 'done', 'opened': True, 'closedAfter': True, 'inside': True, 'saved': True}, 'a traveller opens a closed door, goes in and closes it behind', r['door'])
   check(r['noDoors']['state'] == 'failed' and r['noDoors']['reason'] == 'unreachable' and r['noDoors']['stillClosed'] and r['noDoors']['outside'], 'an actor that cannot open doors never walks through a closed one', r['noDoors'])
   check(r['stuck']['state'] == 'done' and r['stuck']['inside'] and r['stuck']['maxStuck'] >= 2, 'stuck on a wall: it re-plans and still arrives', r['stuck'])
+  # corners and gaps where walkers used to loop for game hours (the soak's "stands in the same spot"): the east wall of Mynoc's drill
+  # yard, the fence gap north of it and the outlaw camp's east side. A walker turned at a waypoint before its body could clear the
+  # corner, slid away along the wall, re-planned, walked back and clipped it again; each re-plan cleared its stuck count. Both
+  # paces: every step (near you) and every fourth step with the time saved up (tier B, how most adventurers walk).
+  r = J(pg, """() => { const S = __SF, out = []; const t = S.devTraveller(S.navPlaces()[0].id); S.ents.splice(S.ents.indexOf(t), 1);   // stepped by hand below
+    for (const [sx, sy, gx, gy] of [[1353.3, 403, 1320.5, 395], [1353.3, 401, 1322.9, 376.9], [1353.35, 400.5, 1351.9, 349], [1353.3, 401.5, 1374.9, 306.4], [463.4, 287.3, 502, 290], [463.4, 287.3, 522, 290]])
+      for (const [dt, every] of [[.05, 1], [.2, 4]]) { t.x = sx; t.y = sy; t.nav = null; S.navTo(t, gx, gy, { direct: true, doors: true, maxNodes: 60000, low: true, speed: 1.2 * .6, name: 'hunting ground' });
+        let i = 0; for (; i < 20 * 150 && t.nav.state === 'moving'; i++) { S.skipGT(.05); S.navTick(); if (i % every === 0) S.navStep(t, dt); }
+        if (t.nav.state !== 'done') out.push({ from: [sx, sy], to: [gx, gy], dt, state: t.nav.state, why: t.nav.reason, at: [+t.x.toFixed(2), +t.y.toFixed(2)], secs: Math.round(i / 20) }); }
+    return out; }""")
+  check(not r, 'walkers round the drill-yard corner, the fence gap and the outlaw camp instead of looping there (both paces)', r)
   check(not errs, 'no page errors in travel scenarios', errs[:5])
 
   # 5. many requests at once: searches wait their turn, each step stays inside the budget, the queue drains
