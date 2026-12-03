@@ -177,6 +177,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
+
+- All 49 weapon sheets (both bodies, 8 directions) now carry Cast1h, Hit and Death: 294 new sheets, 15,680 frames, rendered by `tools/art-pipeline/build_hero3d.py` (weapon jobs now include those three clips; use `--clips Cast1h,Hit,Death` to render only them). The game picks them up from `HERO3D.have` with no code change. Cells stay 128 px, so Death and Hit keep the known edge clipping (S6B-2). The `tests/gm-smoke/clips.py` sweep from the Stage 6b PR should be re-run against this build.
+
 ## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
 
 Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
