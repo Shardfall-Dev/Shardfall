@@ -65,6 +65,8 @@ jobs:
 
   smoke:
     needs: build
+    env:
+      CHROME: /usr/bin/google-chrome   # suites that read CHROME use the runner's Chrome (Playwright's Chromium is not installed); tests/check-build.py checks every suite pins one
     continue-on-error: ${{ inputs.smoke_advisory == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -109,8 +111,10 @@ jobs:
           run bestiary    python3 tests/bestiary-smoke/run.py "$G"
           run bestiary2   python3 tests/bestiary2-smoke/run.py "$G"
           run cemetery    python3 tests/cemetery-smoke/run.py "$G"
+          run delayed     python3 tests/delayed-smoke/run.py "$G"
           run loot        python3 tests/loot-smoke/run.py "$G"
           run chest       python3 tests/chest-smoke/run.py "$G"
+          run pets        python3 tests/pet-smoke/run.py "$G"
           run sfx         python3 tests/sfx-smoke/run.py "$G"
           run anniabreen  python3 tests/anniabreen-smoke/run.py "$G"
           run mynoc       python3 tests/mynoc-smoke/run.py "$G"
@@ -133,10 +137,13 @@ jobs:
           run map         python3 tests/map-smoke/run.py "$G"
           run controls    python3 tests/controls-smoke/run.py "$G"
           run gm          python3 tests/gm-smoke/run.py "$G"
+          run gm-inspect  python3 tests/gm-smoke/inspector.py "$G"
           exit $fail
 
   world:
     needs: build
+    env:
+      CHROME: /usr/bin/google-chrome   # suites that read CHROME use the runner's Chrome (Playwright's Chromium is not installed); tests/check-build.py checks every suite pins one
     continue-on-error: ${{ inputs.smoke_advisory == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

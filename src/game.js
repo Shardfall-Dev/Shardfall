@@ -298,7 +298,7 @@ function playerMove(dt) {
   if (P.rooted > GT) sp = 0; if (P.slowUntil > GT) sp *= 1 - SF.TRAP.slow;
   if (P.opening) sp = 0;
   const dx = vx * sp * dt, dy = vy * sp * dt; const moved = (dx || dy) ? moveBy(P, dx, dy) : 0;
-  P.speed = moved / Math.max(dt, 1e-6); updateFacing(P, vx * want, vy * want);
+  P.speed = moved / Math.max(dt, 1e-6); P.sprinting = !!(sprint && moved > 0); updateFacing(P, vx * want, vy * want);   // sprinting: the 3D run clip (P.speed is per-axis, so it reads higher on diagonals)
   if (sprint && moved > 0) { P.stam = Math.max(0, P.stam - SF.SPRINT_DRAIN * enc.stam * dt); P.lastDrain = GT; if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); } }
   if (moved > 0) onPlayerMoved(moved);
 }
@@ -657,7 +657,7 @@ function damageMon(m, amt, kind, src, hx) {
   if (m.hidden) m.hidden = false;
   if (!m.target || m.target === P && src && (src.kind === 'pet' || src.kind === 'ally') && R() < .3 || (m.provoked && m.provoked < GT)) { m.target = src.kind ? src : P; m.chaseKind = 'attack'; m.provoked = 0; m.state = m.state === 'idle' || m.state === 'return' ? 'chase' : m.state; }
   if (m.hp > 0) ecoHurt(m, src);
-  if (m.hp <= 0) killMon(m, src);
+  if (m.hp <= 0) { m._kind = kind || 'phys'; killMon(m, src); }
 }
 
 function killMon(m, src) {
@@ -666,7 +666,8 @@ function killMon(m, src) {
   if (CRE[m.type] && SFXA.has(CRE[m.type] + '.death')) sndAt(CRE[m.type] + '.death', m, { prio: 4 });
   m.dead = true; rmEnt(m); ecoDied(m, src); if (m.sp) m.sp.n--; const d = MON[m.type]; const mine = src === P || (src && (src.kind === 'pet' || src.kind === 'ally'));
   if (m.kind === 'pet') { log((m.name || d.n) + ' has died.', '#ff6a5a'); return; }
-  if (m.quest) questCrabKilled();
+  if (m.quest === true) questCrabKilled();
+  if (src === P && m._kind === 'phys') { const w = wDef(); questEvent({ type: 'kill', mon: m.type, practice: m.quest || null, wskill: w.skill, ranged: !!w.ammo }); }   // your own weapon's blow: a guard's, a pet's or a spell's kill teaches nothing here
   const cont = SF.newContainer('corpse'); if (m.pack2) cont.items.push(...m.pack2.items); else for (const k in d.loot) { const q = rnd(d.loot[k][0], d.loot[k][1]); if (q > 0) cont.items.push(lootItem(k, q, 100)); }   // a pack that was snooped or robbed is what the body holds: nothing stolen comes back
   for (const [id, ch] of d.rare || []) if (R() < ch) cont.items.push(magicLoot(lootItem(id, 1, rnd(60, 100)), d.boss ? 5 : 3, d.boss ? 1 : .35));
   if (m.sp && m.sp.cem) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
@@ -677,7 +678,7 @@ function killMon(m, src) {
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
   if (P.sel === m) { P.sel = mine ? null : corpse; P.armed = false; }
-  if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + d.n + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
+  if (mine) { log((d.boss ? 'You have felled ' : 'You slay the ') + (typeof m.quest === 'string' && m.name || d.n) + '.', '#ffe08a'); if (d.boss) { say(P, d.fallLine || 'The bell falls silent.'); } }
   else if (src && src.kind === 'mon' && dist(m, P) < 22) log(`A ${MON[src.type].n} kills a ${d.n}.`, '#b6a68a');
   else if (src && src.kind === 'npc' && dist(m, P) < 22) log(`${(src.name || 'A guard').split(',')[0]} kills the ${d.n}.`, '#b6a68a');   // guards fight back (phase 5)   // creatures fight each other (Living World phase 3)
 }
@@ -713,8 +714,13 @@ function aiMon(m, dt) {
     case 'flee': {   // run from a threat until it is out of sight or the scare wears off, then go home (§10: retreat, return to habitat)
       const th = m.threat, gone = !th || th.gone || th.dead || th.ghost, dd = gone ? 99 : dist(m, th), safe = Math.max(d.aggro * 1.4, (pr.flight || 6) * 1.6);
       if (gone || (GT > m.fleeUntil && dd > safe) || dd > safe * 1.8) { m.state = 'return'; m.threat = null; m.fleeT0 = 0; if (m.mind) m.mind.act = null; break; }
-      if (!m.fleeT0 || GT - m.fleeT0 > 20) m.fleeT0 = GT; const x0 = m.x, y0 = m.y; step(th.x, th.y, d.speed * (pr.temper === 'timid' ? (GT - m.fleeT0 < 3 ? 1 : .7) : m.fleeDone ? .7 : .85), true);   // prey tires after its first sprint; a badly wounded fighter limps (v0.43.1: a walking player can catch it)
-      if (Math.hypot(m.x - x0, m.y - y0) < .01 * dt * 60) step(m.home.x, m.home.y, d.speed);   // cornered: break for home
+      if (!m.fleeT0 || GT - m.fleeT0 > 20) m.fleeT0 = GT; const x0 = m.x, y0 = m.y;
+      let fs = d.speed * (pr.temper === 'timid' ? (GT - m.fleeT0 < 3 ? 1 : .7) : m.fleeDone ? .7 : .85);   // prey tires after its first sprint; a badly wounded fighter limps (v0.43.1: a walking player can catch it)
+      if (pr.temper === 'timid' && (th === P || th.kind === 'pet')) {   // running from you: one short burst under your run, then slower than your walk (shared/movement.js preyFlee)
+        const since = GT - m.fleeT0, fresh = !(m.preyTired > GT); if (!fresh || since >= SF_MOVEMENT.PREY.burstT) m.preyTired = GT + SF_MOVEMENT.PREY.rest;
+        fs = SF_MOVEMENT.preyFlee(d.speed, since, fresh, m.hp < m.max * .5); }
+      step(th.x, th.y, fs, true);
+      if (Math.hypot(m.x - x0, m.y - y0) < .01 * dt * 60) step(m.home.x, m.home.y, Math.min(d.speed, fs * 1.1));   // cornered: break for home
     } break;
     case 'return': {   // v0.43.1: walks home (slower than you walk), finds its way round trees, heals only when nobody is fighting it
       const hd = Math.hypot(m.x - m.home.x, m.y - m.home.y), calm = monCalm(m), rs = d.speed * .75;
@@ -738,7 +744,7 @@ function monStrike(m, t) {
     for (const v of vs) { if (v === P && (P.ghost || P.hidden)) continue; if (Math.hypot(v.x - m.x, v.y - m.y) <= d.aoe) strikeOne(m, v, d.dmg, false, true); } return; }
   if (m.mode === 'shot' || m.mode === 'r2') { const r = m.mode === 'r2' ? d.ranged2 : d; if (m.mode === 'r2') m.r2At = GT + 5; const aim = m.aim, tt = Math.hypot(aim.x - m.x, aim.y - m.y) / 14; EFX.push({ k: 'proj', x: m.x, y: m.y, tx: aim.x, ty: aim.y, t0: GT, t1: GT + tt, col: d.boss ? '#ffd070' : d.boltCol || '#ff8a30', big: 1, at: GT + tt, fn: () => { if (alive(m) || true) { const hitT = Math.hypot(t.x - aim.x, t.y - aim.y) < 1.1 && !(t === P && (P.ghost || P.hidden)); if (hitT) { if (r.magic) magicStrike(m, t, r.dmg, r.magic); else strikeOne(m, t, r.dmg, true); } else floater(aim.x, aim.y, 'dodged', '#c8c8c8'); } } }); return; }
   const dd = dist(m, t); if (dd > d.reach + .35 || !los(m, t)) return;
-  strikeOne(m, t, d.dmg);
+  strikeOne(m, t, m.soft || d.dmg);   // m.soft: a tutorial's practice creature (tutSpawn) hits for less
 }
 /* a creature's spell (the ash wisp's fire, the Lich Lord's bolt): no armor, no parry; Resisting Spells halves it and is taught by it,
    up to the ceiling the spell's circle allows (src/skills.js SK.resistMaxFor). Players take half creature damage, as with blows. */
@@ -1058,6 +1064,7 @@ function skin(c) {
 }
 function finishSkin(c) {
   if (!c || c.skinned || !lootGuard(c, 2.5)) return;   // gone, expired, already carved, ghost or out of reach: no reward
+  if (!carveBlade()) return log('You no longer have a blade to carve with.', '#ffb070');   // SF-QA-028: the blade must still be there when the carve lands
   const d = MON[c.mon]; c.skinned = true; sndAt('skin.cut', c);
   for (const k in d.skin) { const q = rnd(d.skin[k][0], d.skin[k][1]); if (q) give(k, q); } log('You carve the ' + d.n + '.'); renderPanel();
 }
@@ -1126,6 +1133,7 @@ function update(dt) {
   if (DEV.on) DEV.aiMs = DEV.aiMs * .95 + (performance.now() - aiT0) * .05;
   sndTick();
   if (GT - spawnT > 1) { spawnT = GT; spawnTick(); }
+  ecoGridSync();   // the index matches where everyone ended the step (see ecology.js)
   if (GT - saveT > 15) { saveT = GT; save(); }   // save() reports a failure itself, once until a save succeeds again
 }
 /* controllers (master spec §3). The player's controller is the input code above (playerMove, attackTick, prepTick); creatures run
@@ -1745,6 +1753,11 @@ const TASKS = {
     else { const f = findU(P.pack, t.tuid); if (!f) return; if (f.qty > 1) { f.qty--; P.pack.ver++; SF.addItem(P.pack, SF.newItem(f.id, 1, { poison: t.lvl, cond: 100 })); } else f.poison = t.lvl; log('You apply the poison to the food.', '#7be07b'); } },
   trap: () => { if (!SF.removeQty(P.pack, 'trapkit', 1)) return log('You no longer have a snare kit. No snare is set.', '#ffb070'); snd('trap.set', { key: 'P' }); TRAPS.push({ x: P.x, y: P.y, owner: 'P', hidden: false, armedAt: GT + SF.TRAP.arm, until: GT + SF.TRAP.life, diff: 40 }); log('Snare set. It arms in a second and lasts 3 minutes.'); },
   disarm: t => {
+    // SF-QA-027: the target must still be the same armed, present thing within reach, or nothing happens (no roll, no reward, no spring)
+    const here = (x, y) => Math.hypot(x - P.x, y - P.y) <= 2.5;
+    if (P.ghost || (t.trap ? !TRAPS.includes(t.trap) || !here(t.trap.x, t.trap.y)
+      : t.chest ? CHESTS.get(t.chest.y * W + t.chest.x) !== t.chest || !t.chest.trap || t.chest.open || !here(t.chest.x + .5, t.chest.y + .5)
+      : !t.box || !findU(P.pack, t.box.uid) || !t.box.armed)) return log('That trap is no longer there to disarm.', '#ffb070');
     const pw = t.trap ? t.trap.diff : t.chest ? t.chest.trap : t.box ? t.box.power : 0, ok = skillCheck('removetrap', ...SKD.trapWindow(pw));
     if (ok) { if (t.trap) { TRAPS.splice(TRAPS.indexOf(t.trap), 1); give('ironshard', 1); log('You disarm the snare and salvage a shard.'); } else if (t.chest) { t.chest.trap = 0; t.chest.trapSeen = false; log('You successfully render the trap harmless.', '#7ee08a'); } else { t.box.armed = false; P.pack.ver++; log('You disarm the practice box.', '#7ee08a'); } return; }
     if (R() < .3) { if (t.trap) { TRAPS.splice(TRAPS.indexOf(t.trap), 1); springOnPlayer(); } else if (t.chest) springChestTrap(t.chest); else { t.box.armed = false; P.pack.ver++; springBox(t.box); } }
@@ -1767,7 +1780,12 @@ const TASKS = {
     if (it.unid) { delete it.unid; P.pack.ver++; }
     const lo = Math.max(1, Math.round(p * .4 * (1 - err))), hi = Math.round(p * 1.2 * (1 + err));
     log(`${SF.itemName(it)}${it.quality === 'exceptional' ? ' (exceptional)' : ''}${it.magic ? ' — ' + magicName(it) : ''}: ${it.maker ? 'made by ' + it.maker + ', ' : ''}${it.poison ? 'tainted with poison, ' : ''}worth about ${lo}–${hi} gold${d.trade ? '' : ', cannot be traded'}.`, '#e8d8b0'); },
-  repair: t => { const it = t.item, k = SF.repairSkill(it.id); const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); if (!SF.removeQty(P.pack, 'repairkit', 1)) return log('You need a repair kit.');
+  repair: t => { const it = t.item, k = SF.repairSkill(it.id);
+    // SF-QA-029: the same item still has to be in the pack or worn, the station still in reach and the kit still held, before any kit is used or skill rolled
+    const f = SF.EQ.find(P, it.uid); if (P.ghost || !f || f.item !== it) return log('That item is gone; nothing is repaired.', '#ffb070');
+    if (!nearestStation(k === 'blacksmithy' ? ['anvil', 'forge'] : ['bench'])) return log(k === 'blacksmithy' ? 'You are no longer at the smithy anvil.' : 'You are no longer at a workbench.', '#ffb070');
+    if (!SF.count(P.pack, 'repairkit')) return log('You no longer have a repair kit.', '#ffb070');
+    const rp = SF.repairPlan(it); if (!rp.ok) return log(cap1(rp.reason), '#ffb070'); if (!SF.removeQty(P.pack, 'repairkit', 1)) return log('You need a repair kit.');
     const rd = SF.SK.repairDiff(it.cond === undefined ? 100 : it.cond, it.maxc || 100);   // a badly worn piece is harder to mend (−25 … 100)
     if (skillCheck(k, rd - 25, rd + 25)) { const r = SF.EQ.repairItem(P, { uid: it.uid, skill: sv(k), rng: R }); log(r.ok ? `Repaired to ${r.maxc}/${r.maxc}.` + (r.lost ? ` The maximum drops by ${r.lost}.` : ' The maximum holds.') : r.reason, r.ok ? '#7ee08a' : '#ffb070'); } else log('The repair fails and the kit is used up.', '#ffb070'); renderPanel(); } };
 const magicName = it => it.magic ? ({ dmg: ['', 'ruin', 'might', 'force', 'power', 'vanquishing'], acc: ['', 'accurate', 'surpassingly accurate', 'eminently accurate', 'exceedingly accurate', 'supremely accurate'], def: ['', 'defense', 'guarding', 'hardening', 'fortification', 'invulnerability'] }[it.magic.k] || [])[it.magic.l] || 'magic' : '';
@@ -2054,7 +2072,7 @@ SPAWNS.push({ type: 'skeleton', x: 540, y: 330, r: 11, max: 3, n: 0, next: 0 });
 for (const k in MON) { const d = MON[k]; if (d._x2) continue; d._x2 = 1; d.dmg = d.dmg.map(v => v * 2); if (d.ranged2) d.ranged2.dmg = d.ranged2.dmg.map(v => v * 2); }
 const Q = () => P.quest || (P.quest = { beacon: 0 });
 const hasWick = () => SF.count(P.pack, 'wick') > 0;
-const crabAlive = () => ents.find(e => e.kind === 'mon' && e.quest && !e.gone && e.hp > 0);
+const crabAlive = () => ents.find(e => e.kind === 'mon' && e.quest === true && !e.gone && e.hp > 0);
 function questObjective() { const g = guildObjective(); if (g) return g; const a = abObjective(); return a !== undefined ? a : beaconObjective(); }   // v0.77: a character who starts in Abeerdoom is first sent to court (src/abeerdoom.js)
 function beaconObjective() {
   const s = Q().beacon;
@@ -2064,11 +2082,21 @@ function beaconObjective() {
   if (s === 3) return { t: 'Head east to Brine Road Gate', at: LM.gate };
   return null;
 }
+/* Brann's buttons act only while you still stand with him (the panel closes when you walk off), and his reward obeys the pack's
+   weight and slot caps: what does not fit stays owed in quest.owed, is collected from him later, and is paid exactly once */
+function atBrann() { const n = P.talkTo; if (n && n.role === 'quaywarden' && !n.gone && !P.ghost && dist(n, P) <= 4) return true; log('You are too far from the Quaywarden.', '#ffb070'); closePanel(); return false; }
+const beaconOwed = () => { const o = Q().owed; return !!o && Object.keys(o).some(k => o[k] > 0); };
+const owedText = o => Object.keys(o).filter(k => o[k] > 0).map(k => k === 'gold' ? o[k] + ' gold' : o[k] + ' ' + SF.ITEMS[k].n.toLowerCase() + (o[k] > 1 ? 's' : '')).join(' and ');
+function payBeacon(quiet) { const o = Q().owed; if (!o) return; const got = {};
+  for (const k of ['bandage', 'gold']) { if (!(o[k] > 0)) continue; if (SF.addItem(P.pack, SF.newItem(k, o[k]), cap()).ok) { got[k] = o[k]; o[k] = 0; } }
+  if (Object.keys(got).length) { log('You receive ' + owedText(got) + '.', '#7ee08a'); if (!quiet) snd('loot.coin'); }
+  if (beaconOwed()) log('Your pack is full. The Quaywarden keeps ' + owedText(o) + ' for you: speak to him when you have room.', '#ffb070'); else delete Q().owed; }
 function QW() { return ents.find(e => e.role === 'quaywarden') || { x: 97, y: 303 }; }
 function questTick() {
   const q = Q(); if (!P || P.ghost) return;
   if (q.beacon === 1 && !q.crabDead && !crabAlive()) { const d = MON.wreckcrab; addEnt({ kind: 'mon', type: 'wreckcrab', quest: true, name: d.n, x: QUEST_CRAB.x, y: QUEST_CRAB.y, hp: d.hp, max: d.hp, state: 'idle', home: { x: QUEST_CRAB.x, y: QUEST_CRAB.y }, sect: 0, ward: 0, purse: 0 }); }
   if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); save(); }
+  tutTick();
 }
 function questCrabKilled() { Q().crabDead = true; log('The wreck crab scuttles no more. Interact with the beacon to light it.', '#ffe08a'); save(); }
 function nearBeacon() { return Math.hypot(P.x - LM.beacon.x - .5, P.y - LM.beacon.y - .5) <= 2.4; }
@@ -2083,19 +2111,38 @@ function useBeacon() {
 }
 const QW_TEXT = '“The last storm put out our shore beacon. Take this wick up Lantern Road, light the beacon, and come back. Stick to the road. Beyond the boundary stones, you’re on your own.”';
 function questPanel() {
+  const n = P.talkTo; if (!n || n.role !== 'quaywarden' || dist(n, P) > 4) return null;   // walking off closes it, like a shop counter
   const s = Q().beacon; let body = '', btns = '';
   if (s === 0) { body = `<p>${QW_TEXT}</p>`; btns = btn('qaccept', 'Accept: A Light for the Quay', null, 'ac'); }
   else if (s === 1) { body = hasWick() ? '<p>“The beacon stands at the end of Lantern Road, north along the coast. Mind the crabs.”</p>' : '<p>“Lost the wick? Here, I keep spares.”</p>'; if (!hasWick()) btns = btn('qwick', 'Take a new wick', null, 'ac'); }
   else if (s === 2) { body = '<p>“I saw it from the docks. Good work. Take these for the road.”</p>'; btns = btn('qturn', 'Claim reward', null, 'ac'); }
+  else if (beaconOwed()) { body = '<p>“Kept it for you. Here.”</p>'; btns = btn('qpay', 'Collect ' + owedText(Q().owed), null, 'ac'); }
   else body = '<p>“Brine Road runs east to the gate. Past the gate pillars the guards can’t help you: whatever you carry stays on your body if you fall. Bank what you can’t afford to lose.”</p>';
   return ['Quaywarden Brann', body + `<div class="row">${btns}</div>`];
 }
+/* the journal (L). Its "Tracked" line is questObjective(), the same objective the HUD chip, the map and the guide arrow show, so the
+   three never disagree. An Abeerdoom character gets an Abeerdoom tab (court, what next, where the guard protects you); the Saltmarsh
+   errand stays in its own tab and is only "now" for a character who took it. */
+const abHome = () => !!(P.created && P.created.town === 'abeerdoom');
+function journalNow() { const o = questObjective(); return `<p class="jnow"><b>Tracked:</b> ${o ? esc(o.t) : 'nothing. Pick a quest below and press Track, or go where you like.'}</p>`; }
+function capitalJournal() {
+  const aud = ((P.cx || {}).abAud || {}).n > 0, open = abCourtOpen();
+  let h = '<h3>Abeerdoom, the royal capital</h3><p class="dim">Every newcomer to the capital presents themselves to the king first. After that the city sets you no errand: the realm is yours to make.</p>';
+  h += `<ol><li style="${aud ? 'opacity:.5;text-decoration:line-through' : 'color:#ffe08a'}">Present yourself at court: speak to Lord Scottish in the Great Hall, through the castle gate west of Crown Green${aud ? '' : ` <span class="note">(court sits from nine bells to six; ${open ? 'it is sitting now' : 'it has risen for now'})</span>`}</li></ol>`;
+  if (aud) h += '<p>You have been received at court. From here: take work in the city (see Guilds), learn a trade from the keepers, or leave by the east or west gate into the Crownlands to hunt.</p>';
+  h += gqRecHtml();
+  h += '<p class="dim">Protected: Abeerdoom’s streets, squares, castle and docks. The guard keeps the peace there, and if you fall you keep your belongings. Unguarded: the cemetery north of the city. Outside the walls and gates (the outskirts and the Crownlands) is full-loot wilderness: die there and everything you carry stays on your body. The place name beside your character’s name always says which you are in.</p>';
+  return h + `<div class="row">${btn('map', 'Open map')}</div>`;
+}
 function journalPanel() {
-  const tab = PTAB || (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay'); const tabs = `<div class="tabs">${btn('jtab', 'Guilds', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>`;
+  const home = abHome(), def = home ? (P.cx && P.cx.track ? 'guilds' : 'capital') : (Object.keys(gqAll()).length || Q().beacon >= 3 ? 'guilds' : 'quay');
+  const tab = PTAB && (PTAB !== 'capital' || home) ? PTAB : def;
+  const tabs = `<div class="tabs">${home ? btn('jtab', 'Abeerdoom', { t: 'capital' }, tab === 'capital' ? 'ac' : '') : ''}${btn('jtab', 'Guilds', { t: 'guilds' }, tab === 'guilds' ? 'ac' : '')}${btn('jtab', 'A Light for the Quay', { t: 'quay' }, tab === 'quay' ? 'ac' : '')}</div>` + journalNow();
+  if (tab === 'capital') return ['Journal', tabs + capitalJournal()];
   if (tab === 'guilds') return ['Journal', tabs + guildJournal()];
-  const s = Q().beacon, o = beaconObjective();
-  const steps = ['Speak to the Quaywarden', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden', 'Done'];
-  return ['Journal', tabs + `<h3>A Light for the Quay</h3><p class="dim">${QW_TEXT}</p><ol>${steps.map((t, i) => `<li style="${i < Math.min(s, 3) ? 'opacity:.5;text-decoration:line-through' : i === Math.min(s, 3) ? 'color:#ffe08a' : ''}">${t}</li>`).join('')}</ol>${o ? `<p><b>Now:</b> ${o.t}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<p class="dim">Protected: the Quay, Lantern Road, the beacon headland, and Brine Road up to the gate. Everywhere else is full-loot wilderness.</p><div class="row">${btn('map', 'Open map')}</div>`];
+  const s = Q().beacon, o = beaconObjective(), far = home && s === 0;   // an Abeerdoom newcomer has not met the Quaywarden: the errand is on offer at Saltmarsh, not "now"
+  const steps = ['Speak to Quaywarden Brann at Saltmarsh Quay', 'Take the wick up Lantern Road and light the Shore Beacon', 'Return to the Quaywarden', 'Done'];
+  return ['Journal', tabs + `<h3>A Light for the Quay</h3><p class="dim">${QW_TEXT}</p><ol>${steps.map((t, i) => `<li style="${i < Math.min(s, 3) ? 'opacity:.5;text-decoration:line-through' : i === Math.min(s, 3) && !far ? 'color:#ffe08a' : ''}">${t}</li>`).join('')}</ol>${far ? '<p class="note">An errand at Saltmarsh Quay, for when your travels take you there. Not started.</p>' : o ? `<p><b>Next step:</b> ${o.t}</p>` : '<p>Quest complete. The Brine Roads are open to you.</p>'}<p class="dim">At Saltmarsh, protected ground is the Quay, Lantern Road, the beacon headland and Brine Road up to the gate. Beyond them is full-loot wilderness.</p><div class="row">${btn('map', 'Open map')}</div>`];
 }
 
 /* ---------- screens: menu and area map ---------- */
@@ -2176,9 +2223,11 @@ function canInteract() {
 function questMarkers(g, S) {
   const o = questObjective(); const mk = (wx, wy, ch, h) => { const [x, y] = S(wx, wy); const yy = y - h / CAM.f - 14 + Math.sin(GT * 4) * 3; g.font = `bold 22px ${PXF}`; g.lineWidth = 4; g.strokeStyle = '#000'; g.strokeText(ch, x, yy); g.fillStyle = '#ffd23a'; g.fillText(ch, x, yy); };
   const s = Q().beacon, qw = ents.find(e => e.role === 'quaywarden');
-  if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()))) mk(qw.x, qw.y, s === 2 ? '?' : '!', 80);
+  if (qw && (s === 0 || s === 2 || (s === 1 && !hasWick()) || beaconOwed())) mk(qw.x, qw.y, s === 2 || beaconOwed() ? '?' : '!', 80);
   if (s === 1 && hasWick()) mk(LM.beacon.x + .5, LM.beacon.y + .5, '!', 70);
-  for (const G of GUILDS) { if (!G.npc) continue; const n = npcBy(G.npc); if (!n) continue; const id = G.q[0], q = gq(id); if (q.s === 'none' && sv(GQD[id].skill) >= GQD[id].min) mk(n.x, n.y, '!', 80); else if (gqReady(id) || (q.s === 'done' && q.pending)) mk(n.x, n.y, '?', 80); }
+  for (const G of GUILDS) { if (!G.npc) continue; const n = gqNpc(GQD[G.q[0]]); if (!n || n.gone) continue; let ch = null;
+    for (const id of G.q) { const q = gq(id), d = GQD[id]; if (gqReady(id) || (q.s === 'done' && gqOwed(id))) { ch = '?'; break; } if (!ch && q.s === 'none' && sv(d.skill) >= d.min && (!d.after || gq(d.after).s === 'done')) ch = '!'; }
+    if (ch) mk(n.x, n.y, ch, 80); }
   if (o && o.id && o.at && !o.at.kind && !P.ghost) { mk(o.at.x + .5, o.at.y + .5, '!', 54);
     const [tx, ty] = S(o.at.x + .5, o.at.y + .5), [px, py] = S(P.x, P.y), d = Math.hypot(o.at.x + .5 - P.x, o.at.y + .5 - P.y), on = tx > 40 && tx < VW - 40 && ty > 70 && ty < VH - 70;
     if (!on && d > 4) { const a = Math.atan2(ty - py, tx - px), rad = Math.min(VW, VH) * .34, cx = VW / 2 + Math.cos(a) * rad, cy = VH / 2 + Math.sin(a) * rad; g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(18, 0); g.lineTo(-10, -12); g.lineTo(-4, 0); g.lineTo(-10, 12); g.closePath(); g.fill(); g.stroke(); g.restore(); g.font = `bold 12px ${PXF}`; g.lineWidth = 3; g.strokeStyle = '#000'; g.strokeText(Math.round(d) + ' m', cx, cy + 26); g.fillStyle = '#ffd23a'; g.fillText(Math.round(d) + ' m', cx, cy + 26); } }
@@ -2385,6 +2434,35 @@ function h3Outfit() {
   if (/^plate/.test(ch)) return 'plate'; if (/^(chain|ringmail)/.test(ch)) return 'chain'; if (/^(leather|studded|bone)/.test(ch)) return 'leather';
   return q.tunic ? 'work' : 'common';
 }
+/* per-piece armour (UO paperdoll stacking): every dressed set is also rendered one slot at a time (piece_<set>_<slot> sheets,
+   tools/art-pipeline/build_hero3d.py "pieces"), so a plate chest over leather leggings shows exactly that. Each slot takes the set
+   of the armour worn there; an empty armour slot shows the clothes under it (the chest's own set when the chest is cloth, else
+   common clothes), feet follow armoured leggings, and the head always comes from HERO3D.pieces.head_from so the face never
+   changes. Bone has no art of its own yet and is drawn as leather; the gorget has no piece (the neck belongs to the chest). */
+const h3Set = it => { const id = (it && it.id) || ''; return /^plate/.test(id) ? 'plate' : /^(chain|ringmail)/.test(id) ? 'chain' : /^(leather|studded|bone)/.test(id) ? 'leather' : null; };
+function h3Pieces() {
+  const q = P.equip || {}, PC = HERO3D.pieces; if (!PC) return null; const chest = h3Outfit(), cloth = chest === 'common' || chest === 'work' ? chest : 'common';
+  const legs = h3Set(q.legs), S = { legs: legs || cloth, feet: legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || cloth };
+  S[PC.head_slot] = PC.head_from; return PC.order.map(sl => 'piece_' + S[sl] + '_' + sl);
+}
+/* worn clothes the piece sheets do not cover (v0.116): the robe, the tabard and the cloak have whole-outfit sheets (the v1.1 outfits, as the
+   wardrobe uses for NPCs), so the player draws them too. A robe (nothing armoured on the chest) is the robe outfit in the robe's cloth colour;
+   a tabard over mail is the tabard outfit; a cloak over leather or cloth is the hooded-cloak outfit. They only replace the stacked pieces when
+   no worn armour piece belongs to another set (a plate gauntlet under a robe sleeve keeps the pieces), so mixed gear never changes silently. */
+function h3Whole() {
+  const q = P.equip || {}, have = HERO3D.have[h3Body()] || {}, ch = h3Outfit(), sets = ['legs', 'arms', 'hands'].map(s => h3Set(q[s])).filter(Boolean);
+  const same = o => sets.every(s => s === o), hex = it => { const d = it && typeof it.dye === 'string' && /^#[0-9a-f]{6}$/i.test(it.dye) ? it.dye : null; return d || (SF.GEAR && SF.GEAR.clothHex ? SF.GEAR.clothHex(P.look) : null); };
+  if (q.robe && !q.chest && have.outfit_robe && sets.length === 0) return { job: 'outfit_robe', mode: 'robe', shirt: hex(q.robe) };
+  if (ch === 'chain' && q.tunic && q.tunic.id === 'tabard' && have.outfit_tabard && same('chain')) return { job: 'outfit_tabard', mode: 'light', shirt: hex(q.tunic) };
+  if (q.cloak && !q.robe && (ch === 'leather' || ch === 'common') && have.outfit_cloak && (ch === 'leather' ? same('leather') : sets.length === 0)) return { job: 'outfit_cloak', mode: null, shirt: null };
+  return null;
+}
+/* the colours the worn cloth takes (v0.117): the creator's clothing colour for the shirt, a dyed pair of trousers for the legs; null when nothing tints */
+function h3ClothTint() {
+  const q = P.equip || {}, ok = h => typeof h === 'string' && /^#[0-9a-f]{6}$/i.test(h) ? h.toLowerCase() : null;
+  const s = ok(q.shirt && q.shirt.dye) || (SF.GEAR && SF.GEAR.clothHex ? ok(SF.GEAR.clothHex(P.look)) : null), t = ok(q.trousers && q.trousers.dye);
+  return s || t ? { s, t } : null;
+}
 function h3Body() { const b = P.look && P.look.body === 'female' ? 'female' : 'male'; return HERO3D.have[b] ? b : 'male'; }
 function h3Weapon() {
   const w = P.equip && P.equip.weapon; if (!w) return null; const m = h3WeaponLook(w.id); return m ? 'weapon_' + m[0] : null;
@@ -2406,28 +2484,65 @@ function h3Sheet(body, job, clip, ghost) {
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; const l = (a[i] + a[i + 1] + a[i + 2]) / 3; a[i] = l * .7 + 60; a[i + 1] = l * .8 + 80; a[i + 2] = l + 110; a[i + 3] = 150; }
   g.putImageData(d, 0, 0); H3.ghost[k] = c; return c;
 }
+/* gait (v0.118, animation overhaul): the walk and run cycles advance with the ground an actor covers, not with the clock, so the
+   feet stay planted at any speed (slowed, encumbered, sprinting, a hasted NPC). HERO3D.clips[c].stride is the tiles one full
+   cycle covers (two steps), measured on the rendered clip; GAIT_STRIDE is the fallback for sheets that predate it. The phase
+   lives on the actor (e._gait), starts at a per-actor offset so a crowd never steps in unison, and a jump of more than two tiles
+   (teleport, stairs, recall) does not spin it. v is the smoothed ground speed in tiles per second, measured the same way. */
+const GAIT_STRIDE = { Walk: 2.0, WarWalk: 1.8, Run: 2.6, WarRun: 2.2 };
+function gaitSeed(e) { const id = e && (e.id ?? e.actorId); if (typeof id === 'number' && isFinite(id)) return ((id * .37) % 1 + 1) % 1; let h = 0; for (const ch of String(id ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return (h % 1000) / 1000; }
+function gaitOf(e) {
+  let g = e._gait; if (!g) g = e._gait = { x: e.x, y: e.y, t: GT, ph: gaitSeed(e), v: 0 };
+  const d = Math.hypot(e.x - g.x, e.y - g.y), dt = GT - g.t; if (dt <= 0 && d === 0) return g;
+  g.x = e.x; g.y = e.y; g.t = GT; if (d > 2) return g;
+  g.d = d; if (dt > 0) g.v += (d / dt - g.v) * Math.min(1, dt * 6);
+  return g;
+}
+function gaitFrame(e, clip) {
+  const C = HERO3D.clips[clip] || { n: 1 }, g = gaitOf(e), st = C.stride || GAIT_STRIDE[clip] || 1.6;
+  if (g.d) { g.ph = (g.ph + g.d / st) % 1; g.d = 0; }
+  return Math.floor(g.ph * C.n) % C.n;
+}
+const gaitRun = e => e === P ? !!P.sprinting : gaitOf(e).v > (SF.WALK + SF.SPRINT) * .5 * MOVE_SCALE;   // NPCs: faster than halfway to a sprint
 /* the Scout clip the simulation picked → the 3D clip and frame (visual only; timing stays the simulation's) */
 function h3Clip(k, f) {
-  const n = c => (HERO3D.clips[c] || { n: 1 }).n, scaled = (c, src) => Math.min(n(c) - 1, Math.floor(f * n(c) / Math.max(1, src)));
-  if (k === 'Walk') return P.speed > 5.6 ? ['Run', Math.floor(GT * 12) % n('Run')] : ['Walk', f % n('Walk')];
-  if (/_Walk$/.test(k)) return ['WarWalk', f % n('WarWalk')];
-  if (/_Ready$/.test(k)) return ['WarIdle', Math.floor(GT * 4) % n('WarIdle')];
+  const n = c => (HERO3D.clips[c] || { n: 1 }).n, has = c => !!HERO3D.clips[c], scaled = (c, src) => Math.min(n(c) - 1, Math.floor(f * n(c) / Math.max(1, src)));
+  if (k === 'Walk') { const c = gaitRun(P) ? 'Run' : 'Walk'; return [c, gaitFrame(P, c)]; }
+  if (/_Walk$/.test(k)) { const c = gaitRun(P) && has('WarRun') ? 'WarRun' : 'WarWalk'; return [c, gaitFrame(P, c)]; }
+  if (/_Ready$/.test(k)) return ['WarIdle', h3Loop('WarIdle', P)];
   if (/_Attack$/.test(k)) { const c = ANIM_CLIPS[k], a = HERO3D.families[k.replace(/_Attack$/, '')] || 'Bash1h'; return [a, scaled(a, c ? c.n : 8)]; }
   if (/^Cast/.test(k)) { const o = { CastPrepare: [0, 6, 3], CastHold: [3, 4, 2], CastRelease: [5, 8, 3] }[k] || [0, 8, 8]; return ['Cast1h', Math.min(n('Cast1h') - 1, o[0] + Math.floor(f * o[2] / o[1]))]; }
-  return ['Idle', Math.floor(GT * 4) % n('Idle')];
+  const ht = GT - (P.lastHit ?? -99); if (ht >= 0 && ht < .3 && has('Hit')) return ['Hit', Math.min(n('Hit') - 1, Math.floor(ht / .3 * n('Hit')))];   // a flinch when struck standing still
+  return ['Idle', h3Loop('Idle', P)];
 }
+/* a looping clip by the clock at its own frame rate, offset per actor (idles breathe out of step) */
+function h3Loop(c, e) { const C = HERO3D.clips[c] || { n: 1, fps: 4 }; return Math.floor(GT * (C.fps || 4) + gaitSeed(e) * C.n) % C.n; }
 function drawPlayer3D(g, e, x, y) {
   if (H3.off || typeof HERO3D === 'undefined') return false;
-  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', e.speed > .3 ? Math.floor(GT * 12) % 8 : 0] : playerClip(), [clip, fr] = h3Clip(k, f);
-  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pk = body + job + wj;
-  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '');
-  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id)]) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
-  const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const C = HERO3D.cell[0], A = HERO3D.anchor, row = (e.sect || 0) * C;
-  const X = Math.round(x - A[0]), Y = Math.round(y - A[1]); g.imageSmoothingEnabled = false; g.drawImage(im, fr * C, row, C, C, X, Y, C, C);
-  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
+  const body = h3Body(), [k, f] = P.ghost ? [e.speed > .3 ? 'Walk' : 'Idle', 0] : playerClip(), [clip, fr] = h3Clip(k, f);
+  const job = 'outfit_' + h3Outfit(), wj = P.ghost ? null : h3Weapon(), pcs = P.ghost ? null : h3Pieces(), whj = P.ghost ? null : h3Whole(), pk = body + job + wj + pcs + (whj ? whj.job : '');
+  const q0 = P.equip || {}, pk2 = pk + (q0.head ? q0.head.id : '') + (q0.shield ? q0.shield.id : '') + (q0.neck ? q0.neck.id : '') + (q0.belt ? q0.belt.id : '');
+  if (H3.pre !== pk2) { H3.pre = pk2; for (const j of [job, wj, whj && whj.job, P.ghost ? null : n3HelmJob(q0.head && q0.head.id), P.ghost ? null : n3ShieldJob(q0.shield && q0.shield.id), P.ghost ? null : n3NeckJob(q0.neck && q0.neck.id), P.ghost ? null : n3BeltJob(q0.belt && q0.belt.id)].concat(pcs || [])) for (const c of (j && HERO3D.have[body][j]) || []) h3Sheet(body, j, c, false); }   // load every clip of this look at once: no Scout flicker on the first swing
+  const C = HERO3D.cell[0], A = HERO3D.anchor, row = (e.sect || 0) * C, X = Math.round(x - A[0]), Y = Math.round(y - A[1]); g.imageSmoothingEnabled = false;
+  const wh = P.ghost ? null : h3Whole(), whim = wh && h3Sheet(body, wh.job, clip, false);
+  const tn = P.ghost || N3.noTint || clip === 'Death' ? null : h3ClothTint();   // creator shirt colour (and dyed trousers) tint the worn linen
+  const ps = !wh && pcs && pcs.map(j => { const im = h3Sheet(body, j, clip, false); if (!im || !tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; });
+  if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(whim, fr * C, row, C, C, X, Y, C, C); }   // robe, tabard or cloak outfit
+  else if (ps && ps.every(Boolean)) g.drawImage(h3Stack(ps, fr * C, row, C), X - 1, Y - 1);   // every piece of this clip loaded: the stacked figure
+  else { const im = h3Sheet(body, job, clip, P.ghost); if (!im) return false; const st = tn && /^outfit_(common|work)$/.test(job) ? n3Strip({ key: 'pl' + body + job + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(im, fr * C, row, C, C, X, Y, C, C); }   // else the whole outfit (ghosts, sets not split yet)
+  const q = P.equip || {}, hj = P.ghost ? null : n3HelmJob(q.head && q.head.id), nj = P.ghost ? null : n3NeckJob(q.neck && q.neck.id), bj = P.ghost ? null : n3BeltJob(q.belt && q.belt.id), sj = P.ghost || (q.weapon && EQ.twoHanded(q.weapon)) ? null : n3ShieldJob(q.shield && q.shield.id);
   const over = j => { const s = j && h3Sheet(body, j, clip, false); if (s) g.drawImage(s, fr * C, row, C, C, X, Y, C, C); };   // v0.88: shield, weapon, helmet overlays (src/npc3d.js)
-  over(sj); over(wj); over(hj);
+  over(nj); over(bj); over(sj); over(wj); over(hj);   // neck and belt first: the helmet, weapon and shield sit over them
   return true;
+}
+/* stack one frame of each piece back to front, then outline the whole figure once (piece sheets carry no outline, so no seams
+   are drawn inside the body); the pack step's outline is 1 px, 4-neighbour, in the same brown */
+function h3Stack(ps, sx, sy, C) {
+  if (!H3.cv) { H3.cv = document.createElement('canvas'); H3.ov = document.createElement('canvas'); H3.cv.width = H3.cv.height = H3.ov.width = H3.ov.height = C + 2; }
+  const a = H3.cv.getContext('2d'), o = H3.ov.getContext('2d'); a.globalCompositeOperation = 'source-over'; a.clearRect(0, 0, C + 2, C + 2); a.imageSmoothingEnabled = false;
+  for (const im of ps) { const t = im.tint; a.drawImage(t ? t : im, sx, t ? 0 : sy, C, C, 1, 1, C, C); }   // a tinted piece is a one-row strip (n3Strip)
+  o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, C + 2, C + 2); for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) o.drawImage(H3.cv, dx - 1, dy - 1);
+  o.globalCompositeOperation = 'source-in'; o.fillStyle = '#1c140e'; o.fillRect(0, 0, C + 2, C + 2); o.globalCompositeOperation = 'source-over'; o.drawImage(H3.cv, 0, 0); return H3.ov;
 }
 function drawPlayerAnim(g, e, x, y, col) {
   if (drawPlayer3D(g, e, x, y)) return true;
@@ -2821,7 +2936,7 @@ function refreshHud() {
   { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
-  $('#zone').textContent = ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || '';
+  { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
   { const ck = $('#clock'); ck.textContent = clockText(); ck.title = PERIOD_NAME[SIM.periodOf(hourOfDay())] + ' · day ' + (WS ? WS.clock.dayAt(GT) : 1); }
   const sb = $('#b-run'); sb.classList.toggle('on', !!P.sprintOn); sb.textContent = P.sprintOn ? 'Sprint on' : 'Sprint';
   { const wb = $('#b-war'); if (wb) { wb.classList.toggle('on', !!P.war); wb.textContent = P.war ? 'War' : 'Peace'; wb.setAttribute('aria-pressed', P.war ? 'true' : 'false'); } document.body.classList.toggle('warmode', !!P.war); }
@@ -2956,18 +3071,49 @@ function skillsPanel() {
   return ['Skills', h];
 }
 document.addEventListener('input', e => { if (e.target && e.target.id === 'skq') { SKUI.q = e.target.value; renderPanel(); } });
-/* ---------- NPC trainers (src/skills.js SK.TRAINERS): each profession teaches its own skills up to 30.0 at 1 gold per 0.1 ---------- */
+/* ---------- NPC trainers (src/skills.js SK.TRAINERS): each profession teaches its own skills up to 33.0 at 1 gold per 0.1 ----------
+   The player chooses how far each lesson goes (owner, 2026-12-03: "2 or 20 or 33", the trainer's limit 33.0): a "Train to" value
+   per skill, quick picks, and the price shown before paying. A lesson is paid in full or not given; it never takes the whole purse. */
 const trainerRole = n => n && n.role;
 const teachesHere = n => !!(SF.SK.TRAINERS[trainerRole(n)] && !SHOPS[n.role] && !(n.life && n.life.doing === 'sleep'));
+const TRUI = {};   // per skill: the value (tenths) the player wants to reach; kept while the panel redraws
+/* unchosen, a lesson goes to 33.0 when the purse pays for it, else as far as the purse goes; the price is shown either way */
+const trainTo = k => { const v = P.skills[k] ? P.skills[k].v : 0, t = TRUI[k]; if (Number.isFinite(t) && t > v) return Math.min(SF.SK.TRAIN_CAP, t);
+  const afford = P.freeLessons > 0 ? SF.SK.TRAIN_CAP : v + Math.floor(SF.count(P.pack, 'gold') / SF.SK.TRAIN_PRICE); return afford > v ? Math.min(SF.SK.TRAIN_CAP, afford) : SF.SK.TRAIN_CAP; };
+function trainQuoteUI(k) { return SF.SK.trainQuote(P, k, SF.count(P.pack, 'gold'), P.freeLessons > 0, trainTo(k)); }
+function trainOffer(k) { const q = trainQuoteUI(k);
+  if (q.ok) return { ok: true, text: `+${f1(q.tenths)} to ${f1(q.to)} · ${q.price ? q.price + ' gold, ' + (SF.count(P.pack, 'gold') - q.price) + ' left' : 'free'}` };
+  return { ok: false, text: q.short ? `+${f1(q.tenths)} costs ${q.price} gold; thou hast ${SF.count(P.pack, 'gold')}` : q.reason }; }
 function trainerRows(n) {
-  const gold = SF.count(P.pack, 'gold'), free = P.freeLessons > 0; let h = `<p class="note">I can teach these up to 30.0, at one gold for each tenth of a point. A lighter purse buys a shorter lesson. Skills on Hold or Lower cannot be taught.${free ? ` You still have ${P.freeLessons} free lesson${P.freeLessons > 1 ? 's' : ''} from before.` : ''}</p>`;
+  const gold = SF.count(P.pack, 'gold'), free = P.freeLessons > 0, cap = f1(SF.SK.TRAIN_CAP);
+  let h = `<p class="note">Choose how far each lesson goes, up to ${cap}. One gold for each tenth of a point; the price is shown before thou payest. Skills on Hold or Lower cannot be taught.${free ? ` You still have ${P.freeLessons} free lesson${P.freeLessons > 1 ? 's' : ''} from before.` : ''}</p>`;
   for (const k of SF.SK.TRAINERS[trainerRole(n)] || []) {
-    const s = P.skills[k], q = SF.SK.trainQuote(P, k, gold, free);
-    h += `<div class="row"><span class="nm">${SF.SKILL[k].n} <span class="note">${f1(s.v)}${q.ok ? ' → ' + f1(q.to) : ''}</span>${q.ok ? '' : `<br><span class="note">${esc(q.reason)}</span>`}</span><span class="v">${q.ok ? (q.price ? q.price + ' gp' : 'free') : ''}</span>${q.ok ? btn('train', 'Learn', { k }) : ''}</div>`;
+    const s = P.skills[k], top = SF.SK.trainQuote(P, k, 1e9, true);   // can this skill be taught at all (lock, 33.0, 700 cap, prerequisites)?
+    if (!top.ok) { h += `<div class="row trn-row"><span class="nm">${SF.SKILL[k].n} <span class="note">${f1(s.v)}</span><br><span class="note">${esc(top.reason)}</span></span></div>`; continue; }
+    const to = trainTo(k), o = trainOffer(k), plus = t => Math.min(top.to, s.v + t), afford = free ? top.to : Math.min(top.to, s.v + Math.floor(gold / SF.SK.TRAIN_PRICE));
+    const seen = new Set([top.to]), chip = (t, label, last) => { if (t <= s.v || (!last && seen.has(t))) return ''; seen.add(t); return btn('trto', label, { k, t }, t === to ? 'on' : ''); };
+    h += `<div class="row trn-row"><span class="nm">${SF.SKILL[k].n} <span class="note">${f1(s.v)}</span><br>`
+      + `<label class="note">Train to <input class="trn" type="number" inputmode="decimal" data-k="${k}" min="${f1(s.v + 1)}" max="${f1(top.to)}" step="0.1" value="${f1(Math.min(to, top.to))}" aria-label="Train ${esc(SF.SKILL[k].n)} to"></label> `
+      + chip(plus(10), '+1') + chip(plus(50), '+5') + chip(plus(100), '+10') + (afford > s.v && afford < top.to ? chip(afford, 'Purse') : '') + chip(top.to, f1(top.to), true)
+      + `<br><span class="note" id="trq-${k}">${esc(o.text)}</span></span><span class="v">${o.ok ? btn('train', 'Learn', { k }) : btn('train', 'Learn', { k }).replace('<button', '<button disabled')}</span></div>`;
   }
   return h;
 }
-function trainerPanel() { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; return [n.name, `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>` + trainerRows(n)]; }
+/* typing a value updates the price in place (a redraw would take the focus away) */
+document.addEventListener('input', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('trn') || !P) return; const k = t.dataset.k; if (!P.skills[k]) return;
+  const v = parseFloat(String(t.value).replace(',', '.')); TRUI[k] = Number.isFinite(v) ? Math.round(v * 10) : NaN;
+  const o = trainOffer(k), q = document.getElementById('trq-' + k), b = t.closest('.row') && t.closest('.row').querySelector('[data-a=train]');
+  if (q) q.textContent = o.text; if (b) b.disabled = !o.ok; });
+/* trainer onboarding: the nearest teacher (an arms trainer first), with a compass word and what they teach. short: help-panel form. */
+function trainerHint(short) {
+  const teach = e => !e.gone && e.kind === 'npc' && SF.SK.TRAINERS[e.role] && !SHOPS[e.role] && e.role !== 'guard' && e.role !== 'outlaw';
+  let best = null, bd = 1e9; for (const arms of [true, false]) { for (const e of ents) { if (!teach(e) || (arms && e.role !== 'trainer')) continue; const d = dist(e, P); if (d < bd) { bd = d; best = e; } } if (best && bd <= 160) break; }
+  if (!best || bd > 400) return short ? '' : 'Townsfolk teach the skills of their trade for gold. Tap one to see what they teach.';
+  const who = best.name.split(',')[0], where = bd < 6 ? 'right beside you' : `${Math.round(bd)} paces ${mypDirection(best.x - P.x, best.y - P.y)} of here`;
+  const sk = SF.SK.TRAINERS[best.role].slice(0, 4).map(k => SF.SKILL[k].n).join(', ');
+  return short ? `${who} (${where} now) teaches ${sk}.` : `Townsfolk teach their trade's skills for gold, up to ${f1(SF.SK.TRAIN_CAP)}. ${who}, ${where}, teaches ${sk}: tap them, choose how far to learn and see the price before you pay.`;
+}
+function trainerPanel() { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; return [n.name, `<div class="note" style="text-align:right">${SF.count(P.pack, 'gold')} gold</div>` + trainerRows(n) + gqHere(n).map(gqBlock).join('')]; }
 /* natural attributes with their locks (src/stats.js). Effective values (spells, equipment) show beside when they differ. */
 function statRowsHtml() { const b = SF.STATS.natural(P), L = P.statLocks || SF.STATS.newLocks(), sym = { raise: '▲', hold: '■', lower: '▼' };
   return SF.STATS.KEYS.map(k => { const eff = k === 'dex' ? P.dex + (P.eqDex || 0) : P[k]; const tip = SF.STATS.NAME[k] + ' is trained by ' + SF.STATS.trainedBy(k).join(', ');
@@ -3001,8 +3147,9 @@ const PANELS = {
     h += '<div class="sec">Pack</div>'; for (const it of P.pack.items) if (SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${btn('dep', 'Deposit', { u: it.uid })}</div>`;
     for (const s of SF.EQ.SLOT_IDS) { const it = P.equip[s]; if (it && SF.ITEMS[it.id].trade) h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))} <span class="note">worn</span></span>${btn('depeq', 'Deposit', { s })}</div>`; }
     return [P.talkTo ? P.talkTo.name : 'Bank', h]; },
-  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || []; const tab = PTAB || 'buy'; let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && mktPurse(n) !== null ? ' · keeper has ' + mktPurse(n) : ''}</span></div>`;
-    if (tab === 'learn') h += trainerRows(n);
+  shop: () => { const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const stock = SHOPS[n.role] || [], work = gqHere(n); const tab = PTAB || (work.some(id => gqReady(id) || (gq(id).s === 'done' && gqOwed(id))) ? 'work' : 'buy'); let h = `<div class="tabs">${btn('tab', 'Buy', { t: 'buy' }, tab === 'buy' ? 'ac' : '')}${btn('tab', 'Sell', { t: 'sell' }, tab === 'sell' ? 'ac' : '')}${SF.SK.TRAINERS[n.role] ? btn('tab', 'Lessons', { t: 'learn' }, tab === 'learn' ? 'ac' : '') : ''}${work.length ? btn('tab', 'Work' + (work.some(id => gq(id).s === 'none') ? ' !' : ''), { t: 'work' }, tab === 'work' ? 'ac' : '') : ''}${n.role === 'armourer' ? btn('tab', 'Repair', { t: 'repair' }, tab === 'repair' ? 'ac' : '') : ''}<span class="note" style="margin-left:auto">${SF.count(P.pack, 'gold')} gold${tab === 'sell' && mktPurse(n) !== null ? ' · keeper has ' + mktPurse(n) : ''}</span></div>`;
+    if (tab === 'work') h += work.map(gqBlock).join('');
+    else if (tab === 'learn') h += trainerRows(n);
     else if (tab === 'repair') h += mypRepairRows();   // paid repairs at Mynoc's armourer (src/mynoc-people.js)
     else if (tab === 'buy') for (const id of stock) { const p = mktPriceOf(n, id), left = mktLeft(n, id), out = left === 'sold out'; const st = SF.ITEMS[id].stack; h += `<div class="row">${rowIcon({ id })}<span class="nm">${esc(SF.itemName({ id, qty: 1 }))}${left ? ` <span class="note">${left}</span>` : ''}</span><span class="v">${p} gp</span>${out ? '' : btn('buy', 'Buy', { id, n: 1 })}${st && !out ? btn('buy', '×10', { id, n: 10 }) : ''}</div>`; }   // v0.92: today's price and what is left (src/market.js)
     else for (const it of P.pack.items) { if (!SF.ITEMS[it.id].trade || it.id === 'gold') continue; const p = mktSellPrice(n, it); h += `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span><span class="v">${p} gp ea</span>${btn('sell', 'Sell 1', { u: it.uid })}${it.qty > 1 ? btn('sell', 'All', { u: it.uid, all: 1 }) : ''}</div>`; }
@@ -3012,7 +3159,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper. Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to 30 for a gold piece a tenth.</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper. Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;
@@ -3041,9 +3188,12 @@ const ACT = {
   close: () => { closePanel(); snd('ui.close'); }, open: d => uiOpen(d.p), bag: () => uiOpen('bag'), gear: () => uiOpen('gear'), skills: () => uiOpen('skills'), spells: () => uiOpen('spells'), menu: () => uiOpen('menu'), logp: () => uiOpen('log'),
   hudmenu: () => { toggleMenu(); }, map: () => { closeMenu(); openScreen('map'); snd('ui.open'); }, scrclose: () => { closeMenu(); closeScreen(); snd('ui.close'); }, mapfit: () => { mapFit(); drawMap(); }, mapall: () => { mapFit(true); drawMap(); }, journal: () => { closeScreen(); uiOpen('journal'); },
   mgo: d => { closeMenu(true); closeScreen(); if (d.p === 'eqwin') openCharacter(); else ACT[d.p](); },
-  qaccept: () => { if (Q().beacon !== 0) return; Q().beacon = 1; snd('quest.accept'); SF.addItem(P.pack, SF.newItem('wick', 1)); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
-  qwick: () => { if (Q().beacon !== 1 || hasWick()) return; SF.addItem(P.pack, SF.newItem('wick', 1)); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
-  qturn: () => { if (Q().beacon !== 2) return; Q().beacon = 3; snd('quest.complete'); SF.addItem(P.pack, SF.newItem('bandage', 5)); SF.addItem(P.pack, SF.newItem('gold', 40)); log('Quest complete: A Light for the Quay. +5 bandages, +40 gold.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); closePanel(); save(); },
+  qaccept: () => { if (Q().beacon !== 0) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070');
+    Q().beacon = 1; snd('quest.accept'); log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); say(P.talkTo || QW(), 'Lantern Road, north. Stick to the road.'); closePanel(); save(); },
+  qwick: () => { if (Q().beacon !== 1 || hasWick()) return; if (!atBrann()) return; const r = SF.addItem(P.pack, SF.newItem('wick', 1), cap()); if (!r.ok) return log(`You have no room for the wick (${r.reason}).`, '#ffb070'); log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); save(); },
+  qturn: () => { if (Q().beacon !== 2) return; if (!atBrann()) return; const q = Q(); q.beacon = 3; q.owed = { bandage: 5, gold: 40 };   // done before paying: one reward only; what does not fit waits with Brann
+    snd('quest.complete'); log('Quest complete: A Light for the Quay.', '#7ee08a'); payBeacon(true); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); save(); renderPanel(true); },
+  qpay: () => { if (!atBrann()) return; payBeacon(); save(); renderPanel(true); },
   atk: toggleArm, war: () => toggleWar(), interact, bandother: () => firstAidOther(), allycmd: d => allyCommand(d.c),
   pool: d => { const n = SF.assignPool(P, d.k, 10); if (n) { log(`${SF.SKILL[d.k].n} +${f1(n)} from the skill reform (${f1(P.skillPool)} left).`, '#7fd4ff'); save(); } else log('That skill or your total is at its cap.', '#ffb070'); renderPanel(); }, cancel: () => { if (P.armed) P.calmOn = P.sel; P.armed = false; if (P.prep || P.held) cancelCast(); AIM = null; if (PICKT) { PICKT = null; log("Targeting cancelled."); } P.batch = null; if (P.task) { log(P.task.label + ' cancelled.'); P.task = null; } P.meditating = null; },
   cycle: () => { const L = ents.filter(e => e.kind === 'mon' && alive(e) && dist(e, P) < 16 && los(P, e)).sort((a, b) => dist(a, P) - dist(b, P)); if (!L.length) return log('No creatures in sight.'); const i = L.indexOf(P.sel); P.sel = L[(i + 1) % L.length]; },
@@ -3078,9 +3228,11 @@ const ACT = {
   nrepair: d => { mypRepair(d); renderPanel(); },
   sell: d => { const it = findU(P.pack, d.u); if (!it) return; if (it.starter) return log('Merchants do not buy back starter gear.', '#ffb070'); const q = mktSell(P.talkTo, it, d.all ? it.qty : 1); if (!q.ok) { say(P.talkTo, q.reason); return log(q.reason, '#ffb070'); } const n = q.qty, g = q.gold; if (q.short) say(P.talkTo, 'That is all I can pay for today.'); it.qty -= n; if (it.qty <= 0) P.pack.items.splice(P.pack.items.indexOf(it), 1); P.pack.ver++; SF.addItem(P.pack, SF.newItem('gold', g)); snd('loot.coin'); renderPanel(); },
   train: d => { const n = P.talkTo; if (!n || dist(n, P) > 4 || !(SF.SK.TRAINERS[trainerRole(n)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
-    const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free); if (!q.ok) return log(q.reason, '#ffb070');
+    if (d.t !== undefined) TRUI[d.k] = +d.t;
+    const free = P.freeLessons > 0, q = SF.SK.train(P, d.k, SF.count(P.pack, 'gold'), free, trainTo(d.k)); if (!q.ok) { say(n, q.reason); log(q.reason, '#ffb070'); return renderPanel(); }
     if (q.price) SF.removeQty(P.pack, 'gold', q.price); else P.freeLessons--;
-    say(n, q.full ? 'That is all I can teach thee.' : 'That is all thy gold will buy.'); log(`${n.name.split(',')[0]} teaches you ${SF.SKILL[d.k].n}: ${f1(q.to - q.tenths)} → ${f1(q.to)}${q.price ? ' for ' + q.price + ' gold' : ' (a free lesson)'}.`, '#7fd4ff'); snd('loot.coin'); save(); renderPanel(); },
+    delete TRUI[d.k]; say(n, q.full ? 'That is all I can teach thee.' : 'Practise what I have shown thee.'); log(`${n.name.split(',')[0]} teaches you ${SF.SKILL[d.k].n}: ${f1(q.to - q.tenths)} → ${f1(q.to)}${q.price ? ' for ' + q.price + ' gold' : ' (a free lesson)'}.`, '#7fd4ff'); snd('loot.coin'); save(); renderPanel(); },
+  trto: d => { if (!P.skills[d.k]) return; TRUI[d.k] = +d.t; renderPanel(); },
   skgrp: d => { SKUI.closed[d.g] = !SKUI.closed[d.g]; renderPanel(); },
   skview: () => { SKUI.real = !SKUI.real; renderPanel(); },
   skuse: d => { const id = SKILL_ABIL[d.k]; if (!id) return; closePanel(); useAbility(id); },
@@ -3182,7 +3334,7 @@ function finishStroke(n) {
     st.n--; if (st.n <= 0) st.t = GT + nodeRegion(n.x, n.y).refill;
     log(`You ${sk === 'mining' ? 'break loose' : 'fell'} ${q} ${SF.ITEMS[id].n.toLowerCase()}${mat !== SF.commonOf(sk) ? '!' : '.'}`, mat !== SF.commonOf(sk) ? '#ffe08a' : undefined);
     if (sk === 'mining' && R() < .12) { const r2 = SF.addItem(P.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) log('Two iron shards come away with it.'); else log('Two iron shards fell away: no room.', '#a8a8a8'); }
-    questEvent({ type: 'harvest', skill: sk, mat, qty: q, quay: isQuayNode(n.x, n.y) }); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: id, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
+    questEvent({ type: 'harvest', skill: sk, mat, qty: q, quay: isQuayNode(n.x, n.y), mine: abMineAt(n.x, n.y) > 0 }); simEmit('ResourceGathered', { actor: aidOf(P), skill: sk, item: id, qty: q, node: n.y * W + n.x, x: n.x, y: n.y });
   } else log({ lumberjacking: 'You chop but get nothing usable.', mining: 'You break loose rock but no ore.' }[sk]);
   sndAt(sk === 'mining' ? 'gather.mine' : 'gather.chop', { x: n.x + .5, y: n.y + .5 }); skillUse(sk, hch, hit, null, win);
   if (tl.it && spendTool(tl.it)) log('Your ' + SF.ITEMS[tl.id].n.toLowerCase() + ' breaks.', '#ff6a5a');
@@ -3208,6 +3360,9 @@ TASKS.survey = t => {
 
 /* ---------- guild quests (§8): a sibling dictionary beside quest.beacon ---------- */
 const GUILDS = [
+  { k: 'abmine', n: 'The King’s Mine', npc: 'miner', town: 'abeerdoom', who: 'Greta Delve, mine foreman', where: 'at the King’s Mine', buys: 'Teaches mining. Her miners work the mountain face by the mine mouth and smelt at the mine forge.', q: ['FI1'] },
+  { k: 'abbarracks', n: 'The Royal Barracks', npc: 'trainer', town: 'abeerdoom', who: 'Sergeant-at-arms Roderic Hale', where: 'in the Royal Barracks, in the castle courtyard', buys: 'Teaches the weapon skills. Drills recruits for the watch in the yard by the barracks.', q: ['BW1', 'CG1'] },
+  { k: 'abforgeyard', n: 'The Mine Forge', npc: 'smith', town: 'abeerdoom', who: 'Tobias Ironhand, mine-forge smith', where: 'at the mine forge, west of the King’s Mine mouth', buys: 'Teaches smithing. Forges blades for Hammer & Mail.', q: ['ED1'] },
   { k: 'mining', n: 'Mining', npc: 'assay', who: 'Dena, assaymaster', buys: 'Buys named ore and ingots, and pays for prospecting.', q: ['M1'] },
   { k: 'smithing', n: 'Blacksmithing', npc: 'qsmith', who: 'Mara, quay smith', buys: 'Buys fittings and arms, and orders repairs.', q: ['S1'] },
   { k: 'woodworking', n: 'Woodworking', who: 'Elin, timber scaler', buys: 'Buys boards, handles and seasoned stock.', later: true },
@@ -3228,84 +3383,196 @@ const GQD = {
       { t: 'Forge 8 iron rivets at the anvil (Mara lends tongs there)', short: 'Forge iron rivets', need: 8, ev: e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0, at: () => QUAY_ANVIL() },
       { t: 'Give Mara 4 iron rivets (keep the other four)', short: 'Give Mara 4 rivets', deliver: { id: 'rivet', mat: 'iron', n: 4 }, at: () => npcBy('qsmith') }],
     reward: { gold: 15, pins: ['anvil'], ledger: true }, done: '“That will hold. Keep the other four — a carpenter will want them for hinges. Here is my supply ledger.”',
-    next: 'An Edge for Brine Road (Blacksmithy 20) opens in a later build.' } };
+    next: 'An Edge for Brine Road (Blacksmithy 20) opens in a later build.' },
+  /* Abeerdoom skill tutorial 1 (docs/design/ABEERDOOM_TUTORIAL_QUEUE.md): any character may take it, a pure miner included. Smelting rolls Blacksmithy, not Mining, so the step
+     shows the real chance and a failed try (which costs 1 ore) is answered by pointing back to the same mine face. Same state dictionary as the Quay guild quests: no save change. */
+  FI1: { id: 'FI1', guild: 'abmine', npc: 'miner', town: 'abeerdoom', skill: 'mining', min: 0, n: 'First Iron',
+    say: '“Everyone who swings a pick here starts the same way: ore, then a bar. Work the mountain face by the mine mouth until you have three iron ore, smelt a bar at the mine forge, and show it to me. I will give you a fresh pick and a purse for it. Keep the bar.”',
+    steps: [
+      { t: 'Mine 3 iron ore with a pickaxe at the mountain face by the King’s Mine mouth', short: 'Mine iron ore at the King’s Mine face', need: 3, ev: e => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && e.mine ? e.qty : 0, at: () => abMineFace() },
+      { t: () => `Smelt 1 iron bar at the mine forge, west of the mine mouth (${abSmeltPct()}% per try for you; a failed try uses up 1 ore, so mine more at the same face if you run short)`, short: () => `Smelt an iron bar at the mine forge (${abSmeltPct()}% a try)`, need: 1, ev: e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0, at: () => SF.countMat(P.pack, 'ore', 'iron') >= 3 ? abMineForge() : abMineFace() },
+      { t: 'Show Greta Delve an iron bar (you keep it)', short: 'Show Greta your bar', show: () => SF.count(P.pack, 'ironbar') >= 1, at: () => gqNpc(GQD.FI1) }],
+    reward: { gold: 20, items: [{ id: 'pickaxe', starter: true }], pins: ['abmine', 'abforge'] }, done: '“Good clean bar. The pick is yours, and the purse. Tobias Ironhand at the mine forge turns bars into blades, if you want to see it worked.”',
+    next: 'Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail (Blacksmithy 10).' },
+  /* Abeerdoom skill tutorials 2 (Stage 2, docs/design/ABEERDOOM_TUTORIAL_QUEUE.md). Practice creatures (tutSpawn) rise only for a character
+     on the step, are never saved and hit softly; a kill counts only by your own weapon (questEvent 'kill' from killMon), never a guard's. */
+  BW1: { id: 'BW1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', skill: 'swordsmanship', min: 0, n: 'A Blade for the Watch',
+    say: '“The watch needs hands that know a blade. Rats nest under the barracks floor and come up into the yard: put down two of them. Weapon in hand, and in war mode, mind: nobody swings from peace. My men stay out of it. A rat counts only if your own steel kills it.”',
+    steps: [
+      { t: 'Take a weapon in hand: a sword (Hale lends one if you have none), a mace or a spear', short: 'Equip a sword', have: () => tutMelee(wDef()), at: () => gqNpc(GQD.BW1) },
+      { t: () => `Go out to the practice yard south of the barracks, enter war mode (${tutWarKey()}) and defeat 2 rats with your weapon`, short: 'Defeat rats in the barracks yard', need: 2, ev: e => e.type === 'kill' && e.mon === 'rat' && TUT_MELEE.includes(e.wskill) ? 1 : 0, at: () => TUT_SPOT.yard() }],
+    reward: { gold: 15, items: [{ id: 'bandage', qty: 5, n: '5 bandages' }] }, done: '“Clean work. Bandages for the next fight; it will hit harder. If you want a real test, the dead walk in the cemetery past the north road. Ask me about the Cemetery Gate.”',
+    next: 'The Cemetery Gate: Hale’s optional follow-up, one skeleton for 10 gold.' },
+  CG1: { id: 'CG1', guild: 'abbarracks', npc: 'trainer', town: 'abeerdoom', giver: 'Sergeant-at-arms Roderic Hale', after: 'BW1', skill: 'swordsmanship', min: 0, n: 'The Cemetery Gate',
+    say: '“The cemetery past the north road is unguarded ground. One restless skeleton haunts the gate itself. Put it down with your weapon and report back. Go by day: at night the dead rise in numbers. If it goes badly, run east out of the gate; the watch post stands just outside and the dead do not cross into the city.”',
+    steps: [
+      { t: () => `Defeat a skeleton at the cemetery gate, north of the castle (${tutDay() ? 'daylight now: a good time' : 'it is night: more of the dead are up, better wait for day'}; retreat east to the watch post if you are hurt)`, short: 'Defeat a skeleton at the cemetery gate', need: 1, ev: e => e.type === 'kill' && e.mon === 'skeleton' && TUT_MELEE.includes(e.wskill) ? 1 : 0, at: () => TUT_SPOT.grave() }],
+    reward: { gold: 10 }, done: '“That is a soldier’s work. The watch will know your name.”',
+    next: 'Hale’s other drills (archery, wrestling) open in a later build.' },
+  ED1: { id: 'ED1', guild: 'abforgeyard', npc: 'smith', town: 'abeerdoom', giver: 'Tobias Ironhand', skill: 'blacksmithy', min: 10, n: 'An Edge for Hammer & Mail',
+    say: '“Hammer & Mail sells what I forge, and I take no edge from a stranger without seeing it made. Here are practice bars and straps; tongs too, if you have none. Stand by my anvil, open crafting, choose Weapons, then Dagger, in iron, and forge one. Bring it to me.”',
+    grant: [{ id: 'ironbar', qty: 3 }, { id: 'strap', qty: 3 }, { id: 'tongs', qty: 1, starter: true, ifNone: true }],
+    under: 'Below Blacksmithy 10 the dagger is beyond you. Buy a lesson from me (Learn), or forge rivets until you reach 10, then come back.',
+    steps: [
+      { t: () => `Forge 1 iron dagger at the mine forge anvil with tongs (${tutDaggerPct()}% a try for you; a failed try uses up the bar and the strap)`, short: () => `Forge an iron dagger at the mine forge (${tutDaggerPct()}% a try)`, need: 1, ev: e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' ? e.qty : 0, at: () => TUT_SPOT.anvil() },
+      { t: 'Give Tobias Ironhand the dagger you forged', short: 'Give Tobias the dagger', deliver: { id: 'dagger', mat: 'iron', n: 1, fresh: true }, at: () => gqNpc(GQD.ED1) }],
+    reward: { gold: 20, items: [{ id: 'tongs', starter: true }] }, done: '“A true edge. That one goes on Hammer & Mail’s rack. Take the purse, and fresh tongs: yours are worn by now.”',
+    next: 'More of Tobias’s work opens in a later build.' } };
+/* Stage 2 helpers: the melee weapon families Hale drills, the war-mode key, day and night, the dagger chance, and where the work is */
+const TUT_MELEE = ['swordsmanship', 'macefighting', 'fencing'];
+const tutMelee = w => !!w && TUT_MELEE.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
+const tutWarKey = () => 'Tab on a keyboard, the War button on a phone';
+const tutDay = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() : 12; return h >= 6 && h < 20; };
+const tutDaggerPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.dagger, 'iron').chance * 100);
+const TUT_SPOT = {
+  yard: () => { const a = (typeof AB_PLAN !== 'undefined' && AB_PLAN.anchors.barracks_door) || [351.5, 959.4]; return { x: a[0] - 7, y: a[1] + 3.6 }; },   // the grass yard south of the barracks, west of the path
+  grave: () => { const g = (typeof AB_PLAN !== 'undefined' && AB_PLAN.grave) || [292, 808, 356, 872], c = (typeof AB_CEM !== 'undefined' && AB_CEM.gate) || [839, 840]; return { x: g[2] - 8.5, y: c[0] + 1 }; },   // just inside the gate in the east fence
+  anvil: () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_forge) || { x: 566.5, y: 855.6 }, f = STATIONS.find(t => t.k === 'anvil' && t.town === 'abeerdoom' && Math.hypot(t.x + .5 - a.x, t.y + .5 - a.y) < 6); return f ? { x: f.x, y: f.y + 1 } : { x: a.x, y: a.y }; } };
+/* the practice creatures: two yard rats while the rat step is open and you are near; one weakened skeleton at the cemetery gate while the
+   follow-up is open. quest-flagged (never saved, always simulated near you, allowed on guarded ground like the wreck crab); gone when the step is done */
+const TUT_PRACTICE = {
+  yard: { q: 'BW1', step: 1, type: 'rat', n: 2, name: 'barracks rat', hp: 14, soft: [2, 4], near: 30, every: 6 },
+  grave: { q: 'CG1', step: 0, type: 'skeleton', n: 1, name: 'restless skeleton', hp: 30, soft: [4, 8], near: 26, every: 20 } };
+function tutTick() {
+  for (const k in TUT_PRACTICE) { const c = TUT_PRACTICE[k], q = gq(c.q), on = q.s === 'active' && gqStep(c.q) === c.step && MON[c.type], at = TUT_SPOT[k](), mine = ents.filter(e => e.kind === 'mon' && e.quest === k && !e.gone && !e.dead);
+    if (!on || Math.hypot(P.x - at.x, P.y - at.y) > c.near * 2.5) { for (const m of mine) if (!m.target) rmEnt(m); continue; }
+    if (Math.hypot(P.x - at.x, P.y - at.y) > c.near || mine.length >= c.n || GT < (TUT_PRACTICE[k].next || 0)) continue;
+    c.next = GT + c.every; for (let i = mine.length; i < c.n; i++) tutSpawn(k, c, at, i); }   // the whole drill at once; a lost one comes back after c.every seconds
+}
+function tutSpawn(k, c, at, j) {
+  for (let i = j || 0; i < 14; i++) { const a = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = at.x + Math.cos(a) * r, y = at.y + Math.sin(a) * r; if (!canStand({ kind: 'mon', quest: k }, x, y)) continue;
+    return addEnt({ kind: 'mon', type: c.type, quest: k, name: c.name, x, y, hp: c.hp, max: c.hp, soft: c.soft, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 }); }
+  return null;
+}
 function gqAll() { const q = Q(); return q.guild || (q.guild = {}); }
 function gq(id) { const g = gqAll(); return g[id] || { s: 'none' }; }
 const npcBy = role => ents.find(e => e.kind === 'npc' && e.role === role);
 const markedFace = () => { const [x, y] = QUAY_ROCKS[1]; return { x, y }; };
+/* the giver of a quest: a quest that names a town (Abeerdoom's Greta) finds its NPC there, so Mynoc's miner is never mistaken for her */
+const gqGiver = (d, n) => n.role === d.npc && (!d.town || n.town === d.town) && (!d.giver || (n.name || '').startsWith(d.giver));   // two smiths work in Abeerdoom: the quest names its own
+const gqNpc = d => ents.find(e => e.kind === 'npc' && gqGiver(d, e));
+const stepShort = s => typeof s.short === 'function' ? s.short() : s.short;
+const stepText = s => typeof s.t === 'function' ? s.t() : s.t;
+const abMineFace = () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_mouth) || { x: 591.5, y: 846.6 }; return { x: a.x, y: a.y - 1.5 }; };
+const abMineForge = () => { const a = (typeof AB !== 'undefined' && AB.anchors && AB.anchors.mine_forge) || { x: 566.5, y: 855.6 }, f = STATIONS.find(t => t.k === 'forge' && t.town === 'abeerdoom' && Math.hypot(t.x + .5 - a.x, t.y + .5 - a.y) < 6); return f ? { x: f.x, y: f.y + 1 } : { x: a.x, y: a.y }; };   // the forge itself, so the guide arrow leads to a spot where crafting works
+const abSmeltPct = () => Math.round(SF.craftPlan(P, P.pack, SF.RECIPE.ironbar, 'iron').chance * 100);
 /* step completion. Counter steps observe committed actions after acceptance. */
 function stepDone(d, q, i) {
   const s = d.steps[i];
   if (s.need) return (q.p[i] || 0) >= s.need;
   if (s.have) return s.have() || d.steps.slice(i + 1).some((s2, j) => s2.need && (q.p[i + 1 + j] || 0) > 0);
   if (s.show) return s.show();
-  if (s.deliver) return SF.countMat(P.pack, s.deliver.id, s.deliver.mat) >= s.deliver.n;
+  if (s.deliver) return dlvCount(s.deliver) >= s.deliver.n;
   return false;
 }
+const dlvOk = (v, it) => it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter);   // fresh: never the starter kit's own copy
+const dlvCount = v => P.pack.items.reduce((a, it) => a + (dlvOk(v, it) ? it.qty : 0), 0);
+function dlvTake(v) { if (dlvCount(v) < v.n) return false; let n = v.n; const c = P.pack; for (let i = c.items.length - 1; i >= 0 && n > 0; i--) { const it = c.items[i]; if (!dlvOk(v, it)) continue; const t = Math.min(n, it.qty); it.qty -= t; n -= t; if (it.qty <= 0) c.items.splice(i, 1); } c.ver++; return true; }
 function gqStep(id) { const d = GQD[id], q = gq(id); if (q.s !== 'active') return -1; for (let i = 0; i < d.steps.length; i++) if (!stepDone(d, q, i)) return i; return d.steps.length; }
 const gqReady = id => gq(id).s === 'active' && gqStep(id) >= GQD[id].steps.length;
 function questEvent(e) {
   P.cx.eid = (P.cx.eid || 0) + 1; e.eid = P.cx.eid;
   for (const id in GQD) { const q = gq(id); if (q.s !== 'active') continue; const d = GQD[id]; let moved = false;
-    d.steps.forEach((s, i) => { if (!s.ev) return; const add = s.ev(e); if (!add) return; const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${s.t.replace(/ \(.*\)$/, '')} — done.`, '#ffe08a'); } });
+    d.steps.forEach((s, i) => { if (!s.ev) return; const add = s.ev(e); if (!add) return; const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add); if (q.p[i] !== before) { moved = true; if (q.p[i] >= s.need && before < s.need) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); } });
     if (moved && gqReady(id)) log(`${d.n}: return to ${GUILDS.find(g => g.k === d.guild).who.split(',')[0]}.`, '#ffe08a'); }
 }
+/* a guild quest's buttons act only beside its giver (the same rule as Brann's and the shop counters) */
+function gqAt(id) { const d = GQD[id], n = P.talkTo; if (d && n && !n.gone && !P.ghost && gqGiver(d, n) && dist(n, P) <= 4) return true; log('You are too far away.', '#ffb070'); closePanel(); return false; }
 function gqAccept(id) {
   const d = GQD[id]; if (gq(id).s !== 'none') return; if (sv(d.skill) < d.min) return log(`Needs ${SF.SKILL[d.skill].n} ${d.min}.`, '#ffb070');
+  if (d.after && gq(d.after).s !== 'done') return log(`Finish ${GQD[d.after].n} first.`, '#ffb070');
+  if (!gqGrant(gqGrantList(d))) return log('Your pack is too full to take the practice materials. Make room first.', '#ffb070');
   gqAll()[id] = { s: 'active', p: [], at: GT }; P.cx.track = id; snd('quest.accept');
-  log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
+  log(`Quest accepted: ${d.n}.`, '#ffe08a'); if (id === 'BW1') log(`Hale points out of the door: “The yard, south of the barracks. ${tutMelee(wDef()) ? 'Weapon in hand, war mode, and go.' : 'Take the sword from your pack in hand first.'}”`, '#b6a68a'); if (id === 'CG1') log(tutDay() ? 'The cemetery gate is north of the castle, past the north road. Daylight: a good time to go.' : 'It is night. More of the dead walk in the cemetery now; Hale would wait for day.', '#b6a68a'); if (id === 'ED1') log('Tobias’s anvil stands beside the mine forge. Open crafting there: Weapons, then Dagger, in iron.', '#b6a68a'); if (id === 'FI1') log('Take your own pickaxe to the mountain face by the King’s Mine mouth. Hal Brightwater sells one if you have none.', '#b6a68a'); if (id === 'M1' || id === 'S1') log('You may use the guild pick at the marked Quay faces' + (id === 'S1' ? ', and Mara\'s tongs at her anvil.' : '.'), '#b6a68a');
   save(); renderPanel(true);
 }
 function gqClaim(id) {
   const d = GQD[id], q = gq(id); if (q.s !== 'active' || !gqReady(id)) return;
-  for (const s of d.steps) if (s.deliver && !SF.removeMat(P.pack, s.deliver.id, s.deliver.mat, s.deliver.n)) return log('You no longer have what she asked for.', '#ffb070');
-  q.s = 'done'; q.doneAt = GT; q.pending = d.reward.gold;     // mark complete before paying: one reward only
+  for (const s of d.steps) if (s.deliver && !dlvTake(s.deliver)) return log('You no longer have what was asked for.', '#ffb070');
+  q.s = 'done'; q.doneAt = GT; q.pending = d.reward.gold; if (d.reward.items) q.pendingItems = d.reward.items.map(i => Object.assign({}, i));     // mark complete before paying: one reward only
   for (const p of d.reward.pins || []) addPin(p);
   if (d.reward.ledger) P.cx.ledger = true;
   if (P.cx.track === id) P.cx.track = null;
-  log(`Quest complete: ${d.n}. +${d.reward.gold} gold.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
+  log(`Quest complete: ${d.n}. +${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + (i.n || (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase())).join('')}.`, '#7ee08a'); snd('quest.complete'); payPending(id, true); save(); renderPanel(true);
 }
-function payPending(id, quiet) { const q = gq(id); if (!q.pending) return; const r = SF.addItem(P.pack, SF.newItem('gold', q.pending), cap()); if (r.ok) { q.pending = 0; if (!quiet) snd('loot.coin'); } else log('Your pack is full. Collect the reward from the mentor when you have room.', '#ffb070'); }
-const PIN_AT = { quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
+/* what a quest hands over on Accept: Hale's practice sword for a recruit with no melee weapon, Tobias's bars, straps and (when you have none) tongs.
+   All of it goes in or none of it does, so a full pack never half-starts a quest. */
+function gqGrantList(d) { const L = (d.grant || []).filter(g => !(g.ifNone && (findTool(g.id) || SF.count(P.pack, g.id)))); if (d.id === 'BW1' && !tutMelee(wDef()) && !P.pack.items.some(it => SF.ITEMS[it.id].wpn && tutMelee(SF.weaponOf(it)))) L.push({ id: 'sword', qty: 1, starter: true }); return L; }
+function gqGrant(L) { const added = [];
+  for (const g of L) { const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1); if (g.starter) it.starter = true;
+    if (!SF.addItem(P.pack, it, cap()).ok) { for (const a of added) SF.removeQty(P.pack, a.id, a.qty || 1); return false; } added.push(g); }
+  if (added.length) log('You receive ' + added.map(g => (g.qty || 1) + ' ' + SF.ITEMS[g.id].n.toLowerCase()).join(', ') + '.', '#7ee08a');
+  return true; }
+const gqOwed = id => { const q = gq(id); return !!(q.pending || (q.pendingItems && q.pendingItems.length)); };
+/* each part of the reward leaves the owed list only once it is in the pack, so a full pack never loses it and a second claim pays nothing */
+function payPending(id, quiet) { const q = gq(id); if (!gqOwed(id)) return; let full = false;
+  while (q.pendingItems && q.pendingItems.length) { const w = q.pendingItems[0], it = SF.newItem(w.id, w.qty || 1); if (w.starter) it.starter = true; const r = SF.addItem(P.pack, it, cap()); if (!r.ok) { full = true; break; } q.pendingItems.shift(); if (!quiet) snd('loot.coin'); }
+  if (!full && q.pending) { const r = SF.addItem(P.pack, SF.newItem('gold', q.pending), cap()); if (r.ok) { q.pending = 0; if (!quiet) snd('loot.coin'); } else full = true; }
+  if (full) log('Your pack is full. Collect the reward from the mentor when you have room.', '#ffb070'); }
+const PIN_AT = { abmine: () => Object.assign({ n: 'King’s Mine face' }, abMineFace()), abforge: () => Object.assign({ n: 'Mine forge' }, abMineForge()), quarry: () => ({ n: 'Quay quarry', x: 75.5, y: 282.5 }), forge: () => ({ n: 'Public forge', x: QUAY_FORGE().x, y: QUAY_FORGE().y }), anvil: () => ({ n: 'Mara\'s anvil', x: QUAY_ANVIL().x, y: QUAY_ANVIL().y }) };
 function addPin(k) { P.cx.pins = P.cx.pins || []; if (!P.cx.pins.some(p => p.k === k)) { const o = PIN_AT[k](); P.cx.pins.push({ k, n: o.n, x: o.x, y: o.y }); } }
 /* the tracked objective drives the HUD chip, map marker and the guide arrow */
 function guildObjective() {
   const id = P.cx && P.cx.track; if (!id || !GQD[id]) return null; const d = GQD[id], q = gq(id);
-  if (q.s === 'none') { const n = npcBy(d.npc); return { t: `Speak to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
+  if (q.s === 'none') { const n = gqNpc(d); return { t: `Speak to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
   if (q.s !== 'active') return null;
-  const i = gqStep(id); if (i >= d.steps.length) { const n = npcBy(d.npc); return { t: `Return to ${n.name.split(',')[0]}`, at: n, id }; }
-  const s = d.steps[i]; return { t: s.short + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
+  const i = gqStep(id); if (i >= d.steps.length) { const n = gqNpc(d); return { t: `Return to ${n ? n.name.split(',')[0] : 'the mentor'}`, at: n, id }; }
+  const s = d.steps[i]; return { t: stepShort(s) + (s.need ? ` · ${Math.min(q.p[i] || 0, s.need)}/${s.need}` : ''), at: s.at(), id };
+}
+const rwItem = i => i.n || 'a fresh ' + SF.ITEMS[i.id].n.toLowerCase();
+function gqRewardText(d) { return `${d.reward.gold} gold${(d.reward.items || []).map(i => ' and ' + rwItem(i)).join('')}`; }
+function gqBlock(id) {
+  const d = GQD[id], q = gq(id); let h = `<div class="sec">${esc(d.n)} <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span></div>`;
+  if (q.s === 'none' && d.after && gq(d.after).s !== 'done') return h + `<p class="note">After ${esc(GQD[d.after].n)}.</p>`;
+  if (q.s === 'none') { h += `<p>${d.say}</p>`; if (d.town) h += `<p class="note">Steps: ${d.steps.map(s => esc(stepShort(s))).join('; ')}. Reward: ${esc(gqRewardText(d))}.</p>`; h += sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">${d.under ? esc(d.under) + ' ' : ''}Come back at ${SF.SKILL[d.skill].n} ${d.min} (you have ${sv(d.skill).toFixed(1)}).</p>`; }
+  else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; if (gqMoreOk(id)) h += `<div class="row">${btn('gqmore', 'Ask for more practice iron', { q: id })}</div>`; }
+  else { h += `<p>${d.done}</p>`; if (gqOwed(id)) h += `<div class="row">${btn('gqpay', 'Collect ' + (q.pending ? q.pending + ' gold' : 'your reward') + ((q.pendingItems || []).length ? ' and ' + q.pendingItems.map(i => i.n || SF.ITEMS[i.id].n.toLowerCase()).join(', ') : ''), { q: id }, 'ac')}</div>`; h += `<p class="note">${esc(d.next)}</p>`; }
+  return h;
 }
 function guildPanel() {
-  const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const G = GUILDS.find(g => g.npc === n.role); let h = `<p class="note">${esc(G.buys)}</p>`;
-  for (const id of G.q) { const d = GQD[id], q = gq(id);
-    h += `<div class="sec">${esc(d.n)} <span class="note">· ${SF.SKILL[d.skill].n} ${d.min}</span></div>`;
-    if (q.s === 'none') { h += `<p>${d.say}</p>`; h += sv(d.skill) >= d.min ? `<div class="row">${btn('gqacc', 'Accept: ' + d.n, { q: id }, 'ac')}</div>` : `<p class="note">Come back at ${SF.SKILL[d.skill].n} ${d.min}.</p>`; }
-    else if (q.s === 'active') { h += stepList(id); h += gqReady(id) ? `<div class="row">${btn('gqclaim', d.steps.some(s => s.deliver) ? 'Hand over and claim' : 'Show and claim', { q: id }, 'ac')}</div>` : `<p class="note">${esc(npcTip(id))}</p>`; }
-    else { h += `<p>${d.done}</p>`; if (q.pending) h += `<div class="row">${btn('gqpay', 'Collect ' + q.pending + ' gold', { q: id }, 'ac')}</div>`; h += `<p class="note">${esc(d.next)}</p>`; } }
+  const n = P.talkTo; if (!n || dist(n, P) > 4) return null; const G = GUILDS.find(g => g.npc === n.role && !g.town); let h = `<p class="note">${esc(G.buys)}</p>`;
+  for (const id of G.q) h += gqBlock(id);
   if (n.role === 'qsmith' && P.cx.ledger) h += ledgerHtml();
   return [n.name, h];
 }
+/* a giver who also teaches or sells (Greta Delve) keeps her lessons; her quest sits under them */
+const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n));
+/* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
+const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
+function gqMore(id) { if (!gqMoreOk(id)) return; if (!gqGrant([{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }])) return log('Make room in your pack first.', '#ffb070'); gq(id).more = 1; say(P.talkTo, 'Two more. Steady hands this time.'); save(); renderPanel(true); }
 function npcTip(id) {
+  if (id === 'BW1') return gqStep(id) === 0 ? '“Take the sword in hand first. Open your pack and equip it.”' : '“The yard, south of the barracks. War mode, then strike.”';
+  if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';
+  if (id === 'ED1') { const i = gqStep(id); return i === 0 ? (findTool('tongs') ? '“My anvil, beside the forge. Weapons, then Dagger, in iron.”' : '“No tongs? Hal Brightwater sells them on the square.”') : '“Let me see it.”'; }
+  if (id === 'FI1') { const i = gqStep(id), ore = SF.countMat(P.pack, 'ore', 'iron'); return i === 0 ? (findTool('pickaxe') ? '“Right at the mine mouth, on the mountain face. Swing at the rock.”' : '“No pick? Hal Brightwater sells them on the square.”') : i === 1 ? (ore >= 3 ? '“The mine forge is west of here. Open crafting at the forge and smelt iron.”' : '“A bad smelt eats an ore. Back to the same face for another three.”') : '“Show me the bar, and keep it.”'; }
   if (id === 'M1') return findTool('pickaxe') ? 'The marked faces are just west of here.' : 'No pick? Use mine at the marked faces just west of here.';
   if (id === 'S1') { const i = gqStep(id); return i === 0 ? '“Harl sells bars for 16 gold, or Dena will show you the quarry.”' : i === 1 ? '“Stand between the forge and my anvil. Mind your bar — a bad strike wastes it.”' : '“Four, and the rest are yours.”'; }
   return '';
 }
 function stepList(id) {
   const d = GQD[id], q = gq(id), cur = gqStep(id);
-  return '<ol class="steps">' + d.steps.map((s, i) => { const ok = stepDone(d, q, i); const prog = s.need ? ` <span class="note">${Math.min(q.p[i] || 0, s.need)}/${s.need}</span>` : s.deliver ? ` <span class="note">${SF.countMat(P.pack, s.deliver.id, s.deliver.mat)} in pack</span>` : ''; return `<li class="${ok ? 'ok' : i === cur ? 'cur' : ''}">${esc(s.t)}${prog}</li>`; }).join('') + '</ol>';
+  return '<ol class="steps">' + d.steps.map((s, i) => { const ok = stepDone(d, q, i); const prog = s.need ? ` <span class="note">${Math.min(q.p[i] || 0, s.need)}/${s.need}</span>` : s.deliver ? ` <span class="note">${SF.countMat(P.pack, s.deliver.id, s.deliver.mat)} in pack</span>` : ''; return `<li class="${ok ? 'ok' : i === cur ? 'cur' : ''}">${esc(stepText(s))}${prog}</li>`; }).join('') + '</ol>';
 }
 function ledgerHtml() {
   return `<div class="sec">Supply ledger</div><div class="kv"><span>Iron bar</span><span>Harl, smith · ${SF.PRICES.ironbar} g</span><span>Leather strap</span><span>Pell, bowyer · ${SF.PRICES.strap} g</span><span>Pickaxe</span><span>Gus, provisioner · ${SF.PRICES.pickaxe} g</span><span>Smith tongs</span><span>Gus, provisioner · ${SF.PRICES.tongs} g</span><span>Repair kit</span><span>Gus or Pell · ${SF.PRICES.repairkit} g</span><span>Coloured ore</span><span>Miners only. No shop sells it.</span></div>`;
 }
+/* creator recommendations (P.cx.recs, written once at creation from the chosen skills): they only suggest; nothing is accepted until the player speaks to the giver and presses Accept */
+function gqRecHtml() {
+  const rc = (P.cx.recs || []).filter(r => GQD[r.q] && gq(r.q).s === 'none'); if (!rc.length || P.cx.recHide) return '';
+  return '<div class="sec">Suggested for you</div>' + rc.map(r => { const d = GQD[r.q], n = gqNpc(d), who = n ? n.name.split(',')[0] : 'the mentor', G = GUILDS.find(g => g.k === d.guild);
+    return `<p>You chose ${esc(r.skills.join(' and '))}. ${esc(who)} offers <b>${esc(d.n)}</b>: ${esc(gqRewardText(d))}. Walk to ${esc(who)} ${esc(G.where || '')}, read the work and decide.</p><div class="row">${btn('gqtrack', P.cx.track === r.q ? 'Tracking ' + esc(who) : 'Track ' + esc(who), { q: r.q }, P.cx.track === r.q ? 'ac' : '')}</div>`; }).join('') + `<div class="row">${btn('gqrechide', 'Later')}</div>`;
+}
 function guildJournal() {
-  let h = '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
-  for (const G of GUILDS) {
+  const home = P.created && P.created.town === 'abeerdoom', gl = GUILDS.filter(G => !G.town || G.town === 'abeerdoom').sort((a, b) => (home ? !!b.town - !!a.town : 0));
+  let h = home ? '<p class="note">Work is on offer in Abeerdoom, and four guilds work by the Saltmarsh Quay bank. Anyone may take any path, in any order, at any time.</p>' : '<p class="note">Four guilds work within a short walk of the Quay bank. Paths run in order; start any of them at any time.</p>';
+  h += gqRecHtml();
+  for (const G of gl) {
     h += `<div class="sec">${G.n} <span class="note">· ${esc(G.who)}</span></div>`;
     if (G.later) { h += '<p class="note">This guild opens in a later build.</p>'; continue; }
     for (const id of G.q) { const d = GQD[id], q = gq(id), tr = P.cx.track === id;
       const tb = q.s !== 'done' ? btn('gqtrack', tr ? 'Tracking' : 'Track', { q: id }, tr ? 'ac' : '') : '';
-      if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${SF.SKILL[d.skill].n} ${d.min} · speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
+      if (q.s === 'none' && d.after && gq(d.after).s !== 'done') h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> <span class="note">after ${esc(GQD[d.after].n)}</span></span></div>`;
+      else if (q.s === 'none') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b> <span class="note">${SF.SKILL[d.skill].n} ${d.min} · speak to ${esc(G.who.split(',')[0])}</span></span>${tb}</div>`;
       else if (q.s === 'active') h += `<div class="row"><span class="nm"><b>${esc(d.n)}</b>${gqReady(id) ? ' <span class="note">ready to hand in</span>' : ''}</span>${tb}</div>` + stepList(id);
       else h += `<div class="row"><span class="nm" style="opacity:.6"><b>${esc(d.n)}</b> · complete</span></div><p class="note">${esc(d.next)}</p>`; } }
   if (P.cx.ledger) h += ledgerHtml();
@@ -3410,7 +3677,9 @@ Object.assign(ACT, {
   cmat: d => { CUI.mat = d.m; renderPanel(); }, cn: d => { CUI.n = cl(CUI.n + +d.d, 1, 20); renderPanel(); }, cmark: () => { P.cx.mark = !P.cx.mark; renderPanel(); },
   cmake: d => { startCraft(CUI.rid, +d.n, CUI.mat, CUI.sec); renderPanel(); },
   survey: () => startSurvey(P.sel),
-  gqacc: d => gqAccept(d.q), gqclaim: d => gqClaim(d.q), gqpay: d => { payPending(d.q); save(); renderPanel(true); },
+  gqacc: d => gqAt(d.q) && gqAccept(d.q), gqclaim: d => gqAt(d.q) && gqClaim(d.q), gqpay: d => { if (!gqAt(d.q)) return; payPending(d.q); save(); renderPanel(true); },
+  gqmore: d => gqAt(d.q) && gqMore(d.q),
+  gqrechide: () => { P.cx.recHide = true; save(); renderPanel(true); },
   gqtrack: d => { P.cx.track = P.cx.track === d.q ? null : d.q; renderPanel(true); },
   jtab: d => { PTAB = d.t; renderPanel(true); snd('ui.page'); } });
 PANELS.craft = craftPanel; PANELS.guild = guildPanel;
@@ -3662,6 +3931,7 @@ function saveData() {
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     c.bandage = bandageSave();
     c.procCd = SF.PROC.cdSave(P.procCd, GT);   // V1.1: proc cooldowns survive a reload (seconds left)
+    c.consumeCd = SF.consumeCdSave(P.cd, P.consumeGap, GT);   // SF-QA-010: potion and flask cooldowns and the shared gap survive a reload (seconds left)
     c.prepEscrow = P.prep ? { id: P.prep.sp.id, items: P.prep.escrow.items.slice(), mana: P.prep.escrow.mana } : null;
     c.poisonState = P.poison ? { tier: P.poison.tier, ticks: P.poison.ticks, in: Math.max(0, Math.round((P.poison.next - GT) * 10) / 10) } : null;
     if (P.base) Object.assign(c, P.base); c.magery = { mig: (P.mg && P.mg.mig) || 0 };
@@ -3672,7 +3942,7 @@ function saveData() {
     const pets = ents.filter(e => e.kind === 'pet' && e.type && !e.summon && !e.gone && e.hp > 0).map(e => ({ type: e.type, hp: e.hp, order: e.order === 'stay' ? 'stay' : 'follow', slots: e.slots, name: e.name, dx: e.x - P.x, dy: e.y - P.y, x: e.x, y: e.y, aid: e.actorId || null, owner: e.owner || P.charId || null, loyal: e.loyal, fedAgo: GT - (e.fedAt || GT) }));   // v0.33.1: x/y (where a staying pet waits), aid (its actor id) and owner; dx/dy stay for older builds
     const nodes = []; for (const [k, o] of RES) nodes.push([k, o.gen || 1, o.spec || 0, o.n, o.max || 0, Math.round(o.t * 10) / 10]);
     const ally = allySave(); if (ally) { Object.values(ally.equip || {}).forEach(scan); ally.pack.forEach(scan); if (ally.body) ally.body.items.forEach(scan); }
-    npcdScanItems(scan); remainsScan(scan); lifeScanItems(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43): real uids
+    npcdScanItems(scan); remainsScan(scan); lifeScanItems(scan); ecoScanItems(scan);   // townsfolk bodies (v0.39), creature remains and the merchant's cargo (v0.43), rolled creature packs (SF-QA-024): real uids
     const adv = advSave(); advScanItems(adv, scan);   // NPC adventurers (v0.36): their items carry real uids
     return { v: SAVE_VERSION, char: c, corpses, piles, chests, pets, nodes, ally, sim: WS ? WS.save() : null, eco: ecoSave(), life: lifeSave(), adv, remains: remainsSave(), uid: maxUid + 1, gt: GT, savedAt: Date.now(), tab: TAB_ID };
   }
@@ -3763,12 +4033,24 @@ function showRecovery() { CCD.screen = 'home'; ccRender(); }
 /* where a saved pet appears (v0.33.1). A pet told to stay waits where it was left: the saved x/y, or for saves from before v0.33.1
    the character's saved position plus the saved offset (the same point). It is checked to be on the map and on standable ground;
    otherwise, and for a following pet, it appears beside you as before (offset kept when it was near, else one step east). */
+function petFreeSpot(ox, oy, kind) {                                         // nearest legal tile to (ox, oy): bounded, deterministic ring search, no two pets on one spot
+  const spot = { kind: 'pet', type: kind }, taken = (x, y) => ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - x, e.y - y) < .45);
+  for (let r = 0; r <= 5; r += .5) for (let k = 0, n = r ? Math.round(r * 8) : 1; k < n; k++) {
+    const a = k / n * Math.PI * 2, x = ox + Math.cos(a) * r, y = oy + Math.sin(a) * r;
+    if (x >= 0 && y >= 0 && x < W && y < H && canStand(spot, x, y) && !taken(x, y)) return { x, y }; }
+  return null;
+}
 function petLoadPos(pt, c) {
   const fin = Number.isFinite, near = Math.hypot(pt.dx || 0, pt.dy || 0) < 12, beside = { x: P.x + (near && fin(pt.dx) ? pt.dx : 1), y: P.y + (near && fin(pt.dy) ? pt.dy : 0) };
-  if (pt.order !== 'stay') return beside;
-  const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
-  if (fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H && canStand({ kind: 'pet', type: pt.type }, x, y)) return { x, y };
-  return beside;
+  const legal = p => p.x >= 0 && p.y >= 0 && p.x < W && p.y < H && canStand({ kind: 'pet', type: pt.type }, p.x, p.y) && !ents.some(e => e.kind === 'pet' && !e.gone && Math.hypot(e.x - p.x, e.y - p.y) < .45);
+  if (pt.order === 'stay') {
+    const x = fin(pt.x) ? pt.x : c && fin(c.x) && fin(pt.dx) ? c.x + pt.dx : NaN, y = fin(pt.y) ? pt.y : c && fin(c.y) && fin(pt.dy) ? c.y + pt.dy : NaN;
+    if (fin(x) && fin(y) && legal({ x, y })) return { x, y };
+    const nearSaved = fin(x) && fin(y) && x >= 0 && y >= 0 && x < W && y < H ? petFreeSpot(x, y, pt.type) : null;   // a Stay pet keeps to its own place when a legal tile is close by
+    if (nearSaved && Math.hypot(nearSaved.x - x, nearSaved.y - y) <= 3) return nearSaved;
+  }
+  if (legal(beside)) return beside;
+  return petFreeSpot(P.x, P.y, pt.type) || { x: P.x, y: P.y };               // never lose a pet: worst case it stands on the player
 }
 /* ---------- boot ---------- (the character creator is src/creation-ui.js) */
 /* boot(saved) continues a saved character; boot(null, payload) creates one from a creation payload, which is validated here
@@ -3793,13 +4075,18 @@ function boot(saved, fresh) {
     starterKit(cv0);
   }
   P.cx = Object.assign({ survey: {}, pins: [], track: null, mark: false, doors: {} }, P.cx || {}); P.batch = null; applyDoorState();
+  if (!saved && P.created && P.created.town === 'abeerdoom' && cv0.skills) { const k = cv0.skills, recs = [];   // suggestions only: nothing is accepted until you speak to the giver
+    if (k.mining > 0) { recs.push({ q: 'FI1', skills: ['Mining'] }); log('You chose Mining. Greta Delve, the mine foreman, offers First Iron at the King’s Mine, north-east of the city. Open the journal to track her, or ignore it: the court and the whole realm stay open.', '#ffe08a'); }
+    const fight = TUT_MELEE.filter(s => k[s] > 0); if (fight.length) { recs.push({ q: 'BW1', skills: fight.map(s => SF.SKILL[s].n) }); log(`You chose ${fight.map(s => SF.SKILL[s].n).join(' and ')}. Sergeant-at-arms Roderic Hale drills recruits at the Royal Barracks in the castle courtyard: A Blade for the Watch. Open the journal to track him.`, '#ffe08a'); }
+    if (k.blacksmithy > 0) { recs.push({ q: 'ED1', skills: ['Blacksmithy'] }); log('You chose Blacksmithy. Tobias Ironhand at the mine forge offers An Edge for Hammer & Mail. Open the journal to track him.', '#ffe08a'); }
+    if (recs.length) P.cx.recs = recs; }
   delete P.cx.tchest; delete P.cx.tchests;   // dug treasure chests were restored with the world (treasureLoad); saveData writes them afresh
   if (saved && !canStand(P, P.x, P.y)) { find: for (let r = 1; r <= 12; r++) for (let a = 0; a < 16; a++) { const x = P.x + Math.cos(a / 8 * Math.PI) * r, y = P.y + Math.sin(a / 8 * Math.PI) * r; if (canStand(P, x, y)) { P.x = x; P.y = y; break find; } } }   // never load into a wall or a tree
   WS = SIM.create({ clock: () => GT, saved: saved && saved.sim, onError: e => console.error(e) }); simAdopt(P);   // actor ids continue from the save
   if (!saved) simEmit('CharacterCreated', { actor: aidOf(P), charId: P.charId, template: P.created.template, town: P.created.town, body: P.look.body });
   if (saved && !(saved.sim && saved.sim.clock)) WS.clock.setHour(GT, (GT / 60 + 9) % 24);   // older saves keep the hour they were at; from now on a day lasts 120 minutes
   NAV.walk = null; NAV.edge = null; NAV.graph = null; devInit();
-  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); remainsLoad(saved && saved.remains); seedTraps();
+  ents.unshift(P); P.sect = P.sect || 0; P.drawn = false; P.war = false; P.sw = SF.newSwing(); P.procCd = SF.PROC.cdLoad(saved && saved.char && saved.char.procCd, GT); { const cc = SF.consumeCdLoad(saved && saved.char && saved.char.consumeCd, GT); P.cd = cc.cd; P.consumeGap = cc.gap; delete P.consumeCd; } P.wfx = null; P.ccr = null; P.movedAt = -99; while (P.hotbar.length < 9) P.hotbar.push(null); Q(); ecoLoad(saved && saved.eco); populate(); lifeLoad(saved && saved.life); advLoad(saved && saved.adv); remainsLoad(saved && saved.remains); seedTraps();
   { const al = makeAlly(saved && saved.ally); const bd = saved && saved.ally && saved.ally.body; if (bd && bd.left > 0) { const cont = SF.newContainer('corpse', al.aid); cont.items = bd.items; cont.diedAt = GT - (bd.diedAgo ?? 999); cont.expires = GT + bd.left; addEnt({ kind: 'corpse', allyBody: al.aid, name: al.name + "'s body", x: bd.x, y: bd.y, cont, expires: GT + bd.left }); } }
   P.bandage = null; if (saved) bandageLoad(saved.char.bandage); P.prep = null; P.held = null; if (saved) statusLoad(saved.char);          // an application in flight resumes once, never twice
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
@@ -3815,6 +4102,7 @@ function boot(saved, fresh) {
   if (saved && P.camp) log('You wake at your camp, rested.', '#9fd0ff');
   if (!saved && !startTown) log('Wren, a quay sellsword, nurses a wound by the plaza. Tap her to bandage her or ask her to follow you.', '#b6a68a');
   if (!saved) log('Your attributes and skills grow as you use them. No trainer sells attributes.', '#b6a68a');
+  if (!saved) log(trainerHint(), '#b6a68a');   // trainer onboarding: who teaches near the start, and where
   if (saved && saved.statRepair) log('Some saved attribute values were out of range and have been repaired: ' + saved.statRepair.join(', ') + '.', '#ffb070');
   if (VH > VW) $('#rot').hidden = false; const stored = save(); refreshHud();
   if (!saved && !stored && !saveLocked) log(P.name + ' has not been saved: browser storage is full or blocked. Your previous save, if any, is unchanged. Use Export to keep this character, or Retry once there is space.', '#ff6a5a');   // v0.33.1: a new character is never shown as saved when it is not
@@ -3844,7 +4132,7 @@ function spawnMon(type, dx = 3, dy = 0) { const d = MON[type]; if (!d) return nu
   return addEnt({ kind: 'mon', type, name: d.n, x, y, hp: d.hp, max: d.hp, state: 'idle', home: { x, y }, sect: 0, ward: 0 }); }
 /* __SF is a development and test hook (the browser suites drive the game through it). It is not a security boundary: anything
    here is reachable from the console in an offline single-player game, and a multiplayer server must not trust the client. */
-window.__SF = { WILDS, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, h3Outfit, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
+window.__SF = { WILDS, h3ClothTint, MON_PACE, EXP, LEVELS, MKT, REC, expDev, expEnd, expLoad, expPrey, expRegister, expRegisterBell, expSave, expStart, expTick, mktBuy, mktDefs, mktDeliver, mktDev, mktKeepers, mktLeft, mktLoad, mktPriceOf, mktSave, mktSell, mktSellPrice, mktShop, mktTick, mktTownPrices, patGatherAdv, patSettleAdv, recDev, recHealers, recRegen, recSeek, recTick, bsLoad, drawBestiary, bsVariantOf, BALIAS, BSR, BSM, BMOB, B2, B2_REF, B2_LOG, B2_SITES, MSI, SKD, ARMORED, SPECIES_CLASS, CHAT, chatOpen, chatClose, chatSay, chatHear, NPM, npRel, NPL, MYNOC_PLAN, AB_PLAN, AB, abZone, abAudience, abCourtOpen, abObjective, questObjective, abMineAt, missFx, monCalm, ecoSortieEnd, PATROL, patPlan, patRoute, patGround, patEncTick, patGather, patSettle, patDev, patRoads, AMB, ambTick, ambStart, ambSpot, ambRoad, ambCamp, ambEscort, ambOnDepart, ambSave, ambLoad, ambDev, escortThink, REMAINS, remainsSave, remainsLoad, traderUnload, get DP() { return DP; }, get DPR() { return DPR; }, get ZOOM() { return ZOOM; }, BB_BUDGET, LB, SAVE, saveData, get saveLocked() { return saveLocked; }, NPCD, CRIM, npcDies, npcdReturn, npcdTick, npcdLooted, npcdById, npcdSave, npcdLoad, crimPreyFor, crimBodyFor, lawOutlawSeen, advGeo, ADV, npcUp, advTick, advThink, advDamaged, advDies, advResurrect, advCast, advSave, advLoad, advInspect, advDev, advPickGround, advTalk, advLooted, advById, advChoice: advSpellChoice, get LAW() { return LAW; }, LAWF, LAW_WITNESS, lawAggress, lawCrime, lawWitness, lawDowned, lawReport, lawRefuses, lawGuardTarget, lawRegion, notoOf, notoColor, lawSave, lawLoad, toggleArm, attackTick, FRAME_ERR, SHRINES, los, NPCF, NPC_FIGHT, NPC_DOWN_TIME, npcArm, damageNpc, npcEngage, npcCombatant, npcUp, npcSave, ecoTargetable, readSave, validateSave, get WS() { return WS; }, dist, closePanel, lifeSave, LIFE, LIFE_SCHED, lifeTick, lifeResume, lifeInspect, lifeTownGeo, lifeTalk, talk, ECO, ECOS, ECO_FACTIONS, factionOf, ecoThink, ecoInspect, ecoRegionCounts, ecoSave, ecoEnemy, ecoSeesPlayer, spawnTick, ecoTick, rmEnt, ecoP, ecoActivity, ecoSenseOf, ecoSenseCtx, get CRE() { return CRE; }, sndAt, beastSprite, FRONT, annWarp, annUnwarp, ANN_RIGID, get ANN_BOUNDS() { return ANN_BOUNDS; }, STAIRS, KBUILD, insideBuild, NAV, navTo, navStep, navStatic, navRequest, navTick, navGraph, navPlaces, devTraveller, lightNow, hourOfDay, STEPPER, simStep, get ALPHA() { return ALPHA; }, DEV, setDoor, SIM, simAdopt, archetypeOf, damageActor, aidOf, CONTROL, inspect: e => SIM.inspect(e, e ? Object.assign({ tick: e === P || !!CONTROL[e.ctrl] }, e === P ? { hp: [Math.round(P.hp), SF.maxHp(P)] } : null) : null), LOG, spawnMon, ANN, annTravel, annGateTo, get miniImg() { return miniImg; }, canStand, drawMap, openScreen, closeScreen, get SCREEN() { return SCREEN; }, get PANEL_K() { return PANEL; }, GW: W, GH: H, BESTIARY, bestiaryPose, get BSI() { return BSI; }, aiMon, setRng: f => { R = f || Math.random; procSeed(f ? 0x9e3779b9 : (Date.now() ^ 0x5bd1e995)); }, RES, gq, GQD, gqStep, gqReady, gqHere, tutTick, TUT_SPOT, TUT_PRACTICE, questEvent, startCraft, startSurvey, finishStroke, migrateSave, save, get CUI() { return CUI; }, isQuayNode, QUAY_ROCKS, QUAY_TREES, guildObjective, moveBy, BUILD, LM, protAt, zoneAt, BLK, levelAt, get Q() { return Q(); }, get P() { return P; }, ents, update, render, tapWorld, interact, useSlot, castSlot, toggleArm, ACT, MON, SF, get GT() { return GT; }, get CAM() { return CAM; }, startGather, nodeAt, CHESTS, TRAPS, openPanel, get PANEL() { return PANEL; }, get AIM() { return AIM; }, releaseHeld, tAt, T, finishGather, nodeStock, SHRINES, STATIONS, damagePlayer, DOORS, useDoor, surfaceStep, damageMon, killMon, addEnt, openCorpse, JOY, firstAid, firstAidOther, finishFirstAid, swingAt, strikeOne, applyBlow, fighter, allyOf, allyDies, damageAlly, allyCommand, anatomyCheck, weaponChanged, findTool, makeAlly, FX, EFX, tSet, refreshHud, SPAWNS, screenOf: e => ({ x: (SX(e.x, e.y) - CAM.x) / CAM.f, y: (SY(e.x, e.y) - CAM.y) / CAM.f }), get W() { return wDef(); }, procSeed, toggleWar, setWar, warOf, armOn, warDefend, stanceClip, playerClip, HERO3D: typeof HERO3D !== 'undefined' ? HERO3D : null, H3, gaitOf, gaitFrame, h3Outfit, h3Pieces, h3Whole, h3Stack, h3Body, h3Weapon, h3Clip, drawPlayer3D, TD, PIECES, MAPROT, MV, mapPt, drawNpc3D, finishCraft, interactExtra, monStrike, pctText, petTick, stairFollowers, worldTick, skipGT: d => { GT += d; } };
 Object.assign(window.__SF, { SHOPS, MYP, mypSellRate, mypRepair, mypPopulate });
 Object.assign(window.__SF, { ACT, lootGuard, ghostBody, playerDies, resurrect, finishSkin, skin, rmEnt, addEnt });   // loot/carve guards (v0.106), for the browser suites   // Mynoc's people (src/mynoc-people.js)
 Object.assign(window.__SF, { CEMETERIES, CEM_LOG, CEM_SPAWNS, CEM_LOOT, CEM_LICH_DELAY, cemAt, cemLoot, cemZoneAt, killMon, ecoNight, ENV_SPR }); Object.defineProperty(window.__SF, 'CEMK', { get: () => CEMK });   // town cemeteries (src/cemeteries.js)   // Mynoc's people (src/mynoc-people.js)

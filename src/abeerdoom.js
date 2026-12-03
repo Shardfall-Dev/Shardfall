@@ -281,7 +281,9 @@ function genAbeerdoom(carve, disc) {
     const c = AB.b.mint; void c;
     // the King's Mine forge yard: a smelting forge and an anvil in the open, under the mountain
     const A = M.anchors, [mfx, mfy] = [Math.floor(A.mine_forge[0]) - 1, Math.floor(A.mine_forge[1]) - 2]; S(mfx, mfy, T.FG); S(mfx + 2, mfy, T.AN);
-    STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' }); }
+    STATIONS.push({ k: 'forge', x: mfx, y: mfy, town: 'abeerdoom' }, { k: 'anvil', x: mfx + 2, y: mfy, town: 'abeerdoom' });
+    // the Castle Kitchens hearth: a permanent public cooking fire against the north wall, east of the butcher's block and clear of the south door
+    const kc = AB.b.kitchens; if (kc) { const hx = kc.x + 11, hy = kc.y + 1; S(hx, hy, T.FP); STATIONS.push({ k: 'fire', x: hx, y: hy, town: 'abeerdoom' }); } }
   S(M.shrine[0], M.shrine[1], T.AK); SHRINES.push({ id: 'abeerdoom', n: 'Abeerdoom shrine', x: M.shrine[0], y: M.shrine[1] });
   // 7. lamps along the main routes, on the bridges' ends and at the gates
   for (const [x, y] of [[412, 1036], [446, 1036], [412, 1061], [446, 1060], [384, 986], [384, 995], [418, 986], [418, 942], [418, 914], [418, 870], [466, 1044], [466, 1052], [498, 1044], [498, 1052],
@@ -298,11 +300,10 @@ function genAbeerdoom(carve, disc) {
   { const [tx, ty] = C.throne; lm('ab_canopy', tx, ty - .45, { d: tx + ty - 1 }); lm('ab_throne', tx, ty, { col: .45 }); for (const dx of [-5, 5]) lm('ab_banner', tx + dx, ty - .5, { d: tx + dx + ty - 1 });
     for (const dx of [-9, -3, 3, 9]) for (const dy of [5.5, 10.5]) lm('ab_pillar', tx + dx, ty + dy, { col: .3 }); lm('rug', tx + .5, ty + 6, { extra: { len: 8 } }); }
   for (const [x, y] of [[372.6, 984], [372.6, 997], [384.4, 984], [384.4, 997], [312, 966.3], [316, 966.3]]) lm('ab_banner', x, y, { d: x + y + .2, extra: { pole: 1 } });
-  for (const [x, y] of [[344.5, 972.5], [348.5, 972.5], [352.5, 972.5]]) lm('dummy', x, y, { col: .3 }); lm('well', 330.5, 994.5, { col: .55 });
+  for (const [x, y] of [[344.5, 972.5], [348.5, 972.5], [352.5, 972.5]]) lm('dummy', x, y, { col: .3 });   // the courtyard's well went in masterplan Stage 2: the court is ceremonial (TD_AUTHORED castle_court)
   lm('monument', 394.5, 990.5, { col: .7, extra: { royal: 1 } });   // the King’s Lantern on Crown Green
   { const A = M.anchors; lm('noticeboard', A.noticeboard[0], A.noticeboard[1], { col: .2 }); lm('wagon', A.cart[0], A.cart[1], { col: .9 }); lm('hitch', A.packhorse[0] + 1.6, A.packhorse[1] - .2); lm('ab_packhorse', A.packhorse[0], A.packhorse[1], { col: .45 });
-    for (const [x, y] of [[396, 1040], [404, 1040], [424, 1056], [432, 1056], [440, 1052]]) { lm('awning', x + .5, y + .6); lm('crates', x - .4, y + 1.2, { col: .4 }); }
-    lm('well', 426.5, 1044.5, { col: .55 }); lm('bench', 408.5, 1044.6, { col: .3 }); lm('bench', 420.5, 1054.6, { col: .3 }); }
+    /* the square's stalls, well and benches are authored decoration now (TD_AUTHORED in src/towndecor.js, masterplan Stage 1) */ }
   for (const x of [351, 393, 433, 521, 557]) { for (let y = 1123; y <= 1140; y++) { const k = Gt(x, y); if (k === T.WA || k === T.SH) { S(x, y, T.BR); S(x + 1, y, T.BR); S(x + 2, y, T.BR); } }
     for (const [px, py] of [[x, 1140], [x + 3, 1140], [x, 1132], [x + 3, 1132]]) place('dock_piling', px + .1, py + .5); lm('boat', x + 5.5, 1135, { extra: { big: 1, o: 'z' } }); }
   for (const [x, y] of [[360, 1118], [378, 1117], [410, 1118], [446, 1118], [510, 1118], [530, 1117], [566, 1118]]) { place('crate_shipping', x + .5, y + .5, { col: true }); place('barrel_dock', x + 1.6, y + .3, { col: true }); }

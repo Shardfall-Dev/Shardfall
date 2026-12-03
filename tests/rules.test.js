@@ -64,4 +64,14 @@ eq(+SF.itemKg({ id: 'sword', qty: 1, kgMul: .8 }).toFixed(2), 2, 'golden sword i
   eq(rk(D.hd1.ore) > rk(SF.REGIONS[2].ore) && rk(D.hd3.ore) > rk(SF.REGIONS[3].ore), true, 'level 1 beats the G2 frontier table, level 3 beats G3 (the Bell seams)');
   eq((D.hd1.ore.valorite || 0) === 0 && D.hd3.ore.valorite < 25, true, 'no valorite on the first level; under a quarter of the specialty rolls even at the bottom');
   eq(D.hd1.stock < D.hd2.stock && D.hd2.stock < D.hd3.stock && D.hd1.stock > SF.REGIONS[3].stock, true, 'deeper faces hold more strokes, all more than a surface seam'); }
+// SF-QA-010: potion, tonic and flask cooldowns and the shared consumable gap survive a save as seconds left, validated on load
+{ const ok = typeof SF.consumeCdSave === 'function' && typeof SF.consumeCdLoad === 'function'; eq(ok, true, 'SF-QA-010: consumable cooldowns have a save and a load');
+  if (ok) {
+    const sv = SF.consumeCdSave({ heal: 116, stam: 90, mana: 100 }, 101.2, 100); eq(sv, { heal: 16, _gap: 1.2 }, 'saved: only running timers, as seconds left (expired and exactly-expired dropped)');
+    const back = SF.consumeCdLoad(JSON.parse(JSON.stringify(sv)), 500); eq([back.cd.heal, back.gap], [516, 501.2], 'loaded at another game time: the same seconds left');
+    eq(SF.consumeCdLoad(undefined, 50), { cd: {}, gap: 0 }, 'an older save without the field: no cooldowns, as before');
+    eq(SF.consumeCdLoad({ heal: 'x', stam: -3, cure: null, bogus: 5, flask: NaN }, 0), { cd: {}, gap: 0 }, 'damaged, negative, missing and unknown entries are dropped');
+    eq(SF.consumeCdLoad({ heal: 1e9, mana: 5, _gap: 99 }, 10), { cd: { heal: 26, mana: 15 }, gap: 11.2 }, 'a tampered save is clamped to each family\'s own cooldown and the 1.2 s gap');
+    eq(SF.consumeCdLoad([3, 4], 0), { cd: {}, gap: 0 }, 'an array instead of an object is ignored');
+    eq(Object.keys(SF.CONSUME_FAMS()).sort(), ['cure', 'flask', 'heal', 'mana', 'stam'], 'every consumable family is known to the loader'); } }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

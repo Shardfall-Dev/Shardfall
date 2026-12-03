@@ -117,3 +117,18 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-02T17:36Z	bellkeeper-v1	bellkeeper	animate3DModel hit	8ad59769-5994-412b-b7a3-d97fc69cc5de	0.5	succeeded	clips1 (4 candidates; none used directly, see assets/art/ludo/bellkeeper/v1.0.0/manifest.json)
 2026-12-02T17:36Z	bellkeeper-v1	bellkeeper	animate3DModel collapse	e571a9da-fcdc-4442-ae43-e5b3288f7682	0.5	succeeded	clips1 (4 candidates; none used directly, see assets/art/ludo/bellkeeper/v1.0.0/manifest.json)
 2026-12-02T20:00Z	ledger	update					bellkeeper-v1: concept, model+rig and four clip jobs all succeeded (getApiJob), total 7.5 credits; balance 354.01 -> 346.51 (getAccount)
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset walk_loop_quaternius	ee9dcb76-d9c5-44ed-aae4-6d036c7f6b85	0.5	succeeded	assets/art/ludo/hero-male-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset jog_fwd_loop_quaternius	ca433c12-b862-40a5-8cbe-a3bf39711afe	0.5	succeeded	assets/art/ludo/hero-male-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset idle_loop_quaternius	0f1c61c0-8fea-48c4-9120-82d55656bdd9	0.5	succeeded	assets/art/ludo/hero-male-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset sword_idle_quaternius	3ad2dcf4-f3b4-4955-8dc2-7a428de553f0	0.5	succeeded	assets/art/ludo/hero-male-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset walk_blade_1h	0961439c-fec7-4224-b7a5-d8b0c98bdf48	0.5	succeeded	assets/art/ludo/hero-male-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset run_blade_1h	e8408d1d-0a3b-4c1d-bbee-ebd62a468643	0.5	succeeded	assets/art/ludo/hero-male-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset walk_loop_quaternius	9dd742ac-abb8-4346-918c-a0ea0a244e62	0.5	succeeded	assets/art/ludo/hero-female-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset jog_fwd_loop_quaternius	24e0ef98-5478-4f7a-91b1-17f54907c9ef	0.5	succeeded	assets/art/ludo/hero-female-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset idle_loop_quaternius	2e3c9b27-9606-470b-afc2-724ccb47db53	0.5	succeeded	assets/art/ludo/hero-female-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset sword_idle_quaternius	fec5e400-7bb0-46b3-bafc-2da025ff33da	0.5	succeeded	assets/art/ludo/hero-female-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset walk_blade_1h	5a017572-b746-43c6-a808-cf1b02c8e2be	0.5	succeeded	assets/art/ludo/hero-female-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset run_blade_1h	8974f598-a26a-45c2-954d-437a53b22bbb	0.5	succeeded	assets/art/ludo/hero-female-clips/v1.2.0
+2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset idle_1h_sword	cfecd0b7-d868-4da9-92f3-2ca099a32a28	0.5	succeeded	war idle alternative, not used (too relaxed for war mode)
+2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset idle_1h_sword	ac07184f-7f6e-47a8-8d78-c2a5b4ddd7c7	0.5	succeeded	war idle alternative, not used (too relaxed for war mode)
+2026-12-02T22:50Z	ledger	update					anim-v1.2 (animation overhaul, owner OK up to 150 cr): 14 preset jobs, 7.0 credits; balance 346.01 before
