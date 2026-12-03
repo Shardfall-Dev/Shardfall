@@ -255,4 +255,8 @@ with sync_playwright() as p:
     check(J(pg, "__SF.P.equip.head && __SF.P.equip.head.id") == 'norse_helm', 'phone: hold and drag a helmet onto the head slot')
     check(not errs, 'no page errors (phone)', errs[:3])
     ctx.close(); b.close()
+# SF-QA-030: Strength requirements against buffs and hexes (its own pages and browser; same build and Chrome)
+import subprocess
+rc = subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strength.py'), f, chrome])
+check(rc == 0, 'strength.py: Strength requirements against buffs, hexes, natural loss and reload')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

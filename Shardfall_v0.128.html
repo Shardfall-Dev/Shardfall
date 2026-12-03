@@ -6,9 +6,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
 <<<<<<< HEAD
-<title>Shardfall v0.127</title>
+<title>Shardfall v0.128</title>
 =======
-<title>Shardfall v0.127</title>
+<title>Shardfall v0.128</title>
 >>>>>>> origin/main
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -2672,6 +2672,12 @@ EQ.canEquip = (ch, it, slot) => {
   const need = EQ.strReq(it); if (need > ch.str) return { ok: false, reason: `you are not strong enough (${SF.itemName(it)} needs ${need} Strength)` };
   return { ok: true, slot };
 };
+/* overStrength: the worn slots whose Strength requirement is above the character's current (effective, buffs and hexes included)
+   Strength. With `from` (the Strength before a drop) only the pieces that drop made too heavy: a weapon kept by the V1.1 migration
+   above its new requirement (docs/combat/WEAPON_V1_1_MIGRATION.md) is not touched by a drop that never carried it.
+   The one rule for every way Strength falls (a buff ending, Sap Strength, Curse, a point given up at the 225 cap): those pieces go
+   back to the backpack (SF-QA-030). Pure, so a server can apply it the same way. */
+EQ.overStrength = (ch, from) => EQ.SLOT_IDS.filter(s => { const it = ch.equip && ch.equip[s]; if (!it) return false; const need = EQ.strReq(it); return need > ch.str && !(from < need); });
 const twoHanded = it => { const w = it && SF.weaponOf(it); return !!(w && w.two); };
 EQ.twoHanded = twoHanded;
 /* equipItem: from the pack into its slot. Displaced pieces (the slot's occupant; the shield for a two-handed weapon; a two-handed
@@ -6222,12 +6228,15 @@ function summonRanged(p, t) {
 function magicArmor(a) { const g = a.mg; return g && g.armor && g.armor.until > GT ? g.armor.v : 0; }
 function recomputeStats() {
   if (!P.base) P.base = { str: P.str, dex: P.dex, int: P.int };
-  const g = P.mg || {}; const eff = P._eff || {};
+  const g = P.mg || {}; const eff = P._eff || {}; const was = P.str;
   // P.base holds the natural attributes and only SF.STATS changes them (v0.30); P.str/dex/int are always derived from it
   for (const s of ['str', 'dex', 'int']) { P[s] = MG.effectiveStat(P.base[s], g.mods, s, GT); eff[s] = P[s]; }
   P._eff = eff;
   // pools never fill on a cap increase; they clamp down on a decrease. A living character keeps at least 1 HP.
   P.hp = Math.min(P.hp, SF.maxHp(P)); if (!P.ghost) P.hp = Math.max(1, P.hp); P.stam = Math.min(P.stam, SF.maxStam(P)); P.mana = Math.min(P.mana, SF.maxMana(P));
+  // SF-QA-030: when the effective Strength drops (buff over, hex, natural loss) gear it no longer carries goes to the backpack.
+  // Offline only: online the server holds the items and will apply the same rule (SF.EQ.overStrength).
+  if (P.str < was && !(ONW && ONW.items)) strDropped(was);
 }
 // a strength hex weakens a creature's blows; a dexterity hex its aim (tuning)
 function monRaw(m, raw) { return raw * (1 + MG.statDelta(m.mg && m.mg.mods, 'str', GT) / 100); }
@@ -6342,7 +6351,10 @@ function mageryBoot(saved) {
     if (mig.book.length && !P.pack.items.some(it => it.id === 'spellbook')) { P.pack.items.push(SF.newItem('spellbook', 1, { spells: mig.book })); P.pack.ver++; log('Your spells are copied into a classic spellbook (' + mig.book.length + ' pages). The apothecary sells the new reagents.', '#ffe08a'); }
   }
   P.mg = Object.assign({ mig: MG.MIGRATION }, P.magery || {}); P.magery = P.mg;
-  P.base = P.base || { str: P.str, dex: P.dex, int: P.int }; P._eff = null; recomputeStats();
+  P.base = P.base || { str: P.str, dex: P.dex, int: P.int }; P._eff = null;
+  // saved while buffed (optional strBuffed, SF-QA-030): statuses are not saved, so the buff ends here and the same Strength rule applies
+  const sb = saved && saved.char && saved.char.strBuffed; delete P.strBuffed; if (sb > P.str) P.str = sb;
+  recomputeStats();
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
@@ -12622,11 +12634,12 @@ function noteLearn(key, r) {
   if (r.stat && P.base && typeof recomputeStats === 'function') recomputeStats();
   if (r.stat) { log(`Your ${STAT_NAME[r.stat.stat]} rises to ${r.stat.value}.` + (r.stat.lowered ? ` Your ${STAT_NAME[r.stat.lowered]} falls to ${(P.base || P)[r.stat.lowered]} (it is set to Lower, and 225 is the most anyone can hold).` : ''), '#ffe08a', 'skill');
     simEmit('StatChanged', { actor: aidOf(P), stat: r.stat.stat, value: r.stat.value, lowered: r.stat.lowered || null, skill: key });
-    if (r.stat.lowered === 'str') strDropped(); eqChanged(); }
+    eqChanged(); }   // a Strength point given up: recomputeStats (src/magic.js) has already put away what it made too heavy
   return r;
 }
-/* a Strength point given up at the 225 cap can leave worn gear above the requirement: it goes back to the backpack, never dropped */
-function strDropped() { for (const sl of SF.EQ.SLOT_IDS) { const it = P.equip[sl]; if (it && SF.EQ.strReq(it) > P.str && unequipTo(sl)) log(`${iname(it)} is too heavy for your Strength now; you put it in your backpack.`, '#ffb070'); } }
+/* Strength falling under a worn piece's requirement (a buff ending, a hex, a point given up at the 225 cap) puts the piece back in the
+   backpack, never on the ground (SF-QA-030; recomputeStats in src/magic.js calls this whenever the effective Strength drops) */
+function strDropped(from) { if (!P || P.ghost || !P.equip) return; for (const sl of SF.EQ.overStrength(P, from)) { const it = P.equip[sl]; if (unequipTo(sl)) log(`${iname(it)} is too heavy for your Strength now; you put it in your backpack.`, '#ffb070'); } }
 const skCtx = ctx => Object.assign({ rng: R, now: GT, stats: P.base || P, locks: P.statLocks }, ctx || {});   // stat gains land on the unbuffed stats (src/magic.js keeps buffs on top)
 /* a use checked against a difficulty window [min, max] in skill points: returns whether it succeeded; teaches when it was a challenge */
 function skillCheck(key, min, max, ctx) { const r = SF.SK.check(P, key, min, max, skCtx(ctx)); noteLearn(key, r.learn); return r.success; }
@@ -13435,8 +13448,15 @@ function useConsumable(id) {
   if (c.stam) P.stam = Math.min(SF.maxStam(P), P.stam + c.stam); if (c.mana) P.mana = Math.min(SF.maxMana(P), P.mana + c.mana); if (c.cure && P.poison) { P.poison = null; log('The antidote clears the poison.'); }
 }
 function throwFlask(pt) {
-  if (Math.hypot(pt.x - P.x, pt.y - P.y) > 9) return log('Too far to throw.'); AIM = null; const c = SF.CONSUMABLES.cinder;
-  SF.removeQty(P.pack, 'cinder', 1); P.consumeGap = GT + SF.CONSUME_GAP; P.cd.flask = GT + c.cd;
+  const c = SF.CONSUMABLES.cinder; P.cd = P.cd || {};
+  if (P.ghost) { AIM = null; return; }
+  if (Math.hypot(pt.x - P.x, pt.y - P.y) > 9) return log('Too far to throw.');
+  /* the flask is committed on release (SF-QA-008): the pack, the gap and the cooldown are checked again, and the item must really leave the pack before anything is scheduled */
+  AIM = null;
+  if (GT < (P.consumeGap || 0)) return log('Too soon after your last consumable.');
+  if (GT < (P.cd.flask || 0)) return log(c.n + ' is on cooldown (' + Math.ceil(P.cd.flask - GT) + ' s).');
+  if (!SF.count(P.pack, 'cinder') || !SF.removeQty(P.pack, 'cinder', 1)) return log('You no longer have the cinder flask.', '#ffb070');
+  P.consumeGap = GT + SF.CONSUME_GAP; P.cd.flask = GT + c.cd;
   const f = { k: 'flask', sx: P.x, sy: P.y, x: pt.x, y: pt.y, r: c.radius, t0: GT, until: GT + c.fuse + .5 }; EFX.push(f);
   at(c.fuse, () => { FX.push({ k: 'boom', x: pt.x, y: pt.y, r: c.radius, t0: GT, dur: .5 }); sndAt('combat.blast', pt); const dmg = c.blast + Math.round(5 * sv('alchemy') / 100); for (const m of ents.slice()) if (m.kind === 'mon' && alive(m) && Math.hypot(m.x - pt.x, m.y - pt.y) <= c.radius) damageMon(m, dmg, 'phys', P, { area: 1 }); if (Math.hypot(P.x - pt.x, P.y - pt.y) <= c.radius) damagePlayer(Math.round(dmg / 2), null, 'phys', { area: 1 }); });
 }
@@ -16484,7 +16504,8 @@ function saveData() {
     c.consumeCd = SF.consumeCdSave(P.cd, P.consumeGap, GT);   // SF-QA-010: potion and flask cooldowns and the shared gap survive a reload (seconds left)
     c.prepEscrow = P.prep ? { id: P.prep.sp.id, items: P.prep.escrow.items.slice(), mana: P.prep.escrow.mana } : null;
     c.poisonState = P.poison ? { tier: P.poison.tier, ticks: P.poison.ticks, in: Math.max(0, Math.round((P.poison.next - GT) * 10) / 10) } : null;
-    if (P.base) Object.assign(c, P.base); c.magery = { mig: (P.mg && P.mg.mig) || 0 };
+    if (P.base) Object.assign(c, P.base); if (P.base && P.str > P.base.str) c.strBuffed = P.str;   // statuses are not saved: on load the buff is over (SF-QA-030)
+    c.magery = { mig: (P.mg && P.mg.mig) || 0 };
     const corpses = ents.filter(e => e.mine && !e.gone).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: e.expires - GT, diedAgo: GT - e.cont.diedAt, ...(e.gear ? { gear: e.gear, sect: e.sect || 0 } : {}) }));
     const piles = ents.filter(e => e.kind === 'corpse' && e.pile && !e.gone && e.cont.items.length && e.expires > GT).map(e => ({ x: e.x, y: e.y, items: e.cont.items, left: Math.round((e.expires - GT) * 10) / 10, ...(e.cargo ? { cargo: e.cargo, name: e.name } : {}) }));   // cargo: v0.61.3, the merchant's abandoned goods keep their link to him
     const chests = []; for (const [k, ch] of CHESTS) if (ch.open && ch.refill > GT) chests.push([k, Math.round((ch.refill - GT) * 10) / 10, ch.cont ? ch.cont.items : []]);

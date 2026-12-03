@@ -145,4 +145,12 @@ const saved = JSON.parse(JSON.stringify({ dex: c.dex, equip: c.equip })); const 
 const ap = EQ.appearance(c); eq(ap.map(l => l.layer), ['torso'], 'appearance layers'); eq(typeof EQ.signature(c), 'string', 'appearance signature');
 eq(EQ.DEFS.every(d => d.look && d.look.asset && d.look.dirs === 8), true, 'every definition carries future visual metadata');
 eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only dragon scale is rare');
+// SF-QA-030: the worn pieces the current (effective) Strength no longer carries; the same rule whatever lowered it
+{ const c = mk({ str: 50 }); const sw = give(c, 'vikingsword'); eq(EQ.equipItem(c, { uid: sw.uid }).ok, true, 'Strength 50 equips the Viking sword (50)');
+  eq(EQ.overStrength(c), [], 'at the requirement nothing is too heavy');
+  c.str = 49; eq(EQ.overStrength(c), ['weapon'], 'one point under the requirement: the weapon slot is too heavy');
+  c.str = 10; eq(EQ.overStrength(c).includes('shirt'), false, 'pieces with no requirement are never too heavy');
+  eq(EQ.overStrength({ str: 10 }), [], 'a character with no equipment has nothing too heavy');
+  c.str = 45; eq(EQ.overStrength(c, 55), ['weapon'], 'a drop from 55 to 45 makes the 50-Strength sword too heavy');
+  eq(EQ.overStrength(c, 48), [], 'a drop from 48 never carried the sword (kept by the V1.1 migration): it stays'); }
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

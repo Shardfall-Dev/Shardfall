@@ -23,7 +23,7 @@ def png(pg, js, name):
     with open(f'{shots}/{name}', 'wb') as fh: fh.write(base64.b64decode(url.split(',', 1)[1]))
 
 # equip a list of [id, {material, sec}] through the real UI command (ACT.equip → equipUid → the validated SF.EQ command)
-EQUIP = """(o) => { const S = __SF, P = S.P, SF = S.SF, EQ = SF.EQ; P.str = 100; P.dex = 80;
+EQUIP = """(o) => { const S = __SF, P = S.P, SF = S.SF, EQ = SF.EQ; Object.assign(P.base, { str: 100, dex: 80 }); P.str = 100; P.dex = 80;   // natural stats: recomputeStats derives P.str from P.base every frame (SF-QA-030)
   for (const s of EQ.SLOT_IDS) if (P.equip[s] && SF.ITEMS[P.equip[s].id].trade) S.ACT.uneq({ s });
   for (const [id, m] of o) { const d = SF.ITEMS[id]; const it = d.fam ? EQ.make(id, m || {}) : SF.newItem(id, 1, Object.assign({ cond: 100, maxc: 100, omax: 100 }, m || {})); SF.addItem(P.pack, it); S.ACT.equip({ u: it.uid }); }
   return EQ.SLOT_IDS.filter(s => P.equip[s]).map(s => P.equip[s].id); }"""
