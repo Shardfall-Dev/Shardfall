@@ -179,12 +179,12 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — worn shoes and boots walk with the legs
+## v0.140 — worn shoes and boots walk with the legs
 
 The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, WarIdle, WarWalk, WarRun) had been rendered from a master made before the v1.2.0 animation clips, so the feet swung about seven frames out of step with the legs. They are re-rendered from the current clips (both bodies, 8 directions). `tools/art-pipeline/check_gear_phase.py` fails when a gear sheet drifts out of phase with the body again. Art only, no code change.
 
 
-## v0.144 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
+## v0.140 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
 
 - All 49 weapon sheets (both bodies, 8 directions) now carry Cast1h, Hit and Death: 294 new sheets, 15,680 frames, rendered by `tools/art-pipeline/build_hero3d.py` (weapon jobs now include those three clips; use `--clips Cast1h,Hit,Death` to render only them). The game picks them up from `HERO3D.have` with no code change. Cells stay 128 px, so Death and Hit keep the known edge clipping (S6B-2). The `tests/gm-smoke/clips.py` sweep from the Stage 6b PR should be re-run against this build.
 ## v0.139 — gear graphics beyond idle: attack, cast, hit and death sweep (Batch 03 Stage 6)
@@ -198,10 +198,10 @@ The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, Wa
 - **B03-008 (confirmed).** Practice creatures respawn until a qualifying kill and gave full loot (gold, rare drops, maps) for kills that give no credit (ranged, spell). They now leave an empty body. A kill that does not count still does not progress the quest; practice stays repeatable but not profitable.
 - B03-007 (arrow credit with a swapped weapon) is Stage 2 (combat attribution), not changed here.
 - Tests: `tests/abeerdoom-smoke/run.py` gains six checks; all six fail against the v0.131 build and pass on this one. No save-format change (one additive `own` list on the ED1 quest record).
-## v0.141 — buildings fade when you are hidden behind them
+## v0.140 — buildings fade when you are hidden behind them
 
 A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
-## v0.145 — buildings in both orientations: turned houses with east and west doors
+## v0.140 — buildings in both orientations: turned houses with east and west doors
 
 - Buildings no longer all face one way. Besides the classic building (ridge along "\\" on screen, door on the north or south wall), the kit now builds the same building turned a quarter: ridge along "/", door on the east or west wall (`kitBuilding(x, y, w, d, 'E' | 'W', …)` → `kitBuildingZ`, `src/game.js`). Walls and doors use the kit's own Z-wall art; the roof and gables are the X pieces mirrored (`kitMirror`, drawn from a mirrored atlas copy), which is exactly the X building with the world axes swapped. Doors on east and west walls open, close, collide, light up and let NPCs through like the others (`doorMid`, door `axis`).
 - Five buildings in the world are turned: both west-bank homes and one home each on Workshop Island and the east bank in Vespar, and Nettle's reagent shop in Moonglen (its door now opens onto the college lane). Server world data re-exported (`tools/export-world.py`); the Vespar and Moonglen decoration fingerprints in the Abeerdoom smoke test are re-pinned.
@@ -211,7 +211,7 @@ A building's roof and far walls now turn see-through, only around the player, wh
 
 - With the backpack open, Tab still toggles war and peace, Space and the 1-3 keys still act on the hotbar and the spellbook, and the menu no longer swallows them. Checked by `tests/controls-smoke/run.py`.
 
-## vNEXT — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
+## v0.140 — Abeerdoom: West Gate, King's Mine and a watch that covers the city (masterplan Stage 6)
 
 This section also carries Stage 5 (urban life, below), because it builds on that branch.
 - **Guards for the whole city.** Abeerdoom's law was a 60 m circle round Exchange Square, so the West Gate, the King's Mine and the East Gate were outside it (a player killer there was in the wilds and no guard moved). The jurisdiction is now the walled city (the plan's box, a little past its gates); the cemetery stays the unguarded zone, the Crownlands stay wild. `ablJur` in `src/abeerdoom-life.js`, used by `npcInJurisdiction` and `lawRegion`.
