@@ -8533,8 +8533,8 @@ const AB_PEOPLE = [
   ['royalboat', 'Captain Orla Wavecrest, royal packet', null, 393.5, 1123.2], ['clerk', 'Osric Ashby, Crown Office clerk', 'office', 10.0, 2.6], ['trainer', 'Sergeant-at-arms Roderic Hale', 'barracks', 18.0, 5.0],
   ['smith', 'Tobias Ironhand, mine-forge smith', null, 567.5, 856.8], ['miner', 'Greta Delve, mine foreman', null, 595.5, 849.6],
   ['armourer', 'Edric Mailwright, armourer', 'arms', 3.5, 2.6], ['weaponsmith', 'Rosalind Edge, weaponsmith', 'arms', 10.5, 2.6],
-  ['rogue', 'Nell Cutter, dock fixer', null, 452.5, 1117.5],
-  ['herald', 'Herald Wyn Colbert', null, 441.5, 1036.6], ['chamberlain', 'Chamberlain Aldric Vane', null, 310.2, 951.2], ['king', 'Lord Scottish', null, 313.5, 948.9] ];
+  ['herald', 'Herald Wyn Colbert', null, 441.5, 1036.6], ['chamberlain', 'Chamberlain Aldric Vane', null, 310.2, 951.2], ['king', 'Lord Scottish', null, 313.5, 948.9],
+  ['rogue', 'Nell Cutter, dock fixer', null, 452.5, 1117.5] ];
 const AB_GUARD_POSTS = ['post_draw_n', 'post_draw_s', 'post_gate_n', 'post_gate_s', 'post_hall_w', 'post_hall_e', 'post_square', 'post_exchange_br', 'post_crown_br', 'post_north_br', 'post_dock', 'post_west_n', 'post_west_s', 'post_east_n', 'post_east_s', 'post_hold', 'post_grave'];
 function abPeople() {
   for (const [role, name, bid, fx, fy] of AB_PEOPLE) { let x = fx, y = fy; if (bid) { const B = AB.b[bid]; x = B.x + fx; y = B.y + fy; } ANN.npcs.push({ role, name, x, y, town: 'abeerdoom' }); }

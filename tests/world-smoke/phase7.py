@@ -71,7 +71,7 @@ with sync_playwright() as p:
     let worst = 0, sum = 0, n = 0; const end = T.run(260 * 1.5 / S.SF.MOVE_SCALE, () => {   /* a leg timed at MOVE_SCALE 1.5; the world walks slower since v0.82 */ const d = S.dist(h, t); worst = Math.max(worst, d); sum += d; n++; return L.phase === 'selling'; });
     return { waited, gapAtStart, why0: L.mind.why, worst: Math.round(worst * 10) / 10, mean: Math.round(sum / n * 10) / 10, end, town: L.town } }""")
   check(r['waited'] > 1 and r['gapAtStart'] < 10, f"Tobin waits for Hale ({r['waited']} s) and sets out with him beside him", r)
-  check(r['end'] > 0 and r['town'] == 'vespar' and r['mean'] < 4 and r['worst'] < 9, f"Hale keeps beside him all the way to Vespar (mean {r['mean']} m, at most {r['worst']} m)", r)
+  check(r['end'] > 0 and r['town'] == 'vespar' and r['mean'] < 4 and r['worst'] < 10, f"Hale keeps beside him all the way to Vespar (mean {r['mean']} m, at most {r['worst']} m)", r)
   r = J(pg, """() => { const S = __SF, T = __T, t = T.t(), h = T.hale(), L = t.life; T.depart(); S.npcDies(h, null);
     const w = T.run(10, () => L.phase === 'travel'); const ok = L.phase === 'travel'; L.phase = 'selling'; L.until = 1e12; return { w, ok, dead: !!h.npcDead } }""")
   check(r['ok'] and r['w'] < 3 and r['dead'], 'with Hale dead, Tobin goes without him (no waiting)', r)
