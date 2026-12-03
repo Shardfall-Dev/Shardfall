@@ -83,7 +83,11 @@ with sync_playwright() as p:
               ({'chest': 'chain_tunic', 'legs': 'chain_leggings', 'arms': 'plate_arms', 'hands': 'plate_gauntlets'}, {'chest': 'chain', 'legs': 'chain', 'feet': 'chain', 'arms': 'plate', 'hands': 'plate'}),
               ({'chest': 'bone_chest', 'legs': 'bone_legs', 'arms': 'bone_arms', 'hands': 'bone_gloves'}, {'chest': 'bone', 'legs': 'bone', 'feet': 'bone', 'arms': 'bone', 'hands': 'bone'}),
               ({'chest': 'dragon_chest', 'legs': 'dragon_legs', 'arms': 'dragon_arms', 'hands': 'dragon_gloves'}, {'chest': 'dragon', 'legs': 'dragon', 'feet': 'dragon', 'arms': 'dragon', 'hands': 'dragon'}),
-              ({'chest': 'dragon_chest', 'legs': 'leather_leggings', 'arms': 'bone_arms'}, {'chest': 'dragon', 'legs': 'leather', 'feet': 'leather', 'arms': 'bone', 'hands': 'common'})]
+              ({'chest': 'dragon_chest', 'legs': 'leather_leggings', 'arms': 'bone_arms'}, {'chest': 'dragon', 'legs': 'leather', 'feet': 'leather', 'arms': 'bone', 'hands': 'common'}),
+              ({'feet': 'boots'}, {'chest': 'common', 'legs': 'common', 'feet': 'boots', 'arms': 'common', 'hands': 'common'}),
+              ({'feet': 'shoes', 'hands': 'cloth_gloves'}, {'chest': 'common', 'legs': 'common', 'feet': 'shoes', 'arms': 'common', 'hands': 'cloth'}),
+              ({'legs': 'plate_leggings', 'feet': 'boots', 'hands': 'cloth_gloves'}, {'chest': 'common', 'legs': 'plate', 'feet': 'boots', 'arms': 'common', 'hands': 'cloth'}),
+              ({'legs': 'plate_leggings', 'hands': 'plate_gauntlets'}, {'chest': 'common', 'legs': 'plate', 'feet': 'plate', 'arms': 'common', 'hands': 'plate'})]
     pg.goto(URL); pg.wait_for_selector('[data-c=new], [data-c=cont]'); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
     pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'look': {'body': 'male'}}); pg.wait_for_function('window.__SF && __SF.P')
     for eq, want in PIECES:

@@ -1974,6 +1974,24 @@
     "ludo.heater_shield"
    ]
   },
+  "gear_shoes": {
+   "about": "Worn shoes on their own (hero3d_v1.json pieces.gear): the feet slot only, cut from the body, hide.",
+   "pieces": [
+    "common_clothes.shoes"
+   ]
+  },
+  "gear_boots": {
+   "about": "Worn boots on their own: calf-high, hide with a strap band at the top.",
+   "pieces": [
+    "work_clothes.boots"
+   ]
+  },
+  "gear_gloves": {
+   "about": "Worn cloth gloves on their own: the hands slot only, linen.",
+   "pieces": [
+    "common_clothes.cloth_gloves"
+   ]
+  },
   "warmace_test": {
    "about": "War mace in hand (owner's reference poses: standing, combat stance, swing).",
    "pieces": [

@@ -2480,7 +2480,8 @@ const h3Set = it => {
 };
 function h3Pieces() {
   const q = P.equip || {}, PC = HERO3D.pieces; if (!PC) return null; const ch = h3Outfit(), cloth = ch === 'common' || ch === 'work' ? ch : 'common', chest = h3Set(q.chest) || ch;
-  const legs = h3Set(q.legs), S = { legs: legs || cloth, feet: legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || cloth };
+  const legs = h3Set(q.legs), has = x => PC.sets.indexOf(x) >= 0, shod = q.feet && /^(boots|shoes)$/.test(q.feet.id) && has(q.feet.id) ? q.feet.id : null, gloved = q.hands && q.hands.id === 'cloth_gloves' && has('cloth') ? 'cloth' : null;   // worn boots, shoes and cloth gloves draw their own pieces (shoes and boots over any leggings; no gauntlet piece wins over cloth gloves)
+  const S = { legs: legs || cloth, feet: shod || legs || cloth, chest, arms: h3Set(q.arms) || cloth, hands: h3Set(q.hands) || gloved || cloth };
   S[PC.head_slot] = PC.head_from; return PC.order.map(sl => 'piece_' + S[sl] + '_' + sl);
 }
 /* worn clothes the piece sheets do not cover (v0.116): the robe, the tabard and the cloak have whole-outfit sheets (the v1.1 outfits, as the
@@ -2569,7 +2570,7 @@ function drawPlayer3D(g, e, x, y, still) {
   const ps = !wh && pcs && pcs.map(j => { const r = ((j, im) => {
     if (!im) return im;
     if (j === hairJ && hairMode) return hairMode === 2 ? { skip: true } : { tint: h3FaceStrip(body + '/' + j + '/' + clip, im, e.sect || 0) };   // 2: closed helm, nothing of the head shows; 1: open helm, coif or cap, the face only
-    const pm = /^piece_(leather|chain|plate)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings)
+    const pm = /^piece_(leather|chain|plate|boots|shoes)_(legs|feet|chest|arms|hands)$/.exec(j), mit = pm && (P.equip || {})[/^(boots|shoes)$/.test(pm[1]) ? 'feet' : pm[2] === 'feet' ? 'legs' : pm[2]];   // GM-003: armour pieces in their material (feet follow the leggings; worn boots and shoes take their own hide)
     if (pm) { const st = mit ? matStrip(body + '/' + j + '/' + clip, im, e.sect || 0, matTintSpec(mit), true) : null; return st ? { tint: st } : im; }
     if (!tn || !/^piece_(common|work)_/.test(j)) return im; const st = n3Strip({ key: 'pl' + body + j + tn.s + tn.t, body, shirt: tn.s, trous: tn.t, force: true }, clip, e.sect || 0, im); return st ? { tint: st } : im; })(j, h3Sheet(body, j, clip, false)); return r && j !== hairJ && hairIm ? h3Unhair(r, hairIm, e.sect || 0) : r; });
   if (whim) { const st = wh.shirt && !N3.noTint ? n3Strip({ key: 'pl' + body + wh.job + wh.shirt, body, shirt: wh.shirt, trous: null, mode: wh.mode }, clip, e.sect || 0, whim) : null; if (st) g.drawImage(st, fr * C, 0, C, C, X, Y, C, C); else g.drawImage(whim, fr * C, row, C, C, X, Y, C, C); }   // robe, tabard or cloak outfit
