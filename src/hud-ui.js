@@ -99,7 +99,7 @@ function itemDesc(it) {
   return '';
 }
 /* magical properties from the item itself (venom charges, enchanted spells); none for plain goods */
-function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic) for (const [k, v] of Object.entries(it.magic)) L.push(cap1(k) + ' ' + v); return L; }
+function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic && !it.unid) L.push(({ dmg: 'Damage +' + SF.MAGIC_DMG[it.magic.l], acc: 'Accuracy +' + it.magic.l * 5 + ' skill', def: 'Defense +' + it.magic.l + ' armor' })[it.magic.k] || cap1(it.magic.k) + ' ' + it.magic.l); return L; }   // an unidentified level is not shown
 function ipopActions(it, key) {
   const d = SF.ITEMS[it.id], [k, v] = key.split(':'); let a = '';
   if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }

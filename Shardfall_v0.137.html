@@ -1440,8 +1440,11 @@ SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
    One helper for the tooltip, the comparison and the tests; the swing itself adds the same terms through SF.rawDamage. */
-SF.itemDamage = it => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0, add = q + mb;
-  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, add, range: [Math.max(0, w.dmg[0] + add), Math.max(0, w.dmg[1] + add)], avg: (Math.max(0, w.dmg[0] + add) + Math.max(0, w.dmg[1] + add)) / 2 }; };
+SF.MAGIC_DMG = [0, 1, 3, 5, 7, 9];   // a magic weapon's damage level → added damage (src/skills.js SK.magicDmg reads this table)
+SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0;
+  const mg = !(o && o.hideMagic) && it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0, add = q + mb + mg, wear = SF.wearFactor(it.cond, it.maxc);   // wear scales the final blow, exactly as in SF.rawDamage
+  const lo = Math.max(0, w.dmg[0] + add), hi = Math.max(0, w.dmg[1] + add);
+  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, magic: mg, wear, add, range: [lo, hi], worn: [lo * wear, hi * wear], avg: (lo + hi) / 2 * wear }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
 SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, discord: .15, discordFor: 8, provoke: 8 };
 SF.SEARCH = { wind: .8, cd: 5, radius: s => 4 + 4 * s / 100 };
@@ -2069,7 +2072,7 @@ SK.inscMin = circle => Math.max(0, (circle - 2) * 12.5);
 SK.spiritFor = s => 60 + s;
 /* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (ruin … vanquishing) or accuracy
    +5 … +25 skill; armor: +1 … +5 AR on the piece (Shardfall scale for region armor). Unidentified until identified. */
-SK.MAGIC_DMG = [0, 1, 3, 5, 7, 9];
+SK.MAGIC_DMG = SF.MAGIC_DMG;
 SK.rollMagic = (id, lvlMax, rng) => {
   const d = SF.ITEMS[id]; if (!d) return null; const l = 1 + Math.floor(rng() * Math.max(1, lvlMax));
   if (d.wpn) return { k: rng() < .6 ? 'dmg' : 'acc', l: Math.min(5, l) };
@@ -2575,9 +2578,9 @@ EQ.broken = broken;
 /* AR of a region this piece covers, before wear */
 EQ.baseRegionAR = it => { const d = SF.ITEMS[it.id]; if (!d || !d.fam || d.cat === 'shield' || d.cat === 'jewelry') return 0; const a = d.ar !== undefined ? d.ar : EQ.FAMILIES[d.fam].ar; return a * EQ.mat(d.fixedMat || SF.matOf(it)).prot * EQ.qual(it).prot; };
 /* after wear: broken gives nothing; under 20 % condition the badly-worn −15 % (SF.condFactor) */
-EQ.regionAR = it => broken(it) ? 0 : EQ.baseRegionAR(it) * SF.condFactor(it.cond, it.maxc) + (it.magic && it.magic.k === 'def' ? it.magic.l : 0);   // + a magic piece's defense level
+EQ.regionAR = (it, hideMagic) => broken(it) ? 0 : EQ.baseRegionAR(it) * SF.condFactor(it.cond, it.maxc) + (!hideMagic && it.magic && it.magic.k === 'def' ? it.magic.l : 0);   // hideMagic: an item card or total that must not reveal an unidentified level   // + a magic piece's defense level
 /* the piece's share of the suit: what the tooltip calls its protection (region AR × body coverage) */
-EQ.protection = it => { const d = SF.ITEMS[it.id]; return d && d.slot ? EQ.regionAR(it) * EQ.coverage(d.slot) : 0; };
+EQ.protection = (it, hideMagic) => { const d = SF.ITEMS[it.id]; return d && d.slot ? EQ.regionAR(it, hideMagic) * EQ.coverage(d.slot) : 0; };
 EQ.baseProtection = it => { const d = SF.ITEMS[it.id]; return d && d.slot ? EQ.baseRegionAR(it) * EQ.coverage(d.slot) : 0; };
 EQ.shieldAR = it => { if (!it || broken(it)) return 0; const d = SF.ITEMS[it.id]; const a = d.ar !== undefined ? d.ar : (SF.SHIELD_AR[it.id] || 7); return a * EQ.mat(SF.matOf(it)).prot * EQ.qual(it).prot * SF.condFactor(it.cond, it.maxc); };
 EQ.strReq = it => { const d = SF.ITEMS[it.id]; if (!d) return 0; if (d.wpn) return SF.WEAPONS[d.wpn].str || 0; return d.str || 0; };
@@ -2611,14 +2614,14 @@ EQ.encumbrance = ch => { const wt = EQ.totalWt(ch), cap = EQ.capWt(ch), ratio = 
 EQ.wouldFit = (ch, addKg) => EQ.totalWt(ch) + addKg * SF.WU <= EQ.capWt(ch) + 1e-9;
 
 /* effective attributes and armor, computed fresh from base attributes and what is worn (never written into the base values) */
-EQ.effective = ch => {
+EQ.effective = (ch, o) => {   // o.hideUnid: leave out magic levels that are still unidentified (what the windows show; combat always uses them)
   const e = { str: ch.str, dex: ch.dex, int: ch.int, dexMod: 0, med: 0, spd: 0, ar: 0, eqWt: EQ.equipKg(ch) * SF.WU, region: {}, regionItem: {}, broken: [] };
   for (const g in EQ.REGIONS) { e.region[g] = 0; e.regionItem[g] = null; }
   for (const s in ch.equip || {}) {
     const it = ch.equip[s]; if (!it) continue; const d = SF.ITEMS[it.id]; if (!d) continue;
     e.dexMod += d.dex || 0; e.med += d.med || 0; e.spd += d.spd || 0;          // penalties stay while a piece is worn, broken or not
     if (broken(it)) { e.broken.push(s); continue; }
-    const a = EQ.regionAR(it); if (!a || !EQ.SLOT[s]) continue;
+    const a = EQ.regionAR(it, o && o.hideUnid && it.unid); if (!a || !EQ.SLOT[s]) continue;
     for (const g of EQ.SLOT[s].regions) if (a > e.region[g]) { e.region[g] = a; e.regionItem[g] = it; }   // layers: the strongest piece over a region counts, never the sum
   }
   for (const g in EQ.REGIONS) e.ar += EQ.REGIONS[g] * e.region[g];
@@ -13186,7 +13189,7 @@ function playerDies(src) {
   if (P.ghost) return;                                                                            // death resolves exactly once
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
   P.hp = 0; P.ghost = true; P.ghostAt = GT; P.opening = 0; if (P.lootOpen || PANEL === 'loot') { closePanel(); P.lootOpen = null; } P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
-  const protectedRoad = protAt(P.x, P.y);
+  const protectedRoad = protAt(P.x, P.y); P.deathSafe = !!protectedRoad;
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
@@ -13201,10 +13204,25 @@ function ghostBody() {
   return mine[0] || null;
 }
 function nearestRes() { let best = null, bd = 1e9; for (const s of SHRINES) { const d = Math.hypot(s.x + .5 - P.x, s.y + .5 - P.y); if (d < bd) { bd = d; best = { x: s.x + .5, y: s.y + .5, n: s.n } } } for (const e of ents) if (e.kind === 'npc' && e.role === 'healer') { const d = dist(e, P); if (d < bd) { bd = d; best = { x: e.x, y: e.y, n: 'healer' } } } return best; }
+/* a legal place to wake up (QA B02-004): open ground a body can stand on, no creature or townsperson underfoot, off the shrine
+   stone itself and, at a shrine, inside the 2.5 m reach so the ghost can still be restored again. Nearest to the wanted spot first. */
+function restSpot(cx, cy, prefX, prefY, minD, maxD) {
+  const free = (x, y) => canStand(P, x, y) && !occupied(x, y, P) && Math.hypot(x - cx, y - cy) >= minD && Math.hypot(x - cx, y - cy) <= maxD;
+  if (free(prefX, prefY)) return { x: prefX, y: prefY };
+  for (const lim of [maxD, maxD + 2]) { let best = null, bd = 1e9;
+    for (let dy = -lim; dy <= lim; dy += .5) for (let dx = -lim; dx <= lim; dx += .5) { const x = cx + dx, y = cy + dy; if (Math.hypot(dx, dy) > lim) continue;
+      if (canStand(P, x, y) && !occupied(x, y, P) && Math.hypot(dx, dy) >= minD) { const d = Math.hypot(x - prefX, y - prefY); if (d < bd) { bd = d; best = { x, y }; } } }
+    if (best) return best; }
+  return { x: prefX, y: prefY };   // nowhere better: the old spot (never a failed wake-up)
+}
 function resurrect(where) {
-  if (!P.ghost) return; if (where) { P.x = where.x; P.y = where.y + 1.2; }
+  if (!P.ghost) return;
+  if (where) { const sp = restSpot(where.x, where.y, where.x, where.y + 1.2, 1, 2.4); P.x = sp.x; P.y = sp.y; }
+  else if (!canStand(P, P.x, P.y) || occupied(P.x, P.y, P)) { const sp = restSpot(P.x, P.y, P.x, P.y, 0, 2.5); P.x = sp.x; P.y = sp.y; }
+  const body = ghostBody(), safe = !!P.deathSafe; P.deathSafe = false;
   P.ghost = false; P.report = null; P.hp = Math.ceil(SF.maxHp(P) * .25); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
-  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log('You are restored to life at 25% health. Your body still holds your belongings.', '#ffe08a'); snd('player.revive'); save(); refreshHud();
+  const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${Math.round(dist(body, P))} m away.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
+  FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log('You are restored to life at 25% health.' + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
 }
 
 /* ---------- physical combat: one resolver for every swing and shot (UO Second Age rules, issue #3) ----------
@@ -14418,7 +14436,7 @@ const ABIL = {
   detect: { n: 'Detect Hidden', cd: 10, fn: () => { if (P.ghost || !cdReady('detect', 10)) return; P.task = { kind: 'search', label: 'Searching', t0: GT, t1: GT + SF.SEARCH.wind, still: true, x0: P.x, y0: P.y }; } },
   tame: { n: 'Animal Taming', cd: 10, fn: () => pickTarget('Tap the creature you want to tame.', e => e.kind === 'mon' && alive(e), tameStart) },
   lore: { n: 'Animal Lore', cd: 1, fn: () => pickTarget('Tap a creature to study.', e => (e.kind === 'mon' || e.kind === 'pet') && alive(e) && !!e.type, loreUse) },
-  vet: { n: 'Veterinary', fn: () => pickTarget('Tap the pet to treat.', e => e.kind === 'pet' && !e.gone && !!e.type, vetStart) },
+  vet: { n: 'Veterinary', fn: () => pickTarget('Tap the pet to treat.', e => e.kind === 'pet' && alive(e) && !!e.type, vetStart) },
   feed: { n: 'Feed pet', fn: () => pickTarget('Tap the pet to feed.', e => e.kind === 'pet' && !e.gone && !!e.type, feedPet) },
   play: { n: 'Musicianship', cd: 5, fn: () => playMusic() },
   peace: { n: 'Peacemaking', cd: SKD.BARD.delay, fn: () => peaceUse() },
@@ -14514,8 +14532,9 @@ function provokeStart() {
     pickTarget(`Tap the creature to set the ${MON[a.type].n} against.`, e => ok(e) && e !== a, b => provokeUse(a, b), false);
   }, false);
 }
-function provokeUse(a, b) {
+function provokeUse(a, b) {   // B02-007: the second tap is the final selection: the bard must still reach and see both creatures now
   if (!alive(a) || !alive(b)) return; if (dist(a, b) > SKD.BARD.range(sv('provocation'))) return log('Those two are too far apart.', '#ffb070');
+  const rg = SKD.BARD.range(sv('provocation')); if (!inReach(a, rg) || !inReach(b, rg)) return;
   if (!cdReady('provoke', SKD.BARD.delay)) return; useAbilityReveal('provoke'); P.bardReady = GT + 1; snd('bard.provoke', { key: 'P' });
   if (!music()) { bardFail('provoke'); return log('You play poorly, and there is no effect.', '#a8a8a8'); }
   if (!skillCheck('provocation', ...SKD.bardWindow(Math.max(monDiff(a), monDiff(b))))) {
@@ -14614,7 +14633,9 @@ const TASKS = {
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
     if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
-  vet: t => { const p = t.p; if (p.gone || dist(p, P) > SF.VET.range + .3) return log('You did not stay close enough to your patient.');
+  vet: t => { const p = t.p;   // B02-012: the patient must still be a living pet of yours when the treatment lands (bandage returned, no roll)
+    if (p.gone || p.dead || p.kind !== 'pet' || !(p.hp > 0)) { give('bandage', 1); return log(p.gone || p.dead || !(p.hp > 0) ? 'Your patient is beyond help.' : 'That creature is no longer your pet.', '#ffb070'); }
+    if (dist(p, P) > SF.VET.range + .3) return log('You did not stay close enough to your patient.');
     const vet = sv('veterinary'), lore = sv('animallore');
     if (t.cure) { const ch = SKD.vetCureChance(svReal('veterinary'), svReal('animallore')); skillCheck('veterinary', 0, 120); skillCheck('animallore', 0, 120); if (!ch) return log('Curing a pet needs 60 Veterinary and 60 Animal Lore.', '#ffb070'); if (R() < ch) { p.poison = null; floater(p.x, p.y, 'cured', '#7ee08a'); log(`You cure ${p.name}.`, '#7ee08a'); } else log('You fail to cure the poison.'); return; }
     skillCheck('veterinary', 0, 120); skillCheck('animallore', 0, 120);
@@ -16872,7 +16893,7 @@ function wipeRefused() {
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
-    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report']) c[k] = P[k];
+    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe']) c[k] = P[k];
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     c.bandage = bandageSave();
     c.procCd = SF.PROC.cdSave(P.procCd, GT);   // V1.1: proc cooldowns survive a reload (seconds left)
@@ -17294,11 +17315,13 @@ function tipLines(it) {
     L.push(['Slot', EQ.SLOT[d.slot].n]);
     if (d.fixedMat || m) L.push(['Material', EQ.matLabel(d.fixedMat || m) + (it.sec ? ' · studs ' + EQ.matLabel(it.sec) : '')]);
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
-    else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it)) + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
-  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it), [a, b] = dm.base;
-    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : ''].filter(Boolean);
+    else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it, it.unid)) + (!it.unid && it.magic && it.magic.k === 'def' ? ' (incl. +' + it.magic.l + ' magic)' : '') + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
+  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it, { hideMagic: !!it.unid }), [a, b] = dm.base;   // an unidentified magic level stays hidden on the card (the swing still uses it)
+    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : '', dm.magic ? `+${dm.magic} magic` : ''].filter(Boolean);
     L.push(['Damage', a + '–' + b + (parts.length ? ' (' + parts.join(', ') + ') → ' + dm.range[0] + '–' + dm.range[1] : '') + ' · ' + typeText(w)]);
-    L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.range[0] * sc) + '–' + Math.floor(dm.range[1] * sc) + ' with your skills'; })()]);
+    if (dm.wear < 1) L.push(['Worn blade', 'blows land at ' + Math.round(dm.wear * 100) + '% of that', 'warn']);
+    if (!it.unid && it.magic && it.magic.k === 'acc') L.push(['Magic', '+' + SF.SK.magicAcc(it) + ' ' + SF.SKILL[w.skill].n + ' to hit']);
+    L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.worn[0] * sc) + '–' + Math.floor(dm.worn[1] * sc) + ' with your skills'; })()]);
     L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
     L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
     if (m && !d.fam) L.push(['Material', SF.matName(m)]);
@@ -17325,9 +17348,9 @@ function compareLines(it) {
   const cur = P.equip[d.slot]; if (cur === it) return '';
   const row = (k, dv, goodUp) => { if (Math.abs(dv) < .05) return ''; const good = goodUp ? dv > 0 : dv < 0; return `<span class="${good ? 'up' : 'dn'}">${k} ${sgn(dv)}</span>`; };
   let h = '';
-  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const ia = SF.itemDamage(it), ib = cur ? SF.itemDamage(cur) : null; h += row('avg damage', ia.avg - (ib ? ib.avg : (b.dmg[0] + b.dmg[1]) / 2), true) + row('swing s', a.int - b.int, false); } }
+  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const ia = SF.itemDamage(it, { hideMagic: !!it.unid }), ib = cur ? SF.itemDamage(cur, { hideMagic: !!cur.unid }) : null; h += row('avg damage', ia.avg - (ib ? ib.avg : (b.dmg[0] + b.dmg[1]) / 2), true) + row('swing s', a.int - b.int, false); } }
   else if (d.cat === 'shield') h += row('shield AR', EQ.shieldAR(it) - (cur ? EQ.shieldAR(cur) : 0), true);
-  else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it) - (cur ? EQ.protection(cur) : 0), true);
+  else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it, it.unid) - (cur ? EQ.protection(cur, cur.unid) : 0), true);
   h += row('weight', SF.itemWt(it) - (cur ? SF.itemWt(cur) : 0), false);
   const dx = (d.dex || 0) - (cur ? SF.ITEMS[cur.id].dex || 0 : 0); if (dx) h += row('Dexterity', dx, true);
   const md = ((d.med || 0) - (cur ? SF.ITEMS[cur.id].med || 0 : 0)) * 100; if (Math.abs(md) >= 1) h += row('meditation penalty %', md, false);
@@ -17386,15 +17409,18 @@ function eqSlotHtml(s) {
   return `<button class="${cls}" data-a="eqsel" data-s="${s}" data-drop="eq:${s}"${it ? ` data-drag="eq:${s}"` : ''}${tip} aria-label="${esc(S.n + (it ? ': ' + SF.itemName(it) : twoGhost ? ': held by the two-handed weapon' : ': empty'))}" aria-pressed="${EQW.sel === s}" aria-haspopup="dialog" title="${esc(S.n)}">${inner}</button>`;
 }
 const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
+/* the damage the Character window shows: the wielded item's own range (quality, metal, identified magic, wear), then your skills, as SF.rawDamage applies them */
+function yourDmg(w) { const it = P.equip.weapon, sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str });
+  if (it && SF.weaponOf(it) === w) { const dm = SF.itemDamage(it, { hideMagic: !!it.unid }); return [Math.floor(dm.worn[0] * sc), Math.floor(dm.worn[1] * sc)]; } return dmgRange(w, sc); }
 /* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
 function eqKeyStats() {
-  const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc), mag = magicArmor(P);
+  const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w), mag = magicArmor(P);
   const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
   return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
 }
 /* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {
-  const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc);
+  const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w);
   const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`, shrine = SHRINES.find(s => s.id === P.bound);
   return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}`
     + kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`) + kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`) + kv('Weapon family', esc(w.fam) + ' · base ' + w.dmg.join('–') + ' · reach ' + w.reach + ' m') + kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing') + (w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : '')
@@ -17890,7 +17916,7 @@ function itemDesc(it) {
   return '';
 }
 /* magical properties from the item itself (venom charges, enchanted spells); none for plain goods */
-function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic) for (const [k, v] of Object.entries(it.magic)) L.push(cap1(k) + ' ' + v); return L; }
+function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic && !it.unid) L.push(({ dmg: 'Damage +' + SF.MAGIC_DMG[it.magic.l], acc: 'Accuracy +' + it.magic.l * 5 + ' skill', def: 'Defense +' + it.magic.l + ' armor' })[it.magic.k] || cap1(it.magic.k) + ' ' + it.magic.l); return L; }   // an unidentified level is not shown
 function ipopActions(it, key) {
   const d = SF.ITEMS[it.id], [k, v] = key.split(':'); let a = '';
   if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }

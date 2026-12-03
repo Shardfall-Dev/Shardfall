@@ -259,4 +259,6 @@ with sync_playwright() as p:
 import subprocess
 rc = subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'strength.py'), f, chrome])
 check(rc == 0, 'strength.py: Strength requirements against buffs, hexes, natural loss and reload')
+rc = subprocess.call([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'stats.py'), f, chrome])
+check(rc == 0, 'stats.py: item cards, Character window and swing agree; unidentified magic hidden')
 print('ALL PASS' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

@@ -192,4 +192,21 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
   const w = mk({ str: 100 }), gw = give(w, 'waraxe', { material: 'valorite', quality: 'exceptional', origin: 'gm' }); eq(EQ.equipItem(w, { uid: gw.uid }).ok, true, 'a GM war axe equips');
   const back = JSON.parse(JSON.stringify(w.equip.weapon)); eq([back.material, back.quality, back.omax, back.kgMul], [gw.material, gw.quality, gw.omax, gw.kgMul], 'and survives a save round trip');
 }
+
+// Batch 02 Stage 4 (B02-009/010): what the item card shows is what a swing and a blow use (SF.rawDamage, EQ.regionAR)
+{
+  const sword = EQ.make('waraxe', { material: 'valorite', quality: 'exceptional' }); sword.cond = 40; sword.maxc = 100; sword.magic = { k: 'dmg', l: 3 };
+  const idn = SF.itemDamage(sword), real = SF.rawDamage({ roll: 10, bonus: SF.MAGIC_DMG[sword.magic.l] + (SF.METAL_DMG[SF.matOf(sword)] || 0), quality: sword.quality, cond: sword.cond, maxc: sword.maxc, scale: 1 });
+  eq(idn.magic, 5, 'itemDamage carries the identified magic damage (level 3 = +5)');
+  near(idn.wear, SF.wearFactor(40, 100), 'itemDamage carries the durability factor');
+  near(Math.max(0, 10 + idn.add) * idn.wear, real.value, 'card damage at a roll of 10 equals the swing value');
+  const hid = SF.itemDamage(sword, { hideMagic: true }); eq([hid.magic, hid.add], [0, idn.add - 5], 'an unidentified weapon card hides the magic bonus');
+  const helm = EQ.make('plate_helm', { material: 'iron', quality: 'exceptional' }); helm.magic = { k: 'def', l: 4 }; helm.cond = 50; helm.maxc = 100;
+  near(EQ.regionAR(helm), EQ.baseRegionAR(helm) * SF.condFactor(50, 100) + 4, 'identified armour adds its defence level');
+  near(EQ.regionAR(helm, true), EQ.baseRegionAR(helm) * SF.condFactor(50, 100), 'unidentified armour card shows base only');
+  near(EQ.protection(helm, true), EQ.baseProtection(helm) * SF.condFactor(50, 100), 'card protection hides the unidentified level');
+  const cc = mk({ str: 100 }); cc.equip.head = helm; cc.equip.weapon = sword; helm.unid = true;
+  eq(EQ.effective(cc, { hideUnid: true }).ar < EQ.effective(cc).ar, true, 'character total hides an unidentified level (combat still uses it)');
+  delete helm.unid; eq(EQ.effective(cc, { hideUnid: true }).ar, EQ.effective(cc).ar, 'identified: character total equals the combat total');
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

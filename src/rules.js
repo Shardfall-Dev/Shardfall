@@ -803,8 +803,11 @@ SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
    One helper for the tooltip, the comparison and the tests; the swing itself adds the same terms through SF.rawDamage. */
-SF.itemDamage = it => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0, add = q + mb;
-  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, add, range: [Math.max(0, w.dmg[0] + add), Math.max(0, w.dmg[1] + add)], avg: (Math.max(0, w.dmg[0] + add) + Math.max(0, w.dmg[1] + add)) / 2 }; };
+SF.MAGIC_DMG = [0, 1, 3, 5, 7, 9];   // a magic weapon's damage level → added damage (src/skills.js SK.magicDmg reads this table)
+SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0;
+  const mg = !(o && o.hideMagic) && it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0, add = q + mb + mg, wear = SF.wearFactor(it.cond, it.maxc);   // wear scales the final blow, exactly as in SF.rawDamage
+  const lo = Math.max(0, w.dmg[0] + add), hi = Math.max(0, w.dmg[1] + add);
+  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, magic: mg, wear, add, range: [lo, hi], worn: [lo * wear, hi * wear], avg: (lo + hi) / 2 * wear }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
 SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, discord: .15, discordFor: 8, provoke: 8 };
 SF.SEARCH = { wind: .8, cd: 5, radius: s => 4 + 4 * s / 100 };
