@@ -263,7 +263,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **Fix:** when Veil of Invisibility ran out on its own, the caster stayed hidden (the spell cleared its timer but never the hidden flag), and creatures kept ignoring them. The spell now remembers whether it made the hiding; at the end of the veil it reveals the caster only if it did. Hiding from the skill, in place before the cast or recast during the veil, is left alone.
 - **Tests:** new `tests/magery-smoke/invis.js` (expiry just before and after, a hound finding the caster again, skill Hiding kept, manual reveal, recast, moving), run by `tests/magery-smoke/run.py`.
 
-## vNEXT — near the skill cap, a gain fills the space that is left (QA: SF-QA-012)
+## v0.127 — near the skill cap, a gain fills the space that is left (QA: SF-QA-012)
 
 Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 with no skill set to Lower: nothing, though 0.2 was free), and with a donor the donor paid the whole gain even when part of it was free space. Now `SK.learn` fills the free space first and skills set to Lower pay only what is still missing, in rank order, never below 0; with no donor and no free space nothing changes (same message). Caps (100.0 per skill, 700.0 total) are unchanged and saves are untouched. Tests: `tests/skills-gain.test.js` (699.7/699.8/699.9, exactly 700.0, zero/one/several donors, rolls 0.1–0.4, per-skill cap, stats still rise).
 
@@ -287,7 +287,7 @@ Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 
 - Not changed: where followers land after a gate or stairs (SF-QA-009), and the save format.
 - **Tests:** new `tests/pet-smoke/run.py` (real terrain; CI).
 
-## vNEXT — Strength requirements hold when buffs end (QA SF-QA-030)
+## v0.127 — Strength requirements hold when buffs end (QA SF-QA-030)
 
 - **One Strength rule for worn gear** (`EQ.overStrength` in `src/equipment.js`, called from `recomputeStats` in `src/magic.js`). Whenever your effective Strength drops (Giant Strength or Threefold Blessing wearing off, Sap Strength, Threefold Curse, a point given up at the 225 cap), every worn piece that drop made too heavy goes back to the backpack with the message "… is too heavy for your Strength now". Before, a Strength buff let you equip a heavy weapon or armour and keep it for good after the buff ended. The backpack takes it even when you are overweight; nothing is dropped. Other stats changing never takes anything off.
 - **V1.1 migration kept:** a weapon the V1.1 migration left in hand above its new requirement is only taken off by a drop that once carried it (docs/combat/WEAPON_V1_1_MIGRATION.md).
@@ -349,7 +349,7 @@ Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 
 - **Repair (SF-QA-029):** a repair that lands checks the same item is still in the pack or worn, the anvil or bench is still in reach and a kit is still held before any kit is used or skill rolled. A real failed repair still uses the kit.
 - **Tests:** new `tests/delayed-smoke/run.py` (Playwright, real Drop and task completion; CI line added). It failed 9 checks on v0.114 and passes with the fix. No save change, no server change.
 
-## vNEXT — live combat and the balance simulator follow one contract (QA SF-QA-031)
+## v0.127 — live combat and the balance simulator follow one contract (QA SF-QA-031)
 
 The intended rules were settled from the repo before changing anything: the riposte order is the v0.100 contract (README v0.100, `docs/combat/WEAPON_V1_1_BALANCE.md`), and a loaded blade poisons through the wound, as creature venom in the game and the simulator already did. No weapon numbers, ids or procs changed; no save change; no server change.
 
@@ -376,7 +376,7 @@ The intended rules were settled from the repo before changing anything: the ripo
 - Other players see the stripped look right after a death (`look` event after the corpse drop) and see you as a ghost, including when they arrive in view later (`ghost` in the player payload; remote ghosts render with the ghost tint, cleared on resurrection).
 - Tests: two QA-020 cases in `tests/server/unit/combat.test.ts`.
 
-## vNEXT — one persistent id per item in the whole world (SF-QA-014)
+## v0.127 — one persistent id per item in the whole world (SF-QA-014)
 
 - **Root cause:** a part taken from a stack on the ground (`SF.transfer` with a quantity) copied every field of the stack, the server's persistent item id (`sid`) included, and only got a new session `uid`. The server's `stamp` only looked for repeats inside one character, so two characters could each hold a stack with the same id. Their saves (`saveInventory`, `on conflict (id)`) then handed the database row to whoever saved last: the other character lost those units on the next login. Reproduced red against the real PostgreSQL stack before the fix (the finder's row was taken over; one unit gone after reconnect).
 - **Fix at the split:** a part split off is a new stack with no persistent id (`src/rules.js` `SF.transfer`, `src/equipment.js` `EQ.copyFields` for drop and split); the server gives it a fresh one. The remainder keeps its id, a whole stack moves with its id, and a stack merged into another is gone with its id. As a second guard the server's take / take-all re-stamps anything the taker holds that shares an id with what stays on the ground (`server/src/world/world.ts`).
