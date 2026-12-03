@@ -450,7 +450,8 @@ const AB_PEOPLE = [
   ['royalboat', 'Captain Orla Wavecrest, royal packet', null, 393.5, 1123.2], ['clerk', 'Osric Ashby, Crown Office clerk', 'office', 10.0, 2.6], ['trainer', 'Sergeant-at-arms Roderic Hale', 'barracks', 18.0, 5.0],
   ['smith', 'Tobias Ironhand, mine-forge smith', null, 567.5, 856.8], ['miner', 'Greta Delve, mine foreman', null, 595.5, 849.6],
   ['armourer', 'Edric Mailwright, armourer', 'arms', 3.5, 2.6], ['weaponsmith', 'Rosalind Edge, weaponsmith', 'arms', 10.5, 2.6],
-  ['herald', 'Herald Wyn Colbert', null, 441.5, 1036.6], ['chamberlain', 'Chamberlain Aldric Vane', null, 310.2, 951.2], ['king', 'Lord Scottish', null, 313.5, 948.9] ];
+  ['herald', 'Herald Wyn Colbert', null, 441.5, 1036.6], ['chamberlain', 'Chamberlain Aldric Vane', null, 310.2, 951.2], ['king', 'Lord Scottish', null, 313.5, 948.9],
+  ['rogue', 'Nell Cutter, dock fixer', null, 452.5, 1117.5] ];
 const AB_GUARD_POSTS = ['post_draw_n', 'post_draw_s', 'post_gate_n', 'post_gate_s', 'post_hall_w', 'post_hall_e', 'post_square', 'post_exchange_br', 'post_crown_br', 'post_north_br', 'post_dock', 'post_west_n', 'post_west_s', 'post_east_n', 'post_east_s', 'post_hold', 'post_grave'];
 function abPeople() {
   for (const [role, name, bid, fx, fy] of AB_PEOPLE) { let x = fx, y = fy; if (bid) { const B = AB.b[bid]; x = B.x + fx; y = B.y + fy; } ANN.npcs.push({ role, name, x, y, town: 'abeerdoom' }); }
@@ -474,6 +475,7 @@ const AB_SAY = {
   clerk: ['West Bank is on Exchange Square, by the castle moat. East Bank is across Exchange Bridge, along East Row.', 'The castle gate is west of Crown Green. The court sits from nine bells to six.', 'The Kingsforge and the guild shops are on Guild Street. The docks are at the end of King’s Way.'],
   priest: ['The lanterns here are lit for every traveller who does not come home.', 'Rest a while. The Hall of Lanterns is open to all.'],
   scholar: ['The royal library keeps the chronicles of Anniabreen, from the founding of the crown.', 'Quiet, please. The council meets at the table by the window.'],
+  rogue: ['Looking to keep your hands quick and your steps quiet? I can teach that. For a fair price, and no questions.', 'The watch does not walk the back of the quay after dark. Nor do I tell them what I see.'],
   musician: ['The conservatory plays on the bandstand in the Lyre Garden in the evenings.', 'Scales first, then the songs. Every student learns them in that order.'] };
 const abCourtOpen = () => { const h = typeof hourOfDay === 'function' ? hourOfDay() : 12; return h >= AB_COURT.open && h < AB_COURT.close; };
 /* Lord Scottish's audience: a short conversation that changes with the hour and with what the player has done */
