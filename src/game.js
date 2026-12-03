@@ -3967,7 +3967,13 @@ addEventListener('keydown', e => { if (!P || e.target.matches('input,select,text
     // v0.90: UO style, windows never take WASD or Shift away; only a focused text field does (handled at the top of this listener)
     if (KM[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); }
     if (e.key === 'Shift') KEYS.shift = 1;
-    return;
+    // Tab (war / peace), the 1-3 hotbar and Space also work with a window open, as in UO; Space leaves a focused button alone
+    if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); }
+    else if (!SCREEN && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 });
+      else if (e.key === ' ' && !(e.target.closest && e.target.closest('button,a,[role=button]'))) { if (!e.repeat) toggleArm(); e.preventDefault(); }
+    }
+    refreshHud(); return;
   } if (KM[e.key]) { KEYS[KM[e.key]] = 1; KEYS.any = 1; e.preventDefault(); } if (e.key === 'Shift') KEYS.shift = 1; if (e.key === ' ') { toggleArm(); e.preventDefault(); } if (/^[1-3]$/.test(e.key)) ACT.slot({ i: +e.key - 1 }); if (e.key === 'Tab') { if (!e.repeat && !KEYS.tabHeld) toggleWar(); KEYS.tabHeld = 1; e.preventDefault(); } /* Tab: war / peace (the classic key), once per physical press (v0.68.1); Q cycles targets */ if (e.key === 'Escape') { escapeWorld(); closePanel(); } refreshHud(); });   // v0.29: cancel first, then clear the target (src/hud-ui.js)
 addEventListener('keyup', e => { if (e.key === 'Tab') KEYS.tabHeld = 0; if (KM[e.key]) KEYS[KM[e.key]] = 0; if (e.key === 'Shift') KEYS.shift = 0; KEYS.any = KEYS.u || KEYS.d || KEYS.l || KEYS.r; });
 addEventListener('resize', () => { resize(); if (SCREEN === 'map') { sizeMap(); mapFit(); drawMap(); } if (P && VH > VW && !ROTOK) $('#rot').hidden = false; else $('#rot').hidden = true; });
