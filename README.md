@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — buildings front onto both road axes (Building shapes Stage 2 rework)
+## v0.144 — buildings front onto both road axes (Building shapes Stage 2 rework)
 
 Doors no longer all face one way. In Abeerdoom 28 of the 45 homes are paired across new 4-tile north-south lanes (an east-door house and a west-door house facing each other), with varied footprints (6 or 8 wide, 6 to 10 deep) and varied walls and roofs (timber, whitewash, dark timber); the rest keep their street doors. In Mynoc the cottages front onto two alleys and Cog & Pin and the Quiet Ward face each other across the Cut. `MYNOC_PLAN.lanes` and `AB_PLAN.homes` (`[x, y, w, d, door, mat]`) carry the layout; `tdDoorNear` knows east and west doors. Authored decor slots of 17 moved-home props removed, town decor and Mynoc tile pins re-pinned, world re-exported. Tests: abeerdoom, mynoc, anniabreen, los, expansion (tile pin), wilds.
 
