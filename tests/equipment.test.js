@@ -153,4 +153,43 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
   eq(EQ.overStrength({ str: 10 }), [], 'a character with no equipment has nothing too heavy');
   c.str = 45; eq(EQ.overStrength(c, 55), ['weapon'], 'a drop from 55 to 45 makes the 50-Strength sword too heavy');
   eq(EQ.overStrength(c, 48), [], 'a drop from 48 never carried the sword (kept by the V1.1 migration): it stays'); }
+
+// GM spawns (v0.117, GM-001/002): a weapon made through EQ.make (the GM path) carries material, quality, durability and weight like a crafted one
+{
+  const ch = { name: 'Aldric', id: 'p1' }; let n = 0, bad = [];
+  const QD = { low: .85, normal: 1, exceptional: 1.10 };
+  const loose = Object.keys(SF.ITEMS).filter(id => { const d = SF.ITEMS[id]; return d.cat === 'weapon' && !d.fam && !d.stack && d.prim; });
+  eq(loose.length >= 40, true, 'the GM spawn matrix covers every weapon with a primary material (' + loose.length + ')');
+  eq(['shortbow', 'crossbow', 'heavycrossbow'].every(id => SF.ITEMS[id].prim === 'wood'), true, 'bow and crossbows are wood-primary');
+  for (const id of loose) {
+    const d = SF.ITEMS[id], mats = Object.keys(d.prim === 'metal' ? SF.METAL : SF.WOOD);
+    for (const m of mats) for (const q of ['low', 'normal', 'exceptional']) {
+      const it = EQ.make(id, { material: m, quality: q, origin: 'gm' }); n++;
+      const M = SF.MAT[m], om = Math.round(100 * M.dur * QD[q]);
+      if (it.material !== m || it.quality !== q || it.omax !== om || it.maxc !== om || it.cond !== om || (it.kgMul || 1) !== M.mass || it.origin !== 'gm') bad.push([id, m, q, it]);
+      if (q !== 'low') {   // a crafted piece of the same material and quality, built by the real crafting path, agrees
+        const c = SF.craftOutputs(ch, { r: { out: id }, mat: m, quality: true, sk: 50, lines: [] }, q === 'exceptional', {}, true)[0];
+        for (const k of ['material', 'quality', 'omax', 'maxc', 'cond', 'kgMul']) if (c[k] !== it[k]) bad.push([id, m, q, k, c[k], it[k]]);
+      }
+      const dmg = SF.rawDamage({ roll: 10, quality: it.quality, bonus: SF.METAL_DMG[SF.matOf(it)] || 0, scale: 1 }, () => .5).base;
+      if (dmg !== 10 + ({ low: -4, normal: 0, exceptional: 4 })[q] + (d.prim === 'metal' ? SF.METAL_DMG[m] : 0)) bad.push([id, m, q, 'damage', dmg]);
+    }
+  }
+  eq([n > 400, bad.length], [true, 0], 'every weapon × every material of its kind × 3 qualities keeps them, matches a crafted piece, and damage follows (' + n + ' combinations)');
+  const wrong = EQ.make('sword', { material: 'oak', quality: 'exceptional' }); eq([wrong.material, wrong.quality], [undefined, 'exceptional'], 'a wood on a sword is ignored, quality kept');
+  const vk = EQ.make('waraxe', { material: 'valorite', quality: 'exceptional' }), ik = EQ.make('waraxe', {});
+  eq([vk.omax > ik.omax, SF.itemKg(EQ.make('waraxe', { material: 'mithril' })) < SF.itemKg(ik), ik.quality, SF.matOf(ik)], [true, true, 'normal', 'iron'], 'exceptional valorite war axe is tougher, a mithril one lighter, than the default iron one');
+  eq(Object.keys(EQ.make('hatchet', { material: 'valorite', quality: 'exceptional' })).sort().join(), 'id,qty,uid', 'tools stay fixed (no material or quality)');
+  // studded: 8 hides × 10 metals × 3 qualities, the rivet metal is its own choice
+  let sn = 0, sbad = 0;
+  for (const h of Object.keys(EQ.HIDES)) for (const mt of Object.keys(EQ.METAL_ARMOR)) for (const q of ['low', 'normal', 'exceptional']) for (const id of ['studded_gorget', 'studded_tunic', 'studded_sleeves', 'studded_gloves', 'studded_leggings']) {
+    const it = EQ.make(id, { material: h, sec: mt, quality: q }); sn++;
+    if (it.material !== h || it.sec !== mt || it.quality !== q || it.omax !== EQ.maxDur(id, h, q)) sbad++;
+  }
+  eq([sn, sbad], [8 * 10 * 3 * 5, 0], 'studded pieces keep hide, rivet metal and quality (' + sn + ' combinations)');
+  eq(EQ.make('studded_tunic', { material: 'wolf' }).sec, 'iron', 'rivets default to iron');
+  // a worn GM waraxe, saved and reloaded, keeps everything
+  const w = mk({ str: 100 }), gw = give(w, 'waraxe', { material: 'valorite', quality: 'exceptional', origin: 'gm' }); eq(EQ.equipItem(w, { uid: gw.uid }).ok, true, 'a GM war axe equips');
+  const back = JSON.parse(JSON.stringify(w.equip.weapon)); eq([back.material, back.quality, back.omax, back.kgMul], [gw.material, gw.quality, gw.omax, gw.kgMul], 'and survives a save round trip');
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
