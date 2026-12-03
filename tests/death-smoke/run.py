@@ -1,0 +1,69 @@
+# Death and resurrection (QA Batch 02 stage 3, B02-004 and B02-013) in the real game (Playwright + Chrome):
+#   python3 tests/death-smoke/run.py Shardfall_v0.131.html [/path/to/chrome]
+# Every shrine, every way back: the real "Return to shrine" button, the interact key beside a shrine, a healer or a guard.
+# The landing spot must be open ground, off the shrine stone, within the shrine's reach and free of creatures and townsfolk
+# (a creature or NPC standing on the preferred spot moves the landing, never overlaps it). The wake-up message tells the truth:
+# body with belongings, body already emptied, body crumbled, or a protected road where nothing was left on a body.
+import sys, os, json
+from playwright.sync_api import sync_playwright
+f = os.path.abspath(sys.argv[1])
+chrome = sys.argv[2] if len(sys.argv) > 2 else '/usr/bin/google-chrome'
+if not os.path.exists(chrome) and os.path.exists('/opt/pw-browsers/chromium'): chrome = '/opt/pw-browsers/chromium'
+fails = []
+def check(c, msg, extra=None):
+  print(('PASS ' if c else 'FAIL ') + msg + ('' if c or extra is None else '  ' + json.dumps(extra)[:700]))
+  if not c: fails.append(msg)
+with sync_playwright() as p:
+  b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+  pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
+  pg.on('pageerror', lambda e: errs.append(str(e)))
+  pg.goto('file://' + f); pg.wait_for_timeout(400); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'warrior'}); pg.wait_for_timeout(1500)
+  ev = lambda body: pg.evaluate('() => { const S = __SF, out = {}; ' + body + '; return out; }')
+  HELP = """const P = S.P, last = () => S.LOG[S.LOG.length - 1].t, spot = () => ({ stand: S.canStand(P, P.x, P.y),
+      occ: S.ents.some(e => e !== P && !e.gone && !e.dead && ['mon', 'pet', 'npc', 'ally'].includes(e.kind) && Math.hypot(e.x - P.x, e.y - P.y) < .55) });
+    const die = (s, dx, dy) => { P.ghost = false; P.hp = 50; P.bound = s.id; P.x = s.x + .5 + dx; P.y = s.y + .5 + dy; S.playerDies(null); };"""
+  shr = ev("out.n = S.SHRINES.map(s => s.id)")['n']
+  check(len(shr) >= 8, 'the realm has shrines to test', shr)
+  # 1. every shrine, the real Return button, quiet ground
+  for sid in shr:
+    r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); die(s, 0, 3); P.ghostAt = S.GT - 20; S.refreshHud && S.refreshHud(); out.shown = !!document.querySelector('[data-a=ghostret]')""" % sid)
+    pg.evaluate("document.querySelector('[data-a=ghostret]').click()"); pg.wait_for_timeout(100)
+    r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); const d = Math.hypot(P.x - s.x - .5, P.y - s.y - .5); Object.assign(out, spot(), { alive: !P.ghost, d });""" % sid)
+    check(r['alive'] and r['stand'] and not r['occ'] and 1 <= r['d'] <= 2.5, f'{sid}: Return to shrine lands on a free standable spot in reach', r)
+  # 2. a creature on the preferred landing spot: the player lands beside it, never on it
+  for sid in shr:
+    r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); die(s, 0, 3); P.ghostAt = S.GT - 20;
+      const m = S.spawnMon('rat', 1, 0); m.x = s.x + .5; m.y = s.y + 1.7; m.hp = 99; S.refreshHud && S.refreshHud();""" % sid)
+    pg.evaluate("document.querySelector('[data-a=ghostret]').click()"); pg.wait_for_timeout(100)
+    r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); const d = Math.hypot(P.x - s.x - .5, P.y - s.y - .5); Object.assign(out, spot(), { alive: !P.ghost, d, x: P.x, y: P.y }); S.ents.filter(e => e.kind === 'mon' && Math.hypot(e.x - s.x - .5, e.y - s.y - 1.7) < .1).forEach(e => S.rmEnt(e));""" % sid)
+    check(r['alive'] and r['stand'] and not r['occ'] and 1 <= r['d'] <= 2.5, f'{sid}: a creature on the landing spot moves the landing', r)
+  # 3. interact key beside the shrine, and beside a healer standing right on the ghost
+  r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 1.5); S.interact(); Object.assign(out, spot(), { alive: !P.ghost, msg: last() })""")
+  check(r['alive'] and r['stand'] and not r['occ'], 'interact beside a shrine restores to a free spot', r)
+  r = ev(HELP + """const h = S.ents.find(e => e.kind === 'npc' && e.role === 'healer'); out.has = !!h; if (h) { const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 3); P.x = h.x; P.y = h.y; S.interact(); Object.assign(out, spot(), { alive: !P.ghost }); }""")
+  check(not r['has'] or (r['alive'] and r['stand'] and not r['occ']), 'a healer standing on the ghost: restored beside, not inside, the healer', r)
+  r = ev(HELP + """const g = S.ents.find(e => e.kind === 'npc' && e.role === 'guard'); out.has = !!g; if (g) { const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 3); P.x = g.x; P.y = g.y; S.talk(g); Object.assign(out, spot(), { alive: !P.ghost }); }""")
+  check(not r['has'] or (r['alive'] and r['stand'] and not r['occ']), 'a guard standing on the ghost: restored beside the guard', r)
+  # 4. messages (earlier bodies cleared so each case sees only its own)
+  ev("S.ents.filter(e => e.mine && e.kind === 'corpse').forEach(e => S.rmEnt(e))")
+  r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); let pr = null; for (let dy = -40; dy <= 40 && !pr; dy++) for (let dx = -40; dx <= 40 && !pr; dx++) { const x = s.x + .5 + dx, y = s.y + .5 + dy; if (S.protAt(x, y) && S.canStand(P, x, y)) pr = [dx, dy]; } out.pr = pr; const c0 = S.ents.filter(e => e.kind === 'corpse').length; die(s, pr[0], pr[1]); out.corpses = S.ents.filter(e => e.kind === 'corpse').length - c0; out.safeDeath = !!P.deathSafe; P.ghostAt = S.GT - 20; S.resurrect({ x: s.x + .5, y: s.y + .5 }); out.msg = last();""")
+  check(r['safeDeath'] and r['corpses'] == 0 and 'kept your belongings' in r['msg'] and 'still holds' not in r['msg'], 'protected road death: the message says nothing was left on a body', r)
+  r = ev(HELP + """let best = null; for (let rr = 4; rr < 160 && !best; rr += 2) for (let a = 0; a < 16 && !best; a++) { const x = Math.floor(P.x + Math.cos(a * Math.PI / 8) * rr) + .5, y = Math.floor(P.y + Math.sin(a * Math.PI / 8) * rr) + .5; if (!S.protAt(x, y) && S.canStand(P, x, y)) best = [x, y]; }
+    out.spot = best; P.ghost = false; P.hp = 50; P.x = best[0]; P.y = best[1]; S.SF.addItem(P.pack, S.SF.newItem('gold', 30)); S.playerDies(null);
+    out.corpse = S.ents.filter(e => e.mine && e.kind === 'corpse').length; out.safe = !!P.deathSafe; window.__body = S.ents.filter(e => e.mine && e.kind === 'corpse').pop(); out.items = window.__body.cont.items.length;
+    P.ghostAt = S.GT - 20; const s = S.SHRINES.find(z => z.id === P.bound); S.resurrect({ x: s.x + .5, y: s.y + .5 }); out.msg = last();""")
+  check(r['corpse'] == 1 and not r['safe'] and r['items'] > 0 and 'body still holds your belongings' in r['msg'], 'open ground death with a loaded body: the message says the body holds your belongings', r)
+  # the body emptied before the wake-up: say so
+  r = ev(HELP + """const body = window.__body; P.x = body.x; P.y = body.y; P.ghost = false; P.hp = 50;
+    body.cont.items.length = 0; P.ghost = true; P.ghostAt = S.GT - 20; S.resurrect(); out.msg = last();""")
+  check('already empty' in r['msg'] and 'still holds' not in r['msg'], 'an emptied body: the message says the body is already empty', r)
+  # the body crumbled before the wake-up
+  r = ev(HELP + """const body = window.__body; body.cont.items.push(S.SF.newItem('gold', 5)); body.expires = S.GT - 1; P.ghost = true; P.ghostAt = S.GT - 20; S.resurrect(); out.msg = last();""")
+  check('crumbled' in r['msg'] and 'still holds' not in r['msg'], 'a crumbled body: the message says whatever it held is gone', r)
+  # the flag survives a save while a ghost
+  r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 3); S.save(); out.saved = JSON.parse(localStorage.getItem('shardfall.save.v1')).char.deathSafe""")
+  check(r['saved'] is True, 'the protected-death flag is saved while a ghost', r)
+  check(not errs, 'no page errors', errs[:3])
+  b.close()
+print('FAILED: ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
