@@ -198,6 +198,11 @@ The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, Wa
 ## v0.141 — buildings fade when you are hidden behind them
 
 A building's roof and far walls now turn see-through, only around the player, when the player stands behind it (not only inside it), so a door on the north (back) side and the walk up to it stay visible; the rest of the building and other buildings stay solid (`roofTileHides` / `wallHides` in `src/game.js`).
+## v0.145 — buildings in both orientations: turned houses with east and west doors
+
+- Buildings no longer all face one way. Besides the classic building (ridge along "\\" on screen, door on the north or south wall), the kit now builds the same building turned a quarter: ridge along "/", door on the east or west wall (`kitBuilding(x, y, w, d, 'E' | 'W', …)` → `kitBuildingZ`, `src/game.js`). Walls and doors use the kit's own Z-wall art; the roof and gables are the X pieces mirrored (`kitMirror`, drawn from a mirrored atlas copy), which is exactly the X building with the world axes swapped. Doors on east and west walls open, close, collide, light up and let NPCs through like the others (`doorMid`, door `axis`).
+- Five buildings in the world are turned: both west-bank homes and one home each on Workshop Island and the east bank in Vespar, and Nettle's reagent shop in Moonglen (its door now opens onto the college lane). Server world data re-exported (`tools/export-world.py`); the Vespar and Moonglen decoration fingerprints in the Abeerdoom smoke test are re-pinned.
+- Plan for the next stages (doors on gable ends, L shapes, two storeys): `docs/design/BUILDING_SHAPES.md`.
 
 ## v0.138 — Tab (war/peace), Space and 1-3 work with the backpack open
 

@@ -147,11 +147,11 @@ with sync_playwright() as p:
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
-  # means to redecorate a town updates its line here)
+  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two)
   r = run(pg, """const towns = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { const z = S.zoneAt(Math.floor(p.x), Math.floor(p.y)) || '?'; (towns[z] = towns[z] || []).push(p.id + '@' + p.x.toFixed(2) + ',' + p.y.toFixed(2)); }
     const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
     out.towns = {}; for (const [z, l] of Object.entries(towns)) out.towns[z] = [l.length, h(l.sort().join('|'))];""")
-  PIN = {'moonglen': [762, '4e3f567d'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [696, '7c890820'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
+  PIN = {'moonglen': [763, '6c44d999'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [695, '8cb4db47'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
   # 5d. masterplan Stage 5: urban life. 28 citizens (porters, dock workers, a gardener, scullion, groom, market-day citizens) and 8 shift

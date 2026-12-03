@@ -47,7 +47,8 @@ const lifeMiner = L => LIFE_ITEM[L.prof] === 'ore';   // Mynoc's two crews (src/
 /* ---------- town geometry: homes, halls, markets, fields, buyers ---------- */
 const lifeZone = (x, y) => zoneAt(Math.floor(x), Math.floor(y));
 function lifeOutside(b) {   // a point just outside a building's door
-  for (const d of DOORS) if (d.x >= b.x && d.x < b.x + b.w && (Math.abs(d.y - b.y) < .6 || Math.abs(d.y - b.y - b.h) < .6)) { const s = Math.abs(d.y - b.y) < .6 ? -1 : 1; return { x: d.x + .5, y: d.y + s * 1.4 }; }
+  for (const d of DOORS) if (d.axis === 'z' && d.y >= b.y && d.y < b.y + b.h && (Math.abs(d.x - b.x) < .6 || Math.abs(d.x - b.x - b.w) < .6)) { const s = Math.abs(d.x - b.x) < .6 ? -1 : 1; return { x: d.x + s * 1.4, y: d.y + .5 }; }
+    else if (d.axis !== 'z' && d.x >= b.x && d.x < b.x + b.w && (Math.abs(d.y - b.y) < .6 || Math.abs(d.y - b.y - b.h) < .6)) { const s = Math.abs(d.y - b.y) < .6 ? -1 : 1; return { x: d.x + .5, y: d.y + s * 1.4 }; }
   return { x: b.cx, y: b.y + b.h + 1.4 };
 }
 function lifeTownGeo(id) {

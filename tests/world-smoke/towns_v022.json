@@ -63,14 +63,13 @@
 "35": 18
 },
 "vespar": {
-"0": 20716,
-"1": 162,
+"0": 20739,
+"1": 163,
 "2": 6699,
-"3": 35,
+"3": 36,
 "4": 311,
-"5": 3738,
-"6": 796,
-"8": 23,
+"5": 3744,
+"6": 788,
 "9": 1673,
 "12": 204,
 "14": 1,
@@ -104,11 +103,11 @@
 "35": 585
 },
 "moonglen": {
-"0": 47569,
+"0": 47589,
 "1": 966,
 "2": 4252,
 "4": 320,
-"5": 4430,
+"5": 4410,
 "6": 484,
 "7": 238,
 "8": 1120,
@@ -119,5 +118,5 @@
 "35": 682
 }
 },
-"_note": "Anniabreen towns in v0.22 (before the v0.23 stretch): zone sizes, counts and tile histograms. The stretch must leave every town exactly as it was. Mynoc and its mine were rebuilt in v0.55 (Mynoc v2, src/mynoc.js): their rows are the v0.55 town; every other town is still the v0.22 one."
+"_note": "Anniabreen towns in v0.22 (before the v0.23 stretch): zone sizes, counts and tile histograms. The stretch must leave every town exactly as it was. Mynoc and its mine were rebuilt in v0.55 (Mynoc v2, src/mynoc.js): their rows are the v0.55 town; every other town is still the v0.22 one. Vespar and Moonglen were re-pinned when five of their buildings were turned a quarter (doors east or west, 2026-12-03)."
 }
