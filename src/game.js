@@ -1682,7 +1682,7 @@ function untrapUse(item, snare) {   // snare: a revealed world snare already cho
 /* ---- Stealing (and Snooping's open pack, phase D) ---- */
 /* Townsfolk packs (snooped or robbed) persist: a rolled pack is saved by actor id (the save's `npcPacks`), so a reload brings back
    exactly what is left, never a refilled pack. An NPC adventurer's pack is its real pack (src/adventurers.js, saved with it). When a
-   townsperson dies, the body holds what was left in the pack; they come back with a new pack (packGen: a different roll). */
+   townsperson dies the pack is spent (not on the body); they come back with a new pack (packGen: a different roll). */
 const NPCPACK = { orphans: {} };   // saved rows whose NPC is not in the world at load (kept for the next save)
 const npcPackKey = e => e && e.kind === 'npc' && !e.adv && !e.online && !e.dev && e.actorId ? e.actorId : null;
 const npcPackItems = a => Array.isArray(a) ? a.filter(it => it && SF.ITEMS[it.id] && it.qty > 0 && Number.isFinite(it.uid) && it.uid > 0) : [];
@@ -1700,8 +1700,9 @@ function npcPacksLoad(s) {
     if (gen) e.packGen = gen; if (items) { const c = SF.newContainer('pack', k); c.items = items; e.pack2 = c; } }
 }
 function npcPacksScan(scan) { for (const e of [...ents, ...(typeof LIFE !== 'undefined' ? LIFE.npcs : [])]) if (npcPackKey(e) && e.pack2) e.pack2.items.forEach(scan); for (const k in NPCPACK.orphans) (NPCPACK.orphans[k].items || []).forEach(scan); }
-/* a townsperson dies: the rest of their pack goes on the body (npcDies), and the one who comes back carries a new pack */
-function npcPackToBody(e, body) { if (!npcPackKey(e)) return; const pk = npcPack(e); body.items.push(...pk.items); pk.items = []; delete e.pack2; e.packGen = (e.packGen || 0) + 1; }
+/* a townsperson dies: their rolled pack (role goods, often shop stock) is not put on the body (SF-QA-003: the body holds what they
+   wore and a purse); it is spent, and the one who comes back carries a new pack (a new roll), never the robbed one refilled */
+function npcPackSpent(e) { if (!npcPackKey(e)) return; delete e.pack2; e.packGen = (e.packGen || 0) + 1; }
 function npcPack(e) {
   if (e.adv && e.pack) return e.pack;   // an adventurer's own pack: what you steal is gone from it, and it is saved with them
   if (e.pack2) return e.pack2; const rng = mulberry(hash(e.id * 977 + (e.actorId ? e.actorId.length : 0) + (e.packGen || 0) * 7919, 41)), c = SF.newContainer('pack', e.actorId || e.id), add = (id, a, b) => { const q = a + Math.floor(rng() * (b - a + 1)); if (q > 0) c.items.push(SF.newItem(id, q, SF.ITEMS[id].stack ? null : { cond: 100 })); };

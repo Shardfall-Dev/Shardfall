@@ -4,8 +4,8 @@
 # saves the normal way, the page is reloaded and Continue is pressed. The same people (same actor ids) must come back with what is
 # left in their packs: whole theft stays empty, partial theft keeps exactly the rest (same uids), snooping alone keeps the same pack,
 # an untouched person still has no rolled pack. Stealing from an NPC adventurer takes from their real pack, and that is saved too.
-# A robbed townsperson who dies leaves a body holding exactly the rest of the pack; when they come back they carry a new pack (not a
-# refill of the old one), and that survives a save and reload too.
+# A robbed townsperson who dies leaves none of the pack on the body (shop stock stays off bodies, SF-QA-003); when they come back
+# they carry a new pack (not a refill of the old one), and that survives a save and reload too.
 # Setup only (no shortcut through the mechanic): the player is moved beside each person, given the skills, and the dice are fixed.
 import sys, os, json
 from playwright.sync_api import sync_playwright
@@ -75,8 +75,8 @@ with sync_playwright() as p:
   d = pg.evaluate("""id => { const S = __SF, e = __T.by(id), purse = (e.life && e.life.gold) || 0; S.closePanel(); S.npcDies(e, null);
     const c = S.ents.find(o => o.kind === 'corpse' && o.npcBody === id && !o.gone); window.__dead = e;
     return { body: c ? c.cont.items.filter(i => !i.uid || !Object.values(e.equip || {}).some(q => q && q.uid === i.uid)).map(i => [i.uid, i.id, i.qty]) : null, gen: e.packGen, pack2: !!e.pack2 }; }""", dies)
-  body_has = d['body'] is not None and all(row in d['body'] for row in dies_left)
-  check(body_has and d['gen'] == 1 and not d['pack2'], 'a robbed townsperson\'s body holds exactly what was left in the pack; the pack is spent', [d, dies_left])
+  body_clean = d['body'] is not None and all(row not in d['body'] for row in dies_left)
+  check(body_clean and d['gen'] == 1 and not d['pack2'], 'a robbed townsperson\'s pack is spent at death and none of it is on the body (shop stock stays off bodies)', [d, dies_left])
   # save the normal way, check the save, then reload and Continue
   pg.evaluate("() => __SF.closePanel && __SF.closePanel()")
   sv = pg.evaluate("""ids => { const S = __SF; S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')), np = sv.npcPacks || {};
