@@ -440,12 +440,15 @@ function summonRanged(p, t) {
 function magicArmor(a) { const g = a.mg; return g && g.armor && g.armor.until > GT ? g.armor.v : 0; }
 function recomputeStats() {
   if (!P.base) P.base = { str: P.str, dex: P.dex, int: P.int };
-  const g = P.mg || {}; const eff = P._eff || {};
+  const g = P.mg || {}; const eff = P._eff || {}; const was = P.str;
   // P.base holds the natural attributes and only SF.STATS changes them (v0.30); P.str/dex/int are always derived from it
   for (const s of ['str', 'dex', 'int']) { P[s] = MG.effectiveStat(P.base[s], g.mods, s, GT); eff[s] = P[s]; }
   P._eff = eff;
   // pools never fill on a cap increase; they clamp down on a decrease. A living character keeps at least 1 HP.
   P.hp = Math.min(P.hp, SF.maxHp(P)); if (!P.ghost) P.hp = Math.max(1, P.hp); P.stam = Math.min(P.stam, SF.maxStam(P)); P.mana = Math.min(P.mana, SF.maxMana(P));
+  // SF-QA-030: when the effective Strength drops (buff over, hex, natural loss) gear it no longer carries goes to the backpack.
+  // Offline only: online the server holds the items and will apply the same rule (SF.EQ.overStrength).
+  if (P.str < was && !(ONW && ONW.items)) strDropped(was);
 }
 // a strength hex weakens a creature's blows; a dexterity hex its aim (tuning)
 function monRaw(m, raw) { return raw * (1 + MG.statDelta(m.mg && m.mg.mods, 'str', GT) / 100); }
@@ -560,7 +563,10 @@ function mageryBoot(saved) {
     if (mig.book.length && !P.pack.items.some(it => it.id === 'spellbook')) { P.pack.items.push(SF.newItem('spellbook', 1, { spells: mig.book })); P.pack.ver++; log('Your spells are copied into a classic spellbook (' + mig.book.length + ' pages). The apothecary sells the new reagents.', '#ffe08a'); }
   }
   P.mg = Object.assign({ mig: MG.MIGRATION }, P.magery || {}); P.magery = P.mg;
-  P.base = P.base || { str: P.str, dex: P.dex, int: P.int }; P._eff = null; recomputeStats();
+  P.base = P.base || { str: P.str, dex: P.dex, int: P.int }; P._eff = null;
+  // saved while buffed (optional strBuffed, SF-QA-030): statuses are not saved, so the buff ends here and the same Strength rule applies
+  const sb = saved && saved.char && saved.char.strBuffed; delete P.strBuffed; if (sb > P.str) P.str = sb;
+  recomputeStats();
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
