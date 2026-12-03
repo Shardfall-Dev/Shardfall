@@ -354,6 +354,12 @@ EQ.canEquip = (ch, it, slot) => {
   const need = EQ.strReq(it); if (need > ch.str) return { ok: false, reason: `you are not strong enough (${SF.itemName(it)} needs ${need} Strength)` };
   return { ok: true, slot };
 };
+/* overStrength: the worn slots whose Strength requirement is above the character's current (effective, buffs and hexes included)
+   Strength. With `from` (the Strength before a drop) only the pieces that drop made too heavy: a weapon kept by the V1.1 migration
+   above its new requirement (docs/combat/WEAPON_V1_1_MIGRATION.md) is not touched by a drop that never carried it.
+   The one rule for every way Strength falls (a buff ending, Sap Strength, Curse, a point given up at the 225 cap): those pieces go
+   back to the backpack (SF-QA-030). Pure, so a server can apply it the same way. */
+EQ.overStrength = (ch, from) => EQ.SLOT_IDS.filter(s => { const it = ch.equip && ch.equip[s]; if (!it) return false; const need = EQ.strReq(it); return need > ch.str && !(from < need); });
 const twoHanded = it => { const w = it && SF.weaponOf(it); return !!(w && w.two); };
 EQ.twoHanded = twoHanded;
 /* equipItem: from the pack into its slot. Displaced pieces (the slot's occupant; the shield for a two-handed weapon; a two-handed

@@ -191,6 +191,7 @@ const fam = EQ.FAMILIES;
 const defs = Object.values(EQ.DEFS);
 const armorFam = Object.entries(fam).filter(([k]) => k !== 'jewelry');
 let ar = `<p>Armour comes in families, from cloth to dragon scale. Heavier families protect more but cost mana regeneration for spellcasters and slow your swings. Metal armour and weapons can be made of better and better metals; leather can be made of better hides.</p>
+<p>A piece needs the Strength listed below to put on, counting spells that raise it. If your Strength later falls under it (a strength spell wears off, a curse or hex lands, or you give up a point at the stat cap), the piece goes back into your backpack and you are told why. Nothing is dropped.</p>
 <h2>Families</h2>${table(['Family', 'Armour', 'Spell penalty', 'Swing penalty', 'Durability', 'Repaired with'], armorFam.map(([k, f]) => [`<b>${esc(f.n)}</b>`, f.ar, Math.round(f.med * 100) + '%', Math.round(f.spd * 100) + '%', f.dur, esc(f.repair ? skName(f.repair) : '—')]))}
 <h2>Pieces</h2>${filterBox('pt')}<div id="pt">${table(['Piece', 'Family', 'Slot', 'Strength', 'Weight'], defs.filter(d => d.fam !== 'jewelry').map(d => [`<b>${esc(d.n)}</b>`, esc((fam[d.fam] || {}).n || d.fam), esc((EQ.SLOT[d.slot] || {}).n || d.slot), d.str, d.kg + ' kg']))}</div>
 <h2>Metals</h2><p>Mine ore, smelt it into ingots, then forge. Each metal needs a higher Mining skill to dig and a higher Blacksmithy skill to work. Armour and weapons made of a metal gain its durability, and heavier or lighter weight.</p>
