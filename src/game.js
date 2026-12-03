@@ -1460,11 +1460,13 @@ function doorAtScreen(wx, wy) { for (const d of DOORS) { const [mx, my] = doorMi
 /* o (optional): open = 'S' or 'N' (true = the door side): that wall is left open (forge, stalls, sheds) with timber posts
    every three tiles and a beam (kit art when the material has it); chimney = [x, y, id] places a stack */
 function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
-  if (doorSide === 'E' || doorSide === 'W') return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
+  if (((doorSide === 'E' || doorSide === 'W') && !(o && o.gable)) || (o && o.turn && (doorSide === 'S' || doorSide === 'N'))) return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
   B.door = { x: x + (w >> 1), y: doorSide === 'S' ? y + d : y, side: doorSide, open: !!open };
-  const doorX = x + (w >> 1), doorY = doorSide === 'S' ? y + d : y;
+  const gab = o.gable && (doorSide === 'E' || doorSide === 'W');   // gable door: on a short end wall (east or west) of the ridge-along-X building
+  const doorX = gab ? (doorSide === 'E' ? x + w : x) : x + (w >> 1), doorY = gab ? y + (d >> 1) : doorSide === 'S' ? y + d : y;
+  if (gab) B.door = { x: doorX, y: doorY, side: doorSide, open: false, axis: 'z' };
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
@@ -1474,12 +1476,15 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       if (kitOpen && ENV_SPR.beam_timber_x) place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: ey === y + d });
       if (i && i % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, x + i, ey, { d: x + i + ey + .02, grp, near: ey === y + d, col: true });
       continue; }
-    const isDoor = ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
+    const isDoor = !gab && ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
     place(alt(id, x + i), x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), K.door); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
   }
-  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const win = j % 2 === 1; place(alt(`wall_${wall}_${win ? 'window_' : ''}z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true }); }
+  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const isDoor = gab && ex === doorX && y + j === doorY, win = !isDoor && j % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_z` : `wall_${wall}_${win ? 'window_' : ''}z`;
+    place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true });
+    if (isDoor) { regDoor(ex, y + j, place(doorSide === 'E' ? 'door_open_left_z' : 'door_open_right_z', ex, y + j, { d: ex + y + j + .52, grp, near: near(ex, y + j, 'z') }), K.door, 'z');
+      if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } } }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
   const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
@@ -1501,8 +1506,9 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
 function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
   const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
-  const doorX = doorSide === 'E' ? x + w : x, doorY = y + (d >> 1);
-  B.door = { x: doorX, y: doorY, side: doorSide, open: !!open, axis: 'z' };
+  const gab = doorSide === 'S' || doorSide === 'N';   // gable door: on a short end wall (south or north), as the unturned building's door
+  const doorX = gab ? x + (w >> 1) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : y + (d >> 1);
+  B.door = { x: doorX, y: doorY, side: doorSide, open: !!open, axis: gab ? 'x' : 'z' };
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B, alt = (id, n) => (n & 1) && ENV_SPR[id + '_b'] ? id + '_b' : id;
@@ -1512,14 +1518,17 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       if (kitOpen && ENV_SPR.beam_timber_x) place(kitMirror('beam_timber_x'), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w });
       if (j && j % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, ex, y + j, { d: ex + y + j + .02, grp, near: ex === x + w, col: true });
       continue; }
-    const isDoor = ex === doorX && y + j === doorY, win = !isDoor && (j % 3 === 1);
+    const isDoor = !gab && ex === doorX && y + j === doorY, win = !isDoor && (j % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_z` : win ? `wall_${wall}_window_z` : `wall_${wall}_z`;
     place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w, col: true });
     if (isDoor) { regDoor(ex, y + j, place(doorSide === 'E' ? 'door_open_left_z' : 'door_open_right_z', ex, y + j, { d: ex + y + j + .52, grp, near: ex === x + w }), K.door, 'z');
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } }
   }
   // the short gable-end walls (north and south)
-  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { const win = i % 2 === 1; place(alt(`wall_${wall}_${win ? 'window_' : ''}x`, x + i), x + i, ey, { d: x + i + ey + .5, grp, near: ey === y + d, col: true }); }
+  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { const isDoor = gab && ey === doorY && x + i === doorX, win = !isDoor && i % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_x` : `wall_${wall}_${win ? 'window_' : ''}x`;
+    place(alt(id, x + i), x + i, ey, { d: x + i + ey + .5, grp, near: ey === y + d, col: true });
+    if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: ey === y + d }), K.door);
+      if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } } }
   for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cx === openX && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
   const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller

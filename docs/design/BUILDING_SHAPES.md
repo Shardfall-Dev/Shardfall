@@ -15,7 +15,7 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 | Stage | What | Art | Rough usage |
 |---|---|---|---|
 | 1 (done in this PR) | Turned buildings: ridge along Y ("/" on screen), door on the east or west wall. Roof and gables are the X pieces mirrored at draw time (`kitMirror`); doors are axis-aware (`doorMid`). Five buildings in Vespar and Moonglen turned. | none (mirrored) | one Opus session |
-| 2 | Doors on the gable ends as well (a door on the short wall of either orientation), `door` per building in `MYNOC_PLAN` / `AB_PLAN` accepting `E` / `W`, and turned buildings in Mynoc and Abeerdoom (after Abeerdoom Stage 6 merges). Town smoke tests and NPC anchors follow. | none | small to moderate |
+| 2 (done) | Doors on the gable ends as well (a door on the short wall of either orientation), `door` per building in `MYNOC_PLAN` / `AB_PLAN` accepting `E` / `W`, and turned buildings in Mynoc and Abeerdoom (after Abeerdoom Stage 6 merges). Town smoke tests and NPC anchors follow. | none | small to moderate |
 | 3 | L-shaped buildings: two wings sharing floor and walls, with a valley where the roofs meet. Needs roof valley / hip pieces and an inner corner. | Blender renders on the owner's PC (Remote Control), no Ludo | larger |
 | 4 | Two storeys: an upper floor level with stairs, upper walls, the roof lifted a storey, and the upper floor hidden while the player is downstairs (and the ground floor's ceiling while upstairs). Collision, line of sight, navigation and the server export gain a floor level. Needs a short design first. | upper-floor wall and stair pieces | largest |
 
@@ -23,3 +23,7 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 
 - Mirrored roofs are lit from the mirrored side. If that ever looks wrong next to unmirrored pieces, render real `_z` roof pieces in Blender with the kit's light and drop the mirror for them (`kitMirror` returns an existing `_z` id untouched).
 - Turned buildings need `w` even (the gabled roof runs in pairs along Y), just as X buildings need `d` even.
+
+## Stage 2 as built
+
+`kitBuilding(..., { turn: true })` with door `S`/`N` builds the turned building with its door on the short gable wall (same door tile as the unturned one, so paths and anchors stay). `{ gable: true }` with door `E`/`W` puts the door on the short end wall of a "\\" building. Towns use `turn` in their plan data; Mynoc 10 buildings, Abeerdoom homes alternate plus 8 shops. Buildings with open fronts and wide halls (w > 8 in Mynoc) stay unturned: a turned wide building becomes a long sawtooth of ridges.
