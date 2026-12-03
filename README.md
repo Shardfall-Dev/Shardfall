@@ -195,6 +195,13 @@ The three templates with no fighting skill started unarmed (a tamer died to a ho
 
 The phone held-spell check in `tests/magery-smoke/run.py` pins the prepare roll, so a fizzle can't hide the held-spell button, and it taps only a shown button. No game code changed.
 
+## v0.137 — bard range and veterinary patients are re-checked (QA Batch 02 stage 2: B02-007, B02-012)
+
+- **Provocation:** the second tap is the final selection, so the bard must still reach and see both creatures then (range from the player and line of sight, not only the distance between the two). Walking away between the two taps starts no fight and spends no cooldown.
+- **Veterinary:** a treatment that lands on a pet that was released, died or left the world rolls no skill, heals nothing and gives the bandage back.
+- **Remove Trap (B02-005, B02-008): already fixed in v0.122 (SF-QA-027)**; the new delayed-action checks still pass for them on the current build, so no change was needed.
+- Test: `python3 tests/delayed-smoke/run.py Shardfall_v0.132.html` (new Provocation and Veterinary cases).
+
 ## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
 
 Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
@@ -208,6 +215,16 @@ Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: 
 - **Joiner's Lessons tab.** Edwin Hartwood at Oakheart Joinery now teaches Carpentry and Lumberjacking from a Lessons tab beside Buy and Sell (`SK.TRAINERS.carpenter`), with the usual trainer rules: you choose how far the lesson goes, the price is shown first, the cap is 33.0.
 - **Nell Cutter, dock fixer.** A shady but friendly teacher on the Royal Docks quay (new role `rogue`, a normal NPC, not a hostile outlaw) teaches Hiding, Lockpicking and Stealing. Stealth still needs Hiding 80 and the trainer cap still applies.
 - The new-character "who teaches near here" line finds both (a carpenter is sent to the joiner, a thief to the dock fixer). `tests/abeerdoom-smoke/run.py` checks the teachers, their lessons and the hint.
+
+## v0.137 — safe resurrection spots and honest wake-up messages (QA B02-004, B02-013)
+- **Safe landing (B02-004).** Coming back at a shrine used to place the player a fixed 1.2 m south of the shrine stone, even with a creature, healer or guard standing there (confirmed at four of the eight shrines: Mynoc, Vespar, Skara, Moonglen). `restSpot` in `src/game.js` now picks the nearest open spot a body can stand on (`canStand`), off the shrine stone, inside the 2.5 m shrine reach and free of creatures and townsfolk. A ghost restored beside a healer or guard who stands on it is nudged to free ground the same way.
+- **Honest message (B02-013).** The wake-up line always said "Your body still holds your belongings", even after a protected-road death (no body), an emptied body, or a crumbled one. It now says which. A protected-road death sets the optional saved field `deathSafe` (no save version change; old saves without it fall back to the body checks).
+- Test: `tests/death-smoke/run.py` (every shrine with the real Return to shrine button, a creature on the spot, interact beside a shrine, a healer, a guard, all four message cases, the saved flag); added to CI.
+
+## v0.137 — item cards, the Character window and the swing agree (Batch 02 Stage 4, B02-009/010)
+- **Confirmed by test, fixed.** Weapon cards and the Character window's damage ignored the identified magic damage level and the durability factor that `SF.rawDamage` applies on every swing, and armour totals leaked unidentified defence levels. `SF.itemDamage` now returns the magic bonus and wear (`worn` range, `avg`), cards and comparisons use it, a worn blade shows "blows land at N% of that", identified accuracy shows on the card, and the Character window's Damage is the worn weapon's real range times your skills.
+- **Unidentified magic stays hidden** on cards, comparisons, the item popup and the Character window totals (`SF.itemDamage(it, {hideMagic})`, `EQ.regionAR(it, hide)`, `EQ.effective(ch, {hideUnid})`); combat still uses it, as before. Identified levels read "Damage +7", "Accuracy +15 skill", "Defense +2 armor" instead of raw keys.
+- **Rejected / already fine:** the old `bagStats` in `src/game.js` is replaced at load by the richer `itemTip` (material, quality, durability and armour-by-material were already shown), so the audit's "base stats only" does not hold for v0.131. Tests: `tests/equipment.test.js`, `tests/equipment-smoke/stats.py`.
 
 ## v0.131 — new characters are told who teaches their own skills; stray conflict text removed from the page (SF-QA-032, SF-QA-033)
 - **Trainer line fits the character (SF-QA-033).** The "who teaches near here" line on a new character's first screen (and in the help panel) used to name the arms trainer for everyone, so a new mage, healer, bard or tamer was sent to the barracks. It now names the nearest teacher of a skill the character already has and can still be taught (shopkeepers who teach from their Lessons tab count), listing that skill first; characters with nothing left to learn from a nearby teacher get the old arms-trainer line.

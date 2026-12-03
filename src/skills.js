@@ -387,7 +387,7 @@ SK.inscMin = circle => Math.max(0, (circle - 2) * 12.5);
 SK.spiritFor = s => 60 + s;
 /* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (ruin … vanquishing) or accuracy
    +5 … +25 skill; armor: +1 … +5 AR on the piece (Shardfall scale for region armor). Unidentified until identified. */
-SK.MAGIC_DMG = [0, 1, 3, 5, 7, 9];
+SK.MAGIC_DMG = SF.MAGIC_DMG;
 SK.rollMagic = (id, lvlMax, rng) => {
   const d = SF.ITEMS[id]; if (!d) return null; const l = 1 + Math.floor(rng() * Math.max(1, lvlMax));
   if (d.wpn) return { k: rng() < .6 ? 'dmg' : 'acc', l: Math.min(5, l) };
