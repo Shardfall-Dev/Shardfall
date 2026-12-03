@@ -229,6 +229,13 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Offline only for now: online play keeps the server's item authority, and the server can reuse the same pure rule later.
 - **Tests:** new `tests/equipment-smoke/strength.py` (Chrome, the real spell and equip paths; `tests/equipment-smoke/run.py` runs it, so CI does too) and new `EQ.overStrength` checks in `tests/equipment.test.js`. Player wiki: one paragraph on the Armour page.
 
+## vNEXT — stolen goods stay stolen from townsfolk and adventurers
+
+- **Townsfolk packs persist.** A townsperson's pack, once snooped or robbed, is saved by their actor id (the save's new optional `npcPacks` block). After a reload they carry exactly what was left, with the same items, never a refilled pack. Untouched packs are still rolled only when someone looks. Older saves load unchanged (no block: nobody has been robbed). The save's item uid counter covers these packs.
+- **Adventurers are robbed from their real pack.** Snooping or stealing from an NPC adventurer now shows and takes from the pack they really carry (saved with them), instead of a separate made-up pack.
+- **Death and return.** A townsperson's body holds what was left in their pack along with their purse and clothes ("the body holds everything they carried"). When they come back they carry a new pack, a different roll (`packGen`, saved), so a robbed person is not refilled by a reload and a killed one is not emptied for ever.
+- Test: `python3 tests/loot-smoke/townsfolk_steal_persist.py Shardfall_v0.125.html` (also run by `tests/loot-smoke/run.py`).
+
 ## v0.124 — potion cooldowns survive a reload (QA Stage 5b: SF-QA-010)
 - Healing draughts, tonics, the antidote and the cinder flask keep their cooldowns, and the shared 1.2 s consumable gap, through an autosave, a manual save and a reload. Before, reloading reset them, so a second draught was accepted right after a reload.
 - Saved as seconds left (`char.consumeCd`, like the proc cooldowns' `char.procCd`) by `SF.consumeCdSave` / `SF.consumeCdLoad` in `src/rules.js`. Loading keeps only known families, clamps each to its own cooldown and the gap to 1.2 s, and drops damaged entries. The field is additive: no save version change, and older saves load with no cooldowns running, as before.

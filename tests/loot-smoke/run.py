@@ -13,6 +13,9 @@ fails = []
 def check(c, msg, extra=None):
   print(('PASS ' if c else 'FAIL ') + msg + ('' if c or extra is None else '  ' + json.dumps(extra)[:600]))
   if not c: fails.append(msg)
+import subprocess   # townsfolk and NPC adventurers: stolen loot stays stolen across save, reload and an NPC's return from death
+r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'townsfolk_steal_persist.py'), f, chrome], capture_output=True, text=True); print(r.stdout.strip()); print(r.stderr[-1500:]) if r.returncode != 0 else None
+if r.returncode != 0: fails.append('townsfolk_steal_persist.py')
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   pg = b.new_page(viewport={'width': 1280, 'height': 720}); errs = []
