@@ -103,7 +103,9 @@ def render_config(C, o, body, job, layer, clips):
 
 
 def piece_slots(C, job):
-    P = C['pieces']; return P['slots'] + ([P['head_slot']] if job == 'piece_' + P['head_from'] else [])
+    P = C['pieces']; g = (P.get('gear') or {}).get(job[len('piece_'):])
+    if g: return [g['slot']]   # a gear set draws its one slot
+    return P['slots'] + ([P['head_slot']] if job == 'piece_' + P['head_from'] else [])
 
 
 def frames_done(cfg, layer, dirs):
@@ -140,7 +142,12 @@ def main():
                 blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
                 blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
                 blender(o, hands, 'merge_outfit.py', [os.path.abspath(os.path.join(ROOT, blend))], lg + '_merge.log')
-            if layer == 'piece' and ('fit' in steps or 'pieces' in steps) and stale(blend, o):
+            if layer == 'piece' and ('fit' in steps or 'pieces' in steps) and stale(blend, o) and job[len('piece_'):] in (C['pieces'].get('gear') or {}):
+                s = job[len('piece_'):]; gr = C['pieces']['gear'][s]   # shoes, boots, cloth gloves: one slot cut from the body (make_armor_set.py), no Ludo outfit
+                gb = os.path.join(W, '%s_gear_%s.blend' % (body, s)); lg = os.path.join(ROOT, W, 'logs', '%s_%s' % (body, job))
+                blender(o, master, 'make_armor_set.py', ['--sets', 'tools/art-pipeline/configs/armor_sets_v1.json', '--outfit', gr['outfit'], '--out', os.path.abspath(os.path.join(ROOT, gb))], lg + '_gear.log')
+                blender(o, gb, 'piece_core.py', [os.path.abspath(os.path.join(ROOT, blend)), '--inset', str(C['pieces'].get('inset', 0.025))], lg + '_core.log')
+            elif layer == 'piece' and ('fit' in steps or 'pieces' in steps) and stale(blend, o):
                 s = job[len('piece_'):]; dv = (C['pieces'].get('derived') or {}).get(s)   # bone, dragon: plates on a base set's fitted outfit
                 bs = dv['base'] if dv else s; S = C['outfits'][bs]
                 fit = os.path.join(W, '%s_outfit_%s_fit.blend' % (body, bs)); hands = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, bs))
