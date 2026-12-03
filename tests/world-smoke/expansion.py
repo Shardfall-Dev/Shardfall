@@ -84,7 +84,7 @@ with sync_playwright() as p:
   open(old, 'wb').write(got.stdout)
   ctx, pg, errs = page(b, old); new_char(pg)
   raw = J(pg, """() => { const S = __SF, P = S.P; P.x = 903.5 + 640; P.y = 579.5; const rune = S.SF.newItem('rune', 1); rune.mark = { x: 556.5 + 640, y: 296, name: 'Mynoc' }; S.SF.addItem(P.pack, rune);
-    S.RES.set(219 * S.GW + 611 + 640, { gen: 1, n: 2, max: 8, t: 0 }); const d = S.DOORS.find(d => d.x > 1450 && d.x < 1700 && d.y > 560 && d.y < 620); S.setDoor(d, false); S.save(); return localStorage.getItem('shardfall.save.v1'); }""")
+    S.RES.set(219 * S.GW + 611 + 640, { gen: 1, n: 2, max: 8, t: 0 }); const d = S.DOORS.find(d => d.x > 1520 && d.x < 1600 && d.y > 560 && d.y < 600);   /* Market Island (bank or hall): the west-bank homes were turned in 2026-12, so their v0.22 doors no longer exist */ S.setDoor(d, false); S.save(); return localStorage.getItem('shardfall.save.v1'); }""")
   ctx.close(); ctx, pg, errs = page(b); pg.evaluate("r => { localStorage.clear(); localStorage.setItem('shardfall.save.v1', r); }", raw); pg.reload(); pg.wait_for_timeout(400); pg.click('[data-c=cont]'); pg.wait_for_timeout(400)
   r = J(pg, """() => { const S = __SF, P = S.P, rune = P.pack.items.find(i => i.id === 'rune' && i.mark); S.save(); const sv = JSON.parse(localStorage.getItem('shardfall.save.v1')); const [fx, fy] = S.annWarp(611, 219);
     return { v: sv.v, zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)), stand: S.canStand(P, P.x, P.y), runeZone: S.zoneAt(Math.floor(rune.mark.x), Math.floor(rune.mark.y)), node: sv.nodes.some(n => n[0] === Math.round(fy) * S.GW + Math.round(fx)),
