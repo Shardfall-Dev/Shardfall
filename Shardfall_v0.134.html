@@ -1440,8 +1440,11 @@ SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
 /* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
    One helper for the tooltip, the comparison and the tests; the swing itself adds the same terms through SF.rawDamage. */
-SF.itemDamage = it => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0, add = q + mb;
-  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, add, range: [Math.max(0, w.dmg[0] + add), Math.max(0, w.dmg[1] + add)], avg: (Math.max(0, w.dmg[0] + add) + Math.max(0, w.dmg[1] + add)) / 2 }; };
+SF.MAGIC_DMG = [0, 1, 3, 5, 7, 9];   // a magic weapon's damage level → added damage (src/skills.js SK.magicDmg reads this table)
+SF.itemDamage = (it, o) => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0;
+  const mg = !(o && o.hideMagic) && it.magic && it.magic.k === 'dmg' ? SF.MAGIC_DMG[it.magic.l] || 0 : 0, add = q + mb + mg, wear = SF.wearFactor(it.cond, it.maxc);   // wear scales the final blow, exactly as in SF.rawDamage
+  const lo = Math.max(0, w.dmg[0] + add), hi = Math.max(0, w.dmg[1] + add);
+  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, magic: mg, wear, add, range: [lo, hi], worn: [lo * wear, hi * wear], avg: (lo + hi) / 2 * wear }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
 SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, discord: .15, discordFor: 8, provoke: 8 };
 SF.SEARCH = { wind: .8, cd: 5, radius: s => 4 + 4 * s / 100 };
@@ -2067,7 +2070,7 @@ SK.inscMin = circle => Math.max(0, (circle - 2) * 12.5);
 SK.spiritFor = s => 60 + s;
 /* magic loot (Item Identification reveals it; it works either way). Weapons: damage +1/+3/+5/+7/+9 (ruin … vanquishing) or accuracy
    +5 … +25 skill; armor: +1 … +5 AR on the piece (Shardfall scale for region armor). Unidentified until identified. */
-SK.MAGIC_DMG = [0, 1, 3, 5, 7, 9];
+SK.MAGIC_DMG = SF.MAGIC_DMG;
 SK.rollMagic = (id, lvlMax, rng) => {
   const d = SF.ITEMS[id]; if (!d) return null; const l = 1 + Math.floor(rng() * Math.max(1, lvlMax));
   if (d.wpn) return { k: rng() < .6 ? 'dmg' : 'acc', l: Math.min(5, l) };
@@ -2573,9 +2576,9 @@ EQ.broken = broken;
 /* AR of a region this piece covers, before wear */
 EQ.baseRegionAR = it => { const d = SF.ITEMS[it.id]; if (!d || !d.fam || d.cat === 'shield' || d.cat === 'jewelry') return 0; const a = d.ar !== undefined ? d.ar : EQ.FAMILIES[d.fam].ar; return a * EQ.mat(d.fixedMat || SF.matOf(it)).prot * EQ.qual(it).prot; };
 /* after wear: broken gives nothing; under 20 % condition the badly-worn −15 % (SF.condFactor) */
-EQ.regionAR = it => broken(it) ? 0 : EQ.baseRegionAR(it) * SF.condFactor(it.cond, it.maxc) + (it.magic && it.magic.k === 'def' ? it.magic.l : 0);   // + a magic piece's defense level
+EQ.regionAR = (it, hideMagic) => broken(it) ? 0 : EQ.baseRegionAR(it) * SF.condFactor(it.cond, it.maxc) + (!hideMagic && it.magic && it.magic.k === 'def' ? it.magic.l : 0);   // hideMagic: an item card or total that must not reveal an unidentified level   // + a magic piece's defense level
 /* the piece's share of the suit: what the tooltip calls its protection (region AR × body coverage) */
-EQ.protection = it => { const d = SF.ITEMS[it.id]; return d && d.slot ? EQ.regionAR(it) * EQ.coverage(d.slot) : 0; };
+EQ.protection = (it, hideMagic) => { const d = SF.ITEMS[it.id]; return d && d.slot ? EQ.regionAR(it, hideMagic) * EQ.coverage(d.slot) : 0; };
 EQ.baseProtection = it => { const d = SF.ITEMS[it.id]; return d && d.slot ? EQ.baseRegionAR(it) * EQ.coverage(d.slot) : 0; };
 EQ.shieldAR = it => { if (!it || broken(it)) return 0; const d = SF.ITEMS[it.id]; const a = d.ar !== undefined ? d.ar : (SF.SHIELD_AR[it.id] || 7); return a * EQ.mat(SF.matOf(it)).prot * EQ.qual(it).prot * SF.condFactor(it.cond, it.maxc); };
 EQ.strReq = it => { const d = SF.ITEMS[it.id]; if (!d) return 0; if (d.wpn) return SF.WEAPONS[d.wpn].str || 0; return d.str || 0; };
@@ -2600,14 +2603,14 @@ EQ.encumbrance = ch => { const wt = EQ.totalWt(ch), cap = EQ.capWt(ch), ratio = 
 EQ.wouldFit = (ch, addKg) => EQ.totalWt(ch) + addKg * SF.WU <= EQ.capWt(ch) + 1e-9;
 
 /* effective attributes and armor, computed fresh from base attributes and what is worn (never written into the base values) */
-EQ.effective = ch => {
+EQ.effective = (ch, o) => {   // o.hideUnid: leave out magic levels that are still unidentified (what the windows show; combat always uses them)
   const e = { str: ch.str, dex: ch.dex, int: ch.int, dexMod: 0, med: 0, spd: 0, ar: 0, eqWt: EQ.equipKg(ch) * SF.WU, region: {}, regionItem: {}, broken: [] };
   for (const g in EQ.REGIONS) { e.region[g] = 0; e.regionItem[g] = null; }
   for (const s in ch.equip || {}) {
     const it = ch.equip[s]; if (!it) continue; const d = SF.ITEMS[it.id]; if (!d) continue;
     e.dexMod += d.dex || 0; e.med += d.med || 0; e.spd += d.spd || 0;          // penalties stay while a piece is worn, broken or not
     if (broken(it)) { e.broken.push(s); continue; }
-    const a = EQ.regionAR(it); if (!a || !EQ.SLOT[s]) continue;
+    const a = EQ.regionAR(it, o && o.hideUnid && it.unid); if (!a || !EQ.SLOT[s]) continue;
     for (const g of EQ.SLOT[s].regions) if (a > e.region[g]) { e.region[g] = a; e.regionItem[g] = it; }   // layers: the strongest piece over a region counts, never the sum
   }
   for (const g in EQ.REGIONS) e.ar += EQ.REGIONS[g] * e.region[g];
@@ -17281,11 +17284,13 @@ function tipLines(it) {
     L.push(['Slot', EQ.SLOT[d.slot].n]);
     if (d.fixedMat || m) L.push(['Material', EQ.matLabel(d.fixedMat || m) + (it.sec ? ' · studs ' + EQ.matLabel(it.sec) : '')]);
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
-    else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it)) + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
-  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it), [a, b] = dm.base;
-    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : ''].filter(Boolean);
+    else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it, it.unid)) + (!it.unid && it.magic && it.magic.k === 'def' ? ' (incl. +' + it.magic.l + ' magic)' : '') + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
+  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it, { hideMagic: !!it.unid }), [a, b] = dm.base;   // an unidentified magic level stays hidden on the card (the swing still uses it)
+    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : '', dm.magic ? `+${dm.magic} magic` : ''].filter(Boolean);
     L.push(['Damage', a + '–' + b + (parts.length ? ' (' + parts.join(', ') + ') → ' + dm.range[0] + '–' + dm.range[1] : '') + ' · ' + typeText(w)]);
-    L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.range[0] * sc) + '–' + Math.floor(dm.range[1] * sc) + ' with your skills'; })()]);
+    if (dm.wear < 1) L.push(['Worn blade', 'blows land at ' + Math.round(dm.wear * 100) + '% of that', 'warn']);
+    if (!it.unid && it.magic && it.magic.k === 'acc') L.push(['Magic', '+' + SF.SK.magicAcc(it) + ' ' + SF.SKILL[w.skill].n + ' to hit']);
+    L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.worn[0] * sc) + '–' + Math.floor(dm.worn[1] * sc) + ' with your skills'; })()]);
     L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
     L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
     if (m && !d.fam) L.push(['Material', SF.matName(m)]);
@@ -17312,9 +17317,9 @@ function compareLines(it) {
   const cur = P.equip[d.slot]; if (cur === it) return '';
   const row = (k, dv, goodUp) => { if (Math.abs(dv) < .05) return ''; const good = goodUp ? dv > 0 : dv < 0; return `<span class="${good ? 'up' : 'dn'}">${k} ${sgn(dv)}</span>`; };
   let h = '';
-  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const ia = SF.itemDamage(it), ib = cur ? SF.itemDamage(cur) : null; h += row('avg damage', ia.avg - (ib ? ib.avg : (b.dmg[0] + b.dmg[1]) / 2), true) + row('swing s', a.int - b.int, false); } }
+  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const ia = SF.itemDamage(it, { hideMagic: !!it.unid }), ib = cur ? SF.itemDamage(cur, { hideMagic: !!cur.unid }) : null; h += row('avg damage', ia.avg - (ib ? ib.avg : (b.dmg[0] + b.dmg[1]) / 2), true) + row('swing s', a.int - b.int, false); } }
   else if (d.cat === 'shield') h += row('shield AR', EQ.shieldAR(it) - (cur ? EQ.shieldAR(cur) : 0), true);
-  else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it) - (cur ? EQ.protection(cur) : 0), true);
+  else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it, it.unid) - (cur ? EQ.protection(cur, cur.unid) : 0), true);
   h += row('weight', SF.itemWt(it) - (cur ? SF.itemWt(cur) : 0), false);
   const dx = (d.dex || 0) - (cur ? SF.ITEMS[cur.id].dex || 0 : 0); if (dx) h += row('Dexterity', dx, true);
   const md = ((d.med || 0) - (cur ? SF.ITEMS[cur.id].med || 0 : 0)) * 100; if (Math.abs(md) >= 1) h += row('meditation penalty %', md, false);
@@ -17373,15 +17378,18 @@ function eqSlotHtml(s) {
   return `<button class="${cls}" data-a="eqsel" data-s="${s}" data-drop="eq:${s}"${it ? ` data-drag="eq:${s}"` : ''}${tip} aria-label="${esc(S.n + (it ? ': ' + SF.itemName(it) : twoGhost ? ': held by the two-handed weapon' : ': empty'))}" aria-pressed="${EQW.sel === s}" aria-haspopup="dialog" title="${esc(S.n)}">${inner}</button>`;
 }
 const encCls = en => en.stage >= 2 ? 'bad' : en.stage === 1 ? 'warn' : '';
+/* the damage the Character window shows: the wielded item's own range (quality, metal, identified magic, wear), then your skills, as SF.rawDamage applies them */
+function yourDmg(w) { const it = P.equip.weapon, sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str });
+  if (it && SF.weaponOf(it) === w) { const dm = SF.itemDamage(it, { hideMagic: !!it.unid }); return [Math.floor(dm.worn[0] * sc), Math.floor(dm.worn[1] * sc)]; } return dmgRange(w, sc); }
 /* the three numbers on the main view: armor rating, the equipped weapon's damage, carried weight */
 function eqKeyStats() {
-  const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc), mag = magicArmor(P);
+  const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w), mag = magicArmor(P);
   const t = (k, lab, v, sub, c) => `<div class="cstat cstat-${k} ${c || ''}"><small>${lab}</small><b>${v}</b><span>${sub}</span></div>`;
   return `<div class="cstats">${t('ar', 'Armor', f1w(e.ar) + (mag ? `<i>+${mag}</i>` : ''), mag ? 'with magic armor' : 'rating')}${t('dmg', 'Damage', lo + '–' + hi, esc(weaponLabel(P)))}${t('wt', 'Carried', f1w(en.wt), '/ ' + f1w(en.cap) + (en.stage ? ' · ' + esc(en.n.toLowerCase()) : ''), encCls(en))}</div>`;
 }
 /* Details: every other value the game keeps for the character, and the attribute locks */
 function eqStatsHtml() {
-  const e = EQ.effective(P), en = encumb(), w = wDef(), sc = SF.damageScale({ tactics: sv('tactics'), anatomy: sv('anatomy'), str: P.str }), [lo, hi] = dmgRange(w, sc);
+  const e = EQ.effective(P, { hideUnid: true }), en = encumb(), w = wDef(), [lo, hi] = yourDmg(w);
   const kv = (k, v, c) => `<span>${k}</span><span class="${c || ''}">${v}</span>`, shrine = SHRINES.find(s => s.id === P.bound);
   return `<div class="eqstat">${kv('Title', esc(SF.CREATION.title(P)))}${kv('Health', Math.floor(P.hp) + ' / ' + SF.maxHp(P))}${kv('Stamina', Math.floor(P.stam) + ' / ' + SF.maxStam(P))}${kv('Mana', Math.floor(P.mana) + ' / ' + SF.maxMana(P))}`
     + kv('Armor rating', `<b>${f1w(e.ar)}</b>${magicArmor(P) ? ' +' + magicArmor(P) + ' magic' : ''}`) + kv('Weapon', esc(weaponLabel(P)) + ` · ${lo}–${hi} dmg`) + kv('Weapon family', esc(w.fam) + ' · base ' + w.dmg.join('–') + ' · reach ' + w.reach + ' m') + kv('Attack speed', swingDelayOf(P, w).toFixed(2) + ' s per swing') + (w.proc ? kv('Automatic', esc(SF.PROC.DEFS[w.proc].n)) : '')
@@ -17877,7 +17885,7 @@ function itemDesc(it) {
   return '';
 }
 /* magical properties from the item itself (venom charges, enchanted spells); none for plain goods */
-function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic) for (const [k, v] of Object.entries(it.magic)) L.push(cap1(k) + ' ' + v); return L; }
+function itemMagic(it) { const L = []; if (it.venom) L.push('Venom · ' + it.venom.charges + ' charge' + (it.venom.charges === 1 ? '' : 's')); if (it.magic && !it.unid) L.push(({ dmg: 'Damage +' + SF.MAGIC_DMG[it.magic.l], acc: 'Accuracy +' + it.magic.l * 5 + ' skill', def: 'Defense +' + it.magic.l + ' armor' })[it.magic.k] || cap1(it.magic.k) + ' ' + it.magic.l); return L; }   // an unidentified level is not shown
 function ipopActions(it, key) {
   const d = SF.ITEMS[it.id], [k, v] = key.split(':'); let a = '';
   if (k === 'eq') { if (d.trade || it.id === 'garment') a += btn('uneq', 'Unequip', { s: v }); if (SF.WEARABLE(it.id) && it.cond !== undefined && it.cond < (it.maxc || 100)) a += btn('repair', 'Repair', { u: it.uid }); if (d.trade) a += btn('drop', 'Drop', { u: it.uid }); return a; }
