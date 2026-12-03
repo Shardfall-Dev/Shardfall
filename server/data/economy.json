@@ -1,7 +1,7 @@
 {
  "format": 1,
- "build": "0.143",
- "world": "0586d2a1",
+ "build": "0.144",
+ "world": "4a859efc",
  "posts": [
   {
    "key": "apothecary|Sorrel, apothecary",
@@ -665,8 +665,8 @@
    "role": "tinker",
    "kind": "shop",
    "name": "Tess Copperpot, tinker",
-   "x": 1412.39,
-   "y": 397.59,
+   "x": 1413.66,
+   "y": 398.28,
    "town": "mynoc"
   },
   {
