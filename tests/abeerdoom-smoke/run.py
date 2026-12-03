@@ -153,6 +153,47 @@ with sync_playwright() as p:
   PIN = {'moonglen': [762, '4e3f567d'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [696, '7c890820'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
+  # 5d. masterplan Stage 5: urban life. 28 citizens (porters, dock workers, a gardener, scullion, groom, market-day citizens) and 8 shift
+  # guards live on town life's machinery; the 62 named service NPCs keep their posts; a game day runs with nobody stuck, standing in a
+  # building or inside a prop; the cargo run delivers; shifts change; the city is busy at noon and empty of citizens at three in the morning.
+  HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
+  def life_page(q):   # a page of its own (the game day moves the clock; the court tests below need the day they had); the whole town runs wherever the player is when tiers are off
+    pq = b.new_page(viewport={'width': 844, 'height': 390}); pq.on('pageerror', lambda e: errs.append(str(e))); pq.add_init_script(HOLD); pq.goto('file://' + f + q); pq.wait_for_timeout(400)
+    pq.evaluate('localStorage.clear()'); pq.reload(); pq.wait_for_timeout(400); pq.evaluate("() => __CC.quick({ name: 'Tess', template: 'swordsman', town: 'abeerdoom' })"); pq.wait_for_timeout(700); return pq
+  pq = life_page('?adv=off&tiers=off')
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, ab = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom'), mine = new Set(A.people.concat(A.guards)), named = ab.filter(e => !mine.has(e));
+    const first = e => e.name.replace(/^(Watchman|Watchwoman) /, '').split(/[ ,]/)[0], clash = [];
+    for (const e of mine) { const f = first(e), same = S.ents.filter(o => o.kind === 'npc' && !o.gone && o !== e && (o.name.split(/[ ,]/)[0] === f || o.name.replace(/^(Watchman|Watchwoman) /, '').split(/[ ,]/)[0] === f)); if (same.length) clash.push([e.name, same.map(o => o.name)]); }
+    const ids = S.ents.filter(e => !e.gone && e.actorId).map(e => e.actorId);
+    return { people: A.people.length, guards: A.guards.length, named: named.length, namedLife: named.filter(e => e.life && e.life.prof && e.role !== 'guard').length, clash, dup: ids.length - new Set(ids).size,
+      sched: A.people.filter(e => !S.SIM.validSchedule(e.life.sched)).length, homes: new Set(A.people.map(e => e.life.home.b && e.life.home.b.id)).size, inLife: A.people.concat(A.guards).every(e => S.LIFE.npcs.includes(e)),
+      geo: !!S.LIFE.towns.abeerdoom }; }""")
+  check(r['people'] == 28 and r['guards'] == 8 and r['named'] >= 62 and r['namedLife'] == 0 and not r['clash'] and r['dup'] == 0 and r['sched'] == 0 and r['homes'] == 28 and r['inLife'] and r['geo'],
+        'Abeerdoom has 28 citizens with their own homes and 8 shift guards on town life; the 62 named service NPCs have no routine; first names clash with nobody; its geometry is registered with town life', r)
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, mine = new Set(A.people.concat(A.guards)), named = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom' && !mine.has(e) && !e.gone);
+    const before = named.map(e => [e.x, e.y]); for (const m of S.ents) if (m.kind === 'mon') m.pacified = 1e12; S.P.hidden = true; S.P.stepBudget = 1e9;
+    const sec = S.WS.clock.secondsPerHour(), B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2);
+    const quiet = { stroll: 1, dock: 1, tend: 1, serve: 1, haul: 1, patrol: 1 }; const viol = [], stuck = [], hist = new Map(), seen = { st: new Set() }; let noon = null, night = null; const outdoors = () => A.people.filter(e => !inB(e.x, e.y)).length;
+    S.WS.clock.setHour(S.GT, 5.5); let tick = 0;
+    for (let t = 0; t < 24 * sec; t += .05) { S.update(.05); tick++;
+      if (tick % Math.round(sec * .25 / .05) !== 0) continue; const h = S.hourOfDay();
+      if (noon === null && h >= 12) noon = outdoors(); if (night === null && h >= 3 && h < 5) night = outdoors();
+      for (const e of A.people.concat(A.guards)) { if (e.gone) continue; const k = e.name, last = hist.get(k), moved = !last || Math.hypot(last.x - e.x, last.y - e.y) > .3;
+        hist.set(k, { x: e.x, y: e.y, n: moved ? 0 : last.n + 1 }); if (!moved && e.life.doing === 'walk' && hist.get(k).n >= 4) stuck.push([k, Math.round(e.x), Math.round(e.y), h.toFixed(1)]);
+        if (quiet[e.life.doing] && inB(e.x, e.y)) viol.push([k, e.life.doing, Math.round(e.x), Math.round(e.y)]); if (!S.canStand(e, e.x, e.y)) viol.push([k, 'collider', Math.round(e.x), Math.round(e.y)]); }
+      for (const g of A.guards) seen.st.add(g.life.st); }
+    const moved = named.filter((e, i) => Math.hypot(e.x - before[i][0], e.y - before[i][1]) > 1.5).map(e => e.name);
+    return { events: A.events, stock: A.stock, noon, night, viol: viol.slice(0, 6), nviol: viol.length, stuck: stuck.slice(0, 6), nstuck: stuck.length, moved, states: [...seen.st] }; }""")
+  check(r['nviol'] == 0 and r['nstuck'] == 0, 'a full game day: no citizen or guard is stuck, stands inside a building or inside a prop collider', r)
+  check(r['events']['hauls'] > 20 and r['events']['drops'] > 20 and r['stock']['market'] == r['events']['drops'] and r['events']['handovers'] >= 4 and {'on', 'off'} <= set(r['states']),
+        f"the cargo run reached the market drop {r['events']['drops']} times and the guards changed shift {r['events']['handovers']} times", r)
+  check(r['noon'] is not None and r['noon'] >= 14 and r['night'] == 0 and not r['moved'], f"the city is busy at noon ({r['noon']} citizens out of doors) and quiet at night ({r['night']}); every named NPC is still at their post", r)
+  pq.close(); pt = life_page('?adv=off')   # with tiers on (the real game) a far citizen is placed by the schedule when it wakes: the same rule as after a load
+  r = pt.evaluate("""() => { const S = __SF, A = S.ABL, B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2), out = {};
+    for (const h of [3, 8, 12, 15.5, 20]) { S.WS.clock.setHour(S.GT, h); for (const e of A.people) S.lifeResume(e); out[h] = A.people.filter(e => !inB(e.x, e.y)).length; }
+    const spots = new Set(); S.WS.clock.setHour(S.GT, 12); for (const e of A.people) { S.lifeResume(e); spots.add(Math.round(e.x / 4) + ',' + Math.round(e.y / 4)); } out.spread = spots.size; return out; }""")
+  check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] <= 20 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00, spread over {r['spread']} blocks", r)
+  pt.close()
   # 6. the two banks share one ledger: deposit a marked item at West Bank, save, reload, withdraw it at East Bank, exactly one copy
   r = run(pg, """const ring = S.SF.newItem('ring', 1, { name: 'Tess’s marked ring', mark: 'abeerdoom-test' }); P.pack.items.push(ring);
     const wb = npcNamed('Aldous'); tp(wb.x, wb.y + 1.4); talkTo('Aldous'); out.panel1 = S.PANEL_K; S.ACT.dep({ u: ring.uid }); S.closePanel(); S.save();
@@ -165,8 +206,8 @@ with sync_playwright() as p:
   # 7. the court: Lord Scottish on his throne in the Great Hall, an audience by day, closed at night; the chamberlain and herald know the hours
   r = run(pg, """const k = npcNamed('Lord Scottish'); out.king = k && { x: k.x, y: k.y, inside: (S.insideBuild(k.x, k.y) || {}).id, role: k.role }; const said = [];
     const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0; out.objAfter = S.questObjective();
-    out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
-    out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom').length;
+    out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && !(e.life && e.life.shift !== undefined) && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
+    out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && !(e.life && e.life.shift !== undefined)).length;
     out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher', 'weaponsmith', 'miner'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
   check(r['king'] and r['king']['inside'] == 'ab_hall' and r['king']['role'] == 'king', 'Lord Scottish stands at his throne inside the Great Hall', r['king'])
   check((not r['open']) or r['aud'] >= 1, f"speaking to Lord Scottish during court hours opens an audience (court open: {r['open']}, audiences: {r['aud']})", r)
