@@ -49,6 +49,15 @@ with sync_playwright() as p:
             pg.wait_for_timeout(250); pg.screenshot(path=os.path.join(SHOTS, '%s_%s.png' % (body, s)))
         missing = pg.evaluate("() => Object.values(__SF.H3.img).filter(i => i.complete && !i.naturalWidth).map(i => i.src)")
         ok(not missing, '%s: no sheet failed to load %s' % (body, missing[:3]))
+    # gait (v0.118): walk and run cycles follow the ground covered, not the clock
+    g = pg.evaluate("""() => { const e = { id: 7, x: 10, y: 10 }, S = __SF, st = (S.HERO3D.clips.Walk.stride || 1.6), n = S.HERO3D.clips.Walk.n;
+      const f0 = S.gaitFrame(e, 'Walk'), ph0 = e._gait.ph; S.skipGT(2); const still = S.gaitFrame(e, 'Walk');
+      e.x += st / 2; S.skipGT(.2); S.gaitFrame(e, 'Walk'); const half = (e._gait.ph - ph0 + 1) % 1;
+      e.x += 50; S.skipGT(.05); S.gaitFrame(e, 'Walk'); const jump = (e._gait.ph - ph0 + 1) % 1;
+      return { f0, still, half, jump, n }; }""")
+    ok(g['still'] == g['f0'], 'gait: standing still the walk frame does not advance with time (%s -> %s)' % (g['f0'], g['still']))
+    ok(abs(g['half'] - .5) < 1e-6, 'gait: half a stride of ground is half a walk cycle (%.3f)' % g['half'])
+    ok(abs(g['jump'] - g['half']) < 1e-6, 'gait: a teleport does not spin the cycle')
     # per-piece armour: each slot takes the set worn there, an empty slot the clothes under it, the head the common face
     PIECES = [({'chest': 'plate_chest'}, {'chest': 'plate', 'legs': 'common', 'feet': 'common', 'arms': 'common', 'hands': 'common'}),
               ({'chest': 'plate_chest', 'legs': 'leather_leggings'}, {'chest': 'plate', 'legs': 'leather', 'feet': 'leather', 'arms': 'common', 'hands': 'common'}),
@@ -97,12 +106,16 @@ with sync_playwright() as p:
                 if n > 0: break
                 pg.wait_for_timeout(150)
             ok(n > 0, '%s: wearing %s changes %d pixels of the figure' % (body, iid, n))
-    # the coif leaves the face bare: its sheet has no pixels over the face of the south-facing frame
+    # the coif leaves the face bare: its south-facing idle frame has an opening inside its outline
     if pg.evaluate("() => !!(__SF.HERO3D.have.male || {}).helm_chain_coif"):
         bare = pg.evaluate("""async () => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + 'male/helm_chain_coif/Idle.png'; });
             if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
-            const d = g.getImageData(62, 38, 3, 5).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }""")
-        ok(bare is not None and bare < 15 * 0.34, 'the chain coif leaves the face of the south frame bare (%s opaque of 15 px)' % bare)
+            const d = g.getImageData(0, 0, 128, 128).data, A = (x, y) => d[(y * 128 + x) * 4 + 3] > 0; let top = -1;
+            for (let y = 0; y < 128 && top < 0; y++) for (let x = 0; x < 128; x++) if (A(x, y)) { top = y; break; }
+            let n = 0; for (let y = top; y < top + 16; y++) { let l = -1, r = -1; for (let x = 0; x < 128; x++) if (A(x, y)) { if (l < 0) l = x; r = x; } for (let x = l + 1; x < r; x++) n += !A(x, y); } return n; }""")
+        # the face opening counted as see-through pixels inside the coif's outline over the head (the coif ~30, closed helms 10-13);
+        # a fixed probe broke when the new idle bowed the head a few pixels
+        ok(bare is not None and bare >= 20, 'the chain coif leaves an opening for the face in the south frame (%s see-through px inside its outline)' % bare)
     # creator shirt colour tints the worn linen; undyed trousers stay untinted
     pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
     t = pg.evaluate("() => __SF.h3ClothTint()")
