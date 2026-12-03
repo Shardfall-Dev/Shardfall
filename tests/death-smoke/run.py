@@ -28,15 +28,13 @@ with sync_playwright() as p:
   # 1. every shrine, the real Return button, quiet ground
   for sid in shr:
     r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); die(s, 0, 3); P.ghostAt = S.GT - 20; S.refreshHud && S.refreshHud(); out.shown = !!document.querySelector('[data-a=ghostret]')""" % sid)
-    pg.evaluate("document.querySelector('[data-a=ghostret]').click()"); pg.wait_for_timeout(100)
-    r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); const d = Math.hypot(P.x - s.x - .5, P.y - s.y - .5); Object.assign(out, spot(), { alive: !P.ghost, d });""" % sid)
+    r = ev(HELP + """document.querySelector('[data-a=ghostret]').click(); const s = S.SHRINES.find(z => z.id === '%s'); const d = Math.hypot(P.x - s.x - .5, P.y - s.y - .5); Object.assign(out, spot(), { alive: !P.ghost, d });""" % sid)
     check(r['alive'] and r['stand'] and not r['occ'] and 1 <= r['d'] <= 2.5, f'{sid}: Return to shrine lands on a free standable spot in reach', r)
   # 2. a creature on the preferred landing spot: the player lands beside it, never on it
   for sid in shr:
     r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); die(s, 0, 3); P.ghostAt = S.GT - 20;
       const m = S.spawnMon('rat', 1, 0); m.x = s.x + .5; m.y = s.y + 1.7; m.hp = 99; S.refreshHud && S.refreshHud();""" % sid)
-    pg.evaluate("document.querySelector('[data-a=ghostret]').click()"); pg.wait_for_timeout(100)
-    r = ev(HELP + """const s = S.SHRINES.find(z => z.id === '%s'); const d = Math.hypot(P.x - s.x - .5, P.y - s.y - .5); Object.assign(out, spot(), { alive: !P.ghost, d, x: P.x, y: P.y }); S.ents.filter(e => e.kind === 'mon' && Math.hypot(e.x - s.x - .5, e.y - s.y - 1.7) < .1).forEach(e => S.rmEnt(e));""" % sid)
+    r = ev(HELP + """document.querySelector('[data-a=ghostret]').click(); const s = S.SHRINES.find(z => z.id === '%s'); const d = Math.hypot(P.x - s.x - .5, P.y - s.y - .5); Object.assign(out, spot(), { alive: !P.ghost, d, x: P.x, y: P.y }); S.ents.filter(e => e.kind === 'mon' && Math.hypot(e.x - s.x - .5, e.y - s.y - 1.7) < .1).forEach(e => S.rmEnt(e));""" % sid)
     check(r['alive'] and r['stand'] and not r['occ'] and 1 <= r['d'] <= 2.5, f'{sid}: a creature on the landing spot moves the landing', r)
   # 3. interact key beside the shrine, and beside a healer standing right on the ghost
   r = ev(HELP + """const s = S.SHRINES.find(z => z.id === 'abeerdoom'); die(s, 0, 1.5); S.interact(); Object.assign(out, spot(), { alive: !P.ghost, msg: last() })""")
