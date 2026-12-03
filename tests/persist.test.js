@@ -50,6 +50,29 @@ eq(SIM.unpackCreatures(SIM.packCreatures(many), opt).list.length, 3, '2000 rows 
 const kb = JSON.stringify(SIM.packCreatures(many.map((c, i) => Object.assign({}, c, { x: 1234.56 + i % 7, y: 987.65, hx: 1234.5, hy: 987.6, sp: 'deer@1234,987', pack: i % 300, fedAgo: 123 })))).length / 1024;
 eq(kb < 170, true, `1000 creatures take about ${(kb / 2).toFixed(0)} KB in the save`);
 
+// ---- SF-QA-024: a creature's rolled pack (snooped or robbed) is saved with its item uids; unrolled loot is not
+{
+  const it = (uid, id, qty) => ({ uid, id, qty });
+  const optB = Object.assign({}, opt, { validItem: x => ['gold', 'bandage', 'arrow'].includes(x.id) && x.qty > 0 });
+  const list = [
+    Object.assign({}, live[0], { bag: [it(41, 'gold', 7), it(42, 'arrow', 3)] }),     // robbed in part: what is left
+    Object.assign({}, live[1], { bag: [] }),                                            // robbed bare
+    Object.assign({}, live[2])];                                                        // never rolled
+  const rows = SIM.packCreatures(list);
+  eq([rows[0].length, rows[1].length, rows[2].length], [13, 13, 12], 'a rolled pack adds a thirteenth field; an unrolled one adds nothing (the row stays as before)');
+  const back = SIM.unpackCreatures(JSON.parse(JSON.stringify(rows)), optB);
+  eq(back.list.map(c => c.bag === undefined ? 'unrolled' : c.bag.map(i => i.uid)), [[41, 42], [], 'unrolled'], 'read back: the rest of the pack, an empty pack that stays empty, and no pack at all');
+  eq(SIM.packCreatures(back.list), rows, 'pack → unpack → pack is stable with bags');
+  const old = rows.map(r => r.slice(0, 12)), o2 = SIM.unpackCreatures(old, optB);
+  eq([o2.dropped, o2.list.every(c => c.bag === undefined)], [0, true], 'an older save (twelve fields) loads as before: every pack unrolled');
+  const bad = [rows[0].slice(0, 12).concat([[it(41, 'gold', 7), it(41, 'gold', 7), it(43, 'dragonscale', 1), it(44, 'gold', 0), { id: 'gold', qty: 1 }, null, 'x']]),
+    rows[1].slice(0, 12).concat(['junk']), rows[2].slice(0, 12).concat([[it(41, 'arrow', 2), it(45, 'bandage', 1)]])];
+  const b2 = SIM.unpackCreatures(bad, optB);
+  eq(b2.list.map(c => c.bag.map(i => i.uid)), [[41], [], [45]], 'broken, unknown, empty and uid-less items are dropped; a uid already in another pack is kept once; a bag that is not a list comes back empty, never refilled');
+  eq(b2.why, { 'bag item': 7, bag: 1 }, 'every dropped item and broken bag is counted');
+  eq(b2.list.length, 3, 'a broken bag never drops the creature itself');
+}
+
 // ---- phase 6 step 2 (v0.43): creature remains, merchant cargo, the phone back buffer
 {
   const ok = { validType: t => ['wolf', 'rat'].includes(t), validItem: it => ['hide', 'gold'].includes(it.id) };
