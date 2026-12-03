@@ -24,7 +24,9 @@ HELP = """() => { const S = __SF, P = S.P; window.__T = {
   by(id) { return S.ents.find(e => e.kind === 'mon' && e.actorId === id && !e.gone && !e.dead) || null; },
   sum(items) { return items.reduce((a, i) => a + i.qty, 0); },
   rows(items) { return items.map(i => [i.uid, i.id, i.qty]).sort((a, b) => a[0] - b[0]); },
-  beside(m) { P.x = m.x - 1; P.y = m.y; P.hidden = false; P.cdA = {}; P.task = null; },
+  beside(m) { P.hidden = false; P.cdA = {}; P.task = null;   // a free spot 1 m away with line of sight (a fixed west spot sometimes stood behind a wall: "No line of sight")
+    for (let a = 0; a < 16; a++) { const x = m.x - Math.cos(a / 8 * Math.PI), y = m.y - Math.sin(a / 8 * Math.PI); if (!S.canStand(P, x, y)) continue; P.x = x; P.y = y; if (S.los(P, m)) return; }
+    P.x = m.x - 1; P.y = m.y; },
   select(m) { P.sel = m; S.refreshHud(); }, }; }"""
 SETUP = """() => { const S = __SF, P = S.P; P.hp = 999; for (const k of ['stealing', 'snooping']) P.skills[k].v = 1000;
   S.setRng(() => 0);   // every steal and snoop roll succeeds and nobody notices: the test is about what is saved, not the odds
