@@ -116,7 +116,7 @@ function ccPreview() {
   const n = $('#ccpname'); if (n) n.textContent = CR.cleanName(CCD.name) || 'Unnamed';
   const t = $('#ccptpl'); if (t) t.textContent = ccTplName() + ' · ' + (CCD.look.body === 'female' ? 'Female' : 'Male');
   const p = CR.preview(CCD.stats), dv = $('#ccderived'); if (dv) dv.innerHTML = `<span>Health</span><b>${p.hp}</b><span>Stamina</span><b>${p.stam}</b><span>Mana</span><b>${p.mana}</b><span>Carry</span><b>${Math.round(p.carry)}</b>`;
-  const ws = $('#ccwnote'); if (ws) ws.textContent = CCD.look.cloak === 'none' ? 'In the world your traveller keeps a cloak: cloakless sprites are not drawn yet.' : 'The portrait shows every choice. In the world: skin tone and cloak colour; hair, beards and clothing colour join the world sprite later.';
+  const ws = $('#ccwnote'); if (ws) ws.textContent = 'The portrait shows every choice. In the world your traveller shows the body you chose and your shirt colour; skin tone, hair, beard and cloak are not drawn on the world sprite yet.';   // checked in the world on the 3D sprites (hero3d v1.1.0)
 }
 
 /* ---- markup helpers ---- */
