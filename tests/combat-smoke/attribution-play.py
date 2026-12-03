@@ -71,8 +71,9 @@ with sync_playwright() as p:
   check(fired and out['arrowThenSword']['swappedBeforeImpact'] and out['arrowThenSword']['ratDead'] and out['arrowThenSword']['drill'] == 0, 'a bow kill landing after a swap to the sword does not count for the sword drill')
   # 2. control: the sword itself, by click and Attack
   pg.keyboard.press('Escape'); pg.wait_for_timeout(2300); put_rat(1); click_ent(); pg.keyboard.press('Space')
-  for _ in range(40):
+  for i in range(80):   # a slow runner can miss the first swing or lose the first click: swing again every second
     if ev(f"() => !{rat()}"): break
+    if i % 10 == 9: pg.keyboard.press('Space')
     pg.wait_for_timeout(100)
   out['swordKill'] = {'ratDead': ev(f"() => !{rat()}"), 'drill': ev("() => __SF.gq('BW1').p[1] || 0")}; shot('attr-2-sword-kill.png')
   check(out['swordKill']['ratDead'] and out['swordKill']['drill'] == 1, 'a sword kill counts for the drill')
