@@ -464,7 +464,7 @@ def roof_cut(side, cut, seed, lead='none'):
     if has_tex('slate'):
         bm = bmesh.new(); uvl = bm.loops.layers.uv.new('UVMap'); vv = [bm.verts.new(G(u, v, own(u, v) + .04)) for u, v in poly]
         face = bm.faces.new(vv); face.normal_update()
-        if face.normal.z < 0: face.normal_flip()
+        if face.normal.z > 0: face.normal_flip()   # the same winding as roof_panel (face normal down before solidify), so both shade alike
         for lp in face.loops:
             u, v = poly[vv.index(lp.vert)]; lp[uvl].uv = (u / TP + CUR_OFF[0], fr(u, v) * L / TP)
         bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.05)
