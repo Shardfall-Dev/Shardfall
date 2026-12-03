@@ -1,0 +1,172 @@
+[
+ [
+  "lyre_garden",
+  [
+   386.0,
+   906.5,
+   413.0,
+   938.0
+  ],
+  "Lyre Garden and the conservatory approach"
+ ],
+ [
+  "lute_north",
+  [
+   386.0,
+   868.5,
+   413.0,
+   906.5
+  ],
+  "west of King's Way, behind the conservatory"
+ ],
+ [
+  "lute_quarter",
+  [
+   413.0,
+   868.5,
+   474.0,
+   906.5
+  ],
+  "the inn, the north homes and the rears of the Lute Lane shops"
+ ],
+ [
+  "lute_lane",
+  [
+   413.0,
+   906.5,
+   474.0,
+   925.0
+  ],
+  "Lute Lane: bowyer, clothier, guildhall fronts, healer and homes"
+ ],
+ [
+  "guild_street",
+  [
+   413.0,
+   925.0,
+   474.0,
+   961.0
+  ],
+  "Guild Street: joinery, tannery, forge, armoury, homes"
+ ],
+ [
+  "crown_office",
+  [
+   386.0,
+   938.0,
+   413.0,
+   961.0
+  ],
+  "Crown Office and Guild Street west"
+ ],
+ [
+  "crown_road",
+  [
+   405.0,
+   961.0,
+   474.0,
+   1010.0
+  ],
+  "Crown Road: homes, the Drawbridge, the Mint"
+ ],
+ [
+  "east_north",
+  [
+   507.0,
+   868.5,
+   640.0,
+   893.0
+  ],
+  "North Road frontage and the Lantern Gate"
+ ],
+ [
+  "east_orchard",
+  [
+   507.0,
+   893.0,
+   548.5,
+   912.0
+  ],
+  "Orchard Lane homes"
+ ],
+ [
+  "gazebo_garden",
+  [
+   554.0,
+   895.0,
+   606.0,
+   944.0
+  ],
+  "Gazebo Garden"
+ ],
+ [
+  "east_lamp",
+  [
+   507.0,
+   944.0,
+   548.5,
+   977.0
+  ],
+  "Lamplighter Lane homes"
+ ],
+ [
+  "east_temple_street",
+  [
+   498.0,
+   977.0,
+   548.5,
+   1008.0
+  ],
+  "Temple Street west of Bell Street"
+ ],
+ [
+  "east_temple",
+  [
+   549.5,
+   962.0,
+   606.0,
+   1008.0
+  ],
+  "the Hall of Lanterns and its approach"
+ ],
+ [
+  "east_lane",
+  [
+   606.5,
+   962.0,
+   622.0,
+   1003.0
+  ],
+  "East Lane homes"
+ ],
+ [
+  "east_gate",
+  [
+   622.0,
+   981.0,
+   641.0,
+   1001.0
+  ],
+  "East Gate rest bay"
+ ],
+ [
+  "east_row_w",
+  [
+   498.0,
+   1027.0,
+   548.5,
+   1066.0
+  ],
+  "Trading House and the East Row homes"
+ ],
+ [
+  "east_row_e",
+  [
+   586.0,
+   1026.0,
+   622.0,
+   1051.0
+  ],
+  "homes east of the bank"
+ ]
+]
