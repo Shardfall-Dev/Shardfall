@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.109",
+ "build": "0.120",
  "world": "7fb387c6",
  "posts": [
   {
@@ -1538,7 +1538,7 @@
   ]
  },
  "train": {
-  "cap": 300,
+  "cap": 330,
   "price": 1
  },
  "reach": 4,
