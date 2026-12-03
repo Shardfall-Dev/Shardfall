@@ -179,6 +179,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — the Sunken Bell moves next to Abeerdoom
+
+- The beginner dungeon is now a short walk from the capital: a ruin on the harbour shore about 80 m south-west of the West Gate (`ZONES.bellsite`, `genBellSite` in `src/game.js`), with a dirt path from the West Road, a lamp, the fallen bell and a signpost. The West Gate sign and the city guards point the way. Its three levels and the Bellkeeper are unchanged.
+- The old ruin in Ashfen keeps its stones (same draws, so nothing else in the world moves) but its stair is rubble now (zone "Old bell ruin"). The north Ashfen hatch still leads to the upper vault.
+- The new ruin is laid after every population on its own stream: no spawner moved (`server/data/population.json` spawners identical), and `tools/export-world.py` was re-run.
+- Old saves load as before: characters inside the Bell, at the old ruin or anywhere else stay where they were.
+- The old starter island is reserved for a future murderers' pirate haven (owner, not now; `docs/STANDING_DECISIONS.md`).
+
 ## v0.142 — turned buildings in Mynoc and Abeerdoom (Building shapes Stage 2)
 
 Buildings in both orientations in the two big towns. `kitBuilding` gains `o.turn` (a ridge-along-Y "/" building whose door stays on the short north or south gable wall, so every street, door path, sign and NPC route is unchanged) and `o.gable` (an east or west door on the short wall of the "\\" building). Ten Mynoc buildings (`turn: 1` in `MYNOC_PLAN`: butcher, supply, ward, petition, tinker, foreman, four cottages) and about half of Abeerdoom's homes plus eight shops (`turn` in `AB_PLAN`, homes alternate) are turned. World export re-run; no save change. Tests: mynoc, abeerdoom, anniabreen smoke.
