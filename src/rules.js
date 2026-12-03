@@ -782,6 +782,10 @@ SF.TRAP = { place: 1.5, arm: 1, life: 180, dmg: 6, slow: .25, slowFor: 2, max: 2
 SF.TAME = { time: 4, range: 3, slots: 2 };
 SF.VET = { range: 1.5, time: 3, heal: v => 10 + .35 * v };
 SF.weaponOf = it => SF.WEAPONS[it && SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn] || null;
+/* the damage an item's swing carries before the wielder's skills: base range, plus quality (Poor -4, Exceptional +4) and the metal bonus.
+   One helper for the tooltip, the comparison and the tests; the swing itself adds the same terms through SF.rawDamage. */
+SF.itemDamage = it => { const w = SF.weaponOf(it); if (!w) return null; const q = SF.QUALITY_DMG[it.quality] || 0, m = SF.matOf(it), mb = (m && SF.METAL_DMG[m]) || 0, add = q + mb;
+  return { base: [w.dmg[0], w.dmg[1]], quality: q, metal: mb, metalName: m, add, range: [Math.max(0, w.dmg[0] + add), Math.max(0, w.dmg[1] + add)], avg: (Math.max(0, w.dmg[0] + add) + Math.max(0, w.dmg[1] + add)) / 2 }; };
 SF.weaponSkillName = it => { const w = SF.weaponOf(it); return w ? SF.SKILL[w.skill].n : ''; };
 SF.BARD = { prep: 1.25, cd: 8, shared: 2, range: 8, lullaby: 5, discord: .15, discordFor: 8, provoke: 8 };
 SF.SEARCH = { wind: .8, cd: 5, radius: s => 4 + 4 * s / 100 };
