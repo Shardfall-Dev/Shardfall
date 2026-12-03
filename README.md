@@ -223,6 +223,14 @@ Asmax saw plate arms and plate legs in the backpack as plain generated squares. 
 - Not changed: who teaches what (`SK.TRAINERS`), the price, the save format.
 - **Tests:** `tests/skills-gain.test.js` (train to 2.0, 20.0, past 33.0, refused when the purse is short, free lessons), `tests/skills-smoke/run.py` (the Train-to field, live price, refusal takes nothing, Learn by the real button), `tests/server/unit/trainers.test.ts` (protocol `upTo`, server all-or-nothing lessons), `tests/e2e/live_world.ts` (fills the field before Learn).
 
+## vNEXT — every weapon drawn with its own model (GM equipment Stage 3b)
+
+- All 49 combat weapons now have their own 3D model and their own held-weapon sheets (`weapon_<model>`, both bodies, eight directions, Idle, Walk, Run, WarIdle, WarWalk and the family's attack clip). 34 new weapon models: before this a Katana drew the longsword, an Axe the battle axe, a Pike the spear and so on. The Mace and the War Mace are now two different models.
+- No new Ludo generations were needed: 14 of the 15 planned models were already bought on 2026-11-29 (`assets/art/ludo/items-roster`). The Scythe, Double Bladed Staff, Scepter and Tetsubo are built in Blender (`tools/art-pipeline/blender/build_simple_weapons.py`), the Katana is the Ludo model bent into a curve (`bend_blade.py`), and Broadsword, Bone Harvester, Crescent Blade, Pike, Lance, Sai, Composite Bow and Repeating Crossbow are variants of existing models. Cost: 0.5 credits for one discarded katana retry (`docs/art/bestiary2/ludo_ledger.tsv`).
+- Geometry only: the colour classes (metal and wood) are the same for every weapon, so Stage 2's shared material masks apply without per-material sheets.
+- `tools/art-pipeline/configs/hero3d_v1.json` maps each item to its model; `build_hero3d.py` renders them; `tests/hero3d-smoke/run.py` now checks every combat weapon has its own sheets with all clips, and that each Walk sheet loads, has eight rows and draws in at least six directions. Render brief: `docs/art/WEAPON_RENDER_HANDOFF_3B.md`.
+- Weapon framing: a cell-clip checker (`tools/art-pipeline/check_cell_clip.py`) and shorter Pike (2.4 m) and Scythe (1.8 m), re-gripped so they stay long but no longer clip the 128 px cell. All weapon sheets are rendered on the animation overhaul's v1.1.0 clips (assets/art/blender/hero3d/v1.1.0).
+
 ## v0.121 — people walk instead of shuffling (animation overhaul)
 
 Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he is bent in half". Diagnosis: the 3D walk and run sheets took 8 frames spread across a whole 4-second clip, so every frame landed in a different step (the run even aliased backwards); the idle was 4 near-identical frames; the war walk was a deep crouch; and the cycle ran on the clock while people moved at any speed.

@@ -61,12 +61,22 @@
   "Dagger": "Thrust1h", "Sword": "Slash1h", "Hammer": "Bash1h", "Glaive": "Polearm", "Shortbow": "Bow", "Crossbow": "Crossbow"
  },
  "weapons": {
-  "about": "game item id -> [armor_sets_v1.json ludo_items key, family]. The mace shows the war mace (the owner's reference weapon).",
+  "about": "game item id -> [armor_sets_v1.json ludo_items key, family]. Stage 3b (v0.117): every combat weapon has its own model; the war mace is the war mace item only.",
   "sword": ["longsword", "Sword"], "hatchet": ["hatchet", "Sword"], "waraxe": ["war_axe", "Sword"],
   "glaive": ["glaive", "Glaive"], "battleaxe": ["battle_axe", "Glaive"], "spear": ["spear", "Glaive"],
   "knife": ["knife", "Dagger"], "dagger": ["dagger", "Dagger"], "kryss": ["kryss", "Dagger"],
-  "pickaxe": ["pickaxe", "Hammer"], "hammer": ["war_hammer", "Hammer"], "mace": ["war_mace", "Hammer"],
-  "shortbow": ["shortbow", "Shortbow"], "crossbow": ["crossbow", "Crossbow"], "heavycrossbow": ["heavy_crossbow", "Crossbow"]
+  "pickaxe": ["pickaxe", "Hammer"], "hammer": ["war_hammer", "Hammer"], "warmace": ["war_mace", "Hammer"],
+  "shortbow": ["shortbow", "Shortbow"], "crossbow": ["crossbow", "Crossbow"], "heavycrossbow": ["heavy_crossbow", "Crossbow"],
+  "broadsword": ["broadsword", "Sword"], "vikingsword": ["northern_sword", "Sword"], "katana": ["katana", "Sword"],
+  "scimitar": ["scimitar", "Sword"], "cutlass": ["cutlass", "Sword"], "boneharvester": ["bone_harvester", "Sword"],
+  "crescentblade": ["crescent_blade", "Glaive"], "axe": ["axe", "Glaive"], "doubleaxe": ["double_axe", "Glaive"],
+  "executionersaxe": ["executioner_axe", "Glaive"], "largebattleaxe": ["large_battle_axe", "Glaive"], "twohandedaxe": ["two_handed_axe", "Glaive"],
+  "bardiche": ["bardiche", "Glaive"], "scythe": ["scythe", "Glaive"], "warfork": ["war_fork", "Glaive"], "shortspear": ["short_spear", "Glaive"],
+  "pike": ["pike", "Glaive"], "lance": ["lance", "Glaive"], "doublestaff": ["double_staff", "Glaive"], "sai": ["sai", "Dagger"],
+  "club": ["club", "Hammer"], "mace": ["mace", "Hammer"], "maul": ["maul", "Hammer"], "hammerpick": ["hammer_pick", "Hammer"],
+  "scepter": ["scepter", "Hammer"], "blackstaff": ["black_staff", "Glaive"], "gnarledstaff": ["gnarled_staff", "Glaive"],
+  "quarterstaff": ["quarterstaff", "Glaive"], "tetsubo": ["tetsubo", "Hammer"], "compositebow": ["composite_bow", "Shortbow"],
+  "repeatingcrossbow": ["repeating_crossbow", "Crossbow"], "cleaver": ["cleaver", "Sword"], "butcherknife": ["butcher_knife", "Dagger"], "crook": ["crook", "Glaive"]
  },
  "pieces": {"about": "per-piece armour (UO paperdoll stacking): each dressed set is also rendered one slot at a time with a hidden, inset body core as holdout, so the game can stack chest, arms, hands, legs and feet from different sets back to front (src/game.js h3Pieces). The head always comes from head_from, so the face stays the same under any armour.",
   "sets": ["common", "work", "leather", "chain", "plate", "bone", "dragon"],
