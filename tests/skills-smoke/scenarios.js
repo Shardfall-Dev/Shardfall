@@ -119,6 +119,11 @@
     for (const [k, extra] of [['iron', { material: 'iron' }], ['valorite', { material: 'valorite', quality: 'exceptional' }]]) { const it = SF.newItem(g, 1, Object.assign({ cond: 100, maxc: 100 }, extra)); SF.addItem(P.pack, it); rng0(); P.task = { kind: 'appraise', item: it, label: 'Appraising', t0: S.GT, t1: S.GT + .1 }; step(.2); txt[k] = lastLog(1)[0]; txt[k + 'v'] = SF.EQ.value(it); }
     const hi = t => +/–(\d+) gold/.exec(t)[1], lo = t => +/about (\d+)–/.exec(t)[1];
     return { ok: lo(txt.valorite) > hi(txt.iron) && /a merchant pays about \d+ gold/.test(txt.valorite) && lo(txt.valorite) >= Math.round(txt.valoritev * .35) && /\(exceptional\)/.test(txt.valorite), txt }; });
+  run('merchant buy-back: better material and quality pay more, capped at x2, worn pieces pay less (B03-011)', () => {
+    const g = Object.values(SF.ITEMS).find(d => d.fam === 'plate' && d.prim === 'metal').id, mk = (o) => SF.newItem(g, 1, Object.assign({ cond: 100, maxc: 100 }, o));
+    const iron = SF.sellPrice(mk({ material: 'iron' })), exc = SF.sellPrice(mk({ material: 'iron', quality: 'exceptional' })), val = SF.sellPrice(mk({ material: 'valorite', quality: 'exceptional' })), worn = SF.sellPrice(mk({ material: 'valorite', quality: 'exceptional', cond: 10 }));
+    const base = SF.sellPrice(mk({ material: 'iron' }), .4), ore = SF.sellPrice(SF.newItem('ironbar', 1));
+    return { ok: exc >= iron && val > exc && val <= iron * 2 + 1 && worn < val && worn >= Math.floor(val / 2) - 1 && ore === Math.max(1, Math.floor(SF.PRICES.ironbar * .4)), iron, exc, val, worn, ore }; });
   run('the creature table used by the GM-road test matches the game', () => { const bad = Object.entries(SK.CREATURE_DIFF).filter(([k, d]) => !S.MON[k] || S.MON[k].diff !== d); return { ok: !bad.length, bad }; });
   return out;
 })();
