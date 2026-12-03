@@ -197,8 +197,91 @@ with sync_playwright() as p:
   # a character who ignores Greta and goes to court is unaffected
   pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
   pg.evaluate("() => __CC.quick({ name: 'Walker', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
-  r = run(pg, """out.guild = Object.keys(S.Q.guild || {}).length; out.recs = (P.cx.recs || []).length; out.obj = S.questObjective().t; S.P.cx.abAud = { n: 1 }; out.after = S.questObjective(); out.nogreta = S.gq('FI1').s;""")
-  check(r['guild'] == 0 and r['recs'] == 0 and 'Lord Scottish' in r['obj'] and r['nogreta'] == 'none' and r['after'] is None, 'a non-miner who never speaks to Greta has no quest state and the court objective works as before', r)
+  r = run(pg, """out.guild = Object.keys(S.Q.guild || {}).length; out.recs = (P.cx.recs || []).map(x => x.q); out.obj = S.questObjective().t; S.P.cx.abAud = { n: 1 }; out.after = S.questObjective(); out.nogreta = S.gq('FI1').s;""")
+  check(r['guild'] == 0 and r['recs'] == ['BW1'] and 'Lord Scottish' in r['obj'] and r['nogreta'] == 'none' and r['after'] is None, 'a swordsman who never speaks to Greta has no quest state (Hale is only suggested) and the court objective works as before', r)
+  # 8b3. tutorial Stage 2: A Blade for the Watch (Hale, yard rats), The Cemetery Gate (one weakened skeleton), An Edge for Hammer & Mail (Tobias, dagger)
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Recruit', template: 'swordsman', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  r = run(pg, """out.recs = (P.cx.recs || []).map(x => x.q); out.obj = S.questObjective().t; out.markerFree = !S.ents.some(e => e.quest === 'yard');
+    const h = npcNamed('Sergeant-at-arms Roderic Hale'); tp(h.x, h.y + 1.5); talkTo('Sergeant-at-arms Roderic Hale'); const html = document.querySelector('#panel').innerHTML;
+    out.panel = S.PANEL_K; out.lessons = html.includes('data-a="learn"') || html.includes('Learn'); out.offer = html.includes('data-a="gqacc" data-q="BW1"') || !!document.querySelector('[data-a=gqacc][data-q=BW1]'); out.cgLocked = !document.querySelector('[data-a=gqacc][data-q=CG1]') && html.includes('After A Blade for the Watch');
+    out.cgEarly = (S.ACT.gqacc({ q: 'CG1' }), S.gq('CG1').s); out.reward = html.includes('15 gold and 5 bandages');
+    document.querySelector('[data-a=gqacc][data-q=BW1]').click(); out.state = S.gq('BW1').s; out.step = S.gqStep('BW1'); out.obj2 = S.questObjective(); out.gold0 = SF.count(P.pack, 'gold'); out.band0 = SF.count(P.pack, 'bandage');""")
+  check(r['recs'] == ['BW1'] and 'Lord Scottish' in r['obj'] and r['panel'] == 'trainer' and r['lessons'] and r['offer'] and r['cgLocked'] and r['cgEarly'] == 'none' and r['reward'],
+        'a fresh swordsman is suggested Hale; Hale shows his lessons, the offer and its reward, and the Cemetery Gate stays locked until the first drill is done', r)
+  check(r['state'] == 'active' and r['step'] == 1 and 'barracks yard' in r['obj2']['t'],
+        f"Accept starts A Blade for the Watch; with the starter sword in hand the objective is the yard ({r['obj2']['t']})", r)
+  # the walker clears every creature at the start of each run, so the drill is spawned and fought inside one run (a rat still fighting you may finish its fight)
+  # a guard's kill, a spell's kill and a pet's kill give no credit; your own blade does, on yard rats and on any other rat
+  r = run(pg, """const y = S.questObjective().at; tp(y.x, y.y + 2.5); S.TUT_PRACTICE.yard.next = 0; step(2); const rats = () => S.ents.filter(e => e.quest === 'yard' && !e.gone && e.hp > 0);
+    out.spawned = rats().length; out.onGuarded = rats().every(m => S.protAt(Math.floor(m.x), Math.floor(m.y)));
+    const guard = S.ents.find(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom'); const r0 = rats()[0]; S.damageMon(r0, 999, 'phys', guard); out.guardKill = S.gq('BW1').p[1] || 0;
+    step(7); const r1 = rats()[0]; if (r1) S.damageMon(r1, 999, 'spell', P); out.spellKill = S.gq('BW1').p[1] || 0;
+    let k = 0; while (S.gqStep('BW1') === 1 && k++ < 400) { const r = rats()[0]; if (r) { if (Math.hypot(r.x - P.x, r.y - P.y) > 1) { P.x = r.x + .8; P.y = r.y; } P.sel = r; P.armed = true; } step(.5); }
+    out.k = k; out.p = S.gq('BW1').p[1]; out.ready = S.gqReady('BW1'); out.hp = Math.round(P.hp); out.war = P.war; step(8); out.left = rats().filter(m => !m.target).length; out.obj = S.questObjective().t;""")
+  check(r['spawned'] == 2 and r['onGuarded'], 'two practice rats rise in the yard south of the barracks, on guarded ground, for the recruit on the step', r)
+  check(r['guardKill'] == 0 and r['spellKill'] == 0, 'a rat killed by a guard or by a spell gives no credit', r)
+  check(r['p'] == 2 and r['ready'] and r['war'] and r['left'] == 0 and 'Roderic Hale' in r['obj'], f"two rats killed with the sword in war mode finish the drill ({r['k'] / 2:.0f} s, {r['hp']} hp left); no new rat rises and the objective points back to Hale", r)
+  r = run(pg, """const h = npcNamed('Sergeant-at-arms Roderic Hale'); tp(h.x, h.y + 1.5); talkTo('Sergeant-at-arms Roderic Hale'); const g0 = SF.count(P.pack, 'gold'), b0 = SF.count(P.pack, 'bandage');
+    document.querySelector('[data-a=gqclaim][data-q=BW1]').click(); out.s = S.gq('BW1').s; out.dg = SF.count(P.pack, 'gold') - g0; out.db = SF.count(P.pack, 'bandage') - b0;
+    S.ACT.gqclaim({ q: 'BW1' }); S.ACT.gqpay({ q: 'BW1' }); out.dg2 = SF.count(P.pack, 'gold') - g0; out.db2 = SF.count(P.pack, 'bandage') - b0;
+    out.cgOpen = !!document.querySelector('[data-a=gqacc][data-q=CG1]'); S.ACT.gqacc({ q: 'CG1' }); out.cg = S.gq('CG1').s; out.obj = S.questObjective();""")
+  check(r['s'] == 'done' and r['dg'] == 15 and r['db'] == 5 and r['dg2'] == 15 and r['db2'] == 5, 'Hale pays exactly 15 gold and 5 bandages, once', r)
+  check(r['cgOpen'] and r['cg'] == 'active' and 'cemetery gate' in r['obj']['t'], 'then the Cemetery Gate opens and points at the gate', r)
+  # the cemetery skeleton: a beginner can win it by day; the retreat east reaches guarded ground the ordinary dead cannot enter
+  r = run(pg, """const g = S.TUT_SPOT.grave(), res = []; out.inGrave = S.zoneAt(Math.floor(g.x), Math.floor(g.y)); out.prot = S.protAt(Math.floor(g.x), Math.floor(g.y));
+    let safe = null; for (let x = g.x; x < g.x + 20; x += .5) if (S.protAt(Math.floor(x), Math.floor(g.y))) { safe = x - g.x; break; } out.safe = safe;
+    out.deadBlocked = !S.canStand({ kind: 'mon' }, g.x + safe + .5, g.y); out.questOk = S.canStand({ kind: 'mon', quest: 'grave' }, g.x + safe + .5, g.y);
+    const hp0 = P.hp; for (let i = 0; i < 8; i++) { S.Q.guild.CG1 = { s: 'active', p: [], at: 0 }; for (const e of S.ents.slice()) if (e.quest === 'grave') S.rmEnt(e); P.hp = hp0; S.TUT_PRACTICE.grave.next = 0;
+      tp(g.x + 4, g.y); step(1); const sk = S.ents.find(e => e.quest === 'grave' && !e.gone); if (!sk) { res.push('none'); continue; } let t = 0;
+      while (t < 120 && !P.ghost && P.hp > 0 && !sk.gone && sk.hp > 0) { if (Math.hypot(sk.x - P.x, sk.y - P.y) > 1.1) { P.x = sk.x + .9; P.y = sk.y; } P.sel = sk; P.armed = true; step(.5); t += .5; }
+      res.push(P.ghost ? 'died' : sk.gone || sk.hp <= 0 ? 'won' : 'draw'); if (P.ghost) S.resurrect(); }
+    out.res = res; out.p = S.gq('CG1').p[0]; out.ready = S.gqReady('CG1'); out.sk = S.ents.filter(e => e.quest === 'grave' && !e.gone).length;""")
+  check(r['inGrave'] == 'abgrave' and not r['prot'] and r['safe'] is not None and r['safe'] <= 10 and r['deadBlocked'],
+        f"the restless skeleton stands just inside the cemetery gate; guarded ground the ordinary dead cannot enter is {r['safe']} tiles east", r)
+  check(r['res'].count('won') >= 7 and r['ready'] and r['sk'] == 0, f"a fresh swordsman beats the restless skeleton: {r['res'].count('won')} of {len(r['res'])} fights won", r['res'])
+  r = run(pg, """const h = npcNamed('Sergeant-at-arms Roderic Hale'); tp(h.x, h.y + 1.5); talkTo('Sergeant-at-arms Roderic Hale'); const g0 = SF.count(P.pack, 'gold'); S.ACT.gqclaim({ q: 'CG1' }); S.ACT.gqclaim({ q: 'CG1' }); out.dg = SF.count(P.pack, 'gold') - g0; out.s = S.gq('CG1').s;""")
+  check(r['dg'] == 10 and r['s'] == 'done', 'the Cemetery Gate pays 10 gold once', r)
+  pg.evaluate("() => __SF.save()"); pg.reload(); pg.wait_for_timeout(500); pg.click('[data-c=cont]'); pg.wait_for_timeout(900)
+  r = pg.evaluate("() => { const S = __SF; return [S.gq('BW1').s, S.gq('CG1').s, S.ents.filter(e => e.quest === 'yard' || e.quest === 'grave').length]; }")
+  check(r == ['done', 'done', 0], 'after a reload both drills stay done and no practice creature comes back', r)
+  # a recruit with no melee weapon is lent a sword on Accept
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Mage', template: 'mage', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
+  r = run(pg, """const h = npcNamed('Sergeant-at-arms Roderic Hale'); tp(h.x, h.y + 1.5); talkTo('Sergeant-at-arms Roderic Hale'); out.w0 = P.equip.weapon && P.equip.weapon.id; S.ACT.gqacc({ q: 'BW1' }); out.s = S.gq('BW1').s; out.step = S.gqStep('BW1');
+    out.sword = P.pack.items.filter(i => i.id === 'sword' && i.starter).length; out.obj = S.questObjective().t;""")
+  check(r['s'] == 'active' and r['sword'] == 1 and r['step'] == 0 and 'sword' in r['obj'].lower(), 'a recruit with no melee weapon gets a starter-flagged sword and is told to equip it first', r)
+  # An Edge for Hammer & Mail: a pure smith takes the practice iron, a failed forge costs a bar and a strap, the dagger is handed in for 20 gold and fresh tongs
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Smith', template: 'blacksmith', town: 'abeerdoom', skills: [['blacksmithy', 50], ['armslore', 50]] })"); pg.wait_for_timeout(900)
+  r = run(pg, """out.recs = (P.cx.recs || []).map(x => x.q); const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); out.panel = S.PANEL_K;
+    const wt = document.querySelector('[data-a=tab][data-t=work]'); if (wt) wt.click(); out.offer = !!document.querySelector('[data-a=gqacc][data-q=ED1]'); out.reward = document.querySelector('#panel').innerText.includes('20 gold and a fresh smith');
+    const b = npcNamed('Bertram Stoneharrow'); out.bertram = b ? S.gqHere(b).length : -1; const tg0 = SF.count(P.pack, 'tongs');
+    S.ACT.gqacc({ q: 'ED1' }); out.s = S.gq('ED1').s; out.bars = SF.count(P.pack, 'ironbar'); out.straps = SF.count(P.pack, 'strap'); out.tongs = SF.count(P.pack, 'tongs') - tg0; out.obj = S.questObjective().t;""")
+  check('ED1' in r['recs'] and r['panel'] == 'shop' and r['offer'] and r['bertram'] == 0 and r['s'] == 'active' and r['bars'] == 3 and r['straps'] == 3 and r['tongs'] == 0 and '%' in r['obj'],
+        f"a pure smith is suggested Tobias; Accept hands over 3 bars and 3 straps (no second tongs: they have some) and the objective shows the chance ({r['obj']}); the royal smith offers nothing", r)
+  r = run(pg, """const a = S.TUT_SPOT.anvil(); tp(a.x, a.y); S.setRng(() => .999); S.startCraft('dagger', 1, 'iron'); step(5); S.setRng(lcg(21));
+    out.fail = { bars: SF.count(P.pack, 'ironbar'), straps: SF.count(P.pack, 'strap'), p: S.gq('ED1').p[0] || 0, dag: SF.count(P.pack, 'dagger') };
+    P.batch = null; P.task = null; S.setRng(() => 0); S.startCraft('dagger', 1, 'iron'); step(5); S.setRng(lcg(22));
+    out.win = { bars: SF.count(P.pack, 'ironbar'), p: S.gq('ED1').p[0] || 0, dag: SF.count(P.pack, 'dagger'), step: S.gqStep('ED1'), obj: S.questObjective().t };""")
+  check(r['fail']['bars'] == 2 and r['fail']['straps'] == 2 and r['fail']['p'] == 0 and r['fail']['dag'] == 0, 'a failed forge at the mine forge anvil uses up one bar and one strap and leaves the step open', r)
+  check(r['win']['dag'] == 1 and r['win']['p'] == 1 and r['win']['step'] == 2 and 'Tobias' in r['win']['obj'], 'a good forge makes the iron dagger and the objective turns to Tobias', r)
+  r = run(pg, """const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); const g0 = SF.count(P.pack, 'gold'), tg0 = SF.count(P.pack, 'tongs');
+    S.ACT.gqclaim({ q: 'ED1' }); out.s = S.gq('ED1').s; out.dg = SF.count(P.pack, 'gold') - g0; out.dt = SF.count(P.pack, 'tongs') - tg0; out.dag = SF.count(P.pack, 'dagger'); out.newT = P.pack.items.filter(i => i.id === 'tongs' && i.starter).length;
+    S.ACT.gqclaim({ q: 'ED1' }); S.ACT.gqpay({ q: 'ED1' }); out.dg2 = SF.count(P.pack, 'gold') - g0;""")
+  check(r['s'] == 'done' and r['dg'] == 20 and r['dt'] == 1 and r['dag'] == 0 and r['dg2'] == 20, 'Tobias takes the forged dagger and pays exactly 20 gold and fresh tongs, once', r)
+  # the practice iron runs out: Tobias tops it up once; a fencer cannot hand in the starter dagger; under Blacksmithy 10 the lesson is labelled for later
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Fen', template: 'swordsman', town: 'abeerdoom', skills: [['fencing', 50], ['blacksmithy', 50]] })"); pg.wait_for_timeout(900)
+  r = run(pg, """const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); P.pack.items.push(Object.assign(SF.newItem('dagger', 1), { starter: true })); S.ACT.gqacc({ q: 'ED1' }); out.tongs = SF.count(P.pack, 'tongs');
+    S.Q.guild.ED1.p = [1]; out.readyStarter = S.gqReady('ED1'); S.Q.guild.ED1.p = [];
+    SF.removeQty(P.pack, 'ironbar', 3); talkTo('Tobias Ironhand'); const wt = document.querySelector('[data-a=tab][data-t=work]'); if (wt) wt.click(); out.moreBtn = !!document.querySelector('[data-a=gqmore][data-q=ED1]'); S.ACT.gqmore({ q: 'ED1' }); out.bars = SF.count(P.pack, 'ironbar'); SF.removeQty(P.pack, 'ironbar', 2); S.ACT.gqmore({ q: 'ED1' }); out.bars2 = SF.count(P.pack, 'ironbar');""")
+  check(r['tongs'] == 1 and not r['readyStarter'] and r['moreBtn'] and r['bars'] == 2 and r['bars2'] == 0, 'a character without tongs is lent a pair; the starter dagger does not count; Tobias tops up the practice iron once, not twice', r)
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Low', template: 'swordsman', town: 'abeerdoom', skills: [['swordsmanship', 50], ['tactics', 45], ['blacksmithy', 5]] })"); pg.wait_for_timeout(900)
+  r = run(pg, """const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); const wt = document.querySelector('[data-a=tab][data-t=work]'); if (wt) wt.click(); const txt = document.querySelector('#panel').innerText;
+    out.label = txt.includes('Come back at Blacksmithy 10') && txt.includes('lesson'); out.btn = !!document.querySelector('[data-a=gqacc][data-q=ED1]'); S.ACT.gqacc({ q: 'ED1' }); out.s = S.gq('ED1').s; out.bars = SF.count(P.pack, 'ironbar');""")
+  check(r['label'] and not r['btn'] and r['s'] == 'none' and r['bars'] == 0, 'below Blacksmithy 10 Tobias offers a lesson and labels the dagger for later; nothing is handed over', r)
   # 8c. the cemetery: an iron fence closed but for the gate, the mausoleum and the chapel, rows of graves with open pits (cemetery kit)
   r = run(pg, """const [X0, Y0, X1, Y1] = S.AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4; let fence = 0, gaps = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) { if (S.tAt(x, y) === S.T.FN) fence++; else gaps.push([x, y]); }
