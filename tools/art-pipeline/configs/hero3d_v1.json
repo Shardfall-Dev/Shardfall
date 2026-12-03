@@ -11,7 +11,7 @@
   "male": {
    "glb": "assets/art/ludo/hero-male/v1.0.0/model/hero_male_rigged.glb", "height": 1.8, "ref_anim": "walk_loop_quaternius",
    "clips": {"Idle": "assets/art/ludo/hero-male-clips/v1.2.0/clips/idle.glb", "Walk": "assets/art/ludo/hero-male-clips/v1.2.0/clips/walk.glb",
-             "Run": "assets/art/ludo/hero-male-clips/v1.2.0/clips/run.glb", "WarIdle": "assets/art/ludo/hero-male-clips/v1.1.0/clips/war_idle_mace.glb",
+             "Run": "assets/art/ludo/hero-male-clips/v1.2.0/clips/run.glb", "WarIdle": "assets/art/ludo/hero-male-clips/v1.2.0/clips/idle.glb", "WarMace": "assets/art/ludo/hero-male-clips/v1.1.0/clips/war_idle_mace.glb",
              "WarWalk": "assets/art/ludo/hero-male-clips/v1.2.0/clips/war_walk.glb", "WarRun": "assets/art/ludo/hero-male-clips/v1.2.0/clips/war_run.glb",
              "Bash1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/bash1h_overhead.glb", "Slash1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/slash1h.glb",
              "Thrust1h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/thrust1h.glb", "Overhead2h": "assets/art/ludo/hero-male-clips/v1.1.0/clips/overhead2h.glb",
@@ -24,7 +24,7 @@
   "female": {
    "glb": "assets/art/ludo/hero-female/v1.0.0/model/hero_female_rigged.glb", "height": 1.72, "ref_anim": "walk_loop_quaternius",
    "clips": {"Idle": "assets/art/ludo/hero-female-clips/v1.2.0/clips/idle.glb", "Walk": "assets/art/ludo/hero-female-clips/v1.2.0/clips/walk.glb",
-             "Run": "assets/art/ludo/hero-female-clips/v1.2.0/clips/run.glb", "WarIdle": "assets/art/ludo/hero-female-clips/v1.1.0/clips/war_idle_mace.glb",
+             "Run": "assets/art/ludo/hero-female-clips/v1.2.0/clips/run.glb", "WarIdle": "assets/art/ludo/hero-female-clips/v1.2.0/clips/idle.glb", "WarMace": "assets/art/ludo/hero-female-clips/v1.1.0/clips/war_idle_mace.glb",
              "WarWalk": "assets/art/ludo/hero-female-clips/v1.2.0/clips/war_walk.glb", "WarRun": "assets/art/ludo/hero-female-clips/v1.2.0/clips/war_run.glb",
              "Bash1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/bash1h_overhead.glb", "Slash1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/slash1h.glb",
              "Thrust1h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/thrust1h.glb", "Overhead2h": "assets/art/ludo/hero-female-clips/v1.1.0/clips/overhead2h.glb",
@@ -46,10 +46,10 @@
   "cloak":   {"fit": [], "hands": [], "glb": {"male": "assets/art/ludo/outfits/v1.1.0/model/cloak_rigged.glb", "female": "assets/art/ludo/outfits-female/v1.1.0/model/f_cloak_rigged.glb"}}
  },
  "clips_about": "animation overhaul (2026-12-02): looping Ludo library clips (hero-*-clips/v1.2.0); a loop is rendered over exactly one cycle (range_s picks one clean cycle of a longer take), 12 frames for walking and running. stride = tiles one full cycle covers in game (gaitFrame in src/game.js keeps the feet planted).",
- "hold_pose": {"about": "UO war mode keeps the weapon raised (owner): the right arm from R_Collar down holds the war stance pose (WarIdle = the raised war mace clip) while the legs walk or run.", "WarWalk": ["WarIdle", "R_Collar"], "WarRun": ["WarIdle", "R_Collar"]},
+ "hold_pose": {"about": "UO war mode keeps the weapon raised (owner): the right arm from R_Collar down holds the raised war mace pose (WarMace, imported but not rendered) while the body breathes, walks or runs.", "WarIdle": ["WarMace", "R_Collar"], "WarWalk": ["WarMace", "R_Collar"], "WarRun": ["WarMace", "R_Collar"]},
  "clips": {
   "Idle": {"n": 10, "fps": 4}, "Walk": {"n": 12, "fps": 9, "stride": 1.6}, "Run": {"n": 12, "fps": 13, "stride": 2.6},
-  "WarIdle": {"n": 4, "fps": 4}, "WarWalk": {"n": 12, "fps": 9, "stride": 1.6, "range_s": [2.6, 3.9333]}, "WarRun": {"n": 12, "fps": 13, "stride": 2.6, "range_s": [1.5, 2.1333]},
+  "WarIdle": {"n": 10, "fps": 4}, "WarWalk": {"n": 12, "fps": 9, "stride": 1.6, "range_s": [2.6, 3.9333]}, "WarRun": {"n": 12, "fps": 13, "stride": 2.6, "range_s": [1.5, 2.1333]},
   "Bash1h": {"n": 8, "fps": 12, "loop": false}, "Slash1h": {"n": 8, "fps": 12, "loop": false}, "Thrust1h": {"n": 8, "fps": 12, "loop": false},
   "Polearm": {"n": 8, "fps": 12, "loop": false}, "Bow": {"n": 8, "fps": 10, "loop": false, "turn_deg": -80},
   "Crossbow": {"n": 8, "fps": 10, "loop": false, "turn_deg": 70}, "Cast1h": {"n": 8, "fps": 10, "loop": false},
