@@ -1,5 +1,5 @@
 """The 3D player in Chrome (v0.70): every outfit on both bodies and every game weapon loads its sheets and draws; the chest piece
-picks the outfit, the body comes from creation, a missing sheet falls back to the Scout sheets, ?hero3d=0 turns it off.
+picks the outfit, each armour slot picks its piece (per-piece stacking), the body comes from creation, a missing sheet falls back to the Scout sheets, ?hero3d=0 turns it off.
     python3 tests/hero3d-smoke/run.py Shardfall_v0.70.html [chrome]   (serves the repo folder; screenshots in $HERO3D_SHOTS, default /tmp/hero3d-shots)"""
 import http.server, os, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
@@ -49,7 +49,98 @@ with sync_playwright() as p:
             pg.wait_for_timeout(250); pg.screenshot(path=os.path.join(SHOTS, '%s_%s.png' % (body, s)))
         missing = pg.evaluate("() => Object.values(__SF.H3.img).filter(i => i.complete && !i.naturalWidth).map(i => i.src)")
         ok(not missing, '%s: no sheet failed to load %s' % (body, missing[:3]))
-    pg.evaluate("() => { __SF.HERO3D.have.male.outfit_plate = []; __SF.HERO3D.have.female.outfit_plate = []; __SF.P.equip.chest = { id: 'plate_chest', qty: 1 }; }")
+    # gait (v0.118): walk and run cycles follow the ground covered, not the clock
+    g = pg.evaluate("""() => { const e = { id: 7, x: 10, y: 10 }, S = __SF, st = (S.HERO3D.clips.Walk.stride || 1.6), n = S.HERO3D.clips.Walk.n;
+      const f0 = S.gaitFrame(e, 'Walk'), ph0 = e._gait.ph; S.skipGT(2); const still = S.gaitFrame(e, 'Walk');
+      e.x += st / 2; S.skipGT(.2); S.gaitFrame(e, 'Walk'); const half = (e._gait.ph - ph0 + 1) % 1;
+      e.x += 50; S.skipGT(.05); S.gaitFrame(e, 'Walk'); const jump = (e._gait.ph - ph0 + 1) % 1;
+      return { f0, still, half, jump, n }; }""")
+    ok(g['still'] == g['f0'], 'gait: standing still the walk frame does not advance with time (%s -> %s)' % (g['f0'], g['still']))
+    ok(abs(g['half'] - .5) < 1e-6, 'gait: half a stride of ground is half a walk cycle (%.3f)' % g['half'])
+    ok(abs(g['jump'] - g['half']) < 1e-6, 'gait: a teleport does not spin the cycle')
+    # per-piece armour: each slot takes the set worn there, an empty slot the clothes under it, the head the common face
+    PIECES = [({'chest': 'plate_chest'}, {'chest': 'plate', 'legs': 'common', 'feet': 'common', 'arms': 'common', 'hands': 'common'}),
+              ({'chest': 'plate_chest', 'legs': 'leather_leggings'}, {'chest': 'plate', 'legs': 'leather', 'feet': 'leather', 'arms': 'common', 'hands': 'common'}),
+              ({'legs': 'plate_leggings', 'arms': 'ringmail_sleeves', 'hands': 'leather_gloves'}, {'chest': 'common', 'legs': 'plate', 'feet': 'plate', 'arms': 'chain', 'hands': 'leather'}),
+              ({'tunic': 'garment', 'hands': 'plate_gauntlets'}, {'chest': 'work', 'legs': 'work', 'feet': 'work', 'arms': 'work', 'hands': 'plate'}),
+              ({'chest': 'chain_tunic', 'legs': 'chain_leggings', 'arms': 'plate_arms', 'hands': 'plate_gauntlets'}, {'chest': 'chain', 'legs': 'chain', 'feet': 'chain', 'arms': 'plate', 'hands': 'plate'}),
+              ({'chest': 'bone_chest', 'legs': 'bone_legs', 'arms': 'bone_arms', 'hands': 'bone_gloves'}, {'chest': 'leather', 'legs': 'leather', 'feet': 'leather', 'arms': 'leather', 'hands': 'leather'})]
+    pg.goto(URL); pg.wait_for_selector('[data-c=new], [data-c=cont]'); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
+    pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'look': {'body': 'male'}}); pg.wait_for_function('window.__SF && __SF.P')
+    for eq, want in PIECES:
+        got = pg.evaluate("eq => { const P = __SF.P; P.equip = {}; for (const k in eq) P.equip[k] = { id: eq[k], qty: 1 }; const r = {}; for (const j of __SF.h3Pieces()) { const m = j.match(/^piece_(\\w+?)_(\\w+)$/); r[m[2]] = m[1]; } return r; }", eq)
+        ok(all(got.get(k) == v for k, v in want.items()) and got.get('hair') == 'common', 'pieces %s -> %s' % (eq, got))
+    # v0.116: robe, tabard and cloak draw their whole-outfit sheets; mixed gear keeps the pieces; the buckler draws the wooden shield
+    WHOLE = [({'robe': 'robe'}, 'outfit_robe'), ({'robe': 'robe', 'hands': 'plate_gauntlets'}, None), ({'chest': 'chain_tunic', 'tunic': 'tabard'}, 'outfit_tabard'),
+             ({'chest': 'plate_chest', 'tunic': 'tabard'}, None), ({'cloak': 'cloak'}, 'outfit_cloak'), ({'chest': 'leather_tunic', 'cloak': 'cloak'}, 'outfit_cloak'),
+             ({'chest': 'plate_chest', 'cloak': 'cloak'}, None), ({'robe': 'robe', 'cloak': 'cloak'}, 'outfit_robe')]
+    for eq, want in WHOLE:
+        got = pg.evaluate("eq => { const P = __SF.P; P.equip = {}; for (const k in eq) P.equip[k] = { id: eq[k], qty: 1 }; const w = __SF.h3Whole(); return w && w.job; }", eq)
+        ok((got or None) == want, 'whole outfit %s -> %s (wanted %s)' % (eq, got, want))
+    ok(pg.evaluate("() => { __SF.P.equip = { shield: { id: 'buckler', qty: 1 } }; return __SF.HERO3D.shields.buckler; }") == 'wooden_shield', 'the buckler draws the wooden shield')
+    for body in ('male', 'female'):
+        pg.evaluate("b => { __SF.P.look = Object.assign({}, __SF.P.look, { body: b }); __SF.P.equip = { robe: { id: 'robe', qty: 1 } }; }", body)
+        drew = False
+        for _ in range(60):
+            drew = pg.evaluate("() => { const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); const d = g.getImageData(0, 0, 200, 200).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n > 800; }")
+            if drew: break
+            pg.wait_for_timeout(150)
+        ok(drew, '%s: the robe draws from its own outfit sheet' % body)
+    # v0.117: gear pieces (gorget, coif, caps, belt) are overlay sheets; creator colours tint the worn linen
+    pg.evaluate("() => { __SF.P.equip = {}; }")
+    GEAR = [('head', 'chain_coif', 'helm_chain_coif'), ('head', 'leather_cap', 'helm_leather_cap'), ('head', 'cloth_cap', 'helm_cloth_cap'), ('neck', 'plate_gorget', 'neck_plate_gorget'),
+            ('neck', 'leather_gorget', 'neck_leather_gorget'), ('neck', 'studded_gorget', 'neck_studded_gorget'), ('belt', 'belt', 'belt_belt')]
+    for slot, iid, job in GEAR:
+        got = pg.evaluate("([s, i]) => ({ head: __NPC3D.helmJob, neck: __NPC3D.neckJob, belt: __NPC3D.beltJob })[s](i)", [slot, iid])
+        ok(got == job, 'gear %s %s -> %s (%s)' % (slot, iid, job, got))
+    for body in ('male', 'female'):
+        have = pg.evaluate("b => __SF.HERO3D.have[b] || {}", body)
+        for slot, iid, job in GEAR:
+            if job not in have: print('note %s: %s not rendered yet' % (body, job)); continue
+            ok(all(c in have[job] for c in ('Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death')), '%s: %s has every clip' % (body, job))
+            pg.evaluate("([b, s, i]) => { __SF.P.look = Object.assign({}, __SF.P.look, { body: b }); __SF.P.equip = {}; __SF.P.equip[s] = { id: i, qty: 1 }; }", [body, slot, iid])
+            n = 0
+            for _ in range(60):   # both draws in one call so the idle frame is the same; the piece must change at least one pixel
+                n = pg.evaluate("""([s, i]) => { const draw = eq => { __SF.P.equip = eq; const c = document.createElement('canvas'); c.width = c.height = 200; const g = c.getContext('2d'); __SF.drawPlayer3D(g, __SF.P, 100, 150); return g.getImageData(0, 0, 200, 200).data; };
+                    const a = draw({}), b = draw({ [s]: { id: i, qty: 1 } }); let n = 0; for (let k = 0; k < a.length; k += 4) n += (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2] || a[k + 3] !== b[k + 3]); return n; }""", [slot, iid])
+                if n > 0: break
+                pg.wait_for_timeout(150)
+            ok(n > 0, '%s: wearing %s changes %d pixels of the figure' % (body, iid, n))
+    # the coif leaves the face bare: its south-facing idle frame has an opening inside its outline
+    if pg.evaluate("() => !!(__SF.HERO3D.have.male || {}).helm_chain_coif"):
+        bare = pg.evaluate("""async () => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + 'male/helm_chain_coif/Idle.png'; });
+            if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
+            const d = g.getImageData(0, 0, 128, 128).data, A = (x, y) => d[(y * 128 + x) * 4 + 3] > 0; let top = -1;
+            for (let y = 0; y < 128 && top < 0; y++) for (let x = 0; x < 128; x++) if (A(x, y)) { top = y; break; }
+            let n = 0; for (let y = top; y < top + 16; y++) { let l = -1, r = -1; for (let x = 0; x < 128; x++) if (A(x, y)) { if (l < 0) l = x; r = x; } for (let x = l + 1; x < r; x++) n += !A(x, y); } return n; }""")
+        # the face opening counted as see-through pixels inside the coif's outline over the head (the coif ~30, closed helms 10-13);
+        # a fixed probe broke when the new idle bowed the head a few pixels
+        ok(bare is not None and bare >= 20, 'the chain coif leaves an opening for the face in the south frame (%s see-through px inside its outline)' % bare)
+    # creator shirt colour tints the worn linen; undyed trousers stay untinted
+    pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
+    t = pg.evaluate("() => __SF.h3ClothTint()")
+    ok(t and t['s'] == '#c02020' and t['t'] is None, 'creator clothing colour is the shirt tint (%s)' % t)
+    pg.evaluate("() => { __SF.P.equip = { trousers: { id: 'trousers', qty: 1, dye: '#204080' } }; }")
+    t = pg.evaluate("() => __SF.h3ClothTint()")
+    ok(t and t['t'] == '#204080', 'a dyed pair of trousers tints the legs (%s)' % t)
+    pg.evaluate("() => { __SF.P.equip = {}; delete __SF.P.look.clothHex; }")
+    # every piece sheet a mixed look needs loads, and the look draws stacked from pieces (plate chest over leather leggings)
+    for body in ('male', 'female'):
+        have = pg.evaluate("b => Object.keys(__SF.HERO3D.have[b] || {}).filter(j => /^piece_/.test(j))", body)
+        pg.evaluate("b => { __SF.P.look = Object.assign({}, __SF.P.look, { body: b }); __SF.P.equip = { chest: { id: 'plate_chest', qty: 1 }, legs: { id: 'leather_leggings', qty: 1 } }; }", body)
+        need = pg.evaluate("() => __SF.h3Pieces()")
+        if not all(j in have for j in need): print('note %s: pieces %s not all rendered yet, the whole outfit is drawn' % (body, need)); continue
+        drew = False
+        for _ in range(60):
+            drew = pg.evaluate("() => { __SF.H3.cv = null; const c = document.createElement('canvas'); c.width = c.height = 200; return __SF.drawPlayer3D(c.getContext('2d'), __SF.P, 100, 150) && !!__SF.H3.cv; }")
+            if drew: break
+            pg.wait_for_timeout(150)
+        ok(drew, '%s: plate chest + leather leggings draws stacked from piece sheets' % body)
+        px = pg.evaluate("() => { const d = __SF.H3.ov.getContext('2d').getImageData(0, 0, __SF.H3.ov.width, __SF.H3.ov.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; }")
+        ok(px > 800, '%s: the stacked figure has %d opaque pixels' % (body, px))
+        missing = pg.evaluate("() => Object.values(__SF.H3.img).filter(i => i.complete && !i.naturalWidth).map(i => i.src)")
+        ok(not missing, '%s: no piece sheet failed to load %s' % (body, missing[:3]))
+    pg.evaluate("() => { __SF.HERO3D.pieces = null; __SF.HERO3D.have.male.outfit_plate = []; __SF.HERO3D.have.female.outfit_plate = []; __SF.P.equip.chest = { id: 'plate_chest', qty: 1 }; }")
     ok(not pg.evaluate("() => { const c = document.createElement('canvas'); return __SF.drawPlayer3D(c.getContext('2d'), __SF.P, 100, 150); }"), 'a missing sheet falls back to the Scout sheets')
     pg.goto(URL + '?hero3d=0'); pg.wait_for_selector('[data-c=new], [data-c=cont]')
     ok(pg.evaluate('__SF.H3.off'), '?hero3d=0 turns the 3D player off')

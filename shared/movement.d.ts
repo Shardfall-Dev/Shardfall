@@ -9,3 +9,5 @@ export declare function cleanInput(i: unknown): { x: number; y: number; want: nu
 export declare function facing(sect: number | undefined, vx: number, vy: number): number | undefined;
 export declare function step(world: World, s: MoveState, input: MoveInput, ctx: MoveCtx, COL: any): { moved: number; speed: number; sprinting: boolean };
 export declare function ctxFor(SF: any, ch: any): MoveCtx;
+export declare const PREY: { burst: number; burstT: number; run: number; rest: number; limp: number };
+export declare function preyFlee(speed: number, since: number, fresh: boolean, hurt: boolean): number;

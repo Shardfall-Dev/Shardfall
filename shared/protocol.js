@@ -6,6 +6,8 @@
      type  message type (below)
      id    client request id (1–64 chars), echoed on the reply
      seq   server → client: a per-connection sequence number, +1 per message, so the client can detect a gap and resync
+           (the wire always carries them in order: an immediate reply first sends what was queued before it; a resync is
+           answered from the live actor — snapshot { live: true, you, character, presence }, then inv and actor.enter again)
      p     payload object
    v2 (Server Movement v1): the server simulates walking. The client sends movement *intents* (move: a direction, how far the
    stick is pushed, sprint) for each 50 ms step; the server applies at most one per tick per character with the game's own
@@ -37,7 +39,9 @@
    v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
    role teaches gives lessons: counter { op: 'train', at, skill } (skill: one of that role's skills). The server decides how far
    the purse goes and takes the gold; the counter view carries lessons [{ skill, value, to?, price?, reason? }], and the new value
-   arrives as gain { skill, value, lesson: { from, price, full, keeper } }.
+   arrives as gain { skill, value, lesson: { from, price, full, keeper } }. Since build vNEXT (owner, 2026-12-03) train may carry
+   upTo: the skill value in tenths the player chose to reach (never a price or a number of points; the server clamps it to the
+   trainer's 33.0 and the 700 cap, prices it and gives it only if the purse pays for all of it). Without upTo the purse decides.
    v8 (Server Stability v1, build v0.81): war mode is the server's too. war { on: true | false } takes or leaves the combat stance;
    arming (target { nid }) takes it as well, leaving it stands the attack down, and nothing is swung from peace. state.you carries
    war. Peace is the default on entering the world and is never saved. */
@@ -88,13 +92,14 @@
       return null;
     },
     counter: p => {
-      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'at', 'itemDef', 'item', 'slot', 'qty', 'skill', 'upTo']) || !P.COUNTER_OPS.includes(p.op)) return 'op must be one of ' + P.COUNTER_OPS.join(', ');
       if (!(Number.isSafeInteger(p.at) && p.at > 0)) return 'at must be the keeper id';
       if (has(p, 'itemDef') && !(typeof p.itemDef === 'string' && /^[a-z0-9_]{1,40}$/.test(p.itemDef))) return 'itemDef must be an item kind';
       if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'skill') && !(typeof p.skill === 'string' && /^[a-z]{1,30}$/.test(p.skill))) return 'skill must be a skill name';
+      if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
       const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;

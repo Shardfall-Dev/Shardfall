@@ -179,6 +179,14 @@ with sync_playwright() as p:
     let same = true; for (let k = 0; k < 30; k++) { const e = live[(k * 37) % live.length], r = 3 + (k % 5) * 6; const a = G.near(e.x, e.y, r).filter(o => !o.gone).length, b = live.filter(o => Math.hypot(o.x - e.x, o.y - e.y) <= r).length; if (a !== b) same = false; }
     return { size: G.size, live: live.length, same }; }""")
   check(r['same'] and abs(r['size'] - r['live']) <= 2, f"the spatial index holds {r['size']} of {r['live']} live actors and answers radius queries exactly", r)
+  # every live actor sits in the cell of where it ended the step, every step (a step's moves used to leave about one actor in
+  # three steps filed under its old cell until the next step, so a radius query near a cell edge could miss it)
+  r = J(pg, """() => { const S = __SF, G = S.ECOS.grid, c = G.cell, key = (x, y) => (Math.floor(x / c) & 0xffff) * 65536 + (Math.floor(y / c) & 0xffff);
+    let stale = 0, missing = 0, corpses = 0, seen = []; for (let i = 0; i < 400; i++) { S.update(.05);
+      for (const e of S.ents) { if (e.gone) continue; if (e.kind === 'corpse') { if (e._gk !== undefined) corpses++; continue; }
+        if (e._gk === undefined) missing++; else if (e._gk !== key(e.x, e.y)) { stale++; if (seen.length < 5) seen.push([e.actorId, e.kind, +e.x.toFixed(1), +e.y.toFixed(1)]); } } }
+    return { stale, missing, corpses, seen }; }""")
+  check(r['stale'] == 0 and r['missing'] == 0 and r['corpses'] == 0, 'over 400 steps every live actor is filed under the cell it ended the step in, and no corpse is', r)
   check(not errs, 'no page errors in the ecosystem scenarios', errs[:5])
   ctx.close()
 
