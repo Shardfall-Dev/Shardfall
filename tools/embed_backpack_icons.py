@@ -22,7 +22,7 @@ import base64, glob, io, json, os, struct, sys, zipfile
 
 ZIP = sys.argv[1] if len(sys.argv) > 1 else 'assets/backpack-icons/v1.0.0/Shardfall_Backpack_Icons_v1.0.0.zip'
 OUT = sys.argv[2] if len(sys.argv) > 2 else 'src/backpack-icons.js'
-EXT = sys.argv[3:] if len(sys.argv) > 3 else ['assets/backpack-icons/v1.0.1/icons_64', 'assets/backpack-icons/v1.0.2/icons_64']
+EXT = sys.argv[3:] if len(sys.argv) > 3 else ['assets/backpack-icons/v1.0.1/icons_64', 'assets/backpack-icons/v1.0.2/icons_64', 'assets/backpack-icons/v1.0.3/icons_64']
 CELL = 64
 
 with zipfile.ZipFile(ZIP) as z:

@@ -51,8 +51,10 @@ function tipLines(it) {
     if (d.fixedMat || m) L.push(['Material', EQ.matLabel(d.fixedMat || m) + (it.sec ? ' · studs ' + EQ.matLabel(it.sec) : '')]);
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
     else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it)) + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
-  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const [a, b] = dmgRange(w), mb = (m && SF.METAL_DMG[m]) || 0;
-    L.push(['Damage', a + '–' + b + (it.quality === 'exceptional' ? ' (+4)' : '') + (mb ? ` (+${mb} ${SF.matName(m)})` : '') + ' · ' + typeText(w)]);
+  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it), [a, b] = dm.base;
+    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : ''].filter(Boolean);
+    L.push(['Damage', a + '–' + b + (parts.length ? ' (' + parts.join(', ') + ') → ' + dm.range[0] + '–' + dm.range[1] : '') + ' · ' + typeText(w)]);
+    L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.range[0] * sc) + '–' + Math.floor(dm.range[1] * sc) + ' with your skills'; })()]);
     L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
     L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
     if (m && !d.fam) L.push(['Material', SF.matName(m)]);
@@ -79,7 +81,7 @@ function compareLines(it) {
   const cur = P.equip[d.slot]; if (cur === it) return '';
   const row = (k, dv, goodUp) => { if (Math.abs(dv) < .05) return ''; const good = goodUp ? dv > 0 : dv < 0; return `<span class="${good ? 'up' : 'dn'}">${k} ${sgn(dv)}</span>`; };
   let h = '';
-  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const av = x => { const r = dmgRange(x); return (r[0] + r[1]) / 2; }; h += row('avg damage', av(a) - av(b), true) + row('swing s', a.int - b.int, false); } }
+  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const ia = SF.itemDamage(it), ib = cur ? SF.itemDamage(cur) : null; h += row('avg damage', ia.avg - (ib ? ib.avg : (b.dmg[0] + b.dmg[1]) / 2), true) + row('swing s', a.int - b.int, false); } }
   else if (d.cat === 'shield') h += row('shield AR', EQ.shieldAR(it) - (cur ? EQ.shieldAR(cur) : 0), true);
   else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it) - (cur ? EQ.protection(cur) : 0), true);
   h += row('weight', SF.itemWt(it) - (cur ? SF.itemWt(cur) : 0), false);

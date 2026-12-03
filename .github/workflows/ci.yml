@@ -105,6 +105,7 @@ jobs:
           run equipment   python3 tests/equipment-smoke/run.py "$G"
           run combat      python3 tests/combat-smoke/run.py "$G"
           run magery      python3 tests/magery-smoke/run.py "$G"
+          run gearassets  node tests/gear-assets.test.js "$G"
           run backpack    python3 tests/backpack-smoke/run.py "$G"
           run panels      python3 tests/backpack-smoke/panels.py "$G"
           run icons       python3 tests/backpack-smoke/icons.py "$G"
