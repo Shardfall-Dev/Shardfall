@@ -36,7 +36,7 @@ function gmiBagArt(it) {
 const gmiItemLabel = id => SF.ITEMS[id] ? SF.ITEMS[id].n || id : id;
 // world sprite: the 3D player sheets (src/game.js h3*, src/npc3d.js n3*Job). Armour slots draw the piece sheet of the item's set;
 // helmets, gorgets, belts and shields their own model or a shared one; weapons their own model, a stand-in's, or the family's.
-const GMI_SET = id => /^plate/.test(id) ? 'plate' : /^chain/.test(id) ? 'chain' : /^ringmail/.test(id) ? 'chain' : /^(leather|studded|bone)/.test(id) ? 'leather' : null;
+const GMI_SET = id => /^plate/.test(id) ? 'plate' : /^chain/.test(id) ? 'chain' : /^ringmail/.test(id) ? 'chain' : /^bone/.test(id) ? 'bone' : /^dragon/.test(id) ? 'dragon' : /^(leather|studded)/.test(id) ? 'leather' : id === 'boots' ? 'boots' : id === 'shoes' ? 'shoes' : id === 'cloth_gloves' ? 'cloth' : null;   // the sets src/game.js h3Set / h3Pieces draw
 function gmiWorldArt(it) {
   const d = SF.ITEMS[it.id] || {}, slot = d.slot; if (!slot) return { kind: 'none', text: 'not wearable' };
   if (typeof HERO3D === 'undefined') return { kind: 'missing', text: '3D sheets are not in this build' };
@@ -56,9 +56,9 @@ function gmiWorldArt(it) {
   if (slot === 'shield') return map('shields', 'shield_') || { kind: 'missing', text: 'no shield model' };
   if (['chest', 'arms', 'hands', 'legs', 'feet'].includes(slot)) {
     const set = GMI_SET(it.id); if (!set) return { kind: 'missing', text: 'no piece sheet: drawn as the clothes under it' };
-    const job = 'piece_' + set + '_' + (slot === 'feet' ? 'feet' : slot), mine = it.id.split('_')[0] === set;
+    const job = 'piece_' + set + '_' + slot, mine = it.id.split('_')[0] === set || ['boots', 'shoes'].includes(it.id) || it.id === 'cloth_gloves';
     if (!sheet(job)) return { kind: 'missing', job, text: 'mapped to ' + job + ', but no ' + body + ' sheet' };
-    return { kind: mine ? 'own' : 'alias', job, text: (mine ? set + ' piece' : 'drawn as ' + set) + (slot === 'feet' ? ', follows the leggings' : '') + ' (' + job + ')' };
+    return { kind: mine ? 'own' : 'alias', job, text: (mine ? set + ' piece' : 'drawn as ' + set) + (slot === 'feet' && set !== 'boots' && set !== 'shoes' ? ', follows the leggings' : '') + ' (' + job + ')' };
   }
   if (slot === 'robe') return sheet('outfit_robe') ? { kind: 'own', job: 'outfit_robe', text: 'robe outfit in its cloth colour (outfit_robe)' } : { kind: 'missing', text: 'no robe sheet' };
   if (slot === 'cloak') return sheet('outfit_cloak') ? { kind: 'alias', job: 'outfit_cloak', text: 'hooded-cloak outfit over leather or cloth only (outfit_cloak)' } : { kind: 'missing', text: 'no cloak sheet' };
