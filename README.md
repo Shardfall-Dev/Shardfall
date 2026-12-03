@@ -172,7 +172,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
+- `tests/mattint-smoke/run.py` — material tint in Chrome: icons and worn 3D pieces and overlays recoloured per material, same alpha, bounded cache, frame time.
+- `tests/paperdoll-smoke/run.py` — the 3D paper doll in Chrome: canvas drawn for four gear sets on both bodies, differs with the gear, valorite plate leans blue, equals the world draw call, ghost.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
+
+## vNEXT — a paper doll that wears what you wear (GM equipment Stage 4)
+
+- The Character window's doll is now the character's own 3D figure, front view: the same code the world uses draws it (`paintPlayerDoll` in `src/game.js`), so helm, coif, gorget, chest, arms, gloves, legs, belt, shield, weapon, robe, tabard and cloak layer on the body exactly as in the world, in their material colour (valorite is blue, gold mail golden, spined leather green), for both bodies and for a ghost. The doll and the world can no longer disagree.
+- The old painted doll stays behind the "New art" toggle; without the 3D sheets (`?hero3d=0`, `file://`) the old figure is shown.
+- 0 Ludo credits, no new art, no save change. Icons, tooltips and the per-id asset table of Stage 4 are not in this PR.
+- **Test:** `tests/paperdoll-smoke/run.py` (CI job `paperdoll`).
 
 ## vNEXT — helmets you can see out of; bone and dragon armour
 
@@ -283,6 +292,13 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **The Bellkeeper and the Lich Lord hit like bosses**: higher attack, heavier and quicker blows and ranged strikes. An unarmoured seasoned swordsman takes about 250–300 damage a minute from either; in full plate about 150–220, so the fight needs healing. Plain liches (cemeteries) are derived from the Lich Lord but keep their old pace and melee (`set` in `src/bestiary2.js`), so only the bosses get harder.
 - Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
 - **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
+
+## vNEXT — gear takes the colour of its material
+
+- **Every metal, hide and wood now colours the gear art itself** (GM equipment Stage 2, GM-003; `src/mattint.js`, design in `docs/art/EQUIPMENT_MATERIAL_MASKS.md`). A valorite plate chest is blue on the character, in the backpack and in the paper-doll slot; golden legs are gold, verite sleeves green, a golden war mace gold, spined leather green, studded leather's studs in their metal. Before, a non-iron piece only showed a small coloured square on its icon and looked like iron when worn.
+- The mask is derived from the pixels (grey metal, warm leather and wood); skin, outlines and the silhouette are untouched, no new sheets or Ludo credits. Iron, regular leather and pine keep the approved art exactly. NPC helmets, shields and weapons follow their wardrobe materials.
+- The corner material badge on icons is gone; items without a painted tile keep their silhouette in the material colour.
+- **Tests:** new `tests/mattint-smoke/run.py` (CI `mattint`): every material changes the spec, icons are recoloured with no badge, nine metals give nine different plate icons, piece and helmet strips keep identical alpha on both bodies and lean to the material colour, two materials of one piece differ only in palette, a cached full suit draws in under 2 ms. `backpack-smoke`, `gear-smoke`, `hero3d-smoke`, `npc3d-smoke`, `equipment-smoke`, `gm-smoke` and `ui-shell-smoke` pass.
 
 ## v0.119 — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
 

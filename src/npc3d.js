@@ -50,7 +50,7 @@ function n3Look(e) {
     const q = e.equip, w = q.weapon, wid = w && ((SF.ITEMS[w.id] && SF.ITEMS[w.id].wpn) || w.id);
     const two = !!(SF.WEAPONS[wid] && SF.WEAPONS[wid].two);
     L = { body, outfit: n3OutfitOf(q.chest && q.chest.id, !!q.tunic), wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null, shirt: null, trous: null,
-      hj: n3HelmJob(q.head && q.head.id), nj: n3NeckJob(q.neck && q.neck.id), bj: n3BeltJob(q.belt && q.belt.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id) };
+      hj: n3HelmJob(q.head && q.head.id), nj: n3NeckJob(q.neck && q.neck.id), bj: n3BeltJob(q.belt && q.belt.id), sj: two ? null : n3ShieldJob(q.shield && q.shield.id), mat: { head: q.head, neck: q.neck, belt: q.belt, shield: q.shield, weapon: w } };
   } else if (SF.WARDROBE && e.actorId && (e.kind === 'npc' || e.kind === 'mon')) {
     const c = wdCtx(e), sig = SF.WARDROBE.outfitState(e, c);
     if (e._n3 !== undefined && e._n3Sig === sig) return e._n3; e._n3Sig = sig;
@@ -67,7 +67,8 @@ function n3Look(e) {
       const top = pc.robe || pc.shirt, wid = D.weapon ? D.weapon.id : (D.prop && N3_PROP[D.prop]) || null;
       L = { body, outfit, mode, wj: n3WeaponJob(wid), fam: (SF.WEAPONS[wid] || {}).fam || null,
         shirt: cloth || mode === 'robe' ? n3Hex(top && top.dye) : mode === 'light' ? n3Hex(pc.tunic.dye) : null, trous: cloth && outfit === 'common' ? n3Hex(pc.trousers && pc.trousers.dye) : null, role: D.role, rank: D.rank || null,
-        hj: n3HelmJob(pc.head && pc.head.id), nj: n3NeckJob(pc.neck && pc.neck.id), bj: n3BeltJob(pc.belt && pc.belt.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null };
+        hj: n3HelmJob(pc.head && pc.head.id), nj: n3NeckJob(pc.neck && pc.neck.id), bj: n3BeltJob(pc.belt && pc.belt.id), sj: D.shield && !(SF.WEAPONS[wid] && SF.WEAPONS[wid].two) ? n3ShieldJob(D.shield.id) : null,
+        mat: { head: pc.head, neck: pc.neck, belt: pc.belt, shield: D.shield, weapon: D.weapon && { id: D.weapon.item || D.weapon.id, material: D.weapon.material } } };   // wardrobe materials tint the overlays
     }
   }
   if (L) { if (!HERO3D.have[L.body]) L.body = 'male'; L.job = 'outfit_' + L.outfit; L.key = L.body + '/' + L.job + '/' + (L.shirt || '') + (L.trous || '') + (L.mode || ''); }
@@ -134,8 +135,8 @@ function drawNpc3D(g, e, x, y) {
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
   if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
-  const over = j => { const s = j && h3Sheet(L.body, j, useClip, false); if (s) g.drawImage(s, f * C, dir * C, C, C, X, Y, C, C); };
-  over(L.nj); over(L.bj); over(L.sj); if (!e.downed) over(L.wj); over(L.hj);
+  const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y, false);   // overlays in their item's material (src/mattint.js)
+  over(L.nj, T.neck); over(L.bj, T.belt); over(L.sj, T.shield); if (!e.downed) over(L.wj, T.weapon); over(L.hj, T.head);
   return true;
 }
 /* test and developer access */
