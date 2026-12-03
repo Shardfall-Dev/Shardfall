@@ -47,9 +47,12 @@ with sync_playwright() as p:
   pg.goto('file://' + f); pg.wait_for_timeout(600); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_timeout(600)
   pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'mage'}); pg.wait_for_timeout(1200)
   st = pg.evaluate("""() => { const S = __SF, P = S.P, SF = S.SF; for (const r of Object.keys(SF.MAGERY.REAGENTS)) SF.addItem(P.pack, SF.newItem(r, 4)); P.skills.magery.v = 1000; P.base.int = P.int = 100; P.mana = 100; P.spellReadyAt = 0;
+    S.setRng(() => .01);   // the prepare roll is chance (R() < chance): an unpinned roll could fizzle the cast, leave no held spell and hide the button (flaky CI, smoke 4)
     S.castSlot('magery.05'); for (let i = 0; i < 30; i++) S.update(.05); S.refreshHud(); const b = document.querySelector('#b-mcancel'), r = b.getBoundingClientRect();
     return { held: !!P.held, shown: !b.hidden, onScreen: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, label: b.querySelector('small').textContent }; }""")
-  pg.tap('#b-mcancel'); pg.wait_for_timeout(100); gone = pg.evaluate("!__SF.P.held")
+  # tap only a button that is shown (a hidden one made Playwright wait out its timeout and hide the real failure); otherwise the checks above report why
+  if st['shown']: pg.tap('#b-mcancel', timeout=5000)
+  pg.wait_for_timeout(100); gone = pg.evaluate("!__SF.P.held"); pg.evaluate("__SF.setRng(null)")
   bad = [f'{k}: {v!r}' for k, v in st.items() if k != 'label' and v is not True] + ([] if st['label'].startswith('held 2') else [f"label: {st['label']!r}"]) + ([] if gone else ['tap did not let the spell go']) + [f'page error: {e}' for e in errs]
   print(('ok   ' if not bad else 'FAIL ') + 'phone held-spell button'); [print('     ' + x) for x in bad]; fails += len(bad); ctx.close()
   b.close()

@@ -8,6 +8,9 @@
   P.x = 140; P.y = 300; // open ground? find a standable spot
   for (let k = 0; k < 200; k++) { const x = 120 + (k % 20) * 2, y = 280 + Math.floor(k / 20) * 2; if (!S.BLK[S.tAt(Math.floor(x), Math.floor(y))] && !S.protAt(x, y)) { P.x = x + .5; P.y = y + .5; break; } }
   const rat = add('boar', 3, 0); rat.hp = rat.max = 500;
+  // a wild creature that walks in and hits you interrupts the prepare (damagePlayer), so clear the other living ones nearby before each cast (flaky held2 on CI)
+  const clearNear = () => { for (const e of [...S.ents]) if (e !== P && e !== rat && e.kind === 'mon' && Math.hypot(e.x - P.x, e.y - P.y) < 30) S.rmEnt(e); };
+  clearNear();
   S.setRng(() => .5); S.MON.boar.dmg = [0, 0]; S.MON.boar.aggro = 0;
   // cast Arcane Arrow: tap slot → prep → hold → release on target
   S.castSlot('magery.05'); out.prep = !!P.prep; out.manaAfterReserve = P.mana; out.pearlsAfterReserve = SF.count(P.pack, 'black_pearl');
@@ -18,7 +21,7 @@
   // learn Cinderball via scroll & cast; check hold expiry
   SF.addItem(P.pack, SF.newItem('scroll.18', 2)); const r = MG.learn(P.pack, 'scroll.18'); out.learn = r.ok;
   P.skills.magery.v = 1000; P.skills.evaluatingintelligence.v = 1000; P.mana = 100; P.int = 100; P.base.int = 100;
-  step(.5); S.castSlot('magery.18'); step(1.05); out.held2 = P.held && P.held.sp.id; step(3.1); out.heldAt3 = !!P.held; S.ACT.mcancel();   // v0.60: held about 30 s now; the 30 s fade is checked in precast.js (a 27 s wait here would shift this scenario's float clock)
+  step(.5); clearNear(); S.castSlot('magery.18'); step(1.05); out.held2 = P.held && P.held.sp.id; step(3.1); out.heldAt3 = !!P.held; S.ACT.mcancel();   // v0.60: held about 30 s now; the 30 s fade is checked in precast.js (a 27 s wait here would shift this scenario's float clock)
   // Delayed Explosion + Aether Bolt timing
   SF.addItem(P.pack, SF.newItem('scroll.43', 1)); SF.addItem(P.pack, SF.newItem('scroll.42', 1)); MG.learn(P.pack, 'scroll.43'); MG.learn(P.pack, 'scroll.42');
   step(.5); P.mana = 100; const hits = []; const dm = S.ents.indexOf(rat); const origHp = rat.hp;
