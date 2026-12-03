@@ -173,7 +173,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/mattint-smoke/run.py` — material tint in Chrome: icons and worn 3D pieces and overlays recoloured per material, same alpha, bounded cache, frame time.
+- `tests/paperdoll-smoke/run.py` — the 3D paper doll in Chrome: canvas drawn for four gear sets on both bodies, differs with the gear, valorite plate leans blue, equals the world draw call, ghost.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
+
+## vNEXT — a paper doll that wears what you wear (GM equipment Stage 4)
+
+- The Character window's doll is now the character's own 3D figure, front view: the same code the world uses draws it (`paintPlayerDoll` in `src/game.js`), so helm, coif, gorget, chest, arms, gloves, legs, belt, shield, weapon, robe, tabard and cloak layer on the body exactly as in the world, in their material colour (valorite is blue, gold mail golden, spined leather green), for both bodies and for a ghost. The doll and the world can no longer disagree.
+- The old painted doll stays behind the "New art" toggle; without the 3D sheets (`?hero3d=0`, `file://`) the old figure is shown.
+- 0 Ludo credits, no new art, no save change. Icons, tooltips and the per-id asset table of Stage 4 are not in this PR.
+- **Test:** `tests/paperdoll-smoke/run.py` (CI job `paperdoll`).
 
 ## vNEXT — helmets you can see out of; bone and dragon armour
 

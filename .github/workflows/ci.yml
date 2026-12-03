@@ -129,6 +129,7 @@ jobs:
           run hero3d      python3 tests/hero3d-smoke/run.py "$G"
           run npc3d       python3 tests/npc3d-smoke/run.py "$G"
           run mattint     python3 tests/mattint-smoke/run.py "$G"
+          run paperdoll   python3 tests/paperdoll-smoke/run.py "$G"
           run ui-shell    python3 tests/ui-shell-smoke/run.py "$G"
           run keys        python3 tests/keys-smoke/run.py "$G"
           run map         python3 tests/map-smoke/run.py "$G"
