@@ -14388,7 +14388,7 @@ const ABIL = {
   detect: { n: 'Detect Hidden', cd: 10, fn: () => { if (P.ghost || !cdReady('detect', 10)) return; P.task = { kind: 'search', label: 'Searching', t0: GT, t1: GT + SF.SEARCH.wind, still: true, x0: P.x, y0: P.y }; } },
   tame: { n: 'Animal Taming', cd: 10, fn: () => pickTarget('Tap the creature you want to tame.', e => e.kind === 'mon' && alive(e), tameStart) },
   lore: { n: 'Animal Lore', cd: 1, fn: () => pickTarget('Tap a creature to study.', e => (e.kind === 'mon' || e.kind === 'pet') && alive(e) && !!e.type, loreUse) },
-  vet: { n: 'Veterinary', fn: () => pickTarget('Tap the pet to treat.', e => e.kind === 'pet' && !e.gone && !!e.type, vetStart) },
+  vet: { n: 'Veterinary', fn: () => pickTarget('Tap the pet to treat.', e => e.kind === 'pet' && alive(e) && !!e.type, vetStart) },
   feed: { n: 'Feed pet', fn: () => pickTarget('Tap the pet to feed.', e => e.kind === 'pet' && !e.gone && !!e.type, feedPet) },
   play: { n: 'Musicianship', cd: 5, fn: () => playMusic() },
   peace: { n: 'Peacemaking', cd: SKD.BARD.delay, fn: () => peaceUse() },
@@ -14484,8 +14484,9 @@ function provokeStart() {
     pickTarget(`Tap the creature to set the ${MON[a.type].n} against.`, e => ok(e) && e !== a, b => provokeUse(a, b), false);
   }, false);
 }
-function provokeUse(a, b) {
+function provokeUse(a, b) {   // B02-007: the second tap is the final selection: the bard must still reach and see both creatures now
   if (!alive(a) || !alive(b)) return; if (dist(a, b) > SKD.BARD.range(sv('provocation'))) return log('Those two are too far apart.', '#ffb070');
+  const rg = SKD.BARD.range(sv('provocation')); if (!inReach(a, rg) || !inReach(b, rg)) return;
   if (!cdReady('provoke', SKD.BARD.delay)) return; useAbilityReveal('provoke'); P.bardReady = GT + 1; snd('bard.provoke', { key: 'P' });
   if (!music()) { bardFail('provoke'); return log('You play poorly, and there is no effect.', '#a8a8a8'); }
   if (!skillCheck('provocation', ...SKD.bardWindow(Math.max(monDiff(a), monDiff(b))))) {
@@ -14584,7 +14585,9 @@ const TASKS = {
     if (m.target === P && m.state === 'chase') return log('The animal is too angry to continue taming.', '#ffb070');
     if (skillCheck('animaltaming', ...SKD.tameWindow(min))) { m.kind = 'pet'; if (m.sp) { m.sp.n--; if (m.sp.camp) m.sp.camp.removed(); m.sp = null; } if (m.sortie) ecoSortieEnd(m); m.leader = null; m.order = 'follow'; m.slots = 1; m.loyal = SKD.LOYALTY.max; m.fedAt = GT; m.name = 'your ' + d.n; m.state = ''; m.target = null; m.hidden = false; m.lured = null; for (const e of ents) if (e.target === m) { e.target = null; e.state = 'return'; } P.sel = m; simAdopt(m); log(`It seems to accept you as master.`, '#7ee08a'); }
     else { log('You fail to tame the creature.'); if (R() < d.bite) { m.target = P; m.state = 'chase'; log('You seem to anger the beast!', '#ff8a6a'); } } },
-  vet: t => { const p = t.p; if (p.gone || dist(p, P) > SF.VET.range + .3) return log('You did not stay close enough to your patient.');
+  vet: t => { const p = t.p;   // B02-012: the patient must still be a living pet of yours when the treatment lands (bandage returned, no roll)
+    if (p.gone || p.dead || p.kind !== 'pet' || !(p.hp > 0)) { give('bandage', 1); return log(p.gone || p.dead || !(p.hp > 0) ? 'Your patient is beyond help.' : 'That creature is no longer your pet.', '#ffb070'); }
+    if (dist(p, P) > SF.VET.range + .3) return log('You did not stay close enough to your patient.');
     const vet = sv('veterinary'), lore = sv('animallore');
     if (t.cure) { const ch = SKD.vetCureChance(svReal('veterinary'), svReal('animallore')); skillCheck('veterinary', 0, 120); skillCheck('animallore', 0, 120); if (!ch) return log('Curing a pet needs 60 Veterinary and 60 Animal Lore.', '#ffb070'); if (R() < ch) { p.poison = null; floater(p.x, p.y, 'cured', '#7ee08a'); log(`You cure ${p.name}.`, '#7ee08a'); } else log('You fail to cure the poison.'); return; }
     skillCheck('veterinary', 0, 120); skillCheck('animallore', 0, 120);
