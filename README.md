@@ -348,7 +348,7 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 
 Near 700.0 a random 0.1–0.4 gain was refused whole when it did not fit (699.8 with no skill set to Lower: nothing, though 0.2 was free), and with a donor the donor paid the whole gain even when part of it was free space. Now `SK.learn` fills the free space first and skills set to Lower pay only what is still missing, in rank order, never below 0; with no donor and no free space nothing changes (same message). Caps (100.0 per skill, 700.0 total) are unchanged and saves are untouched. Tests: `tests/skills-gain.test.js` (699.7/699.8/699.9, exactly 700.0, zero/one/several donors, rolls 0.1–0.4, per-skill cap, stats still rise).
 
-## vNEXT — GM spawns keep material, quality and studs (GM equipment Stage 1)
+## v0.130 — GM spawns keep material, quality and studs (GM equipment Stage 1)
 
 Supersedes PR #125, which was stale and conflicted with main; its fix is re-applied fresh. Spawn and stats only: no art, no multiplayer, no balance change.
 
