@@ -231,10 +231,23 @@ EQ.fields = (id, o) => {
   if (o.creatorName) { f.creatorId = o.creatorId || o.creatorName; f.creatorName = o.creatorName; }
   return f;
 };
+/* weapons and clothes outside the gear families (EQ.fields is for the families): material, quality, durability and weight the way a
+   crafted piece gets them (SF.craftOutputs): SF.MAT durability, +10 % when exceptional, kgMul from the material's mass. A material of the wrong
+   kind (a hide on a sword) is ignored; items with no material (clothes) keep only the quality. */
+EQ.looseFields = (id, o) => {
+  o = o || {}; const d = SF.ITEMS[id], f = { origin: o.origin || 'unknown' };
+  const M = d.prim && o.material && SF.MAT[o.material] && SF.MAT[o.material].kind === d.prim ? SF.MAT[o.material] : null;
+  if (M) { f.material = M.id; if (M.mass !== 1) f.kgMul = M.mass; }
+  const q = SF.QUALITY_CATS[d.cat] && EQ.QUALITY[o.quality] ? o.quality : 'normal';
+  if (SF.QUALITY_CATS[d.cat]) f.quality = q;
+  const om = Math.max(1, Math.round(100 * (M ? M.dur : 1) * EQ.QUALITY[q].dur));
+  f.omax = om; f.maxc = om; f.cond = o.cond !== undefined ? Math.min(om, o.cond) : om;
+  return f;
+};
 EQ.make = (id, o) => {
   const d = SF.ITEMS[id]; if (!d) throw new Error('unknown item ' + id);
   if (d.fam) return SF.newItem(id, 1, EQ.fields(id, o));
-  if (SF.WEARABLE(id) && !d.stack) return SF.newItem(id, 1, { cond: 100, maxc: 100, omax: 100, origin: (o && o.origin) || 'unknown' });
+  if (SF.WEARABLE(id) && !d.stack) return SF.newItem(id, 1, EQ.looseFields(id, o));
   return SF.newItem(id, (o && o.qty) || 1);
 };
 
