@@ -13,9 +13,12 @@ Steps (each per body):
   render   sf_render.py: outfit layer alone; weapon layer with the body as holdout -> WORK/render/<body>/<job>/...
   pack     one sheet per clip (rows S SW W NW N NE E SE, 128 px cells, outline, 256 colours) -> OUT/<body>/<job>/<Clip>.png
   pieces   piece_core.py on the fit: the outfit's slot collections apart + a hidden body core -> WORK/<body>_piece_<set>.blend
+           (a pieces.derived set, bone or dragon, first adds its plates to its base set's fit with make_scale_set.py)
            rendered one slot at a time with the core as holdout, packed as OUT/<body>/piece_<set>_<slot>/<Clip>.png (no outline:
            the game stacks pieces of different sets and outlines the whole figure)
   embed    src/hero3d-art.js: the HERO3D table the game reads (paths, clips, families, game weapons)
+helmed   strip_hair.py on WORK/<body>_outfit_<set>.blend for each set in helmed.sets: the hair off, the face kept -> WORK/<body>_outfit_<set>_helmed.blend
+           (part of the fit step; rendered and packed like any outfit as OUT/<body>/outfit_<set>_helmed/<Clip>.png; NPCs under a helmet wear it)
 Outfit jobs render every clip in the config; a weapon job renders Idle, Walk, Run, WarIdle, WarWalk and its family's attack clip;
 a helmet job every clip (rendered with the body as holdout, drawn over the outfit); a shield job the clips in shields.clips.
 --outfits none / --weapons none / --helmets none / --shields none leave that kind out.
@@ -59,7 +62,8 @@ def stale(out, o):
 
 
 def jobs_for(C, o, body):
-    outfits = [x for x in o['outfits'].split(',') if x in C['outfits']] if o['outfits'] else list(C['outfits'])   # --outfits none: no outfit jobs
+    allo = list(C['outfits']) + [s + '_helmed' for s in (C.get('helmed') or {}).get('sets', [])]   # <set>_helmed: the hair taken off, for NPCs under helmets
+    outfits = [x for x in o['outfits'].split(',') if x in allo] if o['outfits'] else allo   # --outfits none: no outfit jobs
     keys = sorted({v[0] for k, v in C['weapons'].items() if k != 'about'})
     if o['weapons']: keys = [k for k in o['weapons'].split(',') if k in keys]
     fam = {v[0]: v[1] for k, v in C['weapons'].items() if k != 'about'}
@@ -125,19 +129,29 @@ def main():
         J = jobs_for(C, o, body)
         for job, layer, clips in J:
             blend = os.path.join(W, '%s_%s.blend' % (body, job))
-            if layer == 'outfit' and 'fit' in steps and stale(blend, o):
+            if layer == 'outfit' and job.endswith('_helmed') and 'fit' in steps and stale(blend, o):   # strip_hair.py on the set's merged outfit
+                s = job[len('outfit_'):-len('_helmed')]; base = os.path.join(W, '%s_outfit_%s.blend' % (body, s))
+                if not os.path.exists(os.path.join(ROOT, base)): raise SystemExit('build_hero3d: %s needs %s: build outfit_%s first (--outfits %s)' % (job, base, s, s))
+                blender(o, base, 'strip_hair.py', [os.path.abspath(os.path.join(ROOT, blend)), '--report', os.path.abspath(os.path.join(ROOT, W, 'logs', '%s_%s.json' % (body, job)))],
+                        os.path.join(ROOT, W, 'logs', '%s_%s_strip.log' % (body, job)))
+            elif layer == 'outfit' and 'fit' in steps and stale(blend, o):
                 s = job[len('outfit_'):]; S = C['outfits'][s]; fit = os.path.join(W, '%s_%s_fit.blend' % (body, job)); hands = os.path.join(W, '%s_%s_hands.blend' % (body, job))
                 lg = os.path.join(ROOT, W, 'logs', '%s_%s' % (body, job))
                 blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
                 blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
                 blender(o, hands, 'merge_outfit.py', [os.path.abspath(os.path.join(ROOT, blend))], lg + '_merge.log')
             if layer == 'piece' and ('fit' in steps or 'pieces' in steps) and stale(blend, o):
-                s = job[len('piece_'):]; S = C['outfits'][s]; fit = os.path.join(W, '%s_outfit_%s_fit.blend' % (body, s)); hands = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, s))
+                s = job[len('piece_'):]; dv = (C['pieces'].get('derived') or {}).get(s)   # bone, dragon: plates on a base set's fitted outfit
+                bs = dv['base'] if dv else s; S = C['outfits'][bs]
+                fit = os.path.join(W, '%s_outfit_%s_fit.blend' % (body, bs)); hands = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, bs))
                 lg = os.path.join(ROOT, W, 'logs', '%s_%s' % (body, job))
-                if stale(hands, o) or o['force']:
-                    if stale(fit, o) or o['force']:
-                        blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % s, '--name', 'ludo_' + s, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
+                if stale(hands, o) or (o['force'] and not dv):
+                    if stale(fit, o) or (o['force'] and not dv):
+                        blender(o, master, 'fit_ludo_outfit.py', ['--glb', (S.get('glb') or {}).get(body) or B['outfits'] % bs, '--name', 'ludo_' + bs, '--out', fit, '--mask-body', '0.06'] + S['fit'], lg + '_fit.log')
                     blender(o, fit, 'clean_hands.py', ['--out', hands] + S['hands'], lg + '_hands.log')
+                if dv:
+                    dh = os.path.join(W, '%s_outfit_%s_hands.blend' % (body, s))
+                    blender(o, hands, dv['script'], ['--pattern', dv['pattern'], '--out', os.path.abspath(os.path.join(ROOT, dh))], lg + '_plates.log'); hands = dh
                 blender(o, hands, 'piece_core.py', [os.path.abspath(os.path.join(ROOT, blend)), '--inset', str(C['pieces'].get('inset', 0.025))], lg + '_core.log')
             gear = C.get('gear') or {}; gk = job[len(layer) + 1:]
             if layer in ('helm', 'neck', 'belt') and gk in gear and 'weapons' in steps and stale(blend, o):   # gear pieces: modelled from the body, no Ludo item

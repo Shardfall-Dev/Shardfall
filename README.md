@@ -172,7 +172,35 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
+- `tests/mattint-smoke/run.py` — material tint in Chrome: icons and worn 3D pieces and overlays recoloured per material, same alpha, bounded cache, frame time.
+- `tests/paperdoll-smoke/run.py` — the 3D paper doll in Chrome: canvas drawn for four gear sets on both bodies, differs with the gear, valorite plate leans blue, equals the world draw call, ghost.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
+
+## vNEXT — no hair under NPC helmets
+
+- **NPCs and adventurers in a helmet show no hair round it** (side and back views most of all): every outfit set (common, work, leather, chain, plate, tabard, cloak) has a helmed variant on both bodies, `outfit_<set>_helmed`, rendered with the hair taken off and the face kept (`tools/art-pipeline/blender/strip_hair.py`, a new step in `build_hero3d.py`, `helmed` in `configs/hero3d_v1.json`). `src/npc3d.js` uses it whenever the helmet has a model; the plain outfit draws while it loads. Players and the paper doll are unchanged. Before/after: `docs/art/npc_hair_under_helmets_before_after.png`. 0 Ludo credits. Saves: no change.
+- Tests: `tests/npc3d-smoke/run.py` checks that every helmeted NPC wears the helmed outfit and that bare-headed NPCs keep their hair.
+
+## vNEXT — paper doll polish: bigger figure, softer metal, no hair through helmets
+
+- **The paper-doll figure fills its frame** (the canvas is cropped to the figure and drawn about 1.5x larger, same pixel art, same code as the world sprite).
+- **Tinted metal keeps its form**: `matTintPixels` stretches the painted shading 1.45x, desaturates the material colour a little and lets 12% of the original steel through, so valorite and the other metals no longer read as a flat saturated fill. Icons, worn pieces and overlays all use it.
+- **No hair through helmets** (player paper doll and world sprite): enclosed helms drop the head piece, open helms, the coif and the caps keep only the face (`h3HairMode`, `h3FaceStrip`), and the plate, leather and chain piece sheets, which each carry a second, bigger head with its own hair, lose that extra head (`h3Unhair`, erased per frame inside the real head's box, no new sheets). NPCs still draw whole outfit sheets and are unchanged.
+- A dyed cloak takes its dye on the player.
+
+## vNEXT — a paper doll that wears what you wear (GM equipment Stage 4)
+
+- The Character window's doll is now the character's own 3D figure, front view: the same code the world uses draws it (`paintPlayerDoll` in `src/game.js`), so helm, coif, gorget, chest, arms, gloves, legs, belt, shield, weapon, robe, tabard and cloak layer on the body exactly as in the world, in their material colour (valorite is blue, gold mail golden, spined leather green), for both bodies and for a ghost. The doll and the world can no longer disagree.
+- The old painted doll stays behind the "New art" toggle; without the 3D sheets (`?hero3d=0`, `file://`) the old figure is shown.
+- 0 Ludo credits, no new art, no save change. Icons, tooltips and the per-id asset table of Stage 4 are not in this PR.
+- **Test:** `tests/paperdoll-smoke/run.py` (CI job `paperdoll`).
+
+## vNEXT — helmets you can see out of; bone and dragon armour
+
+- **Remodelled helmets** (owner request: the old helmets looked like "a pot with no holes to look through"). The open helm, norse helm, bascinet, closed helm and plate/great helm are now Blender shells built from the rig for both bodies (`tools/art-pipeline/blender/helm_shapes.py`, no Ludo). Open helm: brow band and long nasal. Norse helm: conical with a spectacle guard. Bascinet: tall pointed skull, open face, mail aventail. Closed helm: face guard, dark eye slit under a brow plate, breaths. Plate helm and great helm: flat-topped great helm with two eye slits split by a cross and vertical breaths. The face shows through the open helmets; the closed ones read as a dark slit at 72 px. Item ids and the `helmets` table keys are unchanged, so NPC wardrobes keep working.
+- **Bone armour** has art of its own: ivory bone plates lashed over leather (ribs, sternum, spine, pauldrons, arm bands, vambraces, knee cops, shin plates, hand and boot plates; `tools/art-pipeline/blender/make_scale_set.py`) and a horned skull helm. **Dragon armour** is the same geometry in red scale with a crested helm, as its own set id so it can get its own art later. Both are per-piece sets (`piece_bone_*`, `piece_dragon_*`) and stack with other sets like the rest (`src/game.js` `h3Set`). NPCs in bone or dragon still draw the leather outfit (their art is per piece, player only).
+- Rendered with the animation overhaul's clips (sheets in `assets/art/blender/hero3d/v1.1.0`). 0 Ludo credits spent. Saves: no change.
+- **Tests:** `tests/hero3d-smoke/run.py` checks every remodelled helmet on both bodies (sheet size, no empty frame, face visible through open helmets, dark slit or sockets on closed ones), every clip of every bone and dragon piece, their colours, and the bone/dragon piece mapping. Contact sheet and in-game shots: `tools/art-pipeline/plans/hero3d_helms_bone_dragon_contact.png`, `hero3d_helms_bone_dragon_ingame.png`.
 
 ## v0.121 — choose how far a trainer teaches you (trainer onboarding)
 
@@ -285,6 +313,13 @@ Owner, 2026-12-02: "our NPCs move like they have paralysis", "it walks like he i
 - **The Bellkeeper and the Lich Lord hit like bosses**: higher attack, heavier and quicker blows and ranged strikes. An unarmoured seasoned swordsman takes about 250–300 damage a minute from either; in full plate about 150–220, so the fight needs healing. Plain liches (cemeteries) are derived from the Lich Lord but keep their old pace and melee (`set` in `src/bestiary2.js`), so only the bosses get harder.
 - Measured over a minute (seeded): a new swordsman (Swordsmanship 50, Tactics 20) does about 20–40 damage to these bosses, a seasoned one (Swordsmanship 90, Tactics 90, Anatomy 60) about 70–180. Before, the new swordsman did 0 to the Bellkeeper.
 - **Test:** `tests/combat-smoke/boss.js` (in `tests/combat-smoke/run.py`): the ward share, a non-boss ward unchanged, the wait after a break, and a minute against the Bellkeeper, the Lich Lord and the Hollow Mother for a new and a seasoned swordsman.
+
+## vNEXT — gear takes the colour of its material
+
+- **Every metal, hide and wood now colours the gear art itself** (GM equipment Stage 2, GM-003; `src/mattint.js`, design in `docs/art/EQUIPMENT_MATERIAL_MASKS.md`). A valorite plate chest is blue on the character, in the backpack and in the paper-doll slot; golden legs are gold, verite sleeves green, a golden war mace gold, spined leather green, studded leather's studs in their metal. Before, a non-iron piece only showed a small coloured square on its icon and looked like iron when worn.
+- The mask is derived from the pixels (grey metal, warm leather and wood); skin, outlines and the silhouette are untouched, no new sheets or Ludo credits. Iron, regular leather and pine keep the approved art exactly. NPC helmets, shields and weapons follow their wardrobe materials.
+- The corner material badge on icons is gone; items without a painted tile keep their silhouette in the material colour.
+- **Tests:** new `tests/mattint-smoke/run.py` (CI `mattint`): every material changes the spec, icons are recoloured with no badge, nine metals give nine different plate icons, piece and helmet strips keep identical alpha on both bodies and lean to the material colour, two materials of one piece differ only in palette, a cached full suit draws in under 2 ms. `backpack-smoke`, `gear-smoke`, `hero3d-smoke`, `npc3d-smoke`, `equipment-smoke`, `gm-smoke` and `ui-shell-smoke` pass.
 
 ## v0.119 — gear pieces: coif, caps, gorgets and belt in 3D, creator colours tint the clothes
 
