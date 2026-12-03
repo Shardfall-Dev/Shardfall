@@ -180,7 +180,9 @@ SK.TRAINERS = {
   trainer: ['swordsmanship', 'macefighting', 'fencing', 'wrestling', 'tactics', 'parrying', 'archery'],
   guard: ['swordsmanship', 'macefighting', 'fencing', 'wrestling', 'tactics', 'parrying'],
   smith: ['blacksmithy', 'armslore', 'mining'], miner: ['mining'], tailor: ['tailoring'], tinker: ['tinkering'], fishmonger: ['fishing'],
-  workshop: ['bowcraft', 'carpentry', 'lumberjacking'], fletcher: ['bowcraft'],
+  workshop: ['bowcraft', 'carpentry', 'lumberjacking'], carpenter: ['carpentry', 'lumberjacking'],   // Abeerdoom's joiner (SF-QA-034)
+  rogue: ['hiding', 'lockpicking', 'stealing'],   // the dock fixer in Abeerdoom: a shady teacher, not a hostile outlaw (SF-QA-034)
+  fletcher: ['bowcraft'],
   apothecary: ['alchemy', 'tasteidentification'], reagents: ['alchemy', 'tasteidentification'],
   healer: ['anatomy', 'healing', 'forensicevaluation', 'spiritspeak'],
   mage: ['magery', 'meditation', 'inscription', 'evaluatingintelligence', 'resistingspells'],
