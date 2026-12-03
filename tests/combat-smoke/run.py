@@ -34,6 +34,13 @@ EXPECT = {
                'noItem': {'flasks': 0, 'booms': 0, 'hurt': False, 'cd': 0, 'gap': 0, 'aimCleared': True},
                'cooldown': {'flasks': 2, 'booms': 0, 'hurt': False}, 'gap': {'flasks': 2, 'booms': 0, 'hurt': False}, 'ghost': {'flasks': 2, 'booms': 0, 'hurt': False, 'aimCleared': True},
                'range': {'flasks': 2, 'booms': 0, 'stillAiming': True}, 'cancel': {'aimCleared': True, 'flasks': 2}, 'twice': {'flasks': 2, 'booms': 1}, 'inFlight': {'booms': 1, 'hurt': True}},
+  'attribution.js': {'swordKill': {'ratDead': True, 'drill': 1, 'swordWorn': True},
+                     'arrowThenSword': {'fired': True, 'ratDead': True, 'drill': 0, 'swordUntouched': True, 'bowWorn': True},
+                     'swordAfterBow': {'ratDead': True, 'drill': 1, 'swordWorn': True}, 'nonWeaponKills': {'dead': True, 'drill': 0},
+                     'procKill': {'weapon': 'crescentblade', 'mainAlive': True, 'secondDead': True, 'drill': 1},
+                     'liveAttacker': {'wounded': True, 'charges': 4, 'poisoned': True},
+                     'deadAttacker': {'ghost': True, 'damage': True, 'charges': 5, 'poisoned': False, 'dagCond': 100, 'noGain': True, 'noProc': True},
+                     'archerDies': {'fired': True, 'ghost': True, 'ratAlive': True, 'bowUntouched': True, 'noGain': True, 'drill': 0, 'shotsLeft': 0}},
   'warmode.js': {'start': {'war': False, 'clip': 'Idle'}, 'peaceTaps': {'selected': True, 'armed': False, 'war': False, 'swings': 0, 'hp': True},
                  'tab': {'war': True, 'clip': 'Sword_Ready', 'armed': False, 'chip': True, 'button': 'War'}, 'warTaps': {'firstSelects': True, 'secondArms': True, 'swings': True},
                  'peace': {'war': False, 'armed': False, 'clip': 'Idle', 'swings': 0}, 'attackFromPeace': {'war': True, 'armed': True},
@@ -52,9 +59,11 @@ def new_char(pg, prof='Glaive hybrid', name='Tess'):
   pg.evaluate("o => __CC.quick(o)", {'name': name, 'template': {'Glaive hybrid': 'swordsman', 'Mace dexer': 'maceman', 'Merchant smith': 'blacksmith'}.get(prof, 'swordsman')}); pg.wait_for_timeout(900)
   if prof == 'Glaive hybrid': pg.evaluate(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'legacy-profile.js')).read())
 fails = 0; report = {}
+ONLY = os.environ.get('COMBAT_ONLY')
 with sync_playwright() as p:
   b = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
   for name, exp in EXPECT.items():
+    if ONLY and name not in ONLY.split(','): continue
     errs = []; pg = b.new_page(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True)
     pg.on('pageerror', lambda e: errs.append(str(e)))
     new_char(pg)
@@ -63,7 +72,7 @@ with sync_playwright() as p:
     print(('ok   ' if not bad else 'FAIL ') + name); [print('     ' + x) for x in bad]; fails += len(bad); pg.close()
   b.close()
 open(os.path.join(os.environ.get('COMBAT_REPORT_DIR', '/tmp'), 'combat-smoke-report.json'), 'w').write(json.dumps(report, indent=1))
-for extra in ['reload.py', 'playtest.py']:
+for extra in ([] if ONLY else ['reload.py', 'playtest.py', 'attribution-play.py']):
   args = [sys.executable, os.path.join(here, extra), f, chrome] + sys.argv[3:4]
   r = subprocess.run(args, capture_output=True, text=True); print(r.stdout.strip() or r.stderr[-600:]); fails += r.returncode != 0
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

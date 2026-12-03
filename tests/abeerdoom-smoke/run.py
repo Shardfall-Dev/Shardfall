@@ -102,7 +102,8 @@ with sync_playwright() as p:
         stalls: n(/stall_|^awning$|^stall$/), wells: n(/well/), carts: n(/handcart/), statues: n(/statue|obelisk|fountain|^monument$/), park: n(/flowerbed|tree_|td_shrub|bench_stone/), nonFishStalls: props.filter(p => /stall_|^awning$|^stall$/.test(p.k) && !/stall_fish/.test(p.k)).length, fishStalls: n(/stall_fish/),
         pierBlocked: props.filter(p => p.y > 1114 && [352.5, 393.5, 434.5, 522.5, 558.5].some(px => Math.abs(p.x - px) < 2.5)).map(p => [p.k, p.x, p.y]), knights: n(/statue_knight/), lions: n(/statue_lion/), banners: n(/td_banner/), obelisk: n(/obelisk/), monument: n(/^monument$/) }; }""")['z']
   STAGE4 = ('lyre_garden', 'lute_north', 'lute_quarter', 'lute_lane', 'guild_street', 'crown_office', 'crown_road', 'east_north', 'east_orchard', 'gazebo_garden', 'east_lamp', 'east_temple_street', 'east_temple', 'east_lane', 'east_gate', 'east_row_w', 'east_row_e')
-  for zid in ('castle_court', 'crown_green', 'greymantle_yard', 'east_market', 'royal_quay', 'east_quay') + STAGE4:
+  STAGE6 = ('west_gate_yard', 'mine_yard')
+  for zid in ('castle_court', 'crown_green', 'greymantle_yard', 'east_market', 'royal_quay', 'east_quay') + STAGE4 + STAGE6:
     z = r.get(zid) or {'slots': 0, 'bad': ['zone missing'], 'stray': []}
     check(z['slots'] > 0 and not z['bad'], f"all {z['slots']} authored slots of {zid} are placed at their coordinates", z['bad'])
     check(not z['stray'], f"no automatic decoration inside {zid}, only its authored slots", z['stray'][:8])
@@ -146,13 +147,76 @@ with sync_playwright() as p:
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
-  # means to redecorate a town updates its line here)
+  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two)
   r = run(pg, """const towns = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { const z = S.zoneAt(Math.floor(p.x), Math.floor(p.y)) || '?'; (towns[z] = towns[z] || []).push(p.id + '@' + p.x.toFixed(2) + ',' + p.y.toFixed(2)); }
     const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
     out.towns = {}; for (const [z, l] of Object.entries(towns)) out.towns[z] = [l.length, h(l.sort().join('|'))];""")
-  PIN = {'moonglen': [762, '4e3f567d'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [696, '7c890820'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
+  PIN = {'moonglen': [763, '6c44d999'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [695, '8cb4db47'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
+  # 5d. masterplan Stage 5: urban life. 28 citizens (porters, dock workers, a gardener, scullion, groom, market-day citizens) and 8 shift
+  # guards live on town life's machinery; the 62 named service NPCs keep their posts; a game day runs with nobody stuck, standing in a
+  # building or inside a prop; the cargo run delivers; shifts change; the city is busy at noon and empty of citizens at three in the morning.
+  HOLD = "window.__rafHold = true; { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => window.__rafHold ? (window.__rafCb = cb, 0) : raf(cb); }"
+  def life_page(q):   # a page of its own (the game day moves the clock; the court tests below need the day they had); the whole town runs wherever the player is when tiers are off
+    pq = b.new_page(viewport={'width': 844, 'height': 390}); pq.on('pageerror', lambda e: errs.append(str(e))); pq.add_init_script(HOLD); pq.goto('file://' + f + q); pq.wait_for_timeout(400)
+    pq.evaluate('localStorage.clear()'); pq.reload(); pq.wait_for_timeout(400); pq.evaluate("() => __CC.quick({ name: 'Tess', template: 'swordsman', town: 'abeerdoom' })"); pq.wait_for_timeout(700); return pq
+  pq = life_page('?adv=off&tiers=off')
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, ab = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom'), mine = new Set(A.people.concat(A.guards)), named = ab.filter(e => !mine.has(e));
+    const first = e => e.name.replace(/^(Watchman|Watchwoman) /, '').split(/[ ,]/)[0], clash = [];
+    for (const e of mine) { const f = first(e), same = S.ents.filter(o => o.kind === 'npc' && !o.gone && o !== e && (o.name.split(/[ ,]/)[0] === f || o.name.replace(/^(Watchman|Watchwoman) /, '').split(/[ ,]/)[0] === f)); if (same.length) clash.push([e.name, same.map(o => o.name)]); }
+    const ids = S.ents.filter(e => !e.gone && e.actorId).map(e => e.actorId);
+    return { people: A.people.length, guards: A.guards.length, named: named.length, namedLife: named.filter(e => e.life && e.life.prof && e.role !== 'guard').length, clash, dup: ids.length - new Set(ids).size,
+      sched: A.people.filter(e => !S.SIM.validSchedule(e.life.sched)).length, homes: new Set(A.people.map(e => e.life.home.b && e.life.home.b.id)).size, inLife: A.people.concat(A.guards).every(e => S.LIFE.npcs.includes(e)),
+      geo: !!S.LIFE.towns.abeerdoom }; }""")
+  check(r['people'] == 34 and r['guards'] == 8 and r['named'] >= 62 and r['namedLife'] == 0 and not r['clash'] and r['dup'] == 0 and r['sched'] == 0 and r['homes'] == 34 and r['inLife'] and r['geo'],
+        'Abeerdoom has 34 citizens (six more in Stage 6: a groom and two travellers at the West Gate, three haulers at the mine) with their own homes and 8 shift guards on town life; the 62 named service NPCs have no routine; first names clash with nobody; its geometry is registered with town life', r)
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, mine = new Set(A.people.concat(A.guards)), named = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom' && !mine.has(e) && !e.gone);
+    const before = named.map(e => [e.x, e.y]); for (const m of S.ents) if (m.kind === 'mon') m.pacified = 1e12; S.P.hidden = true; S.P.stepBudget = 1e9;
+    const sec = S.WS.clock.secondsPerHour(), B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2);
+    const quiet = { stroll: 1, dock: 1, tend: 1, serve: 1, haul: 1, patrol: 1 }; const viol = [], stuck = [], hist = new Map(), seen = { st: new Set() }; let noon = null, night = null; const outdoors = () => A.people.filter(e => !inB(e.x, e.y)).length;
+    S.WS.clock.setHour(S.GT, 5.5); let tick = 0;
+    for (let t = 0; t < 24 * sec; t += .05) { S.update(.05); tick++;
+      if (tick % Math.round(sec * .25 / .05) !== 0) continue; const h = S.hourOfDay();
+      if (noon === null && h >= 12) noon = outdoors(); if (night === null && h >= 3 && h < 5) night = outdoors();
+      for (const e of A.people.concat(A.guards)) { if (e.gone) continue; const k = e.name, last = hist.get(k), moved = !last || Math.hypot(last.x - e.x, last.y - e.y) > .3;
+        hist.set(k, { x: e.x, y: e.y, n: moved ? 0 : last.n + 1 }); if (!moved && e.life.doing === 'walk' && hist.get(k).n >= 4) stuck.push([k, Math.round(e.x), Math.round(e.y), h.toFixed(1)]);
+        if (quiet[e.life.doing] && inB(e.x, e.y)) viol.push([k, e.life.doing, Math.round(e.x), Math.round(e.y)]); if (!S.canStand(e, e.x, e.y)) viol.push([k, 'collider', Math.round(e.x), Math.round(e.y)]); }
+      for (const g of A.guards) seen.st.add(g.life.st); }
+    const moved = named.filter((e, i) => Math.hypot(e.x - before[i][0], e.y - before[i][1]) > 1.5).map(e => e.name);
+    return { events: A.events, stock: A.stock, noon, night, viol: viol.slice(0, 6), nviol: viol.length, stuck: stuck.slice(0, 6), nstuck: stuck.length, moved, states: [...seen.st] }; }""")
+  check(r['nviol'] == 0 and r['nstuck'] == 0, 'a full game day: no citizen or guard is stuck, stands inside a building or inside a prop collider', r)
+  check(r['events']['hauls'] > 20 and r['events']['drops'] > 20 and r['stock']['market'] == r['events']['drops'] and r['events']['handovers'] >= 4 and {'on', 'off'} <= set(r['states']),
+        f"the cargo run reached the market drop {r['events']['drops']} times and the guards changed shift {r['events']['handovers']} times", r)
+  check(r['noon'] is not None and r['noon'] >= 14 and r['night'] == 0 and not r['moved'], f"the city is busy at noon ({r['noon']} citizens out of doors) and quiet at night ({r['night']}); every named NPC is still at their post", r)
+  pq.close(); pt = life_page('?adv=off')   # with tiers on (the real game) a far citizen is placed by the schedule when it wakes: the same rule as after a load
+  r = pt.evaluate("""() => { const S = __SF, A = S.ABL, B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2), out = {};
+    for (const h of [3, 8, 12, 15.5, 20]) { S.WS.clock.setHour(S.GT, h); for (const e of A.people) S.lifeResume(e); out[h] = A.people.filter(e => !inB(e.x, e.y)).length; }
+    const spots = new Set(); S.WS.clock.setHour(S.GT, 12); for (const e of A.people) { S.lifeResume(e); spots.add(Math.round(e.x / 4) + ',' + Math.round(e.y / 4)); } out.spread = spots.size; return out; }""")
+  check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] <= 26 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00, spread over {r['spread']} blocks", r)
+  pt.close()
+  # 5e. masterplan Stage 6: the whole city is in the watch's jurisdiction (the old 60 m circle left the West Gate, the King's Mine and the East Gate outside the law), the 17
+  # named posts and four new wardens (West Gate, Mine Road) hold their posts and fight, "Guards!" brings the watch for a criminal in sight, the cemetery stays unguarded
+  pq = life_page('?adv=off&tiers=off')
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, out = {}, G = S.LIFE.towns.abeerdoom;
+    out.fixed = A.fixed.length; out.fixedFight = A.fixed.every(e => e.life.fixed && e.npcFight && e.npcFight.fights && S.LIFE.npcs.includes(e)); out.hasJur = typeof G.jur === 'function';
+    out.reg = { west: S.lawRegion(288, 1112), mine: S.lawRegion(592, 856), east: S.lawRegion(620, 990), castle: S.lawRegion(330, 950), sq: S.lawRegion(414, 1050), grave: S.lawRegion(320, 840), wild: S.lawRegion(150, 900) };
+    const named = n => S.ents.find(e => e.kind === 'npc' && e.name.startsWith(n)); out.wardens = ['Gatewarden Cadoc', 'Gatewarden Hesper', 'Mine-warden Torvald', 'Mine-warden Ysolde'].map(n => { const e = named(n); return e && [Math.round(e.x), Math.round(e.y), !!(e.life && e.life.fixed)]; });
+    return out; }""")
+  check(r['fixed'] >= 21 and r['fixedFight'] and r['hasJur'], f"{r['fixed']} standing guards (the 17 named posts and 4 new wardens) fight on town life", r)
+  check(r['reg']['west'] == 'abeerdoom' and r['reg']['mine'] == 'abeerdoom' and r['reg']['east'] == 'abeerdoom' and r['reg']['castle'] == 'abeerdoom' and r['reg']['sq'] == 'abeerdoom' and r['reg']['grave'] == 'wild' and r['reg']['wild'] == 'wild',
+        'the law covers the West Gate, the King\'s Mine, the East Gate, the castle and the square; the cemetery and the Crownlands stay outside it', r['reg'])
+  check(all(w and w[2] for w in r['wardens']), 'four wardens stand at the West Gate and on Mine Road', r['wardens'])
+  # a criminal in the West Gate yard and one at the mine each draw guards (the player is the offender; a grey player is a lawful target)
+  for label, (px, py) in (('the West Gate yard', (292.5, 1114.5)), ('the King\'s Mine yard', (582.5, 855.5)), ('the far East Gate', (620.5, 992.5)), ('the Great Hall steps', (300.5, 975.5))):
+    r = pq.evaluate("""([px, py]) => { const S = __SF, P = S.P, A = S.ABL; P.x = px; P.y = py; P.hidden = false; S.P.hp = S.SF.maxHp(P) * 100; for (const g of S.LIFE.npcs) if (g.role === 'guard') g.foe = null;
+      const vic = S.ents.find(e => e.kind === 'npc' && e.life && e.life.prof === 'citizen'); vic.x = px + 1.2; vic.y = py; S.lawCrime(P, vic, 'attack'); const n0 = S.notoOf(P);
+      let hit = null; for (let t = 0; t < 40 && !hit; t += .1) { S.update(.1); const g = S.LIFE.npcs.find(g => g.role === 'guard' && g.foe === P); if (g) hit = [g.name, Math.round(Math.hypot(g.x - px, g.y - py)), t.toFixed(1)]; }
+      return { noto: n0, hit, region: S.lawRegion(px, py) }; }""", [px, py])
+    check(r['noto'] == 'criminal' and r['region'] == 'abeerdoom' and r['hit'] is not None, f"a crime at {label} brings the watch after the offender ({r['hit']})", r)
+  r = pq.evaluate("""() => { const S = __SF, P = S.P; const n0 = S.LAWF.cries || 0; P.x = 288.5; P.y = 1120; for (const g of S.LIFE.npcs) g.foe = null; S.lawCallOut(); return { cries: (S.LAWF.cries || 0) - n0, log: S.LOG.slice(-1)[0] && (S.LOG.slice(-1)[0].t || S.LOG.slice(-1)[0]) }; }""")
+  check(r['cries'] == 0, 'saying "Guards!" with no criminal in sight summons nobody', r)
+  pq.close()
   # 6. the two banks share one ledger: deposit a marked item at West Bank, save, reload, withdraw it at East Bank, exactly one copy
   r = run(pg, """const ring = S.SF.newItem('ring', 1, { name: 'Tess’s marked ring', mark: 'abeerdoom-test' }); P.pack.items.push(ring);
     const wb = npcNamed('Aldous'); tp(wb.x, wb.y + 1.4); talkTo('Aldous'); out.panel1 = S.PANEL_K; S.ACT.dep({ u: ring.uid }); S.closePanel(); S.save();
@@ -165,8 +229,8 @@ with sync_playwright() as p:
   # 7. the court: Lord Scottish on his throne in the Great Hall, an audience by day, closed at night; the chamberlain and herald know the hours
   r = run(pg, """const k = npcNamed('Lord Scottish'); out.king = k && { x: k.x, y: k.y, inside: (S.insideBuild(k.x, k.y) || {}).id, role: k.role }; const said = [];
     const orig = k && k.say; S.setHour && 0; out.open = S.abCourtOpen(); tp(S.AB.anchors.audience.x, S.AB.anchors.audience.y); P.sel = k; S.interact(); step(8); out.aud = (P.cx.abAud || {}).n || 0; out.objAfter = S.questObjective();
-    out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
-    out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom').length;
+    out.offPost = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && !(e.life && e.life.shift !== undefined) && e.home && Math.hypot(e.x - e.home.x, e.y - e.home.y) > 3).map(e => [e.name, e.x, e.y]);
+    out.chamberlain = !!npcNamed('Chamberlain'); out.herald = !!npcNamed('Herald'); out.guards = S.ents.filter(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom' && !(e.life && e.life.shift !== undefined)).length;
     out.services = ['banker', 'healer', 'smith', 'provisioner', 'innkeeper', 'mage', 'reagents', 'tailor', 'fishmonger', 'stable', 'jeweller', 'carpenter', 'tanner', 'armourer', 'fletcher', 'weaponsmith', 'miner'].filter(r => !S.ents.some(e => e.kind === 'npc' && e.role === r && e.town === 'abeerdoom'));""")
   check(r['king'] and r['king']['inside'] == 'ab_hall' and r['king']['role'] == 'king', 'Lord Scottish stands at his throne inside the Great Hall', r['king'])
   check((not r['open']) or r['aud'] >= 1, f"speaking to Lord Scottish during court hours opens an audience (court open: {r['open']}, audiences: {r['aud']})", r)
@@ -175,7 +239,7 @@ with sync_playwright() as p:
   check(r['chamberlain'] and r['herald'] and r['guards'] >= 15 and not r['services'], f"the chamberlain, the herald, {r['guards']} guards and every service keeper are in place", r)
   # 8. stations and signs
   r = run(pg, """out.st = S.STATIONS.filter(s => s.town === 'abeerdoom').map(s => s.k).sort(); out.signs = S.ANN.signs.filter(s => S.zoneAt(Math.floor(s.x), Math.floor(s.y)) === 'abeerdoom').length; out.gate = !!S.ANN.gates.find(g => g.id === 'abeerdoom'); out.boat = !!S.ANN.routes.find(r => r.id === 'royal');""")
-  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
+  check(r['st'] == ['anvil', 'anvil', 'bench', 'bench', 'fire', 'forge', 'forge', 'still'] and r['signs'] >= 5 and r['gate'] and r['boat'], f"the Kingsforge, the mine forge, the joinery benches, the Castle Kitchens hearth, the Mortar & Moon alchemy still, {r['signs']} signposts, the Abeerdoom moongate and the royal packet are in place", r)
   # 8b. the King's Mine: a mountain and a cave floor that are ore everywhere (UO-style), a pickaxe brings ore out of both
   r = run(pg, """let cliff = 0, floor = 0, reach = 0; const [x0, y0, x1, y1] = S.AB_PLAN.mine.rect;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const m = S.AB.mine && S.abMineAt(x, y), n = S.nodeAt(x, y); if (m === 1 && n && n.skill === 'mining') cliff++; if (m === 2 && n && n.skill === 'mining') floor++; }
@@ -248,7 +312,7 @@ with sync_playwright() as p:
   check(r['state'] == 'active' and r['step'] == 1 and 'barracks yard' in r['obj2']['t'],
         f"Accept starts A Blade for the Watch; with the starter sword in hand the objective is the yard ({r['obj2']['t']})", r)
   # the walker clears every creature at the start of each run, so the drill is spawned and fought inside one run (a rat still fighting you may finish its fight)
-  # a guard's kill, a spell's kill and a pet's kill give no credit; your own blade does, on yard rats and on any other rat
+  # a guard's kill, a spell's kill and a pet's kill give no credit; your own blade does, on the practice rats only (QA B03-001)
   r = run(pg, """const y = S.questObjective().at; tp(y.x, y.y + 2.5); S.TUT_PRACTICE.yard.next = 0; step(2); const rats = () => S.ents.filter(e => e.quest === 'yard' && !e.gone && e.hp > 0);
     out.spawned = rats().length; out.onGuarded = rats().every(m => S.protAt(Math.floor(m.x), Math.floor(m.y)));
     const guard = S.ents.find(e => e.kind === 'npc' && e.role === 'guard' && e.town === 'abeerdoom'); const r0 = rats()[0]; S.damageMon(r0, 999, 'phys', guard); out.guardKill = S.gq('BW1').p[1] || 0;
@@ -318,6 +382,50 @@ with sync_playwright() as p:
   r = run(pg, """const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); const wt = document.querySelector('[data-a=tab][data-t=work]'); if (wt) wt.click(); const txt = document.querySelector('#panel').innerText;
     out.label = txt.includes('Come back at Blacksmithy 10') && txt.includes('lesson'); out.btn = !!document.querySelector('[data-a=gqacc][data-q=ED1]'); S.ACT.gqacc({ q: 'ED1' }); out.s = S.gq('ED1').s; out.bars = SF.count(P.pack, 'ironbar');""")
   check(r['label'] and not r['btn'] and r['s'] == 'none' and r['bars'] == 0, 'below Blacksmithy 10 Tobias offers a lesson and labels the dagger for later; nothing is handed over', r)
+  # QA Batch 03 Stage 1 (B03-001..006, 008): tutorial integrity
+  pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400)
+  pg.evaluate("() => __CC.quick({ name: 'Integ', template: 'swordsman', town: 'abeerdoom', skills: [['swordsmanship', 50], ['blacksmithy', 50]] })"); pg.wait_for_timeout(1200)
+  # B03-001/002: only the practice creatures count; an ordinary rat or skeleton killed with your own blade gives no credit
+  r = run(pg, """S.Q.guild = S.Q.guild || {}; S.Q.guild.BW1 = { s: 'active', p: [], at: 0 }; S.Q.guild.CG1 = { s: 'active', p: [], at: 0 };
+    const mk = (type, x, y) => S.addEnt({ kind: 'mon', type, x, y, hp: 20, max: 20, state: 'idle', home: { x, y }, sect: 0, ward: 0, purse: 0 });
+    const kill = m => { P.sel = m; S.damageMon(m, 999, 'phys', P, { w: SF.weaponOf(P.equip.weapon) }); };
+    kill(mk('rat', P.x + 2, P.y)); kill(mk('skeleton', P.x - 2, P.y)); out.ordinary = [S.gq('BW1').p[1] || 0, S.gq('CG1').p[0] || 0];
+    const at = S.TUT_SPOT.yard(); tp(at.x, at.y + 2.5); S.TUT_PRACTICE.yard.next = 0; S.TUT_PRACTICE.grave.next = 0; step(2);
+    const pr = S.ents.find(e => e.quest === 'yard' && !e.gone); out.hasPractice = !!pr; if (pr) kill(pr); out.practice = S.gq('BW1').p[1] || 0;""")
+  check(r['ordinary'] == [0, 0] and r['hasPractice'] and r['practice'] == 1, 'an ordinary rat or skeleton killed with your own blade gives no tutorial credit; a practice rat does (B03-001/002)', r)
+  # B03-008: practice creatures leave an empty body, so kills that give no credit cannot farm loot; an ordinary rat still pays gold
+  r = run(pg, """const mk = (q) => S.addEnt({ kind: 'mon', type: 'rat', quest: q, x: P.x + 1.5, y: P.y, hp: 14, max: 14, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 5 });
+    const body = m => { P.sel = m; S.damageMon(m, 999, 'phys', P, { w: SF.weaponOf(P.equip.weapon) }); return S.ents.filter(e => e.kind === 'corpse').pop(); };
+    const a = body(mk('yard')), b = body(S.addEnt({ kind: 'mon', type: 'rat', x: P.x + 1.5, y: P.y, hp: 14, max: 14, state: 'idle', home: { x: P.x, y: P.y }, sect: 0, ward: 0, purse: 5 }));
+    out.practice = a.cont.items.length; out.ordinary = b.cont.items.length;""")
+  check(r['practice'] == 0 and r['ordinary'] >= 1, f"a practice rat leaves an empty body; an ordinary rat still leaves loot ({r['practice']} vs {r['ordinary']} items)", r)
+  # B03-006: a practice creature never rises on top of you or of another actor
+  r = run(pg, """for (const e of S.ents.slice()) if (e.quest === 'yard') S.rmEnt(e); S.Q.guild.BW1 = { s: 'active', p: [0, 0], at: 0 };
+    const at = S.TUT_SPOT.yard(); tp(at.x, at.y); const blocker = S.addEnt({ kind: 'mon', type: 'rat', x: at.x + 1, y: at.y, hp: 20, max: 20, state: 'idle', home: { x: at.x, y: at.y }, sect: 0, ward: 0, purse: 0 });
+    S.TUT_PRACTICE.yard.next = 0; S.tutTick(); const rs = S.ents.filter(e => e.quest === 'yard' && !e.gone);
+    out.n = rs.length; out.minP = Math.min(...rs.map(m => Math.hypot(m.x - P.x, m.y - P.y))); out.minB = Math.min(...rs.map(m => Math.hypot(m.x - blocker.x, m.y - blocker.y)));""")
+  check(r['n'] == 2 and r['minP'] >= 1.2 and r['minB'] >= .8, f"practice rats rise clear of the player (nearest {r['minP']:.2f}) and of another creature ({r['minB']:.2f})", r)
+  # B03-005: a refused grant puts the pack back exactly, even with several stacks of one id with different metadata
+  r = run(pg, """S.Q.guild.ED1 = undefined; delete S.Q.guild.ED1; const c = P.pack; c.items.length = 0; const cp = SF.EQ.capFor(P);
+    c.items.push(SF.newItem('ironbar', 1)); c.items.push(Object.assign(SF.newItem('ironbar', 2), { q: 60 }));
+    const ki = SF.ITEMS.ironbar.kg, ks = SF.ITEMS.strap.kg, ka = SF.ITEMS.arrow.kg, LEAVE = 3 * ki + 1.5 * ks;   // weight is the only cap: leave room for the 3 bars (they join a stack) but not for the 3 straps
+    let free = cp.kg - SF.containerKg(c); const nb = Math.max(0, Math.floor((free - LEAVE) / ki) - 1); c.items.push(Object.assign(SF.newItem('ironbar', nb || 1), { q: 77 })); free = cp.kg - SF.containerKg(c);
+    const na = Math.floor((free - LEAVE) / ka); if (na > 0) c.items.push(Object.assign(SF.newItem('arrow', na), { q: 88 })); out.left = +(cp.kg - SF.containerKg(c) - 3 * ki).toFixed(2); out.need = +(3 * ks).toFixed(2);
+    const snap = JSON.stringify(c.items); const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); S.ACT.gqacc({ q: 'ED1' });
+    out.state = S.gq('ED1').s; out.same = JSON.stringify(c.items) === snap; out.bars = [c.items[0].qty, c.items[1].qty, c.items[1].q];""")
+  check(r['state'] == 'none' and r['same'] and r['bars'] == [1, 2, 60], 'a refused practice-materials grant leaves the pack exactly as it was (same stacks, same metadata)', r)
+  # B03-003/004: ED1 needs an Abeerdoom anvil and the very dagger you forged; a bought or sold-and-replaced dagger is refused
+  r = run(pg, """const c = P.pack; c.items.length = 0; for (const e of S.ents.slice()) if (e.quest) S.rmEnt(e);
+    const t = npcNamed('Tobias Ironhand'); tp(t.x, t.y + 1.5); talkTo('Tobias Ironhand'); S.ACT.gqacc({ q: 'ED1' }); out.s = S.gq('ED1').s;
+    S.questEvent({ type: 'make', rid: 'dagger', out: 'dagger', mat: 'iron', qty: 1, uid: 999999, stn: 'anvil', town: 'mynoc' }); out.otherTown = S.gq('ED1').p[0] || 0;
+    S.questEvent({ type: 'make', rid: 'dagger', out: 'dagger', mat: 'iron', qty: 1, uid: 999998, stn: 'forge', town: 'abeerdoom' }); out.otherStation = S.gq('ED1').p[0] || 0;
+    const a = S.TUT_SPOT.anvil(); tp(a.x, a.y); step(15); S.setRng(() => 0); S.startCraft('dagger', 1, 'iron'); step(5); S.setRng(lcg(31));
+    out.made = S.gq('ED1').p[0] || 0; const mine = c.items.find(i => i.id === 'dagger'); out.own = (S.gq('ED1').own || []).includes(mine.uid);
+    c.items.splice(c.items.indexOf(mine), 1); const swap = Object.assign({}, mine, { uid: SF.newItem('dagger', 1).uid }); c.items.push(swap); out.swapReady = S.gqReady('ED1');
+    c.items.splice(c.items.indexOf(swap), 1); c.items.push(mine); out.ownReady = S.gqReady('ED1');
+    delete S.gq('ED1').own; c.items.splice(c.items.indexOf(mine), 1); c.items.push(swap); out.legacyReady = S.gqReady('ED1');""")
+  check(r['s'] == 'active' and r['otherTown'] == 0 and r['otherStation'] == 0 and r['made'] == 1 and r['own'], 'a dagger forged at another town\'s anvil or at a forge gives no credit; the forged dagger is recorded', r)
+  check(r['swapReady'] is False and r['ownReady'] is True and r['legacyReady'] is True, 'Tobias takes only the dagger you forged, not an identical one that replaced it; a save made before this fix keeps the old rule', r)
   # 8c. the cemetery: an iron fence closed but for the gate, the mausoleum and the chapel, rows of graves with open pits (cemetery kit)
   r = run(pg, """const [X0, Y0, X1, Y1] = S.AB_PLAN.grave, x0 = X0 + 4, y0 = Y0 + 4, x1 = X1 - 4, y1 = Y1 - 4; let fence = 0, gaps = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (x === x0 || x === x1 || y === y0 || y === y1) { if (S.tAt(x, y) === S.T.FN) fence++; else gaps.push([x, y]); }
@@ -369,6 +477,13 @@ with sync_playwright() as p:
     out.walkOut = walk([[k.door.x + .5, k.door.y - .8], [k.door.x + .5, k.door.y + 1.5], [k.door.x + .5, k.door.y - .8], [k.x + 2.5, k.y + 3.5]]);""")
   check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'fire' and r['fish'] == 0 and r['grilled'] == 1 and r['walkOut']['ok'],
         f"the Castle Kitchens hearth at {r['f']} is a public cooking fire: walked in through the door, Interact opens cooking, one fish grills; the doorway still works both ways", r)
+  r = run(pg, """const m = S.AB.b.mortar, f = S.STATIONS.find(s => s.k === 'still' && s.town === 'abeerdoom'); out.f = f && [f.x, f.y]; out.inside = f && f.x > m.x && f.x < m.x + m.w - 1 && f.y > m.y && f.y < m.y + m.h - 1; out.tile = f && S.tAt(f.x, f.y) === S.T.ST;
+    tp(m.door.x + .5, m.door.y - 1.5); out.walkIn = walk([[m.door.x + .5, m.door.y + .8], [f.x + .5, f.y + 1.5]]); P.pack.items.push(SF.newItem('blacksalt', 1), SF.newItem('vial', 1)); P.sel = null; S.interact(); out.panel = S.PANEL_K; out.st = S.CUI && S.CUI.st;
+    S.setRng(() => 0); S.startCraft('poison_lesser', 1, null); step(6); S.setRng(lcg(13)); out.salt = SF.count(P.pack, 'blacksalt'); out.poison = SF.count(P.pack, 'poison_lesser');""")
+  check(r['inside'] and r['tile'] and r['walkIn']['ok'] and r['panel'] == 'craft' and r['st'] == 'still' and r['salt'] == 0 and r['poison'] == 1,
+        f"Mortar & Moon has an alchemy still at {r['f']}: walked in through the door, Interact opens the still, a vial of lesser poison is brewed (Abeerdoom had no still before)", r)
+  r = pg.evaluate("""() => { const S = __SF, t = k => { S.openCraft(k); const x = document.querySelector('#panel').innerText.split('\\n')[0]; S.closePanel(); return x; }; return { scribe: t('scribe'), map: t('map'), still: t('still'), fire: t('fire'), bench: t('bench') }; }""")
+  check(r == {'scribe': 'Inscription', 'map': 'Cartography', 'still': 'Alchemy still', 'fire': 'Cooking fire', 'bench': 'Workbench'}, "every crafting panel has a title (Inscription and Cartography used to read 'undefined')", r)
   # 10b. SF-QA-034: the capital teaches Carpentry, Lumberjacking (the joiner's Lessons tab) and Hiding, Lockpicking, Stealing (the dock fixer)
   pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(400); pg.evaluate("() => __CC.quick({ name: 'Wood', template: 'carpenter', town: 'abeerdoom' })"); pg.wait_for_timeout(900)
   r = run(pg, """const j = S.ents.find(e => e.kind === 'npc' && e.role === 'carpenter' && e.town === 'abeerdoom'), f = S.ents.find(e => e.kind === 'npc' && e.role === 'rogue' && e.town === 'abeerdoom');
