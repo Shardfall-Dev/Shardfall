@@ -1,0 +1,55 @@
+"""3D paper doll in Chrome (GM equipment Stage 4): the Character window draws the character's own world figure (front view),
+so each worn piece layers on the body in its material colour. Checks: a canvas is drawn, it changes with the gear, valorite
+plate leans blue, a mixed set shows mail, leather and a coif together, the doll matches what the world draws, and both bodies work.
+    python3 tests/paperdoll-smoke/run.py Shardfall_vX.html [chrome]   (screenshots in $PAPERDOLL_SHOTS, default /tmp/paperdoll-shots)"""
+import http.server, os, socketserver, sys, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); BUILD = os.path.relpath(os.path.abspath(sys.argv[1]), ROOT).replace(os.sep, '/')
+CHROME = os.environ.get('CHROME') or (sys.argv[2] if len(sys.argv) > 2 else None)
+SHOTS = os.environ.get('PAPERDOLL_SHOTS', '/tmp/paperdoll-shots'); os.makedirs(SHOTS, exist_ok=True)
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k): super().__init__(*a, directory=ROOT, **k)
+    def log_message(self, *a): pass
+srv = socketserver.TCPServer(('127.0.0.1', 0), Quiet)
+threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = 'http://127.0.0.1:%d/%s' % (srv.server_address[1], BUILD)
+fails = []
+def ok(c, m): print(('ok   ' if c else 'FAIL ') + m); c or fails.append(m)
+mk = lambda i, m=None: {'id': i, 'material': m, 'qty': 1} if m else {'id': i, 'qty': 1}
+PLAIN = {}
+VAL = {'chest': mk('plate_chest', 'valorite'), 'legs': mk('plate_leggings', 'valorite'), 'arms': mk('plate_arms', 'valorite'), 'hands': mk('plate_gauntlets', 'valorite'),
+       'head': mk('plate_helm', 'valorite'), 'neck': mk('plate_gorget', 'valorite'), 'belt': mk('belt'), 'weapon': mk('warmace', 'valorite'), 'shield': mk('heater_shield', 'valorite')}
+MIX = {'chest': mk('chain_tunic', 'golden'), 'legs': mk('leather_leggings', 'spined'), 'head': mk('chain_coif', 'verite'), 'weapon': mk('sword', 'copper')}
+ROBE = {'robe': mk('robe')}
+STATS = """() => { const c = document.querySelector('#eqpd'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0, r = 0, g = 0, b = 0, key = 0;
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; n++; r += d[i]; g += d[i + 1]; b += d[i + 2]; key = (key * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; } return { n, r: r / Math.max(1, n), g: g / Math.max(1, n), b: b / Math.max(1, n), key }; }"""
+with sync_playwright() as p:
+    b = p.chromium.launch(**({'executable_path': CHROME} if CHROME else {}), args=['--no-sandbox', '--mute-audio'])
+    for body in ('male', 'female'):
+        pg = b.new_page(viewport={'width': 1280, 'height': 800}, device_scale_factor=2); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(URL); pg.wait_for_timeout(300); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
+        pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'look': {'body': body}}); pg.wait_for_function('window.__SF && __SF.P'); pg.wait_for_timeout(1200)
+        pg.keyboard.press('c'); pg.wait_for_timeout(400)
+        if not pg.is_visible('#eqwin'): pg.keyboard.press('c'); pg.wait_for_timeout(400)
+        res = {}
+        for name, eq in [('plain', PLAIN), ('valorite', VAL), ('mixed', MIX), ('robe', ROBE)]:
+            pg.evaluate("e => { __SF.P.equip = e; }", eq); st = None
+            prev = None
+            for _ in range(80):   # sample once the doll is stable (same pixels twice, 300 ms apart), not mid-load while sheets and tints arrive
+                pg.wait_for_timeout(300); st = pg.evaluate(STATS)
+                if st and st['n'] > 600 and prev is not None and st['key'] == prev: break
+                prev = st and st['key']
+            res[name] = st; ok(st is not None and st['n'] > 600, '%s %s: the doll canvas is drawn (%s px)' % (body, name, st and st['n']))
+            pg.query_selector('#eqwin').screenshot(path='%s/%s_%s.png' % (SHOTS, body, name))
+        keys = {k: v['key'] for k, v in res.items() if v}
+        ok(len(set(keys.values())) == 4, '%s: four gear sets give four different dolls' % body)
+        v = res['valorite']; ok(v and v['b'] > v['r'] * 1.15, '%s: valorite plate leans blue (r %.0f g %.0f b %.0f)' % (body, v['r'], v['g'], v['b']))
+        # the doll is the world's figure: the same call the world makes
+        same = pg.evaluate("""() => { const c = document.querySelector('#eqpd'), d = document.createElement('canvas'); d.width = c.width; d.height = c.height; __SF.paintPlayerDoll(d);
+          return c.toDataURL() === d.toDataURL(); }"""); ok(same, '%s: the Character window shows exactly what paintPlayerDoll draws' % body)
+        pg.evaluate("e => { __SF.P.equip = e; }", VAL); pg.wait_for_timeout(1500)
+        pg.evaluate("() => { __SF.P.ghost = true; }"); pg.keyboard.press('c'); pg.wait_for_timeout(300); pg.keyboard.press('c'); pg.wait_for_timeout(1500)
+        ok(pg.evaluate(STATS) is not None, '%s: a ghost still gets a doll' % body)
+        ok(not errs, '%s: no page errors %s' % (body, errs[:2])); pg.close()
+    b.close()
+print('\n%d failed' % len(fails) if fails else '\nall paper doll checks passed'); sys.exit(1 if fails else 0)

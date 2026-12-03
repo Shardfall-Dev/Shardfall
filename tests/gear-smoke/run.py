@@ -165,10 +165,10 @@ with sync_playwright() as p:
     check(on_ms < max(40, off_ms * 3), 'many NPCs stay within budget (cached strips, no per-frame rebuilds)', [on_ms, off_ms])
     for _ in range(40): J(pg, FRAME)
     sc = J(pg, "__SF.screenOf(__SF.P)"); pg.screenshot(path=f'{shots}/crowd.png', clip={'x': sc['x'] - 260, 'y': sc['y'] - 200, 'width': 520, 'height': 330})
-    # bag icons for items with no painted icon of their own
+    # bag icons: the bone helm has its own tile now (v1.0.5), so any picture of its own counts
     J(pg, "(() => { const S = __SF, it = S.SF.EQ.make('bone_helm'); S.SF.addItem(S.P.pack, it); })()")
     J(pg, "__SF.openPanel('bag')"); pg.wait_for_timeout(200)
-    check(J(pg, "!!document.querySelector('.gearico[data-icon=bone_helm]')"), 'the backpack shows the painted art for an item with no icon of its own')
+    check(J(pg, "!!document.querySelector('.bagico[data-icon=bone_helm]')"), 'the backpack shows a real icon for the bone helm (it has its own tile since the bag-icon pack v1.0.5)')
     check(not errs, 'no page errors (persistence, NPCs)', errs[:3]); ctx.close()
 
     # ================= phone =================

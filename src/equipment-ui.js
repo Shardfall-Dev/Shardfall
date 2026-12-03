@@ -22,11 +22,14 @@ const isDefaultMat = (d, m) => !m || m === 'iron' || m === 'regular' || m === 'p
 const baseBagIcon = bagIcon;
 bagIcon = function (it, size) {
   const d = SF.ITEMS[it.id]; if (!d) return baseBagIcon(it, size);
-  if (!d.fam) return baseBagIcon(it, size);
-  const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = isDefaultMat(d, m) ? '' : `<b class="matchip" style="background:${col}"></b>`;
   const r = BAG_ICONS.rect[it.id] || (d.icon && BAG_ICONS.rect[d.icon]);
+  // GM-003 / GM-006: the painted tile itself takes the material's colour (src/mattint.js), for armour and weapons alike; no badge needed
+  const tu = r && typeof matIconUrl === 'function' ? matIconUrl(r, matTintSpec(it)) : null;
+  if (tu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" data-mat="${esc(SF.matOf(it) || '')}" style="width:${size}px;height:${size}px;background-image:url(${tu});background-size:contain;background-position:center"></i>`;
+  if (!d.fam) return baseBagIcon(it, size);
+  const m = SF.matOf(it), col = EQ.matColor(d.fixedMat || m), chip = '';   // no corner badge (Asmax 2026-12-02): the art or the silhouette itself is in the material's colour
   const gu = !r && gearIconUrl(it);   // no painted icon of its own: its piece of the new equipment art, in its materials (when on)
-  if (gu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-image:url(${gu});background-size:contain;background-position:center">${chip}</i>`;
+  if (gu) return `<i class="bagico gearico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-image:url(${gu});background-size:contain;background-position:center"></i>`;
   if (r) { const k = size / r[2]; return `<i class="bagico" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px;background-size:${BAG_ICONS.w * k}px ${BAG_ICONS.h * k}px;background-position:${-r[0] * k}px ${-r[1] * k}px">${chip}</i>`; }
   return `<i class="bagglyph eqglyph" aria-hidden="true" data-icon="${esc(it.id)}" style="width:${size}px;height:${size}px">${eqSvg(d.slot, col, Math.round(size * .86))}${chip}</i>`;
 };
@@ -48,8 +51,10 @@ function tipLines(it) {
     if (d.fixedMat || m) L.push(['Material', EQ.matLabel(d.fixedMat || m) + (it.sec ? ' · studs ' + EQ.matLabel(it.sec) : '')]);
     if (d.cat === 'shield') L.push(['Shield AR', f1w(EQ.shieldAR(it)) + ' · parry with Parrying']);
     else if (d.cat !== 'jewelry') L.push(['Armor protection', f1w(EQ.protection(it)) + (d.slot && EQ.SLOT[d.slot].regions.length ? ' · ' + EQ.SLOT[d.slot].regions.map(g => EQ.REGION_N[g]).join(', ') + ' ' + Math.round(EQ.coverage(d.slot) * 100) + '%' : '')]);
-  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const [a, b] = dmgRange(w), mb = (m && SF.METAL_DMG[m]) || 0;
-    L.push(['Damage', a + '–' + b + (it.quality === 'exceptional' ? ' (+4)' : '') + (mb ? ` (+${mb} ${SF.matName(m)})` : '') + ' · ' + typeText(w)]);
+  } else if (w) { L.push(['Weapon', `${SF.SKILL[w.skill].n} · ${w.two ? 'two-handed' : 'one-handed'}`]); const dm = SF.itemDamage(it), [a, b] = dm.base;
+    const parts = [dm.quality ? (dm.quality > 0 ? '+' : '−') + Math.abs(dm.quality) + ' ' + (it.quality === 'exceptional' ? 'exceptional' : 'poor') : '', dm.metal ? `+${dm.metal} ${SF.matName(dm.metalName)}` : ''].filter(Boolean);
+    L.push(['Damage', a + '–' + b + (parts.length ? ' (' + parts.join(', ') + ') → ' + dm.range[0] + '–' + dm.range[1] : '') + ' · ' + typeText(w)]);
+    L.push(['Your damage', (() => { const sc = SF.damageScale({ tactics: P ? sv('tactics') : 0, anatomy: P ? sv('anatomy') : 0, str: P ? P.str : 50 }); return Math.floor(dm.range[0] * sc) + '–' + Math.floor(dm.range[1] * sc) + ' with your skills'; })()]);
     L.push(['Speed', w.int.toFixed(1) + ' s · you: ' + youDelay(w).toFixed(2) + ' s']);
     L.push(['Reach', (w.ammo ? w.reachTiles + ' tiles · ' + w.ammo + 's' : w.reachTiles + (w.reachTiles > 1 ? ' tiles' : ' tile'))]);
     if (m && !d.fam) L.push(['Material', SF.matName(m)]);
@@ -76,7 +81,7 @@ function compareLines(it) {
   const cur = P.equip[d.slot]; if (cur === it) return '';
   const row = (k, dv, goodUp) => { if (Math.abs(dv) < .05) return ''; const good = goodUp ? dv > 0 : dv < 0; return `<span class="${good ? 'up' : 'dn'}">${k} ${sgn(dv)}</span>`; };
   let h = '';
-  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const av = x => { const r = dmgRange(x); return (r[0] + r[1]) / 2; }; h += row('avg damage', av(a) - av(b), true) + row('swing s', a.int - b.int, false); } }
+  if (d.slot === 'weapon') { const a = SF.weaponOf(it), b = cur ? SF.weaponOf(cur) : SF.WEAPONS.unarmed; if (a && b) { const ia = SF.itemDamage(it), ib = cur ? SF.itemDamage(cur) : null; h += row('avg damage', ia.avg - (ib ? ib.avg : (b.dmg[0] + b.dmg[1]) / 2), true) + row('swing s', a.int - b.int, false); } }
   else if (d.cat === 'shield') h += row('shield AR', EQ.shieldAR(it) - (cur ? EQ.shieldAR(cur) : 0), true);
   else if (d.cat !== 'jewelry') h += row('protection', EQ.protection(it) - (cur ? EQ.protection(cur) : 0), true);
   h += row('weight', SF.itemWt(it) - (cur ? SF.itemWt(cur) : 0), false);
@@ -159,13 +164,20 @@ function eqStatsHtml() {
 /* the paper doll figure: the traveller's front cell, in this character's skin tone and cloak colour (cached per look) */
 const DOLL = { key: '', src: '' };
 function dollSrc() { const k = SF.CREATION.lookKey(P.look); if (k === DOLL.key && DOLL.src) return DOLL.src; const sh = scoutSheet(P.look); if (!sh || !sh.toDataURL) return SCOUT_SRC; DOLL.key = k; DOLL.src = sh.toDataURL(); return DOLL.src; }
+/* the 3D paper doll (Stage 4): a canvas the world's own figure is drawn into; repainted while sheets are still loading */
+const paperdollOk = () => typeof paintPlayerDoll === 'function' && !(typeof H3 !== 'undefined' && H3.off) && typeof HERO3D !== 'undefined';
+const dollSig = () => JSON.stringify([SF.CREATION.lookKey(P.look), !!P.ghost, Object.keys(P.equip || {}).sort().map(k => { const i = P.equip[k]; return i ? [k, i.id, i.material, i.sec, i.dye] : null; })]);
+function paintEqDoll(tries) {
+  clearTimeout(EQW.pdT); const cv = $('#eqpd'); if (!cv) return; let r = 0; try { r = paintPlayerDoll(cv); } catch (e) { r = 0; }
+  if (r === 1 && (tries || 0) < 40) EQW.pdT = setTimeout(() => paintEqDoll((tries || 0) + 1), 150);
+}
 function renderEqWin(force) {
   const el = $('#eqwin'); if (!el) return;
   const open = !!(P && SETTINGS.eqOpen && !SCREEN); document.body.classList.toggle('eqopen', open);
   if (!open) { if (!el.hidden) { el.hidden = true; EQW.html = ''; if (typeof winClosed === 'function') winClosed('eqwin'); } return; }
   const fine = typeof FINE !== 'undefined' && FINE.matches, det = !!SETTINGS.charDetails;
   let h = `<div class="eqh sfh" data-eqmove><b>${esc(P.name)}</b><span class="note">${esc(SF.CREATION.title(P))}</span><button class="gtog war${P.war ? ' on' : ''}" data-a="war" aria-pressed="${!!P.war}" title="War / peace mode (Tab)">${P.war ? 'War' : 'Peace'}</button><button class="gtog${gearOn() ? ' on' : ''}" data-a="gearart" aria-pressed="${gearOn()}" title="Medieval equipment art (preview): layered paper doll and world sprites">New art</button><button class="x" data-a="eqclose" aria-label="Close character">×</button></div><div class="eqb">`;
-  h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
+  h += `<div class="eqdoll"><div class="eqcol eqcol-l" role="group" aria-label="Armour">${EQ_LEFT.map(eqSlotHtml).join('')}</div><div class="eqfig" data-drop="eq:auto">${(gearOn() && gearDollSrc(P)) ? `<img class="gdoll" src="${gearDollSrc(P)}" alt="${esc(P.name)} in the equipment worn" draggable="false">` : paperdollOk() ? `<canvas class="pdoll" id="eqpd" width="64" height="96" role="img" aria-label="${esc(P.name)} wearing the equipment shown" data-sig="${esc(dollSig())}"></canvas>` : `<i class="doll" style="background-image:url(${dollSrc()})"></i>`}${P.ghost ? '<span class="note">ghost</span>' : ''}</div><div class="eqcol eqcol-r" role="group" aria-label="Clothing and neck">${EQ_RIGHT.map(eqSlotHtml).join('')}</div>`;
   h += `<div class="eqside"><div class="eqrow" role="group" aria-label="Hands and jewellery">${EQ_BOTTOM.map(eqSlotHtml).join('')}</div>${eqKeyStats()}</div></div>`;
   h += `<button class="eqdetb" data-a="chardetails" aria-expanded="${det}">${det ? '▾' : '▸'} Details</button>`;
   if (det) h += `<div class="eqdet">${eqStatsHtml()}</div>`;
@@ -174,7 +186,7 @@ function renderEqWin(force) {
   const ae = document.activeElement, keep = ae && el.contains(ae) && ae.dataset ? [ae.dataset.a, ae.dataset.s, ae.dataset.k] : null;
   const b = el.querySelector('.eqb'), st = b ? b.scrollTop : 0, appear = el.hidden; el.innerHTML = h; el.hidden = false; const nb = el.querySelector('.eqb'); if (nb) nb.scrollTop = st;
   if (keep && keep[0]) { const q = el.querySelector(`[data-a="${keep[0]}"]${keep[1] ? `[data-s="${keep[1]}"]` : ''}${keep[2] ? `[data-k="${keep[2]}"]` : ''}`); if (q) q.focus({ preventScroll: true }); }
-  placeEqWin(); if (appear && typeof winOpened === 'function') winOpened('eqwin');
+  paintEqDoll(0); placeEqWin(); if (appear && typeof winOpened === 'function') winOpened('eqwin');
 }
 /* the phone's safe area (iPhone camera island, rounded corners, home bar): read once from a probe, again on resize / rotation */
 const SAFE = { t: 0, r: 0, b: 0, l: 0, ok: false };

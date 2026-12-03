@@ -132,3 +132,5 @@ time_utc	batch	creature	tool	job_id	credits	status	notes
 2026-12-02T22:47Z	anim-v1.2	hero-male	animate3DModelPreset idle_1h_sword	cfecd0b7-d868-4da9-92f3-2ca099a32a28	0.5	succeeded	war idle alternative, not used (too relaxed for war mode)
 2026-12-02T22:47Z	anim-v1.2	hero-female	animate3DModelPreset idle_1h_sword	ac07184f-7f6e-47a8-8d78-c2a5b4ddd7c7	0.5	succeeded	war idle alternative, not used (too relaxed for war mode)
 2026-12-02T22:50Z	ledger	update					anim-v1.2 (animation overhaul, owner OK up to 150 cr): 14 preset jobs, 7.0 credits; balance 346.01 before
+2026-12-02T22Z	weapons-3b	katana	create3DModelImage (curved katana retry)	39d07e63-8edb-4068-9ee9-6f15958e0169	0.5	succeeded	discarded: still drawn straight; fixed at 0 credits by tools/art-pipeline/blender/bend_blade.py on the existing katana model
+2026-12-02T22Z	ledger	update					Stage 3b: the register listed 15 Ludo weapons as missing but 14 were already bought (assets/art/ludo/items-roster, owner OK 2026-11-29). Only the scythe was missing and was built in Blender instead (0 credits). Stage 3b spend so far 0.5 credits; balance 346.51 -> 346.01 (getAccount to confirm)

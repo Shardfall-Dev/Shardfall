@@ -29,6 +29,23 @@ with sync_playwright() as p:
         for wid, model in pg.evaluate("Object.entries(__SF.HERO3D.weapons).map(([k, v]) => [k, v[0]])"):
             pg.evaluate("w => { __SF.P.equip.weapon = { id: w, qty: 1 }; }", wid)
             ok(pg.evaluate('__SF.h3Weapon()') == 'weapon_' + model, '%s: %s held -> weapon_%s' % (body, wid, model))
+        # Stage 3b: every combat weapon has a model and sheets of its own on this body (no stand-in), with its attack family's clip, and the idle, walk
+        # and war clips; each sheet is 8 rows of 128 px cells and every direction row has weapon pixels in the Walk clip.
+        missing = pg.evaluate("""() => { const H = __SF.HERO3D, out = []; for (const id of Object.keys(__SF.SF.WEAPONS)) { if (id === 'unarmed') continue;
+              const o = H.weapons[id]; if (!o) { out.push(id + ': no own model'); continue; }
+              const have = (H.have['%s'] || {})['weapon_' + o[0]] || [], need = ['Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', H.families[o[1]]];
+              for (const c of need) if (have.indexOf(c) < 0) out.push(id + ': weapon_' + o[0] + ' lacks ' + c); }
+            return out; }""" % body)
+        ok(not missing, '%s: every combat weapon has its own sheets with all clips %s' % (body, missing[:6]))
+        bad = pg.evaluate("""async () => { const H = __SF.HERO3D, seen = {}, out = [];
+            for (const id of Object.keys(H.weapons)) { const o = H.weapons[id], k = 'weapon_' + o[0]; if (seen[k]) continue; seen[k] = 1;
+              const im = new Image(); im.src = H.base + '%s/' + k + '/Walk.png'; try { await im.decode(); } catch (e) { out.push(k + ': Walk.png did not load'); continue; }
+              const cw = H.cell[0], ch = H.cell[1]; if (im.height !== ch * 8 || (im.width - Math.floor(im.width / cw) * cw)) { out.push(k + ': sheet size ' + im.width + 'x' + im.height); continue; }
+              const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+              let tot = 0, rows = 0; for (let r = 0; r < 8; r++) { const d = g.getImageData(0, r * ch, im.width, ch).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; tot += n; if (n >= 20) rows++; }
+              if (tot < 400 || rows < 6) out.push(k + ': draws in only ' + rows + ' of 8 directions, ' + tot + ' px'); }
+            return out; }""" % body)
+        ok(not bad, '%s: every weapon Walk sheet loads, is 8 rows, and draws in at least 6 of 8 directions (a small blade may hide behind the body in a row) %s' % (body, bad[:6]))
         # v0.91: every registry weapon without its own model draws a real weapon of its attack family, never a tool; the War Mace draws the war mace
         for wid, got, fam, mfam in pg.evaluate("""() => Object.keys(__SF.SF.WEAPONS).filter(id => id !== 'unarmed' && !__SF.HERO3D.weapons[id]).map(id => {
               __SF.P.equip.weapon = { id, qty: 1 }; const g = __SF.h3Weapon(), e = Object.values(__SF.HERO3D.weapons).find(v => 'weapon_' + v[0] === g);
@@ -64,7 +81,9 @@ with sync_playwright() as p:
               ({'legs': 'plate_leggings', 'arms': 'ringmail_sleeves', 'hands': 'leather_gloves'}, {'chest': 'common', 'legs': 'plate', 'feet': 'plate', 'arms': 'chain', 'hands': 'leather'}),
               ({'tunic': 'garment', 'hands': 'plate_gauntlets'}, {'chest': 'work', 'legs': 'work', 'feet': 'work', 'arms': 'work', 'hands': 'plate'}),
               ({'chest': 'chain_tunic', 'legs': 'chain_leggings', 'arms': 'plate_arms', 'hands': 'plate_gauntlets'}, {'chest': 'chain', 'legs': 'chain', 'feet': 'chain', 'arms': 'plate', 'hands': 'plate'}),
-              ({'chest': 'bone_chest', 'legs': 'bone_legs', 'arms': 'bone_arms', 'hands': 'bone_gloves'}, {'chest': 'leather', 'legs': 'leather', 'feet': 'leather', 'arms': 'leather', 'hands': 'leather'})]
+              ({'chest': 'bone_chest', 'legs': 'bone_legs', 'arms': 'bone_arms', 'hands': 'bone_gloves'}, {'chest': 'bone', 'legs': 'bone', 'feet': 'bone', 'arms': 'bone', 'hands': 'bone'}),
+              ({'chest': 'dragon_chest', 'legs': 'dragon_legs', 'arms': 'dragon_arms', 'hands': 'dragon_gloves'}, {'chest': 'dragon', 'legs': 'dragon', 'feet': 'dragon', 'arms': 'dragon', 'hands': 'dragon'}),
+              ({'chest': 'dragon_chest', 'legs': 'leather_leggings', 'arms': 'bone_arms'}, {'chest': 'dragon', 'legs': 'leather', 'feet': 'leather', 'arms': 'bone', 'hands': 'common'})]
     pg.goto(URL); pg.wait_for_selector('[data-c=new], [data-c=cont]'); pg.evaluate('localStorage.clear()'); pg.reload(); pg.wait_for_selector('[data-c=new]')
     pg.evaluate("o => __CC.quick(o)", {'name': 'Tess', 'template': 'swordsman', 'look': {'body': 'male'}}); pg.wait_for_function('window.__SF && __SF.P')
     for eq, want in PIECES:
@@ -88,8 +107,10 @@ with sync_playwright() as p:
         ok(drew, '%s: the robe draws from its own outfit sheet' % body)
     # v0.117: gear pieces (gorget, coif, caps, belt) are overlay sheets; creator colours tint the worn linen
     pg.evaluate("() => { __SF.P.equip = {}; }")
+    HELMS = [('open_helm', 'open'), ('norse_helm', 'open'), ('bascinet', 'open'), ('closed_helm', 'closed'), ('plate_helm', 'closed'), ('great_helm', 'closed'), ('bone_helm', 'closed'), ('dragon_helm', 'closed')]
     GEAR = [('head', 'chain_coif', 'helm_chain_coif'), ('head', 'leather_cap', 'helm_leather_cap'), ('head', 'cloth_cap', 'helm_cloth_cap'), ('neck', 'plate_gorget', 'neck_plate_gorget'),
-            ('neck', 'leather_gorget', 'neck_leather_gorget'), ('neck', 'studded_gorget', 'neck_studded_gorget'), ('belt', 'belt', 'belt_belt')]
+            ('neck', 'leather_gorget', 'neck_leather_gorget'), ('neck', 'studded_gorget', 'neck_studded_gorget'), ('belt', 'belt', 'belt_belt')] + \
+           [('head', h, 'helm_' + ('plate_helm' if h == 'great_helm' else h)) for h, _ in HELMS]
     for slot, iid, job in GEAR:
         got = pg.evaluate("([s, i]) => ({ head: __NPC3D.helmJob, neck: __NPC3D.neckJob, belt: __NPC3D.beltJob })[s](i)", [slot, iid])
         ok(got == job, 'gear %s %s -> %s (%s)' % (slot, iid, job, got))
@@ -116,6 +137,37 @@ with sync_playwright() as p:
         # the face opening counted as see-through pixels inside the coif's outline over the head (the coif ~30, closed helms 10-13);
         # a fixed probe broke when the new idle bowed the head a few pixels
         ok(bare is not None and bare >= 20, 'the chain coif leaves an opening for the face in the south frame (%s see-through px inside its outline)' % bare)
+    # v0.118 remodelled helmets: open helmets leave a hole for the face in the lower half of the head (the outfit's face shows through),
+    # closed helmets cover it and show a dark eye slit or sockets; every frame of every direction has the helmet in it
+    HEAD_JS = """async ([b, job]) => { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + b + '/' + job + '/Idle.png'; });
+        if (!im) return null; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+        const n = im.width / 128, A = (x, y) => g.getImageData(x, y, 1, 1).data; let empty = 0;
+        for (let r = 0; r < 8; r++) for (let f = 0; f < n; f++) { const d = g.getImageData(f * 128, r * 128, 128, 128).data; let o = 0; for (let i = 3; i < d.length; i += 4) o += d[i] > 0; empty += o < 40; }
+        const d = g.getImageData(40, 16, 48, 40).data; let x0 = 99, x1 = -1, y0 = 99, y1 = -1;
+        for (let y = 0; y < 40; y++) for (let x = 0; x < 48; x++) if (d[(y * 48 + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        const cx = Math.round((x0 + x1) / 2), ym = Math.round(y0 + (y1 - y0) * 0.45); let holes = 0, dark = 0;
+        for (let y = ym; y <= Math.min(y1, y0 + 16); y++) for (let x = cx - 3; x <= cx + 3; x++) { const k = (y * 48 + x) * 4; if (!d[k + 3]) holes++; else if ((d[k] + d[k + 1] + d[k + 2]) / 3 < 50) dark++; }
+        return { w: im.width, h: im.height, n, empty, holes, dark, tall: y1 - y0 }; }"""
+    for body in ('male', 'female'):
+        have = pg.evaluate("b => __SF.HERO3D.have[b] || {}", body)
+        for h, kind in HELMS:
+            job = 'helm_' + ('plate_helm' if h == 'great_helm' else h)
+            if job not in have: print('note %s: %s not rendered yet' % (body, job)); continue
+            r = pg.evaluate(HEAD_JS, [body, job])
+            ok(r and r['h'] == 1024 and r['w'] == 128 * r['n'] and r['empty'] == 0, '%s %s: Idle sheet 8 rows of 128 px cells, no empty frame (%s)' % (body, h, r))
+            if kind == 'open': ok(r and r['holes'] >= 4, '%s %s: the face shows through the helmet (%s see-through px under the brow)' % (body, h, r and r['holes']))
+            else: ok(r and r['holes'] <= 2 and r['dark'] >= 2, '%s %s: the face is covered, the eye slit or sockets read dark (%s)' % (body, h, r))
+    # bone and dragon: their own piece sheets, every slot, every clip, both bodies; the dragon is not the bone recoloured in the sheet only
+    for body in ('male', 'female'):
+        have = pg.evaluate("b => __SF.HERO3D.have[b] || {}", body)
+        for st in ('bone', 'dragon'):
+            for sl in ('legs', 'feet', 'chest', 'arms', 'hands'):
+                j = 'piece_%s_%s' % (st, sl)
+                ok(j in have and all(c in have[j] for c in ('Idle', 'Walk', 'Run', 'WarIdle', 'WarWalk', 'Hit', 'Death')), '%s: %s has every clip' % (body, j))
+        col = pg.evaluate("""async b => { const out = {}; for (const st of ['bone', 'dragon']) { const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = __SF.HERO3D.base + b + '/piece_' + st + '_chest/Idle.png'; });
+            if (!im) return null; const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 128, 128, 0, 0, 128, 128);
+            const d = g.getImageData(0, 0, 128, 128).data; let r = 0, gg = 0, bb = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; } out[st] = [r / n, gg / n, bb / n]; } return out; }""", body)
+        ok(col and col['bone'][1] > col['bone'][0] * 0.68 and col['dragon'][1] < col['dragon'][0] * 0.56, '%s: bone chest is pale, dragon chest is red (%s)' % (body, col))
     # creator shirt colour tints the worn linen; undyed trousers stay untinted
     pg.evaluate("() => { __SF.P.equip = {}; __SF.P.look = Object.assign({}, __SF.P.look, { clothHex: '#c02020' }); }")
     t = pg.evaluate("() => __SF.h3ClothTint()")

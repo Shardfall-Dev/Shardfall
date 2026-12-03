@@ -61,6 +61,8 @@ All Python tools use the standard library only (Pillow for the image ones), so t
 | `armor_stage1.py` | Armor stage 1 end to end: master (walk_forward as Walk), every outfit, layered renders with depth, layer_check, sf_pack, mask snap, per-frame order, previews and recolour demo, published to `assets/art/blender/armor-stage1/`. Report: `docs/art/ARMOR_PRODUCTION_STAGE1.md`. | 0 |
 | `configs/armor_render_template.json` | Shared render settings for the armor outfits (no shadows, matte). | — |
 | `test_armor_sets.py` | Checks `armor_sets_v1.json` (references, slots, at most two recolourable channels, reference colours) and the published results. | 0 |
+| `blender/helm_shapes.py` | The remodelled helmets (2026-12-02): open, norse, bascinet, closed, plate/great, bone and dragon helms as rigid shells on the Head bone, measured from the rig (both bodies). Face openings, eye slits, spectacle rings and sockets are cut from a ring grid; trim is the secondary material; the inside and cut edges are dark, and the body holdout loses the covered head vertices so the face shows through open helmets and slits read dark on closed ones. Called by `make_gear_piece.py`. | 0 |
+| `blender/make_scale_set.py` | Bone and dragon armour (bible M14): plates cut from the body (its weights), lifted onto the fitted leather outfit by ray cast, Solidify with dark lashing on the edges; ribs, sternum, spine, pauldrons, bands, vambraces, knee cops, shin plates, hand and foot plates. `--pattern bone` (ivory) or `dragon` (the same geometry in red scale). Run by `build_hero3d.py` for the `pieces.derived` sets. | 0 |
 
 ## Running it
 
