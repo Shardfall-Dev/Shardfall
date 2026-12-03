@@ -141,7 +141,7 @@ with sync_playwright() as p:
     ctx.close()
 
     # ================= every template: kit, gear legality, load =================
-    MAP = {'swordsman': 'sword', 'maceman': 'mace', 'fencer': 'dagger', 'archer': 'shortbow', 'mage': None, 'blacksmith': None, 'carpenter': None, 'rogue': None, 'healer': None, 'bard': None, 'tamer': None}
+    MAP = {'swordsman': 'sword', 'maceman': 'mace', 'fencer': 'dagger', 'archer': 'shortbow', 'mage': None, 'blacksmith': None, 'carpenter': None, 'rogue': 'dagger', 'healer': None, 'bard': 'dagger', 'tamer': 'crook'}
     for t, w in MAP.items():
         ctx, pg, errs = page(b); ok = quick(pg, {'name': 'Tess', 'template': t, 'replace': True})
         r = P(pg, "({ w: P.equip.weapon && P.equip.weapon.id, legal: Object.values(P.equip).filter(Boolean).every(i => SF.EQ.strReq(i) <= P.str), st: SF.EQ.encumbrance(P).stage, tot: SF.totalSkill(P), stats: P.base.str + P.base.dex + P.base.int, hb: P.hotbar.filter(Boolean).map(h => h.id), book: (P.pack.items.find(i => i.id === 'spellbook') || {}).spells, tools: P.pack.items.filter(i => SF.WORK_TOOLS[i.id] || ['lute', 'lockpick'].includes(i.id)).map(i => i.id) })")
