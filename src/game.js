@@ -1400,8 +1400,22 @@ const HPX = 39.19;   // screen px per world unit of height
 function envDraw(g, id, wx, wy, h, alpha) {
   const s = ENV_SPR[id]; if (!s) return; const im = ENVI[s[0]]; if (!im) return;
   const X = Math.round(SX(wx, wy) - s[5]), Y = Math.round(SY(wx, wy) - (h || 0) * HPX - s[6]);
+  if (s[7]) return envDrawFlip(g, im, s, X, Y, alpha);
   if (alpha !== undefined && alpha < 1) { const a = g.globalAlpha; g.globalAlpha = a * alpha; g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a; }
   else g.drawImage(im, s[1], s[2], s[3], s[4], X, Y, s[3], s[4]);
+}
+/* Mirrored sprites: in the 2:1 isometric view a left-right mirror swaps the world X and Y axes, so a roof or gable drawn with its
+   ridge along X ("\\" on screen) becomes the same piece with its ridge along Y ("/"). kitMirror('roof_slate_far_x') registers
+   'roof_slate_far_z' pointing at the same atlas cell, flagged [7] = 1; envDraw draws it from a mirrored copy of the atlas. */
+function kitMirror(id) {
+  const zid = id.replace(/_x(_b)?$/, '_z$1'); if (zid === id || ENV_SPR[zid]) return zid; const s = ENV_SPR[id]; if (!s) return id;
+  ENV_SPR[zid] = [s[0], s[1], s[2], s[3], s[4], s[3] - s[5], s[6], 1]; return zid;
+}
+const ENVM = {};
+function envDrawFlip(g, im, s, X, Y, alpha) {
+  let m = ENVM[s[0]]; if (!m) { if (!im.width) return; m = ENVM[s[0]] = document.createElement('canvas'); m.width = im.width; m.height = im.height; const c = m.getContext('2d'); c.translate(im.width, 0); c.scale(-1, 1); c.drawImage(im, 0, 0); }
+  const sx = m.width - s[1] - s[3], a = g.globalAlpha; if (alpha !== undefined && alpha < 1) g.globalAlpha = a * alpha;
+  g.drawImage(m, sx, s[2], s[3], s[4], X, Y, s[3], s[4]); g.globalAlpha = a;
 }
 /* ---- edge colliders (walls, props) bucketed per tile ---- */
 const ECOL = new Map();
@@ -1416,14 +1430,16 @@ const KBUILD = [];
 /* ---- doors: each kit doorway keeps its placed leaf. Open by default (older saves have no door state); a closed
    leaf swaps to door_closed_x and adds its own edge collider. The frame's side colliders never change. ---- */
 const DOORS = [], DOORK = new Map();
-function regDoor(x, y, leaf, mat) {
-  const m = ENV_COL.door_closed_x[0], d = { x, y, key: x + ',' + y, leaf, openId: leaf.id, mat, open: true, cd: 0, col: [x + m[0], y + m[1], x + m[2], y + m[3]] };
+function regDoor(x, y, leaf, mat, axis) {
+  axis = axis || 'x'; const m = ENV_COL['door_closed_' + axis][0], d = { x, y, key: x + ',' + y, leaf, openId: leaf.id, mat, axis, open: true, cd: 0, col: [x + m[0], y + m[1], x + m[2], y + m[3]] };
   for (let ty = Math.floor(d.col[1] - .5); ty <= Math.floor(d.col[3] + .5); ty++) for (let tx = Math.floor(d.col[0] - .5); tx <= Math.floor(d.col[2] + .5); tx++) { const k = ty * W + tx; let a = DOORK.get(k); if (!a) DOORK.set(k, a = []); a.push(d); }
   DOORS.push(d); return d;
 }
-function setDoor(d, open) { if (d.open !== open) NAV.epoch++; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_x'; if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
+/* the middle of a doorway: an X-wall door spans x..x+1 on its edge y; a Z-wall door (east or west wall) spans y..y+1 on its edge x */
+const doorMid = d => d.axis === 'z' ? [d.x, d.y + .5] : [d.x + .5, d.y];
+function setDoor(d, open) { if (d.open !== open) NAV.epoch++; d.open = open; d.leaf.id = open ? d.openId : 'door_closed_' + (d.axis || 'x'); if (P && P.cx) { P.cx.doors = P.cx.doors || {}; if (open) delete P.cx.doors[d.key]; else P.cx.doors[d.key] = 0; } }
 function applyDoorState() { const st = (P.cx && P.cx.doors) || {}; for (const d of DOORS) setDoor(d, st[d.key] !== 0); }
-const doorDist = d => Math.hypot(d.x + .5 - P.x, d.y - P.y);
+const doorDist = d => { const [mx, my] = doorMid(d); return Math.hypot(mx - P.x, my - P.y); };
 function nearDoor(r) { let best = null, bd = r || 1.6; for (const d of DOORS) { const dd = doorDist(d); if (dd < bd) { bd = dd; best = d; } } return best; }
 /* one toggle per accepted action; repeats within the debounce are swallowed; never closes on an actor */
 function useDoor(d) {
@@ -1432,11 +1448,12 @@ function useDoor(d) {
   setDoor(d, !d.open); sndAt(d.open ? 'door.' + d.mat + '.open' : 'door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key });
 }
 /* which door, if any, a screen tap lands on: the leaf stands about one storey above its edge */
-function doorAtScreen(wx, wy) { for (const d of DOORS) { const X = SX(d.x + .5, d.y), Y = SY(d.x + .5, d.y); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return d; } return null; }
+function doorAtScreen(wx, wy) { for (const d of DOORS) { const [mx, my] = doorMid(d), X = SX(mx, my), Y = SY(mx, my); if (Math.abs(wx - X) < 22 && wy < Y + 8 && wy > Y - 76) return d; } return null; }
 /* A modular building: floor cells [x, x+w) × [y, y+d) with d even; walls on grid edges; gabled roof pairs along X; door on the south or north edge */
 /* o (optional): open = 'S' or 'N' (true = the door side): that wall is left open (forge, stalls, sheds) with timber posts
    every three tiles and a beam (kit art when the material has it); chimney = [x, y, id] places a stack */
 function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
+  if (doorSide === 'E' || doorSide === 'W') return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
   B.door = { x: x + (w >> 1), y: doorSide === 'S' ? y + d : y, side: doorSide, open: !!open };
@@ -1470,6 +1487,49 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }
+/* The same building turned a quarter: ridge and long walls along Y ("/" on screen), door on the east or west wall (doorSide 'E' / 'W').
+   w (along X) must be even: the gabled roof pairs run along Y. Walls use the kit's own _z / _x art; the roof and gables are the X
+   pieces mirrored (kitMirror), which is exactly the X building with the world X and Y swapped. Mirrored slopes sit on the long Z
+   walls and mirrored gables on the short X walls, so they are lifted or lowered by the height difference between those walls. */
+function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
+  o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
+  const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
+  const doorX = doorSide === 'E' ? x + w : x, doorY = y + (d >> 1);
+  B.door = { x: doorX, y: doorY, side: doorSide, open: !!open, axis: 'z' };
+  for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
+  B.floor = K.floor;
+  const grp = B, alt = (id, n) => (n & 1) && ENV_SPR[id + '_b'] ? id + '_b' : id;
+  // the long walls (west and east), door and windows; the east wall is the near one the camera sees
+  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) {
+    if (ex === openX) {
+      if (kitOpen && ENV_SPR.beam_timber_x) place(kitMirror('beam_timber_x'), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w });
+      if (j && j % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, ex, y + j, { d: ex + y + j + .02, grp, near: ex === x + w, col: true });
+      continue; }
+    const isDoor = ex === doorX && y + j === doorY, win = !isDoor && (j % 3 === 1);
+    const id = isDoor ? `wall_${wall}_doorframe_z` : win ? `wall_${wall}_window_z` : `wall_${wall}_z`;
+    place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w, col: true });
+    if (isDoor) { regDoor(ex, y + j, place(doorSide === 'E' ? 'door_open_left_z' : 'door_open_right_z', ex, y + j, { d: ex + y + j + .52, grp, near: ex === x + w }), K.door, 'z');
+      if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } }
+  }
+  // the short gable-end walls (north and south)
+  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { const win = i % 2 === 1; place(alt(`wall_${wall}_${win ? 'window_' : ''}x`, x + i), x + i, ey, { d: x + i + ey + .5, grp, near: ey === y + d, col: true }); }
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cx === openX && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
+  // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
+  const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller
+  const M = kitMirror, rF = M(K.roofFar), rN = M(K.roofNear), gF = M(K.gableFar), gN = M(K.gableNear);
+  const vF0 = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null;
+  const S = (id, px, py, up) => [id, px - up, py - up];   // raise a piece by `up` (x+y) units: SY drops 2·HH px per unit
+  const roof = []; for (let z = x; z < x + w; z += 2) {
+    if (vF) roof.push(S(vF, z, y - .16, lift), S(vN, z + 1, y - .16, lift));
+    roof.push(S(gF, z, y, -lift), S(gN, z + 1, y, -lift));
+    for (let j = 0; j < d; j++) { roof.push(S(alt(rF, y + j), z, y + j, lift)); roof.push(S(alt(rN, y + j), z + 1, y + j, lift)); }
+    roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
+    if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
+  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
+  B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
+  KBUILD.push(B); BUILD.push(B); return B;
+}
+if (typeof window !== 'undefined') window.__KIT = { kitBuilding };   // test and survey hook (screenshots of both orientations)
 function insideBuild(px, py) { for (const b of KBUILD) if (px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h) return b; return null; }
 /* ---- ground mapping ---- */
 const VAR = h => (h % 7 === 0 ? 2 : h % 5 === 0 ? 3 : 1);

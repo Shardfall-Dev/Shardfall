@@ -29,7 +29,7 @@ const GLOW = { fire: '255,170,80', lamp: '255,205,120', magic: '170,140,255', wi
 /* every light in view this frame: placed lamps, forges and fires (LIGHTS), lit doorways after dusk, glowing creatures, fire in flight, blasts */
 function frameLights(dark, inDun) {
   const out = []; for (const l of LIGHTS) out.push([l.x + .5, l.y + .5, l.r, l.kind || 'lamp']);
-  if (!inDun && dark > .25) for (const d of DOORS) out.push([d.x + .5, d.y + .3, 2.4, 'window']);
+  if (!inDun && dark > .25) for (const d of DOORS) out.push(d.axis === 'z' ? [d.x + .3, d.y + .5, 2.4, 'window'] : [d.x + .5, d.y + .3, 2.4, 'window']);
   for (const e of ents) if (!e.gone && e.type === 'wisp') out.push([e.x, e.y, 3, 'wisp']);
   for (const f of EFX) if (f.k === 'proj' && f.col && GT >= f.t0) { const k = Math.min(1, (GT - f.t0) / Math.max(.01, f.t1 - f.t0)); out.push([f.x + (f.tx - f.x) * k, f.y + (f.ty - f.y) * k, 2.2, f.col === '#e8dcc0' ? null : /^#ff[89a-f]/.test(f.col) ? 'fire' : 'magic']); }
   for (const f of FX) if (f.k === 'boom') out.push([f.x, f.y, 3, 'fire']);
@@ -190,7 +190,7 @@ function navTo(e, gx, gy, o) {
 function navFail(e, reason) { const n = e.nav; n.state = 'failed'; n.reason = reason; e.speed = 0; navCloseDoors(e, 1); }
 /* close the doors this actor opened once it is past them and nobody stands in the doorway (§14: doors are used, not left open) */
 function navCloseDoors(e, minD) { const n = e.nav; if (!n || !n.opened || !n.opened.length) return;
-  for (const d of n.opened.slice()) if (Math.hypot(d.x + .5 - e.x, d.y - e.y) > minD) { const c = d.col, r = .3, blocked = ents.some(o => !o.gone && o.kind !== 'corpse' && o.x + r > c[0] && o.x - r < c[2] && o.y + r > c[1] && o.y - r < c[3]); if (blocked) continue;
+  for (const d of n.opened.slice()) if (Math.hypot(doorMid(d)[0] - e.x, doorMid(d)[1] - e.y) > minD) { const c = d.col, r = .3, blocked = ents.some(o => !o.gone && o.kind !== 'corpse' && o.x + r > c[0] && o.x - r < c[2] && o.y + r > c[1] && o.y - r < c[3]); if (blocked) continue;
     if (d.open) { setDoor(d, false); sndAt('door.' + d.mat + '.close', { x: d.x + .1, y: d.y }, { key: 'door' + d.key }); } n.opened.splice(n.opened.indexOf(d), 1); } }
 function navStep(e, dt) {
   const n = e.nav; if (!n || n.state !== 'moving') { e.speed = 0; return; }
@@ -237,7 +237,7 @@ function navReplanLoop(e, n, leg) {
 /* the nearest door within r: through the door tile index (DOORK) near the actor, not every door in the world (v0.97); the same
    door and distance rule as the full scan (ties go to the earlier door, as before) */
 function nearDoorTo(e, r) { let best = null, bd = r, bi = 1e9; const R = Math.ceil(r) + 2, fx = Math.floor(e.x), fy = Math.floor(e.y);
-  for (let ty = fy - R; ty <= fy + R; ty++) for (let tx = fx - R; tx <= fx + R; tx++) { const a = DOORK.get(ty * W + tx); if (a) for (const d of a) { const dd = Math.hypot(d.x + .5 - e.x, d.y - e.y), i = d._i ?? (d._i = DOORS.indexOf(d)); if (dd < bd || (dd === bd && best && i < bi)) { bd = dd; best = d; bi = i; } } }
+  for (let ty = fy - R; ty <= fy + R; ty++) for (let tx = fx - R; tx <= fx + R; tx++) { const a = DOORK.get(ty * W + tx); if (a) for (const d of a) { const [mx, my] = doorMid(d), dd = Math.hypot(mx - e.x, my - e.y), i = d._i ?? (d._i = DOORS.indexOf(d)); if (dd < bd || (dd === bd && best && i < bi)) { bd = dd; best = d; bi = i; } } }
   return best; }
 
 /* townsfolk controller: follow a travel goal if one is set (developer travellers in this phase; daily routines are phase 4). A traveller
