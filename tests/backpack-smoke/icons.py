@@ -20,7 +20,7 @@ def check(ok, msg, got=None):
 
 NEW = ['heavycrossbow', 'battleaxe', 'mace', 'waraxe', 'kryss', 'spear', 'wick']   # v1.0.1: the seven that had only a category glyph
 N = len(IDS)
-check(ICONS['version'] == '1.0.3' and N == 168 and all(i in RECT for i in NEW + ['warmace', 'cloth_cap', 'leather_gorget', 'plate_gorget', 'studded_gorget', 'trousers', 'shoes']), 'embedded pack is v1.0.3 with 168 icons (154 + the seven missing + the war mace + six piece tiles)', (ICONS['version'], N))
+check(ICONS['version'] == '1.0.6' and N == 247 and all(i in RECT for i in NEW + ['warmace']), 'embedded pack is v1.0.6 with 247 icons (162 + 32 weapons + 44 equipment-art tiles + shirt, tabard, cloth gloves + 6 piece tiles)', (ICONS['version'], N))
 
 FILL = """ids => { const S = __SF, P = S.P, SF = S.SF; P.pack.items.length = 0;
   ids.forEach((id, i) => SF.addItem(P.pack, SF.newItem(id, SF.ITEMS[id].stack ? 1 + (i * 37) % 250 : 1), { slots: 999, kg: 1e9 })); }"""

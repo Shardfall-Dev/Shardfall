@@ -176,6 +176,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/paperdoll-smoke/run.py` — the 3D paper doll in Chrome: canvas drawn for four gear sets on both bodies, differs with the gear, valorite plate leans blue, equals the world draw call, ghost.
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — every backpack item has a real picture (GM equipment Stage 4b)
+
+Asmax saw plate arms and plate legs in the backpack as plain generated squares. The cause: those pictures belong to the equipment-art atlas and were drawn only with the "new equipment art" setting on. Now every one is a real 64 px tile in the backpack icon pack, with the setting on or off, and `src/mattint.js` (when it lands) tints them like the other tiles.
+
+- **v1.0.4**: 32 roster weapons (axe, bardiche, blackstaff, boneharvester, broadsword, butcherknife, cleaver, club, compositebow, crescentblade, cutlass, doubleaxe, doublestaff, executionersaxe, gnarledstaff, hammerpick, katana, lance, largebattleaxe, maul, pike, quarterstaff, repeatingcrossbow, sai, scepter, scimitar, scythe, shortspear, tetsubo, twohandedaxe, vikingsword, warfork), each rendered from the model its world sprite uses. `tools/art-pipeline/icons/make_weapon_icons.py` (needs the Stage 3b models, #181).
+- **v1.0.5**: 44 armour, helmet, shield, cloak and robe tiles baked from the equipment-art atlas (`bake_gear_art_icons.py`): plate, chain, ringmail, leather, studded, bone and dragon arms, legs, gloves, chests, every helmet, the four shields, belt, boots.
+- **v1.0.6**: shirt and tabard (garment cut from the Ludo outfit model), cloth gloves (leather gloves moved to linen).
+- **v1.0.3**: the six piece tiles (cloth cap, three gorgets, trousers, shoes) are committed now; their PNGs were ignored by `.gitignore` in the earlier PR.
+- Jewellery stays undrawn (accepted). 0 Ludo credits, no Blender. The embed list in `tools/embed_backpack_icons.py` now includes v1.0.3 to v1.0.6; the atlas grows to 1024 x 1024.
+
 ## vNEXT — no hair under NPC helmets
 
 - **NPCs and adventurers in a helmet show no hair round it** (side and back views most of all): every outfit set (common, work, leather, chain, plate, tabard, cloak) has a helmed variant on both bodies, `outfit_<set>_helmed`, rendered with the hair taken off and the face kept (`tools/art-pipeline/blender/strip_hair.py`, a new step in `build_hero3d.py`, `helmed` in `configs/hero3d_v1.json`). `src/npc3d.js` uses it whenever the helmet has a model; the plain outfit draws while it loads. Players and the paper doll are unchanged. Before/after: `docs/art/npc_hair_under_helmets_before_after.png`. 0 Ludo credits. Saves: no change.
