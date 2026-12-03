@@ -187,6 +187,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - **Welcome line on Continue (SF-QA-035).** Loading a saved game always logged "Welcome to Saltmarsh Quay, <name>. Bank what you cannot afford to lose." even for an Abeerdoom or Mynoc character. A loaded game now says "Welcome back, <name>."; a new character still gets the town welcome. `tests/creation-smoke/run.py` checks it after Continue.
 - Stage 6 browser campaign, second pass (archer, bard, tamer, thief, all 206 recipes, skill progression, saves from v0.93 to v0.110, the Quay start): `docs/qa/SINGLEPLAYER_CAMPAIGN_STAGE6_PASS2_2026-12-03.md`.
 
+## vNEXT — bard range and veterinary patients are re-checked (QA Batch 02 stage 2: B02-007, B02-012)
+
+- **Provocation:** the second tap is the final selection, so the bard must still reach and see both creatures then (range from the player and line of sight, not only the distance between the two). Walking away between the two taps starts no fight and spends no cooldown.
+- **Veterinary:** a treatment that lands on a pet that was released, died or left the world rolls no skill, heals nothing and gives the bandage back.
+- **Remove Trap (B02-005, B02-008): already fixed in v0.122 (SF-QA-027)**; the new delayed-action checks still pass for them on the current build, so no change was needed.
+- Test: `python3 tests/delayed-smoke/run.py Shardfall_v0.132.html` (new Provocation and Veterinary cases).
+
 ## v0.132 — worn boots, shoes and cloth gloves draw on the character (GM equipment Stage 6, S6-1)
 
 Stage 6 found that cloth gloves, boots and shoes changed nothing on the figure: the stacked pieces always showed the default shoes and bare hands.
