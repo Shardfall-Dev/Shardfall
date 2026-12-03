@@ -184,6 +184,9 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 The shoe, boot and cloth-glove sheets for the looping clips (Idle, Walk, Run, WarIdle, WarWalk, WarRun) had been rendered from a master made before the v1.2.0 animation clips, so the feet swung about seven frames out of step with the legs. They are re-rendered from the current clips (both bodies, 8 directions). `tools/art-pipeline/check_gear_phase.py` fails when a gear sheet drifts out of phase with the body again. Art only, no code change.
 
 
+## v0.144 — held weapons stay in hand while casting, hit and dying (GM equipment Stage 6b, S6B-1)
+
+- All 49 weapon sheets (both bodies, 8 directions) now carry Cast1h, Hit and Death: 294 new sheets, 15,680 frames, rendered by `tools/art-pipeline/build_hero3d.py` (weapon jobs now include those three clips; use `--clips Cast1h,Hit,Death` to render only them). The game picks them up from `HERO3D.have` with no code change. Cells stay 128 px, so Death and Hit keep the known edge clipping (S6B-2). The `tests/gm-smoke/clips.py` sweep from the Stage 6b PR should be re-run against this build.
 ## v0.139 — gear graphics beyond idle: attack, cast, hit and death sweep (Batch 03 Stage 6)
 - **Test only, no gameplay change.** `tests/gm-smoke/clips.py` draws the real player renderer frame by frame in every clip (all 49 weapons in their attack families, locomotion, cast, hit and death; every armour set; male and female; 8 directions) and checks the sheets, weapon attachment, cell clipping and feet anchor. `drawPlayer3D` takes an optional `e.clipAt = [clip, frame]` for it.
 - Findings in `docs/qa/GM_EQUIPMENT_STAGE6B_2026-12-03.md`: weapons vanish in cast, hit and death (weapon sheets lack those clips, needs a render), death and hit frames are cut by the 128 px cell; no code-side defect.
