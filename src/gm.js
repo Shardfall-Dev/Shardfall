@@ -144,8 +144,8 @@ function gmRender() {
   const w = document.getElementById('gmw'); if (!w || !P) return;
   const T = (id, l) => `<button type="button" class="gmb${GM.tab === id ? ' on' : ''}" data-gm="tab" data-v="${id}">${l}</button>`;
   w.innerHTML = `<div class="gmhd"><h2>Game Master</h2><span class="sp"></span>${GM.god ? '<span class="gmnote">God mode</span>' : ''}${GM.invis ? '<span class="gmnote">Unseen</span>' : ''}<button type="button" class="gmb" data-gm="close" aria-label="Close">✕</button></div>
-    <div class="gmtabs">${T('spawn', 'Spawn')}${T('skills', 'Skills')}${T('stats', 'Stats')}${T('player', 'Player & world')}</div>
-    <div class="gmbody" id="gmbody">${GM.msg ? `<div class="gmmsg" role="status">${gmEsc(GM.msg)}</div>` : ''}${GM.err ? `<div class="gmerr" role="alert">${gmEsc(GM.err)}</div>` : ''}${({ spawn: gmSpawnHtml, skills: gmSkillsHtml, stats: gmStatsHtml, player: gmPlayerHtml })[GM.tab]()}</div>`;
+    <div class="gmtabs">${T('spawn', 'Spawn')}${T('skills', 'Skills')}${T('stats', 'Stats')}${T('player', 'Player & world')}${typeof gmInspectHtml === 'function' ? T('inspect', 'Inspect') : ''}</div>
+    <div class="gmbody" id="gmbody">${GM.msg ? `<div class="gmmsg" role="status">${gmEsc(GM.msg)}</div>` : ''}${GM.err ? `<div class="gmerr" role="alert">${gmEsc(GM.err)}</div>` : ''}${({ spawn: gmSpawnHtml, skills: gmSkillsHtml, stats: gmStatsHtml, player: gmPlayerHtml, inspect: typeof gmInspectHtml === 'function' ? gmInspectHtml : gmSpawnHtml })[GM.tab]()}</div>`;
   if (GM.tab === 'spawn' && GM._focusQ) { const q = w.querySelector('#gmq'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } GM._focusQ = false; }
 }
 function gmSpawnHtml() {
@@ -265,6 +265,7 @@ function gmClick(e) {
   const t = e.target.closest('[data-gm]'); if (!t || t.tagName === 'INPUT' || t.tagName === 'SELECT') return; const a = t.dataset.gm, v = t.dataset.v; GM.msg = ''; GM.err = '';
   if (a === 'close') return gmClose();
   if (a === 'tab') GM.tab = v;
+  else if (typeof gmInspectClick === 'function' && gmInspectClick(a, t)) { /* the item inspector (src/gm-inspect.js) */ }
   else if (a === 'cat') { GM.cat = v; GM.sub = null; GM.q = ''; }
   else if (a === 'sub') GM.sub = v || null;
   else if (a === 'qty') GM.qty = +v;
