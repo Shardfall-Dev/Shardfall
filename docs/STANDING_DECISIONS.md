@@ -48,3 +48,9 @@ The owner's decisions and each system's contract, moved here word for word from 
 
 ## Merchant buy-back of gear (owner, 2026-12-03)
 Asmax: "Have to be more expensive of course. As materials hard to get. But not superb." Merchants pay more for better material and quality gear, modestly: base price × (1 + 0.2 per step of the material-and-quality value above plain), capped at ×2, then reduced by wear (down to half at zero durability). Non-gear is unchanged. Tune it in `SF.GEAR_SELL` (`src/equipment.js`); do not make it steeper without the owner.
+
+## Sunken Bell by Abeerdoom; the old starter island kept for a future pirate haven (owner, 2026-12-03)
+Asmax: "Can we move Sunken Bell closer to Aberdoom? As starter island is abandonend now, we can use it as buccaners den for Murderers" and then "Yeah but pvp island will be long after. just keep in mind".
+- The Sunken Bell (tier 1) is entered from a ruin just south-west of Abeerdoom's West Gate. Its levels did not change.
+- The old starter island (the Saltmarsh slice: Saltmarsh Quay, the Brine Roads, Ashfen) stays as it is for now. It is reserved for a later lawless pirate haven where murderers (red players) can live and trade: no guards, shady vendors and healers who serve reds, docks, a pirate crew, PvP. Not to be built until the owner asks. It gets an original name; never "Buccaneer's Den" or any other UO place name.
+

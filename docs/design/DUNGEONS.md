@@ -5,7 +5,7 @@ Owner decisions (Asmax, 2026-11-29): every dungeon has its own theme and difficu
 ## How a dungeon works in the game
 
 - **Same map, no loading screen.** Each level is a sealed 90×90 pocket of the one world map (`LEVELS` in `src/game.js`: `dg` dungeon, `zone`, `name`, mining `grade`). Stairs move you there at once (`STAIRS`, `worldTick`), with a half-second fade from black. A save is still a spot on the map, so no save format change is needed for a new dungeon.
-- Pockets sit in empty sea, away from all land (Sunken Bell: the Saltmarsh corners; Hollowdeep: x 10–300, y 1420–1510). Underground, the renderer draws only the level you are on and only that level's own props (`p.dun`).
+- Pockets sit in empty sea, away from all land (Sunken Bell: the Saltmarsh corners; Hollowdeep: x 10–300, y 1420–1510; Liar's Keep: x 310–600, y 1420–1510; the next free pocket starts at x 610 on that row). Underground, the renderer draws only the level you are on and only that level's own props (`p.dun`).
 - A new dungeon generates from its own seeded stream after the rest of the world, so nothing outside its pockets moves (the Hollowdeep smoke test and `tools/export-world.py --check` both see this).
 - Rock faces in a level roll their ore from that level's table (`SF.DUNGEON_ORE[zone]` in `src/rules.js`); mining gates (`SF.METAL[m].mine`) still apply. Levels without a table use their grade's region table (`SF.REGIONS`).
 - Creatures: spawners in rooms, one ecosystem region per level (`dungeon:<zone>`). Bosses use the Bellkeeper's rules (`boss`, `delay`, `aoe`, `ranged2`, `ward`).
@@ -28,6 +28,25 @@ Faces hold 18 / 20 / 24 strokes (a surface G3 seam holds 16). Level 1 is richer 
 - **Chests:** level 1 tier 1–2, level 2 tier 2, level 3 tier 3 (trapped half the time from tier 2, as in the Bell).
 - **Art:** the Blender kit `hollowdeep-v1` (`docs/art/ENVKIT_HOLLOWDEEP_V1.md`): kit floors (`dunGroundId`), rock faces, smelter and lanterns drawn in place of their tiles (`dunTall`), props through `hdProp` (kit piece where it exists, procedural fallback). A surveyed, identified face is tinted to its metal from the R mask (`hdTinted`).
 
+## Liar's Keep (tier 2) — built
+
+The ruined tower of illusions on Moonglen (Deceit in spirit): nothing is what it seems. `src/liarskeep.js`, test `tests/liarskeep-smoke/run.py`. It sits between the Sunken Bell and Hollowdeep: creatures average about 55 / 59 / 62 difficulty by level (the Bell runs 55 to 73, Hollowdeep 64 to 80), and its boss has 560 hit points (Bellkeeper 450, Hollow Mother 700).
+
+| Level | Zone | Mining grade | Creatures | Rock faces | Ore table (specialty roll per face) |
+|---|---|---|---|---|---|
+| 1 · the gatehall | `lk1` | G1 | skeletons, zombies, ratmen | 4 | iron 40, dull copper 24, shadow iron 18, copper 14, bronze 4 |
+| 2 · the mirror stair | `lk2` | G2 | mummies, ghouls, skeletal mages, ratmen; two mimic chests; a vault | 5 | iron 20, dull copper 12, shadow iron 14, copper 20, bronze 18, golden 10, agapite 6 |
+| 3 · the throne of lies | `lk3` | G2 | wraiths, skeletal knights, a mummy; two mimic chests; a vault; the False King | 6 | iron 16, dull copper 10, shadow iron 12, copper 18, bronze 20, golden 14, agapite 8, verite 2 |
+
+Faces hold 12 / 14 / 16 strokes. Level 1 beats the G1 table, level 2 is about G2, level 3 stays under Hollowdeep's first level; there is no valorite anywhere in the keep.
+
+- **Entrance:** the old keep's door on Moonglen (the mummy that guards it outside stays). The mouth's minimap badge lights up because the site is open.
+- **The False King:** the mummy at 1.6× (art scale 1.45), its own sheet painted gold through the colour mask, with a crown drawn on his head. 560 hp, 42–58 melee, a 2.4 m slam, a thrown curse (spell circle 5, range 8). At half his life he splits once: two pale reflections of him (60 hp, no loot) step out and fade after 40 s. Loot: 250–450 gold, bandages and cloth; ring, necklace, bracelet, robe, cloak and kryss as rare (magic) drops; two tier-3 chests in the throne hall.
+- **Mimic chests:** two on each of levels 2 and 3. Opening one wakes a mimic (110 hp, 22–32, procedural chest art that gapes when it moves or bites; gold, lockpicks, rare jewellery). Detecting Hidden marks one as "trapped", and interacting then warns first ("it breathes"). A slain mimic's chest comes back after 15 minutes, never while you stand beside it.
+- **False walls and levers:** levels 2 and 3 each hide a small vault reached by a one-wide passage whose first stone is a false wall. A lever in the hall beside it opens it (and one inside the vault means nobody is shut in after a reload; the walls close again on a fresh load). Each vault holds two chests, tier 3 on the throne level.
+- **Chests:** level 1 tier 1–2, level 2 tier 2, level 3 tier 2–3 (trapped half the time from tier 2, as in the Bell).
+- **Art:** procedural placeholders in the kit's palette: cracked mirrors, theatre masks, curtains, torn banners, candelabra, the throne and its carpet, levers. A Blender kit (mirror, mask, curtain, mimic) can replace them later, as `hollowdeep-v1` did for Hollowdeep.
+
 ## The full plan (draft 2, 2026-11-29)
 
 
@@ -42,7 +61,7 @@ Rule inside every dungeon: **level 1 is easy, each level down is harder.** Boss 
 
 | Tier | Dungeon | Where | Levels | Intended for | Boss |
 |---|---|---|---|---|---|
-| 1 | Sunken Bell | Ashfen (playable) | 3 | fresh characters | Bellkeeper (450 hp, exists) |
+| 1 | Sunken Bell | by Abeerdoom, south-west of the West Gate (playable; moved 2026-12-03) | 3 | fresh characters | Bellkeeper (450 hp, exists) |
 | 2 | Liar's Keep | Moonglen north tip | 3 | early adventurers | the False King (boss mummy) |
 | 3 | Hollowdeep | north ridge | 3 | mid, melee/tank | the Hollow Mother |
 | 4 | Gilt Maw | NE cliffs by Vespar | 3 | mid-high, poison/ranged | the Gilded Wyrm |
@@ -68,6 +87,7 @@ Recommendation: the brutal one is **Wyrmhold**. It already sits in the far east 
 ### 3. The other five
 
 ### Sunken Bell (tier 1, exists)
+Entrance (owner, 2026-12-03): the ruin on the harbour shore about 80 m south-west of Abeerdoom's West Gate (`ZONES.bellsite`, `genBellSite` in `src/game.js`), with a path to the West Road, a signpost and a line on the West Gate sign. The old ruin in Ashfen keeps its stones but its stair is rubble; the north Ashfen hatch still reaches level 1. The interior did not move.
 Theme: drowned salvage ruin, brine and rust. Keep it the gentle starter.
 Levels: upper vault (rats, wisps), drowned nave (sentinels, captains), bell chamber (Bellkeeper). Already built.
 Additions: small, optional. Barnacle kit, hanging fishing nets and lanterns, a "sunken choir" ambience.

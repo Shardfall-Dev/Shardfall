@@ -337,7 +337,7 @@ function genAbeerdoom(carve, disc) {
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
-  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '→ the Royal Docks · Exchange Square']);
+  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
   sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
   sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
@@ -437,7 +437,7 @@ function abFurnish(b, lm) {
   if (b.kind === 'chapel') { F('stage', mid, d - 1.2, { extra: { len: 4 } }); for (const ty of [1.8, 3.6]) for (const tx of [2.5, 4.5, w - 4.5, w - 2.5]) F('bench', tx, ty); F('lamps', 1.4, d - 1); return; }
   if (b.kind === 'hold') { F('hearth', mid, .45, { extra: { big: 1 } }); F('table', mid, 3.5, { extra: { long: 1 } }); F('bench', mid, 4.3); F('rack', 1.4, .9); F('shelf', w - 1.6, .55); return; }
   if (b.kind === 'mage') { F('shelf', 1.2, .55); F('shelf', 2.4, .55); F('desk', 3.4, 2.2); F('counter', 1.0, 3.2, { extra: { len: 4 } }); F('lamps', w - 1.4, .9); return; }
-  const k = map[b.id] || like[b.kind]; if (k) annMynocFurnish({ x, y, w, d, id: k, kind: b.kind === 'home' ? 'home' : 'shop' }, lm);
+  const k = map[b.id] || like[b.kind]; if (k) annMynocFurnish({ x, y, w, d, id: k, kind: b.kind === 'home' ? 'home' : 'shop', door: b.door, wing: b.wing }, lm);
 }
 const AB_ICON = { inn: 'inn', tavern: 'inn', music: 'music', bowyer: 'tinker', clothier: 'supply', guild: 'guild', healer: 'ward', carpenter: 'architect', tanner: 'tannery', directions: 'petition', smith: 'forge',
   armourer: 'armourer', bank: 'bank', jeweller: 'armourer', provisioner: 'supply', outfitter: 'milepost', shipwright: 'weigh', customs: 'charter', fishmonger: 'butcher', stable: 'stable', tailor: 'supply',
@@ -517,7 +517,7 @@ function abTalk(n) {
   if (n.role === 'royalboat') { if (P.ghost) return say(n, 'I cannot carry the dead. Find a healer first.'), true; const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return false;
     const fromA = Math.hypot(rt.a.x - n.x, rt.a.y - n.y) < Math.hypot(rt.b.x - n.x, rt.b.y - n.y); const to = fromA ? rt.b : rt.a; annTravel(to, `You sail to ${to.n}.`); return true; }
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
-  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.'])); return true; }
+  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
 }
 /* the Vespar captain of the royal packet answers on the far end too */

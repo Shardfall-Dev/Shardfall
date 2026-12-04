@@ -119,7 +119,7 @@ with sync_playwright() as p:
   check(r['gt'] > 2 and r['n'] > 100 and not errs, 'the live loop runs with the new dispatch', {'r': r, 'errs': errs[:5]}); ctx.close()
   b.close()
 import subprocess   # phase 2: clock, light, navigation, developer panel; the world expansion; phase 3: the monster ecosystem; phase 4: living NPCs; phase 5: NPC combat, the law, adventurers, NPC death and outlaws; phase 6: simulation tiers and population persistence; the v0.43.1 leash fix; phase 7: merchant ambushes, camp patrols on the roads; SF-QA-002: NPC purchases
-for extra in ['phase2.py', 'expansion.py', 'phase3.py', 'phase4.py', 'phase5.py', 'phase5_law.py', 'phase5_adv.py', 'phase5_death.py', 'phase6.py', 'phase6b.py', 'leash.py', 'phase7.py', 'phase7b.py', 'phase7c.py', 'market_purchase.py', 'market_dead_keeper.py']:
+for extra in ['phase2.py', 'expansion.py', 'phase3.py', 'phase4.py', 'phase5.py', 'phase5_law.py', 'phase5_adv.py', 'phase5_death.py', 'phase6.py', 'phase6b.py', 'leash.py', 'phase7.py', 'phase7b.py', 'phase7c.py', 'market_purchase.py', 'market_dead_keeper.py', 'bellsite.py']:
   if os.environ.get('WORLD_CORE_ONLY'): continue   # CI runs the other files in their own shards (shard.py)
   r = subprocess.run([sys.executable, os.path.join(here, extra), f, chrome], capture_output=True, text=True); print(r.stdout.strip() or r.stderr[-800:]); fails += r.returncode != 0
 print('ALL PASS' if not fails else f'{fails} FAILED'); sys.exit(1 if fails else 0)

@@ -522,7 +522,7 @@ SF.removeQty = (c, id, qty) => {
 };
 /* item shape: a known id, a positive safe-integer uid and quantity, and a single unit for anything that does not stack */
 SF.validQty = q => Number.isSafeInteger(q) && q >= 1;
-SF.itemShapeOk = it => !!(it && Number.isSafeInteger(it.uid) && it.uid > 0 && SF.ITEMS[it.id] && SF.validQty(it.qty));
+SF.itemShapeOk = it => !!(it && Number.isSafeInteger(it.uid) && it.uid > 0 && SF.ITEMS[it.id] && SF.validQty(it.qty) && (SF.ITEMS[it.id].stack || it.qty === 1));
 /* transfer: move qty of the item with uid from -> to. Version guard optional. Conserves units exactly.
    qty undefined → the whole stack; otherwise a whole number from 1 to the stack size. Anything else, a move into the same
    container, a partial move of a non-stacking item or a malformed item is refused before anything changes. */
@@ -701,7 +701,12 @@ SF.STROKE_YIELD = { mining: 3, lumberjacking: 2 };
 SF.DUNGEON_ORE = {
   hd1: { stock: 18, ore: { iron: 14, dull_copper: 10, shadow_iron: 12, copper: 18, bronze: 18, golden: 14, agapite: 10, verite: 4 } },
   hd2: { stock: 20, ore: { iron: 8, copper: 8, bronze: 14, golden: 18, agapite: 22, verite: 20, valorite: 8, mithril: 2 } },
-  hd3: { stock: 24, ore: { iron: 4, bronze: 8, golden: 14, agapite: 22, verite: 28, valorite: 18, mithril: 6 } } };
+  hd3: { stock: 24, ore: { iron: 4, bronze: 8, golden: 14, agapite: 22, verite: 28, valorite: 18, mithril: 6 } },
+  /* Liar's Keep (tier 2): between the surface tiers and Hollowdeep. Level 1 beats G1, level 2 is about G2, level 3 stays under Hollowdeep's
+     first level; no valorite anywhere (src/liarskeep.js) */
+  lk1: { stock: 12, ore: { iron: 40, dull_copper: 24, shadow_iron: 18, copper: 14, bronze: 4 } },
+  lk2: { stock: 14, ore: { iron: 20, dull_copper: 12, shadow_iron: 14, copper: 20, bronze: 18, golden: 10, agapite: 6 } },
+  lk3: { stock: 16, ore: { iron: 16, dull_copper: 10, shadow_iron: 12, copper: 18, bronze: 20, golden: 14, agapite: 8, verite: 2 } } };
 /* the mean metal rank (0 iron … 9 mithril) a table rolls: the "better ore deeper" check in tests/rules.test.js */
 SF.oreRank = tab => { const ids = SF.METALS.map(m => m[0]); let s = 0, n = 0; for (const k in tab) { s += ids.indexOf(k) * tab[k]; n += tab[k]; } return n ? s / n : 0; };
 SF.stockLabel = (n, max) => n <= 0 ? 'Exhausted' : n >= max ? 'Fresh' : n > max / 3 ? 'Worked' : 'Nearly empty';
