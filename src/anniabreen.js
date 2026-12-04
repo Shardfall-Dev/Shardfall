@@ -105,10 +105,10 @@ function genAnniabreen(carve, disc) {
   disc(AL.fork[0] + AO + 1, AL.fork[1] + 1, 5, (x, y) => tSet(x, y, T.RD));
   ANN.roads = { forest: annG(AL.forest), north: annG(AL.north), east: annG(AL.east), cart: annG(AL.cart) };
   const clear = (x0, y0, x1, y1, t) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const k = Gt(x, y); if (k !== T.WA && k !== T.SH && k !== T.CL && k !== T.SA || t === 'all') S(x, y, typeof t === 'number' ? t : T.G); } };
-  const house = (x, y, w, d, side, mat, role, spur) => {   // a kit building; a short path from the door, then along to a street
+  const house = (x, y, w, d, side, mat, role, spur, turn) => {   // a kit building; a short path from the door, then along to a street (turn: ridge along Y, deeper than wide, door S / N on the gable end)
     for (let yy = y - 1; yy <= y + d; yy++) for (let xx = x - 1; xx <= x + w; xx++) { const k = Gt(xx, yy); if (k === T.TR || k === T.RK || k === T.MR || k === T.CL || k === T.SA) S(xx, yy, T.G); }
     if (side === 'E' || side === 'W') return houseZ(x, y, w, d, side, mat, role, spur);
-    const b = kitBuilding(x + AO, y, w, d, side, mat, role); const dx = x + (w >> 1), dy = side === 'S' ? y + d : y - 1, st = side === 'S' ? 1 : -1;
+    const b = kitBuilding(x + AO, y, w, d, side, mat, role, turn ? { turn: true } : undefined); const dx = x + (w >> 1), dy = side === 'S' ? y + d : y - 1, st = side === 'S' ? 1 : -1;
     for (let k = 0; k < 12; k++) { const yy = dy + k * st; if (k > 2 && spur === undefined && (Gt(dx, yy) === T.RD || Gt(dx + 1, yy) === T.RD)) break; if (k > 2 && spur !== undefined) break;
       for (const ox of [0, 1]) { const t = Gt(dx + ox, yy); if (t === T.FL || t === T.WA || t === T.WL || t === T.FN || t === T.BR || t === T.SBR) { k = 99; break; } S(dx + ox, yy, T.RD); } }
     if (spur !== undefined) { const yy = dy + 2 * st; for (let xx = Math.min(dx, spur); xx <= Math.max(dx, spur); xx++) for (const oy of [0, 1]) { const t = Gt(xx, yy + oy); if (t !== T.FL && t !== T.WA && t !== T.WL) S(xx, yy + oy, T.RD); } }
@@ -152,10 +152,10 @@ function genAnniabreen(carve, disc) {
     for (let x = 878; x <= 1006; x++) for (const y of [545, 546]) if (Gt(x, y) !== T.WA) S(x, y, T.RD);
     for (let x = 931; x <= 1003; x++) for (const y of [556, 557]) { const t = Gt(x, y); if (t !== T.WA && t !== T.SH && t !== T.BR) S(x, y, T.RD); else if (t === T.SH) S(x, y, T.BR); }
     house(880, 535, 8, 4, 'S', 'timber', 'vespar_tailor'); house(892, 535, 8, 4, 'S', 'timber', 'vespar_tinker'); house(916, 535, 10, 4, 'S', 'timber', 'vespar_supply');
-    for (const x of [950, 962, 976]) house(x, 533, 8, 4, 'S', 'timber', 'house');
-    for (const x of [944, 980]) house(x, 549, 6, 4, 'N', 'timber', 'house'); house(963, 549, 4, 6, 'W', 'timber', 'house', 546);
+    house(952, 529, 4, 8, 'S', 'timber', 'house', undefined, true); house(962, 533, 8, 4, 'S', 'timber', 'house'); house(978, 529, 4, 8, 'S', 'timber', 'house', undefined, true);   // both diagonals side by side (turned: deeper than wide)
+    house(945, 549, 4, 6, 'N', 'timber', 'house', undefined, true); house(980, 549, 6, 4, 'N', 'timber', 'house'); house(963, 547, 4, 8, 'W', 'timber', 'house', 546);
     // East bank: a row of houses and the footbridge
-    for (const x of [890, 936]) house(x, 500, 8, 4, 'S', 'timber', 'house'); house(920, 498, 4, 6, 'E', 'timber', 'house', 506); for (let x = 888; x <= 950; x++) for (const y of [506, 507]) if (Gt(x, y) !== T.WA && Gt(x, y) !== T.FL) S(x, y, T.RD);
+    house(892, 496, 4, 8, 'S', 'timber', 'house', undefined, true); house(936, 500, 8, 4, 'S', 'timber', 'house'); house(920, 498, 4, 8, 'E', 'timber', 'house', 506); for (let x = 888; x <= 950; x++) for (const y of [506, 507]) if (Gt(x, y) !== T.WA && Gt(x, y) !== T.FL) S(x, y, T.RD);
     // Customs Island: warehouses, the fish market and the harbour
     for (let x = 943; x <= 1015; x++) for (const y of [595, 596, 597]) if (Gt(x, y) !== T.WA) S(x, y, T.RD); for (let y = 582; y <= 597; y++) for (const x of [948, 949]) if (Gt(x, y) !== T.WA) S(x, y, T.RD);
     house(943, 575, 9, 4, 'S', 'stone', 'vespar_fishhall'); house(921, 573, 7, 4, 'S', 'stone', 'vespar_hall');
@@ -215,7 +215,7 @@ function genAnniabreen(carve, disc) {
     // the walled college: south arch from the lane, far arch to the library and the observatory
     const [wx0, wy0, wx1, wy1] = [1234, 572, 1296, 634];
     for (let y = wy0; y <= wy1; y++) for (let x = wx0; x <= wx1; x++) { const e = x === wx0 || x === wx1 || y === wy0 || y === wy1; if (e) { if ((y === wy0 || y === wy1) && x >= 1262 && x <= 1266) S(x, y, T.RD); else S(x, y, T.WL); } else S(x, y, T.RD); }
-    house(1238, 620, 9, 4, 'N', 'stone', 'moon_bank'); house(1284, 620, 9, 4, 'N', 'stone', 'moon_mage');
+    house(1240, 620, 4, 8, 'N', 'stone', 'moon_bank', undefined, true); house(1286, 620, 4, 8, 'N', 'stone', 'moon_mage', undefined, true);   // turned, gable doors onto the college court
     house(1238, 580, 14, 6, 'S', 'stone', 'college_hall'); house(1276, 580, 14, 6, 'S', 'stone', 'college_hall');
     road([[1264, 572], [1264, 540], [1266, 470], [1264, 446]], 3); house(1236, 528, 16, 6, 'S', 'stone', 'moon_library', 1264);
     const ob = house(AL.obs[0], AL.obs[1], 12, 6, 'S', 'stone', 'moon_observatory'); lm('dome', AL.obs[0] + 6, AL.obs[1] + 3, { d: AL.obs[0] + 12 + AL.obs[1] + 6 + .4 }); void ob;

@@ -43,12 +43,12 @@
 "32": 5858
 },
 "mynoc": {
-"0": 9604,
+"0": 9552,
 "1": 32,
 "2": 441,
 "3": 5,
 "5": 1088,
-"6": 1054,
+"6": 1106,
 "8": 1175,
 "9": 208,
 "10": 1,
@@ -63,13 +63,13 @@
 "35": 18
 },
 "vespar": {
-"0": 20739,
-"1": 163,
+"0": 20728,
+"1": 162,
 "2": 6699,
 "3": 36,
 "4": 311,
-"5": 3744,
-"6": 788,
+"5": 3740,
+"6": 804,
 "9": 1673,
 "12": 204,
 "14": 1,
@@ -107,8 +107,8 @@
 "1": 966,
 "2": 4252,
 "4": 320,
-"5": 4410,
-"6": 484,
+"5": 4418,
+"6": 476,
 "7": 238,
 "8": 1120,
 "12": 61,
@@ -118,5 +118,5 @@
 "35": 682
 }
 },
-"_note": "Anniabreen towns in v0.22 (before the v0.23 stretch): zone sizes, counts and tile histograms. The stretch must leave every town exactly as it was. Mynoc and its mine were rebuilt in v0.55 (Mynoc v2, src/mynoc.js): their rows are the v0.55 town; every other town is still the v0.22 one. Vespar and Moonglen were re-pinned when five of their buildings were turned a quarter (doors east or west, 2026-12-03). Mynoc was re-pinned when cottage and shop doors moved to the east and west walls with their lanes (Building shapes Stage 2 rework). Mynoc re-pinned again for three L-shaped buildings (Building shapes Stage 3: 48 more floor tiles, 3 wing records in KBUILD)."
+"_note": "Anniabreen towns in v0.22 (before the v0.23 stretch): zone sizes, counts and tile histograms. The stretch must leave every town exactly as it was. Mynoc and its mine were rebuilt in v0.55 (Mynoc v2, src/mynoc.js): their rows are the v0.55 town; every other town is still the v0.22 one. Vespar and Moonglen were re-pinned when five of their buildings were turned a quarter (doors east or west, 2026-12-03). Mynoc was re-pinned when cottage and shop doors moved to the east and west walls with their lanes (Building shapes Stage 2 rework). Mynoc re-pinned again for three L-shaped buildings (Building shapes Stage 3: 48 more floor tiles, 3 wing records in KBUILD). Mynoc, Vespar and Moonglen re-pinned when turned buildings became deeper than wide (Building shapes Stage 2c: Mynoc cottages, foreman, Quiet Ward and Petition House reshaped, the butcher unturned; four Vespar houses and Moonglen's bank and Magister's house turned)."
 }

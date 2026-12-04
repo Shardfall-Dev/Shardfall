@@ -24,7 +24,7 @@ const ABL_ROSTER = [
   ['Wilmot Greenhand, gardener', 'gardener', 'green', 'green'], ['Agnes Pail, scullion', 'scullion', 'kitchen_door', 'kitchen'], ['Barnaby Strawe, groom', 'groom', 'gate_west', 'mews'],
   ['Cecily Fairweather', 'citizen', 'square', 'sq'], ['Dorian Ashlock', 'citizen', 'square', 'sq'], ['Eglantine Vo', 'citizen', [560, 1040], 'em'], ['Garrow Sparrow', 'citizen', [560, 1040], 'em'],
   ['Gwendal Prosser', 'citizen', [398, 925], 'lyre'], ['Hettie Brook', 'citizen', [398, 925], 'lyre'], ['Ulmer Larkspur', 'citizen', [580, 920], 'garden'], ['Jessamy Cole', 'citizen', [580, 920], 'garden'],
-  ['Kit Wetherby', 'citizen', 'lute_inn', 'lyre'], ['Thessaly Dray', 'citizen', 'drawbridge_inn', 'sq'], ['Nessa Orchard', 'citizen', [530, 900], 'garden'], ['Ozias Penn', 'citizen', [530, 960], 'em'],
+  ['Kit Wetherby', 'citizen', 'lute_inn', 'lyre'], ['Thessaly Dray', 'citizen', 'drawbridge_inn', 'sq'], ['Nessa Orchard', 'citizen', [532, 893], 'garden'], ['Ozias Penn', 'citizen', [532, 964], 'em'],
   ['Philippa Rowe', 'citizen', 'green', 'sq'], ['Perdita Hargrave', 'citizen', [520, 1000], 'em'],
   // masterplan Stage 6: the West Gate yard's grooms and travellers, the King's Mine's haulers (data rows; the places are 'wg' and 'mineyard')
   ['Corwin Marsh, groom', 'groom', 'gate_west', 'mews'], ['Isaura Wayfarer, traveller', 'traveller', 'gate_west', 'wg'], ['Leofric Roame, traveller', 'traveller', 'gate_west', 'wg'],
@@ -32,7 +32,7 @@ const ABL_ROSTER = [
   // acceptance follow-up: 'locals' keep to one quarter all day (the East Market, Crown Road, the castle court, the east streets), so those views are never empty at noon
   ['Bryony Faulkes', 'local', [560, 1040], 'em'], ['Caspar Tillow', 'local', [575, 1062], 'em'], ['Maudlin Reed', 'local', [330, 990], 'court'],
   ['Alaric Venn', 'local', [330, 960], 'court'], ['Pippa Gage', 'local', [330, 1020], 'court'], ['Fenwick Oake', 'local', [450, 960], 'crown'], ['Linnet Ashby', 'local', [450, 1020], 'crown'],
-  ['Hobart Quill', 'local', [526, 882], 'eastres'], ['Sybil Marrow', 'local', [526, 900], 'eastres'], ['Tarquin Bell', 'local', [450, 990], 'crown'] ];
+  ['Hobart Quill', 'local', [526, 891], 'eastres'], ['Sybil Marrow', 'local', [528, 893], 'eastres'], ['Tarquin Bell', 'local', [450, 990], 'crown'] ];
 /* the gate and mine wardens and the old fixed posts: standing guards that fight (masterplan Stage 6) */
 const ABL_WARDENS = [['Gatewarden Cadoc', 304.6, 1110.3], ['Gatewarden Hesper', 304.6, 1114.7], ['Mine-warden Torvald', 588.4, 856.6], ['Mine-warden Ysolde', 594.4, 856.6]];
 /* patrol sites: the post where the shift changes, the route between existing guard posts, where the off-shift rests */
@@ -80,8 +80,8 @@ function ablPlace(e, place) {
     case 'mineyard': c = { x: 577, y: 856 }; r = 5.2; break;   // the ore stacks and carts of the forge yard
     case 'court': c = { x: 320, y: 990 }; r = 10; break;   // the castle courtyard, off the guards' route
     case 'crown': c = { x: 450, y: 990.5 }; r = 14; break;   // Crown Road east of King's Way
-    case 'eastres': c = { x: 526, y: 882 }; r = 9; break;   // the east residential streets
-    case 'eastrow': c = { x: 526, y: 958 }; r = 9; break;   // Lamplighter Street and the temple approach
+    case 'eastres': c = { x: 526, y: 891 }; r = 9; break;   // the east residential streets (between the house rows: the turned houses are deep)
+    case 'eastrow': c = { x: 526, y: 964 }; r = 9; break;   // Lamplighter Street and the temple approach
     case 'garden': c = ablAnchor('gazebo'); r = 9; break;
     case 'lyre': c = { x: 398, y: 925.5 }; r = 7; break;
     case 'green': c = ablAnchor('green'); r = 6; break;
