@@ -21,6 +21,7 @@ export interface Config {
   serveGame: boolean; repoRoot: string;
   trustProxy: boolean | string;
   logLevel: string;
+  metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
   viewRadius: number;
   creatures: boolean;
@@ -81,6 +82,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     serveGame: bool(e.SERVE_GAME, true), repoRoot: findRepoRoot(),
     trustProxy: e.TRUST_PROXY ? (/^(1|true)$/i.test(e.TRUST_PROXY) ? true : e.TRUST_PROXY) : false,
     logLevel: e.LOG_LEVEL || (env === 'test' ? 'warn' : 'info'),
+    metricsToken: e.METRICS_TOKEN || null, metricsLogSeconds: num(e.METRICS_LOG_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'METRICS_LOG_SECONDS'),
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },

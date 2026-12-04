@@ -30,6 +30,7 @@ import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { Terrain } from './terrain';
+import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import { playerSwing, creatureBlow, weaponOf, type Learned } from './combat';
@@ -69,6 +70,8 @@ const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 export class World {
   tick = 0;
+  /* health metrics (MP-03-02, server/src/metrics.ts): tick and per-system times are recorded here, the gateway and the database add theirs */
+  readonly metrics = new Metrics();
   private timer: NodeJS.Timeout | null = null;
   private flushers = new Set<() => void>();
   readonly actors = new Map<string, Actor>();
@@ -127,13 +130,13 @@ export class World {
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
 
-  start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
+  start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(), late = Math.max(0, Date.now() - next); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.metrics.tick(dt, late); this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
   stop() { if (this.timer) clearTimeout(this.timer); this.timer = null; }
   /* v0.81 (Server Stability v1): one system that throws must not stop the world. Before, an exception in step() left the loop
      without its next setTimeout: the world froze for everyone until a restart. Now the failing part is skipped for this tick, the
      error is counted (stats.errors, /api/ready) and logged (the first 20, then one in a hundred), and the tick goes on. */
   onError: (where: string, e: Error) => void = (where, e) => console.error('world ' + where + ' failed:', e && e.stack || e);
-  guard(where: string, fn: () => void, undo?: () => void) { try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } }
+  guard(where: string, fn: () => void, undo?: () => void) { const t0 = performance.now(); try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } this.metrics.system(where, performance.now() - t0); }
   private fault(where: string, e: unknown) { const n = ++this.stats.errors; if (n <= 20 || n % 100 === 0) { try { this.onError(where, e as Error); } catch { /* the logger itself */ } } }
   onFlush(f: () => void) { this.flushers.add(f); return () => this.flushers.delete(f); }
   setSink(s: Sink) { this.sink = s; }
