@@ -1,0 +1,149 @@
+# Multiplayer capability matrix (Stage 00)
+
+`main` `3fd1cb97` (v0.154), 2026-12-04. Status words as in [MP_BASELINE.md](MP_BASELINE.md). "Path" traces client input →
+protocol → server handler → persistence → reply → client. Evidence: file:line, a test that ran in this audit (see the
+baseline's test table), or a probe. A capability is VERIFIED only when a test or probe exercised it here.
+
+Column key: **Auth** = account/session/ownership checked; **Range** = reach or line of sight checked server-side;
+**Durable** = how the result is stored; **Ack** = when the client is told it worked.
+
+## 1. Platform, identity, connection
+
+| Capability | Path | Status | Evidence / gap |
+| --- | --- | --- | --- |
+| Email sign-up, confirm, sign-in, reset | `online.js` → `/api/auth/*` → Supabase Auth → encrypted cookie session | VERIFIED | `auth.test.ts` (16/17), `online_flow.py` |
+| Google / Apple sign-in | `/api/auth/oauth/:p` → PKCE → callback | PARTIAL | Passes in CI; failed here only because GoTrue cannot reach Google from the sandbox |
+| CSRF, origin check, client header | `auth/guard.ts` | VERIFIED | `auth.test.ts` |
+| Session revocation closes sockets | `gateway.closeSessions` + 30 s recheck (`gateway.ts:307-312`) | VERIFIED | `realtime.test.ts` |
+| Character creation (server-generated kit, stats, ids) | `/api/realms/:r/characters` → `validateCreation` → insert | PARTIAL | VERIFIED for quay/moonglen; **Abeerdoom start returns 500** (DB check constraint) — probe `abeer.test.ts` |
+| Roster, delete with recovery, restore, purge | `characters/routes.ts` | VERIFIED | `characters.test.ts` |
+| WebSocket upgrade (same-origin cookie, full session) | `gateway.ts:117-125` | VERIFIED | `realtime.test.ts` |
+| One character per connection; takeover; one character per account per realm | `gateway.ts:190-223` | VERIFIED | `join-race.test.ts`, `realtime.test.ts` |
+| Reconnect grace (10 s) and resume | `gateway.ts:255-265`, `world.add` resume | PARTIAL | Works; SF-QA-016/017/019 open, fixed in PR #271 (queued) |
+| Resync on sequence gap | `gateway.ts:174-185` | VERIFIED | `net-order.test.ts`, `online_flow.py` forced gap |
+| Ordered delivery (seq) | `gateway.send` | VERIFIED | `net-order.test.ts` |
+| Message validation (unknown keys, types, ranges, size 16 KiB) | `shared/protocol.js` `parseClient` | VERIFIED | `unit/protocol.test.ts` |
+| Rate limit per connection (40 burst, 20/s) | `gateway.ts:142` | VERIFIED | `realtime.test.ts` |
+| Per-account / per-IP connection admission, global capacity cap | — | OFFLINE_ONLY n/a → **missing** | Many sockets per account may be opened before `hello`; no server-wide cap |
+| Slow consumer handling | outbox 512 messages, socket buffer 1 MiB (`gateway.ts:288-294`) | PARTIAL | A 200-bot crowd is disconnected (SF-QA-021); fix WIP on `8iq6vo` |
+| Release compatibility (build, rules, world, schema) | `welcome.world.hash` collision hash; client compares (`online.js` `owEnter`) | PARTIAL | Only the collision hash and protocol v8 are checked; no build id, rules hash, economy/population hash or schema range |
+| Health / readiness / metrics | `/api/health` (503 on stall or fencing), `/api/ready` | PARTIAL | No event-loop delay, p95/p99 tick, DB latency, queue age, bytes per client |
+
+## 2. Movement and world
+
+| Capability | Path | Status | Evidence / gap |
+| --- | --- | --- | --- |
+| Walk / run intents, server speed, stamina, encumbrance | `move` → `world.input` → `MV.step` (`world.ts:243-255`) | VERIFIED | `movement.test.ts`, e2e "no corrections" |
+| Client prediction + reconciliation, remote interpolation | `online.js` | VERIFIED | e2e |
+| Speed / teleport hacks | directions normalised (`movement.js cleanInput`), credit ≤ 3 | VERIFIED | `unit/movement.test.ts` |
+| Collision (world bin, doors treated as open) | `shared/collision.js` | PARTIAL | Matches the build on sampled points; **doors are always open**, no locks |
+| Interest management (grid, enter/leave) | `world.ts:263-279` | PARTIAL | Works at 150 bots; crowd of 200 in one spot fails (021) |
+| Stairs, `LEVELS`, dungeon pockets, two-storey upper floors | — | OFFLINE_ONLY | No stair handling in `server/src` (grep); Sunken Bell spawners/keepers excluded from export |
+| Boats, ferries, packet boat | — | OFFLINE_ONLY | |
+| Doors, locks, keys | — | OFFLINE_ONLY | `collision.js:6` "with every door open" |
+| World clock (day/night) | `creatures` clock, `welcome.clock` | VERIFIED | `creatures.test.ts` |
+| Minimap / world map | client only | VERIFIED (client) | e2e shows world |
+
+## 3. Creatures and PvE combat
+
+| Capability | Path | Status | Evidence / gap |
+| --- | --- | --- | --- |
+| Spawners, wildlife AI, packs, flee (`preyFlee`) | `creatures.ts` | VERIFIED | `creatures.test.ts`, `unit/creatures.test.ts` |
+| Population survives restart, catches up on downtime | `living.ts` `population` | VERIFIED | `living.test.ts`, `unit/living.test.ts` |
+| War mode stance (peace default, never saved) | `war` → `world.setWar` | VERIFIED | `combat.test.ts` |
+| Arm on a creature, melee swing (reach, LOS, timer) | `target` → `fightStep` (`world.ts:310-335`) | VERIFIED | `combat.test.ts` |
+| Archery (aim, arrows used, flight, drift) | `world.ts:321-358` | VERIFIED | `unit/combat.test.ts` |
+| Weapon procs (49 weapons, one each) | — | OFFLINE_ONLY | No proc call in `server/src` |
+| Creature blows, parry, armour regions | `creatureHits` | VERIFIED | `unit/combat.test.ts` |
+| Skill and stat gain from combat | `combat.ts` `note` | PARTIAL | Gains happen; saved only with the 30 s position save or the next item save (`gateway.ts:90`) |
+| Wear and breakage | `wornOut` | PARTIAL | Saved within 30 s (declared loss window needed) |
+| Creature loot (rolled on the server dice) | `rollLoot` → remains | PARTIAL | Rolled server-side; remains are memory only |
+| Bosses (scaled, tinted, flag) | — | OFFLINE_ONLY | Dungeons are not reachable online |
+| Two players on one creature: one reward | `resolveSwing` → `p.hurt` once | UNKNOWN | No test with two attackers |
+| Healing (bandages, potions) | — | OFFLINE_ONLY | `item` ops have no `use` |
+| Death → ghost, body with tradeable gear outside protected ground | `die` (`world.ts:374-385`) | PARTIAL | Works; body is memory only: **lost at restart** |
+| Resurrect at a shrine / return to bound shrine | `resurrect` | VERIFIED | `combat.test.ts` |
+| Disconnect during a fight | grace 10 s, actor stays and can be hit | PARTIAL | Then removed: a logout policy decision is needed before PvP |
+
+## 4. Items, bank, shops, trainers
+
+| Capability | Auth | Range | Durable | Ack | Status | Evidence / gap |
+| --- | --- | --- | --- | --- | --- | --- |
+| Equip / unequip | own item by UUID | — | queued tx (`saveInventory`) | before commit | PARTIAL | `items.test.ts`; ack-before-commit |
+| Drop (stack or part) | own item | — | **ground not saved** | before commit | PARTIAL | probe `ground.test.ts`: dropped gold lost on restart |
+| Take / take all from remains | own body only, 2.2 m | yes | queued tx | before commit | PARTIAL | `items.test.ts`; no looting others' bodies (PvP n/a) |
+| Split / merge / merge all | own pack | — | queued tx | before commit | VERIFIED (logic) | `unit/items.test.ts` |
+| Use / consume / open containers | — | — | — | — | OFFLINE_ONLY | `use` is a reserved, refused type |
+| Bank deposit / deposit gold / deposit worn / withdraw (capacity) | own item | 4.5 tiles of a banker | queued tx | before commit | VERIFIED (logic) | `economy.test.ts` |
+| Shop buy (stock list, price, gear one at a time, capacity) | — | 4.5 tiles | queued tx | before commit | VERIFIED (logic) | `economy.test.ts`; unlimited stock |
+| Shop sell (40 %, starter gear refused) | own item | 4.5 tiles | queued tx | before commit | PARTIAL | Unlimited purse (faucet); no `SF.GEAR_SELL` premium; gold added without a capacity check (not a defect in normal play: gold 0.001 kg) |
+| Trainer lessons (choose value, cap 33.0, paid in full) | — | 4.5 tiles | queued tx incl. skills (SF-QA-023) | before commit | VERIFIED (logic) | `unit/trainers.test.ts` |
+| Stored item shape on load (non-stackable qty 1, known id, slot) | — | — | — | — | PARTIAL | Checked at creation only (`service.ts:76`); `characterFromRows` loads rows unchecked |
+| Player-to-player trade | — | — | — | — | OFFLINE_ONLY n/a | `trade` is reserved/refused |
+| Merchant stock, purses, restock (living market) | — | — | — | — | OFFLINE_ONLY | `LIVING_WORLD.md` step 2 planned |
+
+## 5. Skills (49) — online state
+
+| Group | Skills | Online |
+| --- | --- | --- |
+| Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; no procs |
+| Trainer-raisable | any skill in `SK.TRAINERS` for posted keepers | PARTIAL: value raised; most then have no use online |
+| Healing | healing, veterinary | OFFLINE_ONLY |
+| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | OFFLINE_ONLY (no `cast`; mana does not regenerate on the server) |
+| Gathering | mining, lumberjacking, fishing | OFFLINE_ONLY |
+| Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography | OFFLINE_ONLY |
+| Wild | animallore, animaltaming, herding, camping, tracking | OFFLINE_ONLY |
+| Bard | musicianship, peacemaking, provocation, enticement | OFFLINE_ONLY |
+| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY |
+| Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging | OFFLINE_ONLY |
+
+Every skill is stored and survives online (skills JSON on the character); only the rows above marked PARTIAL can change
+online.
+
+## 6. Spells (64, eight circles of eight, `SF.SPELLS` magery.01-64)
+
+All 64: **OFFLINE_ONLY**. No `cast` message (reserved and refused), no mana regeneration, reagent use, precast hold
+(`SF.MAGERY.HOLD` ~30 s), fields, summons, recall/gate travel or resist on the server. Per-spell rows belong in the Stage 05E
+ticket, grouped by target type (self, targeted, area, field, summon, travel) from `SF.SPELLS[].tgt/target/effect`.
+
+## 7. Living world (server side)
+
+| System | Status | Notes |
+| --- | --- | --- |
+| Realm boot with nobody online, 5 s pulse, epoch claim | VERIFIED | `living.test.ts` |
+| `core` row: id counter and combat/loot dice survive restart | VERIFIED | `unit/living.test.ts` |
+| Creature population survives restart, settles off-screen | VERIFIED | `living.test.ts` |
+| Ground: remains, piles, corpses through a restart | OFFLINE_ONLY on main; WIP `aes3qx` | Probe: lost |
+| Market (stock, prices, purses) | OFFLINE_ONLY | needs `SIM.mkt*` (merged offline) |
+| Townsfolk homes and schedules, Abeerdoom life, inns, upper floors | OFFLINE_ONLY | needs nav graph export |
+| Guards, law, criminals | OFFLINE_ONLY | |
+| Camps, patrols, ambushes, adventurers, expeditions, trader | OFFLINE_ONLY | wild spawners exist; camp AI does not |
+| Resource nodes (ore veins incl. `SF.DUNGEON_ORE`, trees, fish) | OFFLINE_ONLY | |
+| Dungeons (6), bosses, Reduced gore option | OFFLINE_ONLY | |
+
+## 8. Social, PvP, ownership, operations
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Overhead speech (range, clean, limit) | VERIFIED | `unit/chat.test.ts`, `realtime.test.ts` |
+| Parties, guilds, ignore/report | UNKNOWN (offline) / missing online | the offline game has NPC guild halls and adventurer parties; player parties and guilds not confirmed |
+| PvP attack, notoriety, murder counts, guards | OFFLINE_ONLY | `target` accepts creature nids only (`world.ts:299`) |
+| Full-loot of other players' bodies | BLOCKED | Body owner-only by design until Stage 02/07 |
+| Housing, vendors | OFFLINE_ONLY n/a | future |
+| GM: online list, notice, kick | VERIFIED | `gm.test.ts` |
+| GM: individual accounts | PARTIAL | `GM_ACCOUNT_IDS` is optional; without it any account knowing the shared password elevates |
+| GM in-world powers, RBAC, audit of item creation | OFFLINE_ONLY n/a | |
+| Economy ledger, faucet/sink accounting | missing | counter trades are only logged (`gateway.ts:52`) |
+| Backups, PITR, staging/production split, deploy | missing | no host (owner decision) |
+
+## 9. Regression hypotheses from earlier QA (rechecked)
+
+| Hypothesis | Offline (`tests/qa/adversarial-v0144.test.cjs`, 4/4 pass) | Online today |
+| --- | --- | --- |
+| Merchant selling ignores backpack capacity | Not a normal-play defect (slots unlimited, gold 0.001 kg) | Same: `economy.ts:97` adds gold with no capacity argument; cannot fail; keep a test |
+| External-market payout creates currency | Documented open-market fallback (design, owner said "not a defect") | Different and larger: **no purse at all** online; every sale mints gold |
+| Partial sales | Fixed offline (market says "that is all I can pay") | Online sells exactly `qty`; no purse, so no partial path |
+| Multi-unit weapon purchase | Fixed | Online buy refuses `qty ≠ 1` for gear/non-stackables (`economy.ts:81`) — fixed |
+| Non-stackable quantity > 1 | Fixed in shape/audit | Online: rejected on creation and by `SF.transfer`; **not checked when rows are loaded** (`game-rules-adapter.js:105-113`); only reachable with a corrupted DB row |
+| Invalid item shapes | Fixed | As above |
+| World metadata vs build version mismatch | — | Consistent at v0.154 (`export-world.py --check` passes). Risk remains at merge renumbering: the queue must re-export; client checks only the collision hash |

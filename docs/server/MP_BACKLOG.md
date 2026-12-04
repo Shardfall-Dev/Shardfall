@@ -1,0 +1,171 @@
+# Multiplayer backlog (Stage 00)
+
+Dependency-ordered tasks from the Stage 00 audit of `main` `3fd1cb97` (v0.154). Evidence and status words:
+[MP_BASELINE.md](MP_BASELINE.md), [MP_CAPABILITY_MATRIX.md](MP_CAPABILITY_MATRIX.md), risks R-xx and owner decisions D-xx:
+[MP_RISK_REGISTER.md](MP_RISK_REGISTER.md). Stage numbers follow `MULTIPLAYER_MASTER_PLAN.md`.
+
+Rules for every task (from CLAUDE.md and the master plan): one fresh thread and one PR per task; builders open the PR,
+trigger CI once and stop; the merge queue picks the version; server-only PRs still get a minor number because they touch
+`server/`. Critical tasks (marked ★) get an independent read-only review by `shardfall-security` before merge. Models:
+Opus medium = `claude-opus` at medium effort; no Fable (cancelled by the owner unless he asks again).
+
+Status values here: NEXT, READY (no blocking dependency), BLOCKED (on the task or decision named), LATER, IN PR, WIP.
+
+## Exact next task
+
+**MP-02-01 ★ Realm fencing on every durable write** (P0, Opus medium). Smallest change that removes the most dangerous
+finding (R-01), needs no migration and no client change, and every later persistence task (ground, ack-after-commit,
+journal) writes through the path it fences. Full ticket below; ADR: [adr/ADR-0001-realm-write-fencing.md](adr/ADR-0001-realm-write-fencing.md).
+Start it after PR #271 merges (it touches `world.ts`; this task touches `gateway.ts` and `service.ts` mostly).
+
+## Parallel lanes (respecting the 4-thread limit)
+
+| Lane | Tasks, in order | Can start | Conflicts to watch |
+| --- | --- | --- | --- |
+| A — durability (critical path, serial) | MP-02-01 → MP-02-02 → MP-02-03 → MP-02-04 → MP-02-06 | after #271 merges | owns `gateway.ts` save path, `characters/service.ts`, `living.ts`, `store.ts`, migrations |
+| B — creation bug | MP-01-01 | now | adds a migration: coordinate the file timestamp with lane A (lane A needs no migration until MP-02-02) |
+| C — crowds and metrics | MP-03-01 (resume `8iq6vo`), then MP-03-02 | after #271 merges | `gateway.ts` send queue and `world.ts` interest loop: different functions from lane A, merge one at a time |
+| D — docs/design only | MP-07-00 PvP contract proposal; D-03 merchant liquidity proposal | now | none (docs) |
+
+Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever the owner wants to answer decisions.
+
+## Stage 01 — trust boundary and release compatibility
+
+### MP-01-01 Abeerdoom start online
+- **Priority** P1 · **Department** server/data · **Model** Sonnet medium · **Status** READY
+- **Description** Online creation in Abeerdoom returns 500 because `game.characters.starting_town` allows only five older towns.
+- **Existing** `CR.TOWNS` (rules) lists six towns incl. Abeerdoom; spawns exported for all six (`server/data/world.json`).
+- **Evidence** probe `abeer.test.ts`; `supabase/migrations/20261128000001_server_foundation_v1.sql:84`. R-07.
+- **Dependencies** none.
+- **Files** new `supabase/migrations/<ts>_starting_town_abeerdoom.sql`; `tests/server/characters.test.ts`; maybe `src/online.js:70` default town.
+- **Acceptance** creating with every id in `CR.TOWNS` gives 201; the character enters at that town's spawn (Abeerdoom near its shrine); a test fails if `CR.TOWNS` gains a town the constraint lacks. Decide with the owner's rule "Abeerdoom is every new character's start" whether the online creator default becomes `abeerdoom`.
+- **Tests** `npm run test:server` (characters, realtime), `online_flow.py`.
+- **Migration/recovery** additive: drop and re-add the check constraint with the six ids (no data change); rollback re-adds the old one only if no Abeerdoom rows exist.
+
+### MP-01-02 Release manifest and compatibility handshake
+- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** READY
+- **Description** One manifest: build id, git commit, protocol version, shared-rules hash (the adapter's loaded sources), world/population/economy hashes, schema version range. Exported with `server/data`, sent in `welcome`, compared by the client; a mismatch shows "update the page" and the client sends no gameplay mutation. Fix stale comments and `serverAuthoritative: false` (R-22).
+- **Existing** protocol v8 check (`protocol.js`), collision hash check (`online.js owEnter`), `economy.json` world-hash check at boot, `export-world.py --check` in CI.
+- **Evidence** R-11; v0.144 QA metadata drift.
+- **Files** `tools/export-world.py`, `server/src/realtime/gateway.ts` (welcome), `src/online.js`, `shared/protocol.js` (doc), `.github/scripts/automerge-build.sh` (re-export at renumber: touches `.github/`, hand merge).
+- **Acceptance** CI fails if the committed build and `server/data` manifest differ; an old client against a new server is refused before any mutation; build display version is independent from protocol and schema versions.
+- **Tests** unit test for manifest hashing; integration test with a forged older manifest; e2e still green.
+
+### MP-01-03 Connection admission limits
+- **Priority** P1 · **Model** Sonnet medium · **Status** READY
+- **Description** Cap sockets per account (e.g. 3) and per IP, a `hello` deadline (e.g. 10 s), and a server-wide cap answered with 1013 "server full". Trusted-proxy config for the client IP.
+- **Evidence** R-09, `gateway.ts:131-140`. **Files** `gateway.ts`, `config/index.ts`, `tests/server/realtime.test.ts`.
+- **Acceptance** the fourth socket of one account is refused; an idle socket without hello is closed; caps are config.
+
+### MP-01-04 ★ Command exception safety
+- **Priority** P1 · **Model** Opus medium · **Status** READY (after MP-02-01 to avoid churn)
+- **Description** Run `item` and `counter` handlers through `World.guard` with an undo that restores the character's containers from a copy taken before the command; on an uncaught exception do not save actors whose command was mid-flight.
+- **Evidence** R-10. **Files** `world.ts`, `gateway.ts`, `index.ts`. **Tests** unit test that injects a throw mid-transfer and checks the containers and DB are unchanged.
+
+### MP-01-05 GM accounts mandatory
+- **Priority** P1 · **Model** Sonnet low · **Status** READY
+- **Description** Refuse to enable GM unless `GM_ACCOUNT_IDS` is set (production and staging); doc update. Full RBAC is Stage 09.
+- **Evidence** R-12, `gm/routes.ts:36`. **Files** `config/index.ts`, `gm/routes.ts`, `docs/server/GAME_MASTER.md`, `tests/server/gm.test.ts`.
+
+## Stage 02 — durable persistence and anti-duplication
+
+### MP-02-01 ★ Realm fencing on every durable write — NEXT
+- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** NEXT
+- **Description** Every write of realm-owned state checks, inside its own transaction, that this process still holds the realm's epoch; a process that loses it stops accepting commands at once.
+- **Existing** epoch claim and fenced world saves (`store.ts`), `/api/health` 503 when fenced, ordered save queue (`gateway.ts:61-114`).
+- **Evidence** R-01, probe `fence.test.ts` (fenced process committed a purchase).
+- **Dependencies** none (start after #271 merges to avoid a `world.ts` conflict).
+- **Files** `server/src/characters/service.ts` (`saveInventory`, `savePositions` take `{ realmId, epoch }`; `savePositions` becomes one transaction), `server/src/world/store.ts` (a shared `assertOwner(tx, realm, epoch)` = `select … from game.world_state where realm_id = $1 and key = '_owner' and version = $2 for share`), `server/src/world/living.ts` (expose the epoch; a cheap owner check every pulse), `server/src/realtime/gateway.ts` (pass the epoch; on a fence error or `living.stats.fenced`: refuse `hello` and commands with `try_later`, close sockets with 1013, stop the saver), `server/src/app.ts`, new `tests/server/fence.test.ts`, `tests/server/unit/living.test.ts`.
+- **Acceptance** (1) the probe scenario: after process B boots, a buy on A is refused and the DB is unchanged; (2) a save queued on A before B's claim and executed after it is rejected; (3) B serves the same character normally; (4) `claim` waits for an in-flight fenced save (`for update` vs `for share`), so no save straddles a takeover; (5) A closes its sockets within one pulse (5 s) of losing the epoch; (6) no change in the single-process path (all existing tests green).
+- **Tests** new two-process integration test; unit tests on `MemoryWorldStore`; full `npm run test:server`; 150-bot load (no regression in avg step).
+- **Migration/recovery** none (uses the existing `_owner` row). Rollback: revert the PR; nothing persisted changes shape.
+
+### MP-02-02 ★ The ground through a restart (bodies, remains, piles)
+- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** BLOCKED on MP-02-01
+- **Description** LIVING_WORLD.md step 3. Revive the WIP on `claude/project-thread-aes3qx` (`2daccb0`): a `ground` system with stable ids `corpse:N` / `pile:N`; every drop, take and death writes the ground row and the character's items in **one** transaction under the epoch; boot audit; decay is a recorded sink. Bring the WIP up to `main`, finish its tests (the WIP notes 4 unit tests expecting `['core','population']`) and the nobody-online e2e.
+- **Evidence** R-02, probe `ground.test.ts`.
+- **Acceptance** drop → kill -9 → restart: the pile is there with the same ids and quantities; death away from protected ground → restart: the body and its items are there and owner-lootable; an item id is never in two places in the DB after any of these; decay removes and records.
+- **Migration/recovery** additive (world_state row and/or a `game.ground_items` table — decide in the ticket); old saves unaffected.
+
+### MP-02-03 ★ Acknowledge after commit; degraded mode; declared loss windows
+- **Priority** P0 · **Model** Opus medium (Opus high only if the per-character ordering proves hard) · **Status** BLOCKED on MP-02-01
+- **Description** Value-changing commands (item, counter, and every later trade/loot/craft) reply only after their transaction commits; the client shows a pending state; the character's next value command waits for the previous commit. If a save fails, the character's value commands are refused ("the server is saving, try again") until it succeeds; `/api/ready` reports degraded. Position, wear and combat gains keep a periodic save inside an owner-approved window (D-04) and are documented as such.
+- **Evidence** R-03, R-04, R-14, R-17.
+- **Acceptance** a forced DB failure during a buy: the client is told it failed and the DB and memory agree after recovery; the R-04 split-stack dupe cannot be produced with fault injection (failed dropper write + kill -9); p95 command ack measured under the 150-bot load.
+
+### MP-02-04 ★ Transaction journal and command identity
+- **Priority** P0 (before trade or PvP) · **Model** Opus medium · **Status** BLOCKED on MP-02-03
+- **Description** Append-only `game.econ_journal` (tx id, realm, actor, op, item ids, qty and gold deltas by owner, reason, correlation/request id, time) written in the same transaction as the change; command dedup by (session, request id) so a retry after reconnect returns the stored result; faucet/sink totals by category.
+- **Evidence** R-06. **Migration** additive table + indexes; retention policy noted for privacy.
+
+### MP-02-05 Item integrity on load and quarantine
+- **Priority** P1 · **Model** Sonnet medium · **Status** READY (small; can follow MP-01-01 in lane B)
+- **Description** Run `checkStoredItem` on every loaded row; a bad row is moved to a quarantine table and reported, not played or silently "fixed"; `stamp` logs and counts a duplicate id instead of reissuing quietly.
+- **Evidence** R-13. **Acceptance** a seeded qty-3 dagger row is quarantined on load and never re-saved; a duplicate id raises a metric.
+
+### MP-02-06 Conservation harness and fault injection
+- **Priority** P1 · **Model** Opus medium · **Status** BLOCKED on MP-02-03
+- **Description** Seeded random workloads of drop/take/buy/sell/deposit across many bots with kill -9 and DB disconnects at random points; an invariant checker: every item id in exactly one place; total gold = start + recorded faucets − recorded sinks.
+
+## Stage 03 — networking and performance
+
+### MP-03-01 Crowds: byte-sized send queue, paced first view, tick cost
+- **Priority** P1 · **Model** Opus medium · **Status** WIP (`claude/project-thread-8iq6vo`, `b0798dbd`, paused), BLOCKED on #271
+- **Description** Resume the WIP (40 enters per tick nearest first; send cap in bytes), then profile the 200-in-one-spot case to an average tick under 15 ms (per-viewer cell scans and `JSON.stringify` per message are the first suspects; measure first).
+- **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
+
+### MP-03-02 Instrumentation
+- **Priority** P1 · **Model** Sonnet medium · **Status** READY
+- **Description** `perf_hooks.monitorEventLoopDelay`, tick-duration histogram (p50/p95/p99/max), per-system ms, save-queue depth and oldest age, DB query latency, bytes and messages per client, reject reasons by code; run the load generator in a child process so server numbers are clean.
+- **Evidence** R-16, R-23. **Files** `world.ts` (stats only), `app.ts`, `gateway.ts`, `tests/server/load/bots.ts`.
+
+### MP-03-03 Private information in payloads
+- **Priority** P2 (P0 before PvP) · **Model** Sonnet medium · **Status** LATER
+- **Description** Send remains contents only to someone who opens them within reach; review every `actor.enter` field. R-19.
+
+### MP-03-04 Mobile and bad-network tests
+- **Priority** P1 · **Model** Sonnet medium · **Status** READY after #271
+- **Description** WebKit iPhone profile, latency 100/200/400 ms, offline/online toggles, page hidden/visible, network switch; assert no duplicate effects, correct resume. Uses the browser flow suite.
+
+## Stage 04 — living world online (align with `docs/server/LIVING_WORLD.md` steps)
+
+| ID | Task | Depends | Model | Status |
+| --- | --- | --- | --- | --- |
+| MP-04-01 | Living market online (step 2): stock, purses, restock, `SIM.mkt*` | D-03, MP-02-04 | Opus medium | BLOCKED |
+| MP-04-02 | Townsfolk with homes and schedules (step 4): export the nav graph, abstract by the hour, live near players | MP-02-01 | Opus medium | BLOCKED |
+| MP-04-03 | Guards and law (needs PvP contract for players) | MP-04-02, MP-07-00 | Opus medium | BLOCKED |
+| MP-04-04 | Camps, patrols, ambushes, adventurers, expeditions (step 6) | MP-02-01 | Opus medium | BLOCKED |
+| MP-04-05 | Resource nodes (ore veins incl. `SF.DUNGEON_ORE`, trees, fish) with depletion | MP-02-02 | Opus medium | BLOCKED |
+Each must pass the nobody-online test, a live/abstract transition test with two observers, restart and downtime cap, and a
+conservation check.
+
+## Stage 05 — gameplay parity (vertical slices; each needs MP-02-03 first)
+
+| ID | Slice | Model | Notes |
+| --- | --- | --- | --- |
+| MP-05-01 | Travel: stairs and `LEVELS` pockets, storeys (`STOREY_SEA`), doors (collision currently treats all doors as open) | Opus medium | Precondition for dungeons and inns online |
+| MP-05-02 | Weapon procs (49 weapons, one automatic proc each) | Sonnet medium | Shared rules already exist offline |
+| MP-05-03 | Use and consumables: bandages, potions, food | Sonnet medium | `use` is reserved today |
+| MP-05-04 | Gathering: mining, lumberjacking, fishing with node contention, tool wear, capacity | Opus medium | needs MP-04-05 |
+| MP-05-05 | Crafting: every registry recipe, quality, maker mark, failure consumption, repairs | Opus medium | |
+| MP-05-06 | Magery: 64 spells by target type, mana and regeneration, reagents, 30 s precast hold, LOS, resist, fields, summons, travel | Opus medium (+ Sonnet per group) | |
+| MP-05-07 | Taming and pets | Opus medium | ownership + persistence |
+| MP-05-08 | Thief and bard skills | Opus medium | need law (MP-04-03) |
+| MP-05-09 | Dungeons and bosses (six), Reduced gore option online | Opus medium | needs MP-05-01 |
+| MP-05-10 | Optional quests (Abeerdoom tutorials, Hale) with unique reward claims | Sonnet medium | needs MP-02-04 |
+
+## Stages 06-11 (outline; detailed when their dependencies land)
+
+| ID | Task | Depends | Priority |
+| --- | --- | --- | --- |
+| MP-06-01 | Merchant liquidity and `SF.GEAR_SELL` online (R-05, R-20) | D-03, MP-02-04 | P0 before alpha economy |
+| MP-06-02 | Secure two-party trade (offer revisions, accept invalidation, escrow, atomic commit, cancel on death/disconnect) | MP-02-04 | P1 |
+| MP-06-03 | 30-game-day accelerated economy simulation online (seeded) | MP-06-01, MP-03-02 | P1 |
+| MP-07-00 | PvP and full-loot design contract for the owner (notoriety, guards, logout, loot, decay) | D-05, D-06 | P1 (docs) |
+| MP-07-01 | Durable atomic death and looting by others | MP-02-02, MP-02-04, MP-07-00 | P0 before PvP |
+| MP-08-* | Parties, guilds, ignore/report, housing, vendors | Stage 02 | P2-P3 |
+| MP-09-01 | Staging environment on the owner's chosen host (no purchase by Claude) | D-01 | P1 |
+| MP-09-02 | GM RBAC, typed audited admin commands, compensating transactions | MP-02-04 | P1 |
+| MP-09-03 | Backups, restore drill, runbooks (DB down, dupe, leaked secret, split brain) | MP-09-01 | P1 |
+| MP-10-01 | Bot population with roles, ramp to 25/100/250, soaks (2 h, 24 h) | MP-03-02 | P1 |
+| MP-11-01 | Internal test (2-25 players) gate: MP-01-01..05, MP-02-01..03, MP-03-01..02, MP-09-01 | — | gate |
