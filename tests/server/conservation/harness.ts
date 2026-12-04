@@ -41,7 +41,7 @@ export interface Options {
 }
 export interface Report {
   seed: number; ok: boolean; violations: (Violation & { at: string })[]; faults: string[]; checks: number;
-  commands: { sent: number; saved: number; unsaved: number; refused: number; replayed: number; timeouts: number; resent: number };
+  commands: { sent: number; saved: number; unsaved: number; refused: number; replayed: number; timeouts: number; resent: number; takes: number };
   start: { supply: number; items: number }; end: { supply: number; items: number; journal: number } | null; db: string; seconds: number;
 }
 
