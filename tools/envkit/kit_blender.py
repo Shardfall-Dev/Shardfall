@@ -1481,7 +1481,262 @@ def kit_keep_v1():
     K['gm_pillar'] = (lambda: kp_column(433, gilded=True), 100, 190, 50, 150, 'prop')
     return K
 
-EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1}
+# ---------------------------------------------------------------- Crypt kit (crypt-v1): Sorrowstone, the tier-5 crypt city
+# Grief rather than gore: sarcophagi with carved effigies (one opened), mourning shrines with candles (lit and spent), veiled weeping
+# statues, a kneeling winged mourner, ossuary niches full of skulls, bone heaps and a skull pyramid, a bone arch, pale cracked columns,
+# a cold-fire brazier, coffins, funeral urns, floor candles, carved floor slabs and the Weeping Throne. Helpers prefixed sr_, no Ludo, no masks.
+SPAL = dict(stone=['#8a8c8e', '#7c7f83', '#95979a'], stoned='#55585d', stonel='#a9abad', marble='#c3c4c2', marbled='#9fa1a2', bone='#d6cdb2', boned='#ab9f84',
+            wax='#e6dfca', waxd='#bfb59a', flame='#ffcf70', ghost='#8fe0ff', ghostd='#3aa0d0', iron='#2c2d32', ironl='#55575e', wood='#4a3a2c', woodd='#2f251c',
+            cloth='#3c3a48', clothd='#2a2834', moss='#5a6448', gem='#5ab8e0')
+def sr_stone(): return mat_color('sr_stone', rough=0.88, noise=0.5)
+def sr_marble(): return mat_color('sr_marble', rough=0.6, noise=0.25)
+def sr_bonem(): return mat_color('sr_bone', rough=0.72, noise=0.2)
+def sr_waxm(): return mat_color('sr_wax', rough=0.65)
+def sr_glow(): return mat_color('sr_glow', rough=0.5, emit=3.0)
+def sr_ghost(): return mat_color('sr_ghost', rough=0.4, emit=4.0)
+def sr_iron(): return mat_color('sr_iron', rough=0.5, noise=0.2)
+def sr_wood(): return mat_color('sr_wood', rough=0.9, noise=0.35)
+def sr_cloth(): return mat_color('sr_cloth', rough=0.95, noise=0.15)
+def sr_c(k, j=0.0, rnd=None): return hexcol(SPAL[k] if isinstance(SPAL[k], str) else SPAL[k][0], j, rnd)
+def sr_s(rnd, j=0.05): return hexcol(rnd.choice(SPAL['stone']), j, rnd)
+
+def sr_skull(x, y, z, rnd, rz=0.0, s=1.0):
+    c = hexcol(SPAL['bone'], 0.05, rnd); m = sr_bonem()
+    blob(x, y, z + 0.08 * s, 0.085 * s, c, mat=m, rnd=rnd, sub=2, squash=0.95, jitter=0.04)
+    a = math.radians(rz); fx, fy = math.cos(a), math.sin(a)
+    blob(x + fx * 0.05 * s, y + fy * 0.05 * s, z + 0.035 * s, 0.055 * s, c, mat=m, rnd=rnd, sub=1, squash=0.7, jitter=0.05)
+    for k in (-1, 1): blob(x + fx * 0.075 * s - fy * k * 0.03 * s, y + fy * 0.075 * s + fx * k * 0.03 * s, z + 0.085 * s, 0.022 * s, hexcol('#1a1716'), mat=mat_color(rough=1), rnd=rnd, sub=1, jitter=0)
+
+def sr_bone(p0, p1, rnd, r=0.02):
+    c = hexcol(SPAL['bone'], 0.06, rnd); m = sr_bonem(); hd_cone(p0, p1, r, r * 0.85, c, mat=m, seg=6)
+    for p in (p0, p1): blob(p[0], p[1], p[2], r * 1.7, c, mat=m, rnd=rnd, sub=1, jitter=0.15)
+
+def sr_candle(x, y, z, h, rnd, lit=True, r=0.03):
+    cyl(x, y, z, z + h, r, hexcol(SPAL['wax'], 0.05, rnd), mat=sr_waxm(), seg=7)
+    blob(x, y, z + 0.01, r * 1.6, hexcol(SPAL['waxd'], 0.04, rnd), mat=sr_waxm(), rnd=rnd, sub=1, squash=0.35, jitter=0.3)
+    if lit: blob(x, y, z + h + 0.045, r * 0.95, hexcol(SPAL['flame']), mat=sr_glow(), rnd=rnd, sub=1, squash=1.8, jitter=0.0)
+    else: cyl(x, y, z + h, z + h + 0.025, 0.004, hexcol('#1a1a1a'), seg=4)
+
+def sr_effigy(z, rnd, L=1.5):
+    """a recumbent figure carved on a lid along x: robed body, folded hands, a head on a cushion"""
+    m = sr_marble(); c = sr_c('marble', 0.03, rnd); h = L / 2
+    box(-h + 0.12, -0.24, z, -h + 0.34, 0.24, z + 0.06, sr_c('marbled'), mat=m, bevel=0.02)                      # cushion
+    blob(-h + 0.26, 0, z + 0.14, 0.1, c, mat=m, rnd=rnd, sub=2, squash=0.9, jitter=0.02)                          # head
+    hd_hull([(-h + 0.36, -0.2, z), (h - 0.12, -0.13, z), (-h + 0.36, 0.2, z), (h - 0.12, 0.13, z),
+             (-h + 0.4, -0.16, z + 0.16), (h - 0.2, -0.08, z + 0.08), (-h + 0.4, 0.16, z + 0.16), (h - 0.2, 0.08, z + 0.08)], c, mat=m)   # robe
+    blob(-0.05, 0, z + 0.18, 0.06, c, mat=m, rnd=rnd, sub=1, squash=0.8, jitter=0.03)                             # folded hands
+    for s in (-1, 1): blob(h - 0.12, s * 0.07, z + 0.05, 0.05, c, mat=m, rnd=rnd, sub=1, squash=0.8, jitter=0.03)  # feet
+
+def sr_sarcophagus(seed, opened=False):
+    rnd = random.Random(seed); sm = sr_stone(); L, Wd = 1.9, 0.8
+    box(-L / 2 - 0.08, -Wd / 2 - 0.08, 0, L / 2 + 0.08, Wd / 2 + 0.08, 0.12, sr_c('stoned'), mat=sm, bevel=0.02)
+    box(-L / 2, -Wd / 2, 0.12, L / 2, Wd / 2, 0.72, sr_s(rnd), mat=sm, bevel=0.02)
+    for i in range(4):   # carved panels on the long (+y) side and the end (+x)
+        x = -L / 2 + 0.2 + i * 0.42; box(x, Wd / 2 - 0.01, 0.24, x + 0.32, Wd / 2 + 0.012, 0.6, sr_c('stoned'), mat=sm)
+        if i % 2 == 0: sr_skull(x + 0.16, Wd / 2 + 0.02, 0.34, rnd, rz=90, s=0.8)
+    box(L / 2 - 0.01, -0.25, 0.24, L / 2 + 0.012, 0.25, 0.6, sr_c('stoned'), mat=sm)
+    if not opened:
+        box(-L / 2 - 0.05, -Wd / 2 - 0.05, 0.72, L / 2 + 0.05, Wd / 2 + 0.05, 0.84, sr_c('stonel', 0.03, rnd), mat=sm, bevel=0.025)
+        sr_effigy(0.84, rnd, L)
+    else:
+        box(-L / 2 + 0.06, -Wd / 2 + 0.06, 0.66, L / 2 - 0.06, Wd / 2 - 0.06, 0.72, hexcol('#141316'), mat=mat_color(rough=1))       # the dark inside
+        for i in range(3): sr_bone((-0.5 + i * 0.3, -0.1, 0.73), (-0.3 + i * 0.3, 0.1, 0.73), rnd, r=0.018)
+        sr_skull(-0.65, 0.0, 0.7, rnd, rz=40)
+        box(-L / 2 - 0.05, -Wd / 2 - 0.05, 0.0, L / 2 + 0.05, Wd / 2 + 0.05, 0.12, sr_c('stonel', 0.03, rnd), mat=sm, bevel=0.025, rz=14, rx=-24, pivot=(0, Wd / 2 + 0.45, 0.06))   # the lid, pushed off
+        for i in range(5): blob(rnd.uniform(-0.8, 0.8), rnd.uniform(0.5, 0.8), 0.03, rnd.uniform(0.04, 0.08), sr_s(rnd), mat=sm, rnd=rnd, sub=1, squash=0.6, jitter=0.3)
+
+def sr_shrine(seed, lit=True):
+    """a mourning shrine: a stone altar under a carved stele, tiers of candles; lit, or burnt down and cold"""
+    rnd = random.Random(seed); sm = sr_stone()
+    box(-0.6, -0.36, 0, 0.6, 0.36, 0.14, sr_c('stoned'), mat=sm, bevel=0.02); box(-0.5, -0.28, 0.14, 0.5, 0.28, 0.78, sr_s(rnd), mat=sm, bevel=0.02)
+    box(-0.56, -0.33, 0.78, 0.56, 0.33, 0.86, sr_c('stonel'), mat=sm, bevel=0.02)
+    box(-0.4, -0.3, 0.86, 0.4, -0.12, 1.75, sr_s(rnd), mat=sm, bevel=0.02)                                         # the stele at the back
+    hd_hull([(-0.44, -0.32, 1.75), (0.44, -0.32, 1.75), (-0.44, -0.1, 1.75), (0.44, -0.1, 1.75), (0, -0.32, 2.0), (0, -0.1, 2.0)], sr_c('stonel'), mat=sm)
+    box(-0.26, -0.115, 1.0, 0.26, -0.105, 1.55, sr_c('stoned'), mat=sm)                                            # the carved plaque
+    blob(0, -0.1, 1.3, 0.12, sr_c('marble'), mat=sr_marble(), rnd=rnd, sub=2, squash=1.2, jitter=0.03).scale.y = 0.35   # a veiled face in relief
+    for k in (-1, 1): box(k * 0.12 - 0.012, -0.1, 1.06, k * 0.12 + 0.012, -0.09, 1.22, sr_c('stoned'), mat=sm)
+    pts = [(-0.4, 0.2), (-0.25, 0.05), (-0.1, 0.22), (0.05, 0.02), (0.2, 0.18), (0.36, 0.06), (-0.33, -0.02), (0.3, 0.24), (0.0, 0.14), (0.42, 0.22)]
+    for i, (x, y) in enumerate(pts): sr_candle(x, y, 0.86, rnd.uniform(0.08, 0.26) if lit else rnd.uniform(0.03, 0.08), rnd, lit)
+    for i in range(6): blob(rnd.uniform(-0.5, 0.5), rnd.choice((0.3, -0.05)), rnd.uniform(0.5, 0.82), 0.03, hexcol(SPAL['wax'], 0.05, rnd), mat=sr_waxm(), rnd=rnd, sub=1, squash=1.8, jitter=0.2)   # wax runs
+    for x, y in ((-0.5, 0.5), (0.45, 0.55), (0.62, 0.3)): sr_candle(x, y, 0.0, rnd.uniform(0.1, 0.22) if lit else 0.04, rnd, lit, r=0.035)
+    if not lit:
+        for i in range(4): blob(rnd.uniform(-0.6, 0.6), rnd.uniform(0.4, 0.7), 0.01, rnd.uniform(0.03, 0.06), hexcol(SPAL['waxd'], 0.05, rnd), mat=sr_waxm(), rnd=rnd, sub=1, squash=0.3, jitter=0.3)
+
+def sr_mourner(seed):
+    """a weeping statue: a veiled woman on a plinth, head bowed into her hands"""
+    rnd = random.Random(seed); m = sr_marble(); c = sr_c('marble', 0.03, rnd)
+    box(-0.4, -0.4, 0, 0.4, 0.4, 0.36, sr_s(rnd), mat=sr_stone(), bevel=0.02); box(-0.34, -0.34, 0.36, 0.34, 0.34, 0.46, sr_c('stonel'), mat=sr_stone(), bevel=0.02)
+    hd_hull([(-0.28, -0.24, 0.46), (0.28, -0.24, 0.46), (-0.28, 0.24, 0.46), (0.28, 0.24, 0.46), (-0.16, -0.12, 1.5), (0.16, -0.12, 1.5), (-0.14, 0.1, 1.45), (0.14, 0.1, 1.45)], c, mat=m, smooth=True)   # robe
+    for i in range(5): x = -0.2 + i * 0.1; hd_beam((x, 0.24, 0.47), (x * 0.6, 0.12, 1.3), 0.035, 0.035, sr_c('marbled'), m)   # folds
+    blob(0.0, 0.08, 1.58, 0.13, c, mat=m, rnd=rnd, sub=2, squash=1.05, jitter=0.02)                                  # bowed, veiled head
+    hd_hull([(-0.16, -0.1, 1.72), (0.16, -0.1, 1.72), (-0.2, -0.16, 1.3), (0.2, -0.16, 1.3), (-0.17, 0.16, 1.4), (0.17, 0.16, 1.4), (0, 0.0, 1.78)], sr_c('marbled', 0.02, rnd), mat=m, smooth=True)   # the veil
+    for s in (-1, 1):
+        hd_beam((s * 0.2, 0.0, 1.42), (s * 0.13, 0.2, 1.22), 0.08, 0.08, c, m); hd_beam((s * 0.13, 0.2, 1.22), (s * 0.05, 0.2, 1.52), 0.07, 0.07, c, m)   # arms up to the face
+        blob(s * 0.05, 0.19, 1.55, 0.055, c, mat=m, rnd=rnd, sub=1, squash=1.1, jitter=0.03)
+    for i in range(3): blob(rnd.uniform(-0.3, 0.3), 0.36, 0.38, 0.03, sr_c('moss'), rnd=rnd, sub=1, squash=0.6, jitter=0.3)
+
+def sr_angel(seed):
+    """a kneeling winged mourner, wings folded, head bowed"""
+    rnd = random.Random(seed); m = sr_marble(); c = sr_c('marble', 0.03, rnd); dk = sr_c('marbled', 0.02, rnd)
+    box(-0.5, -0.4, 0, 0.5, 0.4, 0.3, sr_s(rnd), mat=sr_stone(), bevel=0.02)
+    hd_hull([(-0.25, -0.2, 0.3), (0.25, -0.2, 0.3), (-0.3, 0.32, 0.3), (0.3, 0.32, 0.3), (-0.2, -0.12, 0.62), (0.2, -0.12, 0.62), (-0.24, 0.3, 0.42), (0.24, 0.3, 0.42)], c, mat=m, smooth=True)   # kneeling legs
+    hd_hull([(-0.2, -0.15, 0.55), (0.2, -0.15, 0.55), (-0.2, 0.08, 0.55), (0.2, 0.08, 0.55), (-0.16, -0.08, 1.22), (0.16, -0.08, 1.22), (-0.15, 0.08, 1.2), (0.15, 0.08, 1.2)], c, mat=m, smooth=True)   # body
+    blob(0, 0.08, 1.3, 0.11, c, mat=m, rnd=rnd, sub=2, squash=1.05, jitter=0.02)
+    for s in (-1, 1):
+        hd_hull([(s * 0.12, -0.12, 1.2), (s * 0.18, -0.16, 1.15), (s * 0.5, -0.3, 1.5), (s * 0.55, -0.28, 1.25), (s * 0.4, -0.25, 0.55), (s * 0.3, -0.2, 0.32), (s * 0.15, -0.2, 0.5)], dk, mat=m)   # wings
+        for k in range(4): hd_beam((s * (0.2 + k * 0.08), -0.24, 1.2 - k * 0.05), (s * (0.28 + k * 0.05), -0.27, 0.45 + k * 0.1), 0.025, 0.025, c, m)
+        hd_beam((s * 0.17, 0.0, 1.12), (s * 0.06, 0.14, 0.95), 0.07, 0.07, c, m)
+    blob(0, 0.16, 0.95, 0.06, c, mat=m, rnd=rnd, sub=1, jitter=0.03)                                                 # clasped hands
+
+def sr_ossuary(seed):
+    """an ossuary wall: a stone frame of niches stacked with skulls and long bones, facing +y"""
+    rnd = random.Random(seed); sm = sr_stone(); W, H, D = 0.95, 2.0, 0.34
+    box(-W, -D, 0, W, 0.0, H, sr_s(rnd), mat=sm, bevel=0.02); box(-W - 0.06, -D - 0.02, H, W + 0.06, 0.06, H + 0.12, sr_c('stonel'), mat=sm, bevel=0.02)
+    for row in range(4):
+        z0 = 0.18 + row * 0.44
+        for col in range(3):
+            x0 = -W + 0.12 + col * 0.6; box(x0, -0.2, z0, x0 + 0.5, 0.005, z0 + 0.34, hexcol('#1a181a'), mat=mat_color(rough=1))   # the niche
+            if row % 2 == 0:
+                for k in range(3): sr_skull(x0 + 0.1 + k * 0.15, -0.05, z0, rnd, rz=90 + rnd.uniform(-20, 20), s=0.95)
+            else:
+                for k in range(4): sr_bone((x0 + 0.04, -0.1 + k * 0.01, z0 + 0.04 + k * 0.06), (x0 + 0.46, -0.1 + k * 0.01, z0 + 0.04 + k * 0.06), rnd, r=0.022)
+                sr_skull(x0 + 0.25, -0.02, z0 + 0.22, rnd, rz=90, s=0.7) if col == 1 else None
+    for i in range(4): sr_bone((rnd.uniform(-0.8, 0.8), 0.2, 0.02), (rnd.uniform(-0.8, 0.8), 0.4, 0.02), rnd)
+    sr_skull(0.4, 0.3, 0.0, rnd, rz=70)
+
+def sr_bonepile(seed):
+    rnd = random.Random(seed); m = sr_bonem()
+    blob(0, 0, 0.0, 0.42, sr_c('boned'), mat=m, rnd=rnd, sub=2, squash=0.45, jitter=0.15)
+    for i in range(16):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0, 0.4); z = 0.04 + (0.42 - d) * 0.35; L = rnd.uniform(0.2, 0.36); b = rnd.uniform(0, math.tau)
+        sr_bone((math.cos(a) * d, math.sin(a) * d, z), (math.cos(a) * d + math.cos(b) * L, math.sin(a) * d + math.sin(b) * L, z + rnd.uniform(-0.05, 0.05)), rnd, r=rnd.uniform(0.016, 0.024))
+    for (x, y, z) in ((0.05, 0.05, 0.16), (0.25, 0.1, 0.05), (-0.2, 0.22, 0.04), (-0.12, -0.15, 0.1)): sr_skull(x, y, z, rnd, rz=rnd.uniform(30, 150))
+
+def sr_skull_pyramid(seed):
+    rnd = random.Random(seed)
+    box(-0.42, -0.42, 0, 0.42, 0.42, 0.08, sr_c('stoned'), mat=sr_stone(), bevel=0.02)
+    for lvl, n in enumerate((4, 3, 2, 1)):
+        for i in range(n):
+            for j in range(n):
+                if 0 < i < n - 1 and 0 < j < n - 1: continue
+                x = (i - (n - 1) / 2) * 0.18; y = (j - (n - 1) / 2) * 0.18; sr_skull(x, y, 0.08 + lvl * 0.15, rnd, rz=45 + rnd.uniform(-25, 25), s=1.0)
+    sr_candle(0.0, 0.0, 0.08 + 4 * 0.15 + 0.02, 0.12, rnd, True)
+
+def sr_column(seed, broken=False):
+    rnd = random.Random(seed); sm = sr_stone(); c = sr_c('stonel', 0.04, rnd); h = 2.15
+    box(-0.32, -0.32, 0, 0.32, 0.32, 0.16, sr_c('stoned'), mat=sm, bevel=0.02)
+    for i in range(6):
+        a = i / 6 * math.tau + 0.3; sr_skull(math.cos(a) * 0.27, math.sin(a) * 0.27, 0.12, rnd, rz=math.degrees(a), s=0.8)
+    top = h * (0.5 if broken else 1.0)
+    cyl(0, 0, 0.16, top, 0.2, c, mat=sm, seg=12, r1=0.18)
+    for i in range(8): a = i / 8 * math.tau; cyl(math.cos(a) * 0.19, math.sin(a) * 0.19, 0.3, top - 0.05, 0.018, sr_c('stoned'), mat=sm, seg=5)
+    if not broken:
+        box(-0.3, -0.3, h, 0.3, 0.3, h + 0.13, c, mat=sm, bevel=0.02); box(-0.24, -0.24, h - 0.1, 0.24, 0.24, h, c, mat=sm, bevel=0.02)
+        hd_cone((0.05, 0.19, 1.6), (-0.03, 0.2, 0.8), 0.012, 0.004, hexcol('#2a2a2c'), seg=4)      # a crack
+    else:
+        for i in range(6): a = rnd.uniform(0, math.tau); d = rnd.uniform(0.3, 0.55); blob(math.cos(a) * d, math.sin(a) * d, 0.07, rnd.uniform(0.06, 0.12), sr_s(rnd), mat=sm, rnd=rnd, sub=1, squash=0.6, jitter=0.25)
+        cyl(0.55, 0.25, 0.0, 0.36, 0.19, c, mat=sm, seg=12, axis='x', rz=30)
+
+def sr_bone_arch(seed):
+    """an arch of stacked bones and skulls over a passage along x, two piers and a lintel"""
+    rnd = random.Random(seed); sm = sr_stone()
+    for s in (-1, 1):
+        x = s * 0.9; box(x - 0.2, -0.2, 0, x + 0.2, 0.2, 0.2, sr_c('stoned'), mat=sm, bevel=0.02)
+        for k in range(9):
+            z = 0.2 + k * 0.22
+            if k % 2 == 0:
+                for d in (-0.08, 0.08): sr_skull(x + d, 0.1, z, rnd, rz=90, s=0.85)
+                for d in (-0.08, 0.08): sr_skull(x + d, -0.08, z, rnd, rz=270, s=0.85)
+            else:
+                for d in (-0.1, 0.0, 0.1): sr_bone((x - 0.16, d, z + 0.05), (x + 0.16, d, z + 0.05), rnd, r=0.022)
+    pts = [(math.cos(t) * 0.9, 2.2 + math.sin(t) * 0.45) for t in [i / 10 * math.pi for i in range(11)]]
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        for d in (-0.1, 0.0, 0.1): sr_bone((x0, d, z0), (x1, d, z1), rnd, r=0.03)
+    sr_skull(0, 0.12, 2.56, rnd, rz=90, s=1.5)
+    for s in (-1, 1): sr_candle(s * 0.9, 0.0, 2.2, 0.12, rnd, True)
+
+def sr_throne(seed):
+    """the Weeping Throne: a high seat of dark stone and bone, crowned with skulls, cold gems in the arms"""
+    rnd = random.Random(seed); sm = sr_stone(); dk = sr_c('stoned')
+    box(-0.9, -0.75, 0, 0.9, 0.75, 0.2, sr_c('stone'), mat=sm, bevel=0.03); box(-0.75, -0.6, 0.2, 0.75, 0.6, 0.38, sr_c('stonel'), mat=sm, bevel=0.03)
+    box(-0.5, -0.4, 0.38, 0.5, 0.42, 0.68, dk, mat=sm, bevel=0.03); box(-0.44, -0.34, 0.68, 0.44, 0.38, 0.75, sr_c('cloth'), mat=sr_cloth(), bevel=0.03)
+    box(-0.55, -0.48, 0.68, 0.55, -0.25, 2.4, dk, mat=sm, bevel=0.03)
+    for k in range(5):   # bones laid up the back
+        x = -0.36 + k * 0.18; sr_bone((x, -0.24, 0.8), (x, -0.24, 2.2), rnd, r=0.03)
+    for k, (x, z) in enumerate(((-0.42, 2.45), (-0.2, 2.62), (0.0, 2.7), (0.2, 2.62), (0.42, 2.45))): sr_skull(x, -0.36, z, rnd, rz=90, s=1.15)
+    for s in (-1, 1):
+        box(s * 0.58 - 0.1, -0.45, 0.38, s * 0.58 + 0.1, 0.4, 1.02, dk, mat=sm, bevel=0.03)
+        sr_skull(s * 0.58, 0.36, 1.0, rnd, rz=90, s=1.0)
+        blob(s * 0.58, 0.2, 1.08, 0.06, sr_c('gem'), mat=mat_color('sr_gem', rough=0.1, emit=1.6), rnd=rnd, sub=1, jitter=0.02)
+    for x, y in ((-0.8, 0.6), (0.8, 0.62), (-0.6, 0.72)): sr_candle(x, y, 0.2, rnd.uniform(0.12, 0.24), rnd, True)
+
+def sr_brazier(seed):
+    """an iron brazier burning with cold, pale-blue grave fire"""
+    rnd = random.Random(seed); im = sr_iron(); ic = sr_c('iron')
+    for i in range(3):
+        a = math.radians(i * 120 + 30); hd_beam((math.cos(a) * 0.3, math.sin(a) * 0.3, 0.0), (math.cos(a) * 0.12, math.sin(a) * 0.12, 0.8), 0.05, 0.05, ic, im)
+        sr_skull(math.cos(a) * 0.24, math.sin(a) * 0.24, 0.42, rnd, rz=math.degrees(a), s=0.6)
+    cyl(0, 0, 0.8, 0.92, 0.32, ic, mat=im, seg=12, r1=0.2); cyl(0, 0, 0.92, 0.95, 0.32, sr_c('ironl'), mat=im, seg=12)
+    cyl(0, 0, 0.92, 0.94, 0.28, hexcol('#16181c'), mat=mat_color('sr_ash', rough=1), seg=12)
+    for i in range(6): hd_cone((rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), 0.92), (rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05), 1.2 + rnd.uniform(0, 0.22)), 0.1 - i * 0.01, 0.0, hexcol(SPAL['ghost'] if i % 2 else SPAL['ghostd']), mat=sr_ghost(), seg=6)
+    for i in range(3): sr_bone((rnd.uniform(-0.5, 0.5), rnd.uniform(0.3, 0.5), 0.02), (rnd.uniform(-0.5, 0.5), rnd.uniform(0.3, 0.6), 0.02), rnd)
+
+def sr_coffin(seed):
+    """a plain wooden coffin on the floor, lid ajar"""
+    rnd = random.Random(seed); wm = sr_wood(); wc = sr_c('wood', 0.05, rnd)
+    sh = [(-0.85, -0.18), (-0.45, -0.3), (0.85, -0.22), (0.85, 0.22), (-0.45, 0.3), (-0.85, 0.18)]
+    hd_hull([(x, y, 0) for x, y in sh] + [(x, y, 0.36) for x, y in sh], wc, mat=wm)
+    hd_flat([(x * 0.94, y * 0.9) for x, y in sh], 0.361, hexcol('#151313'), mat=mat_color(rough=1))
+    lid = [(x, y, 0.36) for x, y in sh] + [(x, y, 0.42) for x, y in sh]; o = hd_hull(lid, sr_c('woodd', 0.05, rnd), mat=wm)
+    o.rotation_euler = (math.radians(-6), 0, math.radians(-14)); o.location = (0.05, -0.12, 0.03)
+
+def sr_urn(seed):
+    rnd = random.Random(seed); sm = sr_marble(); c = sr_c('marbled', 0.04, rnd)
+    box(-0.2, -0.2, 0, 0.2, 0.2, 0.12, sr_c('stoned'), mat=sr_stone(), bevel=0.01)
+    prof = [(0.12, 0.1), (0.2, 0.2), (0.4, 0.25), (0.6, 0.22), (0.72, 0.12), (0.8, 0.1), (0.84, 0.15)]
+    for (z0, r0), (z1, r1) in zip(prof, prof[1:]): cyl(0, 0, z0, z1, r0, c, mat=sm, seg=14, r1=r1)
+    cyl(0, 0, 0.84, 0.9, 0.16, sr_c('marble'), mat=sm, seg=14, r1=0.08); blob(0, 0, 0.93, 0.04, sr_c('marble'), mat=sm, rnd=rnd, sub=1, jitter=0.02)
+    for s in (-1, 1): hd_beam((s * 0.22, 0, 0.64), (s * 0.3, 0, 0.5), 0.03, 0.03, c, sm)
+    hd_cone((0.1, 0.24, 0.6), (0.06, 0.25, 0.3), 0.01, 0.004, hexcol('#3a3a3c'), seg=4)
+
+def sr_candles(seed):
+    rnd = random.Random(seed)
+    for i in range(9): a = rnd.uniform(0, math.tau); d = rnd.uniform(0.05, 0.35); sr_candle(math.cos(a) * d, math.sin(a) * d, 0.0, rnd.uniform(0.06, 0.3), rnd, True, r=rnd.uniform(0.022, 0.04))
+    blob(0, 0, 0.0, 0.32, hexcol(SPAL['waxd']), mat=sr_waxm(), rnd=rnd, sub=2, squash=0.06, jitter=0.25)
+
+def sr_slab(seed):
+    """a carved tomb slab set in the floor (flat)"""
+    rnd = random.Random(seed); sm = sr_stone()
+    box(-0.9, -0.45, 0, 0.9, 0.45, 0.03, sr_c('stonel', 0.04, rnd), mat=sm, bevel=0.01)
+    box(-0.78, -0.34, 0.03, 0.78, 0.34, 0.036, sr_c('stoned'), mat=sm)
+    box(-0.72, -0.28, 0.036, 0.72, 0.28, 0.04, sr_c('stone'), mat=sm)
+    box(-0.04, -0.2, 0.04, 0.04, 0.2, 0.046, sr_c('stoned'), mat=sm); box(-0.4, -0.04, 0.04, 0.2, 0.04, 0.046, sr_c('stoned'), mat=sm)   # a cross
+    for k in range(5): box(0.35, -0.22 + k * 0.1, 0.04, 0.62, -0.2 + k * 0.1, 0.044, sr_c('stoned'), mat=sm)                            # lines of an epitaph
+    hd_cone((-0.6, -0.3, 0.045), (0.2, 0.32, 0.045), 0.01, 0.004, hexcol('#2c2c2e'), seg=4)
+
+def kit_crypt_v1():
+    K = {}
+    K['sr_sarcophagus'] = (lambda: sr_sarcophagus(501), 180, 140, 90, 90, 'prop')
+    K['sr_sarcophagus_open'] = (lambda: sr_sarcophagus(502, opened=True), 190, 140, 95, 90, 'prop')
+    K['sr_shrine_lit'] = (lambda: sr_shrine(503, True), 140, 170, 70, 115, 'prop')
+    K['sr_shrine_out'] = (lambda: sr_shrine(503, False), 140, 170, 70, 115, 'prop')
+    K['sr_mourner'] = (lambda: sr_mourner(504), 120, 190, 60, 140, 'prop')
+    K['sr_angel'] = (lambda: sr_angel(505), 140, 170, 70, 115, 'prop')
+    K['sr_ossuary'] = (lambda: sr_ossuary(506), 150, 190, 75, 130, 'prop')
+    K['sr_bonepile'] = (lambda: sr_bonepile(507), 100, 70, 50, 42, 'prop')
+    K['sr_skull_pyramid'] = (lambda: sr_skull_pyramid(508), 100, 110, 50, 75, 'prop')
+    K['sr_pillar'] = (lambda: sr_column(509), 100, 190, 50, 150, 'prop')
+    K['sr_pillar_broken'] = (lambda: sr_column(510, broken=True), 120, 130, 55, 95, 'prop')
+    K['sr_bone_arch'] = (lambda: sr_bone_arch(511), 180, 220, 90, 155, 'prop')
+    K['sr_throne'] = (lambda: sr_throne(512), 190, 240, 95, 175, 'prop')
+    K['sr_brazier'] = (lambda: sr_brazier(513), 100, 130, 50, 90, 'prop')
+    K['sr_coffin'] = (lambda: sr_coffin(514), 130, 80, 65, 48, 'prop')
+    K['sr_urn'] = (lambda: sr_urn(515), 80, 100, 40, 72, 'prop')
+    K['sr_candles'] = (lambda: sr_candles(516), 80, 60, 40, 36, 'prop')
+    K['sr_slab'] = (lambda: sr_slab(517), 130, 70, 65, 36, 'wall')
+    return K
+
+EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1}
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
