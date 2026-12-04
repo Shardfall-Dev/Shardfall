@@ -24,6 +24,7 @@ import { Gateway } from './realtime/gateway';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
 import { auditGround } from './world/ground';
+import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
@@ -58,15 +59,25 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
      character joins, and restored from game.world_state. If its rows cannot be read the server does not start: a saved
      world is never replaced by a fresh one because the database was away. */
-  let living: Living | null = null;
+  let living: Living | null = null, ledger: Ledger | null = null;
   if (cfg.creatures) {
     living = new Living(world, new PgWorldStore(db), { log: (level, msg, extra) => app.log[level](extra || {}, 'living world: ' + msg),
       queue: job => gateway.enqueue(job) });   // MP-02-02: the world's saves and the characters' saves share one ordered queue
+    /* MP-02-04: the economy journal, written with the characters' items and with the ground (server/src/world/ledger.ts) */
+    ledger = new Ledger(); world.ledger = ledger; living.ledger = ledger; gateway.attachLedger(ledger);
     try {
       const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
       await living.boot(realms);
       const twice = await auditGround(world, db);   // MP-02-02: nothing lies on the ground that a character also holds
       if (twice) app.log.error({ items: twice }, 'living world: items found both on the ground and with a character; the ground copies were removed');
+      /* MP-02-04: each realm's journal opens once (the gold that existed before it) and its ground is reconciled with what was
+         restored, before anyone joins */
+      for (const realmId of living.realms.keys()) {
+        let ground = 0; for (const r of world.remains.values()) if (r.realmId === realmId) ground += goldIn(r.cont.items);
+        const o = await openRealm(db, ledger, living.fenceFor(realmId)!, ground);
+        if (o.opened !== undefined) app.log.info({ realm: realmId, gold: o.opened }, 'economy journal opened');
+        if (o.reconciled !== undefined) app.log.warn({ realm: realmId, gold: o.reconciled }, 'economy journal: the restored ground differs from the journal (world-owned remains not saved before a stop, or decayed on restore); reconciled');
+      }
       gateway.attachLiving(living);   // MP-02-01: character and item writes carry the realm's epoch; a replaced process stops serving
     } catch (e) {
       if (!opts.db) await db.end().catch(() => {});
@@ -107,7 +118,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
   registerCharacterRoutes(app, chars, rules, guards, id => gateway.closeCharacter(id));
-  registerGmRoutes(app, cfg, db, sessions, guards, gateway);
+  registerGmRoutes(app, cfg, db, sessions, guards, gateway, () => living ? [...living.realms.keys()] : []);
   gateway.register(app);
 
   /* liveness (v0.81): also false when the world tick has stalled for 5 s, so a host's health check restarts a frozen world.
@@ -130,7 +141,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
     try { await auth.health(); out.auth = true; } catch { /* reported below */ }
     out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
-    out.saving = gateway.degraded();   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
+    out.saving = gateway.degraded();
+    out.ledger = ledger ? ledger.info() : null;   // MP-02-04: journal rows recorded, written, waiting   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
     return reply.code(out.db && out.auth ? 200 : 503).send(out);
   });
 

@@ -15,8 +15,9 @@ import { audit, type Sessions } from '../auth/sessions';
 import { fail, type makeGuards } from '../auth/guard';
 import type { Gateway } from '../realtime/gateway';
 import { verifyGmPassword } from './password';
+import { auditSupply } from '../world/ledger';
 
-export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway) {
+export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => []) {
   const enabled = () => !!cfg.gm.hash;
   const off = () => fail(404, 'not_found', 'Not found.');
   const requireGm = async (req: any) => {
@@ -53,6 +54,14 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   });
 
   app.get('/api/gm/players', { preHandler: pre }, async () => ({ players: gateway.gmPlayers(), stats: gateway.stats() }));
+
+  /* MP-02-04: the economy audit (read-only): sources and sinks by category, the supply the journal accounts for against the
+     gold that exists, and any holder whose gold the journal does not explain (docs/server/ECONOMY_LEDGER.md) */
+  app.get('/api/gm/economy', { preHandler: pre }, async req => {
+    const out = []; for (const r of realms()) out.push(await auditSupply(db, r));
+    await audit(db, req.sess!.account_id, 'gm.economy_audit', { realms: out.length });
+    return { realms: out };
+  });
 
   app.post<{ Body: { text: string } }>('/api/gm/broadcast', { preHandler: pre,
     schema: { body: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1, maxLength: 240 } } } } },

@@ -23,7 +23,11 @@
      crash before then loses the change: the database still has the character as it was, and nothing it dropped is on the
      saved ground (World.settling), so nothing is duplicated. Declared loss window: an item picked up from the ground whose
      write fails, followed by a crash before the retry, can be lost (docs/server/MP_BACKLOG.md MP-02-03). A command sent again
-     with the same retry key after a reconnect is answered, never applied twice (in memory: across a restart is MP-02-04). */
+     with the same retry key after a reconnect is answered, never applied twice;
+   - the economy journal (MP-02-04, server/src/world/ledger.ts): every purchase, sale, lesson, bank move, drop, take and death
+     is a journal row with its own transaction id, written in the same transaction as the character's items (taken when the
+     write snapshots them, given back if it fails). The rows keep the command's retry key, so after a restart a character's
+     recent keys are read back at hello and a retry is still answered, never applied twice. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -36,6 +40,7 @@ import type { World, Actor, SnapCtx } from '../world/world';
 import { rowsOf, ITEMS } from '../world/items';
 import type { Living } from '../world/living';
 import { isFenced, type Fence } from '../world/store';
+import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
 
 interface Conn {
@@ -83,6 +88,7 @@ export class Gateway {
   private saver: NodeJS.Timeout | null = null;
   private stopping = false;
   private living: Living | null = null;
+  private ledger: Ledger | null = null;
   private fenced = false;
   counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0,
     valueCmds: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
@@ -103,6 +109,8 @@ export class Gateway {
     this.living = living; living.whenFenced(() => this.onFenced());
     this.world.setTransitTracking(true);   // MP-02-03: what a character drops is the ground's only once the character's write commits
   }
+  /* MP-02-04: the economy journal (the app attaches it with the living world) */
+  attachLedger(ledger: Ledger) { this.ledger = ledger; }
   private fenceOf(realmId: string): Fence | null | false { return this.living ? (this.living.fenceFor(realmId) || false) : null; }
   private refusedWrite(e: Error, realmId: string) {
     if (!isFenced(e)) return false;
@@ -178,7 +186,7 @@ export class Gateway {
     if (ground) this.groundDue.set(id, ++this.groundSeq);
     this.itemJobs.set(id, (this.itemJobs.get(id) || 0) + 1);
     const left = () => { const n = (this.itemJobs.get(id) || 1) - 1; if (n > 0) this.itemJobs.set(id, n); else this.itemJobs.delete(id); };
-    let ok = false, g: ReturnType<Living['capture']> = null; const ctx: SnapCtx = { writer: id }; let due = 0, stamp = 0;
+    let ok = false, g: ReturnType<Living['capture']> = null; const ctx: SnapCtx = { writer: id }; let due = 0, stamp = 0, journal: JournalEntry[] = [];
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
@@ -193,11 +201,12 @@ export class Gateway {
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
       if (g) g.snap!();
-      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined);
+      if (this.ledger) journal = this.ledger.takeCharacter(id);   // MP-02-04: the rows of everything these items already reflect
+      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined, journal);
     },
-      e => { left(); if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+      e => { left(); if (this.ledger) this.ledger.putBackCharacter(id, journal); journal = []; if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
       () => {
-        ok = true; left();
+        ok = true; left(); if (this.ledger) this.ledger.written(journal.length); journal = [];
         if (g) { g.done(); this.retryGround(a, false); if (ctx.mark !== undefined) this.world.settledUpTo(id, ctx.mark); if (this.groundDue.get(id) === due) this.groundDue.delete(id); }
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
       }).then(() => ok);
@@ -240,6 +249,13 @@ export class Gateway {
     v.seen.delete(k); v.seen.set(k, { o, what, at: Date.now() });
     while (v.seen.size > VALUE.rememberIds) v.seen.delete(v.seen.keys().next().value!);
   }
+  /* MP-02-04: a character coming into the world (after a restart, or after it left) gets back the retry keys of its saved
+     commands of the last minutes from the journal: a retry of one is answered 'saved', never applied again */
+  private async recallRequests(characterId: string) {
+    const list = await this.chars.recentRequests(characterId); if (!list.length) return;
+    const v = this.valueOf(characterId);
+    for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : 'item');
+  }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
   private valueCmd(c: Conn, type: 'item' | 'counter', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
@@ -269,7 +285,8 @@ export class Gateway {
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
-    try { why = type === 'item' ? this.world.item(id, p) : this.world.counter(id, p); } finally { this.cur = null; }
+    if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
+    try { why = type === 'item' ? this.world.item(id, p) : this.world.counter(id, p); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
     if (!cur.writes.length) { this.remember(v, reqId, 'saved', what); this.toChar(id, { k: 'saved', what }, reqId); return this.nextValue(id); }   // nothing to write
@@ -468,6 +485,7 @@ export class Gateway {
         const gen = this.removals.get(characterId) || 0;
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
         ch = await this.chars.snapshot(c.accountId, characterId);
+        if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
     } finally { c.joining = null; }

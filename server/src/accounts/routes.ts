@@ -9,6 +9,7 @@ import { AuthError } from '../auth/supabase';
 import { fail, clearSessionCookie, makeGuards } from '../auth/guard';
 import { providerStatus, PROVIDERS, EMAIL } from '../auth/routes';
 import P = require('../../../shared/protocol');
+import { journalGone } from '../world/ledger';
 
 export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, onSessionsEnded: (ids: string[]) => void, onAccountGone: (accountId: string) => void) {
   const notice = 'Online play is an early alpha: you can create characters and meet other players in a test lobby. The world itself is not simulated on the server yet.';
@@ -84,6 +85,7 @@ export function registerAccountRoutes(app: FastifyInstance, cfg: Config, db: Db,
       catch (e) { if ((e as AuthError).status !== 404) throw fail(502, 'deletion_failed', 'The account could not be deleted. Nothing was changed; try again later.'); }
       const ended = await tx(db, async c => {
         await c.query(`update game.accounts set status = 'deleted', deleted_at = now(), display_name = null, auth_subject = 'deleted:' || id::text, updated_at = now() where id = $1`, [s.account_id]);
+        await journalGone(c, 'ch.account_id = $1', [s.account_id]);   // MP-02-04: their gold is a sink
         await c.query('delete from game.characters where account_id = $1', [s.account_id]);   // items cascade
         const r = await c.query(`update game.sessions set revoked_at = now(), revoked_reason = 'account_deleted' where account_id = $1 and revoked_at is null returning id`, [s.account_id]);
         await audit(c, s.account_id, 'account.deleted', {});
