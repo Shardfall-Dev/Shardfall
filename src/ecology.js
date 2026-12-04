@@ -25,6 +25,7 @@ function ecoSpecies() {
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
   srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
+  whSpecies();   // Wyrmhold's Crimson Tithe (humans), the bound daemon and the Archdaemon (src/wyrmhold.js): derived from the smuggler and the daemon
 }
 
 /* ---------- species profiles (§9–10). Fields:
