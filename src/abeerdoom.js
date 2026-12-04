@@ -81,7 +81,7 @@ const AB_PLAN = {
     { id: 'westbank', role: 'ab_westbank', n: 'West Bank', x: 392, y: 1021, w: 16, d: 10, door: 'S', mat: 'stone', district: 'exchange', kind: 'bank', svc: 'bank' },
     { id: 'jeweller', role: 'ab_jeweller', n: 'The Silver Stag', x: 422, y: 1023, w: 8, d: 8, door: 'S', mat: 'stone', district: 'exchange', turn: 1, kind: 'shop', svc: 'jeweller' },
     { id: 'provisions', role: 'ab_provisions', n: 'Brightwater Provisions', x: 434, y: 1023, w: 10, d: 8, door: 'S', mat: 'timber', district: 'exchange', turn: 1, kind: 'shop', svc: 'provisioner' },
-    { id: 'kingsrest', role: 'ab_kingsrest_inn', n: 'The King’s Rest', x: 390, y: 1066, w: 14, d: 8, door: 'N', mat: 'timber', district: 'exchange', kind: 'inn', svc: 'inn' },
+    { id: 'kingsrest', role: 'ab_kingsrest_inn', n: 'The King’s Rest', x: 390, y: 1066, w: 14, d: 8, door: 'N', mat: 'darktimber', wing: { at: 'W', w: 6, d: 6, door: 'S' }, district: 'exchange', kind: 'inn', svc: 'inn' },
     { id: 'exchangehall', role: 'ab_exchange', n: 'Exchange Hall', x: 422, y: 1066, w: 12, d: 8, door: 'N', mat: 'stone', district: 'exchange', kind: 'shop', svc: 'outfitter' },
     // the Royal Docks
     { id: 'ware1', role: 'ab_ware1', n: 'King’s Warehouse', x: 326, y: 1096, w: 16, d: 10, door: 'S', mat: 'stone', district: 'docks', kind: 'works' },
@@ -111,15 +111,20 @@ const AB_PLAN = {
     // the cemetery (unguarded zone 'abgrave'): the royal tombs and the chapel where the dead are blessed
     { id: 'mausoleum', role: 'ab_mausoleum', n: 'The Royal Mausoleum', x: 300, y: 815, w: 14, d: 10, door: 'S', mat: 'stone', district: 'grave', kind: 'tomb' },
     { id: 'chapel', role: 'ab_chapel', n: 'Chapel of Rest', x: 300, y: 847, w: 12, d: 8, door: 'N', mat: 'stone', district: 'grave', kind: 'chapel' },
-    { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', district: 'mine', kind: 'shop' } ],
-  /* homes: [x, y, w, d, door] — plaster-and-timber houses between the stone civic buildings */
-  homes: [[436, 874, 8, 6, 'N'], [448, 874, 8, 6, 'N'], [460, 874, 8, 6, 'N'], [434, 916, 8, 6, 'N'], [446, 916, 8, 6, 'N'], [458, 916, 8, 6, 'N'], [448, 930, 8, 6, 'S'], [460, 930, 8, 6, 'S'],
-    [448, 944, 8, 6, 'N'], [460, 944, 8, 6, 'N'], [420, 978, 8, 6, 'S'], [432, 978, 8, 6, 'S'], [420, 996, 8, 6, 'N'], [432, 996, 8, 6, 'N'], [438, 1066, 8, 6, 'N'],
-    [450, 1034, 8, 6, 'S'], [462, 1034, 8, 6, 'S'], [452, 1056, 8, 6, 'N'], [464, 1056, 6, 6, 'N'],
-    [512, 874, 8, 6, 'N'], [524, 874, 8, 6, 'N'], [536, 874, 8, 6, 'N'], [576, 874, 8, 6, 'N'], [590, 874, 8, 6, 'N'], [612, 874, 8, 6, 'N'],
-    [512, 898, 8, 6, 'N'], [524, 898, 8, 6, 'N'], [536, 898, 8, 6, 'N'], [512, 950, 8, 8, 'S'], [524, 950, 8, 8, 'S'], [536, 950, 8, 8, 'S'],
-    [520, 980, 8, 6, 'S'], [532, 980, 8, 6, 'S'], [584, 978, 8, 8, 'S'], [612, 978, 10, 8, 'S'], [576, 994, 8, 6, 'N'], [590, 994, 8, 6, 'N'], [612, 994, 8, 6, 'N'],
-    [524, 1036, 8, 8, 'S'], [536, 1036, 8, 8, 'S'], [588, 1036, 8, 8, 'S'], [506, 1054, 8, 6, 'N'], [518, 1054, 8, 6, 'N'], [530, 1054, 8, 6, 'N'], [612, 1036, 8, 8, 'S'] ],
+    { id: 'arms', role: 'ab_arms', n: 'Hammer & Mail, armour and weapons', x: 602, y: 850, w: 14, d: 8, door: 'S', mat: 'stone', wing: { at: 'W', w: 4, d: 6 }, district: 'mine', kind: 'shop' } ],
+  /* homes: [x, y, w, d, door, mat] — houses between the stone civic buildings. Door E / W: the house is turned (ridge "/") and fronts a north-south lane shared with its neighbour (an E house and the W house across a 4-tile lane); N / S: fronts the east-west street. Footprints vary (6 or 8 wide, 6 to 10 deep) and so do walls and roofs (timber, whitewash, dark timber); a 7th entry gives a slate-roofed house an L wing (kitBuildingL: { at, w, d }) */
+  homes: [[436, 874, 8, 6, 'E', 'darktimber'], [448, 874, 8, 6, 'W', 'timber'], [460, 874, 8, 6, 'N', 'timber'], [434, 916, 8, 8, 'E', 'darktimber'],
+    [446, 916, 6, 6, 'W', 'whitewash'], [458, 916, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [448, 930, 8, 6, 'E', 'timber'], [460, 930, 8, 6, 'W', 'darktimber'],
+    [450, 944, 6, 8, 'E', 'timber'], [460, 944, 8, 6, 'W', 'timber'], [420, 978, 8, 6, 'E', 'whitewash'], [432, 978, 8, 6, 'W', 'timber'],
+    [420, 996, 8, 10, 'E', 'whitewash'], [432, 996, 8, 6, 'W', 'whitewash'], [438, 1066, 8, 6, 'N', 'darktimber', { at: 'E', w: 4, d: 6 }],
+    [452, 1034, 6, 6, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber', { at: 'S', w: 6, d: 4 }], [454, 1056, 6, 6, 'E', 'whitewash'], [464, 1056, 6, 8, 'W', 'timber'],
+    [512, 874, 8, 8, 'E', 'whitewash'], [524, 874, 8, 6, 'W', 'whitewash'], [536, 874, 8, 6, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
+    [590, 874, 8, 6, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [512, 898, 8, 6, 'E', 'timber'], [524, 898, 8, 6, 'W', 'whitewash'],
+    [536, 898, 8, 6, 'N', 'whitewash'], [512, 950, 8, 8, 'E', 'darktimber'], [524, 950, 8, 6, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
+    [520, 980, 8, 6, 'E', 'whitewash'], [532, 980, 6, 6, 'W', 'darktimber'], [584, 978, 8, 8, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
+    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [612, 994, 8, 6, 'N', 'whitewash'], [524, 1036, 8, 8, 'E', 'whitewash'],
+    [536, 1036, 6, 6, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 8, 'E', 'darktimber'], [518, 1054, 6, 8, 'W', 'timber'],
+    [530, 1054, 8, 6, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
   /* streets: t 'RD' grey cobbles, 'DI' packed earth; w = half width (annAlong radius) */
   streets: [
     { id: 'mineroad', n: 'Mine Road', t: 'RD', w: 1.6, pts: [[591, 866], [591, 848]] },
@@ -267,14 +272,20 @@ function genAbeerdoom(carve, disc) {
   const mat = (m, role) => kitTownMat('abeerdoom', m, role);
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
   const build = (b, home) => {
-    for (let y = b.y - 1; y <= b.y + b.d; y++) for (let x = b.x - 1; x <= b.x + b.w; x++) { const t = Gt(x, y); if (t === T.TR || t === T.MR || t === T.RK) S(x, y, T.G); }
-    const B = kitBuilding(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open, turn: b.turn });
+    const wr = b.wing ? (b.turn || b.door === 'E' || b.door === 'W' ? [b.x + b.w, b.wing.at === 'S' ? b.y + b.d - b.wing.d : b.y] : [b.wing.at === 'E' ? b.x + b.w - b.wing.w : b.x, b.y + b.d]) : null;   // an L wing (Building shapes Stage 3)
+    for (const [rx, ry, rw, rd] of [[b.x, b.y, b.w, b.d], ...(wr ? [[wr[0], wr[1], b.wing.w, b.wing.d]] : [])]) for (let y = ry - 1; y <= ry + rd; y++) for (let x = rx - 1; x <= rx + rw; x++) { const t = Gt(x, y); if (t === T.TR || t === T.MR || t === T.RK) S(x, y, T.G); }
+    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open, turn: b.turn, wing: b.wing });
     Object.assign(B, { id: home ? b.id : 'ab_' + b.id, n: b.n, kind: b.kind, town: 'abeerdoom', beds: home ? 2 : 0 });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';
-    if (!b.open) doorPath(b.x + (b.w >> 1), b.door === 'S' ? b.y + b.d : b.y - 1, b.door);
+    if (!b.open && b.door !== 'E' && b.door !== 'W') doorPath(b.x + (b.w >> 1), b.door === 'S' ? b.y + b.d : b.y - 1, b.door);
     return B; };
   for (const b of M.buildings) AB.b[b.id] = build(b);
-  AB.homes = M.homes.map(([x, y, w, d, door], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: i % 2, mat: 'timber', kind: 'home' }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
+  AB.homes = M.homes.map(([x, y, w, d, door, mt, wg], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: door === 'N' || door === 'S' ? i % 2 : 0, mat: mt || 'timber', kind: 'home', wing: wg }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });
+  // the lanes: an E house and the W house across from it share a north-south lane, cut from the street at each end through the door tiles
+  for (const h of AB.homes) if (h.door === 'E') { const o = AB.homes.find(q => q.door === 'W' && q.y === h.y && q.x > h.x + h.w && q.x - h.x - h.w <= 6); if (!o) continue;
+    const x0 = h.x + h.w, x1 = o.x - 1, y0 = Math.min(h.y, o.y), y1 = Math.max(h.y + h.d, o.y + o.d) - 1, lay = (x, y) => { const t = Gt(x, y); if (t === T.G || t === T.HB || t === T.TR || t === T.MR || t === T.DI) S(x, y, T.DI); };
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) lay(x, y);
+    for (const st of [-1, 1]) for (let k = 1; k < 16; k++) { const y = st < 0 ? y0 - k : y1 + k; if (Gt(x0, y) === T.RD || Gt(x1, y) === T.RD || Gt(x0, y) === T.SBR) break; for (let x = x0; x <= x1; x++) lay(x, y); } }
   // 6. stations: the Kingsforge (forge + anvil), the joinery bench, the tannery; the shrine on the square (the soul's binding and the new arrival)
   { const f = AB.b.forge, fx = f.x + 2, fy = f.y + 3; S(fx, fy, T.FG); S(fx + 1, fy + 1, T.AN); STATIONS.push({ k: 'forge', x: fx, y: fy, town: 'abeerdoom' }, { k: 'anvil', x: fx + 1, y: fy + 1, town: 'abeerdoom' });
     const j = AB.b.joinery; S(j.x + 2, j.y + 1, T.BN); S(j.x + 7, j.y + 1, T.BN); STATIONS.push({ k: 'bench', x: j.x + 2, y: j.y + 1, town: 'abeerdoom' }, { k: 'bench', x: j.x + 7, y: j.y + 1, town: 'abeerdoom' });
@@ -326,7 +337,7 @@ function genAbeerdoom(carve, disc) {
   sign(445.5, 1042.5, ['Exchange Square', '→ Exchange Bridge · East Bank', '↑ King’s Way · Guild Street', '↖ Crown Green · the Royal Castle', '↓ the Royal Docks']);
   sign(497.5, 1043.5, ['East Row', '→ East Bank', '← Exchange Bridge · West Bank']);
   sign(419.5, 993.5, ['Crown Road', '← Crown Green · the Royal Castle', '→ Crown Bridge · Hall of Lanterns']);
-  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '→ the Royal Docks · Exchange Square']);
+  sign(306.5, 1107.5, ['West Gate · the King’s Mews', '← the West Road to Westwatch', '↙ the Sunken Bell (a short walk)', '→ the Royal Docks · Exchange Square']);
   sign(361.5, 872.5, ['North Road', '↖ Abeerdoom Cemetery (unguarded)', '→ North Bridge · Lute Quarter']);
   sign(700.5, 826.5, ['↙ Abeerdoom, the royal capital', '→ Skara Bryn landing · the forest road']);
   sign(946.5, 872.5, ['↖ Abeerdoom, the royal capital', '↓ Skara Bryn ferry']);
@@ -506,7 +517,7 @@ function abTalk(n) {
   if (n.role === 'royalboat') { if (P.ghost) return say(n, 'I cannot carry the dead. Find a healer first.'), true; const rt = ANN.routes.find(r => r.id === 'royal'); if (!rt) return false;
     const fromA = Math.hypot(rt.a.x - n.x, rt.a.y - n.y) < Math.hypot(rt.b.x - n.x, rt.b.y - n.y); const to = fromA ? rt.b : rt.a; annTravel(to, `You sail to ${to.n}.`); return true; }
   const s = AB_SAY[n.role]; if (s) { say(n, pick(typeof s === 'function' ? s() : s)); return true; }
-  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.'])); return true; }
+  if (n.role === 'guard') { if (P.ghost) return resurrect(), true; say(n, pick(['Keep the peace in the king’s city.', 'The castle gate is open by day. Mind your manners in the hall.', 'Beyond the gates the road is wild. The dead walk in the cemetery past the north road.', 'Looking for a first dungeon? The Sunken Bell lies just past the West Gate, down by the shore.'])); return true; }
   return false;
 }
 /* the Vespar captain of the royal packet answers on the far end too */

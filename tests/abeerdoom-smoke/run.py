@@ -50,7 +50,7 @@ with sync_playwright() as p:
   # 3. every building interior, door and anchor can be reached on foot from the East Gate (and the West Gate, and the throne)
   r = run(pg, """const M = S.AB_PLAN, B = S.AB.b, A = S.AB.anchors, npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y) && S.canStand(P, x, y);
     const G0 = [M.box[0] - 6, M.box[1] - 6], NW = (M.box[2] - M.box[0] + 12) * 2, NH = (M.box[3] - M.box[1] + 12) * 2, seen = new Uint8Array(NW * NH);
-    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .25, q = [], start = [Math.round((A.gate_east.x - .5 - G0[0]) * 2), Math.round((A.gate_east.y - .25 - G0[1]) * 2)];
+    const cx = i => G0[0] + i / 2 + .5, cy = j => G0[1] + j / 2 + .5, q = [], start = [Math.round((A.gate_east.x - .5 - G0[0]) * 2), Math.round((A.gate_east.y - .5 - G0[1]) * 2)];
     seen[start[1] * NW + start[0]] = 1; q.push(start);
     while (q.length) { const [i, j] = q.pop(); for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, c = j + dj; if (a < 0 || c < 0 || a >= NW || c >= NH || seen[c * NW + a]) continue;
       if (!st(cx(a), cy(c)) || !st((cx(a) + cx(i)) / 2, (cy(c) + cy(j)) / 2)) continue; seen[c * NW + a] = 1; q.push([a, c]); } }
@@ -63,6 +63,24 @@ with sync_playwright() as p:
   check(not r['unreached'], f"every building interior in Abeerdoom can be walked into from the East Gate ({r['cells']} cells, start {r['start']})", r['unreached'])
   check(not r['doorBad'], 'both sides of every door are standable for the player and for townsfolk', r['doorBad'])
   check(not r['anchors'] and r['throneSide'] and r['westGate'], 'every named anchor, the West Gate and the foot of the throne can be reached on foot', r['anchors'])
+  # 3b. L-shaped buildings (Building shapes Stage 3), in Abeerdoom and Mynoc: the wing is open to the main block (one room, no wall or
+  # collider across the join), its outer walls block, standing in the wing counts as inside the main block (one roof fades), and on
+  # slate roofs the two roofs meet in valley pieces (the main block's halves a / b, the wing's c / d, drawn after the main roof)
+  r = run(pg, """const npc = { kind: 'npc' }, st = (x, y) => S.canStand(npc, x, y); out.L = []; out.bad = [];
+    for (const B of S.KBUILD) { if (!B.wings) continue; const W = B.wings[0], turn = B.axis === 'z', e = { id: B.id, wing: [W.x, W.y, W.w, W.h] }; out.L.push(B.id);
+      if (W.main !== B || W.role !== 'wing' || !S.KBUILD.includes(W)) out.bad.push([B.id, 'wing record']);
+      if (S.insideBuild(W.x + W.w / 2, W.y + W.h / 2) !== B) out.bad.push([B.id, 'wing not inside main']);
+      // across the join: from inside the main block to inside the wing, every quarter tile standable
+      const [ax, ay, bx, by] = turn ? [B.x + B.w - 1.5, W.y + W.h / 2, W.x + 1.5, W.y + W.h / 2] : [W.x + W.w / 2, B.y + B.h - 1.5, W.x + W.w / 2, W.y + 1.5];
+      for (let k = 0; k <= 12; k++) { const x = ax + (bx - ax) * k / 12, y = ay + (by - ay) * k / 12; if (!st(x, y)) { out.bad.push([B.id, 'join blocked', +x.toFixed(2), +y.toFixed(2)]); break; } }
+      // the wing's outer walls block: its far end and both sides, away from any door
+      const wd = W.door; const probes = turn ? [[W.x + W.w, W.y + 1.5], [W.x + 1.5, W.y], [W.x + 1.5, W.y + W.h]] : [[W.x + 1.5, W.y + W.h], [W.x, W.y + 1.5], [W.x + W.w, W.y + 1.5]];
+      for (const [x, y] of probes) { if (wd && Math.hypot(x - (wd.x + .5), y - (wd.y + .5)) < 1.6) continue; if (st(x, y)) out.bad.push([B.id, 'outer wall open', x, y]); }
+      const ids = [...B.roof, ...W.roof].map(r => r[0]), slate = /slate/.test(B.roof.map(r => r[0]).join());
+      if (slate && !(['a', 'b'].every(k => B.roof.some(r => r[0].startsWith('roof_slate_valley_' + k))) && ['c', 'd'].every(k => W.roof.some(r => r[0].startsWith('roof_slate_valley_' + k)))))
+        out.bad.push([B.id, 'valley pieces', ids.filter(i => /valley/.test(i)).length]);
+      if (slate && W.roof.some(r => /gable/.test(r[0]) && (turn ? r[1] <= W.x + .5 : r[2] <= W.y + .5))) out.bad.push([B.id, 'wing gable at the join']); }""")
+  check(len(r['L']) >= 8 and not r['bad'], f"{len(r['L'])} L-shaped buildings: one room across the join, outer walls block, the wing counts as inside the main block, slate roofs meet in valley pieces", r['bad'])
   # 4. bridges: every deck is walkable end to end; the water on either side of each river bridge is not
   r = run(pg, """out.br = {}; for (const b of S.AB_PLAN.bridges) { const [x0, y0, x1, y1] = b.rect, my = (y0 + y1 + 1) / 2, mx = (x0 + x1 + 1) / 2; let deck = true, side = 0, sideW = 0;
       if (b.moat && b.id === 'holddraw') { for (let y = y0; y <= y1; y++) if (!S.canStand(P, mx, y + .5)) deck = false; }
@@ -134,10 +152,10 @@ with sync_playwright() as p:
     out.conservatory = P2.filter(p => p.x > 400.2 && p.x < 404.8 && p.y > 906.6 && p.y < 916.2).map(p => [p.id, p.x, p.y]);
     out.gateBand = P2.filter(p => p.x >= 624 && p.x <= 637 && p.y >= 987.4 && p.y <= 992.6).map(p => [p.id, p.x, p.y]);
     out.gateKit = { sign: near(631, 990, 14, /signpost/).length, bench: near(631, 995, 8, /bench/).length, trough: near(631, 997, 10, /trough/).length, tree: near(631, 998, 12, /tree_/).length };
-    out.homes = []; for (const h of S.AB.homes) { const b = h.B, d = b.door, s = d.side === 'S' ? 1 : -1, fy = (s > 0 ? b.y + b.h : b.y) + s * 1.2;
+    out.homes = []; for (const h of S.AB.homes) { const b = h.B, d = b.door; if (d.axis === 'z') continue; const s = d.side === 'S' ? 1 : -1, fy = (s > 0 ? b.y + b.h : b.y) + s * 1.2;
       const frontN = P2.filter(p => Math.abs(p.x - (d.x + .5)) < 3.3 && Math.abs(p.y - fy) < 1.4).length, rearN = P2.filter(p => p.x > b.x - 2 && p.x < b.x + b.w + 2 && (s > 0 ? p.y < b.y : p.y > b.y + b.h) && Math.abs(p.y - (s > 0 ? b.y : b.y + b.h)) < 4.2).length;
       if (S.TD.zones.some(z => z.id !== 'exchange_square' && /^(lute|guild|crown_office|crown_road|east_)/.test(z.id) && b.cx >= z.rect[0] && b.cx <= z.rect[2] && b.cy >= z.rect[1] && b.cy <= z.rect[3]) && (frontN < 2 || rearN < 1)) out.homes.push([h.id, frontN, rearN]); }
-    out.doorBlocked = []; for (const [k, b] of Object.entries(B)) { const d = b.door, s = d.side === 'S' ? 1 : -1; const blocked = P2.filter(p => /^td_(statue|stall|fountain|well|obelisk|bench|tree_|crates|barrels|firewood|hay|handcart|brazier|planter|flowerbed|sacks|weapon|polearm|veg|beehive|chicken|washing|shrub|dress|armor|shield|hide|trough|herb|bow|stocks|notice|torch|banner|lantern|signpost|instruments)/.test(p.id) && Math.abs(p.x - (d.x + .5)) < 1.3 && Math.abs(p.y - (d.y + s * 1.6)) < 1.6); if (blocked.length) out.doorBlocked.push([k, blocked.map(p => p.id)]); }""")
+    out.doorBlocked = []; for (const [k, b] of Object.entries(B)) { const d = b.door, s = d.side === 'S' ? 1 : -1; const blocked = P2.filter(p => /^td_(statue|stall|fountain|well|obelisk|bench|tree_|crates|barrels|firewood|hay|handcart|brazier|planter|flowerbed|sacks|weapon|polearm|veg|beehive|chicken|washing|shrub|dress|armor|shield|hide|trough|herb|bow|stocks|notice|torch|banner|lantern|signpost|instruments)/.test(p.id) && (d.axis === 'z' ? Math.abs(p.y - (d.y + .5)) < 1.3 && Math.abs(p.x - (d.x + (d.side === 'E' ? 1 : -1) * 1.6)) < 1.6 : Math.abs(p.x - (d.x + .5)) < 1.3 && Math.abs(p.y - (d.y + s * 1.6)) < 1.6)); if (blocked.length) out.doorBlocked.push([k, blocked.map(p => p.id)]); }""")
   check(rr['lyreBenches'] and all(d < 9 for d in rr['lyreBenches']), f"every bench in the Lyre Garden faces the bandstand ({len(rr['lyreBenches'])} benches, all within 9 tiles)", rr['lyreBenches'])
   check(len(rr['gazeboBenches']) >= 4 and all(d < 9 for d in rr['gazeboBenches']), f"Gazebo Garden has quiet seating around the gazebo ({len(rr['gazeboBenches'])} stone benches, all within 9 tiles)", rr['gazeboBenches'])
   check(not rr['conservatory'], 'the conservatory approach to Lyre Garden holds no prop', rr['conservatory'])
@@ -147,11 +165,11 @@ with sync_playwright() as p:
   g = r.get('crown_green', {})
   check(g.get('knights') == 2 and g.get('lions') == 2 and g.get('banners', 0) >= 4 and g.get('obelisk') == 1 and g.get('monument') == 1, f"Crown Green has its knights ({g.get('knights')}), lions ({g.get('lions')}), banners ({g.get('banners')}), obelisk ({g.get('obelisk')}) and the King's Lantern", g)
   # 5c. decoration outside Abeerdoom is unchanged: count and hash of the placed kit props per town (pinned at v0.108; a PR that
-  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two)
+  # means to redecorate a town updates its line here; turned buildings in Vespar and Moonglen re-pinned those two; Stage 2 re-pinned Mynoc, Vespar and Moonglen; Stage 3 L wings re-pinned Mynoc)
   r = run(pg, """const towns = {}; for (const a of S.PIECES.values()) for (const p of a) if (/^td_/.test(p.id || '')) { const z = S.zoneAt(Math.floor(p.x), Math.floor(p.y)) || '?'; (towns[z] = towns[z] || []).push(p.id + '@' + p.x.toFixed(2) + ',' + p.y.toFixed(2)); }
     const h = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(16); };
     out.towns = {}; for (const [z, l] of Object.entries(towns)) out.towns[z] = [l.length, h(l.sort().join('|'))];""")
-  PIN = {'moonglen': [763, '6c44d999'], 'mynoc': [239, '8ac26f0f'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [695, '8cb4db47'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
+  PIN = {'moonglen': [763, '588b352d'], 'mynoc': [244, '9adceece'], 'quay': [214, 'c7be3cc9'], 'skara': [121, 'f44782f1'], 'vespar': [691, '7220c023'], 'abgrave': [76, 'ee3fefb7'], 'mine': [1, '9bc18207']}
   moved = {k: [r['towns'].get(k), v] for k, v in PIN.items() if r['towns'].get(k) != v}
   check(not moved, 'decoration in every other town is unchanged (count and hash of placed props)', moved)
   # 5d. masterplan Stage 5: urban life. 28 citizens (porters, dock workers, a gardener, scullion, groom, market-day citizens) and 8 shift
