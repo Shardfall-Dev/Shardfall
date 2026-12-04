@@ -230,7 +230,7 @@ function sndTick() {
     const wa = near(t => t === T.WA, 13); if (wa) { opts.push(['world.surf', wa, 2]); if (z === 'quay' || z === 'beacon' || z === 'wreck') opts.push(['world.gull', { x: wa.x + (r() - .5) * 6, y: wa.y + (r() - .5) * 6 }, 1]); }
     if (z === 'ashfen' || z === 'silt' || z === 'ford' || z === 'camp') { const m = near(t => t === T.SH || t === T.RB || t === T.MR, 10); if (m) opts.push(['world.marsh', m, 2]); }
     if (z === 'beacon' || z === 'pine') opts.push(['world.wind', { x: P.x + (r() - .5) * 8, y: P.y + (r() - .5) * 8 }, 1]);
-    if (z === 'bell' && !still) opts.push(['world.bell', { x: ZONES.bell.cx + .5, y: ZONES.bell.cy + .5 }, 1, 1]);   // landmark: not again while you stand still
+    if (z === 'bell' && !still) opts.push(['world.bell', { x: ZONES.bellsite.cx + .5, y: ZONES.bellsite.cy + .5 }, 1, 1]);   // landmark: not again while you stand still
   }
   if (!opts.length) return; let tot = 0; for (const o of opts) tot += o[2]; let k = r() * tot, o = opts[0]; for (const c of opts) { k -= c[2]; if (k <= 0) { o = c; break; } }
   if (SFXA.play(o[0], { pos: o[1], amb: true, key: 'amb' }) && o[3]) SND.ambPos = { x: P.x, y: P.y };
@@ -1242,7 +1242,8 @@ const blockedAt = (fx, fy) => BLK[tAt(Math.floor(fx), Math.floor(fy))] === 1;
 const ZONES = {
   quay: { n: 'Saltmarsh Quay', x0: 56, y0: 262, x1: 128, y1: 338, guarded: true },
   camp: { n: 'Ashfen outlaw camp', cx: 472, cy: 290, r: 13 },
-  bell: { n: 'Sunken Bell', cx: 360, cy: 172, r: 12 },
+  bell: { n: 'old bell ruin', cx: 360, cy: 172, r: 12 },   // the Sunken Bell's first ruin in Ashfen: abandoned with the old start, its way down moved to Abeerdoom (zone 'bellruin')
+  bellsite: { n: 'Sunken Bell', cx: 244, cy: 1164, r: 6 },   // the Sunken Bell's ruin on the harbour shore south-west of Abeerdoom's West Gate (genBellSite)
   homes: { n: 'Homestead Belt (leases in M3)', x0: 230, y0: 80, x1: 420, y1: 128 } };
 /* dungeon levels: sealed 90×90 pockets of the one world map, reached by stairs (no loading screen). dg: which dungeon · zone: its zone id ·
    grade: the mining grade of its rock faces. The Sunken Bell's three come first; Hollowdeep's are added by src/hollowdeep.js (v0.91). */
@@ -1251,6 +1252,7 @@ function levelOf(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV 
 function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
   const lv = levelOf(x, y); if (lv) return lv.zone;
+  if (Math.hypot(x - ZONES.bellsite.cx, y - ZONES.bellsite.cy) < ZONES.bellsite.r + 4) return 'bell';
   if (x >= SW || y >= SW) return annZone(x, y);
   const cz = cemZoneAt(x, y); if (cz) return cz;
   const q = ZONES.quay; if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return 'quay';
@@ -1259,14 +1261,14 @@ function zoneAt(x, y) {
   if (Math.abs(x - riverX(y)) < 10 && Math.abs(y - 300) < 14) return 'ford';
   if (Math.hypot(x - LM.wreck.x, y - LM.wreck.y) < 24) return 'wreck';
   if (Math.hypot(x - ZONES.camp.cx, y - ZONES.camp.cy) < ZONES.camp.r + 2) return 'camp';
-  if (Math.hypot(x - ZONES.bell.cx, y - ZONES.bell.cy) < ZONES.bell.r + 4) return 'bell';
+  if (Math.hypot(x - ZONES.bell.cx, y - ZONES.bell.cy) < ZONES.bell.r + 4) return 'bellruin';
   if (Math.hypot(x - LM.pine.x, y - LM.pine.y) < 50) return 'pine';
   if (x > 400 && y > 370) return 'silt';
   const h = ZONES.homes; if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) return 'homes';
   if (x > 375) return 'ashfen';
   return 'roads';
 }
-const ZONE_NAME = { bell1: 'Sunken Bell · upper vault', bell2: 'Sunken Bell · drowned nave', bell3: 'Sunken Bell · bell chamber', quay: 'Saltmarsh Quay · protected', beacon: 'Shore Beacon · protected', safe: 'Protected road', cross: 'Brine Crossroads · wilderness', ford: 'Reedwater Ford · wilderness', wreck: 'Wreck Strand · wilderness', pine: 'Pinewatch Woods · wilderness', silt: 'Siltmarsh · wilderness', camp: 'Ashfen outlaw camp · unguarded', bell: 'Sunken Bell · sealed', homes: 'Homestead Belt', ashfen: 'Ashfen · wilderness', roads: 'Brine Roads · wilderness' };
+const ZONE_NAME = { bell1: 'Sunken Bell · upper vault', bell2: 'Sunken Bell · drowned nave', bell3: 'Sunken Bell · bell chamber', quay: 'Saltmarsh Quay · protected', beacon: 'Shore Beacon · protected', safe: 'Protected road', cross: 'Brine Crossroads · wilderness', ford: 'Reedwater Ford · wilderness', wreck: 'Wreck Strand · wilderness', pine: 'Pinewatch Woods · wilderness', silt: 'Siltmarsh · wilderness', camp: 'Ashfen outlaw camp · unguarded', bell: 'Sunken Bell · wilderness', bellruin: 'Old bell ruin · wilderness', homes: 'Homestead Belt', ashfen: 'Ashfen · wilderness', roads: 'Brine Roads · wilderness' };
 Object.assign(ZONE_NAME, ANN_ZONE_NAME); ZONE_NAME.cem_quay = 'Quayside Cemetery · wilderness';
 /* node tier by distance from the Quay: 0 (diff 15), 1 (45), 2 (70), rare 3 (85) */
 function nodeTier(x, y) {
@@ -1345,8 +1347,9 @@ function genWorld() {
   carve([[459, 290], [c.cx - c.r + 2, 290]], 3, T.RD);
   tSet(c.cx, c.cy, T.AK); tSet(c.cx + 5, c.cy + 4, T.FP); STATIONS.push({ k: 'fire', x: c.cx + 5, y: c.cy + 4 }); tSet(c.cx - 5, c.cy + 5, T.BN); STATIONS.push({ k: 'bench', x: c.cx - 5, y: c.cy + 5 });
   LIGHTS.push({ x: c.cx + 5, y: c.cy + 4, r: 6 });
-  // Sunken Bell ruin: the bell is the way down; a second hatch opens in north Ashfen
-  const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.SD); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
+  /* the old bell ruin (the Sunken Bell's first way down): still carved with the same draws, so the dungeon and everything after it stay put; its stair
+     is rubble now and the way down is the new ruin by Abeerdoom (genBellSite). The north Ashfen hatch below still leads to level 1. */
+  const b = ZONES.bell; disc(b.cx, b.cy, b.r, (x, y, d) => tSet(x, y, d > .82 ? (r() < .7 ? T.WL : T.DI) : T.DI)); tSet(b.cx, b.cy, T.DI); tSet(b.cx + 1, b.cy - 1, T.BL); for (let k = 0; k < 3; k++) tSet(b.cx - b.r + k, b.cy, T.DI);
   disc(432, 216, 3.5, (x, y) => tSet(x, y, T.DI)); tSet(432, 216, T.SD); carve([[432, 219], [432, 250], [440, 276]], 1, T.DI);
   genDungeon(r, carve);
   for (const [x, y] of [[234, 288], [320, 304], [397, 279]]) placeChest(x, y, 0);
@@ -1361,6 +1364,7 @@ function genWorld() {
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
+  genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -1389,13 +1393,26 @@ function genDungeon(r, carve) {
   const L1 = rooms[1], L2 = rooms[2], L3 = rooms[3];
   const e1 = st(L1[0], T.SU), e2 = st(L1[L1.length - 1], T.SU), d1 = st(L1[Math.floor(L1.length / 2)], T.SD);
   const u2 = st(L2[0], T.SU), d2 = st(L2[L2.length - 1], T.SD), u3 = st(L3[0], T.SU);
-  link(360, 172, e1[0], e1[1]); link(e1[0], e1[1], 360, 172); link(432, 216, e2[0], e2[1]); link(e2[0], e2[1], 432, 216);
+  const bs = ZONES.bellsite; link(bs.cx, bs.cy, e1[0], e1[1]); link(e1[0], e1[1], bs.cx, bs.cy); link(432, 216, e2[0], e2[1]); link(e2[0], e2[1], 432, 216);
   link(d1[0], d1[1], u2[0], u2[1]); link(u2[0], u2[1], d1[0], d1[1]); link(d2[0], d2[1], u3[0], u3[1]); link(u3[0], u3[1], d2[0], d2[1]);
   const mk = (o, type, max, extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.min(o.w, o.h) / 2 - 1, max, n: 0, next: 0 }, extra || {}));
   const rc = mulberry(2027), rpick = a => a[Math.floor(rc() * a.length)];   // dungeon spawn types and chests: their own seeded stream (Living World Phase 1), the same in every session; the map stream r is untouched
   L1.forEach((o, i) => { if (i === 0 || i === L1.length - 1) return; mk(o, rpick(['spider', 'smuggler', 'skeleton', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, i % 2 ? 1 : 0); });
   L2.forEach((o, i) => { if (i === 0) return; mk(o, rpick(['wisp', 'sentinel', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 1); });
   L3.forEach((o, i) => { if (i === 0) return; if (o.boss) { mk(o, 'bellkeeper', 1, { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; } mk(o, rpick(['sentinel', 'captain', 'wisp']), i % 3 === 0 ? 1 : 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 2); });
+}
+/* the Sunken Bell's ruin by Abeerdoom (owner, 2026-12-03: the beginner dungeon belongs near the capital, where every character starts):
+   a broken ring of old stones on the harbour shore south-west of the West Gate, the fallen bell beside the stair down, a lamp and a signpost,
+   and a dirt path up to the West Road. Its own seeded stream; laid after every population, and no stone goes where a spawner stands. */
+function genBellSite() {
+  const b = ZONES.bellsite, r = mulberry(5021), spawnNear = (x, y) => SPAWNS.some(s => Math.hypot(s.x - x - .5, s.y - y - .5) < 2);
+  for (const [x, y] of lpath(b.cx, b.cy - b.r, 238, 1106)) for (const ox of [0, 1]) { const t = tAt(x + ox, y); if (t === T.G || t === T.TR) tSet(x + ox, y, T.DI); }
+  for (let y = b.cy - b.r - 3; y <= b.cy + b.r + 3; y++) for (let x = b.cx - b.r - 3; x <= b.cx + b.r + 3; x++) if (tAt(x, y) === T.TR && Math.hypot(x - b.cx, y - b.cy) < b.r + 3) tSet(x, y, T.G);   // a clearing round the stones
+  for (let y = b.cy - b.r - 1; y <= b.cy + b.r + 1; y++) for (let x = b.cx - b.r - 1; x <= b.cx + b.r + 1; x++) { const d = Math.hypot(x - b.cx, y - b.cy) / b.r; if (d > 1.05 || tAt(x, y) === T.WA) continue;
+    const gap = Math.abs(x - b.cx) <= 1 && y < b.cy;   // the way in from the path
+    tSet(x, y, d > .8 && !gap && r() < .55 && !spawnNear(x, y) ? T.WL : T.DI); }
+  tSet(b.cx, b.cy, T.SD); tSet(b.cx + 1, b.cy - 1, T.BL); tSet(b.cx - 3, b.cy + 2, T.LP);
+  flm('sign', b.cx - 1.5, b.cy - b.r - 1.5, { col: .12 }); ANN.signs.push({ x: b.cx - 1.5, y: b.cy - b.r - 1.5, lines: ['The Sunken Bell', '↓ the way down: three levels to the Bellkeeper', '↑ the West Road · Abeerdoom'] });
 }
 function lpath(x0, y0, x1, y1) { const out = []; let x = x0, y = y0; while (x !== x1) { out.push([x, y]); x += Math.sign(x1 - x); } while (y !== y1) { out.push([x, y]); y += Math.sign(y1 - y); } out.push([x, y]); return out; }
 
@@ -1463,10 +1480,10 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   if (((doorSide === 'E' || doorSide === 'W') && !(o && o.gable)) || (o && o.turn && (doorSide === 'S' || doorSide === 'N'))) return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
-  B.door = { x: x + (w >> 1), y: doorSide === 'S' ? y + d : y, side: doorSide, open: !!open };
   const gab = o.gable && (doorSide === 'E' || doorSide === 'W');   // gable door: on a short end wall (east or west) of the ridge-along-X building
-  const doorX = gab ? (doorSide === 'E' ? x + w : x) : x + (w >> 1), doorY = gab ? y + (d >> 1) : doorSide === 'S' ? y + d : y;
-  if (gab) B.door = { x: doorX, y: doorY, side: doorSide, open: false, axis: 'z' };
+  const doorX = !doorSide ? null : gab ? (doorSide === 'E' ? x + w : x) : o.doorAt !== undefined ? o.doorAt : x + (w >> 1), doorY = gab ? (o.doorAt !== undefined ? o.doorAt : y + (d >> 1)) : doorSide === 'S' ? y + d : y;
+  B.door = !doorSide ? null : gab ? { x: doorX, y: doorY, side: doorSide, open: false, axis: 'z' } : { x: doorX, y: doorY, side: doorSide, open: !!open };
+  const cut = kitCut(o.cut, x, y, w, d), corner0 = o.skipCorners || null;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
@@ -1476,26 +1493,31 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       if (kitOpen && ENV_SPR.beam_timber_x) place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: ey === y + d });
       if (i && i % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, x + i, ey, { d: x + i + ey + .02, grp, near: ey === y + d, col: true });
       continue; }
+    if (cut('x', x + i, ey)) continue;
     const isDoor = !gab && ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
     place(alt(id, x + i), x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), K.door); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
   }
-  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const isDoor = gab && ex === doorX && y + j === doorY, win = !isDoor && j % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_z` : `wall_${wall}_${win ? 'window_' : ''}z`;
+  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { if (cut('z', ex, y + j)) continue; const isDoor = gab && ex === doorX && y + j === doorY, win = !isDoor && j % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_z` : `wall_${wall}_${win ? 'window_' : ''}z`;
     place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true });
     if (isDoor) { regDoor(ex, y + j, place(doorSide === 'E' ? 'door_open_left_z' : 'door_open_right_z', ex, y + j, { d: ex + y + j + .52, grp, near: near(ex, y + j, 'z') }), K.door, 'z');
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } } }
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
   const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
+  const joinW = o.join === 'W' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = y; z < y + d; z += 2) {
     // back to front: the far gable end and its verge first, so the slopes cover it; the near gable end and its verge last
-    if (vF && ENV_SPR[vF]) roof.push([vF, x - .16, z], [vN, x - .16, z + 1]);
-    roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1]);
-    for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); }
+    if (joinW) roof.push([alt(KIT_VALLEY.c, x - 1), x - 1, z], [alt(KIT_VALLEY.d, x - 1), x - 1, z + 1]);   // the wing's half of the valley, on the main roof's last column
+    else { if (vF && ENV_SPR[vF]) roof.push([vF, x - .16, z], [vN, x - .16, z + 1]);
+      roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1]); }
+    for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]);
+      const vi = va && z + 2 >= y + d && x + i >= va.a0 && x + i < va.a1 ? (x + i - va.a0) & 1 : -1;   // the main roof's half of the valley over a wing
+      roof.push([alt(vi < 0 ? K.roofNear : vi ? KIT_VALLEY.b : KIT_VALLEY.a, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
-  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
+  if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }
@@ -1507,8 +1529,9 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
   const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = doorSide === 'S' || doorSide === 'N';   // gable door: on a short end wall (south or north), as the unturned building's door
-  const doorX = gab ? x + (w >> 1) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : y + (d >> 1);
-  B.door = { x: doorX, y: doorY, side: doorSide, open: !!open, axis: gab ? 'x' : 'z' };
+  const doorX = !doorSide ? null : gab ? (o.doorAt !== undefined ? o.doorAt : x + (w >> 1)) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : o.doorAt !== undefined ? o.doorAt : y + (d >> 1);
+  B.door = !doorSide ? null : { x: doorX, y: doorY, side: doorSide, open: !!open, axis: gab ? 'x' : 'z' };
+  const cut = kitCut(o.cut, x, y, w, d), corner0 = o.skipCorners || null;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B, alt = (id, n) => (n & 1) && ENV_SPR[id + '_b'] ? id + '_b' : id;
@@ -1518,6 +1541,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       if (kitOpen && ENV_SPR.beam_timber_x) place(kitMirror('beam_timber_x'), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w });
       if (j && j % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, ex, y + j, { d: ex + y + j + .02, grp, near: ex === x + w, col: true });
       continue; }
+    if (cut('z', ex, y + j)) continue;
     const isDoor = !gab && ex === doorX && y + j === doorY, win = !isDoor && (j % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_z` : win ? `wall_${wall}_window_z` : `wall_${wall}_z`;
     place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w, col: true });
@@ -1525,28 +1549,68 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } }
   }
   // the short gable-end walls (north and south)
-  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { const isDoor = gab && ey === doorY && x + i === doorX, win = !isDoor && i % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_x` : `wall_${wall}_${win ? 'window_' : ''}x`;
+  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { if (cut('x', x + i, ey)) continue; const isDoor = gab && ey === doorY && x + i === doorX, win = !isDoor && i % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_x` : `wall_${wall}_${win ? 'window_' : ''}x`;
     place(alt(id, x + i), x + i, ey, { d: x + i + ey + .5, grp, near: ey === y + d, col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: ey === y + d }), K.door);
       if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } } }
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cx === openX && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cx === openX && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
   const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller
   const M = kitMirror, rF = M(K.roofFar), rN = M(K.roofNear), gF = M(K.gableFar), gN = M(K.gableNear);
   const vF0 = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null;
   const S = (id, px, py, up) => [id, px - up, py - up];   // raise a piece by `up` (x+y) units: SY drops 2·HH px per unit
+  const joinN = o.join === 'N' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = x; z < x + w; z += 2) {
-    if (vF) roof.push(S(vF, z, y - .16, lift), S(vN, z + 1, y - .16, lift));
-    roof.push(S(gF, z, y, -lift), S(gN, z + 1, y, -lift));
-    for (let j = 0; j < d; j++) { roof.push(S(alt(rF, y + j), z, y + j, lift)); roof.push(S(alt(rN, y + j), z + 1, y + j, lift)); }
+    if (joinN) roof.push(S(M(alt(KIT_VALLEY.c, y - 1)), z, y - 1, lift), S(M(alt(KIT_VALLEY.d, y - 1)), z + 1, y - 1, lift));   // the wing's half of the valley, on the main roof's last row
+    else { if (vF) roof.push(S(vF, z, y - .16, lift), S(vN, z + 1, y - .16, lift));
+      roof.push(S(gF, z, y, -lift), S(gN, z + 1, y, -lift)); }
+    for (let j = 0; j < d; j++) { roof.push(S(alt(rF, y + j), z, y + j, lift));
+      const vj = va && z + 2 >= x + w && y + j >= va.a0 && y + j < va.a1 ? (y + j - va.a0) & 1 : -1;   // the main roof's half of the valley beside a wing
+      roof.push(S(vj < 0 ? alt(rN, y + j) : M(alt(vj ? KIT_VALLEY.b : KIT_VALLEY.a, y + j)), z + 1, y + j, lift)); }
     roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
     if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
-  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
+  if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }
-if (typeof window !== 'undefined') window.__KIT = { kitBuilding };   // test and survey hook (screenshots of both orientations)
-function insideBuild(px, py) { for (const b of KBUILD) if (px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h) return b; return null; }
+/* L-shaped buildings (Building shapes Stage 3, docs/design/BUILDING_SHAPES.md). A main block plus one wing at right angles, sharing
+   floor and walls: the main block's wall is left open where the wing joins, and the two roofs meet in valleys. Roofs are 2-tile
+   gabled pairs, so a wing's ridges run into the main block's last ridge: on that row the tiles are valley pieces (KIT_VALLEY,
+   tools/envkit roof_cut), the main roof's half (a / b) and the wing's half (c / d) drawn mirrored with the wing's own roof, so the
+   wing's slopes keep the light of its other mirrored tiles. Two layouts, mirror images of each other:
+   - main block unturned (ridge along X): the wing hangs south (towards the camera) from its west or east end, ridge along Y;
+   - main block turned (o.turn, ridge along Y): the wing runs east from its north or south end, ridge along X.
+   o.wing = { at: 'W' | 'E' (unturned main) or 'N' | 'S' (turned main), w, d, door }; wing.w is even (unturned main) and wing.d
+   even (turned main), as for any building of that orientation. doorSide / o.doorAt place the main block's door; it must sit on wall
+   the wing does not cover. wing.door: 'S' | 'E' | 'W' (south wing) or 'E' | 'S' | 'N' (east wing), or none.
+   The wing is its own KBUILD record (role 'wing', .main = the main block): rectangle tests, floors and decor see both rectangles;
+   insideBuild answers with the main block, so the whole roof fades together. Needs the slate roof (the kit's valley art); other
+   roofs get the same footprint with the wing's gable butted against the main eave. */
+const KIT_VALLEY = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
+function kitCut(c, x, y, w, d) {
+  if (!c) return () => false; const a0 = c.a0 !== undefined ? c.a0 : -1e9, a1 = c.a1 !== undefined ? c.a1 : 1e9;
+  if (c.side === 'S' || c.side === 'N') { const ey0 = c.side === 'S' ? y + d : y; return (ax, ex, ey) => ax === 'x' && ey === ey0 && ex >= a0 && ex < a1; }
+  const ex0 = c.side === 'E' ? x + w : x; return (ax, ex, ey) => ax === 'z' && ex === ex0 && ey >= a0 && ey < a1;
+}
+function kitBuildingL(x, y, w, d, doorSide, mat, role, o) {
+  const wg = o.wing, K = kitMat(mat), slate = K.roofFar === 'roof_slate_far_x' && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
+  const base = Object.assign({}, o); delete base.wing; delete base.turn;
+  const corners = (bx, by, bw, bd) => new Set([[bx, by], [bx + bw, by], [bx, by + bd], [bx + bw, by + bd]].map(c => c[0] + ',' + c[1]));
+  let A, Wg; const turned = !!o.turn || ((doorSide === 'E' || doorSide === 'W') && !o.gable);   // as kitBuilding decides: an east or west door turns the block
+  if (!turned) {   // main ridge along X; the wing hangs south from one end
+    const wx = wg.at === 'E' ? x + w - wg.w : x, wy = y + d;
+    A = kitBuilding(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'S', a0: wx, a1: wx + wg.w }, valley: slate && { a0: wx, a1: wx + wg.w } }));
+    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false });
+  } else {         // main ridge along Y; the wing runs east from one end
+    const wy = wg.at === 'S' ? y + d - wg.d : y, wx = x + w;
+    A = kitBuildingZ(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'E', a0: wy, a1: wy + wg.d }, valley: slate && { a0: wy, a1: wy + wg.d } }));
+    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false });
+  }
+  Wg.main = A; Wg.floor = A.floor; A.wings = [Wg]; A.lshape = turned ? 'E' + wg.at : 'S' + wg.at;
+  return A;
+}
+if (typeof window !== 'undefined') window.__KIT = { kitBuilding, kitBuildingL, envDraw, ENV_SPR, SX: (x, y) => SX(x, y), SY: (x, y) => SY(x, y) };   // test and survey hook (screenshots of both orientations)
+function insideBuild(px, py) { for (const b of KBUILD) if (px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h) return b.main || b; return null; }   // an L wing answers with its main block
 /* ---- ground mapping ---- */
 const VAR = h => (h % 7 === 0 ? 2 : h % 5 === 0 ? 3 : 1);
 function envGroundId(t, x, y, wf) {
@@ -1597,9 +1661,9 @@ function envTall(g, t, x, y) {
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const inB = P && insideBuild(P.x, P.y);
-  if (p.roof) { const inside = inB === p.grp; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
-  envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === p.grp ? .35 : p.grp && inB !== p.grp && wallHides(p) ? .3 : 1);
+  const inB = P && insideBuild(P.x, P.y), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block
+  if (p.roof) { const inside = inB === G; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
+  envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === G ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
@@ -3352,7 +3416,7 @@ const PANELS = {
   picker: () => ['Which one?', PICK.map((e, i) => `<div class="row"><span class="nm">${esc(e.name)}</span><span class="v">${dist(e, P).toFixed(1)} m</span>${btn('pick', 'Select', { i })}</div>`).join('')],
   menu: () => optionsPanel(),
   quest: () => questPanel(), journal: () => journalPanel(),
-  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. Stairs in the Sunken Bell ruin and the north Ashfen hatch lead down three levels to the Bellkeeper. Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
+  help: () => ['How to play', `<p><b>Move</b> with the floating stick on the left. Press <b>Sprint</b> to run faster; it drains ${SF.SPRINT_DRAIN} stamina a second and switches off when you run out. Tapping the world never moves you.</p><p><b>Target</b> by tapping a creature, person, corpse or resource, or press <b>Target</b> to cycle nearby creatures. Tap your portrait to target yourself.</p><p><b>Attack</b> arms your basic attack on the selected creature or person; with nothing selected it picks the nearest creature you can see (never a person). Enemy spells do the same. You swing whenever it is in reach and your weapon is ready. It never chases, picks targets, casts or loots for you. <b>Cancel</b> disarms and stops actions.</p><p><b>Combat</b> follows the Second Age rules: your weapon skill against the defender's sets the hit chance; Tactics, Anatomy and Strength set the damage; armor absorbs part of each blow; a shield parries with half your Parrying as a percent. Swing speed comes from the weapon and your current stamina. Bows and crossbows reload while you move, but you must stand still to aim, and the shot lands a second later.</p><p><b>First Aid</b>: the bandage slot treats you (15 s; poison 18 s). Tap an ally or a ghost and press <b>Bandage</b> to treat them (5 s; poison 6 s; resurrection 10 s at 80 Healing and Anatomy). Being hit makes your fingers slip and the bandage heal less. Wren, a sellsword by the plaza, will follow you if asked.</p><p><b>Spells</b>: tap a spell slot to prepare (stand still), it is then held for 3 s; tap a target or tap the slot again to release. Ground spells need a tap on the ground. Casting stows your weapon.</p><p><b>Interact</b> gathers, opens bodies and chests, disarms revealed snares, talks and uses stations in reach. The Sunken Bell, a drowned ruin on the shore just south-west of Abeerdoom's West Gate, leads down three levels to the Bellkeeper (an old hatch in north Ashfen still reaches its upper vault). Hollowdeep, the old mine in the Northern Ridge, goes three levels down to the Hollow Mother: each level is harder than the one above, and its rock faces hold better ore. The miners' old camp by its stairs still has a forge and an anvil.</p><p><b>Menu → Abilities</b> holds every skill you can use: Detect Hidden, Animal Taming, pet care, the bardic skills, Stealing, Poisoning and more. <b>Bar</b> cycles through three pages of three slots.</p><p><b>Law</b>: your name is blue while innocent, grey while a criminal and red as a murderer. Attacking an innocent townsperson (press Attack twice to confirm) or being caught stealing makes you a criminal for two minutes: witnesses shout for the guards, and guards fight criminals and murderers inside their town. Anyone who attacks you first may be fought back lawfully. Killing an innocent is reported as a murder; five murders within 40 hours of play make you red, and townsfolk will not deal with you. The dead leave a body with what they carried: taking from an innocent's body in its first 90 seconds is a crime too. Townsfolk who die are back home ten minutes later. Beware the outlaws of the Ashfen camp: a cutthroat who preys on lone travellers in the wild, and a cutpurse who robs the dead. Once they are grey or red, anyone may fight them.</p><p><b>Death</b> in the wilderness leaves tradeable gear on your body for 12 minutes. On protected roads you keep your gear. Walk to a shrine or healer, or wait 12 s to return to your bound shrine. Bank what you cannot afford to lose.</p><p><b>Crafting</b>: Interact at the forge, anvil, bench, still or fire. Pick a category, then a recipe: the detail shows every input, the metal, your odds and what a failure costs before you commit. Mining and Blacksmithy mentors stand by the public forge.</p><p><b>Skills</b> are the 49 of the Second Age. They rise from real use while the task is still a challenge for you, to 100 each and 700 in all; set one to Lower to make room at the cap. Your Strength, Dexterity and Intelligence grow with the skills that use them (225 in all). Townsfolk teach their trades up to ${f1(SF.SK.TRAIN_CAP)} for a gold piece a tenth: tap a teacher, choose how far to learn (2.0, 20.0, 33.0…) and see the price before you pay. ${esc(trainerHint(true))}</p><p class="note">Keyboard and mouse: WASD/arrows move, or hold the right mouse button to walk toward the pointer; Shift runs. A selected target has a ring at its feet; the one you are attacking is outlined in red. Keys: Space attack, Tab war or peace, Q next target, Enter chat, E interact, F bandage self, 1–3 current bar slots, Esc cancel. Windows: C character, B backpack, L journal, P spellbook, K skills, M map, O options. Options &gt; Key bindings lets you give any spell or ability its own key.</p>`] };
 /* Options (v0.64): grouped settings; every earlier switch is still here with the same action */
 function optionsPanel() {
   const seg = (a, cur, opts) => `<span class="seg" role="group">${opts.map(([v, l]) => btn(a, l, { v }, String(cur) === String(v) ? 'ac' : '')).join('')}</span>`;

@@ -42,7 +42,7 @@ Rule inside every dungeon: **level 1 is easy, each level down is harder.** Boss 
 
 | Tier | Dungeon | Where | Levels | Intended for | Boss |
 |---|---|---|---|---|---|
-| 1 | Sunken Bell | Ashfen (playable) | 3 | fresh characters | Bellkeeper (450 hp, exists) |
+| 1 | Sunken Bell | by Abeerdoom, south-west of the West Gate (playable; moved 2026-12-03) | 3 | fresh characters | Bellkeeper (450 hp, exists) |
 | 2 | Liar's Keep | Moonglen north tip | 3 | early adventurers | the False King (boss mummy) |
 | 3 | Hollowdeep | north ridge | 3 | mid, melee/tank | the Hollow Mother |
 | 4 | Gilt Maw | NE cliffs by Vespar | 3 | mid-high, poison/ranged | the Gilded Wyrm |
@@ -68,6 +68,7 @@ Recommendation: the brutal one is **Wyrmhold**. It already sits in the far east 
 ### 3. The other five
 
 ### Sunken Bell (tier 1, exists)
+Entrance (owner, 2026-12-03): the ruin on the harbour shore about 80 m south-west of Abeerdoom's West Gate (`ZONES.bellsite`, `genBellSite` in `src/game.js`), with a path to the West Road, a signpost and a line on the West Gate sign. The old ruin in Ashfen keeps its stones but its stair is rubble; the north Ashfen hatch still reaches level 1. The interior did not move.
 Theme: drowned salvage ruin, brine and rust. Keep it the gentle starter.
 Levels: upper vault (rats, wisps), drowned nave (sentinels, captains), bell chamber (Bellkeeper). Already built.
 Additions: small, optional. Barnacle kit, hanging fishing nets and lanterns, a "sunken choir" ambience.
