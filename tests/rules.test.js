@@ -82,6 +82,13 @@ eq(+SF.itemKg({ id: 'sword', qty: 1, kgMul: .8 }).toFixed(2), 2, 'golden sword i
   eq(rk(D.sr1.ore) < rk(D.sr2.ore) && rk(D.sr2.ore) < rk(D.sr3.ore) && rk(D.sr3.ore) < rk(D.sr4.ore), true, `Sorrowstone: better ore deeper (${['sr1', 'sr2', 'sr3', 'sr4'].map(z => rk(D[z].ore).toFixed(2)).join(' < ')})`);
   eq(rk(D.sr1.ore) > rk(D.gm1.ore) && rk(D.sr2.ore) > rk(D.gm2.ore) && rk(D.sr4.ore) > rk(D.gm3.ore) && rk(D.sr4.ore) < rk(D.hd3.ore), true, "Sorrowstone sits above Gilt Maw and under Hollowdeep's deepest seam");
   eq(D.sr1.stock < D.sr2.stock && D.sr2.stock < D.sr3.stock && D.sr3.stock < D.sr4.stock, true, 'Sorrowstone faces hold more strokes deeper'); }
+// Wyrmhold ore (tier 6): whole tables of real metals, better deeper, above Sorrowstone level for level, the best valorite chance at the bottom (still under a quarter), no mithril
+{ const D = SF.DUNGEON_ORE, rk = SF.oreRank, Z = ['wh1', 'wh2', 'wh3', 'wh4'];
+  for (const z of Z) eq([Object.values(D[z].ore).reduce((a, b) => a + b, 0), Object.keys(D[z].ore).every(k => SF.METAL[k]), (D[z].ore.valorite || 0) < 25, D[z].ore.mithril || 0], [100, true, true, 0], z + ' ore table sums to 100, names real metals, valorite under a quarter, no mithril');
+  eq(rk(D.wh1.ore) < rk(D.wh2.ore) && rk(D.wh2.ore) < rk(D.wh3.ore) && rk(D.wh3.ore) < rk(D.wh4.ore), true, `Wyrmhold: better ore deeper (${Z.map(z => rk(D[z].ore).toFixed(2)).join(' < ')})`);
+  eq(['1', '2', '3', '4'].every(n => rk(D['wh' + n].ore) > rk(D['sr' + n].ore)), true, 'Wyrmhold sits above Sorrowstone level for level');
+  eq(Object.keys(D).every(z => (D[z].ore.valorite || 0) <= D.wh4.ore.valorite), true, "the Red Altar has the best valorite chance in Anniabreen");
+  eq(D.wh1.stock < D.wh2.stock && D.wh2.stock < D.wh3.stock && D.wh3.stock < D.wh4.stock, true, 'Wyrmhold faces hold more strokes deeper'); }
 // SF-QA-010: potion, tonic and flask cooldowns and the shared consumable gap survive a save as seconds left, validated on load
 { const ok = typeof SF.consumeCdSave === 'function' && typeof SF.consumeCdLoad === 'function'; eq(ok, true, 'SF-QA-010: consumable cooldowns have a save and a load');
   if (ok) {

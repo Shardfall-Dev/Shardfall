@@ -41,6 +41,10 @@ Same commands with `--kit cemetery-v1` (about 15 s); pieces and use: `docs/art/E
 
 Same commands with `--kit crypt-v1` (about 20 s); Sorrowstone's props, pieces and use: `docs/art/ENVKIT_CRYPT_V1.md`. The embed is `src/envkit-art-crypt.js`.
 
+## Tithe kit (tithe-v1)
+
+Same commands with `--kit tithe-v1` (about 30 s); Wyrmhold's props, their reduced-gore twins and use: `docs/art/ENVKIT_TITHE_V1.md`. The embed is `src/envkit-art-tithe.js`.
+
 ## Camera and scale contract
 
 Yaw 45°, elevation 30°, orthographic. One tile = 1 m. Screen X = (x − y)·32, screen Y = (x + y)·16 − z·39.19, so 1 m across

@@ -143,7 +143,7 @@ efreet | Efreet | Efreet | elemental | floating | classic | - | b4
 gargoyle | Gargoyle | Gargoyle | monster | biped-winged | classic | gargoyle | live
 stone_gargoyle | Stone Gargoyle | StoneGargoyle | monster | biped-winged | classic | stone_gargoyle | b1
 fire_gargoyle | Fire Gargoyle | FireGargoyle | monster | biped-winged | classic | - | b4
-daemon | Daemon | Daemon | daemon | biped-winged | classic | - | b4
+daemon | Daemon | Daemon | daemon | biped-winged | classic | daemon | art1
 ice_fiend | Ice Fiend | IceFiend | daemon | biped-winged | classic | - | gated:snow habitat
 balron | Balron | Balron | daemon | biped-winged | classic | - | gated:boss systems
 hell_hound | Hell Hound | HellHound | daemon | quadruped-canine | t2a | - | b3

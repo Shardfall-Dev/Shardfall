@@ -717,7 +717,14 @@ SF.DUNGEON_ORE = {
   sr1: { stock: 18, ore: { iron: 6, shadow_iron: 8, copper: 20, bronze: 26, golden: 24, agapite: 12, verite: 4 } },
   sr2: { stock: 20, ore: { copper: 10, bronze: 22, golden: 30, agapite: 24, verite: 12, valorite: 2 } },
   sr3: { stock: 22, ore: { bronze: 14, golden: 28, agapite: 30, verite: 24, valorite: 4 } },
-  sr4: { stock: 24, ore: { bronze: 6, golden: 22, agapite: 34, verite: 32, valorite: 6 } } };
+  sr4: { stock: 24, ore: { bronze: 6, golden: 22, agapite: 34, verite: 32, valorite: 6 } },
+  /* Wyrmhold (tier 6): above Sorrowstone on every level; agapite and verite the main finds, and its last level, the Red Altar, has the
+     best valorite chance in Anniabreen (one specialty roll in five, still only at Mining 99 and half the strokes). No mithril: that stays
+     Hollowdeep's, which remains the mining dungeon. */
+  wh1: { stock: 20, ore: { copper: 8, bronze: 22, golden: 30, agapite: 24, verite: 12, valorite: 4 } },
+  wh2: { stock: 22, ore: { bronze: 12, golden: 28, agapite: 32, verite: 22, valorite: 6 } },
+  wh3: { stock: 24, ore: { bronze: 4, golden: 20, agapite: 34, verite: 30, valorite: 12 } },
+  wh4: { stock: 26, ore: { golden: 12, agapite: 28, verite: 38, valorite: 22 } } };
 /* the mean metal rank (0 iron … 9 mithril) a table rolls: the "better ore deeper" check in tests/rules.test.js */
 SF.oreRank = tab => { const ids = SF.METALS.map(m => m[0]); let s = 0, n = 0; for (const k in tab) { s += ids.indexOf(k) * tab[k]; n += tab[k]; } return n ? s / n : 0; };
 SF.stockLabel = (n, max) => n <= 0 ? 'Exhausted' : n >= max ? 'Fresh' : n > max / 3 ? 'Worked' : 'Nearly empty';

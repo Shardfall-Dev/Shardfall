@@ -48,8 +48,9 @@ with sync_playwright() as p:
   r = J(pg, """() => { const S = __SF, P = S.P; for (let i = 0; i < 40; i++) { for (const sp of S.SPAWNS) sp.next = 0; S.update(.05); }
     const by = {}; for (const e of S.ents) if (e.kind === 'mon' && e.sp && e.sp.site) by[e.sp.site + ':' + e.type] = (by[e.sp.site + ':' + e.type] || 0) + 1; return by; }""")
   check(r.get('kragmaw:orc', 0) >= 4 and r.get('cutpurse:bandit', 0) >= 3 and r.get('barrows:skeleton', 0) >= 4 and r.get('scalemire:lizardman', 0) >= 3, 'camp creatures appear: orcs at Kragmaw, bandits at Cutpurse Hollow, skeletons in the Barrows, lizardmen at Scalemire', r)
-  r = J(pg, """() => { const S = __SF, P = S.P, s = S.FRONT.sites.find(s => s.id === 'wyrmhold'); P.x = s.x + .5; P.y = s.y + 2; S.update(.01); const x0 = P.x, y0 = P.y; S.interact(); return { log: S.LOG.slice(-1)[0].t, moved: P.x !== x0 || P.y !== y0, zone: S.zoneAt(Math.floor(P.x), Math.floor(P.y)) }; }""")
-  check('Wyrmhold' in r['log'] and 'sealed' in r['log'] and not r['moved'], "trying a dungeon mouth says plainly it is sealed for now", r)
+  r = J(pg, """() => { const S = __SF, P = S.P, s = S.FRONT.sites.find(s => s.id === 'wyrmhold'); P.x = s.x + .5; P.y = s.y + 2; P.stairCd = 1e9; S.update(.01); const n = S.LOG.length; S.interact();
+    return { open: S.FRONT.sites.filter(o => o.k === 'dungeon').map(o => [o.id, !!o.open]), sealed: S.LOG.slice(n).some(l => /sealed/.test(l.t)), stair: S.tAt(s.x, s.y) === S.T.SD }; }""")
+  check(r['open'] and all(o[1] for o in r['open']) and not r['sealed'] and r['stair'], "every dungeon mouth is open now (Wyrmhold last): none answers \"sealed\" and each is a stair down", r)
   check(not errs, 'no page errors so far', errs[:5])
 
   # 3. land and water: the Reach is reached on foot over the causeway; Moonglen is still an island
