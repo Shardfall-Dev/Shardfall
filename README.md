@@ -182,7 +182,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.156 — Inn chandeliers, and townsfolk upstairs
+## v0.157 — Inn chandeliers, and townsfolk upstairs
 
 The inns are lit from above and the upper floors are lived in (owner's choice, 2026-12-04).
 
@@ -191,6 +191,9 @@ The inns are lit from above and the upper floors are lived in (owner's choice, 2
 - **The King's Rest's lodgers.** A pilgrim, a wool merchant and a minstrel (Rosamund, Gideon and Briony) lodge at the King's Rest, one in each guest room: breakfast in the common room, the day in the city, the evening back at the inn's tables, the night upstairs in their own room. They are made after every other actor, so no older actor moves; an old save simply has no record of them. Offline only, like the rest of Abeerdoom's townsfolk.
 - **Cost.** Nothing new runs per tick: the walks are ordinary navigator trips through the stair link. An accelerated night (19:30 to 01:00, then 04:30 to 08:45) costs about 3.6 ms per world update.
 - **Test.** `tests/storeys-smoke/upstairs_life.py` (run by `tests/storeys-smoke/run.py`): every common room has its lights, each lit and blocking nobody; a lodger in each guest room; by 01:00 everyone with a bed upstairs is beside it, nobody shares one; by 08:45 they have come down; the tick stays under 8 ms.
+## v0.156 — Playtest fix: merchants pay for weapon quality
+
+A coverage playtest of v0.154 (`docs/qa/playtest-2026-12-04.md`) found that merchant buy-back ignored material, quality and wear for weapons. Crafted weapons now follow the same modest rule as armour (owner, 2026-12-03): a premium for better material and quality, capped at x2, halved by wear. The item card shows what a merchant would pay for a weapon too. Tools and everything that is not gear are unchanged.
 ## v0.155 — Online reconnects that keep working (multiplayer beta, stage 1)
 
 Three reconnect bugs from the extreme-beta register are fixed (`docs/qa/EXTREME_BETA_REGISTER_2026-12-02.md`). They hit a phone that drops its connection, a laptop that wakes from sleep, or a page reloaded mid-game.
