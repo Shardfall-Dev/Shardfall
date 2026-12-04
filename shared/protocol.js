@@ -44,7 +44,12 @@
    trainer's 33.0 and the 700 cap, prices it and gives it only if the purse pays for all of it). Without upTo the purse decides.
    v8 (Server Stability v1, build v0.81): war mode is the server's too. war { on: true | false } takes or leaves the combat stance;
    arming (target { nid }) takes it as well, leaving it stands the attack down, and nothing is swung from peace. state.you carries
-   war. Peace is the default on entering the world and is never saved. */
+   war. Peace is the default on entering the world and is never saved.
+   Release compatibility (MP-01-02, no protocol bump): hello carries release { build?, rules } (the browser's SF_RELEASE, written by
+   build.sh from tools/release-manifest.js). The server refuses a hello whose rules hash differs from its own, or that has none,
+   with error 'release_mismatch' and close 4005, before the character joins, so a mismatched page can send no gameplay command.
+   welcome carries release { build, protocol, rules, world, commit } for the client's own check. The build id is for display;
+   compatibility is protocol + rules hash. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -76,8 +81,10 @@
 
   /* payload validators for client messages: each returns null when valid, else a short reason */
   const V = {
-    hello: p => !onlyKeys(p, ['characterId', 'lastSeq']) ? 'unexpected field' : !P.isUuid(p.characterId) ? 'characterId must be a UUID'
-      : has(p, 'lastSeq') && !(Number.isSafeInteger(p.lastSeq) && p.lastSeq >= 0) ? 'lastSeq must be a whole number' : null,
+    hello: p => !onlyKeys(p, ['characterId', 'lastSeq', 'release']) ? 'unexpected field' : !P.isUuid(p.characterId) ? 'characterId must be a UUID'
+      : has(p, 'lastSeq') && !(Number.isSafeInteger(p.lastSeq) && p.lastSeq >= 0) ? 'lastSeq must be a whole number'
+      : has(p, 'release') && !(isObj(p.release) && onlyKeys(p.release, ['build', 'rules']) && typeof p.release.rules === 'string' && /^[0-9a-f]{64}$/.test(p.release.rules)
+        && (!has(p.release, 'build') || (typeof p.release.build === 'string' && p.release.build.length <= 32))) ? 'release must be { build?, rules: 64 hex digits }' : null,
     ping: p => !onlyKeys(p, ['t']) ? 'unexpected field' : has(p, 't') && !(typeof p.t === 'number' && Number.isFinite(p.t)) ? 't must be a number' : null,
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',

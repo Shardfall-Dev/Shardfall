@@ -8,7 +8,7 @@
    usage: BOTS=150 DURATION=20 node --import tsx tests/server/load/bots.ts   (needs server/dev/docker-compose.yml) */
 import crypto = require('node:crypto');
 import WebSocket = require('ws');
-import { startServer, creation } from '../helpers';
+import { startServer, creation, currentRelease } from '../helpers';
 import P = require('../../../shared/protocol');
 
 const N = +(process.env.BOTS || 150), DURATION = +(process.env.DURATION || 20);
@@ -28,7 +28,7 @@ const LIMITS = { avgStepMs: +(process.env.MAX_AVG_STEP_MS || 15), overrunShare: 
     bots.push({ ws: null as any, id: r.character.id, seq: 0, bytes: 0, states: 0, enters: 0, dir: Math.random() * 6.28, welcomed: false, fighter: i % 3 === 0, seen: new Map(), x: 0, y: 0, combat: 0 });
     const b = bots[bots.length - 1];
     b.ws = new WebSocket(srv.base.replace('http', 'ws') + '/ws', { headers: { origin: srv.origin, cookie: 'sf_session=' + s.token } });
-    b.ws.on('open', () => b.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', p: { characterId: b.id } })));
+    b.ws.on('open', () => b.ws.send(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'hello', p: { characterId: b.id, release: currentRelease() } })));
     b.ws.on('message', (d: any) => { b.bytes += d.length; const m = JSON.parse(String(d)); if (m.type === 'welcome') b.welcomed = true; else if (m.type === 'state') { b.states++; b.x = m.p.you.x; b.y = m.p.you.y; }
       else if (m.type === 'actor.enter') { b.enters++; if (m.p.kind === 'creature') b.seen.set(m.p.nid, [m.p.x, m.p.y]); } else if (m.type === 'actor.leave') b.seen.delete(m.p.nid); else if (m.type === 'combat') b.combat++; });
     b.ws.on('error', () => {});

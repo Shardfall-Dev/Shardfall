@@ -10,6 +10,11 @@ import { buildApp, type App } from '../../server/src/app';
 import { migrate } from '../../server/src/db/migrate';
 import { devJwt } from '../../server/dev/keys';
 import P = require('../../shared/protocol');
+import R = require('../../shared/release');
+import { findRepoRoot } from '../../server/src/config';
+
+/* what a current browser build says in its hello (SF_RELEASE): the rules hash of the sources on disk */
+export const currentRelease = () => ({ build: R.buildId(findRepoRoot()) || undefined, rules: R.rulesHash(findRepoRoot()) });
 
 export const ADMIN_DB = process.env.TEST_ADMIN_DATABASE_URL || 'postgres://postgres:postgres@localhost:54329/postgres';
 export const AUTH_URL = process.env.TEST_SUPABASE_AUTH_URL || 'http://localhost:9999';
@@ -135,7 +140,7 @@ export class WsClient {
       w.ws.on('error', () => {});
     });
   }
-  send(type: string, p: object = {}, raw?: string) { const id = 'r' + (++this.n); this.ws.send(raw ?? JSON.stringify({ v: P.PROTOCOL_VERSION, type, id, p })); return id; }
+  send(type: string, p: object = {}, raw?: string) { if (type === 'hello' && !raw && !('release' in p)) p = { ...p, release: currentRelease() }; const id = 'r' + (++this.n); this.ws.send(raw ?? JSON.stringify({ v: P.PROTOCOL_VERSION, type, id, p })); return id; }
   async wait(pred: (m: any) => boolean, timeoutMs = 5000): Promise<any> {
     const t0 = Date.now();
     for (;;) {

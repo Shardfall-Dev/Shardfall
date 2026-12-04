@@ -43,7 +43,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** additive: drop and re-add the check constraint with the six ids (no data change); rollback re-adds the old one only if no Abeerdoom rows exist.
 
 ### MP-01-02 Release manifest and compatibility handshake
-- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** READY
+- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** IN REVIEW (PR vNEXT: `shared/release.js`, `tools/release-manifest.js`, `server/data/release.json`; compatibility = protocol + rules hash, build id display-only; git commit comes from the server's `GIT_COMMIT` env, not the file)
 - **Description** One manifest: build id, git commit, protocol version, shared-rules hash (the adapter's loaded sources), world/population/economy hashes, schema version range. Exported with `server/data`, sent in `welcome`, compared by the client; a mismatch shows "update the page" and the client sends no gameplay mutation. Fix stale comments and `serverAuthoritative: false` (R-22).
 - **Existing** protocol v8 check (`protocol.js`), collision hash check (`online.js owEnter`), `economy.json` world-hash check at boot, `export-world.py --check` in CI.
 - **Evidence** R-11; v0.144 QA metadata drift.

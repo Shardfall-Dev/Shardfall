@@ -33,6 +33,10 @@ if '--no-rebuild' not in sys.argv:
     check(same, f'{game} is up to date with src/ (./build.sh {v} reproduces it byte for byte)')
   finally: shutil.move(keep, game)
 
+# 2b. the release manifest (server/data/release.json: build id, protocol, rules hash, world and content hashes, schema) is the one build.sh and the server use
+r = subprocess.run(['node', 'tools/release-manifest.js', '--check'], capture_output=True, text=True)
+check(r.returncode == 0, 'server/data/release.json matches the build' + ('' if r.returncode == 0 else ': ' + (r.stderr or r.stdout).strip()))
+
 # 3. the version inside the build matches its file name
 v = re.match(r'Shardfall_v([\d.]+)\.html$', os.path.basename(game)).group(1)
 check(('<title>Shardfall v%s</title>' % v) in html, f'the page title names the build version v{v}')
