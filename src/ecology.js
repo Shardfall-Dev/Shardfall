@@ -24,6 +24,7 @@ function ecoSpecies() {
   b2Species();   // Bestiary 2.0 batch 1 (src/bestiary2.js): variants derived from these bases
   lkSpecies();   // Liar's Keep's False King, his reflections and the mimic (src/liarskeep.js): derived from the mummy
   gmSpecies();   // Gilt Maw's Gilded Wyrm and its brood (src/giltmaw.js): derived from the giant serpent
+  srSpecies();   // Sorrowstone's Lich, pale wraiths, grave knights and elder liches (src/sorrowstone.js): derived from the Lich Lord, wraith and skeletal knight
 }
 
 /* ---------- species profiles (§9–10). Fields:

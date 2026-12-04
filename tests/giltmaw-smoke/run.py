@@ -65,9 +65,9 @@ with sync_playwright() as p:
     return { out, fade, name: S.ZONE_NAME ? S.ZONE_NAME.gm3 : null }; }""")
   check(r['out'] == ['gm1', 'gm2', 'gm3', 'gm2', 'gm1', 'site_giltmaw'] and r['fade'], 'stairs: the cave mouth → counting rooms → vault coils → the hoard, and back up to the mouth', r)
   r = J("""() => { const S = __SF, K = S.GMW, P = S.P; P.x = K.stairs.mouth[0] + .5; P.y = K.stairs.mouth[1] + 2.2; P.stairCd = 1e9; const can = S.frontierCanInteract();
-    const g = S.FRONT.sites.find(o => o.id === 'sorrowstone'); P.x = g.x + .5; P.y = g.y + .5; const other = S.frontierCanInteract();
+    const g = S.FRONT.sites.find(o => o.id === 'wyrmhold'); P.x = g.x + .5; P.y = g.y + .5; const other = S.frontierCanInteract();
     const badge = dungeonList().filter(d => /Gilt Maw/.test(d.n)).map(d => d.open); return { can, other, badge }; }""")
-  check(r['can'] is False and r['other'] is True, 'the mouth no longer answers "sealed" (Sorrowstone still does)', r)
+  check(r['can'] is False and r['other'] is True, 'the mouth no longer answers "sealed" (Wyrmhold still does)', r)
   check(r['badge'] == [True], 'the map badge for Gilt Maw shows it open', r)
 
   # 4. difficulty rises with depth and sits above Hollowdeep's; only existing creatures (serpents, alligators, lizardmen, ogres)
