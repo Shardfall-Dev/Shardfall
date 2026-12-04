@@ -204,7 +204,7 @@ with sync_playwright() as p:
       if (tick % Math.round(sec * .25 / .05) !== 0) continue; const h = S.hourOfDay();
       if (noon === null && h >= 12) noon = outdoors(); if (night === null && h >= 3 && h < 5) night = outdoors();
       for (const e of A.people.concat(A.guards)) { if (e.gone) continue; const k = e.name, last = hist.get(k), moved = !last || Math.hypot(last.x - e.x, last.y - e.y) > .3;
-        hist.set(k, { x: e.x, y: e.y, n: moved ? 0 : last.n + 1 }); if (!moved && e.life.doing === 'walk' && hist.get(k).n >= 4) stuck.push([k, Math.round(e.x), Math.round(e.y), h.toFixed(1)]);
+        hist.set(k, { x: e.x, y: e.y, n: (moved || e.life.doing !== 'walk') ? 0 : last.n + 1 }); if (!moved && e.life.doing === 'walk' && hist.get(k).n >= 4) stuck.push([k, Math.round(e.x), Math.round(e.y), h.toFixed(1)]);
         if (quiet[e.life.doing] && inB(e.x, e.y)) viol.push([k, e.life.doing, Math.round(e.x), Math.round(e.y)]); if (!S.canStand(e, e.x, e.y)) viol.push([k, 'collider', Math.round(e.x), Math.round(e.y)]); }
       for (const g of A.guards) seen.st.add(g.life.st); }
     const moved = named.filter((e, i) => Math.hypot(e.x - before[i][0], e.y - before[i][1]) > 1.5).map(e => e.name);
