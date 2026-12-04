@@ -64,7 +64,7 @@ for t in $suites; do echo "::group::$t"; node "tests/$t.test.js" "$GAME"; echo "
 python3 tools/bestiary/build_catalogue.py --check
 if printf '%s\n' "$changed" | grep -Eq '^(src/|shared/|server/|build\.sh$|tools/export-world\.py$)'; then
   pip install -q playwright
-  python3 tools/export-world.py --check "$GAME" || { python3 tools/export-world.py "$GAME" && python3 tools/export-world.py --check "$GAME"; }
+  EXPORT_CHECK_BUILD=1 python3 tools/export-world.py --check "$GAME" || { python3 tools/export-world.py "$GAME" && python3 tools/export-world.py --check "$GAME"; }
   git add -u server/data; git add server/data
 fi
 if printf '%s\n' "$changed" | grep -Eq '^(server/|shared/|tests/server/|package(-lock)?\.json$)'; then
