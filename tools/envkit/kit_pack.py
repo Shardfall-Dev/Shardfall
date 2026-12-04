@@ -51,7 +51,15 @@ SR_COL = {'sr_sarcophagus': [[-1.0, -0.5, 1.0, 0.5]], 'sr_sarcophagus_open': [[-
           'sr_ossuary': [[-0.95, -0.36, 0.95, 0.06]], 'sr_skull_pyramid': [[-0.4, -0.4, 0.4, 0.4]], 'sr_pillar': [[-0.3, -0.3, 0.3, 0.3]],
           'sr_pillar_broken': [[-0.3, -0.3, 0.3, 0.3]], 'sr_bone_arch': [[-1.1, -0.2, -0.7, 0.2], [0.7, -0.2, 1.1, 0.2]], 'sr_throne': [[-0.9, -0.75, 0.9, 0.75]],
           'sr_brazier': [[-0.25, -0.25, 0.25, 0.25]], 'sr_coffin': [[-0.85, -0.3, 0.85, 0.3]], 'sr_urn': [[-0.2, -0.2, 0.2, 0.2]]}
-KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_')
+# Tithe kit (tithe-v1: Wyrmhold props) colliders, same convention; a reduced-gore twin (_rg) collides like its gory piece
+WH_COL = {'wh_heads_chain': [[-1.1, -0.12, -0.9, 0.12], [0.9, -0.12, 1.1, 0.12]], 'wh_head_spikes': [[-0.5, -0.22, 0.5, 0.22]],
+          'wh_butcher': [[-0.8, -0.42, 0.8, 0.42]], 'wh_hooks': [[-1.1, -0.1, -0.9, 0.1], [0.9, -0.1, 1.1, 0.1]], 'wh_gibbet': [[-0.65, -0.25, -0.15, 0.25]],
+          'wh_altar': [[-1.2, -0.85, 1.2, 0.85]], 'wh_cage_captive': [[-0.56, -0.56, 0.56, 0.56]], 'wh_cage_open': [[-0.56, -0.56, 0.56, 0.56]],
+          'wh_chandelier': [[-0.3, -0.3, 0.3, 0.3]], 'wh_bell': [[-0.95, -0.25, 0.95, 0.25]], 'wh_banner': [[-0.2, -0.2, 0.2, 0.2]],
+          'wh_brazier': [[-0.3, -0.3, 0.3, 0.3]], 'wh_pillar': [[-0.34, -0.34, 0.34, 0.34]], 'wh_pillar_broken': [[-0.34, -0.34, 0.34, 0.34]],
+          'wh_tithe_bowl': [[-0.25, -0.25, 0.25, 0.25]], 'wh_rack': [[-0.6, -0.08, 0.6, 0.1]]}
+WH_COL.update({k + '_rg': v for k, v in list(WH_COL.items())})
+KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_', 'wh_')
 
 def keep_connected(body, shadow):
     """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
@@ -184,7 +192,7 @@ def main():
         for k, (pg, x, y) in pos.items():
             if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
     for k in spr:
-        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k)
+        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k) or WH_COL.get(k)
         if c: col[k] = c
     mask_uri = {}
     if masks:   # R recolour masks: one PNG per piece, same size and pivot as its sprite
