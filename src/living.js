@@ -46,12 +46,12 @@ function drawLight(LW, LH, camX, camY) {
   const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, LW, LH); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, LW, LH); lctx.globalCompositeOperation = 'destination-out';
   const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const X = SX(wx, wy) - camX, Y = SY(wx, wy) - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; lctx.drawImage(lightSprite('hole', RR), Math.round(X - RR), Math.round(Y - RR)); return true; };
+  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; lctx.drawImage(lightSprite('hole', RR), Math.round(X - RR), Math.round(Y - RR)); return true; };
   hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lc, 0, 0);
   const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const X = SX(wx, wy) - camX, Y = SY(wx, wy) - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
+  ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
   ctx.restore();
 }
 
@@ -164,22 +164,24 @@ function buildNavGraph() {
   const st = STAIRS.map(s => ({ s, a: node(s.x + .5, s.y + .5, { kind: 'stair', keep: 1 }), b: node(s.to.x, s.to.y, { kind: 'stair', keep: 1 }) }));
   for (const { a, b } of st) G.addEdge(a, b, { kind: 'travel', cost: 4, via: 'stairs', oneWay: true });
   const stairNodes = [...new Set(st.flatMap(o => [o.a, o.b]))];
-  for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y))) G.addEdge(a, b); }
-  for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y))) link(a, 160, true); }   // a dungeon mouth in the wilds joins the nearest place
+  for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y)) || storeyOf(A.x, A.y) && storeyOf(A.x, A.y) === storeyOf(B.x, B.y)) G.addEdge(a, b); }   // ends on one dungeon level or one upper floor
+  for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y)) && !storeyOf(A.x, A.y)) link(a, 160, true); }   // an upper floor is reached only by its stair   // a dungeon mouth in the wilds joins the nearest place
   G.checks = checks; return G;
 }
 const navGraph = () => NAV.graph || (NAV.graph = buildNavGraph());
 const navPlaces = () => navGraph().ids().map(id => navGraph().node(id)).filter(n => n.name && n.kind !== 'road' && n.kind !== 'stair');
 
 /* ---------- the navigator: one actor following a journey leg by leg, opening doors, recovering when stuck ---------- */
+/* the floor a point is on for journeys: a dungeon level, an upper floor (src/storeys.js) or 0 for the open world */
+function navLevel(x, y) { const L = levelAt(Math.floor(x), Math.floor(y)); if (L) return L; const st = storeyOf(x, y); return st ? 's:' + st.id : 0; }
 function navTo(e, gx, gy, o) {
   o = Object.assign({ doors: true, speed: SF.WALK, name: null }, o || {});
-  const sameLevel = levelAt(Math.floor(e.x), Math.floor(e.y)) === levelAt(Math.floor(gx), Math.floor(gy)), near = sameLevel && (o.direct || Math.hypot(gx - e.x, gy - e.y) < 60);   // direct: one local search (sliced over steps), no travel graph
+  const sameLevel = navLevel(e.x, e.y) === navLevel(gx, gy), near = sameLevel && (o.direct || Math.hypot(gx - e.x, gy - e.y) < 60);   // direct: one local search (sliced over steps), no travel graph
   let legs = [];
   if (near) legs = [{ kind: 'walk', x: gx, y: gy }];
   else {
     const G = navGraph();   // built on first long journey only: short trips (creatures going home, packs) never pay for it
-    const lvl = n => levelAt(Math.floor(n.x), Math.floor(n.y)), ls = levelAt(Math.floor(e.x), Math.floor(e.y)), lg = levelAt(Math.floor(gx), Math.floor(gy));
+    const lvl = n => navLevel(n.x, n.y), ls = navLevel(e.x, e.y), lg = navLevel(gx, gy);
     const a = G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
     if (!r) { e.nav = { state: 'failed', reason: 'no route', goal: { x: gx, y: gy, name: o.name }, o }; return e.nav; }
     legs.push({ kind: 'walk', x: a.x, y: a.y }); for (const l of r.legs) { const t = G.node(l.to); legs.push(l.kind === 'travel' ? { kind: 'travel', x: t.x, y: t.y, via: l.via } : { kind: 'walk', x: t.x, y: t.y }); } legs.push({ kind: 'walk', x: gx, y: gy });
