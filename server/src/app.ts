@@ -26,6 +26,7 @@ import { PgWorldStore } from './world/store';
 import { auditGround } from './world/ground';
 import { Ledger, openRealm, goldIn } from './world/ledger';
 import { registerGmRoutes } from './gm/routes';
+import { loadRelease, checkSchema } from './release';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
@@ -47,6 +48,15 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   const db = opts.db || createPool(cfg);
   const rules = adapter.load();
+  /* release compatibility (MP-01-02): the manifest must describe the files this server runs and the database must carry its
+     newest migration; a production server that cannot say what it is does not start, elsewhere it is logged */
+  const release = loadRelease(cfg.repoRoot);
+  const schemaProblem = await checkSchema(db, release);
+  if (schemaProblem) release.problems.push(schemaProblem);
+  if (release.problems.length) {
+    if (cfg.env === 'production') { if (!opts.db) await db.end().catch(() => {}); throw new Error('release manifest: ' + release.problems.join('; ')); }
+    app.log.warn({ problems: release.problems }, 'release manifest is stale');
+  }
   const auth = new SupabaseAuth(cfg.authUrl, cfg.authAnonKey, cfg.authServiceKey);
   const sessions = new Sessions(db, cfg, auth);
   const guards = makeGuards(cfg, sessions);
@@ -55,7 +65,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null });
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
-  const gateway = new Gateway(cfg, sessions, chars, world, app.log);
+  const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
      character joins, and restored from game.world_state. If its rows cannot be read the server does not start: a saved
      world is never replaced by a fresh one because the database was away. */

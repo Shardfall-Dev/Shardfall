@@ -53,7 +53,8 @@ fi
 git rm -qf --ignore-unmatch -- Shardfall_v*.html 2>/dev/null || true
 rm -f Shardfall_v*.html
 ./build.sh "$new"
-git add -u; git add Shardfall_v"$new".html
+node tools/release-manifest.js   # MP-01-02: the release manifest names the new build id (generated, never hand-edited)
+git add -u; git add Shardfall_v"$new".html server/data/release.json
 
 # --- fast checks (the browser suites already passed on the pull request itself; the Pages deploy runs everything again on main)
 GAME="Shardfall_v$new.html"
@@ -65,8 +66,10 @@ python3 tools/bestiary/build_catalogue.py --check
 if printf '%s\n' "$changed" | grep -Eq '^(src/|shared/|server/|build\.sh$|tools/export-world\.py$)'; then
   pip install -q playwright
   EXPORT_CHECK_BUILD=1 python3 tools/export-world.py --check "$GAME" || { python3 tools/export-world.py "$GAME" && python3 tools/export-world.py --check "$GAME"; }
+  node tools/release-manifest.js   # the world / content hashes may have moved
   git add -u server/data; git add server/data
 fi
+node tools/release-manifest.js --check
 if printf '%s\n' "$changed" | grep -Eq '^(server/|shared/|tests/server/|package(-lock)?\.json$)'; then
   npm ci --no-audit --no-fund --silent && npm run typecheck && npm run test:unit
 fi

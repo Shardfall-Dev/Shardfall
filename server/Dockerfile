@@ -4,6 +4,9 @@
 FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production
+# the git commit this image was built from, reported in the welcome (docker build --build-arg GIT_COMMIT=$(git rev-parse HEAD) ...)
+ARG GIT_COMMIT=
+ENV GIT_COMMIT=$GIT_COMMIT
 COPY package.json package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi && npm cache clean --force
 COPY build.sh ./
