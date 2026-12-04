@@ -1766,7 +1766,339 @@ def kit_crypt_v1():
     K['sr_slab'] = (lambda: sr_slab(517), 130, 70, 65, 36, 'wall')
     return K
 
-EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1}
+# ---------------------------------------------------------------- Tithe kit (tithe-v1): Wyrmhold, the tier-6 dungeon of the Crimson Tithe
+# The one brutal dungeon: severed heads on chains and spikes, blood channels and pools, butcher tables, meat hooks, gibbets, cages for the
+# cult's captives, red-candle altars, bone chandeliers, an inverted bell, red braziers and the Tithe's banners. Every gory piece has a
+# "reduced gore" twin built from the same frame (heads become carved wooden effigies, blood becomes dark water, carcasses become sacks):
+# the game swaps one for the other (WH_GORE in src/wyrmhold.js). Helpers prefixed wh_, no Ludo, no masks.
+WPAL = dict(stone=['#5e5654', '#55504e', '#696160'], stoned='#3a3434', stonel='#7a706c', iron='#2a2a2e', ironl='#4f5056', rust='#6e3a24',
+            wood='#4a3424', woodd='#2e2018', woodl='#6a4a30', blood='#7a0e10', bloodd='#4a0608', bloodl='#a01818', water='#1e2a30', waterl='#2e3e46',
+            skin=['#b89a86', '#a68a74', '#c4a690', '#8e7464'], skind='#6e5848', hair=['#2a201a', '#4a3424', '#6e5a3a', '#1a1614', '#8a7a6a'],
+            effigy='#9a7a4e', effigyd='#6e5434', twine='#c8b078', straw='#c9a95a', cloth='#6a1418', clothd='#3e0a0e', gold='#b08a3a',
+            wax='#9a1a1a', waxd='#6a1010', flame='#ffb060', fire='#ff4a20', bone='#d6cdb2', boned='#ab9f84', meat='#8a2a2a', meatl='#b05a4e',
+            sack='#a08a62', sackd='#7a6646', captive='#8a7a62')
+def wh_stone(): return mat_color('wh_stone', rough=0.9, noise=0.55)
+def wh_iron(): return mat_color('wh_iron', rough=0.5, noise=0.25)
+def wh_wood(): return mat_color('wh_wood', rough=0.9, noise=0.35)
+def wh_skinm(): return mat_color('wh_skin', rough=0.7, noise=0.15)
+def wh_hairm(): return mat_color('wh_hair', rough=0.95, noise=0.3)
+def wh_wet(): return mat_color('wh_wet', rough=0.12, noise=0.1)
+def wh_cloth(): return mat_color('wh_cloth', rough=0.95, noise=0.2)
+def wh_glow(): return mat_color('wh_glow', rough=0.5, emit=3.5)
+def wh_bonem(): return mat_color('wh_bone', rough=0.72, noise=0.2)
+def wh_c(k, j=0.0, rnd=None): return hexcol(WPAL[k] if isinstance(WPAL[k], str) else WPAL[k][0], j, rnd)
+def wh_s(rnd, j=0.05): return hexcol(rnd.choice(WPAL['stone']), j, rnd)
+
+def wh_chain(p0, p1, rnd, links=None):
+    """an iron chain between two game points: alternating small links"""
+    a, b = Vector(p0), Vector(p1); n = links or max(3, int((b - a).length / 0.07)); im = wh_iron()
+    for i in range(n):
+        t0, t1 = i / n, (i + 0.85) / n; q0 = a.lerp(b, t0); q1 = a.lerp(b, t1)
+        hd_beam(tuple(q0), tuple(q1), 0.022, 0.012, wh_c('iron', 0.08, rnd), im, twist=(math.pi / 2 if i % 2 else 0.0))
+
+def wh_head(x, y, z, rnd, rz=0.0, s=1.0, gore=True, helm=False):
+    """a severed head hanging or set on a point (z = the neck): skin, hair or a helmet, shut eyes, a dark wound and drips of blood;
+    gore=False makes it a carved wooden effigy (the same size and place) bound with twine"""
+    a = math.radians(rz); fx, fy = math.cos(a), math.sin(a)
+    if not gore:
+        c = wh_c('effigy', 0.06, rnd); m = wh_wood()
+        blob(x, y, z + 0.13 * s, 0.11 * s, c, mat=m, rnd=rnd, sub=2, squash=1.15, jitter=0.03)
+        cyl(x, y, z + 0.13 * s - 0.012, z + 0.13 * s + 0.012, 0.113 * s, wh_c('twine'), mat=wh_cloth(), seg=12)     # twine band
+        for k in (-1, 1): box(x + fx * 0.1 * s - fy * k * 0.04 * s - 0.01, y + fy * 0.1 * s + fx * k * 0.04 * s - 0.01, z + 0.16 * s, x + fx * 0.1 * s - fy * k * 0.04 * s + 0.01, y + fy * 0.1 * s + fx * k * 0.04 * s + 0.01, z + 0.18 * s, wh_c('effigyd'), mat=m)   # carved eyes
+        for i in range(5): hd_cone((x, y, z + 0.22 * s), (x + rnd.uniform(-0.1, 0.1) * s, y + rnd.uniform(-0.1, 0.1) * s, z + 0.32 * s), 0.012 * s, 0.002, wh_c('straw', 0.08, rnd), mat=wh_cloth(), seg=4)   # straw tuft
+        return
+    sk = hexcol(rnd.choice(WPAL['skin']), 0.05, rnd); m = wh_skinm()
+    blob(x, y, z + 0.13 * s, 0.105 * s, sk, mat=m, rnd=rnd, sub=2, squash=1.18, jitter=0.03)                           # skull and face
+    blob(x + fx * 0.07 * s, y + fy * 0.07 * s, z + 0.08 * s, 0.05 * s, sk, mat=m, rnd=rnd, sub=1, squash=0.9, jitter=0.04)   # jaw
+    blob(x + fx * 0.1 * s, y + fy * 0.1 * s, z + 0.14 * s, 0.022 * s, wh_c('skind'), mat=m, rnd=rnd, sub=1, jitter=0.05)  # nose
+    for k in (-1, 1): box(x + fx * 0.095 * s - fy * k * 0.04 * s - 0.012, y + fy * 0.095 * s + fx * k * 0.04 * s - 0.012, z + 0.175 * s, x + fx * 0.095 * s - fy * k * 0.04 * s + 0.012, y + fy * 0.095 * s + fx * k * 0.04 * s + 0.012, z + 0.185 * s, hexcol('#2a1a18'), mat=mat_color(rough=1))   # shut eyes
+    if helm: cyl(x, y, z + 0.17 * s, z + 0.28 * s, 0.118 * s, wh_c('ironl', 0.06, rnd), mat=wh_iron(), seg=12, r1=0.07 * s)
+    else:
+        hc = hexcol(rnd.choice(WPAL['hair']), 0.06, rnd); hm = wh_hairm()
+        blob(x - fx * 0.02 * s, y - fy * 0.02 * s, z + 0.19 * s, 0.1 * s, hc, mat=hm, rnd=rnd, sub=2, squash=0.8, jitter=0.12)
+        if rnd.random() < 0.5:
+            for i in range(4): hd_cone((x - fx * 0.06 * s, y - fy * 0.06 * s, z + 0.17 * s), (x - fx * 0.09 * s + rnd.uniform(-0.04, 0.04), y - fy * 0.09 * s + rnd.uniform(-0.04, 0.04), z + rnd.uniform(-0.02, 0.06) * s), 0.03 * s, 0.006, hc, mat=hm, seg=5)   # long hair hanging
+    blob(x, y, z + 0.03 * s, 0.07 * s, wh_c('blood'), mat=wh_wet(), rnd=rnd, sub=1, squash=0.45, jitter=0.15)          # the wound
+    for i in range(rnd.randint(1, 3)): hd_cone((x + rnd.uniform(-0.04, 0.04) * s, y + rnd.uniform(-0.04, 0.04) * s, z + 0.02 * s), (x, y, z - rnd.uniform(0.05, 0.16) * s), 0.014 * s, 0.002, wh_c('blood'), mat=wh_wet(), seg=5)   # drips
+
+def wh_pool(seed, gore=True, big=False):
+    """a flat pool on the floor: blood (dark red, wet, a few splashes) or, reduced, dark still water"""
+    rnd = random.Random(seed); R = 0.95 if big else 0.55
+    col = wh_c('blood') if gore else wh_c('water'); edge = wh_c('bloodd') if gore else wh_c('waterl')
+    pts = [(math.cos(t) * R * rnd.uniform(0.75, 1.05), math.sin(t) * R * 0.85 * rnd.uniform(0.75, 1.05)) for t in [i / 14 * math.tau for i in range(14)]]
+    hd_flat([(x * 1.06, y * 1.06) for x, y in pts], 0.0, edge, mat=wh_wet(), t=0.006)
+    hd_flat(pts, 0.006, col, mat=wh_wet(), t=0.006)
+    for i in range(6 if big else 4):
+        a = rnd.uniform(0, math.tau); d = R * rnd.uniform(1.1, 1.5); r = rnd.uniform(0.05, 0.12)
+        hd_flat([(math.cos(a) * d + math.cos(t) * r, math.sin(a) * d * 0.85 + math.sin(t) * r) for t in [k / 7 * math.tau for k in range(7)]], 0.0, edge, mat=wh_wet(), t=0.005)
+
+def wh_channel(seed, gore=True):
+    """a stone gutter cut into the floor along x, running with blood (or dark water)"""
+    rnd = random.Random(seed); sm = wh_stone(); L = 1.0
+    for s in (-1, 1): box(-L, s * 0.16 - 0.05, 0, L, s * 0.16 + 0.05, 0.05, wh_s(rnd), mat=sm, bevel=0.01)
+    box(-L, -0.11, 0, L, 0.11, 0.012, wh_c('stoned'), mat=sm)
+    box(-L, -0.11, 0.012, L, 0.11, 0.03, wh_c('blood') if gore else wh_c('water'), mat=wh_wet())
+    for i in range(3): blob(rnd.uniform(-0.8, 0.8), rnd.uniform(-0.06, 0.06), 0.03, 0.04, wh_c('bloodl') if gore else wh_c('waterl'), mat=wh_wet(), rnd=rnd, sub=1, squash=0.2, jitter=0.2)
+
+def wh_heads_chain(seed, gore=True):
+    """a gallows beam on two posts hung with heads on chains (the Trophy Halls' rows of hanging heads)"""
+    rnd = random.Random(seed); wm = wh_wood(); L = 1.0
+    for s in (-1, 1): box(s * L - 0.07, -0.07, 0, s * L + 0.07, 0.07, 2.3, wh_c('woodd', 0.05, rnd), mat=wm, bevel=0.01)
+    box(-L - 0.12, -0.08, 2.3, L + 0.12, 0.08, 2.44, wh_c('wood', 0.05, rnd), mat=wm, bevel=0.01)
+    for s in (-1, 1): hd_beam((s * L, 0, 1.9), (s * (L - 0.35), 0, 2.3), 0.08, 0.08, wh_c('woodd'), wm)
+    for s in (-1, 1): box(s * L - 0.16, -0.16, 0, s * L + 0.16, 0.16, 0.1, wh_s(rnd), mat=wh_stone(), bevel=0.01)
+    for i in range(4):
+        x = -0.68 + i * 0.45 + rnd.uniform(-0.05, 0.05); z = rnd.uniform(1.1, 1.6)
+        wh_chain((x, 0, 2.3), (x, 0, z + 0.3), rnd); wh_head(x, 0, z, rnd, rz=rnd.uniform(60, 120), s=1.0, gore=gore, helm=(i == 2))
+    if gore:
+        for i in range(3): blob(rnd.uniform(-0.8, 0.8), rnd.uniform(-0.1, 0.2), 0.0, rnd.uniform(0.06, 0.12), wh_c('blood'), mat=wh_wet(), rnd=rnd, sub=1, squash=0.08, jitter=0.3)
+
+def wh_head_spikes(seed, gore=True):
+    """three iron-shod pikes in a stone socket, a head on each"""
+    rnd = random.Random(seed)
+    box(-0.5, -0.22, 0, 0.5, 0.22, 0.22, wh_s(rnd), mat=wh_stone(), bevel=0.02)
+    for i, x in enumerate((-0.32, 0.0, 0.32)):
+        h = 1.55 + (0.18 if i == 1 else 0) + rnd.uniform(-0.05, 0.05); tx = x + rnd.uniform(-0.05, 0.05)
+        hd_beam((x, 0, 0.2), (tx, 0, h), 0.05, 0.05, wh_c('woodd', 0.06, rnd), wh_wood())
+        hd_cone((tx, 0, h), (tx, 0, h + 0.2), 0.03, 0.0, wh_c('ironl'), mat=wh_iron(), seg=4)
+        wh_head(tx, 0, h - 0.1, rnd, rz=rnd.uniform(70, 110), gore=gore, helm=(i == 0 and rnd.random() < 0.7))
+    for i in range(3): blob(rnd.uniform(-0.4, 0.4), 0.3, 0.0, 0.06, wh_c('blood') if gore else wh_c('water'), mat=wh_wet(), rnd=rnd, sub=1, squash=0.08, jitter=0.3)
+
+def wh_butcher(seed, gore=True):
+    """a butcher's block table with a cleaver driven in; gore: a joint of red meat and blood down the side, reduced: bare wood and a sack"""
+    rnd = random.Random(seed); wm = wh_wood(); L, Wd = 0.8, 0.42
+    for sx in (-1, 1):
+        for sy in (-1, 1): box(sx * (L - 0.08) - 0.05, sy * (Wd - 0.08) - 0.05, 0, sx * (L - 0.08) + 0.05, sy * (Wd - 0.08) + 0.05, 0.72, wh_c('woodd'), mat=wm)
+    box(-L, -Wd, 0.72, L, Wd, 0.88, wh_c('woodl', 0.06, rnd), mat=wm, bevel=0.015)
+    box(-L + 0.1, -Wd + 0.06, 0.2, L - 0.1, Wd - 0.06, 0.24, wh_c('wood'), mat=wm)   # low shelf
+    box(0.25, -0.02, 0.88, 0.5, 0.0, 1.04, wh_c('ironl'), mat=wh_iron()); box(0.33, -0.03, 1.04, 0.42, 0.01, 1.2, wh_c('woodd'), mat=wm)   # the cleaver, blade down
+    box(-0.7, 0.18, 0.88, -0.2, 0.2, 0.9, wh_c('ironl'), mat=wh_iron())   # a long knife
+    if gore:
+        blob(-0.15, -0.05, 0.98, 0.17, wh_c('meat', 0.05, rnd), mat=wh_wet(), rnd=rnd, sub=2, squash=0.55, jitter=0.18)
+        blob(-0.05, -0.08, 1.0, 0.07, wh_c('meatl'), mat=wh_wet(), rnd=rnd, sub=1, squash=0.6, jitter=0.2)
+        hd_flat([(-0.5, -0.3), (0.2, -0.35), (0.3, 0.1), (-0.4, 0.2)], 0.881, wh_c('blood'), mat=wh_wet(), t=0.004)
+        for i in range(4): hd_cone((rnd.uniform(-0.6, 0.6), Wd + 0.005, 0.86), (rnd.uniform(-0.6, 0.6), Wd + 0.005, rnd.uniform(0.4, 0.7)), 0.018, 0.004, wh_c('blood'), mat=wh_wet(), seg=4)
+        blob(0.0, 0.62, 0.0, 0.3, wh_c('blood'), mat=wh_wet(), rnd=rnd, sub=2, squash=0.03, jitter=0.25)   # blood on the floor
+    else:
+        blob(-0.3, 0.0, 0.98, 0.16, wh_c('sack', 0.05, rnd), mat=wh_cloth(), rnd=rnd, sub=2, squash=0.7, jitter=0.15)
+        box(-0.05, -0.2, 0.88, 0.12, 0.0, 0.96, wh_c('woodd'), mat=wm)   # a whetstone block
+
+def wh_hooks(seed, gore=True):
+    """a rack of meat hooks under a beam; gore: flayed carcasses, reduced: hanging sacks and ropes"""
+    rnd = random.Random(seed); wm = wh_wood(); L = 1.0
+    for s in (-1, 1): box(s * L - 0.07, -0.07, 0, s * L + 0.07, 0.07, 2.2, wh_c('woodd', 0.05, rnd), mat=wm, bevel=0.01)
+    box(-L - 0.1, -0.06, 2.2, L + 0.1, 0.06, 2.32, wh_c('wood'), mat=wm)
+    for i in range(3):
+        x = -0.6 + i * 0.6; z = 2.2
+        hd_beam((x, 0, z), (x, 0, z - 0.25), 0.02, 0.02, wh_c('ironl'), wh_iron()); hd_beam((x, 0, z - 0.25), (x + 0.06, 0, z - 0.35), 0.02, 0.02, wh_c('ironl'), wh_iron())
+        if gore:
+            c = wh_c('meat', 0.06, rnd)
+            hd_hull([(x - 0.15, -0.1, 1.85), (x + 0.15, -0.1, 1.85), (x - 0.15, 0.1, 1.85), (x + 0.15, 0.1, 1.85), (x - 0.22, -0.13, 1.3), (x + 0.22, -0.13, 1.3), (x - 0.2, 0.13, 1.3), (x + 0.2, 0.13, 1.3), (x, 0, 0.95)], c, mat=wh_wet(), smooth=True)
+            for k in range(4): box(x - 0.18, 0.12, 1.75 - k * 0.12, x + 0.18, 0.14, 1.72 - k * 0.12, wh_c('bone'), mat=wh_bonem())   # ribs
+            hd_cone((x, 0.05, 0.98), (x, 0.05, 0.6), 0.015, 0.003, wh_c('blood'), mat=wh_wet(), seg=4)
+            blob(x, 0.1, 0.0, 0.18, wh_c('blood'), mat=wh_wet(), rnd=rnd, sub=2, squash=0.03, jitter=0.25)
+        else:
+            blob(x + 0.03, 0, 1.55, 0.2, wh_c('sack', 0.06, rnd), mat=wh_cloth(), rnd=rnd, sub=2, squash=1.5, jitter=0.12)
+            cyl(x + 0.03, 0, 1.82, 1.88, 0.06, wh_c('twine'), mat=wh_cloth(), seg=8)
+
+def wh_gibbet(seed, gore=True):
+    """a gibbet: a tall post and arm with an iron cage hung from it; gore: a slumped body in rags, reduced: a straw effigy"""
+    rnd = random.Random(seed); wm = wh_wood(); im = wh_iron()
+    box(-0.5, -0.1, 0, -0.3, 0.1, 2.9, wh_c('woodd', 0.05, rnd), mat=wm, bevel=0.01); box(-0.65, -0.25, 0, -0.15, 0.25, 0.15, wh_s(rnd), mat=wh_stone(), bevel=0.01)
+    box(-0.5, -0.07, 2.75, 0.45, 0.07, 2.88, wh_c('wood'), mat=wm); hd_beam((-0.4, 0, 2.2), (-0.05, 0, 2.75), 0.07, 0.07, wh_c('woodd'), wm)
+    wh_chain((0.3, 0, 2.75), (0.3, 0, 2.38), rnd)
+    z0, z1, r = 0.9, 2.3, 0.26
+    for i in range(8): a = i / 8 * math.tau; hd_beam((0.3 + math.cos(a) * r, math.sin(a) * r, z0), (0.3 + math.cos(a) * r * 0.85, math.sin(a) * r * 0.85, z1), 0.022, 0.022, wh_c('iron', 0.06, rnd), im)
+    for z in (z0, (z0 + z1) / 2, z1): cyl(0.3, 0, z - 0.015, z + 0.015, r * (1 if z == z0 else 0.92), wh_c('ironl'), mat=im, seg=14)
+    cyl(0.3, 0, z0 - 0.04, z0, r, wh_c('iron'), mat=im, seg=14)
+    if gore:
+        blob(0.3, 0, 1.25, 0.18, wh_c('clothd', 0.05, rnd), mat=wh_cloth(), rnd=rnd, sub=2, squash=1.6, jitter=0.15)   # slumped body in rags
+        wh_head(0.32, 0.05, 1.62, rnd, rz=80, s=0.95, gore=True)
+        for s in (-1, 1): hd_beam((0.3 + s * 0.1, 0.05, 1.5), (0.3 + s * 0.17, 0.1, 1.05), 0.05, 0.05, hexcol(rnd.choice(WPAL['skin'])), wh_skinm())   # dangling arms
+        hd_cone((0.3, 0.0, 0.9), (0.3, 0.0, 0.55), 0.015, 0.002, wh_c('blood'), mat=wh_wet(), seg=4)
+        blob(0.3, 0.05, 0.0, 0.22, wh_c('blood'), mat=wh_wet(), rnd=rnd, sub=2, squash=0.03, jitter=0.25)
+    else:
+        blob(0.3, 0, 1.3, 0.17, wh_c('straw', 0.05, rnd), mat=wh_cloth(), rnd=rnd, sub=2, squash=1.6, jitter=0.2)
+        wh_head(0.3, 0.0, 1.62, rnd, rz=80, s=0.9, gore=False)
+
+def wh_cage(seed, state='captive'):
+    """a floor cage of iron bars on a stone base; 'captive': a prisoner kneels inside, 'open': its door swung open and empty"""
+    rnd = random.Random(seed); im = wh_iron(); s = 0.5; H = 1.7
+    box(-s - 0.06, -s - 0.06, 0, s + 0.06, s + 0.06, 0.12, wh_s(rnd), mat=wh_stone(), bevel=0.02)
+    for i in range(7):
+        t = -s + i * (2 * s / 6)
+        for (x, y) in ((t, -s), (-s, t), (s, t)): cyl(x, y, 0.12, H, 0.018, wh_c('iron', 0.06, rnd), mat=im, seg=6)
+        if state != 'open': cyl(t, s, 0.12, H, 0.018, wh_c('iron', 0.06, rnd), mat=im, seg=6)
+    for z in (0.14, H / 2 + 0.1, H):
+        for (a, b) in (((-s, -s), (s, -s)), ((-s, -s), (-s, s)), ((s, -s), (s, s))): hd_beam((a[0], a[1], z), (b[0], b[1], z), 0.04, 0.035, wh_c('ironl'), im)
+        if state != 'open': hd_beam((-s, s, z), (s, s, z), 0.04, 0.035, wh_c('ironl'), im)
+    box(-s - 0.04, -s - 0.04, H, s + 0.04, s + 0.04, H + 0.06, wh_c('iron'), mat=im)
+    wh_chain((0, 0, H + 0.06), (0, 0, H + 0.6), rnd)
+    if state == 'open':
+        for i in range(6): cyl(-s + 0.05 + i * 0.17, s + 0.35 + i * 0.04, 0.0, H - 0.1, 0.018, wh_c('iron'), mat=im, seg=6)   # the door, swung out
+        hd_beam((-s, s, H / 2), (s - 0.05, s + 0.6, H / 2), 0.04, 0.035, wh_c('ironl'), im)
+        blob(0.15, -0.1, 0.12, 0.12, wh_c('sack'), mat=wh_cloth(), rnd=rnd, sub=1, squash=0.5)   # a dropped blanket
+    else:
+        c = wh_c('captive', 0.05, rnd); m = wh_cloth(); sk = hexcol(WPAL['skin'][1]); hm = wh_hairm()
+        hd_hull([(-0.18, -0.15, 0.12), (0.18, -0.15, 0.12), (-0.2, 0.25, 0.12), (0.2, 0.25, 0.12), (-0.15, -0.05, 0.75), (0.15, -0.05, 0.75), (-0.13, 0.08, 0.7), (0.13, 0.08, 0.7)], c, mat=m, smooth=True)   # kneeling body in a shift
+        blob(0, 0.04, 0.85, 0.095, sk, mat=wh_skinm(), rnd=rnd, sub=2, squash=1.15, jitter=0.03)
+        blob(-0.02, 0.0, 0.9, 0.095, hexcol(WPAL['hair'][2]), mat=hm, rnd=rnd, sub=2, squash=0.85, jitter=0.12)
+        for k in (-1, 1): hd_beam((k * 0.14, 0.0, 0.68), (k * 0.06, 0.22, 0.5), 0.05, 0.05, sk, wh_skinm())   # bound hands in front
+        box(-0.06, 0.2, 0.45, 0.06, 0.26, 0.52, wh_c('twine'), mat=m)
+        wh_chain((0.0, 0.24, 0.48), (s * 0.9, s * 0.2, 0.15), rnd)
+
+def wh_candle(x, y, z, h, rnd, r=0.03, lit=True):
+    cyl(x, y, z, z + h, r, wh_c('wax', 0.06, rnd), mat=mat_color('wh_wax', rough=0.6), seg=7)
+    blob(x, y, z + 0.01, r * 1.6, wh_c('waxd', 0.05, rnd), mat=mat_color('wh_wax', rough=0.6), rnd=rnd, sub=1, squash=0.35, jitter=0.3)
+    if lit: blob(x, y, z + h + 0.045, r * 0.95, wh_c('flame'), mat=wh_glow(), rnd=rnd, sub=1, squash=1.8, jitter=0.0)
+
+def wh_altar(seed, gore=True):
+    """the Red Altar: a stepped black stone block under a red cloth, the Tithe's iron sigil behind it, a basin of blood (or dark water)
+    and a forest of red candles"""
+    rnd = random.Random(seed); sm = wh_stone()
+    box(-1.2, -0.85, 0, 1.2, 0.85, 0.16, wh_c('stoned'), mat=sm, bevel=0.03); box(-1.0, -0.7, 0.16, 1.0, 0.7, 0.3, wh_s(rnd), mat=sm, bevel=0.03)
+    box(-0.8, -0.42, 0.3, 0.8, 0.42, 0.98, wh_c('stoned', 0.04, rnd), mat=sm, bevel=0.03)
+    box(-0.82, -0.44, 0.98, 0.82, 0.44, 1.04, wh_c('cloth', 0.04, rnd), mat=wh_cloth(), bevel=0.01)
+    box(-0.82, 0.43, 0.6, 0.82, 0.45, 1.0, wh_c('cloth'), mat=wh_cloth())   # the cloth hanging down the front
+    for k in range(5): box(-0.7 + k * 0.35, 0.445, 0.62, -0.62 + k * 0.35, 0.452, 0.98, wh_c('gold'), mat=mat_color('wh_gold', rough=0.3))   # gold trim
+    box(-0.1, -0.7, 0.3, 0.1, -0.5, 2.6, wh_c('iron'), mat=wh_iron())   # the sigil post
+    r = 0.55
+    for i in range(16): a = i / 16 * math.tau; a2 = (i + 1) / 16 * math.tau; hd_beam((math.cos(a) * r, -0.6, 2.05 + math.sin(a) * r), (math.cos(a2) * r, -0.6, 2.05 + math.sin(a2) * r), 0.05, 0.05, wh_c('ironl'), wh_iron())   # a ring
+    for a in (0.5, 2.6, 4.7): hd_beam((0, -0.6, 2.05), (math.cos(a) * r, -0.6, 2.05 + math.sin(a) * r), 0.045, 0.045, wh_c('iron'), wh_iron())   # three spokes: the tithe sign
+    hd_cone((0, -0.6, 2.6), (0, -0.6, 2.9), 0.06, 0.0, wh_c('ironl'), mat=wh_iron(), seg=4)
+    cyl(0, 0.05, 1.04, 1.2, 0.26, wh_c('ironl'), mat=wh_iron(), seg=14, r1=0.3); cyl(0, 0.05, 1.18, 1.2, 0.27, wh_c('blood') if gore else wh_c('water'), mat=wh_wet(), seg=14)   # the basin
+    if gore:
+        for i in range(5): hd_cone((rnd.uniform(-0.7, 0.7), 0.452, 0.99), (rnd.uniform(-0.7, 0.7), 0.452, rnd.uniform(0.35, 0.7)), 0.02, 0.004, wh_c('blood'), mat=wh_wet(), seg=4)
+        blob(0.0, 1.0, 0.16, 0.5, wh_c('blood'), mat=wh_wet(), rnd=rnd, sub=2, squash=0.02, jitter=0.25)
+        wh_head(-0.55, -0.1, 1.04, rnd, rz=60, gore=True); wh_head(0.55, -0.15, 1.04, rnd, rz=110, gore=True)
+    else:
+        blob(0.0, 1.0, 0.16, 0.5, wh_c('water'), mat=wh_wet(), rnd=rnd, sub=2, squash=0.02, jitter=0.25)
+        wh_head(-0.55, -0.1, 1.04, rnd, rz=60, gore=False); wh_head(0.55, -0.15, 1.04, rnd, rz=110, gore=False)
+    for i in range(14):
+        x = rnd.uniform(-1.1, 1.1); y = rnd.choice((rnd.uniform(0.5, 0.8), rnd.uniform(-0.8, -0.5)))
+        wh_candle(x, y, 0.3 if abs(x) < 1.0 and abs(y) < 0.7 else 0.16, rnd.uniform(0.08, 0.3), rnd)
+
+def wh_chandelier(seed):
+    """a standing bone chandelier: an iron tree whose arms are hung with bones and skulls and set with red candles"""
+    rnd = random.Random(seed); im = wh_iron()
+    for i in range(3): a = math.radians(i * 120); hd_beam((math.cos(a) * 0.35, math.sin(a) * 0.35, 0), (0, 0, 0.5), 0.05, 0.05, wh_c('iron'), im)
+    cyl(0, 0, 0.4, 2.2, 0.04, wh_c('iron'), mat=im, seg=8)
+    for lvl, (z, r) in enumerate(((1.4, 0.55), (1.95, 0.38))):
+        cyl(0, 0, z - 0.02, z + 0.02, r, wh_c('ironl'), mat=im, seg=16)
+        for i in range(6 if lvl == 0 else 4):
+            a = i / (6 if lvl == 0 else 4) * math.tau + lvl * 0.4; x, y = math.cos(a) * r, math.sin(a) * r
+            wh_candle(x, y, z + 0.02, rnd.uniform(0.1, 0.18), rnd, r=0.025)
+            if i % 2 == 0: sr_skull(x * 0.9, y * 0.9, z - 0.25, rnd, rz=math.degrees(a), s=0.7); wh_chain((x * 0.9, y * 0.9, z), (x * 0.9, y * 0.9, z - 0.1), rnd, links=3)
+            else: sr_bone((x, y, z - 0.05), (x * 0.95, y * 0.95, z - 0.42), rnd, r=0.018)
+    sr_skull(0, 0, 2.2, rnd, rz=45, s=1.1)
+
+def wh_bell(seed):
+    """an inverted bell: a great bronze bell hung mouth-up in an iron cradle, filled with red wax and candles (a nod to the Sunken Bell)"""
+    rnd = random.Random(seed); im = wh_iron(); bz = mat_color('wh_bronze', rough=0.35, noise=0.3); bc = hexcol('#6e5a30', 0.05, rnd)
+    for s in (-1, 1): box(s * 0.75 - 0.08, -0.08, 0, s * 0.75 + 0.08, 0.08, 1.7, wh_c('iron'), mat=im, bevel=0.01); box(s * 0.75 - 0.2, -0.25, 0, s * 0.75 + 0.2, 0.25, 0.1, wh_s(rnd), mat=wh_stone())
+    box(-0.85, -0.06, 1.62, 0.85, 0.06, 1.72, wh_c('ironl'), mat=im)
+    prof = [(1.55, 0.08), (1.45, 0.25), (1.2, 0.33), (0.95, 0.4), (0.8, 0.55)]   # crown at the bottom, mouth at the top
+    for (z0, r0), (z1, r1) in zip(prof, prof[1:]): cyl(0, 0, min(z0, z1), max(z0, z1), r0 if z0 < z1 else r1, bc, mat=bz, seg=18, r1=r1 if z0 < z1 else r0)
+    cyl(0, 0, 0.8, 0.84, 0.56, hexcol('#8a7038'), mat=bz, seg=18)
+    for s in (-1, 1): hd_beam((s * 0.67, 0, 1.62), (s * 0.4, 0, 1.25), 0.04, 0.04, wh_c('iron'), im)
+    cyl(0, 0, 0.82, 0.86, 0.48, wh_c('waxd'), mat=mat_color('wh_wax', rough=0.6), seg=16)
+    for i in range(7): a = rnd.uniform(0, math.tau); d = rnd.uniform(0, 0.35); wh_candle(math.cos(a) * d, math.sin(a) * d, 0.86, rnd.uniform(0.06, 0.2), rnd, r=0.025)
+
+def wh_banner(seed):
+    """a tall iron standard with the Tithe's red banner: the three-spoked ring stitched in black"""
+    rnd = random.Random(seed); im = wh_iron(); cm = wh_cloth()
+    box(-0.2, -0.2, 0, 0.2, 0.2, 0.12, wh_s(rnd), mat=wh_stone(), bevel=0.01); cyl(0, 0, 0.12, 2.7, 0.03, wh_c('iron'), mat=im, seg=8)
+    hd_beam((-0.5, 0, 2.5), (0.5, 0, 2.5), 0.04, 0.04, wh_c('ironl'), im); hd_cone((0, 0, 2.7), (0, 0, 2.95), 0.04, 0.0, wh_c('ironl'), mat=im, seg=4)
+    pts = [(-0.45, 2.48), (0.45, 2.48), (0.45, 1.15), (0.0, 0.9), (-0.45, 1.15)]
+    tri_prism_y([(x, z) for x, z in pts], 0.03, 0.05, wh_c('cloth', 0.04, rnd), cm)
+    r = 0.22; cz = 1.85
+    for i in range(12): a = i / 12 * math.tau; a2 = (i + 1) / 12 * math.tau; hd_beam((math.cos(a) * r, 0.056, cz + math.sin(a) * r), (math.cos(a2) * r, 0.056, cz + math.sin(a2) * r), 0.035, 0.008, hexcol('#14100e'), cm)
+    for a in (0.5, 2.6, 4.7): hd_beam((0, 0.056, cz), (math.cos(a) * r, 0.056, cz + math.sin(a) * r), 0.03, 0.008, hexcol('#14100e'), cm)
+    for x in (-0.3, 0.0, 0.3): box(x - 0.02, 0.03, 0.75, x + 0.02, 0.05, 0.95, wh_c('gold'), mat=mat_color('wh_gold', rough=0.3))   # tassels
+
+def wh_brazier(seed):
+    """an iron brazier of blood-red fire on clawed legs"""
+    rnd = random.Random(seed); im = wh_iron()
+    for i in range(4):
+        a = math.radians(i * 90 + 45); hd_beam((math.cos(a) * 0.32, math.sin(a) * 0.32, 0.0), (math.cos(a) * 0.15, math.sin(a) * 0.15, 0.75), 0.05, 0.05, wh_c('iron'), im)
+        hd_cone((math.cos(a) * 0.32, math.sin(a) * 0.32, 0.0), (math.cos(a) * 0.42, math.sin(a) * 0.42, 0.0), 0.03, 0.005, wh_c('iron'), mat=im, seg=4)
+    cyl(0, 0, 0.75, 0.9, 0.34, wh_c('iron'), mat=im, seg=12, r1=0.22); cyl(0, 0, 0.9, 0.93, 0.34, wh_c('ironl'), mat=im, seg=12)
+    cyl(0, 0, 0.9, 0.92, 0.3, hexcol('#2a0c08'), mat=mat_color('wh_coal', rough=1), seg=12)
+    for i in range(7): hd_cone((rnd.uniform(-0.12, 0.12), rnd.uniform(-0.12, 0.12), 0.9), (rnd.uniform(-0.06, 0.06), rnd.uniform(-0.06, 0.06), 1.2 + rnd.uniform(0, 0.25)), 0.11 - i * 0.01, 0.0, wh_c('fire') if i % 2 else wh_c('flame'), mat=wh_glow(), seg=6)
+    for i in range(3): sr_skull(math.cos(i * 2.1) * 0.3, math.sin(i * 2.1) * 0.3, 0.55, rnd, rz=math.degrees(i * 2.1), s=0.6)
+
+def wh_pillar(seed, broken=False):
+    """a black stone pillar banded with red-painted iron and hung with a chain of skulls"""
+    rnd = random.Random(seed); sm = wh_stone(); c = wh_c('stonel', 0.04, rnd); h = 2.3
+    box(-0.34, -0.34, 0, 0.34, 0.34, 0.18, wh_c('stoned'), mat=sm, bevel=0.02)
+    top = h * (0.55 if broken else 1.0); box(-0.24, -0.24, 0.18, 0.24, 0.24, top, wh_s(rnd), mat=sm, bevel=0.02)
+    for z in (0.5, 1.3) if broken else (0.5, 1.3, 2.0): box(-0.26, -0.26, z, 0.26, 0.26, z + 0.08, wh_c('cloth'), mat=wh_iron())
+    if not broken:
+        box(-0.32, -0.32, h, 0.32, 0.32, h + 0.14, c, mat=sm, bevel=0.02)
+        for i in range(3): sr_skull(-0.12 + i * 0.12, 0.26, 1.6 - abs(i - 1) * 0.08, rnd, rz=90, s=0.6)
+        wh_chain((-0.2, 0.26, 1.75), (0.2, 0.26, 1.75), rnd, links=7)
+    else:
+        for i in range(6): a = rnd.uniform(0, math.tau); d = rnd.uniform(0.3, 0.55); blob(math.cos(a) * d, math.sin(a) * d, 0.07, rnd.uniform(0.06, 0.12), wh_s(rnd), mat=sm, rnd=rnd, sub=1, squash=0.6, jitter=0.25)
+
+def wh_candles(seed):
+    rnd = random.Random(seed)
+    for i in range(10): a = rnd.uniform(0, math.tau); d = rnd.uniform(0.05, 0.36); wh_candle(math.cos(a) * d, math.sin(a) * d, 0.0, rnd.uniform(0.06, 0.32), rnd, r=rnd.uniform(0.022, 0.04))
+    blob(0, 0, 0.0, 0.34, wh_c('waxd'), mat=mat_color('wh_wax', rough=0.6), rnd=rnd, sub=2, squash=0.06, jitter=0.25)
+
+def wh_tithe_bowl(seed):
+    """an offering bowl on a pedestal, heaped with coin and rings: the tithe"""
+    rnd = random.Random(seed); sm = wh_stone(); gm = mat_color('wh_gold', rough=0.3)
+    box(-0.25, -0.25, 0, 0.25, 0.25, 0.1, wh_c('stoned'), mat=sm, bevel=0.01); cyl(0, 0, 0.1, 0.8, 0.12, wh_s(rnd), mat=sm, seg=10, r1=0.09)
+    cyl(0, 0, 0.8, 0.95, 0.12, wh_c('iron'), mat=wh_iron(), seg=14, r1=0.32)
+    blob(0, 0, 0.92, 0.27, wh_c('gold', 0.05, rnd), mat=gm, rnd=rnd, sub=2, squash=0.35, jitter=0.12)
+    for i in range(8): a = rnd.uniform(0, math.tau); d = rnd.uniform(0, 0.22); cyl(math.cos(a) * d, math.sin(a) * d, 0.97 + rnd.uniform(0, 0.04), 0.985 + rnd.uniform(0, 0.04), 0.035, hexcol('#d8b048', 0.08, rnd), mat=gm, seg=8)
+    for i in range(5): a = rnd.uniform(0, math.tau); cyl(math.cos(a) * 0.35, math.sin(a) * 0.35, 0.0, 0.01, 0.03, hexcol('#c8a040'), mat=gm, seg=8)
+
+def wh_grate(seed):
+    """an iron grate over a slaughter pit, set flush in the floor (flat)"""
+    rnd = random.Random(seed); im = wh_iron(); s = 0.8
+    box(-s - 0.12, -s - 0.12, 0, s + 0.12, s + 0.12, 0.03, wh_c('stonel', 0.04, rnd), mat=wh_stone(), bevel=0.01)
+    box(-s, -s, 0.0, s, s, 0.031, hexcol('#0c0808'), mat=mat_color(rough=1))
+    for i in range(9): t = -s + i * (2 * s / 8); box(t - 0.02, -s, 0.03, t + 0.02, s, 0.05, wh_c('iron', 0.06, rnd), mat=im); box(-s, t - 0.02, 0.03, s, t + 0.02, 0.05, wh_c('ironl'), mat=im)
+
+def wh_rack(seed):
+    """a weapon rack of cleavers, flaying knives and hooks"""
+    rnd = random.Random(seed); wm = wh_wood(); im = wh_iron()
+    for s in (-1, 1): box(s * 0.55 - 0.05, -0.05, 0, s * 0.55 + 0.05, 0.05, 1.5, wh_c('woodd'), mat=wm)
+    for z in (0.35, 1.3): box(-0.62, -0.05, z, 0.62, 0.05, z + 0.08, wh_c('wood', 0.05, rnd), mat=wm)
+    for i in range(5):
+        x = -0.4 + i * 0.2
+        if i % 2 == 0: box(x - 0.02, 0.06, 0.6, x + 0.02, 0.09, 1.3, wh_c('woodd'), mat=wm); box(x - 0.1, 0.05, 1.05, x + 0.04, 0.07, 1.25, wh_c('ironl'), mat=im)   # cleaver
+        else: box(x - 0.015, 0.06, 0.5, x + 0.015, 0.08, 1.3, wh_c('ironl'), mat=im); box(x - 0.03, 0.055, 0.42, x + 0.03, 0.085, 0.58, wh_c('woodd'), mat=wm)   # a long knife
+
+def kit_tithe_v1():
+    K = {}
+    for g in (True, False):
+        sfx = '' if g else '_rg'   # _rg: the reduced-gore twin of the same piece (same canvas and anchor)
+        K['wh_heads_chain' + sfx] = ((lambda g=g: wh_heads_chain(601, g)), 180, 190, 90, 150, 'prop')
+        K['wh_head_spikes' + sfx] = ((lambda g=g: wh_head_spikes(602, g)), 110, 150, 55, 110, 'prop')
+        K['wh_pool' + sfx] = ((lambda g=g: wh_pool(603, g)), 110, 70, 55, 35, 'wall')
+        K['wh_pool_big' + sfx] = ((lambda g=g: wh_pool(604, g, big=True)), 170, 100, 85, 50, 'wall')
+        K['wh_channel' + sfx] = ((lambda g=g: wh_channel(605, g)), 110, 70, 55, 35, 'wall')
+        K['wh_butcher' + sfx] = ((lambda g=g: wh_butcher(606, g)), 130, 110, 65, 70, 'prop')
+        K['wh_hooks' + sfx] = ((lambda g=g: wh_hooks(607, g)), 180, 180, 90, 140, 'prop')
+        K['wh_gibbet' + sfx] = ((lambda g=g: wh_gibbet(608, g)), 110, 200, 50, 165, 'prop')
+        K['wh_altar' + sfx] = ((lambda g=g: wh_altar(609, g)), 200, 220, 100, 160, 'prop')
+    K['wh_cage_captive'] = (lambda: wh_cage(610, 'captive'), 110, 150, 55, 105, 'prop')
+    K['wh_cage_open'] = (lambda: wh_cage(610, 'open'), 120, 150, 55, 105, 'prop')
+    K['wh_chandelier'] = (lambda: wh_chandelier(611), 110, 170, 55, 130, 'prop')
+    K['wh_bell'] = (lambda: wh_bell(612), 130, 140, 65, 100, 'prop')
+    K['wh_banner'] = (lambda: wh_banner(613), 100, 190, 50, 150, 'prop')
+    K['wh_brazier'] = (lambda: wh_brazier(614), 100, 130, 50, 90, 'prop')
+    K['wh_pillar'] = (lambda: wh_pillar(615), 100, 190, 50, 150, 'prop')
+    K['wh_pillar_broken'] = (lambda: wh_pillar(616, broken=True), 120, 130, 55, 95, 'prop')
+    K['wh_candles'] = (lambda: wh_candles(617), 80, 60, 40, 36, 'prop')
+    K['wh_tithe_bowl'] = (lambda: wh_tithe_bowl(618), 80, 100, 40, 70, 'prop')
+    K['wh_grate'] = (lambda: wh_grate(619), 130, 80, 65, 40, 'wall')
+    K['wh_rack'] = (lambda: wh_rack(620), 100, 120, 50, 85, 'prop')
+    return K
+
+EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1}
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
