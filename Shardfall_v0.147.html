@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.146</title>
+<title>Shardfall v0.147</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -1159,7 +1159,7 @@ SF.removeQty = (c, id, qty) => {
 };
 /* item shape: a known id, a positive safe-integer uid and quantity, and a single unit for anything that does not stack */
 SF.validQty = q => Number.isSafeInteger(q) && q >= 1;
-SF.itemShapeOk = it => !!(it && Number.isSafeInteger(it.uid) && it.uid > 0 && SF.ITEMS[it.id] && SF.validQty(it.qty));
+SF.itemShapeOk = it => !!(it && Number.isSafeInteger(it.uid) && it.uid > 0 && SF.ITEMS[it.id] && SF.validQty(it.qty) && (SF.ITEMS[it.id].stack || it.qty === 1));
 /* transfer: move qty of the item with uid from -> to. Version guard optional. Conserves units exactly.
    qty undefined → the whole stack; otherwise a whole number from 1 to the stack size. Anything else, a move into the same
    container, a partial move of a non-stacking item or a malformed item is refused before anything changes. */
@@ -2664,7 +2664,7 @@ EQ.tx = (ch, fn, commit) => {
 EQ.audit = (ch, extra) => {
   const seen = new Set(), dups = [], bad = [];
   const see = it => { if (!it) return; if (seen.has(it.uid)) dups.push(it.uid); seen.add(it.uid);
-    if (!Number.isSafeInteger(it.uid) || it.uid <= 0) bad.push({ uid: it.uid, why: 'uid' }); else if (!SF.ITEMS[it.id]) bad.push({ uid: it.uid, why: 'id' }); else if (!SF.validQty(it.qty)) bad.push({ uid: it.uid, why: 'qty' });
+    if (!Number.isSafeInteger(it.uid) || it.uid <= 0) bad.push({ uid: it.uid, why: 'uid' }); else if (!SF.ITEMS[it.id]) bad.push({ uid: it.uid, why: 'id' }); else if (!SF.validQty(it.qty) || (!SF.ITEMS[it.id].stack && it.qty !== 1)) bad.push({ uid: it.uid, why: 'qty' });
     if (Array.isArray(it.items)) it.items.forEach(see); };
   (ch.pack ? ch.pack.items : []).forEach(see); (ch.bank ? ch.bank.items : []).forEach(see); for (const s in ch.equip || {}) see(ch.equip[s]); for (const c of extra || []) (c.items || []).forEach(see);
   return { ok: !dups.length && !bad.length, dups, bad };
@@ -2683,10 +2683,13 @@ EQ.normalize = (ch, extra) => {
     if (!Number.isSafeInteger(it.uid) || it.uid <= 0 || seen.has(it.uid)) { it.uid = SF.newItem(it.id, 1).uid; out.reassigned++; }
     seen.add(it.uid); if (Array.isArray(it.items)) fixList(it.items); return true;
   };
+  // a non-stacking item with several units becomes that many single items (no unit is lost; the first keeps the uid and ids)
+  const splitMulti = list => { for (let i = list.length - 1; i >= 0; i--) { const it = list[i]; if (!it || !SF.ITEMS[it.id] || SF.ITEMS[it.id].stack || !(it.qty > 1)) continue; const n = Math.min(Math.floor(it.qty), 1000); it.qty = 1; for (let k = 1; k < n; k++) { const c = Object.assign({}, it, { uid: SF.newItem(it.id, 1).uid }); delete c.sid; list.splice(i + 1, 0, c); } out.fixedQty++; } };
   // the first pass registers every valid uid so the next-uid counter moves past them before anything is reassigned
   let max = 0; const scan = it => { if (it && Number.isSafeInteger(it.uid)) max = Math.max(max, it.uid); if (it && Array.isArray(it.items)) it.items.forEach(scan); };
   const lists = [ch.pack && ch.pack.items, ch.bank && ch.bank.items].concat((extra || []).map(c => c && c.items)).filter(Array.isArray);
   lists.forEach(l => l.forEach(scan)); for (const s in ch.equip || {}) scan(ch.equip[s]); SF.setUidBase(max + 1);
+  for (const l of lists) splitMulti(l);
   for (const l of lists.slice(0, 2)) fixList(l);
   for (const s in ch.equip || {}) if (ch.equip[s] && !fixOne(ch.equip[s])) { ch.equip[s] = null; out.removed++; }
   for (const l of lists.slice(2)) fixList(l);
@@ -2696,6 +2699,7 @@ EQ.normalize = (ch, extra) => {
 EQ.find = (ch, uid) => { uid = +uid; const i = ch.pack.items.findIndex(it => it.uid === uid); if (i >= 0) return { where: 'pack', item: ch.pack.items[i], index: i }; for (const s in ch.equip || {}) if (ch.equip[s] && ch.equip[s].uid === uid) return { where: 'equip', slot: s, item: ch.equip[s] }; return null; };
 EQ.canEquip = (ch, it, slot) => {
   const d = it && SF.ITEMS[it.id]; if (!d) return { ok: false, reason: 'unknown item' };
+  if (!d.stack && it.qty !== 1) return { ok: false, reason: 'that item is damaged' };
   if (!d.slot) return { ok: false, reason: (d.legacy ? 'that old suit has to be converted first' : SF.itemName(it) + ' cannot be worn') };
   slot = slot || d.slot; if (!EQ.SLOT[slot]) return { ok: false, reason: 'no such equipment slot' };
   if (slot !== d.slot) return { ok: false, reason: `${SF.itemName(it)} does not go in the ${EQ.SLOT[slot].n.toLowerCase()} slot` };
@@ -12646,7 +12650,7 @@ function recDev() { if (!REC.on) return 'recovery: off'; const S = REC.stats, se
    ?mkt=off brings back the fixed prices and endless shelves. */
 
 const MKT = { on: !/[?&#]mkt=off\b/.test(location.search + location.hash), cfg: SIM.MKT_CFG, shops: {}, keepers: null, at: 0, defs: {},
-  stats: { bought: 0, sold: 0, soldOut: 0, broke: 0, delivered: 0, advBought: 0, advSold: 0, made: 0, used: {} } };
+  stats: { bought: 0, sold: 0, soldOut: 0, broke: 0, delivered: 0, advBought: 0, advSold: 0, extGold: 0, made: 0, used: {} } };
 const MKT_ORE = /^(ringmail|chain|plate|bascinet|open_helm|closed_helm|metal_shield|kite_shield|ironbar|hammer|tongs|pickaxe|repairkit)/;
 const MKT_WOOD = /^(pine|arrow|bolt|wooden_shield|buckler|shortbow|crossbow|heavycrossbow|strap)/;
 /* what a good is made from: the town's stores key it consumes (Mynoc's smith works from the forge's output) */
@@ -12733,8 +12737,9 @@ function mktAdvPurchase(town, id, qty, gold) {
 /* an adventurer sells loot in town: to a keeper who deals in it (gold from the purse), else at half price to the general market */
 function mktAdvSell(town, it) {
   const half = Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); if (!MKT.on) return half;
-  for (const n of (mktKeepers()[town] || [])) { if (!mktOpen(n) || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; return r.gold + Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); } }
-  return half;
+  // stats.extGold: gold that comes from outside the town (the open-market fallback), apart from what keepers pay out of their purses
+  for (const n of (mktKeepers()[town] || [])) { if (!mktOpen(n) || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; const ext = Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); MKT.stats.extGold += ext; return r.gold + ext; } }
+  MKT.stats.extGold += half; return half;
 }
 /* the merchant arrives: his cargo goes onto the shelves of the town's keepers who sell those goods. SF-QA-003: living keepers first,
    and what one shelf has no room for goes to the next keeper who deals in it; a keeper who is dead keeps his shop (it is the same
@@ -16661,6 +16666,7 @@ function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || !
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
   if (!atCounter(COUNTER_ACT[k])) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
   if (k === 'buy' && (!SF.validQty(+d.n) || !(SHOPS[P.talkTo.role] || []).includes(d.id))) return log('That is not for sale here.', '#ffb070');
+  if (k === 'buy' && !(SF.ITEMS[d.id] && SF.ITEMS[d.id].stack) && +d.n !== 1) return log('That is sold one at a time.', '#ffb070');
   if (k === 'train' && !(SF.SK.TRAINERS[trainerRole(P.talkTo)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
   return fn(d); }; }
 

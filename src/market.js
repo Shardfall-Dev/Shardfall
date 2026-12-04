@@ -19,7 +19,7 @@
    ?mkt=off brings back the fixed prices and endless shelves. */
 
 const MKT = { on: !/[?&#]mkt=off\b/.test(location.search + location.hash), cfg: SIM.MKT_CFG, shops: {}, keepers: null, at: 0, defs: {},
-  stats: { bought: 0, sold: 0, soldOut: 0, broke: 0, delivered: 0, advBought: 0, advSold: 0, made: 0, used: {} } };
+  stats: { bought: 0, sold: 0, soldOut: 0, broke: 0, delivered: 0, advBought: 0, advSold: 0, extGold: 0, made: 0, used: {} } };
 const MKT_ORE = /^(ringmail|chain|plate|bascinet|open_helm|closed_helm|metal_shield|kite_shield|ironbar|hammer|tongs|pickaxe|repairkit)/;
 const MKT_WOOD = /^(pine|arrow|bolt|wooden_shield|buckler|shortbow|crossbow|heavycrossbow|strap)/;
 /* what a good is made from: the town's stores key it consumes (Mynoc's smith works from the forge's output) */
@@ -106,8 +106,9 @@ function mktAdvPurchase(town, id, qty, gold) {
 /* an adventurer sells loot in town: to a keeper who deals in it (gold from the purse), else at half price to the general market */
 function mktAdvSell(town, it) {
   const half = Math.floor((SF.PRICES[it.id] || 0) * it.qty * .5); if (!MKT.on) return half;
-  for (const n of (mktKeepers()[town] || [])) { if (!mktOpen(n) || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; return r.gold + Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); } }
-  return half;
+  // stats.extGold: gold that comes from outside the town (the open-market fallback), apart from what keepers pay out of their purses
+  for (const n of (mktKeepers()[town] || [])) { if (!mktOpen(n) || !mktDef(n, it.id)) continue; const r = mktSell(n, it, it.qty); if (r.ok) { MKT.stats.advSold += r.qty; const ext = Math.floor((SF.PRICES[it.id] || 0) * (it.qty - r.qty) * .25); MKT.stats.extGold += ext; return r.gold + ext; } }
+  MKT.stats.extGold += half; return half;
 }
 /* the merchant arrives: his cargo goes onto the shelves of the town's keepers who sell those goods. SF-QA-003: living keepers first,
    and what one shelf has no room for goes to the next keeper who deals in it; a keeper who is dead keeps his shop (it is the same
