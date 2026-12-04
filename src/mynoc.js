@@ -29,28 +29,28 @@ const MYNOC_PLAN = {
     { no: 4, id: 'bank', role: 'mynoc_bank', n: 'The Counting House', x: 541, y: 296, w: 9, d: 4, door: 'S', mat: 'stone', district: 'civic', kind: 'bank' },
     { no: 5, id: 'stable', role: 'mynoc_stable', n: 'Bridle Yard', x: 597, y: 306, w: 10, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'rivet', kind: 'stable' },
     { no: 6, id: 'music', role: 'mynoc_music', n: 'The Hollow Fiddle', x: 511, y: 300, w: 12, d: 6, door: 'S', mat: 'timber', district: 'artisan', kind: 'hall' },
-    { no: 7, id: 'butcher', role: 'mynoc_butcher', n: 'The Cleaver Block', x: 527, y: 280, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'shop', rooms: 1 },
+    { no: 7, id: 'butcher', role: 'mynoc_butcher', n: 'The Cleaver Block', x: 527, y: 280, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'shop', rooms: 1 },
     { no: 8, id: 'supply', role: 'mynoc_supply', n: 'Wick & Wedge', x: 571, y: 281, w: 8, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, wing: { at: 'N', w: 4, d: 4 }, kind: 'shop', rooms: 1 },
     { no: 9, id: 'milepost', role: 'mynoc_milepost', n: 'The Milepost', x: 546, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', district: 'arrival', kind: 'shop' },
-    { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 306, w: 8, d: 4, door: 'W', mat: 'stone', district: 'rivet', kind: 'healer' },
-    { no: 11, id: 'petition', role: 'mynoc_petition', n: 'Petition House', x: 522, y: 318, w: 8, d: 4, door: 'S', mat: 'stone', district: 'arrival', turn: 1, kind: 'hall' },
+    { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 302, w: 4, d: 8, door: 'W', mat: 'stone', district: 'rivet', kind: 'healer' },
+    { no: 11, id: 'petition', role: 'mynoc_petition', n: 'Petition House', x: 524, y: 314, w: 4, d: 8, door: 'S', mat: 'stone', district: 'arrival', turn: 1, kind: 'hall' },
     { no: 12, id: 'oath', role: 'mynoc_oath', n: 'The Iron Oath', x: 497, y: 318, w: 10, d: 4, door: 'N', mat: 'timber', wing: { at: 'W', w: 4, d: 4 }, district: 'artisan', kind: 'guild' },
     { no: 13, id: 'weigh', role: 'mynoc_weigh', n: 'The Weigh House', x: 577, y: 292, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'ore', kind: 'works' },
     { no: 14, id: 'guild', role: 'mynoc_guild', n: 'Deepdelvers’ Hall', x: 555, y: 278, w: 12, d: 6, door: 'S', mat: 'stone', district: 'workers', kind: 'guild' },
-    { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'E', mat: 'timber', district: 'rivet', kind: 'shop', rooms: 1 },
+    { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'E', gable: 1, mat: 'timber', district: 'rivet', kind: 'shop', rooms: 1 },
     { no: 16, id: 'architect', role: 'mynoc_architect', n: 'Beam & Measure', x: 499, y: 300, w: 8, d: 6, door: 'S', mat: 'stone', district: 'artisan', kind: 'shop' },
     { no: 17, id: 'tannery', role: 'mynoc_tannery', n: 'Barkvat Yard', x: 612, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'edge', kind: 'works' },
     { no: 18, id: 'inn', role: 'mynoc_inn', n: 'The Copper Kettle', x: 537, y: 278, w: 12, d: 6, door: 'S', mat: 'timber', district: 'workers', kind: 'inn', rooms: 3 },
     // homes: a foreman's house, a shared bunkhouse and miners' cottages stepping up the slope (rooms over shops above)
-    { id: 'foreman', role: 'mynoc_foreman', n: 'Foreman’s house', x: 512, y: 258, w: 8, d: 6, door: 'S', mat: 'stone', district: 'workers', turn: 1, kind: 'home', home: 4 },
+    { id: 'foreman', role: 'mynoc_foreman', n: 'Foreman’s house', x: 513, y: 254, w: 6, d: 10, door: 'S', mat: 'stone', district: 'workers', turn: 1, kind: 'home', home: 4 },
     { id: 'bunkhouse', role: 'mynoc_bunkhouse', n: 'Bunkhouse', x: 544, y: 268, w: 12, d: 4, door: 'S', mat: 'timber', district: 'workers', kind: 'home', home: 8 },
-    { id: 'cottage1', role: 'cottage', n: 'Cottage', x: 505, y: 281, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 281, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 505, y: 268, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 268, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage1', role: 'cottage', n: 'Cottage', x: 507, y: 277, w: 4, d: 8, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 277, w: 4, d: 8, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 507, y: 265, w: 4, d: 8, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 267, w: 4, d: 6, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
     { id: 'cottage5', role: 'cottage', n: 'Cottage', x: 530, y: 267, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, wing: { at: 'S', w: 4, d: 4 }, kind: 'home', home: 2 },
-    { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 523, y: 260, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 260, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 } ],
+    { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 525, y: 256, w: 4, d: 8, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
+    { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 256, w: 4, d: 8, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 } ],
   /* streets: t 'RD' cobbles, 'DI' packed earth; w = half width in tiles (annAlong radius) */
   streets: [
     { id: 'arrival', n: 'South Road', t: 'RD', w: 1.6, pts: [[531, 344], [535, 334], [539, 324], [543, 314]] },
@@ -114,7 +114,7 @@ function annMynoc(H) {
   for (const [x, y] of [[566, 273], [571, 270], [577, 273], [583, 270], [586, 275], [569, 276], [562, 270], [580, 266], [507, 262], [499, 268], [498, 279], [500, 292], [538, 263], [546, 262], [556, 264], [610, 300], [604, 313]]) if (Gt(x, y) === T.G) S(x, y, T.TR);
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
-    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open, turn: b.turn, wing: b.wing });   // wing: an L (Building shapes Stage 3)
+    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open, turn: b.turn, gable: b.gable, wing: b.wing });   // wing: an L (Building shapes Stage 3); gable: an E / W door on the short end wall of a "\\" building
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
@@ -168,7 +168,7 @@ function annMynoc(H) {
   const [z0, z1, z2, z3] = M.mineZone, [w0, w1, w2, w3] = M.zone, [p0, p1, p2, p3] = M.prot;
   H.town('mine', null, z0, z1, z2, z3); H.town('mynoc', 'Mynoc', w0, w1, w2, w3, 546, 308); H.prot(p0, p1, p2, p3);
   npc('banker', 'Hobb, Mynoc banker', 545.5, 296.7, 'mynoc'); npc('smith', 'Brega, forgemistress', 564.6, 296.6, 'mynoc'); npc('miner', 'Tollin, mine stores', 575.5, 282.0, 'mynoc');
-  npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
+  npc('healer', 'Sister Ewe, healer', 579.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
 /* An inn's common room, lived in: the bar and its back shelf and kegs along the north wall, a hearth beside the door side, rows of round
