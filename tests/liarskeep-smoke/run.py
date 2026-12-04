@@ -71,9 +71,9 @@ with sync_playwright() as p:
     return { out, fade, name: S.ZONE_NAME ? S.ZONE_NAME.lk3 : null }; }""")
   check(r['out'] == ['lk1', 'lk2', 'lk3', 'lk2', 'lk1', 'site_liarskeep'] and r['fade'], "stairs: the keep's door → gatehall → mirror stair → throne of lies, and back up to the door", r)
   r = J("""() => { const S = __SF, K = S.LK, P = S.P; P.x = K.stairs.mouth[0] + .5; P.y = K.stairs.mouth[1] + 2.2; P.stairCd = 1e9; const can = S.frontierCanInteract();
-    const g = S.FRONT.sites.find(o => o.id === 'giltmaw'); P.x = g.x + .5; P.y = g.y + .5; const other = S.frontierCanInteract();
+    const g = S.FRONT.sites.find(o => o.id === 'wyrmhold'); P.x = g.x + .5; P.y = g.y + .5; const other = S.frontierCanInteract();
     const badge = dungeonList().filter(d => /Liar/.test(d.n)).map(d => d.open); return { can, other, badge }; }""")
-  check(r['can'] is False and r['other'] is True, 'the door no longer answers "sealed" (Gilt Maw still does)', r)
+  check(r['can'] is False and r['other'] is True, 'the door no longer answers "sealed" (Wyrmhold still does)', r)
   check(r['badge'] == [True], "the map badge for Liar's Keep shows it open", r)
 
   # 4. difficulty rises with depth; only existing creatures (the mimic and the King's reflections are made from a chest and the mummy)

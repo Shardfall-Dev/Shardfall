@@ -51,8 +51,8 @@ with sync_playwright() as p:
     go(H.stairs.mouth); const fade = P.stairT !== undefined; go(H.stairs.d1); go(H.stairs.d2); go(H.stairs.u3); go(H.stairs.u2); go(H.stairs.e1);
     return { out, fade }; }""")
   check(r['out'] == ['hd1', 'hd2', 'hd3', 'hd2', 'hd1', 'site_hollowdeep'] and r['fade'], 'stairs: the ridge mouth → upper galleries → drowned shafts → hollow heart, and back up to the mouth', r)
-  r = J("""() => { const S = __SF, H = S.HD, P = S.P; P.x = H.stairs.mouth[0] + .5; P.y = H.stairs.mouth[1] + 2.2; P.stairCd = 1e9; return { can: S.frontierCanInteract(), other: (() => { const g = S.FRONT.sites.find(o => o.id === 'giltmaw'); P.x = g.x + .5; P.y = g.y + .5; return S.frontierCanInteract(); })(), name: S.zoneAt(H.stairs.mouth[0], H.stairs.mouth[1]) }; }""")
-  check(r['can'] is False and r['other'] is True, 'the mouth no longer answers "sealed" (Gilt Maw still does)', r)
+  r = J("""() => { const S = __SF, H = S.HD, P = S.P; P.x = H.stairs.mouth[0] + .5; P.y = H.stairs.mouth[1] + 2.2; P.stairCd = 1e9; return { can: S.frontierCanInteract(), other: (() => { const g = S.FRONT.sites.find(o => o.id === 'wyrmhold'); P.x = g.x + .5; P.y = g.y + .5; return S.frontierCanInteract(); })(), name: S.zoneAt(H.stairs.mouth[0], H.stairs.mouth[1]) }; }""")
+  check(r['can'] is False and r['other'] is True, 'the mouth no longer answers "sealed" (Wyrmhold still does)', r)
 
   # 4. difficulty rises with depth: mean creature difficulty and the strongest creature per level
   r = J("""() => { const S = __SF, out = {}; for (const z of ['hd1', 'hd2', 'hd3']) { const sp = S.SPAWNS.filter(s => s.region === 'dungeon:' + z && !s.boss); const d = sp.map(s => S.MON[s.type].diff * s.max);
