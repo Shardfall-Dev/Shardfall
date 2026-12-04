@@ -85,6 +85,11 @@ function storeyStair(st) {
   const B = st.host, x0 = B.x, y0 = B.y, x1 = B.x + B.w, y1 = B.y + B.h; let s = null;
   for (let a = x0 + 1; a + 3 < x1 && !s; a++) { const c = [[a, y0], [a + 1, y0], [a + 2, y0], [a + 2, y0 + 1], [a + 3, y0], [a + 3, y0 + 1], [a, y0 + 1], [a + 1, y0 + 1]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'x', t: [[a, y0], [a + 1, y0], [a + 2, y0]] }; }
   for (let b = y0 + 1; b + 3 < y1 && !s; b++) { const c = [[x0, b], [x0, b + 1], [x0, b + 2], [x0 + 1, b + 2], [x0, b + 3], [x0 + 1, b + 3], [x0 + 1, b], [x0 + 1, b + 1]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'y', t: [[x0, b], [x0, b + 1], [x0, b + 2]] }; }
+  // a full room (a lived-in inn): only the three stair tiles and the foot's front need be clear, against the north or west wall of the main block or a wing
+  if (!s) for (const [rx, ry, rw, rh] of st.rects) {
+    for (let a = rx + 1; a + 2 < rx + rw && !s; a++) { const c = [[a, ry], [a + 1, ry], [a + 2, ry], [a + 2, ry + 1]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'x', t: c.slice(0, 3) }; }
+    for (let b = ry + 1; b + 2 < ry + rh && !s; b++) { const c = [[rx, b], [rx, b + 1], [rx, b + 2], [rx + 1, b + 2]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'y', t: c.slice(0, 3) }; }
+    if (s) break; }
   if (!s) { console.warn('storeys: no room for a stair in', st.id); return; }
   st.stair = s; const [s0, s1, s2] = s.t, X = s.dir === 'x';
   st.hole = new Set([s1[1] * W + s1[0], s2[1] * W + s2[0]]);
@@ -114,13 +119,14 @@ function storeyFurnish(st) {
   if (!st.stair) return; const B = st.host, s = st.stair.t, K = kitMat(B.mat), wall = K.wall, dx = st.dx, dy = st.dy;
   const lx = Math.floor(st.landing.x - dx), ly = Math.floor(st.landing.y - dy);
   st.rooms = 0;
-  if (st.kind === 'inn' && st.stair.dir === 'x' && B.h >= 7 && B.w >= 10) {   // partitions: a passage of two rows behind the stair row, rooms south of it
+  if (st.kind === 'inn' && B.h >= 7 && B.w >= 10 && (st.stair.dir === 'y' || st.stair.t[0][1] === B.y)) {   // the stair on the passage, or against the west wall in the end room   // partitions: a passage of two rows behind the stair row, rooms south of it
     const yc = B.y + 2, x0 = B.x, x1 = B.x + B.w, walls = [];
+    const parts = []; for (let x = x0 + 4; x <= x1 - 3; x += 4) parts.push(x);   // rooms four wide, the last one at least three
     for (let x = x0; x < x1; x++) walls.push([(x - x0) % 4 === 1 ? `wall_${wall}_doorframe_x` : `wall_${wall}_x`, x, yc]);
-    for (let x = x0 + 4; x < x1 - 1; x += 4) for (let y = yc; y < B.y + B.h; y++) walls.push([`wall_${wall}_z`, x, y]);
+    for (const x of parts) for (let y = yc; y < B.y + B.h; y++) walls.push([`wall_${wall}_z`, x, y]);
     for (const [id0, x, y] of walls) { const id = ENV_SPR[id0] ? id0 : `wall_${wall}_${id0.slice(-1)}`; const q = place(id, x, y, { h: STOREY_H, d: x + y + .5, grp: B }); q.up = 1; q.upIn = 1; q.part = 1; st.up.push(q); addSprCol(id, x + dx, y + dy); }
-    for (let x = x0 + 4; x < x1 - 1; x += 4) { const q = place(K.corner, x, yc, { h: STOREY_H, d: x + yc + .02, grp: B }); q.up = 1; q.upIn = 1; q.part = 1; st.up.push(q); addSprCol(K.corner, x + dx, yc + dy); }
-    st.rooms = Math.ceil((x1 - x0) / 4); }
+    for (const x of parts) { const q = place(K.corner, x, yc, { h: STOREY_H, d: x + yc + .02, grp: B }); q.up = 1; q.upIn = 1; q.part = 1; st.up.push(q); addSprCol(K.corner, x + dx, yc + dy); }
+    st.rooms = parts.length + 1; }
   const keep = new Set(), solid = new Set(st.hole);   // keep: no furniture here (stair, landing, door approaches); solid: furniture
   for (const [x, y] of s) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) keep.add((y + oy) * W + x + ox);
   for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) keep.add((ly + oy) * W + lx + ox);
@@ -141,7 +147,7 @@ function storeyFurnish(st) {
     storeyPut(st, id, x + .5, y + .5, { d: x + y + 1 }); st.furn.push([id, x, y]); }
 }
 /* which guest room a tile is in (inns with partitions): its 4-tile column south of the passage, else the passage (-1) */
-function storeyRoomOf(st, x, y) { const B = st.host; return st.rooms && y >= B.y + 2 && y < B.y + B.h ? Math.floor((x - B.x) / 4) : -1; }
+function storeyRoomOf(st, x, y) { const B = st.host; return st.rooms && y >= B.y + 2 && y < B.y + B.h ? Math.min(Math.floor((x - B.x) / 4), st.rooms - 1) : -1; }
 /* the wooden stair, drawn as stepped boxes (no art yet: a Blender stair piece can replace it, docs/design/BUILDING_SHAPES.md) */
 function drawStoreyStair(g, p) {
   const st = p.stair, s = st.stair; if (!s) return; const [s0, , s2] = s.t, n = 9, X = s.dir === 'x';

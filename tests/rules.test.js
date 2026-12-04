@@ -70,6 +70,18 @@ eq(+SF.itemKg({ id: 'sword', qty: 1, kgMul: .8 }).toFixed(2), 2, 'golden sword i
   eq(rk(D.lk1.ore) < rk(D.lk2.ore) && rk(D.lk2.ore) < rk(D.lk3.ore), true, `Liar's Keep: better ore deeper (${rk(D.lk1.ore).toFixed(2)} < ${rk(D.lk2.ore).toFixed(2)} < ${rk(D.lk3.ore).toFixed(2)})`);
   eq(rk(D.lk1.ore) > rk(SF.REGIONS[1].ore) && rk(D.lk3.ore) < rk(D.hd1.ore), true, "Liar's Keep sits between the G1 table and Hollowdeep's first level");
   eq(D.lk1.stock < D.lk2.stock && D.lk2.stock < D.lk3.stock && D.lk3.stock < D.hd1.stock, true, "Liar's Keep faces hold more strokes deeper, fewer than Hollowdeep's"); }
+// Gilt Maw ore (tier 4): whole tables of real metals, better deeper, golden and agapite the main finds, valorite rare, no mithril
+{ const D = SF.DUNGEON_ORE, rk = SF.oreRank;
+  for (const z of ['gm1', 'gm2', 'gm3']) eq([Object.values(D[z].ore).reduce((a, b) => a + b, 0), Object.keys(D[z].ore).every(k => SF.METAL[k]), (D[z].ore.valorite || 0) <= 4, D[z].ore.mithril || 0], [100, true, true, 0], z + ' ore table sums to 100, names real metals, valorite at most 4%, no mithril');
+  eq(rk(D.gm1.ore) < rk(D.gm2.ore) && rk(D.gm2.ore) < rk(D.gm3.ore), true, `Gilt Maw: better ore deeper (${rk(D.gm1.ore).toFixed(2)} < ${rk(D.gm2.ore).toFixed(2)} < ${rk(D.gm3.ore).toFixed(2)})`);
+  eq(rk(D.gm1.ore) > rk(D.hd1.ore) && rk(D.gm1.ore) > rk(D.lk3.ore), true, "Gilt Maw's first level beats Hollowdeep's first and Liar's Keep's last");
+  eq(['gm1', 'gm2', 'gm3'].every(z => (D[z].ore.golden || 0) + (D[z].ore.agapite || 0) >= 30), true, 'Gilt Maw is the golden dungeon: golden and agapite are at least 30% of every level'); }
+// Sorrowstone ore (tier 5): whole tables of real metals, better deeper, above Gilt Maw level for level, under Hollowdeep's deepest, valorite rare
+{ const D = SF.DUNGEON_ORE, rk = SF.oreRank;
+  for (const z of ['sr1', 'sr2', 'sr3', 'sr4']) eq([Object.values(D[z].ore).reduce((a, b) => a + b, 0), Object.keys(D[z].ore).every(k => SF.METAL[k]), (D[z].ore.valorite || 0) <= 6, D[z].ore.mithril || 0], [100, true, true, 0], z + ' ore table sums to 100, names real metals, valorite at most 6%, no mithril');
+  eq(rk(D.sr1.ore) < rk(D.sr2.ore) && rk(D.sr2.ore) < rk(D.sr3.ore) && rk(D.sr3.ore) < rk(D.sr4.ore), true, `Sorrowstone: better ore deeper (${['sr1', 'sr2', 'sr3', 'sr4'].map(z => rk(D[z].ore).toFixed(2)).join(' < ')})`);
+  eq(rk(D.sr1.ore) > rk(D.gm1.ore) && rk(D.sr2.ore) > rk(D.gm2.ore) && rk(D.sr4.ore) > rk(D.gm3.ore) && rk(D.sr4.ore) < rk(D.hd3.ore), true, "Sorrowstone sits above Gilt Maw and under Hollowdeep's deepest seam");
+  eq(D.sr1.stock < D.sr2.stock && D.sr2.stock < D.sr3.stock && D.sr3.stock < D.sr4.stock, true, 'Sorrowstone faces hold more strokes deeper'); }
 // SF-QA-010: potion, tonic and flask cooldowns and the shared consumable gap survive a save as seconds left, validated on load
 { const ok = typeof SF.consumeCdSave === 'function' && typeof SF.consumeCdLoad === 'function'; eq(ok, true, 'SF-QA-010: consumable cooldowns have a save and a load');
   if (ok) {

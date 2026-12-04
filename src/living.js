@@ -108,7 +108,7 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
      the goal when the line between them is clear), so the walker's path is unchanged; the search it skips was most of the cost of
      the busier wilds (creatures walking home after a chase or a scare, ~500 nodes each). */
   if (o.straight !== false && (sx !== gx || sy !== gy)) { const pass = navPass(o); if (pass(sx, sy) && pass(gx, gy) && navClear(pass, o)(sx, sy, gx, gy)) { NAV.searches++; NAV.straight = (NAV.straight || 0) + 1; job.status = 'found'; job.path = [[sx, sy], [gx, gy]]; NAV.cache.set(key, job.path); return job; } }
-  const pad = 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
+  const pad = o.pad || 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
   const pass = navPass(o); job.o = o; job.search = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: o.maxNodes || 30000, goalR: o.goalR || 1.5, bounds: b }); job.pass = pass;
   (o.low ? NAV.low : NAV.jobs).push(job); NAV.searches++; return job;   // low: a background lane (NPC adventurers' long walks, v0.36)
 }
@@ -164,7 +164,7 @@ function buildNavGraph() {
   const st = STAIRS.map(s => ({ s, a: node(s.x + .5, s.y + .5, { kind: 'stair', keep: 1 }), b: node(s.to.x, s.to.y, { kind: 'stair', keep: 1 }) }));
   for (const { a, b } of st) G.addEdge(a, b, { kind: 'travel', cost: 4, via: 'stairs', oneWay: true });
   const stairNodes = [...new Set(st.flatMap(o => [o.a, o.b]))];
-  for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y)) || storeyOf(A.x, A.y) && storeyOf(A.x, A.y) === storeyOf(B.x, B.y)) G.addEdge(a, b); }   // ends on one dungeon level or one upper floor
+  for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y)) || storeyOf(A.x, A.y) && storeyOf(A.x, A.y) === storeyOf(B.x, B.y) || !levelAt(Math.floor(A.x), Math.floor(A.y)) && insideBuild(A.x, A.y) && insideBuild(A.x, A.y) === insideBuild(B.x, B.y)) G.addEdge(a, b); }   // ends on one dungeon level, one upper floor, or inside one building (a house stair's step and foot)
   for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y)) && !storeyOf(A.x, A.y)) link(a, 160, true); }   // an upper floor is reached only by its stair   // a dungeon mouth in the wilds joins the nearest place
   G.checks = checks; return G;
 }

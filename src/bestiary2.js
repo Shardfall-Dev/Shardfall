@@ -48,7 +48,9 @@ const B2_REF = {   // mids of the reference ranges: hits, melee damage, melee sk
   cougar: { hits: 41, dmg: 7, melee: 52.55, mr: 22.55, mag: 0, phys: 22.5, fame: 450, hides: 10, meat: 1, tame: 41.1, src: 'official+community' },
   horse: { hits: 36.5, dmg: 3.5, melee: 36.65, mr: 27.55, mag: 0, phys: 17.5, fame: 300, hides: 10, meat: 3, tame: 29.1, src: 'official+community' },
   cow: { hits: 18, dmg: 2.5, melee: 5.5, mr: 5.5, mag: 0, phys: 10, fame: 300, hides: 12, meat: 8, tame: 11.1, src: 'official+community' },
-  sheep: { hits: 12, dmg: 1.5, melee: 5, mr: 5, mag: 0, phys: 7.5, fame: 300, meat: 3, tame: 11.1, src: 'official+community' } };
+  sheep: { hits: 12, dmg: 1.5, melee: 5, mr: 5, mag: 0, phys: 7.5, fame: 300, meat: 3, tame: 11.1, src: 'official+community' },
+  alligator: { hits: 53, dmg: 10, melee: 50.05, mr: 32.55, mag: 0, phys: 30, fame: 600, hides: 12, meat: 1, tame: 47.1, src: 'official+community' },
+  giant_serpent: { hits: 120.5, dmg: 12, melee: 70.05, mr: 32.55, mag: 0, phys: 32.5, fame: 2500, hides: 15, meat: 4, src: 'community' } };
 /* the Shardfall side. base: the Shardfall creature it is derived from · ref / baseRef: catalogue ids · art: whose sprite it uses
    · tint [r, g, b] multipliers and lift for sheet art, or col for procedural art · artScale · eco: overrides on the base profile
    · cast: spell circle · sf: Shardfall adjustments, each with its reason */
@@ -79,7 +81,10 @@ const B2 = {
   cougar:         { own: 1, base: 'dire_wolf', baseRef: 'dire_wolf', n: 'cougar', size: .95, set: { h: 54 }, eco: { f: 'predators', hab: ['forest', 'mountain'], hours: 'dusk', temper: 'hostile', prey: ['deer', 'hare', 'boar'], social: 'solo', grp: [1, 1], call: 0, resp: 240 } },
   horse:          { own: 1, base: 'deer', baseRef: 'hind', n: 'horse', size: 1.5, artScale: 1.3, set: { h: 102 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 180 }, why: 'not rideable yet: mounts are a separate system (catalogue status gated:mounts); wild and tameable only' },
   cow:            { own: 1, base: 'deer', baseRef: 'hind', n: 'cow', size: 1.35, artScale: 1.15, set: { h: 68, speed: 2.6 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [1, 2], social: 'herd', resp: 180 } },
-  sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } } };
+  sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } },
+  /* Gilt Maw (vNEXT): the two own-sheet reptiles of pack v1.3.0 get their stat lines (they were art only; the wilds already list them for the swamps) */
+  alligator:      { own: 1, base: 'bear', baseRef: 'brown_bear', n: 'alligator', size: 1.25, set: { h: 46, speed: 3.0 }, skin: { hide_spined: [1, 2] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'territorial', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], resp: 240 }, why: 'UO alligators are slow on land; Shardfall walks them at 3.0' },
+  giant_serpent:  { own: 1, base: 'troll', baseRef: 'troll', n: 'giant serpent', size: 1.4, artScale: 1.1, set: { h: 64, speed: 3.4 }, poison: [3, .35], skin: { hide_spined: [1, 3] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'hostile', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], call: 0, resp: 300 }, why: 'UO giant serpents poison on the bite (Poisoning 70-100): Greater, about one bite in three' } };
 const B2_CAST = { 4: [9, 13], 5: [11, 16], 6: [13, 19] };   // spell damage by circle, before the creature-damage doubling (the wisp is 4, the Lich Lord's bolt 6)
 const B2_LOG = [];   // what the derivation did, for the audit doc and tests (window.__SF.B2_LOG)
 const b2r = (a, b) => (b ? a / b : 1);
