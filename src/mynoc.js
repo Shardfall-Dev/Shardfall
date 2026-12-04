@@ -171,6 +171,44 @@ function annMynoc(H) {
   npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
+/* An inn's common room, lived in: the bar and its back shelf and kegs along the north wall, a hearth beside the door side, rows of round
+   tables with a chair on every side facing the table (four facings from two paintings), long tables with settles, rugs,
+   barrels in the corner, and guest beds where an L wing gives a back room. Kit paintings (town-v1 inn_* and chair_*), no colliders: patrons walk through. */
+function annInnFurnish(b, lm) {
+  const { x, y, w, d } = b, door = b.door || 'S', dc = (w >> 1) + .5, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), H = (a, c) => Math.abs((hash(Math.round(x), Math.round(y)) * 31 + a * 17 + c * 7) >>> 3) % 100;
+  const aisle = (fx, fy) => (door === 'N' && Math.abs(fx - dc) < .9 && fy < 2.6) || (door === 'S' && Math.abs(fx - dc) < .9 && fy > d - 2.6) || (door === 'E' && fx > w - 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6) || (door === 'W' && fx < 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6);
+  // every chair is also a seat (ANN.seatMap, keyed by place so a second generation replaces rather than doubles): the world position nudged a hair toward
+  // the table (so the patron sorts in front of a chair behind him and behind a chair in front), and the point he faces. townlife.js (lifeSit) seats the evening crowd.
+  const chair = (k, fx, fy, tx, ty) => { const p = F(k, fx, fy), ox = p.x - (x + fx), oy = p.y - (y + fy), X = x + tx + ox, Y = y + ty + oy, l = Math.hypot(X - p.x, Y - p.y) || 1;
+    (ANN.seatMap || (ANN.seatMap = new Map())).set(p.x.toFixed(2) + ',' + p.y.toFixed(2), { x: p.x + (X - p.x) / l * .14, y: p.y + (Y - p.y) / l * .14, tx: X, ty: Y, occ: null, bad: 0 }); };
+  // north wall: bar on the left (the keeper stands behind it at 2.2, 1.6), the hearth on the right
+  F('inn_shelf', 1.5, .62); F('inn_shelf', 3.1, .62); F('inn_keg', 4.5, 1.0); F('counter', 1.0, 2.3, { extra: { len: 3 } }); F('mugs', 1.9, 2.3); F('mugs', 3.0, 2.3);
+  for (const sx of [1.5, 2.6, 3.7]) F('stool', sx, 3.0);
+  F('inn_hearth', w - 2.7, .95); F('candles', w - 4.7, 1.0);
+  if (d >= 7) F('inn_barrels', w - .9, d - 1.0, { d: x + w + y + d }); F('inn_barrels', .8, d - .9);
+  const n = d >= 10 ? 3 : d >= 8 ? 2 : 1, rows = n === 1 ? [d - 2.4] : Array.from({ length: n }, (_, i) => 3.6 + i * (d - 2.0 - 3.6) / (n - 1));
+  let t = 0;
+  rows.forEach((v, ri) => {
+    for (let u = ri === 0 ? 5.4 : 2.5; u <= w - 1.5; u += 2.9) {
+      if (aisle(u, v)) continue; t++;
+      const rugged = H(ri, Math.round(u)) % 3 === 0; if (rugged) F('inn_rug', u, v, { d: x + u + y + v - 6 });
+      if (t % 4 === 0 && u + 2.6 <= w - 1.2) {   // a long table with chairs along both sides and at one end
+        F('inn_table_long', u + .9, v);
+        for (const cu of [u + .3, u + 1.5]) { chair('chair_ne', cu, v - .95, cu, v); chair('chair_sw', cu, v + .95, cu, v); }
+        chair('chair_nw', u + 2.45, v, u + .9, v); chair('chair_se', u - .55, v, u + .9, v); continue; }
+      F('inn_table', u, v);
+      const seats = [['chair_se', -.95, 0], ['chair_nw', .95, 0], ['chair_sw', 0, -.95], ['chair_ne', 0, .95]];
+      seats.forEach(([k, du, dv], i) => { if (H(t, i) % 7 === 0) return; if (aisle(u + du, v + dv)) return; chair(k, u + du, v + dv, u, v); });
+    }
+  });
+  if (rows.length > 1) F('inn_settle_e', .95, rows[1]);
+  // the guest chamber in an L wing: beds, chests, a rug and a candle
+  if (b.wing && (door === 'N' || door === 'S')) {
+    const wu = b.wing.at === 'E' ? w - b.wing.w : 0, wv = door === 'N' ? d : -b.wing.d, back = door === 'N' ? d + b.wing.d - 1.3 : wv + 1.3;
+    for (let k = 0; k < 3; k++) F('bed', wu + 1.1 + k * 1.9, back); F('chest', wu + .8, back - 1.6); F('chest', wu + b.wing.w - .9, back - 1.6);
+    F('inn_rug', wu + b.wing.w / 2, door === 'N' ? d + 2.6 : wv + 3.4, { d: x + y + d + wv + 2 }); F('candles', wu + b.wing.w - .8, door === 'N' ? d + .9 : wv + b.wing.d - .8);
+  }
+}
 /* customer side and work side of each interior (placeholder art keyed by id) */
 /* Interiors: every public building has a WORK side (back wall, behind the counter or round the hearth) and a CUSTOMER side
    (between the counter and the door: a rug, a bench or a stool, goods on show). The door is at x + (w >> 1) on the south wall,
@@ -183,9 +221,7 @@ function annMynocFurnish(b, lm) {
       F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); rug(2.9, 2.2); F('bench', 1.6, 3.2); F('bench', w - 1.6, 3.2); break;
     case 'forge':  // open front. work: rack, coal, quench, grindstone round the forge. customer: a finished-goods rack at the front
       F('rack', 1.2, .8); F('coal', 8.6, 1.0); F('quench', 6.6, 2.6); F('grindstone', 4.4, 1.2); F('bellows', 1.6, 1.6); F('rack', 8.2, 3.0); F('crates', 9.0, 3.2); break;
-    case 'inn':    // work: bar, casks, hearth with the cook's table. customer: five tables and benches, the miners' long table
-      F('hearth', mid, .45, { extra: { big: 1 } }); F('casks', 1.0, .7); F('casks', 2.2, .7); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('stool', 1.6, 2.3); F('stool', 2.8, 2.3);
-      for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } F('table', mid, 1.5, { extra: { long: 1 } }); break;
+    case 'inn': annInnFurnish(b, lm); break;   // a lived-in common room: see annInnFurnish
     case 'music':  // work: stage, instrument cases. customer: two rows of benches
       F('stage', mid, 1.2, { extra: { len: 4 } }); F('cases', w - 1.2, .8); F('cases', 1.2, .8); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 4.5, 8.5, 10.0]) F('bench', tx, ty); break;
     case 'charter': // work: clerks' desks, record shelves, the charter on the wall. customer: petition bench and rug
@@ -304,6 +340,12 @@ const MYNOC_LMD = {
   cases(g, p) { const [X, Y] = mynXY(p); annPoly(g, '#5a2e1e', [[X - 10, Y - 4], [X - 6, Y - 26], [X + 2, Y - 30], [X + 6, Y - 22], [X + 4, Y - 4]]); },
   board(g, p) { MYNOC_LMD.tally(g, p); }, map(g, p) { const [X, Y] = mynXY(p); g.fillStyle = '#d8cba6'; g.fillRect(X - 10, Y - 46, 20, 16); g.strokeStyle = '#7a4a2a'; g.beginPath(); g.moveTo(X - 8, Y - 34); g.lineTo(X - 2, Y - 42); g.lineTo(X + 7, Y - 38); g.stroke(); },
   lamps(g, p) { const [X, Y] = mynXY(p); for (const ox of [-6, 4]) { g.fillStyle = MYC.iron; g.fillRect(X + ox, Y - 22, 5, 7); g.fillStyle = '#ffd27a'; g.fillRect(X + ox + 1, Y - 20, 3, 3); } },
+  chair_sw(g, p) { envDraw(g, 'td_chair_sw', p.x, p.y); }, chair_se(g, p) { envDraw(g, 'td_chair_se', p.x, p.y); }, chair_ne(g, p) { envDraw(g, 'td_chair_ne', p.x, p.y); }, chair_nw(g, p) { envDraw(g, 'td_chair_nw', p.x, p.y); },
+  inn_table(g, p) { envDraw(g, 'td_inn_table', p.x, p.y); }, inn_table_long(g, p) { envDraw(g, 'td_inn_table_long', p.x, p.y); }, inn_shelf(g, p) { envDraw(g, 'td_inn_shelf_bottles', p.x, p.y); },
+  inn_hearth(g, p) { envDraw(g, 'td_inn_fireplace', p.x, p.y); }, inn_keg(g, p) { envDraw(g, 'td_inn_keg', p.x, p.y); }, inn_rug(g, p) { envDraw(g, 'td_inn_rug', p.x, p.y); },
+  inn_settle_e(g, p) { envDraw(g, 'td_inn_settle_e', p.x, p.y); }, inn_chandelier(g, p) { envDraw(g, 'td_inn_chandelier', p.x, p.y, 1.75); },
+  inn_barrels(g, p) { envDraw(g, 'td_barrels', p.x, p.y); }, candles(g, p) { envDraw(g, 'td_candelabra', p.x, p.y); },
+  mugs(g, p) { const [X, Y] = mynXY(p); for (const [ox, oy] of [[-5, 1], [3, -1], [9, 2]]) { g.fillStyle = '#8d9096'; g.fillRect(X + ox - 2, Y - 25 + oy, 5, 6); g.fillStyle = '#d9a441'; g.fillRect(X + ox - 1, Y - 25 + oy, 3, 2); g.fillStyle = '#6b6f75'; g.fillRect(X + ox + 3, Y - 23 + oy, 2, 3); } },
   stall(g, p) { mynBox(g, p.x - .1, p.y - 1.4, .2, 2.4, 22, MYC.timberL, MYC.timber, MYC.timberD); MYNOC_LMD.hay(g, { x: p.x + .9, y: p.y - .9 }); },
   hides(g, p) { const [X, Y] = mynXY(p); for (const [ox, c] of [[-8, '#a8774a'], [0, '#c49a6a'], [8, '#8f6238']]) { g.fillStyle = c; g.fillRect(X + ox - 4, Y - 30, 8, 22); } },
   drafting(g, p) { const [X, Y] = mynXY(p); g.fillStyle = MYC.timberD; g.fillRect(X - 10, Y - 14, 2, 14); g.fillRect(X + 8, Y - 14, 2, 14); annPoly(g, '#e8dfc6', [[X - 14, Y - 14], [X + 12, Y - 20], [X + 16, Y - 14], [X - 10, Y - 8]]); },

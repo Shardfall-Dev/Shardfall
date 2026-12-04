@@ -180,6 +180,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Seated inn patrons
+
+Townsfolk now use the inn chairs. Every chair `annInnFurnish` places is also a seat (`ANN.seatMap`: where he sits, the table he faces). A resident whose routine is a meal or an evening at the hall, once near an inn, takes a free chair about seven times in ten, walks there as a plain nav journey, sits facing the table for about an hour of game time and then gets up (`lifeSit` in `src/townlife.js`). A chair that cannot be reached is skipped by everyone for ten minutes and never stalls the routine; the rest stay empty. The sitting pose is drawn from the existing Idle frame (`N3_SIT` in `src/npc3d.js`: body dropped to the chair, legs folded, an occasional mug lift), so no new art. Seats are not saved. `tests/world-smoke/inn_seats.py` runs an accelerated evening (seats, no shared chairs, everyone stands up again, tick under 8 ms).
+
+## vNEXT — Lived-in inns
+
+Inn common rooms (the King's Rest, Lute & Laurel, Drawbridge, Gull & Anchor, Lantern Gate, the Copper Kettle) are furnished by `annInnFurnish` in `src/mynoc.js`: a bar with bottle shelves, a keg and stools along the north wall, a stone hearth with candelabra, rows of round tables with a proper chair on every side facing the table (four facings from two Ludo paintings, the second pair mirrored), long laden tables, settles, rugs, barrels, and guest beds in the King's Rest wing. New town-v1 kit sprites `td_chair_*`, `td_inn_*` (6 Ludo credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`). Furniture has no colliders, so patrons walk through. Screenshots: project files `inns/`.
+
 ## v0.147 — three QA regressions fixed (items, counter orders, server data version)
 
 - A non-stacking item (a dagger, a sword) with more than one unit is now an invalid item shape: `SF.itemShapeOk`, `EQ.audit` and `EQ.canEquip` refuse it, and `EQ.normalize` repairs a loaded save by splitting it into that many single items (no unit is lost).

@@ -146,7 +146,7 @@ function lifeAdopt(e, prof, town, home, work) {
 }
 /* after a load (or at boot): stand where the schedule says right now, not where the day started */
 function lifeResume(e) {
-  const L = e.life; L.goal = null; L.thinkAt = 0; e.nav = null;
+  const L = e.life; lifeStand(e); L.seatCool = 0; L.goal = null; L.thinkAt = 0; e.nav = null;
   if (L.escort) return ambEscortPlace(e);   // the caravan guard stands by the merchant (v0.46)
   if (L.fixed) { lifeTeleport(e, L.post); return; }   // a standing post (Abeerdoom, masterplan Stage 6)
   if (L.shift !== undefined) return ablResume(e);   // Abeerdoom's shift guards (src/abeerdoom-life.js)
@@ -161,6 +161,7 @@ const lifeNight = () => { const h = hourOfDay(); return h >= 19 || h < 6; };
 /* ---------- the controller: civilians, merchants and guards with a life (others keep the phase 2 behaviour) ---------- */
 function lifeTick(e, dt) {
   const L = e.life; if (!L || e.dev) return townTick(e, dt);
+  if (L.seat && (e.downed || e.gone || (e.hitT && GT - e.hitT < 2) || !L.goal || (L.goal.act !== 'social' && L.goal.act !== 'eat'))) lifeStand(e);   // a patron leaves his chair when the routine moves on, or he is hurt
   if (npcCombatTick(e, dt)) return;   // knocked down, or a guard in a fight (src/npcfight.js)
   if (L.escort && ambEscortStep(e, dt)) return;   // the caravan guard keeps beside the merchant on the road (v0.46)
   if (L.shock > GT) { e.speed = 0; return; }   // frozen for a moment as an ambush bursts on him (v0.46, src/ambush.js)
@@ -168,12 +169,12 @@ function lifeTick(e, dt) {
   if (GT >= L.thinkAt) { const t0 = DEV.on ? performance.now() : 0; L.thinkAt = GT + .9 + (e.id % 10) * .02; if (L.prof === 'guard') guardThink(e); else if (L.prof === 'trader') traderThink(e); else lifeThink(e); if (DEV.on) LIFE.thinkMs += performance.now() - t0; }
   if (!e.nav && L.doing === 'sleep' && L.goal && L.goal.act === 'sleep' && (!P || Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 20)) { e.speed = 0; return; }   // v0.55: asleep at home, out of earshot: nothing to do until the next think (Mynoc's 40 residents)
   if (e.nav && e.nav.state === 'moving') {
-    const gd = L.goal ? Math.hypot(L.goal.x - e.x, L.goal.y - e.y) : 0;
+    const wg = L.sg || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
     if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running')) L.wd = { d: gd, t: GT };   // a path still being searched is not a stall
-    else if (GT - L.wd.t > 6 && L.goal) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
-      L.wd = null; e.nav = null; if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
+    else if (GT - L.wd.t > 6 && wg) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
+      L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
     navStep(e, dt * (L.hurry ? 1.35 : 1)); lifeSeparate(e); return; }
-  if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0)) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
+  if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0) && !L.sg) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
   e.speed = 0; if (L.prof !== 'trader') lifeDo(e, dt); lifeSeparate(e);
 }
 function lifeGo(e, g, o) {
@@ -203,6 +204,7 @@ function lifeThink(e) {
 /* doing the act once there */
 function lifeDo(e, dt) {
   const L = e.life, g = L.goal; if (!g) return; const gd = Math.hypot(g.x - e.x, g.y - e.y), there = gd < 1.2 || (gd < 2.6 && e.nav && e.nav.state === 'done') || (g.near && !g.near.gone && dist(e, g.near) < 3.2);   // a journey that ends a step short (behind a counter) still counts as arrived
+  if ((L.seat || g.act === 'social' || g.act === 'eat') && lifeSit(e, g, there)) return;   // the evening crowd takes the inn's chairs
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
   L.doing = g.act;
   if (L.town === 'abeerdoom' && ablDo(e, g, dt)) return;   // Abeerdoom's routines (src/abeerdoom-life.js)
@@ -213,6 +215,35 @@ function lifeDo(e, dt) {
   if (g.act === 'trade' && L.carry > 0) return lifeSell(e);
   if (g.act === 'social' || g.act === 'eat') { if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
       if (o) { faceToward(e, o.x, o.y); if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } } }
+}
+/* ---------- inn seats: patrons at the common-room chairs ----------
+   annInnFurnish (src/mynoc.js) records every chair as a seat in ANN.seatMap (x, y: where a patron sits; tx, ty: the table he faces). A townsperson whose routine
+   is a meal or an evening at the hall, once he has arrived near an inn, takes a free chair about seven times in ten, walks to it (a plain nav journey, so a chair
+   that cannot be reached is skipped by everyone for ten minutes and never stalls the routine), sits facing the table (e.seated; the renderer draws the sitting
+   pose, src/npc3d.js) for about an hour of game time, then gets up and goes on with the day. The rest of the chairs stay empty. Seats are not saved. */
+const LIFE_SIT = { cache: null, n: -1, taken: 0, reach: 7.5 };
+function lifeSeats() { const m = ANN.seatMap; if (!m) return []; if (LIFE_SIT.n !== m.size) { LIFE_SIT.cache = [...m.values()]; LIFE_SIT.n = m.size; } return LIFE_SIT.cache; }
+function lifeStand(e) { const L = e.life, s = L && L.seat; e.seated = false; if (!s) return; if (s.occ === e) s.occ = null; L.seat = null; L.sg = null; L.seatCool = GT + WS.clock.secondsPerHour() * .6; }
+function lifeSit(e, g, there) {
+  const L = e.life, s = L.seat, sph = WS.clock.secondsPerHour();
+  if (s) {
+    if (e.gone || s.occ !== e || (e.seated ? GT > L.seatUntil : GT > L.seatBy)) { if (!e.seated) s.bad = GT + 600; lifeStand(e); return false; }
+    if (!e.seated) {
+      if (e.nav && e.nav.state === 'failed') { s.bad = GT + 600; lifeStand(e); return false; }
+      if (Math.hypot(s.x - e.x, s.y - e.y) > .6) { if (!e.nav || e.nav.state === 'done') lifeGo(e, L.sg); return true; }
+      e.nav = null; L.sg = null; e.x = s.x; e.y = s.y; e._px = e.x; e._py = e.y; e.seated = true; L.seatUntil = GT + sph * (.8 + (e.id % 7) * .15); }
+    e.speed = 0; L.doing = g.act; faceToward(e, s.tx, s.ty);
+    if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
+      if (o) { if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } }
+    return true; }
+  if (!there || GT < (L.seatCool || 0) || !ANN.seatMap || e.nav && e.nav.state === 'moving') return false;
+  L.seatCool = GT + 20;   // whether he sits or not, ask again in twenty seconds, not every tick
+  const day = WS.clock.dayAt ? WS.clock.dayAt(GT) : 1; if (((e.id * 13 + day * 5 + (g.key ? g.key.length : 0)) >>> 0) % 10 >= 7) return false;
+  let best = null, bs = 1e9; const seats = lifeSeats();
+  for (let i = 0; i < seats.length; i++) { const c = seats[i]; if (c.bad > GT || (c.occ && !c.occ.gone && c.occ.life && c.occ.life.seat === c)) continue;
+    const d = Math.abs(c.x - e.x) + Math.abs(c.y - e.y); if (d > LIFE_SIT.reach * 1.4) continue; const sc = d + ((e.id * 7 + i * 13) % 50) / 10; if (sc < bs && canStand({ kind: 'npc' }, c.x, c.y)) { bs = sc; best = c; } }
+  if (!best) return false;
+  best.occ = e; L.seat = best; L.seatBy = GT + 45; L.sg = { x: best.x, y: best.y, act: 'sit' }; LIFE_SIT.taken++; lifeGo(e, L.sg); return true;
 }
 /* resource workers take real strokes from real nodes (the same stock the player mines), carry the haul and sell it in town */
 function lifeGather(e, dt) {
@@ -232,7 +263,7 @@ function lifeSell(e) {
   L.carry = 0; L.gold += pay; LIFE.stock[L.town][key] = (LIFE.stock[L.town][key] || 0) + q; LIFE.events.trades++;
   L.mem.note(GT, 'sold ' + q + ' ' + item, null, null, 0); simEmit('ItemTransferred', { actor: aidOf(e), item, qty: q, detail: { to: L.town + ' stores', gold: pay } });
 }
-function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || o.kind !== 'npc' || o.gone) return; const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .55) moveBy(e, dx / l * .02, dy / l * .02); }); }
+function lifeSeparate(e) { if (e.seated) return; ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || o.kind !== 'npc' || o.gone) return; const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .55) moveBy(e, dx / l * .02, dy / l * .02); }); }
 
 /* guards: patrol the town's doors and shrine by day; at night the watch stands at its post (gate) and the rest keep walking */
 function guardThink(e) {

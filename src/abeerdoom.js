@@ -437,7 +437,7 @@ function abFurnish(b, lm) {
   if (b.kind === 'chapel') { F('stage', mid, d - 1.2, { extra: { len: 4 } }); for (const ty of [1.8, 3.6]) for (const tx of [2.5, 4.5, w - 4.5, w - 2.5]) F('bench', tx, ty); F('lamps', 1.4, d - 1); return; }
   if (b.kind === 'hold') { F('hearth', mid, .45, { extra: { big: 1 } }); F('table', mid, 3.5, { extra: { long: 1 } }); F('bench', mid, 4.3); F('rack', 1.4, .9); F('shelf', w - 1.6, .55); return; }
   if (b.kind === 'mage') { F('shelf', 1.2, .55); F('shelf', 2.4, .55); F('desk', 3.4, 2.2); F('counter', 1.0, 3.2, { extra: { len: 4 } }); F('lamps', w - 1.4, .9); return; }
-  const k = map[b.id] || like[b.kind]; if (k) annMynocFurnish({ x, y, w, d, id: k, kind: b.kind === 'home' ? 'home' : 'shop' }, lm);
+  const k = map[b.id] || like[b.kind]; if (k) annMynocFurnish({ x, y, w, d, id: k, kind: b.kind === 'home' ? 'home' : 'shop', door: b.door, wing: b.wing }, lm);
 }
 const AB_ICON = { inn: 'inn', tavern: 'inn', music: 'music', bowyer: 'tinker', clothier: 'supply', guild: 'guild', healer: 'ward', carpenter: 'architect', tanner: 'tannery', directions: 'petition', smith: 'forge',
   armourer: 'armourer', bank: 'bank', jeweller: 'armourer', provisioner: 'supply', outfitter: 'milepost', shipwright: 'weigh', customs: 'charter', fishmonger: 'butcher', stable: 'stable', tailor: 'supply',
