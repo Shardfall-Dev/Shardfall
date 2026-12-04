@@ -24,7 +24,7 @@
      saved ground (World.settling), so nothing is duplicated. Declared loss window: an item picked up from the ground whose
      write fails, followed by a crash before the retry, can be lost (docs/server/MP_BACKLOG.md MP-02-03). A command sent again
      with the same retry key after a reconnect is answered, never applied twice;
-   - the economy journal (MP-02-04, server/src/world/ledger.ts): every value command that changed something, and every death,
+   - the economy journal (MP-02-04, server/src/world/ledger.ts): every purchase, sale, lesson, bank move, drop, take and death
      is a journal row with its own transaction id, written in the same transaction as the character's items (taken when the
      write snapshots them, given back if it fails). The rows keep the command's retry key, so after a restart a character's
      recent keys are read back at hello and a retry is still answered, never applied twice. */

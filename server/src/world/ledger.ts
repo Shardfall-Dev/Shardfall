@@ -32,7 +32,10 @@ export interface Entry {
 export type NewEntry = Omit<Entry, 'tx' | 'at' | 'req' | 'category' | 'actor' | 'items' | 'detail' | 'moves' | 'gold'> &
   Partial<Pick<Entry, 'actor' | 'req' | 'category' | 'items' | 'detail' | 'moves' | 'gold'>>;
 
-const reqKey = (r: unknown) => typeof r === 'string' && r.length >= LEDGER.requestMin && r.length <= LEDGER.requestMax ? r : null;
+/* a retry key is kept only as printable ASCII (the protocol allows any 1-64 UTF-16 units: an astral or NUL character would
+   fail the column's check or Postgres' encoding, and the character's write would fail on every retry) */
+const REQ = /^[\x21-\x7e]{16,64}$/;
+const reqKey = (r: unknown) => typeof r === 'string' && REQ.test(r) ? r : null;
 /* moves without the zero entries; gold is the sum of moves unless a source or sink says otherwise */
 const clean = (m: Record<string, number>) => { const o: Record<string, number> = {}; for (const k of Object.keys(m)) if (Number.isSafeInteger(m[k]) && m[k] !== 0) o[k] = m[k]; return o; };
 
@@ -48,7 +51,7 @@ export class Ledger {
   entry(e: NewEntry): Entry {
     const moves = clean(e.moves || {});
     const gold = e.gold ?? 0;
-    return { tx: crypto.randomUUID(), at: this.now(), realm: e.realm, op: e.op, actor: e.actor ?? null, req: reqKey(e.req ?? this.context?.req),
+    return { tx: crypto.randomUUID(), at: this.now(), realm: e.realm, op: e.op, actor: e.actor ?? null, req: reqKey('req' in e ? e.req : this.context?.req),
       category: gold ? (e.category ?? null) : (e.category === 'opening' || e.category === 'reconcile' ? e.category : null), gold, moves,
       items: (e.items || []).slice(0, LEDGER.maxItems), detail: e.detail || {} };
   }
@@ -116,6 +119,7 @@ async function journalGold(c: { query(q: string, v: unknown[]): Promise<{ rows: 
      their rows and their journal are written together, so a difference there is a defect that auditSupply reports. */
 export async function openRealm(db: Db, ledger: Ledger, fence: Fence, groundNow: number): Promise<{ opened?: number; reconciled?: number }> {
   return tx(db, async c => {
+    await c.query(`set local statement_timeout = '120s'`);   // a whole-journal sum at boot (a checkpoint table is the later fix, ECONOMY_LEDGER.md)
     await assertOwner(c, fence);
     const realm = fence.realmId;
     const opened = (await c.query(`select 1 from game.econ_journal where realm_id = $1 and op = 'opening' limit 1`, [realm])).rowCount;
@@ -140,17 +144,27 @@ export async function openRealm(db: Db, ledger: Ledger, fence: Fence, groundNow:
    saved ground row; between world saves both it and the journal's ground rows trail memory together. */
 export async function auditSupply(db: Db, realmId: string) {
   return tx(db, async c => {
-    await c.query('set transaction isolation level repeatable read');
-    const totals = (await c.query(`select category, sum(gold)::bigint as gold, count(*)::int as n from game.econ_journal where realm_id = $1 and category is not null group by category order by category`, [realmId])).rows;
+    await c.query('set transaction isolation level repeatable read'); await c.query(`set local statement_timeout = '120s'`);
+    /* sources and sinks apart, also within one category (a + and a − reconcile never net out of sight) */
+    const totals = (await c.query(`select category, gold > 0 as up, sum(gold)::bigint as gold, count(*)::int as n from game.econ_journal where realm_id = $1 and category is not null group by category, gold > 0 order by category`, [realmId])).rows;
     const book = await journalGold(c, realmId), held = await heldGold(c, realmId);
     const supply = totals.reduce((s: number, r: any) => s + Number(r.gold), 0), exists = Object.values(held).reduce((s, v) => s + v, 0);
     const holders: { holder: string; journal: number; held: number }[] = [];
     for (const k of new Set([...Object.keys(book), ...Object.keys(held)])) if ((book[k] || 0) !== (held[k] || 0)) holders.push({ holder: k, journal: book[k] || 0, held: held[k] || 0 });
     const sources: Record<string, number> = {}, sinks: Record<string, number> = {};
-    for (const r of totals) { const g = Number(r.gold); if (g >= 0) sources[r.category] = g; else sinks[r.category] = -g; }
+    for (const r of totals) { const g = Number(r.gold); if (r.up) sources[r.category] = g; else sinks[r.category] = -g; }
     const n = (await c.query('select count(*)::int as n from game.econ_journal where realm_id = $1', [realmId])).rows[0].n;
     return { realm: realmId, transactions: n, sources, sinks, supply, exists, drift: exists - supply, holdersOff: holders.slice(0, 50), holdersOffCount: holders.length };
   });
+}
+
+/* MP-02-04: gold that leaves with characters deleted outright (an account deletion, a purge): one sink row each, in the
+   caller's transaction, before the delete (their items cascade) */
+export async function journalGone(c: { query(q: string, v: unknown[]): Promise<unknown> }, where: string, args: unknown[]) {
+  await c.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, category, gold, moves)
+    select gen_random_uuid(), ch.realm_id, now(), 'purge', ch.id, 'purge', -g.gold, jsonb_build_object(ch.id::text, -g.gold)
+      from game.characters ch join (select character_id, sum(qty)::bigint as gold from game.items where item_def = 'gold' group by character_id) g on g.character_id = ch.id
+      where g.gold > 0 and (${where})`, args);
 }
 
 /* a character's retry keys of the last LEDGER.recentMs: those commands were saved (their rows commit with them) */

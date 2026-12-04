@@ -37,9 +37,9 @@ create trigger econ_journal_no_truncate before truncate on game.econ_journal
 
 -- sources and sinks by category, per realm
 create view game.econ_totals as
-  select realm_id, category, case when sum(gold) >= 0 then 'source' else 'sink' end as kind,
+  select realm_id, category, case when gold > 0 then 'source' else 'sink' end as kind,
          sum(gold) as gold, count(*) as transactions, min(at) as first_at, max(at) as last_at
-    from game.econ_journal where category is not null group by realm_id, category;
+    from game.econ_journal where category is not null group by realm_id, category, case when gold > 0 then 'source' else 'sink' end;
 
 alter table game.econ_journal enable row level security;
 do $$

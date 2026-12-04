@@ -16,7 +16,7 @@ import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 import { loadTerrain } from '../../server/src/world/terrain';
 import { loadEconomy } from '../../server/src/world/economy';
-import { auditSupply } from '../../server/src/world/ledger';
+import { auditSupply, journalGone } from '../../server/src/world/ledger';
 import { ADMIN_DB, startServer, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 
 const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const ECO = loadEconomy(ROOT, T.hash); const SF = adapter.load().SF;
@@ -103,6 +103,29 @@ test('a write that fails leaves no row; the retry writes it once; the journal re
   await assert.rejects(srv.db.query(`update game.econ_journal set gold = 0 where tx_id = $1`, [list[1].tx_id]), /append-only/);
   await assert.rejects(srv.db.query(`delete from game.econ_journal where tx_id = $1`, [list[1].tx_id]), /append-only/);
   w.close(); await sleep(300);
+});
+
+test('a request id the database cannot keep (astral characters, a NUL) is not kept as a retry key and never blocks the write', async () => {
+  const p = await player(srv, 'Oddid'); const w = await join(srv, p.c, p.ch.id);
+  const live = srv.app.world.actors.get(p.ch.id)!;
+  for (const id of ['\u{1F600}'.repeat(8), 'abcdefghijklmno\u0000', 'with spaces in it ok']) {
+    const coins = live.ch.pack.items.find((i: any) => i.id === 'gold');
+    sendAs(w, 'item', { op: 'drop', item: coins.sid, qty: 1 }, id); await answer(w, id, 'saved'); await sleep(150);
+  }
+  const drops = (await rows(srv.db, p.ch.id)).filter(r => r.op === 'item.drop');
+  assert.equal(drops.length, 3); assert.ok(drops.every(r => r.request_id === null));
+  assert.equal(srv.app.gateway.degraded().degraded, false);
+  w.close(); await sleep(300);
+});
+
+test('an account deleted outright: the gold of its characters leaves with one sink row each', async () => {
+  const p = await player(srv, 'Gone'); const acct = (await srv.db.query('select account_id from game.characters where id = $1', [p.ch.id])).rows[0].account_id;
+  const g = await units(srv.db, p.ch.id, 'gold');
+  const c = await srv.db.connect();
+  try { await c.query('begin'); await journalGone(c, 'ch.account_id = $1', [acct]); await c.query('delete from game.characters where account_id = $1', [acct]); await c.query('commit'); } finally { c.release(); }
+  const [row] = (await srv.db.query(`select * from game.econ_journal where op = 'purge' and actor = $1`, [p.ch.id])).rows;
+  assert.equal(Number(row.gold), -g);
+  const a = await audited(srv); assert.equal(a.drift, 0, JSON.stringify(a)); assert.equal(a.holdersOffCount, 0, JSON.stringify(a.holdersOff));
 });
 
 test('after a restart, a command sent again with the same retry key is answered from the journal, never applied twice; nothing is reconciled', async () => {

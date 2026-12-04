@@ -581,11 +581,13 @@ export class World {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
-    if (this.invSeq !== seq) {
-      const d = goldOf(this.SF, a.ch) - g0, ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-      const r = cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
-      this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: ground ? { [characterId]: d, [GROUND]: -d } : { [characterId]: d }, items: this.moved,
-        detail: Object.assign({}, cmd.slot ? { slot: cmd.slot } : {}, r ? { remains: r.id } : {}, why ? { partial: true } : {}) });
+    /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
+    const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
+    if (ground && this.invSeq !== seq) {
+      const d = goldOf(this.SF, a.ch) - g0;
+      const r = cmd.op !== 'drop' && cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
+      this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: { [characterId]: d, [GROUND]: -d }, items: this.moved,
+        detail: Object.assign({}, r ? { remains: r.id } : {}, why ? { partial: true } : {}) });
     }
     this.moved = [];
     return why;
@@ -696,9 +698,9 @@ export class World {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
       const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : null;
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
-        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : this.bankMove(a.ch, cmd);
+        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.skill ? { skill: cmd.skill } : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}) });
     }
     return why;
   }
