@@ -59,8 +59,11 @@ These ten rules are the part that is expensive to change later. Every later pull
 9. **Saved dice.** Each system draws from its own seeded stream per realm, and the stream's state is saved with the system.
    A restart never replays the same loot or the same decisions.
 10. **One writer per realm.** At boot a process takes the realm's next **epoch** (a counter in `world_state`). Every world save
-    checks it in the same transaction. A process that finds a newer epoch has been replaced: it stops saving, reports
-    `fenced`, and `/api/health` turns 503 so the host stops it. Run exactly one server machine per realm.
+    checks it in the same transaction, and so does every character and item write (MP-02-01,
+    [ADR-0001](adr/ADR-0001-realm-write-fencing.md): `assertOwner` takes the `_owner` row `for share`, `claim` takes it `for
+    update`). A process that finds a newer epoch (a refused write, or its owner check every 5 s) has been replaced: it stops
+    saving, closes every socket with 1013 and refuses new ones, reports `fenced`, and `/api/health` turns 503 so the host
+    stops it. Run exactly one server machine per realm.
 
 What a client may learn follows the existing rule: only what is within its view radius, plus whatever a counter or a
 conversation shows. Abstract state is never sent.
@@ -74,7 +77,7 @@ world time pass, check that the system moved by its rules, restart, check that t
 | --- | --- | --- | --- | --- |
 | 1 | **Foundation** | Realms boot with the server; the pulse; `game.world_state`; epochs; the `core` row (ids, dice); the creature **population** survives restarts and catches up on downtime; creatures left mid-chase far from everyone settle at home | none | **Tested** (this PR) |
 | 2 | Living market | Shop stock, prices that follow stock, keepers' purses, restock on the world clock (`SIM.mkt*`) | PR #118 merged | Planned |
-| 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Planned |
+| 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Done (MP-02-02): system `ground`, `server/src/world/ground.ts` |
 | 4 | Townsfolk | The build's named NPCs with homes and schedules: abstract by the hour, walking when live. Needs the navigation graph, homes and schedules exported by `tools/export-world.py` | 1 | Planned |
 | 5 | Guards and law | Guards patrol and answer fights; notoriety and criminal flags online | 4 | Planned |
 | 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Planned |

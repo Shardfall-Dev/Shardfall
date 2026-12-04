@@ -1,0 +1,157 @@
+/* MP-02-02 (server/src/world/ground.ts) on the in-memory world store: the ground is a living-world system. Remains, piles and
+   bodies come back under their own ids with their items; decay resumes where it stopped; a body gets its grace; bad rows,
+   bad items and an item id seen twice are dropped and counted, never reissued; decay with items in it is a recorded sink;
+   a drop, a take or a death hands the ground row to the character's own transaction (capture) under the realm's epoch. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto = require('node:crypto');
+import path = require('node:path');
+import MV = require('../../../shared/movement');
+import COL = require('../../../shared/collision');
+import adapter = require('../../../shared/game-rules-adapter');
+import { loadTerrain } from '../../../server/src/world/terrain';
+import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
+import { World, type GroundSink } from '../../../server/src/world/world';
+import { Living } from '../../../server/src/world/living';
+import { MemoryWorldStore, isFenced } from '../../../server/src/world/store';
+import { loadEconomy } from '../../../server/src/world/economy';
+import { GROUND, worldSecond } from '../../../server/src/world/ground';
+import { ITEMS } from '../../../server/src/world/items';
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
+const REALM = 'anniabreen'; const ECO = loadEconomy(ROOT, T.hash);
+const NOON = CLOCK_EPOCH_MS + 3 * 300_000;
+const ch = () => { const v = R.validateCreation({ name: 'Tess', look: CR.defaultLook('male'), str: 45, dex: 25, int: 10, skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]], town: 'quay' }); const b = R.buildCharacter(v.value);
+  return R.characterFromRows({ name: b.name, str: b.str, dex: b.dex, int: b.int, skills: b.skills, stat_locks: b.statLocks, appearance: b.appearance }, b.items.map((i: any) => Object.assign({ id: crypto.randomUUID() }, i))); };
+const ctx = MV.ctxFor(SF, ch());
+async function server(store: MemoryWorldStore, clock: { ms: number }) {
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => clock.ms) }, combat: { SF }, economy: ECO });
+  const logs: [string, string, any][] = [];
+  const living = new Living(w, store, { now: () => clock.ms, log: (level, msg, extra) => logs.push([level, msg, extra]) });
+  await living.boot([REALM]);
+  return { w, living, logs };
+}
+/* open ground (not protected: a death there leaves a body) a short walk from the quay keeper */
+const spot = (() => {
+  const p = ECO.posts.find(o => o.name === 'Gus, provisioner')!, w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => NOON) }, combat: { SF } });
+  const pop = w.openRealm(REALM, false)!;
+  for (let r = 4; r < 200; r += 2) for (let k = 0; k < 32; k++) { const a = k / 32 * Math.PI * 2, q = COL.nearestStand(T.world, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 2); if (q && !pop.prot(q.x, q.y)) return q; }
+  throw new Error('no open ground');
+})();
+const join = (w: World, name: string) => w.add({ characterId: name, accountId: 'acc-' + name, realmId: REALM, info: { characterId: name, name, body: 'male', appearance: {}, title: null, town: 'quay', equip: {} }, position: spot, stam: ctx.stamMax, ctx, ch: ch() }).actor;
+const run = (w: World, seconds: number) => { for (let i = 0; i < Math.round(seconds / MV.STEP); i++) w.step(); };
+const goldOf = (a: any) => a.ch.pack.items.find((i: any) => i.id === 'gold');
+const pileOf = (w: World) => [...w.remains.values()].find(r => r.pile)!;
+const groundRow = (store: MemoryWorldStore) => store.rows.get(REALM)!.get('ground')!.data as any;
+
+test('a pile, a body and creature remains come back after a restart under their own ids, with the same items; timers resume', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const a = join(A.w, 'Tess'); const g = goldOf(a);
+  assert.equal(A.w.item('Tess', { op: 'drop', item: g.sid, qty: 40 }), null);
+  const pile = pileOf(A.w); assert.match(pile.id, /^pile:\d+$/);
+  (A.w as any).creatureRemains(REALM, 'boar', { n: 'a boar', loot: {}, purse: [5, 5] }, spot.x + 3, spot.y, 0, 'Tess');
+  const corpse = [...A.w.remains.values()].find(r => r.mon === 'boar')!; assert.match(corpse.id, /^corpse:\d+$/);
+  run(A.w, 20); clock.ms += 20_000;   // 20 s pass, then the server saves and goes down for an hour
+  await A.living.save(); clock.ms += 3_600_000;
+  const B = await server(store, clock);
+  const p2 = [...B.w.remains.values()].find(r => r.id === pile.id)!, c2 = [...B.w.remains.values()].find(r => r.id === corpse.id)!;
+  assert.ok(p2 && c2, 'both back');
+  assert.deepEqual(p2.cont.items.map((i: any) => [i.sid, i.id, i.qty]), pile.cont.items.map((i: any) => [i.sid, i.id, i.qty]));
+  assert.deepEqual(c2.cont.items.map((i: any) => [i.sid, i.qty]), corpse.cont.items.map((i: any) => [i.sid, i.qty]));
+  assert.ok(Math.abs((p2.expires - B.w.now) - (ITEMS.pileLife - 20)) <= 1, 'the pile has the 580 s it had left, not 600 and not 0: ' + (p2.expires - B.w.now));
+  assert.ok(Math.abs((c2.expires - B.w.now) - (ITEMS.corpseLife - 20)) <= 1);
+  assert.equal(B.logs.find(l => l[1] === 'ground restored')![2].remains, 2);
+  // new ids never repeat the restored ones
+  const b = join(B.w, 'Ivo'); b.s.x += 5; assert.equal(B.w.item('Ivo', { op: 'drop', item: goldOf(b).sid, qty: 1 }), null);
+  const fresh = [...B.w.remains.values()].filter(r => r.pile && r.id !== pile.id); assert.equal(fresh.length, 1); assert.ok(![pile.id, corpse.id].includes(fresh[0].id));
+});
+
+test('a body gets at least GROUND.bodyGrace after a restart; remains whose time ran out before the save stay gone', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const a = join(A.w, 'Tess'); (A.w as any).die(a, 'a test');
+  const body = [...A.w.remains.values()].find(r => r.owner === 'Tess')!; assert.ok(body && body.cont.items.length);
+  body.expires = A.w.now + 10; await A.living.save();
+  const B = await server(store, clock);
+  const b2 = [...B.w.remains.values()].find(r => r.id === body.id)!; assert.ok(b2.expires - B.w.now >= GROUND.bodyGrace - 1);
+  // a pile with its time already spent in the saved row is not brought back
+  const data = groundRow(store); data.rows.push({ id: 'pile:999', k: 'p', x: spot.x, y: spot.y, s: 0, u: worldSecond(clock.ms) - 5, n: 'dropped items', it: [[crypto.randomUUID(), 'gold', 3]] });
+  const C = await server(store, clock); assert.ok(![...C.w.remains.values()].some(r => r.id === 'pile:999'));
+  assert.equal(C.logs.find(l => l[1] === 'ground restored')![2].decayed, 1);
+});
+
+test('bad rows and bad items are dropped and counted; an item id seen twice is kept once, never reissued; a row that is not a ground is rejected', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; await (await server(store, clock)).living.save();
+  const u = worldSecond(clock.ms) + 100, dup = crypto.randomUUID(), good = crypto.randomUUID();
+  const row = (o: object) => Object.assign({ id: 'pile:1', k: 'p', x: spot.x, y: spot.y, s: 0, u, n: 'dropped items', it: [[crypto.randomUUID(), 'gold', 1]] }, o);
+  store.rows.get(REALM)!.set('ground', { key: 'ground', version: 1, data: { v: 1, rows: [
+    row({ id: 'pile:1', it: [[good, 'gold', 7], [dup, 'gold', 2], [crypto.randomUUID(), 'no_such_item', 1], [crypto.randomUUID(), 'gold', 0], ['not-a-uuid', 'gold', 1], [crypto.randomUUID(), 'gold', 1e12]] }),
+    row({ id: 'pile:2', it: [[dup, 'gold', 2]] }),                 // the same item id again: dropped, and the pile with it (empty)
+    row({ id: 'pile:3', x: -5 }), row({ id: 'corpse:4', k: 'c', m: 'no_such_beast' }), row({ id: 'corpse:5', k: 'b' }),   // off the map, unknown creature, a body without its owner
+    row({ id: 'pile:1' }),                                         // an id used twice
+    row({ id: 'pile:x' }) ] } });
+  const B = await server(store, clock); const got = [...B.w.remains.values()];
+  assert.deepEqual(got.map(r => r.id), ['pile:1']); assert.deepEqual(got[0].cont.items.map((i: any) => [i.sid, i.qty]), [[good, 7], [dup, 2]]);
+  const note = B.logs.find(l => l[1] === 'ground restored')![2];
+  assert.equal(note.remains, 1, JSON.stringify(note)); assert.ok(note.dropped >= 9, JSON.stringify(note.why)); assert.equal(note.why['item id used twice'], 1);
+  store.rows.get(REALM)!.set('ground', { key: 'ground', version: 1, data: { rows: 'nope' } });
+  const C = await server(store, clock); assert.deepEqual(C.living.info().realm[0].rejected, ['ground']); assert.ok(store.rows.get(REALM)!.has('ground.rejected') || C.living.realms.get(REALM)!.pending.some(r => r.key === 'ground.rejected'));
+});
+
+test('decay with items in it is a recorded sink; an emptied pile goes quietly', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const sinks: GroundSink[] = []; A.w.onGroundSink = s => sinks.push(s);
+  const a = join(A.w, 'Tess'); assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 25 }), null);
+  const pile = pileOf(A.w); pile.expires = A.w.now + 1; run(A.w, 2);
+  assert.equal(A.w.remains.size, 0); assert.equal(sinks.length, 1);
+  assert.deepEqual([sinks[0].id, sinks[0].kind, sinks[0].gold, sinks[0].itemDefs], [pile.id, 'pile', 25, { gold: 25 }]);
+  assert.equal(A.w.stats.groundDecayedGold, 25);
+  assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 5 }), null); const p2 = pileOf(A.w);
+  assert.equal(A.w.item('Tess', { op: 'take', from: p2.nid, item: p2.cont.items[0].sid }), null);
+  run(A.w, 2); assert.equal(sinks.length, 1, 'taken, not decayed');
+});
+
+test('a drop, a take and a death ask for the ground in the character\'s own write; capture writes under the epoch and a replaced process is refused', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const asked: boolean[] = []; A.w.onInventory = (_a, ground) => asked.push(!!ground);
+  const a = join(A.w, 'Tess');
+  A.w.item('Tess', { op: 'unequip', slot: 'weapon' }); A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 10 });
+  const p = pileOf(A.w); A.w.item('Tess', { op: 'take', from: p.nid, item: p.cont.items[0].sid }); (A.w as any).die(a, 'a test');
+  assert.deepEqual(asked, [false, true, true, true]);
+  const g = A.living.capture(REALM, ['core', 'ground'])!; assert.ok(g);
+  await g.write(null); g.done(); assert.equal(store.atOnce, 1); assert.equal(A.living.stats.atOnce, 1);
+  assert.ok(groundRow(store).rows.some((r: any) => r.k === 'b' && r.o === 'Tess'), 'the body is in the row written with the character');
+  await server(store, clock);   // a newer process takes the realm
+  const late = A.living.capture(REALM, ['core', 'ground'])!;
+  await assert.rejects(late.write(null), (e: unknown) => isFenced(e)); assert.equal(A.living.stats.fenced, true);
+  assert.equal(A.living.capture(REALM, ['ground']), null, 'a fenced process hands out nothing more');
+});
+
+test('a pile holds at most ITEMS.pileCap stacks (a further drop starts a new pile), and every pile comes back whole', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const a = join(A.w, 'Tess'); const keep = ITEMS.pileCap; (ITEMS as any).pileCap = 3;
+  try { for (let i = 0; i < 5; i++) assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }), null); } finally { (ITEMS as any).pileCap = keep; }
+  const piles = [...A.w.remains.values()].filter(r => r.pile).map(r => r.cont.items.length).sort(); assert.deepEqual(piles, [2, 3]);
+  assert.ok(GROUND.maxItems > ITEMS.pileCap, 'restore reads more than a pile can hold');
+  await A.living.save(); const B = await server(store, clock);
+  assert.deepEqual([...B.w.remains.values()].filter(r => r.pile).map(r => r.cont.items.length).sort(), [2, 3]);
+});
+
+test('while a character\'s ground write waits to be retried, the world save keeps the last committed ground', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  await A.living.save(); const before = JSON.stringify(groundRow(store));
+  const a = join(A.w, 'Tess'); assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 7 }), null);
+  A.living.holdGround(REALM, 'Tess', true); await A.living.save();
+  assert.equal(JSON.stringify(groundRow(store)), before, 'held: the pile is not written ahead of the dropper');
+  A.living.holdGround(REALM, 'Tess', false); await A.living.save();
+  assert.equal(groundRow(store).rows.filter((r: any) => r.k === 'p').length, 1);
+});
+
+test('the drop limit keeps the saved row bounded', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const a = join(A.w, 'Tess'); const keep = ITEMS.maxPileItems; (ITEMS as any).maxPileItems = 1;
+  try {
+    assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }), null);
+    assert.match(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }) || '', /no room/);
+  } finally { (ITEMS as any).maxPileItems = keep; }
+});

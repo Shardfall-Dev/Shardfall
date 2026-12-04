@@ -69,8 +69,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 
 ## Stage 02 — durable persistence and anti-duplication
 
-### MP-02-01 ★ Realm fencing on every durable write — NEXT
-- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** NEXT
+### MP-02-01 ★ Realm fencing on every durable write — DONE
+- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** DONE (regression test `tests/server/fence.test.ts`)
 - **Description** Every write of realm-owned state checks, inside its own transaction, that this process still holds the realm's epoch; a process that loses it stops accepting commands at once.
 - **Existing** epoch claim and fenced world saves (`store.ts`), `/api/health` 503 when fenced, ordered save queue (`gateway.ts:61-114`).
 - **Evidence** R-01, probe `fence.test.ts` (fenced process committed a purchase).
@@ -81,7 +81,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** none (uses the existing `_owner` row). Rollback: revert the PR; nothing persisted changes shape.
 
 ### MP-02-02 ★ The ground through a restart (bodies, remains, piles)
-- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** BLOCKED on MP-02-01
+- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** DONE (PR on top of MP-02-01): `game.world_state` row `ground` (no new table, no migration), tests `tests/server/ground.test.ts`, `tests/server/unit/ground.test.ts`
 - **Description** LIVING_WORLD.md step 3. Revive the WIP on `claude/project-thread-aes3qx` (`2daccb0`): a `ground` system with stable ids `corpse:N` / `pile:N`; every drop, take and death writes the ground row and the character's items in **one** transaction under the epoch; boot audit; decay is a recorded sink. Bring the WIP up to `main`, finish its tests (the WIP notes 4 unit tests expecting `['core','population']`) and the nobody-online e2e.
 - **Evidence** R-02, probe `ground.test.ts`.
 - **Acceptance** drop → kill -9 → restart: the pile is there with the same ids and quantities; death away from protected ground → restart: the body and its items are there and owner-lootable; an item id is never in two places in the DB after any of these; decay removes and records.
@@ -110,7 +110,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 ## Stage 03 — networking and performance
 
 ### MP-03-01 Crowds: byte-sized send queue, paced first view, tick cost
-- **Priority** P1 · **Model** Opus medium · **Status** WIP (`claude/project-thread-8iq6vo`, `b0798dbd`, paused), BLOCKED on #271
+- **Priority** P1 · **Model** Opus medium · **Status** DONE in its PR (branch `claude/project-thread-hy1ndb`): 200 in one spot, none disconnected, avg 11.6 ms, 0 of ~400 ticks over 50 ms (bots in-process; p99 needs MP-03-02's histogram)
 - **Description** Resume the WIP (40 enters per tick nearest first; send cap in bytes), then profile the 200-in-one-spot case to an average tick under 15 ms (per-viewer cell scans and `JSON.stringify` per message are the first suspects; measure first).
 - **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
 
