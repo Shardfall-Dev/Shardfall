@@ -1220,17 +1220,17 @@ def kp_candelabra(seed):
 def kp_throne(seed):
     rnd = random.Random(seed); sm = kp_stone(); sc = hexcol(KPAL['stoned'])
     box(-0.8, -0.65, 0, 0.8, 0.65, 0.18, hexcol(KPAL['stone'][0]), mat=sm, bevel=0.03); box(-0.65, -0.52, 0.18, 0.65, 0.52, 0.34, hexcol(KPAL['stone'][2]), mat=sm, bevel=0.03)
-    box(-0.45, -0.4, 0.34, 0.45, 0.35, 0.62, sc, mat=sm, bevel=0.03); box(-0.4, -0.35, 0.62, 0.4, 0.3, 0.7, kp_c('crimson'), mat=kp_cloth(), bevel=0.04)
-    box(-0.5, 0.2, 0.62, 0.5, 0.42, 2.2, sc, mat=sm, bevel=0.03); box(-0.4, 0.17, 0.72, 0.4, 0.23, 2.0, kp_c('crimsonl'), mat=kp_cloth(), bevel=0.03)
+    box(-0.45, -0.35, 0.34, 0.45, 0.4, 0.62, sc, mat=sm, bevel=0.03); box(-0.4, -0.3, 0.62, 0.4, 0.35, 0.7, kp_c('crimson'), mat=kp_cloth(), bevel=0.04)
+    box(-0.5, -0.42, 0.62, 0.5, -0.2, 2.2, sc, mat=sm, bevel=0.03); box(-0.4, -0.23, 0.72, 0.4, -0.17, 2.0, kp_c('crimsonl'), mat=kp_cloth(), bevel=0.03)
     for s in (-1, 1):
-        box(s * 0.52 - 0.1, -0.35, 0.34, s * 0.52 + 0.1, 0.4, 0.95, sc, mat=sm, bevel=0.03); box(s * 0.52 - 0.12, -0.38, 0.95, s * 0.52 + 0.12, 0.2, 1.02, kp_c('gilt'), mat=kp_gilt(), bevel=0.02)
-        blob(s * 0.52, -0.38, 0.98, 0.07, kp_c('giltl'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.03)
+        box(s * 0.52 - 0.1, -0.4, 0.34, s * 0.52 + 0.1, 0.35, 0.95, sc, mat=sm, bevel=0.03); box(s * 0.52 - 0.12, -0.2, 0.95, s * 0.52 + 0.12, 0.38, 1.02, kp_c('gilt'), mat=kp_gilt(), bevel=0.02)
+        blob(s * 0.52, 0.38, 0.98, 0.07, kp_c('giltl'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.03)
         for k in range(3): cyl(s * 0.5 + 0.0, 0.22, 2.2 + k * 0.0, 2.2 + 0.28 + (0.1 if k == 1 else 0), 0.06 - k * 0.0, kp_c('gilt'), mat=kp_gilt(), seg=4, r1=0.0) if False else None
     for i, (x, h) in enumerate(((-0.4, 0.22), (-0.2, 0.34), (0.0, 0.44), (0.2, 0.34), (0.4, 0.22))):
-        cyl(x, 0.3, 2.2, 2.2 + h, 0.07, kp_c('gilt'), mat=kp_gilt(), seg=4, r1=0.0)
-    box(-0.5, 0.2, 2.2, 0.5, 0.42, 2.26, kp_c('gilt'), mat=kp_gilt())
-    for z in (1.3, 1.6): box(-0.28, 0.14, z, 0.28, 0.17, z + 0.03, kp_c('gilt'), mat=kp_gilt())
-    for x, z in ((-0.7, 0.18), (0.7, 0.18)): box(x - 0.04, -0.6, z, x + 0.04, -0.57, z + 0.04, kp_c('giltd'), mat=kp_gilt())
+        cyl(x, -0.3, 2.2, 2.2 + h, 0.07, kp_c('gilt'), mat=kp_gilt(), seg=4, r1=0.0)
+    box(-0.5, -0.42, 2.2, 0.5, -0.2, 2.26, kp_c('gilt'), mat=kp_gilt())
+    for z in (1.3, 1.6): box(-0.28, -0.17, z, 0.28, -0.14, z + 0.03, kp_c('gilt'), mat=kp_gilt())
+    for x, z in ((-0.7, 0.18), (0.7, 0.18)): box(x - 0.04, 0.57, z, x + 0.04, 0.6, z + 0.04, kp_c('giltd'), mat=kp_gilt())
 
 def kp_lever(seed, on):
     rnd = random.Random(seed); sm = kp_stone(); sc = hexcol(KPAL['stone'][1])
