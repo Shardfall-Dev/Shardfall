@@ -7,6 +7,7 @@ import { audit } from '../auth/sessions';
 import { fail } from '../auth/guard';
 import type { RulesApi } from '../../../shared/game-rules-adapter';
 import { assertOwner, type Fence } from '../world/store';
+import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledger';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
   hp, stam, mana, position, hotbar, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
@@ -78,6 +79,10 @@ export class Characters {
           if (bad) throw new Error(`starter item ${it.item_def} failed its check: ${bad}`);
           await c.query('insert into game.items (character_id, container, slot, position, item_def, qty, props) values ($1,$2,$3,$4,$5,$6,$7)', [id, it.container, it.slot, it.position, it.item_def, it.qty, JSON.stringify(it.props)]);
         }
+        /* MP-02-04: the starter purse is a source, recorded with the character it is given to */
+        const purse = built.items.filter((it: any) => it.item_def === 'gold').reduce((g: number, it: any) => g + (it.qty | 0), 0);
+        await insertEntries(c, [new Ledger().entry({ realm: realmId, op: 'starter', actor: id, category: 'starter', gold: purse, moves: { [id]: purse },
+          items: built.items.map((it: any) => ({ def: it.item_def, qty: it.qty, to: id })), detail: { template: built.template, town: built.startingTown } })]);
         await audit(c, accountId, 'character.created', { characterId: id, realm: realmId, template: built.template, town: built.startingTown });
         return { character: await this.snapshotTx(c, accountId, id), replayed: false, notes: built.kitNotes };
       });
@@ -157,7 +162,7 @@ export class Characters {
      also (MP-02-02, LIVING_WORLD rule 7): more to write in the same transaction after the owner check, the realm's ground
      that an item came from or went to. If it throws, nothing is written. */
   async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
-    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>) {
+    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     await tx(this.db, async c => {
       if (fence) {
         await assertOwner(c, fence);
@@ -167,6 +172,7 @@ export class Characters {
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
         [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
+      await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
       await c.query('delete from game.items where character_id = $1', [characterId]);
       if (!rows.length) return;
       await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
@@ -185,5 +191,15 @@ export class Characters {
 
   async markPlayed(id: string) { await this.db.query('update game.characters set last_played_at = now() where id = $1', [id]); }
   /* purge characters past their recovery window (items cascade); frees their names */
-  async purge() { const r = await this.db.query('delete from game.characters where deleted_at is not null and purge_after <= now()'); return r.rowCount || 0; }
+  /* MP-02-04: the gold a purged character still held leaves the realm (a sink, one journal row each, in the same statement) */
+  async purge() {
+    const r = await this.db.query(`with gone as (delete from game.characters where deleted_at is not null and purge_after <= now() returning id, realm_id),
+        held as (select g.id, g.realm_id, coalesce((select sum(i.qty) from game.items i where i.character_id = g.id and i.item_def = 'gold'), 0)::bigint as gold from gone g),
+        logged as (insert into game.econ_journal (tx_id, realm_id, at, op, actor, category, gold, moves, detail)
+          select gen_random_uuid(), h.realm_id, now(), 'purge', h.id, 'purge', -h.gold, jsonb_build_object(h.id::text, -h.gold), '{}'::jsonb from held h where h.gold > 0 returning 1)
+      select (select count(*) from gone)::int as n, (select count(*) from logged)::int as logged`);
+    return r.rows[0] ? r.rows[0].n : 0;
+  }
+  /* MP-02-04: a character's saved retry keys of the last minutes (the gateway answers a retry of one, never applies it twice) */
+  recentRequests(characterId: string) { return recentRequests(this.db, characterId); }
 }

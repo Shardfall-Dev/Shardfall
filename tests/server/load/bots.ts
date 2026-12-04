@@ -10,6 +10,10 @@
    Since v0.81 (Server Stability v1) a third of the bots also fight: they take war mode and arm on the nearest creature they were
    shown, every few seconds, so the combat path (swings, creature blows, deaths, remains) runs under load. Any world system error
    during the run fails it, and so does any bot whose connection closes before the end.
+   The server's own health metrics (server/src/metrics.ts, the same numbers as GET /api/metrics) are printed after the run: tick
+   avg/p95/p99/max and lateness, time per system, event-loop delay, GC, memory, command latency, bytes per connection, queues and
+   database latency. The bots share this process, so event-loop and CPU numbers include the load generator (the backlog's
+   child-process split is a follow-up). Optional ceilings: MAX_P99_STEP_MS, MAX_LOOP_P99_MS.
    usage: BOTS=200 DURATION=20 [SCENARIO=crowd PILES=600] node --import tsx tests/server/load/bots.ts   (needs server/dev/docker-compose.yml) */
 import crypto = require('node:crypto');
 import WebSocket = require('ws');
@@ -88,6 +92,7 @@ interface Bot { ws: WebSocket; id: string; seq: number; bytes: number; states: n
     closedDuringRun: closed.length, closeReasons: [...new Set(closed.map(b => b.closed!.code + ' ' + b.closed!.reason))], protocolErrors: bots.reduce((a, b) => a + b.errors, 0),
     worldErrors: st.errors - base.errors, memoryMB: Math.round(process.memoryUsage().rss / 1048576) };
   console.log(JSON.stringify(out, null, 2));
+  const health = srv.app.world.metrics.snapshot() as any; console.log('server health metrics (MP-03-02):'); console.log(JSON.stringify(health, null, 2));
   for (const b of bots) b.ws.close();
   await srv.close();
   const fails: string[] = [];
@@ -97,6 +102,8 @@ interface Bot { ws: WebSocket; id: string; seq: number; bytes: number; states: n
   if (out.creatures < 300) fails.push(`only ${out.creatures} creatures in the world`);
   if (out.avgStepMs > LIMITS.avgStepMs) fails.push(`average tick ${out.avgStepMs} ms > ${LIMITS.avgStepMs} ms`);
   if (out.overruns > ticks * LIMITS.overrunShare) fails.push(`${out.overruns} of ${ticks} ticks overran 50 ms`);
+  if (process.env.MAX_P99_STEP_MS && health.tick.window.p99 > +process.env.MAX_P99_STEP_MS) fails.push(`tick p99 ${health.tick.window.p99} ms > ${process.env.MAX_P99_STEP_MS} ms`);
+  if (process.env.MAX_LOOP_P99_MS && health.eventLoop && health.eventLoop.p99Ms > +process.env.MAX_LOOP_P99_MS) fails.push(`event-loop p99 ${health.eventLoop.p99Ms} ms > ${process.env.MAX_LOOP_P99_MS} ms`);
   const expected = N * 20 * el; if (out.inputsApplied < expected * 0.9) fails.push(`only ${out.inputsApplied} of about ${Math.round(expected)} intents applied`);
   if (bots.some(b => b.states < el)) fails.push('a bot received fewer than one state message per second');
   if (SCENARIO === 'crowd') {

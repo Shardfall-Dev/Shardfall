@@ -96,9 +96,10 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Declared loss windows after this task** (owner decision D-04 still open for the numbers): a crash before a write commits loses that unconfirmed change (the player never got `saved`); position, stamina, wear and combat gains are saved every 30 s; an item picked up from the ground while the database fails, followed by a crash before the retry, can be lost (it is never duplicated). Two-party changes (trade, others' loot, PvP death) still need MP-02-04 before they ship.
 
 ### MP-02-04 ★ Transaction journal and command identity
-- **Priority** P0 (before trade or PvP) · **Model** Opus medium · **Status** BLOCKED on MP-02-03
+- **Priority** P0 (before trade or PvP) · **Model** Opus medium · **Status** DONE in its PR (vNEXT): [ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)
 - **Description** Append-only `game.econ_journal` (tx id, realm, actor, op, item ids, qty and gold deltas by owner, reason, correlation/request id, time) written in the same transaction as the change; command dedup by (session, request id) so a retry after reconnect returns the stored result; faucet/sink totals by category.
 - **Evidence** R-06. **Migration** additive table + indexes; retention policy noted for privacy.
+- **Done (vNEXT)** `game.econ_journal` (append-only by trigger) and the view `game.econ_totals`; `server/src/world/ledger.ts`. A character's rows go into its item transaction (taken at the snapshot, given back on failure); the ground's rows (loot, decay) go with the ground row (world save or a character's write with the ground). Sources: opening, starter, loot, shop_sell (unlimited online, D-03), reconcile; sinks: shop_buy, training, decay, purge. Boot opens each realm's journal once and reconciles the restored ground. Dedup by (character, retry key): keys read back from the journal at hello, so a retry after a restart is answered. Audit `GET /api/gm/economy` (supply by the journal vs. gold that exists, per holder). Tests `tests/server/ledger.test.ts`, `tests/server/unit/ledger.test.ts` (random-mix conservation), `tests/server/gm.test.ts`. Not done here: item-level conservation (every item id in one place) is MP-02-06; arrows used and items broken by wear are not journaled.
 
 ### MP-02-05 Item integrity on load and quarantine
 - **Priority** P1 · **Model** Sonnet medium · **Status** READY (small; can follow MP-01-01 in lane B)
@@ -106,7 +107,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-13. **Acceptance** a seeded qty-3 dagger row is quarantined on load and never re-saved; a duplicate id raises a metric.
 
 ### MP-02-06 Conservation harness and fault injection
-- **Priority** P1 · **Model** Opus medium · **Status** BLOCKED on MP-02-03
+- **Priority** P1 · **Model** Opus medium · **Status** READY (the gold side can use `auditSupply`, MP-02-04)
 - **Description** Seeded random workloads of drop/take/buy/sell/deposit across many bots with kill -9 and DB disconnects at random points; an invariant checker: every item id in exactly one place; total gold = start + recorded faucets − recorded sinks.
 
 ## Stage 03 — networking and performance
@@ -117,7 +118,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
 
 ### MP-03-02 Instrumentation
-- **Priority** P1 · **Model** Sonnet medium · **Status** READY
+- **Priority** P1 · **Model** Sonnet medium · **Status** PR open (`claude/project-thread-x9tpxq`): all but the child-process load generator, see `docs/server/METRICS.md`
 - **Description** `perf_hooks.monitorEventLoopDelay`, tick-duration histogram (p50/p95/p99/max), per-system ms, save-queue depth and oldest age, DB query latency, bytes and messages per client, reject reasons by code; run the load generator in a child process so server numbers are clean.
 - **Evidence** R-16, R-23. **Files** `world.ts` (stats only), `app.ts`, `gateway.ts`, `tests/server/load/bots.ts`.
 
