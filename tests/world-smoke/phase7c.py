@@ -139,7 +139,8 @@ with sync_playwright() as p:
   check(r['levels'] == 3 and r['started'] == 1, 'the Sunken Bell registers its three levels; two adventurers set out (an event)', r)
   check(r['shopped'] > r['band0'], f"they buy extra supplies first ({r['band0']} → {r['shopped']} bandages)", r)
   check(r['phase'] == 'in' and r['inBell'] >= 1, f"they travel there and go down into it ({r['t']} s)", r)
-  r = J(pg, """() => { const S = __SF, T = __T, X = window.__X, P = X.D.party; const k0 = P.kills; T.run(240, () => P.kills > k0); const killed = P.kills;
+  r = J(pg, """() => { const S = __SF, T = __T, X = window.__X, P = X.D.party; /* the trip's kills count from the dungeon door here: whatever the pair killed on the road (it depends on the dice) must not fill the trip, or 'enough for one trip' wins over the hurt rule this check is about */
+    for (const o of [X.a, X.b]) if (o.adv.exp) o.adv.exp.kills0 = o.adv.rec.kills; const k0 = P.kills = 0; T.run(240, () => P.kills > k0); const killed = P.kills;
     for (const o of [X.a, X.b]) { const d = S.SF.count(o.pack, 'draught'); if (d) S.SF.removeQty(o.pack, 'draught', d); } X.b.hp = Math.round(X.b.max * .3); X.b.adv.thinkAt = 0; X.a.adv.thinkAt = 0;
     T.run(30, () => P.phase === 'home'); const why = P.why, ph = P.phase; const t = T.run(1500, () => !S.EXP.parties.includes(P));
     return { killed, ph, why, t, ended: !S.EXP.parties.includes(P), aTown: X.a.adv.mode, resting: X.D.restUntil > S.GT, trips: X.D.trips, exp: !!X.a.adv.exp } }""")

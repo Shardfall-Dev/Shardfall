@@ -2098,10 +2098,90 @@ def kit_tithe_v1():
     K['wh_rack'] = (lambda: wh_rack(620), 100, 120, 50, 85, 'prop')
     return K
 
-EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1}
+# ---------------------------------------------------------------- Inn kit (inn-v1): hanging chandeliers for the common rooms
+# Hung from the ceiling beams (the kit's WALL_H, 2.35 m): the sprite's anchor is the floor point under the light, so the game places it
+# like any prop and the light hangs over the tables. Kind 'hang': outlined like a prop, but no ground shadow (nothing stands on the floor).
+# Helpers prefixed ic_; candle flames are emissive. No Ludo, no masks.
+IC_TOP = 2.35   # the ceiling: every chain starts here
+ICPAL = dict(oak='#6a4a2c', oakd='#45301c', oakl='#8a6440', iron='#2c2a2a', ironl='#4c4844', brass='#a8843e', brassd='#7a5c28',
+             wax='#e8dcc0', waxd='#cbb994', flame='#ffc46a', glass='#e8b060', soot='#1e1a18')
+def ic_c(k, j=0.0, rnd=None): return hexcol(ICPAL[k], j, rnd)
+def ic_iron(): return mat_color('ic_iron', rough=0.55, noise=0.25)
+def ic_oak(): return mat_color('ic_oak', rough=0.85, noise=0.4)
+def ic_brass(): return mat_color('ic_brass', rough=0.35, noise=0.2)
+def ic_glow(): return mat_color('ic_glow', rough=0.5, emit=4.0)
+
+def ic_chain(p0, p1, rnd, links=None):
+    a, b = Vector(p0), Vector(p1); n = links or max(3, int((b - a).length / 0.06)); im = ic_iron()
+    for i in range(n):
+        q0 = a.lerp(b, i / n); q1 = a.lerp(b, (i + 0.85) / n)
+        hd_beam(tuple(q0), tuple(q1), 0.02, 0.011, ic_c('iron', 0.08, rnd), im, twist=(math.pi / 2 if i % 2 else 0.0))
+
+def ic_candle(x, y, z, h, rnd, r=0.022):
+    """a tallow candle in an iron drip cup, lit"""
+    cyl(x, y, z - 0.012, z + 0.012, r * 1.9, ic_c('ironl'), mat=ic_iron(), seg=8)
+    cyl(x, y, z + 0.012, z + h, r, ic_c('wax', 0.05, rnd), mat=mat_color('ic_wax', rough=0.6), seg=7)
+    blob(x, y, z + 0.016, r * 1.4, ic_c('waxd', 0.05, rnd), mat=mat_color('ic_wax', rough=0.6), rnd=rnd, sub=1, squash=0.4, jitter=0.3)
+    blob(x, y, z + h + 0.04, r * 0.95, ic_c('flame'), mat=ic_glow(), rnd=rnd, sub=1, squash=1.9, jitter=0.0)
+
+def ic_ring(r, z, w, col, mat, seg=20):
+    """a flat ring (a wheel rim or an iron hoop) of square section w"""
+    for i in range(seg):
+        a0, a1 = i / seg * math.tau, (i + 1) / seg * math.tau
+        hd_beam((math.cos(a0) * r, math.sin(a0) * r, z), (math.cos(a1) * r, math.sin(a1) * r, z), w, w * 0.8, col, mat)
+
+def ic_wheel(seed):
+    """the cartwheel chandelier: an old oak wagon wheel hung flat on four chains, eight candles round the rim (the common room's light)"""
+    rnd = random.Random(seed); om = ic_oak(); im = ic_iron(); z = 1.95; R = 0.56
+    ic_ring(R, z, 0.07, ic_c('oak', 0.04, rnd), om, seg=24); ic_ring(R + 0.03, z - 0.01, 0.025, ic_c('iron'), im, seg=24)   # the felloe and its iron tyre
+    cyl(0, 0, z - 0.06, z + 0.06, 0.09, ic_c('oakd'), mat=om, seg=10); cyl(0, 0, z - 0.075, z + 0.075, 0.035, ic_c('iron'), mat=im, seg=8)   # the hub
+    for i in range(8): a = i / 8 * math.tau + 0.2; hd_beam((math.cos(a) * 0.08, math.sin(a) * 0.08, z), (math.cos(a) * (R - 0.02), math.sin(a) * (R - 0.02), z), 0.04, 0.03, ic_c('oakl', 0.06, rnd), om)
+    for i in range(8):
+        a = i / 8 * math.tau + 0.2 + math.pi / 8; ic_candle(math.cos(a) * R, math.sin(a) * R, z + 0.035, rnd.uniform(0.09, 0.17), rnd)
+    hz = 2.2   # four chains to a ring, one chain to the beam
+    for i in range(4): a = i / 4 * math.tau + 0.2; ic_chain((math.cos(a) * (R - 0.04), math.sin(a) * (R - 0.04), z + 0.03), (0, 0, hz), rnd)
+    cyl(0, 0, hz - 0.01, hz + 0.01, 0.04, ic_c('ironl'), mat=im, seg=8); ic_chain((0, 0, hz), (0, 0, IC_TOP), rnd)
+    box(-0.06, -0.06, IC_TOP - 0.02, 0.06, 0.06, IC_TOP, ic_c('iron'), mat=im)
+
+def ic_iron_crown(seed):
+    """the wrought-iron crown: two tiers of scrolled arms on a central rod, ten candles, a brass finial (the better inns)"""
+    rnd = random.Random(seed); im = ic_iron(); bm = ic_brass()
+    cyl(0, 0, 1.78, 2.2, 0.022, ic_c('iron'), mat=im, seg=8)
+    blob(0, 0, 1.8, 0.065, ic_c('brass', 0.04, rnd), mat=bm, rnd=rnd, sub=2, squash=1.2, jitter=0.02); hd_cone((0, 0, 1.75), (0, 0, 1.64), 0.03, 0.0, ic_c('brassd'), mat=bm, seg=8)
+    for tier, (z, R, n) in enumerate(((1.88, 0.5, 6), (2.08, 0.28, 4))):
+        ic_ring(R, z, 0.022, ic_c('iron'), im, seg=18)
+        for i in range(n):
+            a = i / n * math.tau + tier * 0.4; x, y = math.cos(a) * R, math.sin(a) * R
+            hd_beam((0, 0, z - 0.06), (x * 0.55, y * 0.55, z - 0.1), 0.02, 0.02, ic_c('iron'), im); hd_beam((x * 0.55, y * 0.55, z - 0.1), (x, y, z), 0.02, 0.02, ic_c('iron'), im)   # the arm, dipped and rising
+            blob(x * 0.55, y * 0.55, z - 0.13, 0.022, ic_c('iron'), mat=im, rnd=rnd, sub=1, squash=1.0, jitter=0.0)   # a scroll drop
+            ic_candle(x, y, z + 0.015, rnd.uniform(0.1, 0.16), rnd)
+    blob(0, 0, 2.22, 0.04, ic_c('brass'), mat=bm, rnd=rnd, sub=2, squash=1.0, jitter=0.02); ic_chain((0, 0, 2.24), (0, 0, IC_TOP), rnd, links=2)
+    box(-0.06, -0.06, IC_TOP - 0.02, 0.06, 0.06, IC_TOP, ic_c('iron'), mat=im)
+
+def ic_lantern(seed):
+    """a hanging lantern: an iron cage with horn panes round one candle, on a chain (passages, small rooms, over the bar)"""
+    rnd = random.Random(seed); im = ic_iron(); z0, z1 = 1.78, 2.02
+    box(-0.1, -0.1, z0, 0.1, 0.1, z0 + 0.02, ic_c('iron'), mat=im); hd_cone((0, 0, z1), (0, 0, z1 + 0.09), 0.13, 0.02, ic_c('iron'), mat=im, seg=4)
+    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)): box(sx * 0.1 - 0.012, sy * 0.1 - 0.012, z0, sx * 0.1 + 0.012, sy * 0.1 + 0.012, z1, ic_c('iron'), mat=im)
+    gm = mat_color('ic_horn', rough=0.4, emit=1.2)
+    for sx, sy, ax in ((0, -1, 'x'), (0, 1, 'x'), (-1, 0, 'y'), (1, 0, 'y')):
+        if ax == 'x': box(-0.088, sy * 0.095 - 0.004, z0 + 0.03, 0.088, sy * 0.095 + 0.004, z1 - 0.02, ic_c('glass', 0.03, rnd), mat=gm)
+        else: box(sx * 0.095 - 0.004, -0.088, z0 + 0.03, sx * 0.095 + 0.004, 0.088, z1 - 0.02, ic_c('glass', 0.03, rnd), mat=gm)
+    blob(0, 0, z0 + 0.12, 0.04, ic_c('flame'), mat=ic_glow(), rnd=rnd, sub=1, squash=1.7, jitter=0.0)
+    cyl(0, 0, z1 + 0.09, z1 + 0.13, 0.03, ic_c('ironl'), mat=im, seg=8, axis='z'); ic_chain((0, 0, z1 + 0.13), (0, 0, IC_TOP), rnd)
+    box(-0.05, -0.05, IC_TOP - 0.02, 0.05, 0.05, IC_TOP, ic_c('iron'), mat=im)
+
+def kit_inn_v1():
+    K = {}
+    K['ic_wheel'] = (lambda: ic_wheel(701), 100, 140, 50, 128, 'hang')
+    K['ic_crown'] = (lambda: ic_iron_crown(702), 90, 140, 45, 128, 'hang')
+    K['ic_lantern'] = (lambda: ic_lantern(703), 50, 130, 25, 118, 'hang')
+    return K
+
+EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1, 'crypt-v1': kit_crypt_v1, 'tithe-v1': kit_tithe_v1, 'inn-v1': kit_inn_v1}
 
 # ---------------------------------------------------------------- the kit
-# id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
+# id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree | hang (outlined, no ground shadow)
 def off(fn, ox=0.0, oy=0.0):
     def run(): CUR_OFF[0], CUR_OFF[1] = ox, oy; fn()
     return run

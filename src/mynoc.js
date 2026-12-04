@@ -202,6 +202,11 @@ function annInnFurnish(b, lm) {
     }
   });
   if (rows.length > 1) F('inn_settle_e', .95, rows[1]);
+  // hanging lights (inn-v1 kit, Blender): one style per inn over the tables, a lantern over the bar; each lights the room at night
+  const style = H(7, 7) % 2 ? 'ic_crown' : 'ic_wheel', nc = w >= 15 ? 3 : w >= 10 ? 2 : 1, cv = rows.length > 1 ? (rows[0] + rows[1]) / 2 : rows[0];
+  const hang = (spr, fx, fy, r) => { const p = F('hanging', fx, fy, { d: x + fx + y + fy + 1.2, extra: { spr } }); LIGHTS.push({ x: p.x, y: p.y, r }); return p; };
+  for (let i = 0; i < nc; i++) hang(style, Math.round((i + 1) * w / (nc + 1) * 2) / 2 + .5, cv, 5.5);
+  hang('ic_lantern', 2.6, 1.9, 3.5);
   // the guest chamber in an L wing: beds, chests, a rug and a candle
   if (b.wing && (door === 'N' || door === 'S')) {
     const wu = b.wing.at === 'E' ? w - b.wing.w : 0, wv = door === 'N' ? d : -b.wing.d, back = door === 'N' ? d + b.wing.d - 1.3 : wv + 1.3;
@@ -209,6 +214,7 @@ function annInnFurnish(b, lm) {
     for (let k = 0; k < 3; k++) { const u = 1.1 + k * 1.9; if (u > b.wing.w - .9) break; if ((wd === 'S' || wd === 'N') && Math.abs(u - du) < 1.3) continue; if ((wd === 'W' && u < 2.2) || (wd === 'E' && u > b.wing.w - 2.2)) continue; F('bed', wu + u, back); }
     if (wd !== 'W') F('chest', wu + .8, back - 1.6); if (wd !== 'E') F('chest', wu + b.wing.w - .9, back - 1.6);
     F('inn_rug', wu + b.wing.w / 2, door === 'N' ? d + 2.6 : wv + 3.4, { d: x + y + d + wv + 2 }); F('candles', wu + b.wing.w - .8, door === 'N' ? d + .9 : wv + b.wing.d - .8);
+    hang('ic_lantern', wu + b.wing.w / 2, wv + b.wing.d / 2, 3.5);
   }
 }
 /* customer side and work side of each interior (placeholder art keyed by id) */
@@ -346,6 +352,7 @@ const MYNOC_LMD = {
   inn_table(g, p) { envDraw(g, 'td_inn_table', p.x, p.y); }, inn_table_long(g, p) { envDraw(g, 'td_inn_table_long', p.x, p.y); }, inn_shelf(g, p) { envDraw(g, 'td_inn_shelf_bottles', p.x, p.y); },
   inn_hearth(g, p) { envDraw(g, 'td_inn_fireplace', p.x, p.y); }, inn_keg(g, p) { envDraw(g, 'td_inn_keg', p.x, p.y); }, inn_rug(g, p) { envDraw(g, 'td_inn_rug', p.x, p.y); },
   inn_settle_e(g, p) { envDraw(g, 'td_inn_settle_e', p.x, p.y); }, inn_chandelier(g, p) { envDraw(g, 'td_inn_chandelier', p.x, p.y, 1.75); },
+  hanging(g, p) { if (ENV_SPR[p.spr]) envDraw(g, p.spr, p.x, p.y); else envDraw(g, 'td_inn_chandelier', p.x, p.y, 1.75); },   // a light hung from the ceiling (inn-v1 kit; the sprite's anchor is the floor under it). Before the kit: the old painted chandelier
   inn_barrels(g, p) { envDraw(g, 'td_barrels', p.x, p.y); }, candles(g, p) { envDraw(g, 'td_candelabra', p.x, p.y); },
   mugs(g, p) { const [X, Y] = mynXY(p); for (const [ox, oy] of [[-5, 1], [3, -1], [9, 2]]) { g.fillStyle = '#8d9096'; g.fillRect(X + ox - 2, Y - 25 + oy, 5, 6); g.fillStyle = '#d9a441'; g.fillRect(X + ox - 1, Y - 25 + oy, 3, 2); g.fillStyle = '#6b6f75'; g.fillRect(X + ox + 3, Y - 23 + oy, 2, 3); } },
   stall(g, p) { mynBox(g, p.x - .1, p.y - 1.4, .2, 2.4, 22, MYC.timberL, MYC.timber, MYC.timberD); MYNOC_LMD.hay(g, { x: p.x + .9, y: p.y - .9 }); },

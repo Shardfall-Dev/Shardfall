@@ -169,16 +169,17 @@ function lifeTick(e, dt) {
   if (GT >= L.thinkAt) { const t0 = DEV.on ? performance.now() : 0; L.thinkAt = GT + .9 + (e.id % 10) * .02; if (L.prof === 'guard') guardThink(e); else if (L.prof === 'trader') traderThink(e); else lifeThink(e); if (DEV.on) LIFE.thinkMs += performance.now() - t0; }
   if (!e.nav && L.doing === 'sleep' && L.goal && L.goal.act === 'sleep' && (!P || Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 20)) { e.speed = 0; return; }   // v0.55: asleep at home, out of earshot: nothing to do until the next think (Mynoc's 40 residents)
   if (e.nav && e.nav.state === 'moving') {
-    const wg = L.sg || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
+    const wg = L.sg || L.via || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
     if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running')) L.wd = { d: gd, t: GT };   // a path still being searched is not a stall
     else if (GT - L.wd.t > 6 && wg) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
-      L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
+      L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5 && !storeyOf(e.x, e.y)) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
     navStep(e, dt * (L.hurry ? 1.35 : 1)); lifeSeparate(e); return; }
   if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0) && !L.sg) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
   e.speed = 0; if (L.prof !== 'trader') lifeDo(e, dt); lifeSeparate(e);
 }
 function lifeGo(e, g, o) {
   if (Math.hypot(g.x - e.x, g.y - e.y) < .5) { e.nav = null; return; }
+  const via = storeyVia(e, g); if (e.life) { if (e.life.via !== via) e.life.wd = null; e.life.via = via; } if (via) g = Object.assign({}, g, via);   // up to a bed or down from one: by the stair, one floor at a time (src/storeys.js storeyVia)
   navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000, pad: e.life && e.life.town === 'abeerdoom' && e.life.prof !== 'guard' && Math.hypot(g.x - e.x, g.y - e.y) > 90 ? 130 : undefined }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search, and a long one (over 90 m, so a detour round the river) a wider box; short walks keep the normal one (wide searches for every walk starved the wild creatures in the shared path queue)
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */

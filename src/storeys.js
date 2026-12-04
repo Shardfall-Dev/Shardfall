@@ -145,9 +145,61 @@ function storeyFurnish(st) {
     if (st.kind !== 'inn' && wi > want.length) break;
     solid.add(k); for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) near.add((y + oy) * W + x + ox);
     storeyPut(st, id, x + .5, y + .5, { d: x + y + 1 }); st.furn.push([id, x, y]); }
+  // hanging lanterns (inn-v1 kit): one in each guest room, one over a home's upper floor; no collider (they hang), a light at night
+  const lamp = (x, y) => { if (storeyPut(st, 'ic_lantern', x, y, { d: x + y + 1.2, col: false })) LIGHTS.push({ x: x + dx, y: y + dy, r: 3.5 }); };
+  if (st.rooms) for (let i = 0; i < st.rooms; i++) { const rx0 = B.x + i * 4, rx1 = i === st.rooms - 1 ? B.x + B.w : rx0 + 4; lamp((rx0 + rx1) / 2 + .5 * (i > 0), (B.y + 2 + B.y + B.h) / 2 + .5); }
+  else lamp(B.x + B.w / 2, B.y + B.h / 2);
 }
 /* which guest room a tile is in (inns with partitions): its 4-tile column south of the passage, else the passage (-1) */
 function storeyRoomOf(st, x, y) { const B = st.host; return st.rooms && y >= B.y + 2 && y < B.y + B.h ? Math.min(Math.floor((x - B.x) / 4), st.rooms - 1) : -1; }
+/* ---------- townsfolk upstairs (owner's choice 2026-12-04: guests sleep upstairs at the inn, house owners in their bedrooms) ----------
+   Each bed upstairs gets a sleeping place: a free tile beside it in the same room, in pocket coordinates, found once. Abeerdoom's schedules
+   send the night's sleep to the place 'bed' (src/abeerdoom-life.js ablPlace): a citizen whose house has an upper floor sleeps up there and
+   comes down in the morning; the King's Rest's lodgers sleep in their own guest rooms. Everyone else sleeps at home as before. The walk is an
+   ordinary navTo over the stair link (the travel graph already joins both ends): nothing new runs per tick, and a sleeper out of earshot
+   does nothing until the next think (townlife.js). */
+const STOREY_LODGERS = [];   // the King's Rest's guests (storeyLodgers)
+function storeyBeds(st) {
+  if (st.beds) return st.beds; st.beds = []; const npcT = { kind: 'npc' };
+  for (const [id, x, y] of st.furn || []) { if (id !== 'int_bed') continue; const room = storeyRoomOf(st, x, y);
+    for (const [ox, oy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const tx = x + ox, ty = y + oy, px = tx + .5 + st.dx, py = ty + .5 + st.dy;
+      if (!storeyFoot(st, tx, ty) || (st.hole && st.hole.has(ty * W + tx)) || storeyRoomOf(st, tx, ty) !== room || !canStand(npcT, px, py)) continue;
+      if (Math.hypot(px - st.landing.x, py - st.landing.y) < 1.2) continue;   // never on the landing
+      st.beds.push({ x: px, y: py, room, occ: null }); break; } }
+  return st.beds;
+}
+/* the bed an NPC sleeps in: a lodger's in his own room, a citizen's in his house (first come, first served), else none */
+function storeyBedFor(e) {
+  const L = e.life; if (!L) return null; if (L.bedAt !== undefined) return L.bedAt; L.bedAt = null;
+  const st = L.lodge || (L.home && L.home.b && L.home.b.storey) || null; if (!st || !st.stair) return null;
+  const free = q => !q.occ || q.occ.gone || !LIFE.npcs.includes(q.occ);   // a sleeper from an earlier world (a new character, a load) frees his bed
+  const beds = storeyBeds(st), b = (L.lodge ? beds.find(q => q.room === L.room && free(q)) : null) || beds.find(free);
+  if (b) { b.occ = e; L.bedAt = b; } return L.bedAt;
+}
+/* a townsperson's walk between an upper floor and anywhere else (lifeGo): to the stair foot on the street, up the stair, then on through the
+   pocket; or to the landing, down the stair, then on through the town. The stair itself is taken here the way the player's stair link takes
+   it (no fade): a step from the foot to the landing or back. So every search stays on one floor: no long box over the sea between the town
+   and the pockets, and no travel graph is built for it. Returns the waypoint to walk to first, or null to walk straight to the goal. */
+function storeyVia(e, g) {
+  if (!STOREYS.length) return null; const es = storeyOf(e.x, e.y), gs = storeyOf(g.x, g.y); if (es === gs) return null;
+  const hop = (p, q) => { if (Math.hypot(p.x - e.x, p.y - e.y) >= 1.5) return { x: p.x, y: p.y }; e.x = e._px = q.x; e.y = e._py = q.y; e.nav = null; return storeyVia(e, g); };
+  if (es) return es.landing && es.foot0 ? hop(es.landing, es.foot0) : null;   // down first (also on the way to another house's upper floor)
+  return gs.foot0 && gs.landing ? hop(gs.foot0, gs.landing) : null;
+}
+/* the King's Rest's lodgers: one in each guest room. Made after every other actor (the last line of populate), so no older actor's id moves;
+   an old save simply has no record for them. Offline only, like the rest of Abeerdoom's townsfolk (?ablife=off leaves them out too). */
+const STOREY_LODGER_NAMES = ['Rosamund Thorne, pilgrim', 'Gideon Vale, wool merchant', 'Briony Larch, minstrel', 'Brisa Tamworth, courier'];   // first names clash with nobody in Abeerdoom
+function storeyLodgers(npc) {
+  STOREY_LODGERS.length = 0; if (typeof ABL === 'undefined' || !ABL.on || !ABL.people.length) return;
+  for (const st of STOREYS) { if (st.kind !== 'inn' || !st.rooms || !st.stair) continue; const B = st.host;
+    for (let i = 0; i < Math.min(st.rooms, STOREY_LODGER_NAMES.length); i++) {
+      const p = lifeSpot({ id: 31 + i }, { x: B.cx, y: B.cy }, Math.max(1, Math.min(B.w, B.h) / 2 - .9)), home = { x: p.x, y: p.y, b: B };
+      const e = npc('resident', STOREY_LODGER_NAMES[i], p.x, p.y); e.town = 'abeerdoom'; lifeAdopt(e, 'lodger', 'abeerdoom', home, { x: p.x, y: p.y });
+      const L = e.life, off = (((e.id * 2654435761 >>> 0) / 4294967296) - .5) * .9; L.sched = ablShift(LIFE_SCHED.lodger, off);
+      L.lodge = st; L.room = i; L.inns = [st.id]; L.workKey = 'sq'; L.sn = 0; L.leg = 0; L.var = { p0: i % 2 ? 'em' : 'sq', p1: i % 2 ? 'sq' : 'em', p2: 'sq' };   // the Exchange and the East market, near the inn (long cross-river searches are slow)
+      STOREY_LODGERS.push(e); npcArm(e); lifeResume(e); }
+    break; }   // the King's Rest only, for now (one inn with guest rooms)
+}
 /* the wooden stair, drawn as stepped boxes (no art yet: a Blender stair piece can replace it, docs/design/BUILDING_SHAPES.md) */
 function drawStoreyStair(g, p) {
   const st = p.stair, s = st.stair; if (!s) return; const [s0, , s2] = s.t, n = 9, X = s.dir === 'x';
@@ -182,5 +234,5 @@ function storeyHides(p, G, inB, ST) {
 const storeyInB = () => P && (VIEW ? VIEW.host : insideBuild(P.x, P.y));
 function storeyHidden(q) { const G = q.grp && (q.grp.main || q.grp); return storeyHides(q, G, storeyInB(), VIEW); }
 function storeyRoofShown(B) { return storeyInB() !== B; }
-Object.assign(window.__SF, { storeyHidden, storeyRoofShown, viewPos, STOREYS, STOREY_PLAN, STOREY_SEA, storeyOf, genStoreys, pxOf });
+Object.assign(window.__SF, { storeyBeds, storeyBedFor, STOREY_LODGERS, LIGHTS, colBlocked, storeyHidden, storeyRoofShown, viewPos, STOREYS, STOREY_PLAN, STOREY_SEA, storeyOf, genStoreys, pxOf });
 Object.defineProperty(window.__SF, 'VIEW', { get: () => VIEW });

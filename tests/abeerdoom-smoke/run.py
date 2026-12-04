@@ -186,7 +186,7 @@ with sync_playwright() as p:
     pq = b.new_page(viewport={'width': 844, 'height': 390}); pq.on('pageerror', lambda e: errs.append(str(e))); pq.add_init_script(HOLD); pq.goto('file://' + f + q); pq.wait_for_timeout(400)
     pq.evaluate('localStorage.clear()'); pq.reload(); pq.wait_for_timeout(400); pq.evaluate("() => __CC.quick({ name: 'Tess', template: 'swordsman', town: 'abeerdoom' })"); pq.wait_for_timeout(700); return pq
   pq = life_page('?adv=off&tiers=off')
-  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, ab = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom'), mine = new Set(A.people.concat(A.guards)), named = ab.filter(e => !mine.has(e));
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, ab = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom'), mine = new Set(A.people.concat(A.guards, S.STOREY_LODGERS)), named = ab.filter(e => !mine.has(e));
     const first = e => e.name.replace(/^(Watchman|Watchwoman) /, '').split(/[ ,]/)[0], clash = [];
     for (const e of mine) { const f = first(e), same = S.ents.filter(o => o.kind === 'npc' && !o.gone && o !== e && (o.name.split(/[ ,]/)[0] === f || o.name.replace(/^(Watchman|Watchwoman) /, '').split(/[ ,]/)[0] === f)); if (same.length) clash.push([e.name, same.map(o => o.name)]); }
     const ids = S.ents.filter(e => !e.gone && e.actorId).map(e => e.actorId);
@@ -195,9 +195,9 @@ with sync_playwright() as p:
       geo: !!S.LIFE.towns.abeerdoom }; }""")
   check(r['people'] == 44 and r['guards'] == 8 and r['named'] >= 62 and r['namedLife'] == 0 and not r['clash'] and r['dup'] == 0 and r['sched'] == 0 and r['homes'] == 44 and r['inLife'] and r['geo'],
         'Abeerdoom has 44 citizens (ten locals of the acceptance follow-up, and six more in Stage 6: a groom and two travellers at the West Gate, three haulers at the mine) with their own homes and 8 shift guards on town life; the 62 named service NPCs have no routine; first names clash with nobody; its geometry is registered with town life', r)
-  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, mine = new Set(A.people.concat(A.guards)), named = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom' && !mine.has(e) && !e.gone);
+  r = pq.evaluate("""() => { const S = __SF, A = S.ABL, mine = new Set(A.people.concat(A.guards, S.STOREY_LODGERS)), named = S.ents.filter(e => e.kind === 'npc' && e.town === 'abeerdoom' && !mine.has(e) && !e.gone);
     const before = named.map(e => [e.x, e.y]); for (const m of S.ents) if (m.kind === 'mon') m.pacified = 1e12; S.P.hidden = true; S.P.stepBudget = 1e9;
-    const sec = S.WS.clock.secondsPerHour(), B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2);
+    const sec = S.WS.clock.secondsPerHour(), B = Object.values(S.AB.b), inB = (x, y) => !!S.storeyOf(x, y) || B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2);
     const quiet = { stroll: 1, dock: 1, tend: 1, serve: 1, haul: 1, patrol: 1 }; const viol = [], stuck = [], hist = new Map(), seen = { st: new Set() }; let noon = null, night = null; const outdoors = () => A.people.filter(e => !inB(e.x, e.y)).length;
     S.WS.clock.setHour(S.GT, 5.5); let tick = 0;
     for (let t = 0; t < 24 * sec; t += .05) { S.update(.05); tick++;
@@ -214,7 +214,7 @@ with sync_playwright() as p:
         f"the cargo run reached the market drop {r['events']['drops']} times and the guards changed shift {r['events']['handovers']} times", r)
   check(r['noon'] is not None and r['noon'] >= 14 and r['night'] == 0 and not r['moved'], f"the city is busy at noon ({r['noon']} citizens out of doors) and quiet at night ({r['night']}); every named NPC is still at their post", r)
   pq.close(); pt = life_page('?adv=off')   # with tiers on (the real game) a far citizen is placed by the schedule when it wakes: the same rule as after a load
-  r = pt.evaluate("""() => { const S = __SF, A = S.ABL, B = Object.values(S.AB.b), inB = (x, y) => B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2), out = {};
+  r = pt.evaluate("""() => { const S = __SF, A = S.ABL, B = Object.values(S.AB.b), inB = (x, y) => !!S.storeyOf(x, y) || B.some(b => x > b.x + .2 && x < b.x + b.w - .2 && y > b.y + .2 && y < b.y + b.h - .2), out = {};
     for (const h of [3, 8, 12, 15.5, 20]) { S.WS.clock.setHour(S.GT, h); for (const e of A.people) S.lifeResume(e); out[h] = A.people.filter(e => !inB(e.x, e.y)).length; }
     const spots = new Set(); S.WS.clock.setHour(S.GT, 12); for (const e of A.people) { S.lifeResume(e); spots.add(Math.round(e.x / 4) + ',' + Math.round(e.y / 4)); } out.spread = spots.size; return out; }""")
   check(r['3'] == 0 and r['12'] >= 14 and r['8'] >= 10 and r['20'] <= 36 and r['spread'] >= 10, f"by the clock: citizens out of doors {r['3']} at 03:00, {r['8']} at 08:00, {r['12']} at noon, {r['15.5']} in the afternoon, {r['20']} at 20:00, spread over {r['spread']} blocks", r)

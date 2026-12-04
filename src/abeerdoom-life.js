@@ -52,12 +52,13 @@ Object.assign(LIFE_LINES, {
 const ablTo = (a, b) => ((b - a) % 24 + 24) % 24;
 /* base schedules (validated with the others); a person's own copy is shifted by a seeded offset */
 Object.assign(LIFE_SCHED, {
-  citizen:   [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'p0'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
-  porter:    [[21, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
-  docker:    [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
-  gardener:  [[20, 5, 'sleep', 'home'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
-  scullion:  [[21, 4.5, 'sleep', 'home'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
-LIFE_SCHED.local = [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 13, 'stroll', 'loc'], [13, 14, 'eat', 'hall'], [14, 19, 'stroll', 'loc'], [19, 22.5, 'social', 'hall']];
+  citizen:   [[22.5, 6.5, 'sleep', 'bed'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'p0'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
+  porter:    [[21, 5.5, 'sleep', 'bed'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
+  docker:    [[22, 6, 'sleep', 'bed'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+  gardener:  [[20, 5, 'sleep', 'bed'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
+  scullion:  [[21, 4.5, 'sleep', 'bed'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
+LIFE_SCHED.local = [[22.5, 6.5, 'sleep', 'bed'], [6.5, 7.5, 'home', 'home'], [7.5, 13, 'stroll', 'loc'], [13, 14, 'eat', 'hall'], [14, 19, 'stroll', 'loc'], [19, 22.5, 'social', 'hall']];
+LIFE_SCHED.lodger = [[22.5, 7, 'sleep', 'bed'], [7, 8, 'eat', 'inn'], [8, 12, 'stroll', 'p0'], [12, 13, 'eat', 'hall'], [13, 17, 'stroll', 'p1'], [17, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'inn']];   // the King's Rest's guests (src/storeys.js storeyLodgers): breakfast and the evening in the inn, the night upstairs
 LIFE_SCHED.netmender = LIFE_SCHED.docker; LIFE_SCHED.groom = LIFE_SCHED.gardener; LIFE_SCHED.hauler = LIFE_SCHED.docker;
 LIFE_SCHED.traveller = LIFE_SCHED.citizen.map(([a, b, act, pl]) => [a, b, act, pl === 'sq' || pl === 'em' || pl === 'p0' ? 'wg' : pl]);
 const ablShift = (sched, off) => sched.map(([a, b, act, pl]) => [((a + off) % 24 + 24) % 24, ((b + off) % 24 + 24) % 24, act, pl]);
@@ -89,6 +90,8 @@ function ablPlace(e, place) {
     case 'mews': { const b = AB.b.mews; c = { x: b.cx, y: b.y + b.h + 2.5 }; r = 3.2; break; }
     case 'fishhall': { const b = AB.b.fishhall; c = lifeOutside(b); r = 2.2; break; }
     case 'cargo': return ablAnchor('dock_ship');
+    case 'bed': { const b = storeyBedFor(e); return b ? { x: b.x, y: b.y } : { x: L.home.x, y: L.home.y, b: L.home.b }; }   // asleep upstairs where the house has a storey (src/storeys.js), else at home as before
+    case 'inn': { const b = (L.lodge && L.lodge.host) || AB.b[L.inns[0]]; return lifeSpot(e, { x: b.cx, y: b.cy }, Math.max(1, Math.min(b.w, b.h) / 2 - .9)); }   // a lodger's own inn
     case 'hall': {   // lunch and supper spread over the five inns; after nine they are indoors
       const day = WS && WS.clock.dayAt ? WS.clock.dayAt(GT) : 1, h = hourOfDay(), b = AB.b[L.inns[((e.id * 7 + day * 3) >>> 0) % L.inns.length]];   // one of the three inns nearest home: no walks across the city for lunch
       if (h >= 21 || h < 5) return lifeSpot(e, { x: b.cx, y: b.cy }, Math.max(1, Math.min(b.w, b.h) / 2 - .9));
