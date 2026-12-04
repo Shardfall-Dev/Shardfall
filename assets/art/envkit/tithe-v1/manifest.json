@@ -1,0 +1,513 @@
+{
+ "atlases": {
+  "tithe": "assets/art/envkit/tithe-v1/atlas_tithe.png"
+ },
+ "colliders": {
+  "wh_altar": [
+   [
+    -1.2,
+    -0.85,
+    1.2,
+    0.85
+   ]
+  ],
+  "wh_altar_rg": [
+   [
+    -1.2,
+    -0.85,
+    1.2,
+    0.85
+   ]
+  ],
+  "wh_banner": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ],
+  "wh_bell": [
+   [
+    -0.95,
+    -0.25,
+    0.95,
+    0.25
+   ]
+  ],
+  "wh_brazier": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "wh_butcher": [
+   [
+    -0.8,
+    -0.42,
+    0.8,
+    0.42
+   ]
+  ],
+  "wh_butcher_rg": [
+   [
+    -0.8,
+    -0.42,
+    0.8,
+    0.42
+   ]
+  ],
+  "wh_cage_captive": [
+   [
+    -0.56,
+    -0.56,
+    0.56,
+    0.56
+   ]
+  ],
+  "wh_cage_open": [
+   [
+    -0.56,
+    -0.56,
+    0.56,
+    0.56
+   ]
+  ],
+  "wh_chandelier": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "wh_gibbet": [
+   [
+    -0.65,
+    -0.25,
+    -0.15,
+    0.25
+   ]
+  ],
+  "wh_gibbet_rg": [
+   [
+    -0.65,
+    -0.25,
+    -0.15,
+    0.25
+   ]
+  ],
+  "wh_head_spikes": [
+   [
+    -0.5,
+    -0.22,
+    0.5,
+    0.22
+   ]
+  ],
+  "wh_head_spikes_rg": [
+   [
+    -0.5,
+    -0.22,
+    0.5,
+    0.22
+   ]
+  ],
+  "wh_heads_chain": [
+   [
+    -1.1,
+    -0.12,
+    -0.9,
+    0.12
+   ],
+   [
+    0.9,
+    -0.12,
+    1.1,
+    0.12
+   ]
+  ],
+  "wh_heads_chain_rg": [
+   [
+    -1.1,
+    -0.12,
+    -0.9,
+    0.12
+   ],
+   [
+    0.9,
+    -0.12,
+    1.1,
+    0.12
+   ]
+  ],
+  "wh_hooks": [
+   [
+    -1.1,
+    -0.1,
+    -0.9,
+    0.1
+   ],
+   [
+    0.9,
+    -0.1,
+    1.1,
+    0.1
+   ]
+  ],
+  "wh_hooks_rg": [
+   [
+    -1.1,
+    -0.1,
+    -0.9,
+    0.1
+   ],
+   [
+    0.9,
+    -0.1,
+    1.1,
+    0.1
+   ]
+  ],
+  "wh_pillar": [
+   [
+    -0.34,
+    -0.34,
+    0.34,
+    0.34
+   ]
+  ],
+  "wh_pillar_broken": [
+   [
+    -0.34,
+    -0.34,
+    0.34,
+    0.34
+   ]
+  ],
+  "wh_rack": [
+   [
+    -0.6,
+    -0.08,
+    0.6,
+    0.1
+   ]
+  ],
+  "wh_tithe_bowl": [
+   [
+    -0.25,
+    -0.25,
+    0.25,
+    0.25
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "wh_altar": "prop",
+  "wh_altar_rg": "prop",
+  "wh_banner": "prop",
+  "wh_bell": "prop",
+  "wh_brazier": "prop",
+  "wh_butcher": "prop",
+  "wh_butcher_rg": "prop",
+  "wh_cage_captive": "prop",
+  "wh_cage_open": "prop",
+  "wh_candles": "prop",
+  "wh_chandelier": "prop",
+  "wh_channel": "wall",
+  "wh_channel_rg": "wall",
+  "wh_gibbet": "prop",
+  "wh_gibbet_rg": "prop",
+  "wh_grate": "wall",
+  "wh_head_spikes": "prop",
+  "wh_head_spikes_rg": "prop",
+  "wh_heads_chain": "prop",
+  "wh_heads_chain_rg": "prop",
+  "wh_hooks": "prop",
+  "wh_hooks_rg": "prop",
+  "wh_pillar": "prop",
+  "wh_pillar_broken": "prop",
+  "wh_pool": "wall",
+  "wh_pool_big": "wall",
+  "wh_pool_big_rg": "wall",
+  "wh_pool_rg": "wall",
+  "wh_rack": "prop",
+  "wh_tithe_bowl": "prop"
+ },
+ "kit": "tithe-v1",
+ "sprites": {
+  "wh_altar": [
+   "tithe",
+   2,
+   2,
+   166,
+   156,
+   66,
+   123
+  ],
+  "wh_altar_rg": [
+   "tithe",
+   170,
+   2,
+   166,
+   156,
+   66,
+   123
+  ],
+  "wh_banner": [
+   "tithe",
+   93,
+   160,
+   68,
+   122,
+   18,
+   115
+  ],
+  "wh_bell": [
+   "tithe",
+   440,
+   160,
+   104,
+   103,
+   39,
+   83
+  ],
+  "wh_brazier": [
+   "tithe",
+   216,
+   288,
+   69,
+   66,
+   19,
+   56
+  ],
+  "wh_butcher": [
+   "tithe",
+   2,
+   288,
+   105,
+   73,
+   40,
+   54
+  ],
+  "wh_butcher_rg": [
+   "tithe",
+   109,
+   288,
+   105,
+   73,
+   40,
+   54
+  ],
+  "wh_cage_captive": [
+   "tithe",
+   347,
+   160,
+   91,
+   108,
+   36,
+   90
+  ],
+  "wh_cage_open": [
+   "tithe",
+   237,
+   160,
+   108,
+   114,
+   43,
+   90
+  ],
+  "wh_candles": [
+   "tithe",
+   840,
+   288,
+   45,
+   27,
+   19,
+   18
+  ],
+  "wh_chandelier": [
+   "tithe",
+   546,
+   160,
+   81,
+   102,
+   26,
+   95
+  ],
+  "wh_channel": [
+   "tithe",
+   684,
+   288,
+   76,
+   40,
+   38,
+   21
+  ],
+  "wh_channel_rg": [
+   "tithe",
+   762,
+   288,
+   76,
+   40,
+   38,
+   21
+  ],
+  "wh_gibbet": [
+   "tithe",
+   608,
+   2,
+   89,
+   135,
+   29,
+   124
+  ],
+  "wh_gibbet_rg": [
+   "tithe",
+   2,
+   160,
+   89,
+   126,
+   29,
+   124
+  ],
+  "wh_grate": [
+   "tithe",
+   287,
+   288,
+   116,
+   59,
+   58,
+   30
+  ],
+  "wh_head_spikes": [
+   "tithe",
+   629,
+   160,
+   78,
+   89,
+   23,
+   77
+  ],
+  "wh_head_spikes_rg": [
+   "tithe",
+   709,
+   160,
+   78,
+   88,
+   23,
+   76
+  ],
+  "wh_heads_chain": [
+   "tithe",
+   338,
+   2,
+   133,
+   137,
+   43,
+   115
+  ],
+  "wh_heads_chain_rg": [
+   "tithe",
+   473,
+   2,
+   133,
+   137,
+   43,
+   115
+  ],
+  "wh_hooks": [
+   "tithe",
+   699,
+   2,
+   128,
+   129,
+   38,
+   110
+  ],
+  "wh_hooks_rg": [
+   "tithe",
+   829,
+   2,
+   128,
+   129,
+   38,
+   110
+  ],
+  "wh_pillar": [
+   "tithe",
+   163,
+   160,
+   72,
+   117,
+   22,
+   106
+  ],
+  "wh_pillar_broken": [
+   "tithe",
+   863,
+   160,
+   91,
+   74,
+   26,
+   63
+  ],
+  "wh_pool": [
+   "tithe",
+   887,
+   288,
+   57,
+   26,
+   28,
+   11
+  ],
+  "wh_pool_big": [
+   "tithe",
+   464,
+   288,
+   108,
+   43,
+   57,
+   21
+  ],
+  "wh_pool_big_rg": [
+   "tithe",
+   574,
+   288,
+   108,
+   43,
+   57,
+   21
+  ],
+  "wh_pool_rg": [
+   "tithe",
+   946,
+   288,
+   57,
+   26,
+   28,
+   11
+  ],
+  "wh_rack": [
+   "tithe",
+   789,
+   160,
+   72,
+   81,
+   22,
+   70
+  ],
+  "wh_tithe_bowl": [
+   "tithe",
+   405,
+   288,
+   57,
+   54,
+   17,
+   45
+  ]
+ }
+}
