@@ -6,7 +6,7 @@ export type Db = pg.Pool;
 export type Tx = pg.PoolClient;
 
 export function createPool(cfg: Pick<Config, 'databaseUrl' | 'databaseSsl'>): Db {
-  const pool = new pg.Pool({ connectionString: cfg.databaseUrl, ssl: cfg.databaseSsl || undefined, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, statement_timeout: 10_000, application_name: 'shardfall-server' } as pg.PoolConfig);
+  const pool = new pg.Pool({ connectionString: cfg.databaseUrl, ssl: cfg.databaseSsl || undefined, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000, statement_timeout: 10_000, idle_in_transaction_session_timeout: 15_000, application_name: 'shardfall-server' } as pg.PoolConfig);
   pool.on('error', err => { console.error('postgres pool error', err.message); });
   return pool;
 }

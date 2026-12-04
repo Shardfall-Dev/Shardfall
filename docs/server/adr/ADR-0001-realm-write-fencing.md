@@ -41,3 +41,17 @@ showed a fenced process committing a purchase after a newer process took the rea
 - `server/src/realtime/gateway.ts`: positions are saved one realm per write; on fencing the gateway refuses upgrades (503),
   hello and every message (`try_later`), closes every socket with 1013 and stops its saver; nothing more is written.
 - Account-level writes (sessions, roster, `last_played_at`) are unchanged, as decided above.
+- A fenced process also answers every non-GET `/api/*` request 503 `try_later`. World saves take the owner row `for share`
+  and update `saved_at` last, so character writes do not wait behind the upserts; the pool sets
+  `idle_in_transaction_session_timeout` (15 s) so a frozen old process cannot hold a takeover for long.
+
+### Known limits (security review of MP-02-01; follow-ups, not fixed here)
+- **A boot that never serves still takes the realm.** `claim` runs in `buildApp`, before `listen`: an accidental second
+  start that then fails (port in use) fences the healthy process, which now closes every socket. Run exactly one process per
+  realm (one replica, no auto-scaling). Follow-up: claim as the last step of boot, after the port is bound.
+- **Without a living world nothing is fenced** (`WORLD_CREATURES=false`): such a process must never point at a shared or
+  production database. Follow-up: refuse a fence-less position write when the realm has an `_owner` row.
+- **A realm opened after boot** is refused (`try_later`) on every hello until the process restarts (fail-closed).
+- **Split-stack window:** a giver's write that fails for another reason is retried later while the receiver's has
+  committed; a takeover in between makes the split permanent (a crash does the same today). Fixed by writing both sides of
+  a transfer in one transaction (MP-02-02/MP-02-03).

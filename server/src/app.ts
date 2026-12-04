@@ -93,6 +93,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   app.setNotFoundHandler((req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Not found.' } }));
 
+  /* MP-02-01: a replaced process changes nothing more over HTTP either (character create/delete/restore, account changes) */
+  app.addHook('preHandler', async (req, reply) => {
+    if (living && living.stats.fenced && req.method !== 'GET' && req.method !== 'HEAD' && req.url.startsWith('/api/')) return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Try again in a moment.' } });
+  });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));

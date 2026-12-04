@@ -56,10 +56,12 @@ export class PgWorldStore implements WorldStore {
   }
   async save(realmId: string, epoch: number, rows: SaveRow[], at: number): Promise<boolean> {
     return tx(this.db, async c => {
-      const o = await c.query(`update game.world_state set saved_at = to_timestamp($3::double precision / 1000) where realm_id = $1 and key = $2 and version = $4 returning version`, [realmId, OWNER, at, epoch]);
-      if (!o.rows[0]) return false;
+      /* the owner row is taken for share first and only updated last, so character writes are not held behind the upserts */
+      const o = await c.query(`select 1 from game.world_state where realm_id = $1 and key = $2 and version = $3 for share`, [realmId, OWNER, epoch]);
+      if (!o.rowCount) return false;
       for (const r of rows) await c.query(`insert into game.world_state (realm_id, key, version, data, saved_at) values ($1, $2, $3, $4::jsonb, to_timestamp($5::double precision / 1000))
         on conflict (realm_id, key) do update set version = excluded.version, data = excluded.data, saved_at = excluded.saved_at`, [realmId, r.key, r.version, r.json, at]);
+      await c.query(`update game.world_state set saved_at = to_timestamp($3::double precision / 1000) where realm_id = $1 and key = $2 and version = $4`, [realmId, OWNER, at, epoch]);
       return true;
     });
   }

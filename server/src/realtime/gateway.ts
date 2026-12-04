@@ -189,7 +189,7 @@ export class Gateway {
 
   private async onMessage(c: Conn, data: any, isBinary: boolean) {
     if (c.closed) return;
-    if (this.fenced) return this.refuseFenced(c);
+    if (this.fenced) { if (!c.noGrace) this.refuseFenced(c); return; }   // told once; the socket is closing
     if (!this.take(c)) { this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
     if (isBinary) { this.error(c, 'bad_frame', 'Text frames only.'); if (++c.violations > 5) this.close(c, P.CLOSE.PROTOCOL, 'protocol', true); return; }
     const r = P.parseClient(data.toString('utf8'));

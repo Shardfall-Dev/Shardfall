@@ -61,6 +61,7 @@ test('the Stage 00 probe: a purchase on a replaced process is refused, the datab
   assert.equal(a.app.living!.stats.fenced, true);
   assert.equal((await fetch(a.base + '/api/health')).status, 503);
   const again = await WsClient.open(a, p.c); assert.equal(again.w, null, 'a replaced process takes no new connection'); assert.equal(again.status, 503);
+  const made = await as(a, p.c).post(RT, creation(uniq('Late'))); assert.equal(made.status, 503, 'nor any HTTP change'); assert.equal(made.json.error.code, 'try_later');
 
   // A stops: it writes nothing on the way out (no last position or item save over B's world)
   await shut(a);
@@ -96,6 +97,14 @@ test('a write prepared under the old epoch is refused after the takeover, and a 
   let claimed: number | null = null; const claim = new PgWorldStore(a.db).claim(REALM).then(r => { claimed = r.epoch; });
   await sleep(400); assert.equal(claimed, null, 'the takeover waits for the write in flight');
   await c.query('commit'); await claim; assert.equal(claimed, old.epoch + 1); await c.end();
+
+  // the other order: a takeover in progress holds the owner row; a write that starts meanwhile waits and is then refused
+  const t = new pg.Client({ connectionString: a.dbUrl }); await t.connect(); await t.query('begin');
+  await t.query(`update game.world_state set version = version + 1 where realm_id = $1 and key = '_owner'`, [REALM]);
+  let refused: unknown = null; const late = a.app.chars.savePositions([{ id: p.ch.id, x: 2, y: 2, sect: 0, town: 'quay', stam: 1 }], { realmId: REALM, epoch: old.epoch + 1 }).catch(e => { refused = e; });
+  await sleep(300); assert.equal(refused, null, 'the write waits for the takeover'); await t.query('commit'); await late; await t.end();
+  assert.ok(isFenced(refused), 'and is refused once the takeover commits');
+  await a.db.query(`update game.world_state set version = $2 where realm_id = $1 and key = '_owner'`, [REALM, old.epoch + 1]);   // back to the epoch the rest of this test expects
 
   // (2) the same write, run after the takeover, is refused whole: nothing of it is kept
   const gold = await units(a.db, p.ch.id, 'gold'), n = items.length, before = await row(a.db, p.ch.id);
