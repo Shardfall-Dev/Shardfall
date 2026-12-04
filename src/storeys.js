@@ -176,16 +176,19 @@ function storeyBedFor(e) {
   const beds = storeyBeds(st), b = (L.lodge ? beds.find(q => q.room === L.room && free(q)) : null) || beds.find(free);
   if (b) { b.occ = e; L.bedAt = b; } return L.bedAt;
 }
-/* a walk between an upper floor and anywhere else goes by its stair foot: two short searches (the street to the foot, then up through the stair
-   link) instead of one whose box spans the sea between the town and the pockets, which runs out of nodes on a long walk. null: walk straight */
+/* a townsperson's walk between an upper floor and anywhere else (lifeGo): to the stair foot on the street, up the stair, then on through the
+   pocket; or to the landing, down the stair, then on through the town. The stair itself is taken here the way the player's stair link takes
+   it (no fade): a step from the foot to the landing or back. So every search stays on one floor: no long box over the sea between the town
+   and the pockets, and no travel graph is built for it. Returns the waypoint to walk to first, or null to walk straight to the goal. */
 function storeyVia(e, g) {
   if (!STOREYS.length) return null; const es = storeyOf(e.x, e.y), gs = storeyOf(g.x, g.y); if (es === gs) return null;
-  const f = (es || gs).foot0; if (!f || Math.hypot(f.x - e.x, f.y - e.y) < 1.5) return null;   // at the foot: the last leg goes straight through the link
-  return { x: f.x, y: f.y };
+  const hop = (p, q) => { if (Math.hypot(p.x - e.x, p.y - e.y) >= 1.5) return { x: p.x, y: p.y }; e.x = e._px = q.x; e.y = e._py = q.y; e.nav = null; return storeyVia(e, g); };
+  if (es) return es.landing && es.foot0 ? hop(es.landing, es.foot0) : null;   // down first (also on the way to another house's upper floor)
+  return gs.foot0 && gs.landing ? hop(gs.foot0, gs.landing) : null;
 }
 /* the King's Rest's lodgers: one in each guest room. Made after every other actor (the last line of populate), so no older actor's id moves;
    an old save simply has no record for them. Offline only, like the rest of Abeerdoom's townsfolk (?ablife=off leaves them out too). */
-const STOREY_LODGER_NAMES = ['Rosamund Thorne, pilgrim', 'Edric Vale, wool merchant', 'Wenna Larch, minstrel', 'Ancel Brigg, courier'];
+const STOREY_LODGER_NAMES = ['Rosamund Thorne, pilgrim', 'Gideon Vale, wool merchant', 'Briony Larch, minstrel', 'Brisa Tamworth, courier'];   // first names clash with nobody in Abeerdoom
 function storeyLodgers(npc) {
   STOREY_LODGERS.length = 0; if (typeof ABL === 'undefined' || !ABL.on || !ABL.people.length) return;
   for (const st of STOREYS) { if (st.kind !== 'inn' || !st.rooms || !st.stair) continue; const B = st.host;
