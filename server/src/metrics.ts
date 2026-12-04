@@ -7,6 +7,7 @@
      - database query latency (pool.query and transaction clients), pool occupancy.
    It is read through snapshot() (GET /api/metrics, the load test) and summary() (the periodic structured log line).
    Recording costs a few hundred nanoseconds; nothing here touches game state or saves. */
+import { integrityInfo } from './world/integrity';
 import { monitorEventLoopDelay, PerformanceObserver, performance, constants, type IntervalHistogram } from 'node:perf_hooks';
 
 const WINDOW = 2400;   // 2 minutes of 50 ms ticks
@@ -113,6 +114,7 @@ export class Metrics {
       saveQueue: (() => { let oldest = 0; const now = performance.now(); for (const t of this.saves.values()) { oldest = now - t; break; } return { depth: this.saves.size, oldestAgeMs: r3(oldest), completed: this.saveDone, failed: this.saveFailed, waitMs: this.saveWaitMs.stats(), runMs: this.saveRunMs.stats() }; })(),
       net: { bytesIn: this.bytesIn, bytesOut: this.bytesOut, msgsIn: this.msgsIn, msgsOut: this.msgsOut, slowConsumers: this.slowConsumers },
       db: { queries: this.db.queries, errors: this.db.errors, slow: this.db.slow, slowOverMs: this.db.slowMs, latency: this.dbMs.stats(), pool: dbPool ?? null },
+      integrity: integrityInfo(),   // MP-02-05: stored items quarantined at load (by reason), duplicate item ids reissued
       ...g,
     };
   }

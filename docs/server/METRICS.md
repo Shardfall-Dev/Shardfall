@@ -22,6 +22,7 @@ Lightweight and in-process: `server/src/metrics.ts`, no collector, no new servic
 | `saveQueue` | the gateway's ordered save queue (characters' items and positions, the world's own saves): `depth` (waiting or running), `oldestAgeMs`, jobs completed and failed, `waitMs` (queued until started) and `runMs` percentiles. |
 | `realtime` | connections, send-queue depth (messages, KB total and max, limit in KB), bytes buffered in sockets, movement intents queued (total, max), bytes out per connection per second (avg, p95, max). The send queue is flushed every tick, so its age is at most one tick. |
 | `db` | query latency (p50 / p95 / p99 / max over the last 2 400), count, errors, slow queries (> 250 ms), pool total / idle / waiting. Pool queries and transaction clients are both timed. |
+| `integrity` | stored item rows quarantined at load since start (`quarantined`, `byReason`) and duplicate item ids reissued (`dupIds`); MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md). |
 
 ## Not measured yet
 

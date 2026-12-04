@@ -90,12 +90,14 @@ function makeApi(SF) {
   }
 
   /* checkStoredItem(row) → null when an item record read back from the database still fits the rules (a known item id, a
-     whole positive quantity, a single unit for anything that does not stack, a real equipment slot), else the reason. */
+     whole positive quantity, a single unit for anything that does not stack, a real equipment slot that the item goes in),
+     else the reason. MP-02-05: a row that fails is quarantined when its character is loaded for play, never played. */
   function checkStoredItem(row) {
-    const d = SF.ITEMS[row.item_def]; if (!d) return 'unknown item';
+    const d = Object.prototype.hasOwnProperty.call(SF.ITEMS, row.item_def) ? SF.ITEMS[row.item_def] : null; if (!d) return 'unknown item';   // never 'constructor' and the like
     if (!Number.isSafeInteger(row.qty) || row.qty < 1) return 'bad quantity';
     if (!d.stack && row.qty !== 1) return 'stacked non-stackable';
     if (row.container === 'equip' && !EQ.SLOT[row.slot]) return 'bad slot';
+    if (row.container === 'equip' && d.slot !== row.slot) return 'wrong slot';
     return null;
   }
 

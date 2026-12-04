@@ -63,6 +63,20 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     return { realms: out };
   });
 
+  /* MP-02-05: stored items set aside at load because they no longer fit the rules (newest first; read-only). Restoring or
+     replacing one is a GM decision made by hand; docs/server/ITEM_INTEGRITY.md */
+  app.get<{ Querystring: { limit?: string } }>('/api/gm/quarantine', { preHandler: pre,
+    schema: { querystring: { type: 'object', additionalProperties: false, properties: { limit: { type: 'string', pattern: '^[1-9][0-9]{0,2}$' } } } } },
+  async req => {
+    const lim = Math.min(500, Number(req.query.limit) || 100);   // query strings are not coerced (app.ts ajv)
+    const r = await db.query(`select q.id, q.item_id, q.character_id, c.name as character_name, q.realm_id, q.container, q.slot, q.item_def, q.qty, q.props, q.reason, q.quarantined_at
+      from game.item_quarantine q left join game.characters c on c.id = q.character_id order by q.quarantined_at desc, q.id desc limit $1`, [lim]);
+    const total = Number((await db.query('select count(*) as n from game.item_quarantine')).rows[0].n);
+    await audit(db, req.sess!.account_id, 'gm.quarantine_read', { rows: r.rowCount });
+    return { total, items: r.rows.map((x: any) => ({ id: Number(x.id), itemId: x.item_id, characterId: x.character_id, characterName: x.character_name, realm: x.realm_id,
+      container: x.container, slot: x.slot, itemDef: x.item_def, qty: x.qty, props: x.props, reason: x.reason, at: x.quarantined_at })) };
+  });
+
   app.post<{ Body: { text: string } }>('/api/gm/broadcast', { preHandler: pre,
     schema: { body: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1, maxLength: 240 } } } } },
   async req => {
