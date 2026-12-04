@@ -107,7 +107,7 @@ export function depositGold(SF: any, ch: any): Result {
   return n ? { ok: true, gold: g } : { ok: false, reason: 'You carry no gold.' };
 }
 export function depositWorn(SF: any, ch: any, slot: string): Result {
-  if (!SF.EQ.SLOT[slot]) return { ok: false, reason: 'No such slot.' };
+  if (!Object.hasOwn(SF.EQ.SLOT, slot)) return { ok: false, reason: 'No such slot.' };
   if (!ch.equip[slot]) return { ok: false, reason: 'Nothing is worn there.' };
   const r = SF.EQ.unequipItem(ch, { slot }); if (!r.ok) return { ok: false, reason: cap1(r) };
   const t = SF.transfer(ch.pack, ch.bank, r.uid); return t.ok ? { ok: true } : { ok: false, reason: cap1(t) };

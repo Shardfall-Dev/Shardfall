@@ -73,7 +73,7 @@ export class Living {
   private timer: NodeJS.Timeout | null = null;
   private ownerTimer: NodeJS.Timeout | null = null;
   private checking: Promise<void> | null = null;
-  private fencedHooks: (() => void)[] = [];
+  private fencedHooks: ((why?: string) => void)[] = [];
   private saving: Promise<void> | null = null;
   private now: () => number; private log: Log;
   /* every write waits its turn behind the ones asked for before it (the gateway's save queue; alone, it runs at once) */
@@ -209,13 +209,13 @@ export class Living {
   /* MP-02-01 fencing. fenceFor: the realm and epoch a character or item write must carry (null: this process does not own
      that realm, so it must not write it). fence: this process has lost a realm; it stops for good. */
   fenceFor(realmId: string): Fence | null { const l = this.realms.get(realmId); return l && !this.stats.fenced ? { realmId, epoch: l.epoch } : null; }
-  fence(realmId: string, why: string) {
+  fence(realmId: string, why: string, msg?: string) {
     if (this.stats.fenced) return;
     this.stats.fenced = true; this.stop();
-    this.log('fatal', 'another server process has taken this realm (a newer epoch): this one stops serving players and saving, and must be stopped', { realm: realmId, epoch: this.realms.get(realmId)?.epoch, why });
-    for (const fn of this.fencedHooks) { try { fn(); } catch (e) { this.log('error', 'a fencing listener failed', { err: (e as Error).message }); } }
+    this.log('fatal', msg || 'another server process has taken this realm (a newer epoch): this one stops serving players and saving, and must be stopped', { realm: realmId, epoch: this.realms.get(realmId)?.epoch, why });
+    for (const fn of this.fencedHooks) { try { fn(msg); } catch (e) { this.log('error', 'a fencing listener failed', { err: (e as Error).message }); } }
   }
-  whenFenced(fn: () => void) { this.fencedHooks.push(fn); if (this.stats.fenced) fn(); }
+  whenFenced(fn: (why?: string) => void) { this.fencedHooks.push(fn); if (this.stats.fenced) fn(); }
   /* the periodic owner check: one primary-key read per realm. A database that cannot be read is not a takeover: it is logged
      and checked again next time (the writes themselves stay fenced in the database either way). */
   checkOwner(): Promise<void> {
