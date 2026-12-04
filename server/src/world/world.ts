@@ -310,7 +310,7 @@ export class World {
   /* the public face of an actor for actor.enter */
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
-  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), items: r.cont.items.map(publicItem) }; }
+  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0 }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max }; }
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
@@ -546,7 +546,7 @@ export class World {
     const id = o.id || this.coreOf(realmId).ids.seq(o.pile ? 'pile' : 'corpse');   // the stable id, kept through a restart (rule 8)
     const r: Remains = { id, until: 0, untilOf: NaN, kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1, slot: -1,
       cont: { cid: 'r' + this.nextNid, kind: o.pile ? 'pile' : 'corpse', items: o.items, ver: 0 }, name: o.name, mon: o.mon ?? null, owner: o.owner ?? null, ownerName: o.ownerName ?? null,
-      expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null };
+      expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null, watch: new Set(), fullSent: o.items.length > 0 };
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string) {
@@ -599,8 +599,34 @@ export class World {
   private remainsChanged(r: Remains) {
     r.cont.ver++;
     if (r.pile && !r.cont.items.length) { this.removeRemains(r); return; }
+    this.tellRemains(r);
+  }
+  /* MP-03-03 (R-19): what lies in remains is told only to those looking into them. A watcher who is gone, a ghost, in another
+     realm or beyond openReach (plus a step) stops watching and learns nothing more; everyone else in view hears only when the
+     remains go from holding something to empty or back (the glint the game draws), never what. */
+  private tellRemains(r: Remains) {
+    const items = r.cont.items.map(publicItem), full = items.length > 0, reach2 = (ITEMS.openReach + 1) ** 2;
+    for (const id of [...r.watch]) {
+      const v = this.actors.get(id);
+      if (!v || !v.viewing || v.ghost || v.realmId !== r.realmId || !v.known.has(r) || (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 > reach2) { r.watch.delete(id); continue; }
+      this.sink(v, 'remains', { nid: r.nid, full, items });
+    }
+    if (full === r.fullSent) return; r.fullSent = full;
     const r2 = this.viewRadius * this.viewRadius;
-    for (const v of this.actors.values()) if (v.viewing && v.realmId === r.realmId && v.known.has(r) && (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 <= r2) this.sink(v, 'remains', { nid: r.nid, items: r.cont.items.map(publicItem) });
+    for (const v of this.actors.values()) if (v.viewing && !r.watch.has(v.characterId) && v.realmId === r.realmId && v.known.has(r) && (v.s.x - r.s.x) ** 2 + (v.s.y - r.s.y) ** 2 <= r2) this.sink(v, 'remains', { nid: r.nid, full });
+  }
+  /* MP-03-03: a character looks into remains beside it (the same right as taking: its own body, or anyone's loot and piles) and
+     from then on hears their contents while it stays within openReach. Changes nothing, so it is never saved or confirmed. */
+  openRemains(characterId: string, nid: number | undefined): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
+    if (a.ghost) return 'Ghosts cannot handle items.';
+    const r = nid !== undefined ? this.remains.get(nid) : undefined;
+    if (!r || r.realmId !== a.realmId || !a.known.has(r)) return 'Those remains are gone.';
+    if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.openReach) return 'Move closer to look inside.';
+    if (r.owner && r.owner !== a.characterId) return `That is ${r.ownerName || 'someone'}'s body; only they can look inside.`;
+    r.watch.add(characterId);
+    this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true });
+    return null;
   }
   /* after any change to a character's items: identities fixed, movement follows the weight, the owner gets the new inventory,
      others see the new look if a worn piece changed, and the items are saved (now, or with the next save for wear and arrows) */
@@ -683,6 +709,7 @@ export class World {
       }
       case 'take': case 'takeall': {
         const n = remainsNear(); if (n.err) return n.err; const r = n.r!;
+        r.watch.add(a.characterId);   // MP-03-03: one who takes from it sees what is left (it held a UUID it could only have been shown)
         const all = cmd.op === 'takeall' ? r.cont.items.slice() : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
         if (!all.length) return cmd.op === 'takeall' ? 'Nothing left to take.' : 'That item is gone.';
         /* MP-02-03: what someone else has only just put down is theirs until their write commits (a few milliseconds) */
@@ -713,6 +740,7 @@ export class World {
         const r = EQ.mergeStacks(ch.pack, { from: f.uid, into: t.uid }); if (!r.ok) return cap1(r);
         this.inventoryChanged(a, true); return null;
       }
+      case 'open': return this.openRemains(characterId, cmd.from);   // MP-03-03: looks, moves nothing
       case 'mergeall': { const n = EQ.mergeAll(ch.pack); if (n) this.inventoryChanged(a, true); return n ? null : 'Nothing to merge.'; }
       default: return 'Unknown item command.';
     }
@@ -843,9 +871,7 @@ export class World {
     const a = s.a;
     this.sink(a, 'inv', inventoryOf(a.ch));
     if (lookChanged) this.event(a.realmId, a.s.x, a.s.y, { k: 'look', t: a.nid, equip: a.info.equip });
-    const r2 = this.viewRadius * this.viewRadius;
-    for (const o of s.remains) if (this.remains.has(o.r.nid))
-      for (const v of this.actors.values()) if (v.viewing && v.realmId === o.r.realmId && v.known.has(o.r) && (v.s.x - o.r.s.x) ** 2 + (v.s.y - o.r.s.y) ** 2 <= r2) this.sink(v, 'remains', { nid: o.r.nid, items: o.r.cont.items.map(publicItem) });
+    for (const o of s.remains) if (this.remains.has(o.r.nid)) this.tellRemains(o.r);   // MP-03-03: contents to its watchers only
   }
   /* the live inventory for a character that just (re)joined: the welcome's snapshot comes from the database, which can trail memory */
   sendInventory(characterId: string) { const a = this.actors.get(characterId); if (a && a.ch) this.sink(a, 'inv', inventoryOf(a.ch)); }
