@@ -12113,8 +12113,10 @@
    "anatomy": "biped-winged",
    "era": "classic",
    "eraBasis": "unverified",
-   "status": "b4",
-   "shardfall": [],
+   "status": "art1",
+   "shardfall": [
+    "daemon"
+   ],
    "community": {
     "str": [
      476,

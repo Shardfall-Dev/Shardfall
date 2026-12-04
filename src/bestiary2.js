@@ -50,7 +50,8 @@ const B2_REF = {   // mids of the reference ranges: hits, melee damage, melee sk
   cow: { hits: 18, dmg: 2.5, melee: 5.5, mr: 5.5, mag: 0, phys: 10, fame: 300, hides: 12, meat: 8, tame: 11.1, src: 'official+community' },
   sheep: { hits: 12, dmg: 1.5, melee: 5, mr: 5, mag: 0, phys: 7.5, fame: 300, meat: 3, tame: 11.1, src: 'official+community' },
   alligator: { hits: 53, dmg: 10, melee: 50.05, mr: 32.55, mag: 0, phys: 30, fame: 600, hides: 12, meat: 1, tame: 47.1, src: 'official+community' },
-  giant_serpent: { hits: 120.5, dmg: 12, melee: 70.05, mr: 32.55, mag: 0, phys: 32.5, fame: 2500, hides: 15, meat: 4, src: 'community' } };
+  giant_serpent: { hits: 120.5, dmg: 12, melee: 70.05, mr: 32.55, mag: 0, phys: 32.5, fame: 2500, hides: 15, meat: 4, src: 'community' },
+  daemon: { hits: 294.5, dmg: 10.5, melee: 70.05, mr: 90.05, mag: 75.05, phys: 52.5, fame: 15000, meat: 1, src: 'community' } };
 /* the Shardfall side. base: the Shardfall creature it is derived from · ref / baseRef: catalogue ids · art: whose sprite it uses
    · tint [r, g, b] multipliers and lift for sheet art, or col for procedural art · artScale · eco: overrides on the base profile
    · cast: spell circle · sf: Shardfall adjustments, each with its reason */
@@ -84,7 +85,9 @@ const B2 = {
   sheep:          { own: 1, base: 'deer', baseRef: 'hind', n: 'sheep', size: .9, set: { h: 44, speed: 2.8 }, eco: { f: 'wildlife', hab: ['plains'], hours: 'day', temper: 'passive', grp: [2, 3], social: 'herd', resp: 150 } },
   /* Gilt Maw (vNEXT): the two own-sheet reptiles of pack v1.3.0 get their stat lines (they were art only; the wilds already list them for the swamps) */
   alligator:      { own: 1, base: 'bear', baseRef: 'brown_bear', n: 'alligator', size: 1.25, set: { h: 46, speed: 3.0 }, skin: { hide_spined: [1, 2] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'territorial', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], resp: 240 }, why: 'UO alligators are slow on land; Shardfall walks them at 3.0' },
-  giant_serpent:  { own: 1, base: 'troll', baseRef: 'troll', n: 'giant serpent', size: 1.4, artScale: 1.1, set: { h: 64, speed: 3.4 }, poison: [3, .35], skin: { hide_spined: [1, 3] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'hostile', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], call: 0, resp: 300 }, why: 'UO giant serpents poison on the bite (Poisoning 70-100): Greater, about one bite in three' } };
+  giant_serpent:  { own: 1, base: 'troll', baseRef: 'troll', n: 'giant serpent', size: 1.4, artScale: 1.1, set: { h: 64, speed: 3.4 }, poison: [3, .35], skin: { hide_spined: [1, 3] }, eco: { f: 'predators', hab: ['swamp', 'dungeon'], hours: 'always', temper: 'hostile', prey: ['hare', 'deer'], social: 'solo', grp: [1, 1], call: 0, resp: 300 }, why: 'UO giant serpents poison on the bite (Poisoning 70-100): Greater, about one bite in three' },
+  /* Wyrmhold (vNEXT): the pack's own daemon sheet gets its stat line (it was art only); the Tithe's daemons and the Archdaemon come from it */
+  daemon:         { own: 1, base: 'gargoyle', n: 'daemon', size: 1.7, artScale: 1.3, set: { h: 130, speed: 3.6, diff: 92 }, cast: 6, adjust: { dmgK: 1.6 }, eco: { f: 'daemons', hab: ['dungeon'], hours: 'always', temper: 'hostile', agg: 1, cour: 1, int: .7, social: 'solo', grp: [1, 1], call: 10, flee: 0, resp: 600, sndNote: 'gargoyle takes as a stand-in (no daemon take yet)' }, why: 'UO daemons are Magery casters (Magery 70-80): circle 6. adjust dmgK 1.6: the UO ratio against the gargoyle gives the daemon no more melee than a gargoyle; Shardfall gives it claws that match its size. set diff 92: the derivation rates it 82, under the stone gargoyle (92) it outclasses; a circle 6 caster with 336 hp sits with the grave knight (94)' } };
 const B2_CAST = { 4: [9, 13], 5: [11, 16], 6: [13, 19] };   // spell damage by circle, before the creature-damage doubling (the wisp is 4, the Lich Lord's bolt 6)
 const B2_LOG = [];   // what the derivation did, for the audit doc and tests (window.__SF.B2_LOG)
 const b2r = (a, b) => (b ? a / b : 1);

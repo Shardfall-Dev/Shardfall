@@ -566,6 +566,8 @@ function applyBlow(A, t, opt) {
   // a loaded blade poisons through the wound only (SF.PROC.venomHit, shared with the simulator): a blow parried or absorbed to 0 spends no charge
   if (live && a === P) { const it = A.it, vt = SF.PROC.venomHit(it && it.venom, w, m.final); if (vt) { if (fighterAlive(t)) applyPoison(t, vt); if (!it.venom.charges) { delete it.venom; log('The venom on your weapon is spent.'); } } }
   if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.poison && R() < d.poison[1] && !(t === P && P.poisonImmune > GT)) applyPoison(t, d.poison[0]); }
+  // a creature whose blows open wounds (bleed: [total, chance, seconds], Wyrmhold's flayers): secondary damage over time, as a weapon's bleed
+  if (live && !A.player && a.kind === 'mon') { const d = MON[a.type]; if (d && d.bleed && fighterAlive(t) && R() < d.bleed[1]) SF.PROC.addBleed(t, a, d.bleed[0], d.bleed[2] || 6, GT); }
   if (p) { if (p.def.pre) procFeedback(a, t, p.def, ''); else if (fighterAlive(t) || p.id === 'cleave') applyProcEffects(A, t, p, m, v, pvp); }
   // the wide arc (crescent blade, scythe): one more foe takes a share of every hit, as secondary damage
   if (live && A.player && w.inn && w.inn.arc && !opt.ranged) { const f = cleaveFoes(a, t, w.reach, 1)[0]; if (f) secondaryBlow(a, f, v * w.inn.arc, 'phys', w); }
@@ -620,7 +622,7 @@ function arrowLands(s) {
 function nearestVisibleEnemy(maxD) {
   let best = null, bd = maxD || 15;
   for (const e of ents) { if (e.kind !== 'mon' || !alive(e) || e.hidden) continue; const d = dist(e, P); if (d >= bd || !los(P, e)) continue;
-    const sx = (SX(e.x, e.y) - CAM.x) / CAM.f, sy = (SY(e.x, e.y) - CAM.y) / CAM.f; if (sx < 0 || sy < 0 || sx > VW || sy > VH) continue; bd = d; best = e; }
+    const q = pxOf(e.x, e.y), sx = (q[0] - CAM.x) / CAM.f, sy = (q[1] - CAM.y) / CAM.f; if (sx < 0 || sy < 0 || sx > VW || sy > VH) continue; bd = d; best = e; }
   return best;
 }
 /* a selected townsperson stays the target; aim assist only ever picks creatures */
@@ -1252,6 +1254,7 @@ function levelOf(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV 
 function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
   const lv = levelOf(x, y); if (lv) return lv.zone;
+  { const st = storeyOf(x, y); if (st) return zoneAt(x - st.dx, y - st.dy); }   // upstairs is the town it stands in
   if (Math.hypot(x - ZONES.bellsite.cx, y - ZONES.bellsite.cy) < ZONES.bellsite.r + 4) return 'bell';
   if (x >= SW || y >= SW) return annZone(x, y);
   const cz = cemZoneAt(x, y); if (cz) return cz;
@@ -1362,12 +1365,14 @@ function genWorld() {
   genLiarsKeep();   // Liar's Keep's three levels and its open door (src/liarskeep.js; own seeded stream, after Hollowdeep, nothing else moves)
   genGiltMaw();   // Gilt Maw's three levels and its open cave (src/giltmaw.js; own seeded stream, after Liar's Keep, nothing else moves)
   genSorrowstone();   // Sorrowstone's four levels and its open crypt (src/sorrowstone.js; own seeded stream, after Gilt Maw, nothing else moves)
+  genWyrmhold();   // Wyrmhold's four levels and its open cave (src/wyrmhold.js; own seeded stream, after Sorrowstone, nothing else moves)
   genCemeteries();   // a cemetery outside every town (src/cemeteries.js; fixed plots, no dice), before the decoration fills the towns
   townDecor();   // the town decoration kit: street furniture, greenery, yards and shop displays (src/towndecor.js)
   if (KIT_PROOF) kitProof();   // developer flag ?kit=proof: the mining-kit street corner (src/envkit.js)
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
+  genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -1683,21 +1688,22 @@ function envTall(g, t, x, y) {
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const inB = P && insideBuild(P.x, P.y), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block
-  if (p.roof) { const inside = inB === G; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
-  envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === G ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);
+  const ST = VIEW, inB = P && (ST ? ST.host : insideBuild(P.x, P.y)), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
+  if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
+  if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
+  envDraw(g, p.id, p.x, p.y, p.h, p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);   // a partition upstairs fades only over you
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
 const HIDE_REACH = 5.5;   // storey + roof height in (x+y) units: HH = 16 px per unit
 function hidesPlayer(wx, wy, d, reach, wide) {
-  if (!P) return false;
-  const du = (wx - wy) - (P.x - P.y), ds = (wx + wy) - (P.x + P.y);
-  return d > P.x + P.y && Math.abs(du) <= (wide || 1.1) && ds > 0.05 && ds <= reach;
+  if (!P) return false; const px = VIEW ? P.x - VIEW.dx : P.x, py = VIEW ? P.y - VIEW.dy : P.y;   // upstairs: from the place over the host building
+  const du = (wx - wy) - (px - py), ds = (wx + wy) - (px + py);
+  return d > px + py && Math.abs(du) <= (wide || 1.1) && ds > 0.05 && ds <= reach;
 }
-function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5); }
+function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5 + (p.up ? STOREY_PX / HH : 0)); }   // an upper wall reaches a storey higher
 /* roof tiles over the player fade tile by tile, so only the part of a building the player is behind goes see-through */
-function roofTileHides(b, x, y) { return P && P.x > b.x - 3 && P.x < b.x + b.w + 3 && P.y > b.y - 8 && P.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2, 4.5) && Math.hypot(x - P.x, y - P.y) < 8; }
+function roofTileHides(b, x, y, lift) { const u = lift ? STOREY_PX / HH : 0, vp = VIEW ? { x: P.x - VIEW.dx, y: P.y - VIEW.dy } : P; return P && vp.x > b.x - 3 && vp.x < b.x + b.w + 3 + u && vp.y > b.y - 8 - u && vp.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2 + u, 4.5) && Math.hypot(x - vp.x, y - vp.y) < 8 + u; }
 /* ---- town dressing: props with small colliders ---- */
 function dressQuay() {
   const prop = (id, x, y) => place(id, x, y, { col: true });
@@ -2219,7 +2225,9 @@ function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone 
 function worldTick(dt) {
   // stairs between the surface and the Sunken Bell levels
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
-  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
+  if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
+    else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
@@ -2994,7 +3002,7 @@ function drawEnt(e) {
   if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller (not part of the puller's name height)
   const c0 = ctx; NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; ctx = c0; }
   e._npF = NPM.frame; if (NPM.minY === Infinity) return;
-  const h = cl(SY(e.x, e.y) - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
+  const h = cl(pxOf(e.x, e.y)[1] - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
 /* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.82); a target you only selected
    keeps the ground ring. The sprite is drawn into a scratch canvas with the back buffer's own transform, its silhouette is laid
@@ -3093,20 +3101,25 @@ function darkness() { return lightNow().dark; }   // kept for callers; the light
 const PXF = '"Pixelify Sans", ui-monospace, monospace';
 function render() {
   if (!P) return; const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
-  let camX = SX(P.x, P.y) - vw / 2, camY = SY(P.x, P.y) - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX; CAM.y = camY; CAM.f = DPR / DP; NPM.frame++;
-  const inDun = levelAt(Math.floor(P.x), Math.floor(P.y)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
+  /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
+     the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
+  const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
+  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
+  const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = PIECES.get(y * W + x); if (pc) for (const p of pc) if (!inDun || p.dun) vis.push({ d: p.d, p }); }   // underground: only a level's own props (p.dun), and nothing outside the level
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
-  for (const e of ents) if (e.kind === 'corpse' && !e.gone) drawCorpse(e);
-  for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); if (X < camX - 100 || X > camX + vw + 100 || Y < camY - 20 || Y > camY + vh + 120) continue; vis.push({ d: e.x + e.y, e }); }
-  vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) drawEnt(v.e); else if (v.p) drawPiece(ctx, v.p); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
-  drawEffects();
-  drawLight(LW, LH, camX, camY); devDraw(camX, camY);
+  if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
+  const eSt = e => STOREYK.size ? storeyOf(e.x, e.y) : null, inPk = (e, es) => ST ? (es === ST ? 1 : es || ST.foot.has(Math.floor(e.y) * W + Math.floor(e.x)) ? -1 : 0) : es ? -1 : 0;   // 1: upstairs with you, -1: out of sight
+  for (const e of ents) if (e.kind === 'corpse' && !e.gone) { const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
+  for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
+  vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
+  if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
+  drawLight(LW, LH, CAM.x, CAM.y); devDraw(camX, camY);
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
-  drawOverlay(camX, camY);
+  drawOverlay(CAM.x, CAM.y);
 }
 /* ---- overhead names, health bars, telegraphs and speech: one screen-space pass after the world (v0.58, src/nameplate.js) ----
    On by default for every actor drawn this frame (Menu → Names turns it back to the old rule: the selected actor and people nearby).
@@ -3150,7 +3163,7 @@ function npOverlay(g, S) {
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
-  const g = mctx; g.setTransform(DPR, 0, 0, DPR, 0, 0); const S = (wx, wy) => [(SX(wx, wy) - camX) / CAM.f, (SY(wx, wy) - camY) / CAM.f]; g.textAlign = 'center';
+  const g = mctx; g.setTransform(DPR, 0, 0, DPR, 0, 0); const S = (wx, wy) => { const q = pxOf(wx, wy); return [(q[0] - camX) / CAM.f, (q[1] - camY) / CAM.f]; }; g.textAlign = 'center';
   const [px, py] = S(P.x, P.y);
   annOverlay(g, S);
   npOverlay(g, S);
@@ -3178,11 +3191,11 @@ function buildMini() { const c = document.createElement('canvas'); c.width = W; 
   for (let i = 0; i < W * H; i++) { const c3 = col[map[i]] || [0, 0, 0]; id.data[i * 4] = c3[0]; id.data[i * 4 + 1] = c3[1]; id.data[i * 4 + 2] = c3[2]; id.data[i * 4 + 3] = 255; } g.putImageData(id, 0, 0); miniImg = c; miniCtx = $('#mini').getContext('2d'); }
 function drawMini() {
   if (!miniCtx || !P) return; const s = 180, sc = 2.2, g = miniCtx; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip(); g.fillStyle = '#0a1a30'; g.fillRect(0, 0, s, s); g.imageSmoothingEnabled = false;
-  g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); g.drawImage(miniImg, -P.x, -P.y);   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
+  g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); const VP = viewPos(); g.drawImage(miniImg, -VP.x, -VP.y);   // upstairs: the place over the building   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
   annMiniDraw(g);
   shopMiniDraw(g, sc);   // shop and service badges (v0.87)
-  if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - P.x, dy = e.y - P.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
-  for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - P.x - 2, sh.y - P.y - 2, 4, 4); }
+  if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - VP.x, dy = e.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
+  for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - VP.x - 2, sh.y - VP.y - 2, 4, 4); }
   g.restore(); g.strokeStyle = '#c8a860'; g.lineWidth = 3; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1.5, 0, 7); g.stroke();
   const [ux, uy] = mapHeading(P); g.save(); g.translate(s / 2, s / 2); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(ux * 9, uy * 9); g.lineTo(-ux * 6 - uy * 6, -uy * 6 + ux * 6); g.lineTo(-ux * 2, -uy * 2); g.lineTo(-ux * 6 + uy * 6, -uy * 6 - ux * 6); g.closePath(); g.stroke(); g.fill(); g.restore();
   compassN(g, s / 2 + (s / 2 - 13) * MAPK, s / 2 - (s / 2 - 13) * MAPK, 11);   // north sits up-right on the turned map
@@ -3451,6 +3464,7 @@ function optionsPanel() {
   h += row('Remember window positions', onoff('optremember', SETTINGS.winRemember !== false));
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
+  h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
   h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>';
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
   h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
@@ -3521,6 +3535,7 @@ const ACT = {
   zoom: () => { ZOOM = ZOOMS[(ZOOMS.indexOf(ZOOM) + 1) % ZOOMS.length]; resize(); renderPanel(); }, mirror: () => { SETTINGS.mirror = !SETTINGS.mirror; document.body.classList.toggle('mirror', SETTINGS.mirror); saveSettings(); renderPanel(); },
   speak: () => chatOpen(),
   names: () => { SETTINGS.names = SETTINGS.names === false; saveSettings(); renderPanel(); },
+  optgore: () => { SETTINGS.gore = SETTINGS.gore === 'reduced' ? 'full' : 'reduced'; saveSettings(); if (typeof whGoreApply === 'function') whGoreApply(); renderPanel(); },
   sprintt: () => { SETTINGS.stickSprint = !SETTINGS.stickSprint; saveSettings(); renderPanel(); }, sprint: () => { if (P.ghost) return; if (!P.sprintOn && P.stam < 5) return log('Too tired to sprint.', '#ffb070'); P.sprintOn = !P.sprintOn; }, mute: () => { muted = !muted; SETTINGS.muted = muted; saveSettings(); SFXA.setMuted(muted); renderPanel(); }, music: () => { SFXA.musicOn = !SFXA.musicOn; SETTINGS.music = SFXA.musicOn; saveSettings(); renderPanel(); }, savenow: () => { log(save() ? 'Saved.' : 'Save failed. Check browser storage.'); },
   wipe: () => { const el = $('#panel .pb'); if (!el.querySelector('[data-a=wipe2]')) el.insertAdjacentHTML('beforeend', '<p>Delete this character for good? ' + btn('wipe2', 'Yes, delete', {}, 'on') + '</p>'); }, wipe2: () => { const why = wipeRefused(); if (why) { closePanel(); return log(why, '#ff6a5a'); } try { localStorage.removeItem(SAVEKEY); deletingSave = true; } catch (e) { return log('Could not delete the saved character.'); } location.reload(); },
   rotok: () => { $('#rot').hidden = true; ROTOK = true; },
@@ -4097,7 +4112,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]
 
 /* ---------- touch / mouse input ---------- */
 function screenToWorld(sx, sy) { const wx = sx * CAM.f + CAM.x, wy = sy * CAM.f + CAM.y; return { x: (wx / HW + wy / HH) / 2, y: (wy / HH - wx / HW) / 2, wx, wy }; }
-function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
+function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden || storeyHiddenE(e)) continue; const [X, Y] = pxOf(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
   if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)
