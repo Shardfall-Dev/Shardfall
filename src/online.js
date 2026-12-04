@@ -495,6 +495,10 @@ function owVitals(y) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'refused') { log(p.reason || 'Not now.', '#ffb070'); return; }
+  /* MP-02-03: item and counter commands are confirmed once the server's database holds them; a failed write is told at once
+     and confirmed late when the retry is in */
+  if (p.k === 'unsaved') { log(p.reason || 'The server could not save that yet.', '#ffb070'); return; }
+  if (p.k === 'saved') { if (p.late) log('Saved.', '#a0e0a0'); return; }
   if (p.k === 'tele' && a && a.kind === 'mon') { a.state = 'tele'; a.st = GT; a.atkSt = GT; a.atkRow = a.sect || 0; a.mode = 'melee'; a.recUntil = GT + (p.dur || .6) + 2; return; }
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && a.kind === 'mon') { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }

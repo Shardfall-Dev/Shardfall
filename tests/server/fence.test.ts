@@ -38,7 +38,7 @@ async function player(srv: TestServer, near: string) {
 const as = (srv: TestServer, c: Client) => { const o = new Client(srv.base); o.cookies = c.cookies; o.csrf = c.csrf; return o; };
 async function join(srv: TestServer, c: Client, id: string) { const { w } = await WsClient.open(srv, c); assert.ok(w, 'upgrade'); w!.send('hello', { characterId: id }); await w!.wait(m => m.type === 'welcome'); return w!; }
 const keeperIn = (w: WsClient, name: string) => w.wait(m => m.type === 'actor.enter' && m.p.kind === 'npc' && m.p.name === name, 5000);
-async function counter(w: WsClient, p: object) { const id = w.send('counter', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat'); return r ? r.p.reason : null; }
+async function counter(w: WsClient, p: object) { const id = w.send('counter', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
 async function units(db: pg.Pool, id: string, def: string) { return Number((await db.query(`select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2 and container = 'pack'`, [id, def])).rows[0].n); }
 async function row(db: pg.Pool, id: string) { return (await db.query('select state_version, position, updated_at from game.characters where id = $1', [id])).rows[0]; }
 const epochOf = (s: TestServer) => s.app.living!.info().realm.find(r => r.id === REALM)!.epoch;

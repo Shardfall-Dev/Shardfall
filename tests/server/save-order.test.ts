@@ -47,7 +47,7 @@ const welcomed = (w: WsClient) => w.wait(m => m.type === 'welcome', 8000);
 const units = async (id: string, def: string) => Number((await srv.db.query(`select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2 and container = 'pack'`, [id, def])).rows[0].n);
 const skillDb = async (id: string, k: string) => { const s = (await srv.db.query('select skills from game.characters where id = $1', [id])).rows[0].skills; return s[k] ? s[k].v : 0; };
 const live = (w: WsClient, def: string) => { const inv = [...w.msgs].reverse().find(m => m.type === 'inv'); return inv ? inv.p.pack.filter((i: any) => i.itemDef === def).reduce((n: number, i: any) => n + i.qty, 0) : -1; };
-async function cmd(w: WsClient, p: any) { const id = w.send('counter', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat'); return r ? r.p.reason : null; }
+async function cmd(w: WsClient, p: any) { const id = w.send('counter', p); await sleep(250); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
 const gusIn = (w: WsClient) => w.wait(m => m.type === 'actor.enter' && m.p.kind === 'npc' && m.p.name === GUS, 5000);
 const failWrites = (tbl: 'items' | 'characters', id: string) => srv.db.query('insert into public.sf_fail (tbl, id) values ($1, $2)', [tbl, id]);
 const healWrites = () => srv.db.query('delete from public.sf_fail');

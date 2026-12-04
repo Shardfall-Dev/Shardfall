@@ -18,7 +18,8 @@ import crypto = require('node:crypto');
 
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000,
   maxPileItems: 4000,   // dropped stacks a realm's ground holds at most (a bound on the saved row, not a game rule)
-  pileCap: 200 };       // stacks in one pile; a further drop on that spot starts a new pile (MP-02-02: every pile restores whole)
+  pileCap: 200,         // stacks in one pile; a further drop on that spot starts a new pile (MP-02-02: every pile restores whole)
+  dropsPerLife: 400 };  // drops one character may make within a pile's life (MP-02-03): no single player can hold maxPileItems
 
 export interface Remains {
   kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
