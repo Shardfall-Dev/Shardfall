@@ -63,7 +63,10 @@ export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock;
 
 const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
-export interface WorldRows { write(c: unknown): Promise<void>; done(): void; failed(): void }
+export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
+/* MP-02-03: a snapshot for one character's own write. writer: whose transaction it is (its items in transit are written with
+   it); included: filled by the ground snapshot with the world mark it was taken at */
+export interface SnapCtx { writer?: string; mark?: number }
 /* a recorded sink: remains that decayed with items still in them (the gateway logs it) */
 export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'body' | 'pile'; items: number; gold: number; itemDefs: Record<string, number> }
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
@@ -97,7 +100,18 @@ export class World {
   private crng: (() => number) | SimRng = () => .5;
   private cores = new Map<string, RealmCore>();
   /* Server Living World: the abstract life of everything nobody is near, run every PULSE_TICKS (set by Living) */
-  living: { pulse(dt: number): void; capture?(realmId: string, keys: string[]): WorldRows | null } | null = null;
+  living: { pulse(dt: number): void; capture?(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null } | null = null;
+  /* MP-02-03 — items in transit. An item that left a character for the ground (a drop, a death) is the character's in the
+     database until that character's write commits. Until then (settling, by the character's id) it is:
+       · written to the ground only in that character's own transaction (packGround's writer), never in a world save or in
+         another character's write, so the ground row cannot run ahead of the dropper's items (R-04, the split-stack dupe);
+       · not for anyone else to take (World.item take), so no other character's write can carry it either.
+     The gateway turns tracking on (trackTransit) and clears a character's entries when a write of that character that
+     snapshotted them commits (settledUpTo). mark orders the entries against snapshots. */
+  readonly settling = new Map<string, { by: string; at: number }>();
+  private trackTransit = false;
+  private markSeq = 0;
+  dropsBy = new Map<string, number[]>();   // MP-02-03 follow-up of MP-02-02: when each character's recent drops were made
   private nextNid = 1;
   private sink: Sink = () => {};
   readonly viewRadius: number;
@@ -394,7 +408,8 @@ export class World {
     this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: a.info.name, by, kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE) });   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
     if (!kept) {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
-      this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
+      const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
+      this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
     }
   }
@@ -423,6 +438,13 @@ export class World {
     for (const l of list) { if (l.stat) stat = true; this.sink(a, 'gain', l.stat ? { skill: l.skill, value: l.value, stat: l.stat, statValue: a.ch[l.stat] } : { skill: l.skill, value: l.value }); }
     if (stat) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }
   }
+  /* ---------- items in transit (MP-02-03) ---------- */
+  setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) this.settling.clear(); }
+  mark() { return this.markSeq; }
+  private inTransit(characterId: string, items: any[]) { if (!this.trackTransit) return; const at = ++this.markSeq; for (const it of items) if (it && it.sid) this.settling.set(it.sid, { by: characterId, at }); }
+  hasTransit(characterId: string) { for (const v of this.settling.values()) if (v.by === characterId) return true; return false; }
+  /* a write of this character that snapshotted the world at `mark` committed: everything it had in transit up to then is written */
+  settledUpTo(characterId: string, mark: number) { for (const [sid, v] of [...this.settling]) if (v.by === characterId && v.at <= mark) this.settling.delete(sid); }
   /* ---------- items (Server Items v1) ---------- */
   private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string }) {
     stamp(this.SF, o.items);
@@ -436,7 +458,10 @@ export class World {
     const items = rollLoot(this.SF, d, this.crng);
     this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
   }
-  private removeRemains(r: Remains) { this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id); }
+  private removeRemains(r: Remains) {
+    this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
+    for (const it of r.cont.items) this.settling.delete(it.sid);   // decayed with it: nothing of it is in transit any more
+  }
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
   clearRemains(realmId: string) { for (const r of [...this.remains.values()]) if (r.realmId === realmId) this.removeRemains(r); }
   /* one saved remains back on the ground under its own id; null if that id is already in the world */
@@ -515,20 +540,31 @@ export class World {
         let pile: Remains | null = null, lying = 0;
         for (const r of this.remains.values()) if (r.pile && r.realmId === a.realmId) { lying += r.cont.items.length; if (!pile && r.cont.items.length < ITEMS.pileCap && Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) < ITEMS.pileJoin) pile = r; }
         if (lying >= ITEMS.maxPileItems) return 'There is no room left on the ground.';
+        /* MP-02-02 follow-up: one character cannot keep the realm's drop limit full by itself (each drop also renews its pile) */
+        const recent = (this.dropsBy.get(a.characterId) || []).filter(t => t > this.now - ITEMS.pileLife);
+        if (recent.length >= ITEMS.dropsPerLife) { this.dropsBy.set(a.characterId, recent); return 'You have left enough lying about. Wait a while before dropping more.'; }
+        let dropped: any = null;
         const res = EQ.dropItem(ch, { uid: it.uid, qty: cmd.qty }, (out: any) => {
+          dropped = out;
           if (pile) { pile.cont.items.push(out); pile.expires = this.now + ITEMS.pileLife; }
           else pile = this.addRemains(a.realmId, { name: 'dropped items', items: [out], x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true });
           return true;
         });
         if (!res.ok) return cap1(res);
         stamp(this.SF, pile!.cont.items, new Set(allItems(ch).map((i: any) => i.sid)));   // a split-off stack gets its own id
+        recent.push(this.now); this.dropsBy.set(a.characterId, recent);
+        this.inTransit(a.characterId, [dropped]);   // MP-02-03: still the dropper's until the dropper's write commits
         this.inventoryChanged(a, true, worn, true); this.remainsChanged(pile!); return null;   // the pile and the dropper's items: one transaction (rule 7)
       }
       case 'take': case 'takeall': {
         const n = remainsNear(); if (n.err) return n.err; const r = n.r!;
-        const list = cmd.op === 'takeall' ? r.cont.items.slice() : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
-        if (!list.length) return cmd.op === 'takeall' ? 'Nothing left to take.' : 'That item is gone.';
-        let took = 0, why = '';
+        const all = cmd.op === 'takeall' ? r.cont.items.slice() : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
+        if (!all.length) return cmd.op === 'takeall' ? 'Nothing left to take.' : 'That item is gone.';
+        /* MP-02-03: what someone else has only just put down is theirs until their write commits (a few milliseconds) */
+        const mine = (it: any) => { const t = this.settling.get(it.sid); return !t || t.by === a.characterId; };
+        const list = all.filter(mine), busy = all.length - list.length;
+        if (!list.length) return 'That was only just put down. Try again in a moment.';
+        let took = 0, why = busy ? 'Some of it was only just put down. Try again in a moment.' : '';
         for (const it of list) {
           const q = cmd.op === 'take' && cmd.qty !== undefined ? cmd.qty : it.qty;
           const res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;

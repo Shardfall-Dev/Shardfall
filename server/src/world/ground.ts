@@ -22,7 +22,7 @@
    No rule is re-implemented here: items are checked by the shared rules (the adapter's checkStoredItem), and decay times are
    the ones the world already uses. */
 import adapter = require('../../../shared/game-rules-adapter');
-import type { World } from './world';
+import type { World, SnapCtx } from './world';
 import type { WorldSystem } from './living';
 import { CLOCK_EPOCH_MS } from './creatures';
 import { ITEMS, publicItem } from './items';
@@ -46,14 +46,22 @@ const packItem = (it: any): GroundItem => { const p = publicItem(it); return Obj
 /* the world clock, in whole seconds (the same clock the creatures use) */
 export const worldSecond = (ms: number) => Math.round((ms - CLOCK_EPOCH_MS) / 1000);
 
-/* the realm's ground as its saved row. wt: the world clock now, in seconds */
-export function packGround(world: World, realmId: string, wt: number): GroundSave {
+/* the realm's ground as its saved row. wt: the world clock now, in seconds.
+   MP-02-03: items in transit (World.settling: dropped, or left on a body, by a character whose write has not committed yet)
+   are written only in that character's own transaction (ctx.writer); every other snapshot leaves them out, as if they were
+   still with the character, which is where the database has them. ctx.mark is set to the world mark of this snapshot. */
+export function packGround(world: World, realmId: string, wt: number, ctx: SnapCtx = {}): GroundSave {
   const rows: GroundRow[] = [], creature: GroundRow[] = []; let items = 0;
+  ctx.mark = world.mark();
+  const transit = world.settling, writer = ctx.writer;
+  const shown = (it: any) => { const t = transit.size ? transit.get(it.sid) : undefined; return !t || t.by === writer; };
   for (const r of world.remains.values()) {
     if (r.realmId !== realmId || (r.pile && !r.cont.items.length)) continue;   // an emptied pile is already gone
+    const list = transit.size ? r.cont.items.filter(shown) : r.cont.items;
+    if (r.pile && !list.length) continue;   // nothing of it is the ground's yet
     /* the decay second is worked out once per expiry, so an unchanged remains is saved as the same row every time */
     if (r.untilOf !== r.expires) { r.until = wt + Math.round(r.expires - world.now); r.untilOf = r.expires; }
-    const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: r.cont.items.map(packItem) };
+    const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: list.map(packItem) };
     if (r.mon) row.m = r.mon; if (r.owner) row.o = r.owner; if (r.ownerName) row.on = r.ownerName; if (r.killer) row.by = r.killer;
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
@@ -116,7 +124,7 @@ export function groundSystem(world: World, realmId: string, now: () => number = 
       const r = unpackGround(world, realmId, saved.data, worldSecond(now() - away * 1000));
       note('ground restored', { realm: realmId, remains: r.restored, items: r.items, decayed: r.decayed, dropped: r.dropped, why: r.why, awayS: Math.round(away) });
     },
-    snapshot: () => packGround(world, realmId, worldSecond(now())) };
+    snapshot: (ctx?: SnapCtx) => packGround(world, realmId, worldSecond(now()), ctx) };
 }
 
 /* a boot check, after the restore and before anyone can join: an item must never be both on the ground and in a character's

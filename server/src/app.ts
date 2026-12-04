@@ -119,6 +119,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
     try { await auth.health(); out.auth = true; } catch { /* reported below */ }
     out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
+    out.saving = gateway.degraded();   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
     return reply.code(out.db && out.auth ? 200 : 503).send(out);
   });
 

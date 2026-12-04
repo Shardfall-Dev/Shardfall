@@ -44,7 +44,14 @@
    trainer's 33.0 and the 700 cap, prices it and gives it only if the purse pays for all of it). Without upTo the purse decides.
    v8 (Server Stability v1, build v0.81): war mode is the server's too. war { on: true | false } takes or leaves the combat stance;
    arming (target { nid }) takes it as well, leaving it stands the attack down, and nothing is swung from peace. state.you carries
-   war. Peace is the default on entering the world and is never saved. */
+   war. Peace is the default on entering the world and is never saved.
+   Since build vNEXT (MP-02-03, acknowledge after commit; no version change: older clients ignore the new combat kinds): an
+   item or counter command that is applied is confirmed with combat { k: 'saved', what } and the request id once the database
+   holds it; if the write fails the client hears combat { k: 'unsaved', what, reason } at once, then { k: 'saved', late: true }
+   when the retry commits (or nothing, if the server stopped first: the change did not happen). While a character has an
+   unconfirmed command its next one waits; while a failed write is being retried they are refused ("still saving"). A request
+   id of 16 or more characters is a retry key: the same command sent again with it (after a reconnect) is answered with its
+   outcome and never applied twice. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
