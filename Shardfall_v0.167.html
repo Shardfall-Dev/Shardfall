@@ -21829,14 +21829,14 @@ function onConnect() {
   const L = ON.lobby; if (!L || L.stop) return;
   L.status = L.tries ? 'reconnecting' : 'connecting'; onLobbyPaint();
   let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return onRetry(); }
-  L.ws = ws; L.seq = 0; L.resyncing = false;
+  L.ws = ws; L.seq = 0; L.resyncing = false; L.probeAt = 0; L.heardAt = performance.now(); L.tickAt = performance.now();
   ws.onopen = () => { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'hello', id: 'hello', p: Object.assign({ characterId: L.id }, onRelease()) })); };
   ws.onmessage = ev => {
-    if (ON.lobby !== L) return; const r = ONP.parseServer(ev.data); if (!r.ok) return; const m = r.msg;
+    if (ON.lobby !== L || L.ws !== ws) return; L.heardAt = performance.now(); const r = ONP.parseServer(ev.data); if (!r.ok) return; const m = r.msg;
     // a gap in the server's numbering: ask once for the live state again; until the snapshot comes, later gaps ask nothing more (SF-QA-015/022)
     if (typeof m.seq === 'number') { if (L.seq && m.seq !== L.seq + 1 && L.character && !L.resyncing) { L.resyncing = true; L.resyncs = (L.resyncs || 0) + 1; ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'resync', p: {} })); } L.seq = m.seq; }
     if (m.type === 'snapshot') { L.resyncing = false; if (m.p.live) { m.p.character = Object.assign({}, L.character, m.p.character); if (ONW && m.p.you) owResync(m.p); } }
-    if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome' && !onReleaseOk(m.p.release)) { L.stop = true; L.status = 'ended'; L.note = ON_UPDATE; try { ws.close(1000, 'release mismatch'); } catch (e) { } } else if (m.type === 'welcome') { L.joinedAt = Date.now(); if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } } }
+    if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome' && !onReleaseOk(m.p.release)) { L.stop = true; L.status = 'ended'; L.note = ON_UPDATE; try { ws.close(1000, 'release mismatch'); } catch (e) { } } else if (m.type === 'welcome') { L.joinedAt = Date.now(); L.welcomes = (L.welcomes || 0) + 1; L.resumed = !!m.p.resumed; if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } } }
     else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter') { if (ONW) owMessage(m); return; }
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
@@ -21849,7 +21849,7 @@ function onConnect() {
     onLobbyPaint();
   };
   ws.onclose = ev => {
-    if (ON.lobby !== L) return; L.ws = null;
+    if (ON.lobby !== L || L.ws !== ws) return; L.ws = null;
     if (ev.code === ONP.CLOSE.UNAUTHORIZED || ev.code === 1006 && !L.character && L.tries > 2) { L.stop = true; L.status = 'ended'; L.note = L.note || 'Could not connect. Your session may have ended.'; }
     if ([ONP.CLOSE.FORBIDDEN, ONP.CLOSE.TAKEN_OVER, ONP.CLOSE.SESSION_ENDED, ONP.CLOSE.PROTOCOL, ONP.CLOSE.TOO_MANY].includes(ev.code)) L.stop = true;
     if (ev.code === ONP.CLOSE.TOO_MANY) L.note = /account/.test(ev.reason) ? 'This account is already connected in too many windows. Close one and try again.' : 'Too many connections from your network. Try again later.';
@@ -21858,7 +21858,41 @@ function onConnect() {
     if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
     onRetry();
   };
-  clearInterval(L.pingT); L.pingT = setInterval(() => { if (L.ws && L.ws.readyState === 1 && L.character) L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: performance.now() } })); }, 5000);
+  clearInterval(L.pingT); L.pingT = setInterval(() => onWatch(L), ON_WATCH_MS);
+}
+/* MP-03-04: a connection that has gone quiet. A phone that changes network (Wi-Fi to mobile data) or wakes from the
+   background can keep a socket the browser still calls open while nothing reaches either end any more. The page pings every
+   5 s; a ping that hears nothing back (no pong, no state, nothing) within ON_DEAD_MS means the socket is dead: it is
+   dropped and the page reconnects (the server resumes the character, or takes over its old socket). After timers were
+   paused (a frozen or background page) the clock is not trusted: the page probes afresh instead of judging the gap. */
+const ON_WATCH_MS = 1000, ON_PING_MS = 5000, ON_DEAD_MS = 6000;
+function onWatch(L) {
+  const now = performance.now(), gap = now - (L.tickAt || now); L.tickAt = now;
+  const ws = L.ws; if (!ws || ws.readyState !== 1 || !L.character || ON.lobby !== L) return;
+  if (gap > 3 * ON_WATCH_MS) return onProbe(L, true);
+  if (L.probeAt && L.heardAt < L.probeAt && now - L.probeAt > ON_DEAD_MS) return onDead(L, ws);
+  if (now - (L.pingAt || 0) >= ON_PING_MS) onProbe(L, false);
+}
+function onProbe(L, fresh) {
+  const ws = L.ws; if (!ws || ws.readyState !== 1) return; const now = performance.now();
+  if (fresh || !L.probeAt || L.heardAt >= L.probeAt) L.probeAt = now;   // the oldest ping still unanswered is the one judged
+  L.pingAt = now; try { ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'ping', p: { t: now } })); } catch (e) { }
+}
+function onDead(L, ws) {
+  L.dead = (L.dead || 0) + 1; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(1000, 'no answer'); } catch (e) { }
+  L.ws = null; L.probeAt = 0; if (ONW) { ONW.pending = []; ONW.batch = []; owBar(); }
+  onRetry();
+}
+/* back on the network, or back in front: a reconnect waiting out its back-off goes now, and a connection that looks open is probed */
+function onWake() {
+  const L = ON.lobby; if (!L || L.stop) return;
+  if (L.status === 'reconnecting' && !L.ws) { clearTimeout(L.timer); L.tries = Math.max(1, L.tries); onConnect(); return; }
+  L.tickAt = performance.now(); onProbe(L, true);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', onWake);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onWake(); });
+  window.addEventListener('pageshow', ev => { if (ev.persisted) onWake(); });
 }
 /* overhead chat (v0.59): when the game is connected to the realm, a spoken line goes to the server, which cleans it, rate limits it and
    sends it back to everyone in range, you included (game.js chatHear shows it). Not connected: false, and game.js shows it locally. */

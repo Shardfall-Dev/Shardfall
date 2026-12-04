@@ -127,7 +127,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Description** Send remains contents only to someone who opens them within reach; review every `actor.enter` field. R-19.
 
 ### MP-03-04 Mobile and bad-network tests
-- **Priority** P1 · **Model** Sonnet medium · **Status** READY after #271
+- **Priority** P1 · **Model** Sonnet medium · **Status** DONE (`tests/e2e/network_flow.py`; it found a phone left stuck "Connected" after a network switch, fixed in `src/online.js`)
 - **Description** WebKit iPhone profile, latency 100/200/400 ms, offline/online toggles, page hidden/visible, network switch; assert no duplicate effects, correct resume. Uses the browser flow suite.
 
 ## Stage 04 — living world online (align with `docs/server/LIVING_WORLD.md` steps)
