@@ -69,8 +69,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 
 ## Stage 02 — durable persistence and anti-duplication
 
-### MP-02-01 ★ Realm fencing on every durable write — NEXT
-- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** NEXT
+### MP-02-01 ★ Realm fencing on every durable write — DONE
+- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** DONE (regression test `tests/server/fence.test.ts`)
 - **Description** Every write of realm-owned state checks, inside its own transaction, that this process still holds the realm's epoch; a process that loses it stops accepting commands at once.
 - **Existing** epoch claim and fenced world saves (`store.ts`), `/api/health` 503 when fenced, ordered save queue (`gateway.ts:61-114`).
 - **Evidence** R-01, probe `fence.test.ts` (fenced process committed a purchase).

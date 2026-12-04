@@ -61,6 +61,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     try {
       const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
       await living.boot(realms);
+      gateway.attachLiving(living);   // MP-02-01: character and item writes carry the realm's epoch; a replaced process stops serving
     } catch (e) {
       if (!opts.db) await db.end().catch(() => {});
       throw new Error('the living world could not be restored (' + (e as Error).message + '). Is the database reachable and migrated (npm run migrate)?');
@@ -92,6 +93,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   app.setNotFoundHandler((req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Not found.' } }));
 
+  /* MP-02-01: a replaced process changes nothing more over HTTP either (character create/delete/restore, account changes) */
+  app.addHook('preHandler', async (req, reply) => {
+    if (living && living.stats.fenced && req.method !== 'GET' && req.method !== 'HEAD' && req.url.startsWith('/api/')) return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Try again in a moment.' } });
+  });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));

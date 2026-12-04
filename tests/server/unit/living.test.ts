@@ -152,6 +152,21 @@ test('one writer per realm: a server process replaced by a newer one is fenced a
   await young.living.save(); assert.equal(young.living.stats.fenced, false);
 });
 
+test('MP-02-01: the owner check fences a replaced process, tells its listeners once, and hands out no more write fences', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const old = await server(store, clock);
+  assert.deepEqual(old.living.fenceFor(REALM), { realmId: REALM, epoch: 1 }); assert.equal(old.living.fenceFor('no-such-realm'), null);
+  let told = 0; old.living.whenFenced(() => told++);
+  await old.living.checkOwner(); assert.equal(old.living.stats.fenced, false, 'still the owner');
+  store.failOwns = true; await server(store, clock); await old.living.checkOwner();
+  assert.equal(old.living.stats.fenced, false, 'a database that cannot be read is not a takeover'); assert.ok(old.logs.some(l => l[0] === 'warn'));
+  store.failOwns = false; await old.living.checkOwner();
+  assert.equal(old.living.stats.fenced, true); assert.equal(told, 1); assert.equal(old.living.fenceFor(REALM), null);
+  assert.ok(old.logs.some(l => l[0] === 'fatal'));
+  await old.living.checkOwner(); old.living.fence(REALM, 'again'); assert.equal(told, 1, 'fenced once, for good');
+  let late = 0; old.living.whenFenced(() => late++); assert.equal(late, 1, 'a listener added after the fact is told at once');
+  const n = store.saves; await old.living.save(); assert.equal(store.saves, n, 'nothing more is saved');
+});
+
 test('saving: unchanged rows are not rewritten but the realm’s last-saved moment moves; a failed save is counted and tried again', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w, living } = await server(store, clock, (w, id) => defaultSystems(w, id).concat([{ key: 'still', version: 1, restore() {}, snapshot: () => ({ a: 1 }) }]));
   await living.save(); assert.equal(living.stats.rowsSaved, 3);

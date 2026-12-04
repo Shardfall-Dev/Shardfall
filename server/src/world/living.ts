@@ -7,11 +7,15 @@
      · pulse(dt): every PULSE_TICKS the world loop calls each system's pulse, the abstract life of everything nobody is near;
      · save(): every SAVE_MS and at shutdown each system's snapshot is written if it changed, a realm's rows in one
        transaction, under the realm's epoch. A process that has been replaced by a newer one is fenced: it stops saving and
-       /api/health turns 503.
+       /api/health turns 503;
+     · fencing (MP-02-01, docs/server/adr/ADR-0001-realm-write-fencing.md): every LIVING.ownerCheckMs the process checks it
+       still holds each realm's epoch, and every character and item write carries fenceFor(realm) and is refused by the
+       database once a newer process has claimed the realm. Whichever notices first calls fence(): the process is fenced for
+       good (it never tries to win the realm back) and whenFenced listeners (the gateway) stop serving players at once.
    A living system is a WorldSystem. The rules stay in src/world.js (SIM) and the shared modules; a system here only holds
    state, asks the rules and answers restore / pulse / snapshot. Every call into a system runs through World.guard. */
 import type { World } from './world';
-import type { WorldStore, SaveRow } from './store';
+import type { WorldStore, SaveRow, Fence } from './store';
 import type { PopulationSave } from './creatures';
 
 export interface WorldSystem {
@@ -23,7 +27,7 @@ export interface WorldSystem {
   pulse?(dt: number): void;    // dt: simulation seconds since the last pulse
   snapshot(): unknown;         // plain JSON, bounded (LIVING.maxRowBytes)
 }
-export const LIVING = { saveMs: 60_000, maxRowBytes: 2 * 1024 * 1024 };
+export const LIVING = { saveMs: 60_000, ownerCheckMs: 5_000, maxRowBytes: 2 * 1024 * 1024 };
 type Log = (level: 'info' | 'warn' | 'error' | 'fatal', msg: string, extra?: Record<string, unknown>) => void;
 interface RealmLife { realmId: string; epoch: number; away: number; systems: WorldSystem[]; last: Map<string, string>; pending: SaveRow[]; fresh: string[]; rejected: string[] }
 
@@ -58,6 +62,9 @@ export class Living {
   readonly realms = new Map<string, RealmLife>();
   stats = { realms: 0, pulses: 0, pulseMs: 0, maxPulseMs: 0, saves: 0, rowsSaved: 0, bytesSaved: 0, lastSaveAt: 0, saveErrors: 0, restoreErrors: 0, skippedRows: 0, fenced: false };
   private timer: NodeJS.Timeout | null = null;
+  private ownerTimer: NodeJS.Timeout | null = null;
+  private checking: Promise<void> | null = null;
+  private fencedHooks: (() => void)[] = [];
   private saving: Promise<void> | null = null;
   private now: () => number; private log: Log;
   constructor(private world: World, private store: WorldStore, opts: { now?: () => number; log?: Log } = {}) {
@@ -125,7 +132,7 @@ export class Living {
       let ok: boolean;
       try { ok = await this.store.save(life.realmId, life.epoch, rows, at); }
       catch (e) { this.stats.saveErrors++; this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); continue; }
-      if (!ok) { this.stats.fenced = true; this.log('fatal', 'another server process has taken this realm (a newer epoch): this one stops saving the world and must be stopped', { realm: life.realmId, epoch: life.epoch }); return; }
+      if (!ok) { this.fence(life.realmId, 'world save refused'); return; }
       life.pending.splice(0, life.pending.length);
       for (const [k, j] of snap) life.last.set(k, j);
       this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
@@ -133,8 +140,37 @@ export class Living {
   }
   /* the last save of a process (shutdown): after any save already on its way, so the final state is the one written */
   async flush() { if (this.saving) await this.saving; await this.save(); }
-  start(ms = LIVING.saveMs) { if (!this.timer) { this.timer = setInterval(() => { void this.save(); }, ms); this.timer.unref(); } }
-  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
+
+  /* MP-02-01 fencing. fenceFor: the realm and epoch a character or item write must carry (null: this process does not own
+     that realm, so it must not write it). fence: this process has lost a realm; it stops for good. */
+  fenceFor(realmId: string): Fence | null { const l = this.realms.get(realmId); return l && !this.stats.fenced ? { realmId, epoch: l.epoch } : null; }
+  fence(realmId: string, why: string) {
+    if (this.stats.fenced) return;
+    this.stats.fenced = true; this.stop();
+    this.log('fatal', 'another server process has taken this realm (a newer epoch): this one stops serving players and saving, and must be stopped', { realm: realmId, epoch: this.realms.get(realmId)?.epoch, why });
+    for (const fn of this.fencedHooks) { try { fn(); } catch (e) { this.log('error', 'a fencing listener failed', { err: (e as Error).message }); } }
+  }
+  whenFenced(fn: () => void) { this.fencedHooks.push(fn); if (this.stats.fenced) fn(); }
+  /* the periodic owner check: one primary-key read per realm. A database that cannot be read is not a takeover: it is logged
+     and checked again next time (the writes themselves stay fenced in the database either way). */
+  checkOwner(): Promise<void> {
+    if (!this.checking) this.checking = (async () => {
+      for (const life of this.realms.values()) {
+        if (this.stats.fenced) return;
+        let ok: boolean;
+        try { ok = await this.store.owns(life.realmId, life.epoch); }
+        catch (e) { this.log('warn', 'checking the realm owner failed; checked again shortly', { realm: life.realmId, err: (e as Error).message }); continue; }
+        if (!ok) { this.fence(life.realmId, 'owner check'); return; }
+      }
+    })().finally(() => { this.checking = null; });
+    return this.checking;
+  }
+  start(ms = LIVING.saveMs) {
+    if (this.stats.fenced) return;
+    if (!this.timer) { this.timer = setInterval(() => { void this.save(); }, ms); this.timer.unref(); }
+    if (!this.ownerTimer) { this.ownerTimer = setInterval(() => { void this.checkOwner(); }, LIVING.ownerCheckMs); this.ownerTimer.unref(); }
+  }
+  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.ownerTimer) clearInterval(this.ownerTimer); this.ownerTimer = null; }
   /* for /api/ready */
   info() {
     return Object.assign({}, this.stats, { pulseMs: Math.round(this.stats.pulseMs * 100) / 100, maxPulseMs: Math.round(this.stats.maxPulseMs * 100) / 100,
