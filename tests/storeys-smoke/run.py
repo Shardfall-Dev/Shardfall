@@ -133,4 +133,7 @@ with sync_playwright() as p:
 
   check(not errs, 'no page errors', errs[:5])
   b.close()
+# townsfolk upstairs and the inns' hanging lights: its own page (an accelerated night), run from here so CI's storeys job covers it
+import subprocess
+sub = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'upstairs_life.py'), f, chrome]); fails += 1 if sub.returncode else 0
 print('storeys smoke:', 'FAILED %d' % fails if fails else 'all passed'); sys.exit(1 if fails else 0)
