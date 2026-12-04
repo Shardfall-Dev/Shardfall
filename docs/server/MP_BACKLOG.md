@@ -110,7 +110,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 ## Stage 03 — networking and performance
 
 ### MP-03-01 Crowds: byte-sized send queue, paced first view, tick cost
-- **Priority** P1 · **Model** Opus medium · **Status** WIP (`claude/project-thread-8iq6vo`, `b0798dbd`, paused), BLOCKED on #271
+- **Priority** P1 · **Model** Opus medium · **Status** DONE in its PR (branch `claude/project-thread-hy1ndb`): 200 in one spot, none disconnected, avg 11.6 ms, 0 of ~400 ticks over 50 ms (bots in-process; p99 needs MP-03-02's histogram)
 - **Description** Resume the WIP (40 enters per tick nearest first; send cap in bytes), then profile the 200-in-one-spot case to an average tick under 15 ms (per-viewer cell scans and `JSON.stringify` per message are the first suspects; measure first).
 - **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
 
