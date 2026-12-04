@@ -6680,6 +6680,11 @@ function annInnFurnish(b, lm) {
     }
   });
   if (rows.length > 1) F('inn_settle_e', .95, rows[1]);
+  // hanging lights (inn-v1 kit, Blender): one style per inn over the tables, a lantern over the bar; each lights the room at night
+  const style = H(7, 7) % 2 ? 'ic_crown' : 'ic_wheel', nc = w >= 15 ? 3 : w >= 10 ? 2 : 1, cv = rows.length > 1 ? (rows[0] + rows[1]) / 2 : rows[0];
+  const hang = (spr, fx, fy, r) => { const p = F('hanging', fx, fy, { d: x + fx + y + fy + 1.2, extra: { spr } }); LIGHTS.push({ x: p.x, y: p.y, r }); return p; };
+  for (let i = 0; i < nc; i++) hang(style, Math.round((i + 1) * w / (nc + 1) * 2) / 2 + .5, cv, 5.5);
+  hang('ic_lantern', 2.6, 1.9, 3.5);
   // the guest chamber in an L wing: beds, chests, a rug and a candle
   if (b.wing && (door === 'N' || door === 'S')) {
     const wu = b.wing.at === 'E' ? w - b.wing.w : 0, wv = door === 'N' ? d : -b.wing.d, back = door === 'N' ? d + b.wing.d - 1.3 : wv + 1.3;
@@ -6687,6 +6692,7 @@ function annInnFurnish(b, lm) {
     for (let k = 0; k < 3; k++) { const u = 1.1 + k * 1.9; if (u > b.wing.w - .9) break; if ((wd === 'S' || wd === 'N') && Math.abs(u - du) < 1.3) continue; if ((wd === 'W' && u < 2.2) || (wd === 'E' && u > b.wing.w - 2.2)) continue; F('bed', wu + u, back); }
     if (wd !== 'W') F('chest', wu + .8, back - 1.6); if (wd !== 'E') F('chest', wu + b.wing.w - .9, back - 1.6);
     F('inn_rug', wu + b.wing.w / 2, door === 'N' ? d + 2.6 : wv + 3.4, { d: x + y + d + wv + 2 }); F('candles', wu + b.wing.w - .8, door === 'N' ? d + .9 : wv + b.wing.d - .8);
+    hang('ic_lantern', wu + b.wing.w / 2, wv + b.wing.d / 2, 3.5);
   }
 }
 /* customer side and work side of each interior (placeholder art keyed by id) */
@@ -6824,6 +6830,7 @@ const MYNOC_LMD = {
   inn_table(g, p) { envDraw(g, 'td_inn_table', p.x, p.y); }, inn_table_long(g, p) { envDraw(g, 'td_inn_table_long', p.x, p.y); }, inn_shelf(g, p) { envDraw(g, 'td_inn_shelf_bottles', p.x, p.y); },
   inn_hearth(g, p) { envDraw(g, 'td_inn_fireplace', p.x, p.y); }, inn_keg(g, p) { envDraw(g, 'td_inn_keg', p.x, p.y); }, inn_rug(g, p) { envDraw(g, 'td_inn_rug', p.x, p.y); },
   inn_settle_e(g, p) { envDraw(g, 'td_inn_settle_e', p.x, p.y); }, inn_chandelier(g, p) { envDraw(g, 'td_inn_chandelier', p.x, p.y, 1.75); },
+  hanging(g, p) { if (ENV_SPR[p.spr]) envDraw(g, p.spr, p.x, p.y); else envDraw(g, 'td_inn_chandelier', p.x, p.y, 1.75); },   // a light hung from the ceiling (inn-v1 kit; the sprite's anchor is the floor under it). Before the kit: the old painted chandelier
   inn_barrels(g, p) { envDraw(g, 'td_barrels', p.x, p.y); }, candles(g, p) { envDraw(g, 'td_candelabra', p.x, p.y); },
   mugs(g, p) { const [X, Y] = mynXY(p); for (const [ox, oy] of [[-5, 1], [3, -1], [9, 2]]) { g.fillStyle = '#8d9096'; g.fillRect(X + ox - 2, Y - 25 + oy, 5, 6); g.fillStyle = '#d9a441'; g.fillRect(X + ox - 1, Y - 25 + oy, 3, 2); g.fillStyle = '#6b6f75'; g.fillRect(X + ox + 3, Y - 23 + oy, 2, 3); } },
   stall(g, p) { mynBox(g, p.x - .1, p.y - 1.4, .2, 2.4, 22, MYC.timberL, MYC.timber, MYC.timberD); MYNOC_LMD.hay(g, { x: p.x + .9, y: p.y - .9 }); },
@@ -10307,16 +10314,17 @@ function lifeTick(e, dt) {
   if (GT >= L.thinkAt) { const t0 = DEV.on ? performance.now() : 0; L.thinkAt = GT + .9 + (e.id % 10) * .02; if (L.prof === 'guard') guardThink(e); else if (L.prof === 'trader') traderThink(e); else lifeThink(e); if (DEV.on) LIFE.thinkMs += performance.now() - t0; }
   if (!e.nav && L.doing === 'sleep' && L.goal && L.goal.act === 'sleep' && (!P || Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 20)) { e.speed = 0; return; }   // v0.55: asleep at home, out of earshot: nothing to do until the next think (Mynoc's 40 residents)
   if (e.nav && e.nav.state === 'moving') {
-    const wg = L.sg || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
+    const wg = L.sg || L.via || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
     if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running')) L.wd = { d: gd, t: GT };   // a path still being searched is not a stall
     else if (GT - L.wd.t > 6 && wg) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
-      L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
+      L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5 && !storeyOf(e.x, e.y)) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
     navStep(e, dt * (L.hurry ? 1.35 : 1)); lifeSeparate(e); return; }
   if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0) && !L.sg) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
   e.speed = 0; if (L.prof !== 'trader') lifeDo(e, dt); lifeSeparate(e);
 }
 function lifeGo(e, g, o) {
   if (Math.hypot(g.x - e.x, g.y - e.y) < .5) { e.nav = null; return; }
+  const via = storeyVia(e, g); if (e.life) { if (e.life.via !== via) e.life.wd = null; e.life.via = via; } if (via) g = Object.assign({}, g, via);   // up to a bed or down from one: by the stair, one floor at a time (src/storeys.js storeyVia)
   navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000, pad: e.life && e.life.town === 'abeerdoom' && e.life.prof !== 'guard' && Math.hypot(g.x - e.x, g.y - e.y) > 90 ? 130 : undefined }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search, and a long one (over 90 m, so a detour round the river) a wider box; short walks keep the normal one (wide searches for every walk starved the wild creatures in the shared path queue)
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */
@@ -10912,12 +10920,13 @@ Object.assign(LIFE_LINES, {
 const ablTo = (a, b) => ((b - a) % 24 + 24) % 24;
 /* base schedules (validated with the others); a person's own copy is shifted by a seeded offset */
 Object.assign(LIFE_SCHED, {
-  citizen:   [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'p0'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
-  porter:    [[21, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
-  docker:    [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
-  gardener:  [[20, 5, 'sleep', 'home'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
-  scullion:  [[21, 4.5, 'sleep', 'home'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
-LIFE_SCHED.local = [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 13, 'stroll', 'loc'], [13, 14, 'eat', 'hall'], [14, 19, 'stroll', 'loc'], [19, 22.5, 'social', 'hall']];
+  citizen:   [[22.5, 6.5, 'sleep', 'bed'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'p0'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
+  porter:    [[21, 5.5, 'sleep', 'bed'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
+  docker:    [[22, 6, 'sleep', 'bed'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
+  gardener:  [[20, 5, 'sleep', 'bed'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
+  scullion:  [[21, 4.5, 'sleep', 'bed'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
+LIFE_SCHED.local = [[22.5, 6.5, 'sleep', 'bed'], [6.5, 7.5, 'home', 'home'], [7.5, 13, 'stroll', 'loc'], [13, 14, 'eat', 'hall'], [14, 19, 'stroll', 'loc'], [19, 22.5, 'social', 'hall']];
+LIFE_SCHED.lodger = [[22.5, 7, 'sleep', 'bed'], [7, 8, 'eat', 'inn'], [8, 12, 'stroll', 'p0'], [12, 13, 'eat', 'hall'], [13, 17, 'stroll', 'p1'], [17, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'inn']];   // the King's Rest's guests (src/storeys.js storeyLodgers): breakfast and the evening in the inn, the night upstairs
 LIFE_SCHED.netmender = LIFE_SCHED.docker; LIFE_SCHED.groom = LIFE_SCHED.gardener; LIFE_SCHED.hauler = LIFE_SCHED.docker;
 LIFE_SCHED.traveller = LIFE_SCHED.citizen.map(([a, b, act, pl]) => [a, b, act, pl === 'sq' || pl === 'em' || pl === 'p0' ? 'wg' : pl]);
 const ablShift = (sched, off) => sched.map(([a, b, act, pl]) => [((a + off) % 24 + 24) % 24, ((b + off) % 24 + 24) % 24, act, pl]);
@@ -10949,6 +10958,8 @@ function ablPlace(e, place) {
     case 'mews': { const b = AB.b.mews; c = { x: b.cx, y: b.y + b.h + 2.5 }; r = 3.2; break; }
     case 'fishhall': { const b = AB.b.fishhall; c = lifeOutside(b); r = 2.2; break; }
     case 'cargo': return ablAnchor('dock_ship');
+    case 'bed': { const b = storeyBedFor(e); return b ? { x: b.x, y: b.y } : { x: L.home.x, y: L.home.y, b: L.home.b }; }   // asleep upstairs where the house has a storey (src/storeys.js), else at home as before
+    case 'inn': { const b = (L.lodge && L.lodge.host) || AB.b[L.inns[0]]; return lifeSpot(e, { x: b.cx, y: b.cy }, Math.max(1, Math.min(b.w, b.h) / 2 - .9)); }   // a lodger's own inn
     case 'hall': {   // lunch and supper spread over the five inns; after nine they are indoors
       const day = WS && WS.clock.dayAt ? WS.clock.dayAt(GT) : 1, h = hourOfDay(), b = AB.b[L.inns[((e.id * 7 + day * 3) >>> 0) % L.inns.length]];   // one of the three inns nearest home: no walks across the city for lunch
       if (h >= 21 || h < 5) return lifeSpot(e, { x: b.cx, y: b.cy }, Math.max(1, Math.min(b.w, b.h) / 2 - .9));
@@ -14426,6 +14437,7 @@ function populate() {
   annPopulate(npc);
   lifePopulate(npc); advPopulate(npc);   // advPopulate: the NPC adventurers (v0.36, src/adventurers.js)   // Living World phase 4: homes, workplaces, routines, residents, guard patrols, the travelling merchant (src/townlife.js)
   if (!ecoRestore()) for (let i = 0; i < 12; i++) { for (const s of SPAWNS) s.next = 0; spawnTick(true); }   // a save with its creatures brings them back (phase 6); otherwise the world fills fresh
+  storeyLodgers(npc);   // the King's Rest's guests, who sleep upstairs (src/storeys.js); last, so no older actor's id moves
 }
 const SHOPS = { provisioner: ['hatchet', 'pickaxe', 'knife', 'rod', 'tongs', 'sewkit', 'cloth', 'vial', 'bandage', 'lanternoil', 'cookedmeat', 'shirt', 'trousers', 'shoes', 'cloak', 'lute', 'lockpick', 'repairkit'], smith: ['dagger', 'kryss', 'spear', 'sword', 'battleaxe', 'glaive', 'mace', 'waraxe', 'hammer', 'ironbar', 'ringmail_tunic', 'ringmail_sleeves', 'ringmail_gloves', 'ringmail_leggings', 'chain_coif', 'chain_tunic', 'chain_leggings', 'plate_gorget', 'plate_chest', 'plate_arms', 'plate_gauntlets', 'plate_leggings', 'bascinet', 'open_helm', 'closed_helm', 'plate_helm', 'buckler', 'metal_shield', 'kite_shield'], workshop: ['shortbow', 'crossbow', 'heavycrossbow', 'arrow', 'bolt', 'pine', 'buckler', 'wooden_shield', 'strap', 'trapkit', 'repairkit'], apothecary: ['reedash', 'shelldust', 'marshroot', 'lanternoil', 'blacksalt', 'vial', 'draught', 'antidote', 'manatonic', 'stamtonic', 'cinder'], outlaw: ['bandage', 'draught', 'arrow', 'cookedmeat', 'cloth', 'vial', 'reedash', 'marshroot', 'knife', 'dagger', 'lockpick', 'venom', 'trapkit'] };
 /* Weapon System V1.1: the 33 new weapons are sold where their trade is (smith: metal, workshop: wood and ammo weapons, provisioner: kitchen blades) */
@@ -19039,9 +19051,61 @@ function storeyFurnish(st) {
     if (st.kind !== 'inn' && wi > want.length) break;
     solid.add(k); for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) near.add((y + oy) * W + x + ox);
     storeyPut(st, id, x + .5, y + .5, { d: x + y + 1 }); st.furn.push([id, x, y]); }
+  // hanging lanterns (inn-v1 kit): one in each guest room, one over a home's upper floor; no collider (they hang), a light at night
+  const lamp = (x, y) => { if (storeyPut(st, 'ic_lantern', x, y, { d: x + y + 1.2, col: false })) LIGHTS.push({ x: x + dx, y: y + dy, r: 3.5 }); };
+  if (st.rooms) for (let i = 0; i < st.rooms; i++) { const rx0 = B.x + i * 4, rx1 = i === st.rooms - 1 ? B.x + B.w : rx0 + 4; lamp((rx0 + rx1) / 2 + .5 * (i > 0), (B.y + 2 + B.y + B.h) / 2 + .5); }
+  else lamp(B.x + B.w / 2, B.y + B.h / 2);
 }
 /* which guest room a tile is in (inns with partitions): its 4-tile column south of the passage, else the passage (-1) */
 function storeyRoomOf(st, x, y) { const B = st.host; return st.rooms && y >= B.y + 2 && y < B.y + B.h ? Math.min(Math.floor((x - B.x) / 4), st.rooms - 1) : -1; }
+/* ---------- townsfolk upstairs (owner's choice 2026-12-04: guests sleep upstairs at the inn, house owners in their bedrooms) ----------
+   Each bed upstairs gets a sleeping place: a free tile beside it in the same room, in pocket coordinates, found once. Abeerdoom's schedules
+   send the night's sleep to the place 'bed' (src/abeerdoom-life.js ablPlace): a citizen whose house has an upper floor sleeps up there and
+   comes down in the morning; the King's Rest's lodgers sleep in their own guest rooms. Everyone else sleeps at home as before. The walk is an
+   ordinary navTo over the stair link (the travel graph already joins both ends): nothing new runs per tick, and a sleeper out of earshot
+   does nothing until the next think (townlife.js). */
+const STOREY_LODGERS = [];   // the King's Rest's guests (storeyLodgers)
+function storeyBeds(st) {
+  if (st.beds) return st.beds; st.beds = []; const npcT = { kind: 'npc' };
+  for (const [id, x, y] of st.furn || []) { if (id !== 'int_bed') continue; const room = storeyRoomOf(st, x, y);
+    for (const [ox, oy] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const tx = x + ox, ty = y + oy, px = tx + .5 + st.dx, py = ty + .5 + st.dy;
+      if (!storeyFoot(st, tx, ty) || (st.hole && st.hole.has(ty * W + tx)) || storeyRoomOf(st, tx, ty) !== room || !canStand(npcT, px, py)) continue;
+      if (Math.hypot(px - st.landing.x, py - st.landing.y) < 1.2) continue;   // never on the landing
+      st.beds.push({ x: px, y: py, room, occ: null }); break; } }
+  return st.beds;
+}
+/* the bed an NPC sleeps in: a lodger's in his own room, a citizen's in his house (first come, first served), else none */
+function storeyBedFor(e) {
+  const L = e.life; if (!L) return null; if (L.bedAt !== undefined) return L.bedAt; L.bedAt = null;
+  const st = L.lodge || (L.home && L.home.b && L.home.b.storey) || null; if (!st || !st.stair) return null;
+  const free = q => !q.occ || q.occ.gone || !LIFE.npcs.includes(q.occ);   // a sleeper from an earlier world (a new character, a load) frees his bed
+  const beds = storeyBeds(st), b = (L.lodge ? beds.find(q => q.room === L.room && free(q)) : null) || beds.find(free);
+  if (b) { b.occ = e; L.bedAt = b; } return L.bedAt;
+}
+/* a townsperson's walk between an upper floor and anywhere else (lifeGo): to the stair foot on the street, up the stair, then on through the
+   pocket; or to the landing, down the stair, then on through the town. The stair itself is taken here the way the player's stair link takes
+   it (no fade): a step from the foot to the landing or back. So every search stays on one floor: no long box over the sea between the town
+   and the pockets, and no travel graph is built for it. Returns the waypoint to walk to first, or null to walk straight to the goal. */
+function storeyVia(e, g) {
+  if (!STOREYS.length) return null; const es = storeyOf(e.x, e.y), gs = storeyOf(g.x, g.y); if (es === gs) return null;
+  const hop = (p, q) => { if (Math.hypot(p.x - e.x, p.y - e.y) >= 1.5) return { x: p.x, y: p.y }; e.x = e._px = q.x; e.y = e._py = q.y; e.nav = null; return storeyVia(e, g); };
+  if (es) return es.landing && es.foot0 ? hop(es.landing, es.foot0) : null;   // down first (also on the way to another house's upper floor)
+  return gs.foot0 && gs.landing ? hop(gs.foot0, gs.landing) : null;
+}
+/* the King's Rest's lodgers: one in each guest room. Made after every other actor (the last line of populate), so no older actor's id moves;
+   an old save simply has no record for them. Offline only, like the rest of Abeerdoom's townsfolk (?ablife=off leaves them out too). */
+const STOREY_LODGER_NAMES = ['Rosamund Thorne, pilgrim', 'Gideon Vale, wool merchant', 'Briony Larch, minstrel', 'Brisa Tamworth, courier'];   // first names clash with nobody in Abeerdoom
+function storeyLodgers(npc) {
+  STOREY_LODGERS.length = 0; if (typeof ABL === 'undefined' || !ABL.on || !ABL.people.length) return;
+  for (const st of STOREYS) { if (st.kind !== 'inn' || !st.rooms || !st.stair) continue; const B = st.host;
+    for (let i = 0; i < Math.min(st.rooms, STOREY_LODGER_NAMES.length); i++) {
+      const p = lifeSpot({ id: 31 + i }, { x: B.cx, y: B.cy }, Math.max(1, Math.min(B.w, B.h) / 2 - .9)), home = { x: p.x, y: p.y, b: B };
+      const e = npc('resident', STOREY_LODGER_NAMES[i], p.x, p.y); e.town = 'abeerdoom'; lifeAdopt(e, 'lodger', 'abeerdoom', home, { x: p.x, y: p.y });
+      const L = e.life, off = (((e.id * 2654435761 >>> 0) / 4294967296) - .5) * .9; L.sched = ablShift(LIFE_SCHED.lodger, off);
+      L.lodge = st; L.room = i; L.inns = [st.id]; L.workKey = 'sq'; L.sn = 0; L.leg = 0; L.var = { p0: i % 2 ? 'em' : 'sq', p1: i % 2 ? 'sq' : 'em', p2: 'sq' };   // the Exchange and the East market, near the inn (long cross-river searches are slow)
+      STOREY_LODGERS.push(e); npcArm(e); lifeResume(e); }
+    break; }   // the King's Rest only, for now (one inn with guest rooms)
+}
 /* the wooden stair, drawn as stepped boxes (no art yet: a Blender stair piece can replace it, docs/design/BUILDING_SHAPES.md) */
 function drawStoreyStair(g, p) {
   const st = p.stair, s = st.stair; if (!s) return; const [s0, , s2] = s.t, n = 9, X = s.dir === 'x';
@@ -19076,7 +19140,7 @@ function storeyHides(p, G, inB, ST) {
 const storeyInB = () => P && (VIEW ? VIEW.host : insideBuild(P.x, P.y));
 function storeyHidden(q) { const G = q.grp && (q.grp.main || q.grp); return storeyHides(q, G, storeyInB(), VIEW); }
 function storeyRoofShown(B) { return storeyInB() !== B; }
-Object.assign(window.__SF, { storeyHidden, storeyRoofShown, viewPos, STOREYS, STOREY_PLAN, STOREY_SEA, storeyOf, genStoreys, pxOf });
+Object.assign(window.__SF, { storeyBeds, storeyBedFor, STOREY_LODGERS, LIGHTS, colBlocked, storeyHidden, storeyRoofShown, viewPos, STOREYS, STOREY_PLAN, STOREY_SEA, storeyOf, genStoreys, pxOf });
 Object.defineProperty(window.__SF, 'VIEW', { get: () => VIEW });
 
 /* ================= EQUIPMENT UI (v0.25): paper doll window, backpack, item tooltips, drag and drop, armor crafting =================

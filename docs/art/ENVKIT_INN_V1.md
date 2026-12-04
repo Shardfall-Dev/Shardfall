@@ -4,11 +4,15 @@ Hanging lights for the inns. Source: the `inn-v1` block in `tools/envkit/kit_ble
 packed by `tools/envkit/kit_pack.py --kit inn-v1`. Rendered on the owner's PC (Blender, 64 samples) with the mining-v1 camera and scale
 contract (`tools/envkit/README.md`). No Ludo credits. No recolour masks.
 
+**Status (2026-12-04):** the builders are in the repo, but the kit has not been rendered yet (the owner's PC was offline). The follow-up PR
+renders it with the commands below, commits the outputs in the table and adds `src/envkit-art-inn.js` to `build.sh` after the tithe embed.
+Until then the game draws every hanging light with the older painted chandelier (`td_inn_chandelier`).
+
 | Output | What |
 |---|---|
 | `assets/art/envkit/inn-v1/atlas_inn.png` | the atlas |
 | `assets/art/envkit/inn-v1/manifest.json`, `contact_sheet.png` | sprites, kinds, review sheet |
-| `src/envkit-art-inn.js` | generated embed (never edit by hand), listed in `build.sh` after the tithe embed |
+| `src/envkit-art-inn.js` | generated embed (never edit by hand), to be listed in `build.sh` after the tithe embed |
 
 ## Pieces
 
