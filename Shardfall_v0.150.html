@@ -6651,7 +6651,9 @@ function annInnFurnish(b, lm) {
   // the guest chamber in an L wing: beds, chests, a rug and a candle
   if (b.wing && (door === 'N' || door === 'S')) {
     const wu = b.wing.at === 'E' ? w - b.wing.w : 0, wv = door === 'N' ? d : -b.wing.d, back = door === 'N' ? d + b.wing.d - 1.3 : wv + 1.3;
-    for (let k = 0; k < 3; k++) F('bed', wu + 1.1 + k * 1.9, back); F('chest', wu + .8, back - 1.6); F('chest', wu + b.wing.w - .9, back - 1.6);
+    const wd = b.wing.door, du = (b.wing.w >> 1) + .5;   // beds that fit the wing, none in front of its own door (a gable door's column, or the side of a long-wall door)
+    for (let k = 0; k < 3; k++) { const u = 1.1 + k * 1.9; if (u > b.wing.w - .9) break; if ((wd === 'S' || wd === 'N') && Math.abs(u - du) < 1.3) continue; if ((wd === 'W' && u < 2.2) || (wd === 'E' && u > b.wing.w - 2.2)) continue; F('bed', wu + u, back); }
+    if (wd !== 'W') F('chest', wu + .8, back - 1.6); if (wd !== 'E') F('chest', wu + b.wing.w - .9, back - 1.6);
     F('inn_rug', wu + b.wing.w / 2, door === 'N' ? d + 2.6 : wv + 3.4, { d: x + y + d + wv + 2 }); F('candles', wu + b.wing.w - .8, door === 'N' ? d + .9 : wv + b.wing.d - .8);
   }
 }
@@ -7277,16 +7279,16 @@ const TD_AUTHORED = {
     // the inn, the north homes and the rears of the Lute Lane shops
     { id: 'lute_quarter', rect: [413.0, 868.5, 474.0, 906.5], slots: [
       ['lute.f0', 'td_barrels', 423.1, 872.7], ['lute.f1', 'td_barrels', 429.9, 872.7], ['lute.f2', 'td_bench_wood', 421.2, 872.9], ['lute.f3', 'td_bench_wood', 431.8, 872.9],
-      ['lute.r0', 'td_bench_wood', 423.3, 881.7], ['lute.r1', 'td_bench_wood', 429.7, 881.7], ['lute.r2', 'td_barrels', 426.5, 881.7], ['lute.r3', 'td_lantern_double', 426.5, 883.4],
-      ['lute.r4', 'td_tree_small', 420.5, 882.6], ['lute.r5', 'td_tree_small_b', 432.5, 883.0], ['lute.r6', 'td_bench_wood', 423.3, 884.4], ['lute.r7', 'td_bench_wood', 429.7, 884.4],
-      ['lute.r8', 'td_flowerpots', 426.5, 885.2], ['home1.f0', 'td_flowerpots', 437.8, 872.8], ['home1.f1', 'td_flowerpots', 443.2, 872.8], ['home1.r0', 'td_beehives', 439.6, 886.3],
+      ['lute.r0', 'td_bench_wood', 425.6, 881.7], ['lute.r1', 'td_bench_wood', 431.4, 881.7], ['lute.r2', 'td_barrels', 428.5, 881.7], ['lute.r3', 'td_lantern_double', 428.5, 883.4],   // the beer garden in the angle of the L (the wing stands on x 420-424)
+      ['lute.r4', 'td_tree_small', 425.0, 887.6], ['lute.r5', 'td_tree_small_b', 433.5, 883.0], ['lute.r6', 'td_bench_wood', 425.6, 884.4], ['lute.r7', 'td_bench_wood', 431.4, 884.4],
+      ['lute.r8', 'td_flowerpots', 428.5, 885.2], ['home1.f0', 'td_flowerpots', 437.8, 872.8], ['home1.f1', 'td_flowerpots', 443.2, 872.8], ['home1.r0', 'td_beehives', 439.6, 886.3],
       ['home1.r1', 'td_shrub_flowering', 442.4, 885.8], ['home1.r2', 'td_tree_small_b', 443.7, 886.6], ['home2.f0', 'td_flowerpots', 449.8, 872.8], ['home2.f1', 'td_shrub_flowering', 455.2, 872.8],
       ['home2.r0', 'td_washing_line', 451.0, 886.3], ['home2.r1', 'td_barrels', 455.4, 881.5], ['home2.r2', 'td_flowerpots', 448.5, 885.5], ['home3.f0', 'td_flowerpots', 461.8, 872.8],
       ['home3.f1', 'td_planter_box', 467.2, 872.8], ['home3.r0', 'td_chicken_coop', 463.0, 882.2], ['home3.r1', 'td_hay_bales', 466.6, 881.7], ['home3.r2', 'td_firewood', 460.4, 881.6],
       ['guildhall.r0', 'td_tree_small', 451.5, 894.0], ['guildhall.r1', 'td_tree_small_b', 461.5, 894.0], ['guildhall.r2', 'td_shrub_round', 456.5, 894.4], ['guildhall.sw', 'td_shrub_flowering', 446.7, 899.5],
       ['guildhall.se', 'td_shrub_round', 465.3, 902.5], ['bowyer.r0', 'td_crates', 425.3, 892.4], ['bowyer.r1', 'td_hay_bales', 426.8, 892.3], ['bowyer.se', 'td_barrels', 431.3, 903.2],
       ['clothier.r0', 'td_washing_line', 439.5, 895.8], ['clothier.r1', 'td_barrels', 443.0, 896.4], ['clothier.sw', 'td_flowerpots', 432.7, 900.8], ['north.lamp6b', 'td_lantern', 431.0, 869.9],
-      ['north.lamp8b', 'td_lantern', 459.0, 869.9], ['kings.lamp1a', 'td_lantern', 413.6, 871.0], ['kings.lamp2b', 'td_lantern', 418.9, 884.0], ['kings.lamp3a', 'td_lantern', 413.6, 897.0],
+      ['north.lamp8b', 'td_lantern', 459.0, 869.9], ['kings.lamp1a', 'td_lantern', 413.6, 871.0], ['kings.lamp2b', 'td_lantern', 418.9, 886.6], ['kings.lamp3a', 'td_lantern', 413.6, 897.0],
     ] },
     // Lute Lane: bowyer, clothier, guildhall fronts, healer and homes
     { id: 'lute_lane', rect: [413.0, 906.5, 474.0, 925.0], slots: [
@@ -7324,8 +7326,8 @@ const TD_AUTHORED = {
     // Crown Office and Guild Street west
     { id: 'crown_office', rect: [386.0, 938.0, 413.0, 961.0], slots: [
       ['office.f0', 'td_planter_box', 396.7, 959.2], ['office.f1', 'td_planter_box', 404.3, 959.2], ['office.f2', 'td_notice_board', 392.7, 959.5], ['office.f3', 'td_signpost', 409.1, 959.5],
-      ['office.f4', 'td_lantern_double', 394.5, 959.3], ['office.f5', 'td_lantern_double', 406.5, 959.3], ['office.r0', 'td_tree_small', 394.5, 946.0], ['office.r1', 'td_tree_small_b', 406.5, 945.8],
-      ['office.r2', 'td_shrub_flowering', 398.0, 946.4], ['office.r3', 'td_shrub_round', 403.0, 946.4], ['office.sw', 'td_shrub_round', 388.7, 951.5], ['office.se', 'td_shrub_flowering', 411.3, 954.5],
+      ['office.f4', 'td_lantern_double', 411.4, 951.2], ['office.f5', 'td_lantern_double', 411.4, 955.8], ['office.r0', 'td_tree_small', 394.5, 946.0], ['office.r1', 'td_tree_small_b', 406.5, 945.8],
+      ['office.r2', 'td_shrub_flowering', 398.0, 946.4], ['office.r3', 'td_shrub_round', 403.0, 946.4], ['office.sw', 'td_shrub_round', 388.7, 951.5], ['office.se', 'td_shrub_flowering', 411.3, 948.8],
       ['guild.lamp1b', 'td_lantern', 390.0, 942.4], ['guild.lamp2b', 'td_lantern', 402.0, 942.4]
     ] },
     // Crown Road: homes, the Drawbridge, the Mint
@@ -8270,7 +8272,7 @@ const AB_PLAN = {
     { id: 'stores', role: 'ab_stores', n: 'Castle Stores', x: 290, y: 1022, w: 14, d: 8, door: 'S', mat: 'stone', district: 'royal', kind: 'stores' },
     { id: 'hold', role: 'ab_hold', n: 'Greymantle Hold', x: 452, y: 812, w: 18, d: 8, door: 'S', mat: 'stone', district: 'north', kind: 'hold' },
     // the Lute Quarter (north of Guild Street)
-    { id: 'lute', role: 'ab_lute_inn', n: 'The Lute & Laurel', x: 420, y: 874, w: 12, d: 6, door: 'N', mat: 'timber', district: 'north', kind: 'inn', svc: 'inn' },
+    { id: 'lute', role: 'ab_lute_inn', n: 'The Lute & Laurel', x: 420, y: 874, w: 12, d: 6, door: 'N', mat: 'whitewash', wing: { at: 'W', w: 4, d: 6, door: 'W' }, district: 'north', kind: 'inn', svc: 'inn' },   // shapes masterplan: an L on the corner of North Road and King's Way, its wing along King's Way with a side door onto it, the beer garden in the angle
     { id: 'conservatory', role: 'ab_music', n: 'Abeerdoom Conservatory', x: 394, y: 896, w: 16, d: 10, door: 'S', mat: 'stone', district: 'north', kind: 'music', svc: 'music' },
     { id: 'bowyer', role: 'ab_bowyer', n: 'Yew & Fletch', x: 422, y: 894, w: 6, d: 12, door: 'S', mat: 'timber', district: 'north', turn: 1, kind: 'shop', svc: 'bowyer' },
     { id: 'clothier', role: 'ab_clothier', n: 'Weft & Warp', x: 434, y: 898, w: 10, d: 8, door: 'S', mat: 'timber', district: 'north', kind: 'shop', svc: 'clothier' },
@@ -8278,7 +8280,7 @@ const AB_PLAN = {
     { id: 'healer_w', role: 'ab_healer_w', n: 'House of the White Hand', x: 422, y: 916, w: 6, d: 10, door: 'N', mat: 'stone', district: 'north', turn: 1, kind: 'healer', svc: 'healer' },
     { id: 'joinery', role: 'ab_joinery', n: 'Oakheart Joinery', x: 420, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', district: 'trades', kind: 'works', svc: 'carpenter' },
     { id: 'tannery', role: 'ab_tannery', n: 'Hidewater Tannery', x: 434, y: 928, w: 10, d: 8, door: 'S', mat: 'timber', open: 'S', district: 'trades', kind: 'works', svc: 'tanner' },
-    { id: 'office', role: 'ab_office', n: 'The Crown Office', x: 390, y: 948, w: 20, d: 10, door: 'S', mat: 'stone', district: 'trades', kind: 'hall', svc: 'directions' },
+    { id: 'office', role: 'ab_office', n: 'The Crown Office', x: 390, y: 948, w: 20, d: 10, door: 'E', gable: 1, mat: 'stone', district: 'trades', kind: 'hall', svc: 'directions' },   // shapes masterplan: the door on the east gable, onto King's Way (its old south door faced the back of Crown Green)
     // Guild Street and Crown Road
     { id: 'forge', role: 'ab_smith', n: 'Kingsforge', x: 420, y: 944, w: 12, d: 6, door: 'N', mat: 'stone', open: 'N', district: 'trades', kind: 'forge', svc: 'smith' },
     { id: 'armoury', role: 'ab_armourer', n: 'Steelward Armoury', x: 437, y: 944, w: 6, d: 10, door: 'N', mat: 'stone', district: 'trades', turn: 1, kind: 'shop', svc: 'armourer' },
@@ -8327,9 +8329,9 @@ const AB_PLAN = {
     [454, 1034, 4, 8, 'E', 'darktimber'], [462, 1034, 6, 6, 'W', 'darktimber', { at: 'S', w: 6, d: 4 }], [456, 1056, 4, 8, 'E', 'whitewash'], [464, 1056, 6, 10, 'W', 'timber'],
     [514, 874, 6, 10, 'E', 'whitewash'], [524, 874, 6, 10, 'W', 'whitewash'], [537, 874, 6, 10, 'N', 'darktimber'], [576, 874, 8, 6, 'N', 'darktimber'],
     [591, 874, 6, 10, 'N', 'darktimber'], [612, 874, 8, 6, 'N', 'whitewash'], [514, 898, 6, 10, 'E', 'timber'], [524, 898, 6, 10, 'W', 'whitewash'],
-    [537, 898, 6, 10, 'N', 'whitewash'], [514, 950, 6, 10, 'E', 'darktimber'], [524, 950, 6, 10, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
+    [537, 898, 6, 10, 'E', 'whitewash'], [514, 950, 6, 10, 'E', 'darktimber'], [524, 950, 6, 10, 'W', 'whitewash'], [536, 950, 8, 8, 'S', 'darktimber'],
     [522, 978, 6, 10, 'E', 'whitewash'], [532, 980, 4, 8, 'W', 'darktimber'], [585, 976, 6, 10, 'S', 'timber'], [612, 978, 10, 8, 'S', 'timber'],
-    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [613, 994, 6, 10, 'N', 'whitewash'], [526, 1034, 6, 10, 'E', 'whitewash'],
+    [576, 994, 8, 6, 'N', 'darktimber', { at: 'S', w: 4, d: 4 }], [590, 994, 8, 6, 'N', 'whitewash'], [613, 994, 6, 10, 'W', 'whitewash'], [526, 1034, 6, 10, 'E', 'whitewash'],
     [536, 1036, 4, 8, 'W', 'whitewash'], [588, 1036, 8, 8, 'S', 'darktimber'], [508, 1054, 6, 10, 'E', 'darktimber'], [518, 1054, 6, 10, 'W', 'timber'],
     [531, 1054, 6, 10, 'N', 'timber'], [612, 1036, 8, 8, 'S', 'whitewash'] ],
   /* streets: t 'RD' grey cobbles, 'DI' packed earth; w = half width (annAlong radius) */
@@ -8478,13 +8480,16 @@ function genAbeerdoom(carve, disc) {
   // 5. buildings (kit modules: grey granite for civic stone, limewash plaster homes, dark timber workshops), then door paths
   const mat = (m, role) => kitTownMat('abeerdoom', m, role);
   const doorPath = (bx, by, side) => { const st = side === 'S' ? 1 : -1; for (let k = 0; k < 12; k++) { const yy = by + k * st, t = Gt(bx, yy); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(bx, yy, T.DI); else if (k) break; } };
+  const sidePath = (bx, by, side) => { const st = side === 'E' ? 1 : -1; for (let k = 0; k < 12; k++) { const xx = bx + k * st, t = Gt(xx, by); if (k && (t === T.RD || t === T.DI || t === T.SBR || t === T.BR)) break; if (t === T.G || t === T.HB || t === T.TR || t === T.MR) S(xx, by, T.DI); else if (k) break; } };
   const build = (b, home) => {
     const wr = b.wing ? (b.turn || b.door === 'E' || b.door === 'W' ? [b.x + b.w, b.wing.at === 'S' ? b.y + b.d - b.wing.d : b.y] : [b.wing.at === 'E' ? b.x + b.w - b.wing.w : b.x, b.y + b.d]) : null;   // an L wing (Building shapes Stage 3)
     for (const [rx, ry, rw, rd] of [[b.x, b.y, b.w, b.d], ...(wr ? [[wr[0], wr[1], b.wing.w, b.wing.d]] : [])]) for (let y = ry - 1; y <= ry + rd; y++) for (let x = rx - 1; x <= rx + rw; x++) { const t = Gt(x, y); if (t === T.TR || t === T.MR || t === T.RK) S(x, y, T.G); }
-    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open, turn: b.turn, wing: b.wing });
+    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x, b.y, b.w, b.d, b.door, mat(b.mat, home ? 'ab_home' : b.role), home ? 'house' : b.role, { open: b.open, turn: b.turn, gable: b.gable, wing: b.wing });
     Object.assign(B, { id: home ? b.id : 'ab_' + b.id, n: b.n, kind: b.kind, town: 'abeerdoom', beds: home ? 2 : 0 });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';
     if (!b.open && b.door !== 'E' && b.door !== 'W') doorPath(b.x + (b.w >> 1), b.door === 'S' ? b.y + b.d : b.y - 1, b.door);
+    else if (!b.open && B.door && B.door.axis === 'z') sidePath(B.door.side === 'E' ? B.door.x : B.door.x - 1, B.door.y, B.door.side);   // an east or west door (a gable door, a lone turned house) gets its path to the street too
+    for (const wg of B.wings || []) if (wg.door) { const d = wg.door; if (d.axis === 'z') sidePath(d.side === 'E' ? d.x : d.x - 1, d.y, d.side); else doorPath(d.x, d.side === 'S' ? d.y : d.y - 1, d.side); }   // an L wing's own door
     return B; };
   for (const b of M.buildings) AB.b[b.id] = build(b);
   AB.homes = M.homes.map(([x, y, w, d, door, mt, wg], i) => { const b = { id: 'ab_home' + (i + 1), n: 'House', x, y, w, d, door, turn: door === 'N' || door === 'S' ? i % 2 : 0, mat: mt || 'timber', kind: 'home', wing: wg }; const B = build(b, true); AB.b[b.id] = B; return Object.assign({ B }, b); });

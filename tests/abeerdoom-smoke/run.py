@@ -241,6 +241,19 @@ with sync_playwright() as p:
   r = pq.evaluate("""() => { const S = __SF, P = S.P; const n0 = S.LAWF.cries || 0; P.x = 288.5; P.y = 1120; for (const g of S.LIFE.npcs) g.foe = null; S.lawCallOut(); return { cries: (S.LAWF.cries || 0) - n0, log: S.LOG.slice(-1)[0] && (S.LOG.slice(-1)[0].t || S.LOG.slice(-1)[0]) }; }""")
   check(r['cries'] == 0, 'saying "Guards!" with no criminal in sight summons nobody', r)
   pq.close()
+  # 5c3. building shapes masterplan: the Lute & Laurel is an L on the corner of North Road and King's Way (main door north, the wing's door
+  # west onto King's Way). Walkers sent from the streets around it into the common room, the beer-garden side and the wing all get in (the
+  # full-day sim once left citizens standing at its north door; this is the direct check)
+  pl = life_page('?adv=off&tiers=off')   # a page of its own: two minutes of world time pass
+  r = pl.evaluate("""() => { const S = __SF, b = S.AB.b.lute, w = b.wings && b.wings[0], starts = [[426.5, 866.5], [416.5, 880.5], [416.5, 905.5], [440.5, 867], [404.5, 867], [428.5, 884.5], [446.5, 912], [426.5, 912]];
+    const goals = [[b.cx, b.cy], [b.x + 2.5, b.y + 2.5], [b.x + b.w - 2.5, b.y + 3.5]].concat(w ? [[w.x + w.w / 2, w.y + w.h / 2]] : []), runs = [];
+    starts.forEach((st, i) => goals.forEach((g, k) => { const e = S.addEnt({ kind: 'npc', role: 'traveller', dev: true, name: 'Lute walker ' + i + '.' + k, x: st[0], y: st[1], sect: 0, home: { x: st[0], y: st[1] } });
+      S.navTo(e, g[0], g[1], { doors: true, direct: true, speed: S.SF.WALK * .55, maxNodes: 400000, name: 'the Lute & Laurel' }); runs.push({ e, st, g }); }));
+    for (let t = 0; t < 120; t += .05) S.update(.05);
+    const out = { wing: !!w, wingDoor: w && w.door && w.door.side, n: runs.length, miss: runs.filter(r => Math.hypot(r.e.x - r.g[0], r.e.y - r.g[1]) > 1.5).map(r => [r.st, r.g, +r.e.x.toFixed(1), +r.e.y.toFixed(1), r.e.nav && r.e.nav.state, r.e.nav && r.e.nav.reason]) };
+    for (const r of runs) S.rmEnt(r.e); return out; }""")
+  check(r['wing'] and r['wingDoor'] == 'W' and not r['miss'], f"the Lute & Laurel is an L with a King's Way door, and all {r['n']} walkers from the streets around it get into the common room, the garden side and the wing", r)
+  pl.close()
   # 6. the two banks share one ledger: deposit a marked item at West Bank, save, reload, withdraw it at East Bank, exactly one copy
   r = run(pg, """const ring = S.SF.newItem('ring', 1, { name: 'Tess’s marked ring', mark: 'abeerdoom-test' }); P.pack.items.push(ring);
     const wb = npcNamed('Aldous'); tp(wb.x, wb.y + 1.4); talkTo('Aldous'); out.panel1 = S.PANEL_K; S.ACT.dep({ u: ring.uid }); S.closePanel(); S.save();

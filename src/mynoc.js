@@ -201,7 +201,9 @@ function annInnFurnish(b, lm) {
   // the guest chamber in an L wing: beds, chests, a rug and a candle
   if (b.wing && (door === 'N' || door === 'S')) {
     const wu = b.wing.at === 'E' ? w - b.wing.w : 0, wv = door === 'N' ? d : -b.wing.d, back = door === 'N' ? d + b.wing.d - 1.3 : wv + 1.3;
-    for (let k = 0; k < 3; k++) F('bed', wu + 1.1 + k * 1.9, back); F('chest', wu + .8, back - 1.6); F('chest', wu + b.wing.w - .9, back - 1.6);
+    const wd = b.wing.door, du = (b.wing.w >> 1) + .5;   // beds that fit the wing, none in front of its own door (a gable door's column, or the side of a long-wall door)
+    for (let k = 0; k < 3; k++) { const u = 1.1 + k * 1.9; if (u > b.wing.w - .9) break; if ((wd === 'S' || wd === 'N') && Math.abs(u - du) < 1.3) continue; if ((wd === 'W' && u < 2.2) || (wd === 'E' && u > b.wing.w - 2.2)) continue; F('bed', wu + u, back); }
+    if (wd !== 'W') F('chest', wu + .8, back - 1.6); if (wd !== 'E') F('chest', wu + b.wing.w - .9, back - 1.6);
     F('inn_rug', wu + b.wing.w / 2, door === 'N' ? d + 2.6 : wv + 3.4, { d: x + y + d + wv + 2 }); F('candles', wu + b.wing.w - .8, door === 'N' ? d + .9 : wv + b.wing.d - .8);
   }
 }
