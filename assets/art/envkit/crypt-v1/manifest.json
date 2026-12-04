@@ -1,0 +1,319 @@
+{
+ "atlases": {
+  "crypt": "assets/art/envkit/crypt-v1/atlas_crypt.png"
+ },
+ "colliders": {
+  "sr_angel": [
+   [
+    -0.5,
+    -0.4,
+    0.5,
+    0.4
+   ]
+  ],
+  "sr_bone_arch": [
+   [
+    -1.1,
+    -0.2,
+    -0.7,
+    0.2
+   ],
+   [
+    0.7,
+    -0.2,
+    1.1,
+    0.2
+   ]
+  ],
+  "sr_brazier": [
+   [
+    -0.25,
+    -0.25,
+    0.25,
+    0.25
+   ]
+  ],
+  "sr_coffin": [
+   [
+    -0.85,
+    -0.3,
+    0.85,
+    0.3
+   ]
+  ],
+  "sr_mourner": [
+   [
+    -0.4,
+    -0.4,
+    0.4,
+    0.4
+   ]
+  ],
+  "sr_ossuary": [
+   [
+    -0.95,
+    -0.36,
+    0.95,
+    0.06
+   ]
+  ],
+  "sr_pillar": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "sr_pillar_broken": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "sr_sarcophagus": [
+   [
+    -1.0,
+    -0.5,
+    1.0,
+    0.5
+   ]
+  ],
+  "sr_sarcophagus_open": [
+   [
+    -1.0,
+    -0.5,
+    1.0,
+    0.5
+   ]
+  ],
+  "sr_shrine_lit": [
+   [
+    -0.6,
+    -0.36,
+    0.6,
+    0.36
+   ]
+  ],
+  "sr_shrine_out": [
+   [
+    -0.6,
+    -0.36,
+    0.6,
+    0.36
+   ]
+  ],
+  "sr_skull_pyramid": [
+   [
+    -0.4,
+    -0.4,
+    0.4,
+    0.4
+   ]
+  ],
+  "sr_throne": [
+   [
+    -0.9,
+    -0.75,
+    0.9,
+    0.75
+   ]
+  ],
+  "sr_urn": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "sr_angel": "prop",
+  "sr_bone_arch": "prop",
+  "sr_bonepile": "prop",
+  "sr_brazier": "prop",
+  "sr_candles": "prop",
+  "sr_coffin": "prop",
+  "sr_mourner": "prop",
+  "sr_ossuary": "prop",
+  "sr_pillar": "prop",
+  "sr_pillar_broken": "prop",
+  "sr_sarcophagus": "prop",
+  "sr_sarcophagus_open": "prop",
+  "sr_shrine_lit": "prop",
+  "sr_shrine_out": "prop",
+  "sr_skull_pyramid": "prop",
+  "sr_slab": "wall",
+  "sr_throne": "prop",
+  "sr_urn": "prop"
+ },
+ "kit": "crypt-v1",
+ "sprites": {
+  "sr_angel": [
+   "crypt",
+   685,
+   2,
+   99,
+   86,
+   29,
+   71
+  ],
+  "sr_bone_arch": [
+   "crypt",
+   152,
+   2,
+   132,
+   134,
+   42,
+   113
+  ],
+  "sr_bonepile": [
+   "crypt",
+   569,
+   150,
+   49,
+   29,
+   24,
+   19
+  ],
+  "sr_brazier": [
+   "crypt",
+   124,
+   150,
+   74,
+   71,
+   24,
+   55
+  ],
+  "sr_candles": [
+   "crypt",
+   620,
+   150,
+   41,
+   24,
+   16,
+   15
+  ],
+  "sr_coffin": [
+   "crypt",
+   277,
+   150,
+   82,
+   53,
+   34,
+   34
+  ],
+  "sr_mourner": [
+   "crypt",
+   786,
+   2,
+   86,
+   85,
+   26,
+   72
+  ],
+  "sr_ossuary": [
+   "crypt",
+   286,
+   2,
+   110,
+   121,
+   35,
+   105
+  ],
+  "sr_pillar": [
+   "crypt",
+   398,
+   2,
+   71,
+   110,
+   21,
+   99
+  ],
+  "sr_pillar_broken": [
+   "crypt",
+   200,
+   150,
+   75,
+   66,
+   23,
+   47
+  ],
+  "sr_sarcophagus": [
+   "crypt",
+   874,
+   2,
+   128,
+   80,
+   49,
+   56
+  ],
+  "sr_sarcophagus_open": [
+   "crypt",
+   2,
+   150,
+   120,
+   75,
+   49,
+   50
+  ],
+  "sr_shrine_lit": [
+   "crypt",
+   471,
+   2,
+   105,
+   102,
+   35,
+   84
+  ],
+  "sr_shrine_out": [
+   "crypt",
+   578,
+   2,
+   105,
+   102,
+   35,
+   84
+  ],
+  "sr_skull_pyramid": [
+   "crypt",
+   361,
+   150,
+   64,
+   50,
+   27,
+   36
+  ],
+  "sr_slab": [
+   "crypt",
+   482,
+   150,
+   85,
+   43,
+   42,
+   22
+  ],
+  "sr_throne": [
+   "crypt",
+   2,
+   2,
+   148,
+   146,
+   53,
+   120
+  ],
+  "sr_urn": [
+   "crypt",
+   427,
+   150,
+   53,
+   46,
+   13,
+   39
+  ]
+ }
+}
