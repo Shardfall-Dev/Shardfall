@@ -32,14 +32,15 @@ from the realm. In-world powers (spawn, items, skills) arrive with server-author
    one line that starts with `scrypt$`.
 2. Put that line in the server's secret store as `GM_PASSWORD_HASH` (local development: in `.env`, which git ignores).
    Use a long password that is **different** from the offline one.
-3. Optional: `GM_ACCOUNT_IDS` — only these account UUIDs may become GM (find yours in `game.accounts`). Without it any signed-in
-   account that knows the password can.
+3. `GM_ACCOUNT_IDS` — only these account UUIDs may become GM (find yours in `game.accounts`). **Required in production and
+   staging** (`NODE_ENV=production`): with `GM_PASSWORD_HASH` set and no list the server refuses to start. Only in local
+   development may it be left out, when any signed-in account that knows the password can.
 4. Restart the server. A malformed hash, or a plain password put there by mistake, stops the server with a clear message.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `GM_PASSWORD_HASH` | empty (GM off, `/api/gm/*` answers 404) | the scrypt line from `npm run gm:hash` |
-| `GM_ACCOUNT_IDS` | empty (any account) | comma-separated account UUIDs allowed to become GM |
+| `GM_ACCOUNT_IDS` | empty (development only: any account; production refuses to start if GM is on) | comma-separated account UUIDs allowed to become GM |
 | `GM_SESSION_MINUTES` | 120 | how long a GM sign-in lasts |
 | `GM_LOGIN_ATTEMPTS_PER_15_MINUTES` | 5 | GM password attempts per IP |
 

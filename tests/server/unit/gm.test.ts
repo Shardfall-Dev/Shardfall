@@ -42,6 +42,15 @@ test('config: GM is off without a hash, refuses a plaintext password, reads the 
   assert.throws(() => loadConfig(Object.assign({ GM_PASSWORD_HASH: h, GM_ACCOUNT_IDS: 'someone@example.com' }, ENV) as any), /not an account UUID/);
 });
 
+test('config: in production a GM hash without GM_ACCOUNT_IDS stops the server (MP-01-05)', async () => {
+  const h = await hashGmPassword(PW, FAST); const id = crypto.randomUUID();
+  const prod = Object.assign({ NODE_ENV: 'production', PUBLIC_URL: 'https://play.example.com' }, ENV, { PUBLIC_URL: 'https://play.example.com' });
+  assert.throws(() => loadConfig(Object.assign({ GM_PASSWORD_HASH: h }, prod) as any), /GM_ACCOUNT_IDS/);
+  assert.equal(loadConfig(prod as any).gm.hash, null);   // GM simply off: fine
+  assert.ok(loadConfig(Object.assign({ GM_PASSWORD_HASH: h, GM_ACCOUNT_IDS: id }, prod) as any).gm.accounts!.has(id));
+  assert.ok(loadConfig(Object.assign({ GM_PASSWORD_HASH: h }, ENV) as any).gm.hash);   // development stays open for local work
+});
+
 test('offline hash: matches what the browser computes (PBKDF2-SHA256) and src/gm.js ships only a hash', () => {
   const salt = Buffer.alloc(16, 7); const line = offlineHash(PW, salt, 1000);
   const [alg, iter, s, k] = line.split('$'); assert.equal(alg, 'pbkdf2-sha256'); assert.equal(+iter, 1000); assert.equal(s, salt.toString('base64'));
