@@ -30,11 +30,13 @@ import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { Terrain } from './terrain';
+import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import { playerSwing, creatureBlow, weaponOf, type Learned } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
+import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
 export interface ActorInfo { characterId: string; name: string; body: string; appearance: any; title: string | null; town: string; equip: Record<string, any> }
@@ -65,7 +67,7 @@ export class UndoFailed extends Error { constructor(public characterId: string, 
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
-  settling: Map<string, { by: string; at: number }>; drops: number[]; hadDrops: boolean;
+  settling: Map<string, { by: string; at: number }>; drops: number[]; hadDrops: boolean; ledger: ReturnType<Ledger['mark']> | null;
 }
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
@@ -107,6 +109,8 @@ export class Known {
 
 export class World {
   tick = 0;
+  /* health metrics (MP-03-02, server/src/metrics.ts): tick and per-system times are recorded here, the gateway and the database add theirs */
+  readonly metrics = new Metrics();
   private timer: NodeJS.Timeout | null = null;
   private flushers = new Set<() => void>();
   readonly actors = new Map<string, Actor>();
@@ -125,6 +129,10 @@ export class World {
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
   /* called when remains decay with items in them: the items leave the world (a recorded sink, MP-02-02) */
   onGroundSink: (s: GroundSink) => void = () => {};
+  /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
+  ledger: Ledger | null = null;
+  private invSeq = 0;                 // counts inventoryChanged calls: did a command change anything
+  private moved: ItemMove[] = [];     // the items the command being applied moved (filled by drop and take)
   private creatureOpts: CreatureOpts | null;
   private host: CreatureHost;
   private SF: any = null;
@@ -182,13 +190,13 @@ export class World {
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
 
-  start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
+  start() { if (this.timer) return; let next = Date.now() + P.TICK_MS; const loop = () => { const t0 = performance.now(), late = Math.max(0, Date.now() - next); try { this.step(); } catch (e) { this.fault('tick', e); } const dt = performance.now() - t0; this.metrics.tick(dt, late); this.stats.lastStepMs = dt; this.stats.totalStepMs += dt; if (dt > this.stats.maxStepMs) this.stats.maxStepMs = dt; if (dt > P.TICK_MS) this.stats.overruns++; next += P.TICK_MS; const wait = Math.max(0, next - Date.now()); if (wait === 0) next = Date.now(); this.timer = setTimeout(loop, wait); }; this.timer = setTimeout(loop, P.TICK_MS); }
   stop() { if (this.timer) clearTimeout(this.timer); this.timer = null; }
   /* v0.81 (Server Stability v1): one system that throws must not stop the world. Before, an exception in step() left the loop
      without its next setTimeout: the world froze for everyone until a restart. Now the failing part is skipped for this tick, the
      error is counted (stats.errors, /api/ready) and logged (the first 20, then one in a hundred), and the tick goes on. */
   onError: (where: string, e: Error) => void = (where, e) => console.error('world ' + where + ' failed:', e && e.stack || e);
-  guard(where: string, fn: () => void, undo?: () => void) { try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } }
+  guard(where: string, fn: () => void, undo?: () => void) { const t0 = performance.now(); try { fn(); } catch (e) { this.fault(where, e); if (undo) try { undo(); } catch { /* */ } } this.metrics.system(where, performance.now() - t0); }
   private fault(where: string, e: unknown) { const n = ++this.stats.errors; if (n <= 20 || n % 100 === 0) { try { this.onError(where, e as Error); } catch { /* the logger itself */ } } }
   onFlush(f: () => void) { this.flushers.add(f); return () => this.flushers.delete(f); }
   setSink(s: Sink) { this.sink = s; }
@@ -464,6 +472,8 @@ export class World {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
       const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
       this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
+      if (this.ledger) { const g = goldIn(body.cont.items); this.ledger.character(a.characterId, { realm: a.realmId, op: 'death', req: null, moves: { [a.characterId]: -g, [GROUND]: g },
+        items: itemMoves(body.cont.items, a.characterId, body.id), detail: { body: body.id, by } }); }   // written with the death itself (rule 7)
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
     }
   }
@@ -510,7 +520,8 @@ export class World {
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string) {
     const items = rollLoot(this.SF, d, this.crng);
-    this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, mon: type, killer } }); }   // a source, written with the ground row that first holds it
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
@@ -541,6 +552,14 @@ export class World {
         for (const it of r.cont.items) { itemDefs[it.id] = (itemDefs[it.id] || 0) + it.qty; if (it.id === 'gold') gold += it.qty; }
         this.stats.groundDecayed++; this.stats.groundDecayedItems += r.cont.items.length; this.stats.groundDecayedGold += gold;
         try { this.onGroundSink({ realmId: r.realmId, id: r.id, kind: r.pile ? 'pile' : r.owner ? 'body' : 'corpse', items: r.cont.items.length, gold, itemDefs }); } catch { /* a listener never stops the decay */ }
+        /* MP-02-04: a sink, written with the ground row that no longer holds it. Items in transit (a body or pile whose owner's
+           write has not committed) are still the character's in the database and in the journal, so they leave from there */
+        if (this.ledger) {
+          const own = new Map<string, any[]>(), mine: any[] = [];
+          for (const it of r.cont.items) { const t = this.settling.get(it.sid); if (t) { let l = own.get(t.by); if (!l) own.set(t.by, l = []); l.push(it); } else mine.push(it); }
+          if (mine.length) { const g = goldIn(mine); this.ledger.ground(r.realmId, { op: 'decay', category: 'decay', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(mine, r.id), detail: { remains: r.id, kind: r.pile ? 'pile' : r.owner ? 'body' : 'corpse' } }); }
+          for (const [by, list] of own) { const g = goldIn(list); this.ledger.character(by, { realm: r.realmId, op: 'decay', req: null, category: 'decay', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(list, r.id), detail: { remains: r.id, inTransit: true } }); }   // after its own drop or death row, in the same write
+        }
       }
       this.removeRemains(r);
     }
@@ -555,6 +574,7 @@ export class World {
   /* after any change to a character's items: identities fixed, movement follows the weight, the owner gets the new inventory,
      others see the new look if a worn piece changed, and the items are saved (now, or with the next save for wear and arrows) */
   inventoryChanged(a: Actor, now: boolean, lookChanged = false, ground = false) {
+    this.invSeq++;
     stamp(this.SF, allItems(a.ch));
     const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); a.s.stam = Math.min(a.s.stam, a.ctx.stamMax);
     this.sink(a, 'inv', inventoryOf(a.ch));
@@ -565,8 +585,25 @@ export class World {
     if (!worn) return; a.invDirty = true;
     if (broke.length) { for (const it of broke) this.sink(a, 'combat', { k: 'broke', t: a.nid, item: it.sid, itemDef: it.id }); this.inventoryChanged(a, true, true); }
   }
-  /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null. */
+  /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
+     MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
+     gold that went between the character and the ground (a drop, a take). */
   item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number }): string | null {
+    const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
+    const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
+    const why = this.itemOp(characterId, cmd);
+    /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
+    const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
+    if (ground && this.invSeq !== seq) {
+      const d = goldOf(this.SF, a.ch) - g0;
+      const r = cmd.op !== 'drop' && cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
+      this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: { [characterId]: d, [GROUND]: -d }, items: this.moved,
+        detail: Object.assign({}, r ? { remains: r.id } : {}, why ? { partial: true } : {}) });
+    }
+    this.moved = [];
+    return why;
+  }
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -610,6 +647,7 @@ export class World {
         stamp(this.SF, pile!.cont.items, new Set(allItems(ch).map((i: any) => i.sid)));   // a split-off stack gets its own id
         recent.push(this.now); this.dropsBy.set(a.characterId, recent);
         this.inTransit(a.characterId, [dropped]);   // MP-02-03: still the dropper's until the dropper's write commits
+        this.moved = itemMoves([dropped], a.characterId, pile!.id);
         this.inventoryChanged(a, true, worn, true); this.remainsChanged(pile!); return null;   // the pile and the dropper's items: one transaction (rule 7)
       }
       case 'take': case 'takeall': {
@@ -623,7 +661,8 @@ export class World {
         let took = 0, why = busy ? 'Some of it was only just put down. Try again in a moment.' : '';
         for (const it of list) {
           const q = cmd.op === 'take' && cmd.qty !== undefined ? cmd.qty : it.qty;
-          const res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
+          const before = it.qty, res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
+          this.moved.push({ sid: it.sid, def: it.id, qty: r.cont.items.includes(it) ? before - it.qty : before, from: r.id, to: a.characterId });
         }
         if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, false, true); this.remainsChanged(r); }   // SF-QA-014: a part taken never shares an id with what stays on the ground
         return took ? (why && cmd.op === 'takeall' ? 'Stopped: ' + why : null) : why || 'Not possible.';
@@ -662,6 +701,28 @@ export class World {
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
      the right kind of counter. Returns a refusal reason or null; on success the inventory is saved and the counter redrawn. */
   counter(characterId: string, cmd: CounterCmd): string | null {
+    const a = this.actors.get(characterId); if (!this.ledger || cmd.op === 'open' || !a || !a.ch) return this.counterOp(characterId, cmd);
+    /* MP-02-04: one journal row per counter transaction, written with the character's items. A purchase or a lesson is a sink,
+       a sale a source (online shops pay without limit for now: owner decision D-03); the bank moves gold within the character */
+    const SF = this.SF, seq = this.invSeq, g0 = goldOf(SF, a.ch), p0 = SF.count(a.ch.pack, 'gold'), sold = cmd.op === 'sell' && cmd.item ? findSid(a.ch.pack.items, cmd.item) : null;
+    const soldDef = sold ? sold.id : null, k = this.keepers.get(cmd.at);
+    const why = this.counterOp(characterId, cmd);
+    if (!why && this.invSeq !== seq) {
+      const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
+      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : null;
+      const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
+        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : [];
+      this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
+        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}) });
+    }
+    return why;
+  }
+  private bankMove(ch: any, cmd: CounterCmd): ItemMove[] {
+    if (!cmd.item) return [];
+    const it = findSid(ch.bank.items, cmd.item) || findSid(ch.pack.items, cmd.item);
+    return it ? [{ sid: cmd.item, def: it.id, qty: it.qty, from: cmd.op === 'withdraw' ? 'bank' : 'pack', to: cmd.op === 'withdraw' ? 'pack' : 'bank' }] : [];
+  }
+  private counterOp(characterId: string, cmd: CounterCmd): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.eco) return 'Counters are not available.';
     if (a.ghost) return 'The keeper cannot see you.';
     const k = this.keepers.get(cmd.at); if (!k || k.realmId !== a.realmId) return 'There is no one at that counter.';
@@ -717,6 +778,7 @@ export class World {
     return {
       a, ch: structuredClone(a.ch), info: a.info, ctx: a.ctx, stam: a.s.stam, dirty: a.dirty, invDirty: a.invDirty,
       remains: here.map(r => ({ r, items: structuredClone(r.cont.items), expires: r.expires, ver: r.cont.ver })), nidMark: this.nextNid,
+      ledger: this.ledger ? this.ledger.mark(a.characterId, a.realmId) : null,
       settling: new Map(this.settling), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
     };
   }
@@ -735,6 +797,7 @@ export class World {
     }
     this.settling.clear(); for (const [k, v] of s.settling) this.settling.set(k, v);
     if (s.hadDrops) this.dropsBy.set(a.characterId, s.drops); else this.dropsBy.delete(a.characterId);
+    if (s.ledger && this.ledger) this.ledger.rollback(s.ledger);   // MP-02-04: no journal row for what did not happen
     /* everyone who saw a part of it is told how things stand again. The state is whole by now: a failure to tell is only a
        fault, never an UndoFailed (a lesson's 'gain' already sent is corrected by the next inventory or counter view) */
     try { this.tellRestored(s, lookChanged); } catch (e) { this.fault('command undo notice', e); }

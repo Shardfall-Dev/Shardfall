@@ -10,6 +10,7 @@ import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { allItems, inventoryOf } from '../../../server/src/world/items';
 import { World, COMMAND_UNDONE, UndoFailed, type Actor } from '../../../server/src/world/world';
+import { Ledger } from '../../../server/src/world/ledger';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim();
@@ -111,4 +112,21 @@ test('a command that does not throw is untouched; an undo that throws raises Und
   (w as any).restoreFrom = () => { throw new Error('restore broke'); };
   assert.throws(() => w.command('Tess', () => { a.ch.pack.items.pop(); throw new Error('half done'); }), (e: unknown) => e instanceof UndoFailed && e.characterId === 'Tess');
   assert.equal(w.stats.undoFailed, 1);
+});
+
+test('journal rows a command recorded before it threw are dropped with it; earlier rows stay', () => {
+  const { w } = world(); const a = join(w, 'Tess'); const L = w.ledger = new Ledger();
+  const coin = a.ch.pack.items.find((i: any) => i.id === 'gold'); assert.ok(coin && coin.qty > 2);
+  assert.equal(w.command('Tess', () => w.item('Tess', { op: 'drop', item: coin.sid, qty: 1 })), null);   // a real drop: one row
+  assert.equal(L.pending().characters, 1);
+  const orig = L.character.bind(L); let fired = false;
+  L.character = (id: string, e: any) => { const x = orig(id, e); if (!fired) { fired = true; throw new Error('injected fault after the journal row'); } return x; };
+  const before = holding(a);
+  assert.equal(w.command('Tess', () => w.item('Tess', { op: 'drop', item: coin.sid, qty: 1 })), COMMAND_UNDONE); assert.ok(fired);
+  assert.equal(holding(a), before); assert.equal(L.pending().characters, 1, 'only the real drop is journaled'); assert.equal(L.stats.undone, 1);
+  L.character = orig;
+  /* a ground row recorded by an undone command goes too */
+  assert.equal(w.command('Tess', () => { L.ground('realm', { op: 'loot', category: 'loot', gold: 5, moves: {} }); throw new Error('half done'); }), COMMAND_UNDONE);
+  assert.equal(L.pending().ground, 0); assert.equal(L.stats.undone, 2);
+  const rows = L.takeCharacter('Tess'); assert.equal(rows.length, 1); assert.equal(rows[0].op, 'item.drop');
 });

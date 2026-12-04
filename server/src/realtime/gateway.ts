@@ -23,7 +23,11 @@
      crash before then loses the change: the database still has the character as it was, and nothing it dropped is on the
      saved ground (World.settling), so nothing is duplicated. Declared loss window: an item picked up from the ground whose
      write fails, followed by a crash before the retry, can be lost (docs/server/MP_BACKLOG.md MP-02-03). A command sent again
-     with the same retry key after a reconnect is answered, never applied twice (in memory: across a restart is MP-02-04);
+     with the same retry key after a reconnect is answered, never applied twice;
+   - the economy journal (MP-02-04, server/src/world/ledger.ts): every purchase, sale, lesson, bank move, drop, take and death
+     is a journal row with its own transaction id, written in the same transaction as the character's items (taken when the
+     write snapshots them, given back if it fails). The rows keep the command's retry key, so after a restart a character's
+     recent keys are read back at hello and a retry is still answered, never applied twice;
    - command exception safety (MP-01-04, R-10): every item and counter command runs in World.command, which puts the
      character, the nearby ground and what is in transit back if the command throws (answered COMMAND_UNDONE); if that fails
      too, this process stops serving and saving (the fencing path) and exits. */
@@ -39,11 +43,13 @@ import { COMMAND_UNDONE, UndoFailed, type World, type Actor, type SnapCtx } from
 import { rowsOf, ITEMS } from '../world/items';
 import type { Living } from '../world/living';
 import { isFenced, type Fence } from '../world/store';
+import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; log: any;
+  openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
@@ -85,12 +91,14 @@ export class Gateway {
   private saver: NodeJS.Timeout | null = null;
   private stopping = false;
   private living: Living | null = null;
+  private ledger: Ledger | null = null;
   private fenced = false;
   counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any) {
     world.onFlush(() => this.flush());
+    world.metrics.gauge('realtime', () => this.metricsGauge());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
     world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
@@ -104,6 +112,8 @@ export class Gateway {
     this.living = living; living.whenFenced(why => this.onFenced(why));
     this.world.setTransitTracking(true);   // MP-02-03: what a character drops is the ground's only once the character's write commits
   }
+  /* MP-02-04: the economy journal (the app attaches it with the living world) */
+  attachLedger(ledger: Ledger) { this.ledger = ledger; }
   private fenceOf(realmId: string): Fence | null | false { return this.living ? (this.living.fenceFor(realmId) || false) : null; }
   private refusedWrite(e: Error, realmId: string) {
     if (!isFenced(e)) return false;
@@ -138,7 +148,7 @@ export class Gateway {
   private unsaved = new Map<string, { a: Actor; items: boolean; pos: boolean }>();
   private removals = new Map<string, number>();
   private queue(ids: string[], job: () => Promise<unknown>, failed: (e: Error) => void, done: () => void) {
-    const p = this.itemQueue.then(job).then(done, e => failed(e as Error));
+    const p = this.itemQueue.then(this.world.metrics.saveJob(job)).then(done, e => failed(e as Error));
     this.itemQueue = p;
     for (const id of ids) { this.pending.set(id, p); void p.then(() => { if (this.pending.get(id) === p) this.pending.delete(id); }); }
     return p;
@@ -147,7 +157,7 @@ export class Gateway {
      always written in the order things happened. A job that fails never stops the queue. Not refused while stopping: the
      last world save runs after the gateway's own shutdown. */
   enqueue(job: () => Promise<void>): Promise<void> {
-    const p = this.itemQueue.then(job).then(() => undefined, e => { this.log.error({ err: (e as Error).message }, 'a queued world save failed'); });
+    const p = this.itemQueue.then(this.world.metrics.saveJob(job)).then(() => undefined, e => { this.log.error({ err: (e as Error).message }, 'a queued world save failed'); });
     this.itemQueue = p; return p;
   }
   /* characters whose last save with the ground failed: their next save takes the ground with it again. While any is waiting,
@@ -179,7 +189,7 @@ export class Gateway {
     if (ground) this.groundDue.set(id, ++this.groundSeq);
     this.itemJobs.set(id, (this.itemJobs.get(id) || 0) + 1);
     const left = () => { const n = (this.itemJobs.get(id) || 1) - 1; if (n > 0) this.itemJobs.set(id, n); else this.itemJobs.delete(id); };
-    let ok = false, g: ReturnType<Living['capture']> = null; const ctx: SnapCtx = { writer: id }; let due = 0, stamp = 0;
+    let ok = false, g: ReturnType<Living['capture']> = null; const ctx: SnapCtx = { writer: id }; let due = 0, stamp = 0, journal: JournalEntry[] = [];
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
@@ -194,11 +204,12 @@ export class Gateway {
       }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
       if (g) g.snap!();
-      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined);
+      if (this.ledger) journal = this.ledger.takeCharacter(id);   // MP-02-04: the rows of everything these items already reflect
+      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined, journal);
     },
-      e => { left(); if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+      e => { left(); if (this.ledger) this.ledger.putBackCharacter(id, journal); journal = []; if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
       () => {
-        ok = true; left();
+        ok = true; left(); if (this.ledger) this.ledger.written(journal.length); journal = [];
         if (g) { g.done(); this.retryGround(a, false); if (ctx.mark !== undefined) this.world.settledUpTo(id, ctx.mark); if (this.groundDue.get(id) === due) this.groundDue.delete(id); }
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
       }).then(() => ok);
@@ -241,6 +252,13 @@ export class Gateway {
     v.seen.delete(k); v.seen.set(k, { o, what, at: Date.now() });
     while (v.seen.size > VALUE.rememberIds) v.seen.delete(v.seen.keys().next().value!);
   }
+  /* MP-02-04: a character coming into the world (after a restart, or after it left) gets back the retry keys of its saved
+     commands of the last minutes from the journal: a retry of one is answered 'saved', never applied again */
+  private async recallRequests(characterId: string) {
+    const list = await this.chars.recentRequests(characterId); if (!list.length) return;
+    const v = this.valueOf(characterId);
+    for (const r of list) if (!v.seen.has(r.req)) this.remember(v, r.req, 'saved', r.op.startsWith('counter.') ? 'counter' : 'item');
+  }
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
   private valueCmd(c: Conn, type: 'item' | 'counter', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
@@ -270,7 +288,8 @@ export class Gateway {
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
-    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : this.world.counter(id, p)); } finally { this.cur = null; }
+    if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
+    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
     if (why === COMMAND_UNDONE) { this.counters.valueUndone++; if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }   // MP-01-04: put back; a write it asked for writes the state from before it
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
@@ -403,7 +422,7 @@ export class Gateway {
   private open(socket: WebSocket, req: FastifyRequest) {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
-      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }) };
+      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0 };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     this.conns.add(c); this.counters.opened++; c.log.info('ws open');
     socket.on('pong', () => { c.alive = true; });
@@ -414,8 +433,14 @@ export class Gateway {
 
   private take(c: Conn) { const now = Date.now(); c.tokens = Math.min(BUCKET, c.tokens + (now - c.lastRefill) / 1000 * REFILL_PER_S); c.lastRefill = now; if (c.tokens < 1) return false; c.tokens -= 1; return true; }
 
+  /* receipt to handled, per message type (the metrics' command latency; a move is only queued here, the world applies it next tick) */
   private async onMessage(c: Conn, data: any, isBinary: boolean) {
+    const t0 = performance.now(), ctx = { type: 'invalid' }; const m = this.world.metrics;
+    try { await this.handle(c, data, isBinary, ctx); } finally { m.command(ctx.type, performance.now() - t0); }
+  }
+  private async handle(c: Conn, data: any, isBinary: boolean, ctx: { type: string }) {
     if (c.closed) return;
+    const size = isBinary ? (data as Buffer).length : Buffer.byteLength(data as any); c.bytesIn += size; this.world.metrics.in(size);
     if (this.fenced) { if (!c.noGrace) this.refuseFenced(c); return; }   // told once; the socket is closing
     if (!this.take(c)) { this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
     if (isBinary) { this.error(c, 'bad_frame', 'Text frames only.'); if (++c.violations > 5) this.close(c, P.CLOSE.PROTOCOL, 'protocol', true); return; }
@@ -426,7 +451,7 @@ export class Gateway {
       if (r.code !== 'not_authoritative' && ++c.violations > 5) this.close(c, P.CLOSE.PROTOCOL, 'protocol', true);
       return;
     }
-    const m = r.msg;
+    const m = r.msg; ctx.type = m.type;
     if (m.type === 'ping') return this.send(c, 'pong', { t: m.p.t ?? null, tick: this.world.tick, serverTime: Date.now() }, m.id, true);
     if (m.type === 'hello') return this.hello(c, m.p.characterId, m.id);
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
@@ -442,7 +467,7 @@ export class Gateway {
     if (m.type === 'item' || m.type === 'counter') return this.valueCmd(c, m.type, m.p, m.id);   // MP-02-03: confirmed after commit
     if (m.type === 'target' || m.type === 'war' || m.type === 'resurrect') {
       const why = m.type === 'target' ? this.world.target(c.characterId, m.p.nid as number | null) : m.type === 'war' ? this.world.setWar(c.characterId, m.p.on === true) : this.world.resurrect(c.characterId, m.p.at as 'shrine' | 'bound');
-      if (why) this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true);
+      if (why) { this.world.metrics.reject('refused:' + m.type); this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true); }
       return;
     }
     if (m.type === 'resync') return this.resync(c, m.id);
@@ -480,6 +505,7 @@ export class Gateway {
         const gen = this.removals.get(characterId) || 0;
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
         ch = await this.chars.snapshot(c.accountId, characterId);
+        if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
     } finally { c.joining = null; }
@@ -569,16 +595,16 @@ export class Gateway {
     if (c.closed) return;
     const text = type === 'state' ? encodeState(payload as any, { id, seq: ++c.seq }) : P.encode(type, payload, { id, seq: ++c.seq });
     if (now) { this.flushOne(c); return this.write(c, text); }
-    if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
+    if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
     c.outbox.push(text); c.outboxBytes += text.length;
   }
   private write(c: Conn, text: string) {
     if (c.closed || c.socket.readyState !== 1) return;
-    if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
-    c.socket.send(text);
+    if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); this.world.metrics.slowConsumers++; return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
+    c.socket.send(text); const b = Buffer.byteLength(text); c.bytesOut += b; c.msgsOut++; this.world.metrics.out(b);
   }
   private flush() { for (const c of this.conns) if (c.outbox.length) this.flushOne(c); }
-  private error(c: Conn, code: string, message: string, id?: string) { this.send(c, 'error', { code, message }, id, true); }
+  private error(c: Conn, code: string, message: string, id?: string) { this.world.metrics.reject(code); this.send(c, 'error', { code, message }, id, true); }
   private kick(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, reason, false); }
   private close(c: Conn, code: number, reason: string, noGrace: boolean) {
     if (c.closed) return; if (noGrace) c.noGrace = true;
@@ -612,6 +638,19 @@ export class Gateway {
     const e = this.presence.get(characterId); if (!e) return false;
     if (e.conn) { const c = e.conn; c.noGrace = true; this.send(c, 'kicked', { reason: 'gm_kick' }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, 'gm_kick', true); }
     this.removeEntry(e); return true;
+  }
+  /* health metrics gauge (read on demand): connections, send-queue depth, queued movement intents, traffic per connection */
+  private metricsGauge() {
+    const now = Date.now(); let outbox = 0, outboxBytes = 0, outboxBytesMax = 0, buffered = 0, bufferedMax = 0; const rates: number[] = [];
+    for (const c of this.conns) {
+      outbox += c.outbox.length; outboxBytes += c.outboxBytes; if (c.outboxBytes > outboxBytesMax) outboxBytesMax = c.outboxBytes;
+      const bf = c.socket.bufferedAmount || 0; buffered += bf; if (bf > bufferedMax) bufferedMax = bf;
+      rates.push(c.bytesOut / Math.max(1, (now - c.openedAt) / 1000));
+    }
+    let intents = 0, intentsMax = 0; for (const a of this.world.actors.values()) { const n = a.inputs.length; intents += n; if (n > intentsMax) intentsMax = n; }
+    rates.sort((x, y) => y - x); const sum = rates.reduce((x, y) => x + y, 0), n = rates.length;
+    return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, outbox, outboxKB: Math.round(outboxBytes / 1024), outboxMaxKB: Math.round(outboxBytesMax / 1024), outboxLimitKB: MAX_OUTBOX_BYTES >> 10, socketBufferedBytes: buffered, socketBufferedMax: bufferedMax,
+      intentsQueued: intents, intentsQueuedMax: intentsMax, bytesOutPerConnectionPerS: { avg: n ? Math.round(sum / n) : 0, p95: n ? Math.round(rates[Math.floor(n * .05)]) : 0, max: n ? Math.round(rates[0]) : 0 }, counters: { ...this.counters } };
   }
   stats() { return { connections: this.conns.size, present: this.presence.size, inWorld: this.world.actors.size, tick: this.world.tick, ...this.counters }; }
   /* stop: tell everyone, close every connection, and save where every character stands */

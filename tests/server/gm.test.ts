@@ -45,6 +45,17 @@ test('GM sees who is online, sends a notice to everyone and removes a character'
   assert.equal((await p.c.post('/api/gm/broadcast', { text: 'hi' })).status, 403, 'a player cannot use GM tools');
 });
 
+test('GM economy audit (MP-02-04): sources and sinks by category and the supply against the gold that exists; GM only', async () => {
+  const gm = await player('Auditor'), p = await player('Coin');
+  assert.equal((await p.c.get('/api/gm/economy')).status, 403, 'not for players');
+  assert.equal((await gm.c.post('/api/gm/login', { password: GM_PW })).status, 200);
+  await srv.app.living!.save();
+  const r = await gm.c.get('/api/gm/economy'); assert.equal(r.status, 200);
+  const realm = r.json.realms.find((x: any) => x.realm === 'anniabreen'); assert.ok(realm);
+  assert.ok(realm.sources.starter > 0); assert.equal(realm.drift, 0); assert.equal(realm.holdersOffCount, 0);
+  assert.ok((await srv.db.query(`select 1 from game.audit_events where kind = 'gm.economy_audit'`)).rowCount);
+});
+
 test('elevation ends with the session and never carries to a new one', async () => {
   const a = await player('Fleet');
   assert.equal((await a.c.post('/api/gm/login', { password: GM_PW })).status, 200);

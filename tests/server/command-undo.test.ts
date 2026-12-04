@@ -46,6 +46,7 @@ const settle = (s: TestServer) => (s.app.gateway as any).itemQueue as Promise<vo
 async function held(db: pg.Pool, id: string) { return (await db.query(`select id, item_def, qty, container, slot from game.items where character_id = $1 order by id`, [id])).rows.map(r => [r.id, r.item_def, Number(r.qty), r.container, r.slot]); }
 async function groundRows(db: pg.Pool): Promise<any[]> { const r = (await db.query(`select data from game.world_state where realm_id = $1 and key = 'ground'`, [REALM])).rows[0]; return r ? r.data.rows : []; }
 const memory = (s: TestServer, id: string) => { const a = s.app.world.actors.get(id)!; return JSON.stringify([a.ch.pack.items.map((i: any) => [i.sid, i.qty]), a.ch.bank.items.map((i: any) => [i.sid, i.qty])]); };
+async function journal(db: pg.Pool, id: string): Promise<string[]> { return (await db.query(`select op from game.econ_journal where actor = $1 order by seq`, [id])).rows.map(r => r.op); }
 const gusOf = (w: WsClient) => w.wait(m => m.type === 'actor.enter' && m.p.kind === 'npc' && m.p.name === GUS, 5000);
 /* make a world method throw once, after doing its work */
 function throwOnce(obj: any, name: string) {
@@ -58,7 +59,7 @@ before(async () => { srv = await boot(); });
 
 test('a buy that throws after its write was queued is put back; the database is unchanged; the next buy works', async () => {
   const p = await player(srv, 'Undo'); const w = await join(srv, p.c, p.ch.id); const gus = await gusOf(w);
-  await settle(srv); const db0 = await held(srv.db, p.ch.id), mem0 = memory(srv, p.ch.id);
+  await settle(srv); const db0 = await held(srv.db, p.ch.id), mem0 = memory(srv, p.ch.id), j0 = await journal(srv.db, p.ch.id);
   const saved0 = (srv.app.gateway as any).counters.valueSaved;
   const restore = throwOnce(srv.app.world, 'inventoryChanged');   // runs (the bandages are in, the write is asked for), then throws
   const id = w.send('counter', { op: 'buy', at: gus.p.nid, itemDef: 'bandage', qty: 2 });
@@ -67,11 +68,13 @@ test('a buy that throws after its write was queued is put back; the database is 
   assert.equal(memory(srv, p.ch.id), mem0, 'memory as before');
   await settle(srv); await sleep(50);
   assert.deepEqual(await held(srv.db, p.ch.id), db0, 'the queued write wrote the state from before the command');
+  assert.deepEqual(await journal(srv.db, p.ch.id), j0, 'no journal row for the undone buy (MP-02-04)');
   assert.equal((srv.app.gateway as any).counters.valueSaved, saved0, 'nothing was confirmed');
   assert.equal(srv.app.world.stats.commandsUndone, 1); assert.equal((srv.app.gateway as any).counters.valueUndone, 1);
   const id2 = w.send('counter', { op: 'buy', at: gus.p.nid, itemDef: 'bandage', qty: 2 });
   assert.equal((await answer(w, id2)).p.k, 'saved');
   const band = (await held(srv.db, p.ch.id)).filter(r => r[1] === 'bandage').reduce((n, r) => n + (r[2] as number), 0);
+  assert.deepEqual((await journal(srv.db, p.ch.id)).slice(j0.length), ['counter.buy'], 'the real buy is journaled');
   assert.equal(band, db0.filter(r => r[1] === 'bandage').reduce((n, r) => n + (r[2] as number), 0) + 2);
   w.close();
 });
