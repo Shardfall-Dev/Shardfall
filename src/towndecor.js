@@ -132,7 +132,7 @@ function tdPlazas(z, dens) {
     const fl = (h >>> 5) & 1 ? -1 : 1; for (const [id, dx, dy] of TD_PLAZA[(h >>> 10) % TD_PLAZA.length]) tdPut(id, x + .5 + dx * fl, y + .5 + dy, { town: z.id, road: 1 }); }
 }
 function tdNearRoad(x, y, d) { for (let yy = Math.floor(y - d); yy <= Math.floor(y + d); yy++) for (let xx = Math.floor(x - d); xx <= Math.floor(x + d); xx++) { const t = tAt(xx, yy); if (t === T.RD || t === T.DI || t === T.BR || t === T.SBR) return true; } return false; }
-function tdKind(B) { const s = (B.role || '') + ' ' + (B.kind || '') + ' ' + (B.id || ''); if (/home|house|cottage/.test(s)) return 'home'; if (/smith|forge|joinery|tann|tinker|ship|mine|stable|mews|ware/.test(s)) return 'work'; return 'shop'; }
+function tdKind(B) { B = B.main || B; const s = (B.role || '') + ' ' + (B.kind || '') + ' ' + (B.id || ''); if (/home|house|cottage/.test(s)) return 'home'; if (/smith|forge|joinery|tann|tinker|ship|mine|stable|mews|ware/.test(s)) return 'work'; return 'shop'; }
 function tdAlley(B, x, y, dx, dy) {   // another building within 5 tiles straight out from this wall
   for (let d = .5; d <= 5; d += .5) { const px = x + dx * d, py = y + dy * d;
     for (const O of KBUILD) if (O !== B && px >= O.x - .2 && px <= O.x + O.w + .2 && py >= O.y - .2 && py <= O.y + O.h + .2) return true; }
@@ -160,7 +160,7 @@ function tdWalls(z, dens) {
 }
 function tdInside(z) {
   for (const B of KBUILD) {
-    if (B.cx < z.x0 || B.cx > z.x1 || B.cy < z.y0 || B.cy > z.y1 || tdKind(B) === 'home') continue;
+    if (B.main || B.cx < z.x0 || B.cx > z.x1 || B.cy < z.y0 || B.cy > z.y1 || tdKind(B) === 'home') continue;   // L wings: the main block dresses
     const s = (B.role || '') + ' ' + (B.kind || '') + ' ' + (B.id || ''); const row = TD_SHOP.find(([re]) => re.test(s)); if (!row) continue;
     const side = B.door ? B.door.side : 'S', backY = side === 'S' ? B.y + .62 : B.y + B.h - .62, list = row[1]; let i = 0;
     const spots = [];
