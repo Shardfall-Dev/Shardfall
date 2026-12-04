@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.150</title>
+<title>Shardfall v0.151</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -9021,12 +9021,12 @@ function drawLight(LW, LH, camX, camY) {
   const L = lightNow(); if (L.dark <= .02) return; const inDun = !!L.dungeon, dk = L.dark, c = L.col;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, LW, LH); lctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${dk})`; lctx.fillRect(0, 0, LW, LH); lctx.globalCompositeOperation = 'destination-out';
   const lights = frameLights(dk, inDun), vis = [];
-  const hole = (wx, wy, r) => { const X = SX(wx, wy) - camX, Y = SY(wx, wy) - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; lctx.drawImage(lightSprite('hole', RR), Math.round(X - RR), Math.round(Y - RR)); return true; };
+  const hole = (wx, wy, r) => { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * 1.25); if (X < -RR || Y < -RR || X > LW + RR || Y > LH + RR) return false; lctx.drawImage(lightSprite('hole', RR), Math.round(X - RR), Math.round(Y - RR)); return true; };
   hole(P.x, P.y, nightSight() ? 8 : 4.5); for (const l of lights) if (hole(l[0], l[1], l[2])) vis.push(l);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lc, 0, 0);
   const k = Math.min(1, dk / .62) * .32; if (k < .02) return;                     // a warm glow around fires and lamps, stronger the darker it is
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const X = SX(wx, wy) - camX, Y = SY(wx, wy) - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
+  ctx.globalAlpha = k; for (const [wx, wy, r, kind] of vis) { const q = pxOf(wx, wy), X = q[0] - camX, Y = q[1] - 24 - camY, RR = Math.round(r * HW * .9); ctx.drawImage(lightSprite(kind, RR), Math.round(X - RR), Math.round(Y - RR)); }
   ctx.restore();
 }
 
@@ -9139,22 +9139,24 @@ function buildNavGraph() {
   const st = STAIRS.map(s => ({ s, a: node(s.x + .5, s.y + .5, { kind: 'stair', keep: 1 }), b: node(s.to.x, s.to.y, { kind: 'stair', keep: 1 }) }));
   for (const { a, b } of st) G.addEdge(a, b, { kind: 'travel', cost: 4, via: 'stairs', oneWay: true });
   const stairNodes = [...new Set(st.flatMap(o => [o.a, o.b]))];
-  for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y))) G.addEdge(a, b); }
-  for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y))) link(a, 160, true); }   // a dungeon mouth in the wilds joins the nearest place
+  for (const a of stairNodes) for (const b of stairNodes) if (a < b) { const A = G.node(a), B = G.node(b); if (levelAt(Math.floor(A.x), Math.floor(A.y)) === levelAt(Math.floor(B.x), Math.floor(B.y)) && levelAt(Math.floor(A.x), Math.floor(A.y)) || storeyOf(A.x, A.y) && storeyOf(A.x, A.y) === storeyOf(B.x, B.y) || !levelAt(Math.floor(A.x), Math.floor(A.y)) && insideBuild(A.x, A.y) && insideBuild(A.x, A.y) === insideBuild(B.x, B.y)) G.addEdge(a, b); }   // ends on one dungeon level, one upper floor, or inside one building (a house stair's step and foot)
+  for (const a of stairNodes) { const A = G.node(a); if (!levelAt(Math.floor(A.x), Math.floor(A.y)) && !storeyOf(A.x, A.y)) link(a, 160, true); }   // an upper floor is reached only by its stair   // a dungeon mouth in the wilds joins the nearest place
   G.checks = checks; return G;
 }
 const navGraph = () => NAV.graph || (NAV.graph = buildNavGraph());
 const navPlaces = () => navGraph().ids().map(id => navGraph().node(id)).filter(n => n.name && n.kind !== 'road' && n.kind !== 'stair');
 
 /* ---------- the navigator: one actor following a journey leg by leg, opening doors, recovering when stuck ---------- */
+/* the floor a point is on for journeys: a dungeon level, an upper floor (src/storeys.js) or 0 for the open world */
+function navLevel(x, y) { const L = levelAt(Math.floor(x), Math.floor(y)); if (L) return L; const st = storeyOf(x, y); return st ? 's:' + st.id : 0; }
 function navTo(e, gx, gy, o) {
   o = Object.assign({ doors: true, speed: SF.WALK, name: null }, o || {});
-  const sameLevel = levelAt(Math.floor(e.x), Math.floor(e.y)) === levelAt(Math.floor(gx), Math.floor(gy)), near = sameLevel && (o.direct || Math.hypot(gx - e.x, gy - e.y) < 60);   // direct: one local search (sliced over steps), no travel graph
+  const sameLevel = navLevel(e.x, e.y) === navLevel(gx, gy), near = sameLevel && (o.direct || Math.hypot(gx - e.x, gy - e.y) < 60);   // direct: one local search (sliced over steps), no travel graph
   let legs = [];
   if (near) legs = [{ kind: 'walk', x: gx, y: gy }];
   else {
     const G = navGraph();   // built on first long journey only: short trips (creatures going home, packs) never pay for it
-    const lvl = n => levelAt(Math.floor(n.x), Math.floor(n.y)), ls = levelAt(Math.floor(e.x), Math.floor(e.y)), lg = levelAt(Math.floor(gx), Math.floor(gy));
+    const lvl = n => navLevel(n.x, n.y), ls = navLevel(e.x, e.y), lg = navLevel(gx, gy);
     const a = G.nearest(e.x, e.y, n => lvl(n) === ls), b = G.nearest(gx, gy, n => lvl(n) === lg), r = a && b && G.route(a.id, b.id);
     if (!r) { e.nav = { state: 'failed', reason: 'no route', goal: { x: gx, y: gy, name: o.name }, o }; return e.nav; }
     legs.push({ kind: 'walk', x: a.x, y: a.y }); for (const l of r.legs) { const t = G.node(l.to); legs.push(l.kind === 'travel' ? { kind: 'travel', x: t.x, y: t.y, via: l.via } : { kind: 'walk', x: t.x, y: t.y }); } legs.push({ kind: 'walk', x: gx, y: gy });
@@ -13851,7 +13853,7 @@ function arrowLands(s) {
 function nearestVisibleEnemy(maxD) {
   let best = null, bd = maxD || 15;
   for (const e of ents) { if (e.kind !== 'mon' || !alive(e) || e.hidden) continue; const d = dist(e, P); if (d >= bd || !los(P, e)) continue;
-    const sx = (SX(e.x, e.y) - CAM.x) / CAM.f, sy = (SY(e.x, e.y) - CAM.y) / CAM.f; if (sx < 0 || sy < 0 || sx > VW || sy > VH) continue; bd = d; best = e; }
+    const q = pxOf(e.x, e.y), sx = (q[0] - CAM.x) / CAM.f, sy = (q[1] - CAM.y) / CAM.f; if (sx < 0 || sy < 0 || sx > VW || sy > VH) continue; bd = d; best = e; }
   return best;
 }
 /* a selected townsperson stays the target; aim assist only ever picks creatures */
@@ -14483,6 +14485,7 @@ function levelOf(x, y) { for (const L of LEVELS) if (x >= L.x0 && x < L.x0 + LV 
 function levelAt(x, y) { const L = levelOf(x, y); return L ? L.id : 0; }
 function zoneAt(x, y) {
   const lv = levelOf(x, y); if (lv) return lv.zone;
+  { const st = storeyOf(x, y); if (st) return zoneAt(x - st.dx, y - st.dy); }   // upstairs is the town it stands in
   if (Math.hypot(x - ZONES.bellsite.cx, y - ZONES.bellsite.cy) < ZONES.bellsite.r + 4) return 'bell';
   if (x >= SW || y >= SW) return annZone(x, y);
   const cz = cemZoneAt(x, y); if (cz) return cz;
@@ -14599,6 +14602,7 @@ function genWorld() {
   wgInit();   // world terrain kit: materials and blended transitions (src/envkit-world.js)
   ecoGenerate();   // Living World phase 3: habitat regions, wildlife spawners, camps (own seeded stream: the map is unchanged)
   genBellSite();   // the Sunken Bell's entrance by Abeerdoom: after every population, on its own stream, so no spawner moves
+  genStoreys();   // two-storey buildings: upper floors in sealed sea pockets, stairs, lifted roofs (src/storeys.js; fixed data, no dice, after everything else)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const t = map[y * W + x]; if (t === T.LP) LIGHTS.push({ x, y, r: 5 }); if (t === T.FG) LIGHTS.push({ x, y, r: 4 }); if (t === T.AK) LIGHTS.push({ x, y, r: 4 }); }
 }
 const RES = new Map();
@@ -14914,21 +14918,22 @@ function envTall(g, t, x, y) {
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const inB = P && insideBuild(P.x, P.y), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block
-  if (p.roof) { const inside = inB === G; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
-  envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === G ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);
+  const ST = VIEW, inB = P && (ST ? ST.host : insideBuild(P.x, P.y)), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block; upstairs you are in the storey's host
+  if (G && G.storey && storeyHides(p, G, inB, ST)) return;   // two storeys (src/storeys.js): the floor you are not on stays hidden
+  if (p.roof) { const inside = inB === G, lift = G.storey ? STOREY_H : 0; if (inside && lift) return; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, lift, inside ? .12 : roofTileHides(p.grp, x, y, lift) ? .3 : 1); return; }
+  envDraw(g, p.id, p.x, p.y, p.h, p.part ? (wallHides(p) ? .3 : 1) : p.near && inB === G && (!ST || p.up) ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);   // a partition upstairs fades only over you
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
 const HIDE_REACH = 5.5;   // storey + roof height in (x+y) units: HH = 16 px per unit
 function hidesPlayer(wx, wy, d, reach, wide) {
-  if (!P) return false;
-  const du = (wx - wy) - (P.x - P.y), ds = (wx + wy) - (P.x + P.y);
-  return d > P.x + P.y && Math.abs(du) <= (wide || 1.1) && ds > 0.05 && ds <= reach;
+  if (!P) return false; const px = VIEW ? P.x - VIEW.dx : P.x, py = VIEW ? P.y - VIEW.dy : P.y;   // upstairs: from the place over the host building
+  const du = (wx - wy) - (px - py), ds = (wx + wy) - (px + py);
+  return d > px + py && Math.abs(du) <= (wide || 1.1) && ds > 0.05 && ds <= reach;
 }
-function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5); }
+function wallHides(p) { return hidesPlayer(p.x + .5, p.y, p.d, 4.5 + (p.up ? STOREY_PX / HH : 0)); }   // an upper wall reaches a storey higher
 /* roof tiles over the player fade tile by tile, so only the part of a building the player is behind goes see-through */
-function roofTileHides(b, x, y) { return P && P.x > b.x - 3 && P.x < b.x + b.w + 3 && P.y > b.y - 8 && P.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2, 4.5) && Math.hypot(x - P.x, y - P.y) < 8; }
+function roofTileHides(b, x, y, lift) { const u = lift ? STOREY_PX / HH : 0, vp = VIEW ? { x: P.x - VIEW.dx, y: P.y - VIEW.dy } : P; return P && vp.x > b.x - 3 && vp.x < b.x + b.w + 3 + u && vp.y > b.y - 8 - u && vp.y < b.y + b.h + 1 && hidesPlayer(x + .5, y + .5, b.x + b.w + b.y + b.h - .4, HIDE_REACH + 2 + u, 4.5) && Math.hypot(x - vp.x, y - vp.y) < 8 + u; }
 /* ---- town dressing: props with small colliders ---- */
 function dressQuay() {
   const prop = (id, x, y) => place(id, x, y, { col: true });
@@ -15450,7 +15455,9 @@ function stairFollowers() { return ents.filter(p => p.kind === 'pet' && !p.gone 
 function worldTick(dt) {
   // stairs between the surface and the Sunken Bell levels
   const tx = Math.floor(P.x), ty = Math.floor(P.y), t = tAt(tx, ty);
-  if ((t === T.SD || t === T.SU) && GT > (P.stairCd || 0)) { const s = STAIRS.find(o => o.x === tx && o.y === ty); if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
+  const hs = STOREY_STAIRK.size ? STOREY_STAIRK.get(ty * W + tx) : null;   // a house stair (src/storeys.js): no fade, you keep your target
+  if ((t === T.SD || t === T.SU || hs) && GT > (P.stairCd || 0)) { const s = hs || STAIRS.find(o => o.x === tx && o.y === ty); if (s && hs) { P.stairCd = GT + .8; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x, y: P.y }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } }
+    else if (s) { P.stairCd = GT + 1.5; P.stairT = GT; const fol = stairFollowers(); P.x = s.to.x; P.y = s.to.y; const placed = [P]; for (const p of fol) { const sp = landingSpot(P, { x: P.x - .6, y: P.y + .6 }, p, placed) || { x: P.x, y: P.y }; p.x = sp.x; p.y = sp.y; placed.push(p); } P.armed = false; P.sel = null; FX.push({ k: 'puff', x: P.x, y: P.y, t0: GT, dur: .5 }); log((ZONE_NAME[zoneAt(Math.floor(P.x), Math.floor(P.y))] || 'You climb out') + '.', '#ffe08a'); } }
   // snares
   for (let i = TRAPS.length - 1; i >= 0; i--) { const tr = TRAPS[i]; if (tr.until && GT > tr.until) { TRAPS.splice(i, 1); continue; } if (GT < (tr.armedAt || 0)) continue;
     if (tr.owner !== 'P' && !P.ghost && Math.hypot(tr.x - P.x, tr.y - P.y) < .6) { TRAPS.splice(i, 1); springOnPlayer(); continue; }
@@ -16225,7 +16232,7 @@ function drawEnt(e) {
   if (e.towing && typeof mynocTow === 'function') mynocTow(e, false);   // a towed cart behind its puller (not part of the puller's name height)
   const c0 = ctx; NPM.on = ctx === lbx; NPM.minY = Infinity; try { drawEnt0(e); } finally { NPM.on = false; ctx = c0; }
   e._npF = NPM.frame; if (NPM.minY === Infinity) return;
-  const h = cl(SY(e.x, e.y) - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
+  const h = cl(pxOf(e.x, e.y)[1] - CAM.y - NPM.minY, 6, 420); e._nh = e._nh ? e._nh + (h - e._nh) * (h > e._nh ? .5 : .08) : h;
 }
 /* the creature or person you are attacking (armed on it) gets a red outline around its sprite (v0.82); a target you only selected
    keeps the ground ring. The sprite is drawn into a scratch canvas with the back buffer's own transform, its silhouette is laid
@@ -16324,20 +16331,25 @@ function darkness() { return lightNow().dark; }   // kept for callers; the light
 const PXF = '"Pixelify Sans", ui-monospace, monospace';
 function render() {
   if (!P) return; const LW = LB.width, LH = LB.height, vw = LW, vh = LH;
-  let camX = SX(P.x, P.y) - vw / 2, camY = SY(P.x, P.y) - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX; CAM.y = camY; CAM.f = DPR / DP; NPM.frame++;
-  const inDun = levelAt(Math.floor(P.x), Math.floor(P.y)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
+  /* upstairs (src/storeys.js) the camera looks at the place over the host building, a storey up: the town is drawn in its own frame (camX, camY);
+     the pocket's people in theirs (CAM, which input, names and effects use), so a pocket point lands exactly over its host point */
+  const ST = VIEW = storeyView(), sox = ST ? ST.dx : 0, soy = ST ? ST.dy : 0, slift = ST ? STOREY_PX : 0, pvx = P.x - sox, pvy = P.y - soy;
+  let camX = SX(pvx, pvy) - vw / 2, camY = SY(pvx, pvy) - slift - 34 - vh / 2; camX = Math.round(camX); camY = Math.round(camY); CAM.x = camX + SX(sox, soy); CAM.y = camY + SY(sox, soy) + slift; CAM.f = DPR / DP; NPM.frame++;
+  const inDun = levelAt(Math.floor(pvx), Math.floor(pvy)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = inDun ? '#000' : '#0a1a30'; ctx.fillRect(0, 0, LW, LH); ctx.setTransform(1, 0, 0, 1, -camX, -camY); ctx.imageSmoothingEnabled = false;
   const inv = (sx, sy) => [(sx / HW + sy / HH) / 2, (sy / HH - sx / HW) / 2]; const cs = [inv(camX, camY), inv(camX + vw, camY), inv(camX, camY + vh), inv(camX + vw, camY + vh)];
   const x0 = Math.floor(Math.min(...cs.map(c => c[0]))) - 2, x1 = Math.ceil(Math.max(...cs.map(c => c[0]))) + 4, y0 = Math.floor(Math.min(...cs.map(c => c[1]))) - 2, y1 = Math.ceil(Math.max(...cs.map(c => c[1]))) + 4;
   const wf = Math.floor(GT * 2) % 3, vis = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const pc = PIECES.get(y * W + x); if (pc) for (const p of pc) if (!inDun || p.dun) vis.push({ d: p.d, p }); }   // underground: only a level's own props (p.dun), and nothing outside the level
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + 120) continue; if (inDun && (VOID[y * W + x] || levelAt(x, y) !== inDun)) continue; const t = tAt(x, y); if (Y < camY + vh + TH) { const gid = ENVOK ? (!inDun ? (kitGroundId(t, x, y) || worldGroundId(t, x, y) || envGroundId(t, x, y, wf)) : dunGroundId(t, x, y)) : null; if (gid) envDraw(ctx, gid, x, y); else ctx.drawImage(ground(t, x, y, wf), X - 34, Y - 2); } if (TALL[t]) vis.push({ d: x + y + 1, x, y, t }); const k = y * W + x, pc = PIECES.get(k); if (pc) { const inF = ST && ST.foot.has(k); for (const p of pc) if (!inDun || p.dun) { if (ST && !p.up && (inF || storeyUnder(ST, p))) { if (p.stair === ST) vis.push({ d: ST.host.x + ST.host.y - 2.5, p }); continue; } vis.push({ d: p.d, p }); } } }   // underground: only a level's own props (p.dun), and nothing outside the level
   if (ENVOK && !inDun) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const X = SX(x, y), Y = SY(x, y); if (X < camX - TW || X > camX + vw + TW || Y < camY - TH || Y > camY + vh + TH) continue; envOverlay(ctx, tAt(x, y), x, y); }
-  for (const e of ents) if (e.kind === 'corpse' && !e.gone) drawCorpse(e);
-  for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); if (X < camX - 100 || X > camX + vw + 100 || Y < camY - 20 || Y > camY + vh + 120) continue; vis.push({ d: e.x + e.y, e }); }
-  vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) drawEnt(v.e); else if (v.p) drawPiece(ctx, v.p); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
-  drawEffects();
-  drawLight(LW, LH, camX, camY); devDraw(camX, camY);
+  if (ST) for (const k of ST.foot) if (!ST.hole || !ST.hole.has(k)) { const x = k % W, y = (k - x) / W; vis.push({ d: x + y - 2, fl: [x, y] }); }   // the upper floor, under everything on it
+  const eSt = e => STOREYK.size ? storeyOf(e.x, e.y) : null, inPk = (e, es) => ST ? (es === ST ? 1 : es || ST.foot.has(Math.floor(e.y) * W + Math.floor(e.x)) ? -1 : 0) : es ? -1 : 0;   // 1: upstairs with you, -1: out of sight
+  for (const e of ents) if (e.kind === 'corpse' && !e.gone) { const pk = inPk(e, eSt(e)); if (pk < 0) continue; if (pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawCorpse(e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawCorpse(e); }
+  for (const e of ents) { if (e.kind === 'corpse' || e.gone) continue; if (e.hidden && e !== P) continue; const pk = inPk(e, eSt(e)); if (pk < 0) continue; const X = SX(e.x, e.y) - (pk ? CAM.x : camX), Y = SY(e.x, e.y) - (pk ? CAM.y : camY); if (X < -100 || X > vw + 100 || Y < -20 || Y > vh + 120) continue; vis.push({ d: e.x + e.y - (pk ? sox + soy : 0), e, pk }); }
+  vis.sort((a, b) => a.d - b.d); for (const v of vis) { if (v.e) { if (v.pk) { ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEnt(v.e); ctx.setTransform(1, 0, 0, 1, -camX, -camY); } else drawEnt(v.e); } else if (v.p) drawPiece(ctx, v.p); else if (v.fl) envDraw(ctx, ST.host.floor, v.fl[0], v.fl[1], STOREY_H); else { const kit = ENVOK && !inDun; if (kit && v.t === T.TR && inFront(v.x, v.y)) ctx.globalAlpha = .45; if (!(kit && envTall(ctx, v.t, v.x, v.y)) && !(inDun && ENVOK && dunTall(ctx, v.t, v.x, v.y))) drawTall(v.t, v.x, v.y); ctx.globalAlpha = 1; } }
+  if (ST) ctx.setTransform(1, 0, 0, 1, -CAM.x, -CAM.y); drawEffects();
+  drawLight(LW, LH, CAM.x, CAM.y); devDraw(camX, camY);
   mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.imageSmoothingEnabled = false; mctx.drawImage(LB, 0, 0, LW * DP, LH * DP);
-  drawOverlay(camX, camY);
+  drawOverlay(CAM.x, CAM.y);
 }
 /* ---- overhead names, health bars, telegraphs and speech: one screen-space pass after the world (v0.58, src/nameplate.js) ----
    On by default for every actor drawn this frame (Menu → Names turns it back to the old rule: the selected actor and people nearby).
@@ -16381,7 +16393,7 @@ function npOverlay(g, S) {
 }
 /* crisp text overlay in CSS pixels. Ghosts get no names, health or enemy information (§4). */
 function drawOverlay(camX, camY) {
-  const g = mctx; g.setTransform(DPR, 0, 0, DPR, 0, 0); const S = (wx, wy) => [(SX(wx, wy) - camX) / CAM.f, (SY(wx, wy) - camY) / CAM.f]; g.textAlign = 'center';
+  const g = mctx; g.setTransform(DPR, 0, 0, DPR, 0, 0); const S = (wx, wy) => { const q = pxOf(wx, wy); return [(q[0] - camX) / CAM.f, (q[1] - camY) / CAM.f]; }; g.textAlign = 'center';
   const [px, py] = S(P.x, P.y);
   annOverlay(g, S);
   npOverlay(g, S);
@@ -16409,11 +16421,11 @@ function buildMini() { const c = document.createElement('canvas'); c.width = W; 
   for (let i = 0; i < W * H; i++) { const c3 = col[map[i]] || [0, 0, 0]; id.data[i * 4] = c3[0]; id.data[i * 4 + 1] = c3[1]; id.data[i * 4 + 2] = c3[2]; id.data[i * 4 + 3] = 255; } g.putImageData(id, 0, 0); miniImg = c; miniCtx = $('#mini').getContext('2d'); }
 function drawMini() {
   if (!miniCtx || !P) return; const s = 180, sc = 2.2, g = miniCtx; g.save(); g.clearRect(0, 0, s, s); g.beginPath(); g.arc(s / 2, s / 2, s / 2, 0, 7); g.clip(); g.fillStyle = '#0a1a30'; g.fillRect(0, 0, s, s); g.imageSmoothingEnabled = false;
-  g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); g.drawImage(miniImg, -P.x, -P.y);   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
+  g.translate(s / 2, s / 2); g.rotate(Math.PI / 4); g.scale(sc, sc); const VP = viewPos(); g.drawImage(miniImg, -VP.x, -VP.y);   // upstairs: the place over the building   // turned 45° like the camera and the full map (v0.93): north is up-right, as on UO's radar
   annMiniDraw(g);
   shopMiniDraw(g, sc);   // shop and service badges (v0.87)
-  if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - P.x, dy = e.y - P.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
-  for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - P.x - 2, sh.y - P.y - 2, 4, 4); }
+  if (!P.ghost) for (const e of ents) { if (e.gone || e === P || e.hidden) continue; if (e.kind !== 'mon' && e.kind !== 'npc' && e.kind !== 'ally' && !(e.kind === 'corpse' && e.mine)) continue; const dx = e.x - VP.x, dy = e.y - VP.y; if (Math.abs(dx) > 45 || Math.abs(dy) > 45) continue; g.fillStyle = e.kind === 'corpse' ? '#f0c94a' : relColor(e); g.fillRect(dx - 1, dy - 1, 2, 2); }
+  for (const sh of SHRINES) { g.fillStyle = '#ffd678'; g.fillRect(sh.x - VP.x - 2, sh.y - VP.y - 2, 4, 4); }
   g.restore(); g.strokeStyle = '#c8a860'; g.lineWidth = 3; g.beginPath(); g.arc(s / 2, s / 2, s / 2 - 1.5, 0, 7); g.stroke();
   const [ux, uy] = mapHeading(P); g.save(); g.translate(s / 2, s / 2); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(ux * 9, uy * 9); g.lineTo(-ux * 6 - uy * 6, -uy * 6 + ux * 6); g.lineTo(-ux * 2, -uy * 2); g.lineTo(-ux * 6 + uy * 6, -uy * 6 - ux * 6); g.closePath(); g.stroke(); g.fill(); g.restore();
   compassN(g, s / 2 + (s / 2 - 13) * MAPK, s / 2 - (s / 2 - 13) * MAPK, 11);   // north sits up-right on the turned map
@@ -17328,7 +17340,7 @@ document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]
 
 /* ---------- touch / mouse input ---------- */
 function screenToWorld(sx, sy) { const wx = sx * CAM.f + CAM.x, wy = sy * CAM.f + CAM.y; return { x: (wx / HW + wy / HH) / 2, y: (wy / HH - wx / HW) / 2, wx, wy }; }
-function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden) continue; const X = SX(e.x, e.y), Y = SY(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
+function hitEnts(wx, wy) { const out = []; for (const e of ents) { if (e === P || e.gone || e.hidden || storeyHiddenE(e)) continue; const [X, Y] = pxOf(e.x, e.y); const h = e.kind === 'corpse' ? 0 : e.type && MON[e.type] ? MON[e.type].h : 66; const cy = Y - h * .5, r = e.kind === 'corpse' ? 16 : Math.max(18, h * .55); const d = Math.hypot(wx - X, wy - cy); if (d < r) out.push({ e, d: d + (e.kind === 'corpse' ? 12 : 0) }); } return out.sort((a, b) => a.d - b.d).map(o => o.e); }
 function tallAt(wx, wy) { const fx = (wx / HW + wy / HH) / 2, fy = (wy / HH - wx / HW) / 2; for (let k = 3; k >= 0; k--) { const x0 = Math.floor(fx) + k, y0 = Math.floor(fy) + k; for (const [ax, ay] of [[x0, y0], [x0 + 1, y0], [x0, y0 + 1]]) { const t = tAt(ax, ay); const hh = { [T.TR]: 80, [T.RK]: 46, [T.RB]: 30 }[t]; if (!hh) continue; const cx = SX(ax + .5, ay + .5), cy = SY(ax + .5, ay + .5); if (Math.abs(wx - cx) < HW * .8 && wy > cy - hh && wy < cy + HH * .7) return { x: ax, y: ay }; } } return null; }
 function tapWorld(sx, sy) {
   if (ONW) { if (P) owTap(sx, sy); return; }   // online: selection only (src/online.js)
@@ -18522,6 +18534,192 @@ function srTick() {
 }
 { const base = worldTick; worldTick = function () { const out = base.apply(this, arguments); srTick(); return out; }; }
 Object.assign(window.__SF, { SRS, SR_LEVEL, SR_SHAME, genSorrowstone, srInteract, srRob, srPray, srTick, srSpecies, srApplyPoison: applyPoison, srPieces: PIECES });
+/* ================= TWO-STOREY BUILDINGS (Building shapes Stage 4, docs/design/BUILDING_SHAPES.md) =================
+   A building's upper floor is a sealed pocket of the one world map in the empty north-east sea ("linked storey"), like a dungeon level:
+   the pocket holds the floor tiles, the upper walls' colliders, the stairwell and the upstairs furniture's colliders, so collision,
+   line of sight, navigation, saves, the server export and every system that measures distance work on it unchanged and cost nothing per tick.
+   The building itself carries the look: its upper walls are its own ground-floor wall pieces cloned one storey up (doorways become windows),
+   its roof is lifted a storey, and the upstairs floor, furniture and railing are pieces in the host building drawn a storey up.
+   What is drawn depends on where you stand (UO style):
+     outside            the whole building: ground walls, upper walls, the lifted roof (fading tile by tile when you are behind it)
+     ground floor       the ground floor only: the upper floor and the roof are hidden over you
+     upper floor        the camera follows your place over the building, a storey up; the ground floor's inside is hidden under the
+                        floor, the roof is gone, the street and the town around are drawn as usual, a storey below
+   Stairs are links in STAIRS (dg 'storey'): step onto the stair and you are upstairs, with no fade. The travel graph already links stair
+   ends, so townsfolk find their way up and down with navTo. Laid after every population on fixed data (no dice), so nothing else moves. */
+var STOREYS = [];                                  // { id, host, foot: Set(tile keys), rects, dx, dy, px0, py0, px1, py1, stair, landing }
+var STOREY_H = 2.35;                               // one storey in world height units (the kit's WALL_H): envDraw lifts by h * HPX px
+var STOREY_SEA = { x0: 2100, y0: 12, x1: 2600, y1: 120 };   // the pockets' sea (north-east, clear of every dungeon pocket; keep it free)
+var VIEW = null;                                   // set by render while the player is upstairs: the storey whose host is drawn
+var STOREYK = new Map(), STOREY_STAIRK = new Map();   // pocket tile -> storey; stair tile -> its STAIRS link
+var STOREY_PX = 92;                                 // the same storey in screen px (round(STOREY_H * HPX))
+var STOREY_FURN_R = { int_bed: [.42, .32], int_chest: [.26, .2], int_table: [.36, .3], int_shelf: [.3, .2] };   // half sizes of the upstairs furniture's colliders (the art has none)                           // pocket tile key -> storey (fast storeyOf)
+/* the owner's first slice (2026-12-04): the King's Rest with guest rooms upstairs, and a handful of Abeerdoom town houses */
+var STOREY_PLAN = [
+  { b: 'kingsrest', kind: 'inn' },
+  { b: 'ab_home1', kind: 'home' }, { b: 'ab_home3', kind: 'home' }, { b: 'ab_home4', kind: 'home' },
+  { b: 'ab_home13', kind: 'home' }, { b: 'ab_home22', kind: 'home' } ];
+function storeyOf(x, y) { return STOREYK && STOREYK.size ? STOREYK.get(Math.floor(y) * W + Math.floor(x)) || null : null; }
+/* where the player is seen from: upstairs, the place over the host building */
+function viewPos() { const st = P && storeyOf(P.x, P.y); return st ? { x: P.x - st.dx, y: P.y - st.dy, st } : { x: P ? P.x : 0, y: P ? P.y : 0, st: null }; }
+const storeyOfE = e => e ? storeyOf(e.x, e.y) : null;
+/* the place over the host building that a pocket point stands for */
+const storeyHostPt = (st, x, y) => ({ x: x - st.dx, y: y - st.dy });
+/* world -> world px for anything drawn this frame: upstairs, a point outside the current pocket (the town around) is drawn a storey below */
+function pxOf(wx, wy) {
+  if (!VIEW || storeyOf(wx, wy) === VIEW) return [SX(wx, wy), SY(wx, wy)];
+  return [SX(wx + VIEW.dx, wy + VIEW.dy), SY(wx + VIEW.dx, wy + VIEW.dy) + STOREY_PX];
+}
+/* the footprint test: main block and L wing */
+const storeyFoot = (st, x, y) => st.foot.has(Math.floor(y) * W + Math.floor(x));
+function storeyHostOfB(B) { const G = B && (B.main || B); return G && G.storey || null; }
+
+function genStoreys() {
+  if (typeof AB === 'undefined' || !AB.b) return;
+  let cx = STOREY_SEA.x0, cy = STOREY_SEA.y0, rowH = 0;
+  for (const pl of STOREY_PLAN) {
+    const B = AB.b[pl.b]; if (!B || B.open || B.storey) continue;
+    const parts = KBUILD.filter(k => k === B || k.main === B), rects = parts.map(k => [k.x, k.y, k.w, k.h]);
+    const bx0 = Math.min(...rects.map(r => r[0])), by0 = Math.min(...rects.map(r => r[1])), bx1 = Math.max(...rects.map(r => r[0] + r[2])), by1 = Math.max(...rects.map(r => r[1] + r[3]));
+    const pw = bx1 - bx0 + 6, ph = by1 - by0 + 6;
+    if (cx + pw > STOREY_SEA.x1) { cx = STOREY_SEA.x0; cy += rowH + 4; rowH = 0; }
+    if (cy + ph > STOREY_SEA.y1) { console.warn('storeys: the sea strip is full'); break; }
+    let sea = true; for (let y = cy - 2; y < cy + ph + 2 && sea; y++) for (let x = cx - 2; x < cx + pw + 2; x++) if (tAt(x, y) !== T.WA || STOREYK.has(y * W + x)) { sea = false; break; }
+    if (!sea) { console.warn('storeys: no open sea for', pl.b); continue; }
+    const st = { id: pl.b, kind: pl.kind, host: B, rects, dx: cx + 3 - bx0, dy: cy + 3 - by0, px0: cx, py0: cy, px1: cx + pw, py1: cy + ph, foot: new Set(), up: [] };
+    for (const [x, y, w, h] of rects) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) st.foot.add((y + j) * W + x + i);
+    for (let y = cy; y < cy + ph; y++) for (let x = cx; x < cx + pw; x++) STOREYK.set(y * W + x, st);
+    for (const k of st.foot) { const x = k % W, y = (k - x) / W, px = x + st.dx, py = y + st.dy; tSet(px, py, T.FL); PROT[py * W + px] = PROT[k]; }
+    cx += pw + 4; rowH = Math.max(rowH, ph);
+    B.storey = st; STOREYS.push(st);
+    storeyWalls(st); storeyStair(st); storeyFurnish(st);
+  }
+}
+/* the upper walls: every wall and corner piece of the ground floor (main block and wing), cloned a storey up; doorways become windows */
+function storeyWalls(st) {
+  const B = st.host, mine = p => p.grp && (p.grp === B || p.grp.main === B), list = [];
+  for (const [x, y, w, h] of st.rects) for (let ty = y - 1; ty <= y + h + 1; ty++) for (let tx = x - 1; tx <= x + w + 1; tx++) { const a = PIECES.get(ty * W + tx); if (a) for (const p of a) if (mine(p) && !p.roof && !p.up && list.indexOf(p) < 0) list.push(p); }
+  for (const p of list) {
+    if (!/^(wall_|corner_)/.test(p.id)) continue;
+    let id = p.id; if (/_doorframe_/.test(id)) { const wi = id.replace('_doorframe_', '_window_'); id = ENV_SPR[wi] ? wi : id.replace('_doorframe', ''); if (!ENV_SPR[id]) id = id.replace(/_b$/, ''); }
+    const q = place(id, p.x, p.y, { h: STOREY_H, d: p.d + .001, grp: p.grp, near: p.near }); q.up = 1; st.up.push(q);
+    addSprCol(id.replace(/_b$/, ''), p.x + st.dx, p.y + st.dy);
+  }
+}
+/* free ground-floor tile for the stair (no furniture, collider, station or door approach) */
+function storeyTileFree(st, x, y) {
+  if (!storeyFoot(st, x, y)) return false; const t = tAt(x, y); if (t !== T.FL) return false;
+  const a = PIECES.get(y * W + x); if (a && a.some(p => !p.up && !p.roof && !/^(wall_|corner_|floor_)/.test(p.id))) return false;
+  if (colBlocked(x + .5, y + .5, .3)) return false;
+  for (const d of DOORS) { const [mx, my] = doorMid(d); if (Math.hypot(mx - x - .5, my - y - .5) < 2.2) return false; }
+  return true;
+}
+/* the stair: three tiles against the north wall rising west (dir 'x'), else against the west wall rising north (dir 'y').
+   s0 the top (solid below, the landing step above), s1 the step that takes you up, s2 the foot. Upstairs the floor is open over s1 and s2
+   with a railing round it; stepping into the opening takes you down. */
+function storeyStair(st) {
+  const B = st.host, x0 = B.x, y0 = B.y, x1 = B.x + B.w, y1 = B.y + B.h; let s = null;
+  for (let a = x0 + 1; a + 3 < x1 && !s; a++) { const c = [[a, y0], [a + 1, y0], [a + 2, y0], [a + 2, y0 + 1], [a + 3, y0], [a + 3, y0 + 1], [a, y0 + 1], [a + 1, y0 + 1]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'x', t: [[a, y0], [a + 1, y0], [a + 2, y0]] }; }
+  for (let b = y0 + 1; b + 3 < y1 && !s; b++) { const c = [[x0, b], [x0, b + 1], [x0, b + 2], [x0 + 1, b + 2], [x0, b + 3], [x0 + 1, b + 3], [x0 + 1, b], [x0 + 1, b + 1]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'y', t: [[x0, b], [x0, b + 1], [x0, b + 2]] }; }
+  // a full room (a lived-in inn): only the three stair tiles and the foot's front need be clear, against the north or west wall of the main block or a wing
+  if (!s) for (const [rx, ry, rw, rh] of st.rects) {
+    for (let a = rx + 1; a + 2 < rx + rw && !s; a++) { const c = [[a, ry], [a + 1, ry], [a + 2, ry], [a + 2, ry + 1]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'x', t: c.slice(0, 3) }; }
+    for (let b = ry + 1; b + 2 < ry + rh && !s; b++) { const c = [[rx, b], [rx, b + 1], [rx, b + 2], [rx + 1, b + 2]]; if (c.every(([x, y]) => storeyTileFree(st, x, y))) s = { dir: 'y', t: c.slice(0, 3) }; }
+    if (s) break; }
+  if (!s) { console.warn('storeys: no room for a stair in', st.id); return; }
+  st.stair = s; const [s0, s1, s2] = s.t, X = s.dir === 'x';
+  st.hole = new Set([s1[1] * W + s1[0], s2[1] * W + s2[0]]);
+  // ground floor: the stair (drawn as one piece), its solid top under the upper floor
+  const p = place('__stair', s0[0], s0[1], { d: s2[0] + s2[1] + .2, grp: B, bx: s1[0], by: s1[1] }); p.draw = drawStoreyStair; p.stair = st;
+  addCol(s0[0], s0[1], s0[0] + 1, s0[1] + 1);
+  // upstairs: the railing round the opening (its colliders in the pocket)
+  const rail = X ? [['fence_wood_x', s1[0], s1[1] + 1], ['fence_wood_x', s2[0], s2[1] + 1], ['fence_wood_z', s2[0] + 1, s2[1]], ['fence_wood_post', s2[0] + 1, s2[1] + 1], ['fence_wood_post', s1[0], s1[1] + 1]]
+    : [['fence_wood_z', s1[0] + 1, s1[1]], ['fence_wood_z', s2[0] + 1, s2[1]], ['fence_wood_x', s2[0], s2[1] + 1], ['fence_wood_post', s2[0] + 1, s2[1] + 1], ['fence_wood_post', s1[0] + 1, s1[1]]];
+  for (const [id, x, y] of rail) storeyPut(st, id, x, y, { d: x + y + (/post/.test(id) ? .02 : .5) });
+  // the links: up from s1 to the top step; down from either open tile to the foot's front
+  const up = { x: s0[0] + .5 + st.dx, y: s0[1] + .5 + st.dy }, down = X ? { x: s2[0] + .5, y: s2[1] + 1.5 } : { x: s2[0] + 1.5, y: s2[1] + .5 };
+  const link = (x, y, to) => { const o = { x, y, to, dg: 'storey', storey: st.id }; STAIRS.push(o); STOREY_STAIRK.set(y * W + x, o); };
+  link(s1[0], s1[1], up); for (const t of [s1, s2]) link(t[0] + st.dx, t[1] + st.dy, down);
+  st.landing = up; st.foot0 = down;
+}
+/* a piece upstairs: drawn in the host building a storey up, its collider in the pocket */
+function storeyPut(st, id, x, y, o) {
+  if (!ENV_SPR[id]) return null; o = o || {};
+  const q = place(id, x, y, { h: STOREY_H, d: o.d !== undefined ? o.d : x + y, grp: st.host }); q.up = 1; q.upIn = 1; st.up.push(q);
+  if (o.col !== false) { if (ENV_COL[id]) addSprCol(id, x + st.dx, y + st.dy); else { const r = STOREY_FURN_R[id]; if (r) addCol(x + st.dx - r[0], y + st.dy - r[1], x + st.dx + r[0], y + st.dy + r[1]); } } return q;
+}
+/* the upper rooms. An inn gets guest rooms: a passage along the north side (where the stair comes up) and rooms off it to the south, each
+   behind a doorway in a partition (the kit's own walls, a storey up). Then beds, chests, tables and stools go against the walls, never on
+   the stair, the opening or the landing, and only where every open tile stays reachable from the landing (walls and furniture block). */
+function storeyFurnish(st) {
+  if (!st.stair) return; const B = st.host, s = st.stair.t, K = kitMat(B.mat), wall = K.wall, dx = st.dx, dy = st.dy;
+  const lx = Math.floor(st.landing.x - dx), ly = Math.floor(st.landing.y - dy);
+  st.rooms = 0;
+  if (st.kind === 'inn' && B.h >= 7 && B.w >= 10 && (st.stair.dir === 'y' || st.stair.t[0][1] === B.y)) {   // the stair on the passage, or against the west wall in the end room   // partitions: a passage of two rows behind the stair row, rooms south of it
+    const yc = B.y + 2, x0 = B.x, x1 = B.x + B.w, walls = [];
+    const parts = []; for (let x = x0 + 4; x <= x1 - 3; x += 4) parts.push(x);   // rooms four wide, the last one at least three
+    for (let x = x0; x < x1; x++) walls.push([(x - x0) % 4 === 1 ? `wall_${wall}_doorframe_x` : `wall_${wall}_x`, x, yc]);
+    for (const x of parts) for (let y = yc; y < B.y + B.h; y++) walls.push([`wall_${wall}_z`, x, y]);
+    for (const [id0, x, y] of walls) { const id = ENV_SPR[id0] ? id0 : `wall_${wall}_${id0.slice(-1)}`; const q = place(id, x, y, { h: STOREY_H, d: x + y + .5, grp: B }); q.up = 1; q.upIn = 1; q.part = 1; st.up.push(q); addSprCol(id, x + dx, y + dy); }
+    for (const x of parts) { const q = place(K.corner, x, yc, { h: STOREY_H, d: x + yc + .02, grp: B }); q.up = 1; q.upIn = 1; q.part = 1; st.up.push(q); addSprCol(K.corner, x + dx, yc + dy); }
+    st.rooms = parts.length + 1; }
+  const keep = new Set(), solid = new Set(st.hole);   // keep: no furniture here (stair, landing, door approaches); solid: furniture
+  for (const [x, y] of s) for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) keep.add((y + oy) * W + x + ox);
+  for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) keep.add((ly + oy) * W + lx + ox);
+  const pass = (x, y, nx, ny) => !colBlocked((x + nx) / 2 + .5 + dx, (y + ny) / 2 + .5 + dy, .18);   // walls in the pocket between two tiles
+  for (const k of st.foot) { const x = k % W, y = (k - x) / W; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (storeyFoot(st, x + ox, y + oy) && !pass(x, y, x + ox, y + oy)) { keep.add((y + oy) * W + x + ox); keep.add(k); } }   // doorways and the tiles either side of a doorway stay clear
+  const reach = extra => { const seen = new Set([ly * W + lx]), q = [[lx, ly]]; while (q.length) { const [x, y] = q.pop(); for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ox, ny = y + oy, k = ny * W + nx; if (seen.has(k) || !storeyFoot(st, nx, ny) || solid.has(k) || k === extra || !pass(x, y, nx, ny)) continue; seen.add(k); q.push([nx, ny]); } }
+    for (const k of st.foot) if (!solid.has(k) && k !== extra && !seen.has(k)) return false; return true; };
+  // inside walls of a tile (the footprint's edge or a partition beside it), north and west first: furniture backs onto them
+  const backs = (x, y) => [[0, -1], [-1, 0], [0, 1], [1, 0]].filter(([ox, oy]) => !storeyFoot(st, x + ox, y + oy) || !pass(x, y, x + ox, y + oy)).length;
+  const cells = [...st.foot].map(k => [k % W, (k - k % W) / W]).filter(([x, y]) => !keep.has(y * W + x) && backs(x, y) && !(st.rooms && y < B.y + 2))   // the passage stays clear.sort((a, b) => (a[1] - b[1]) || (a[0] - b[0]));
+  const want = st.kind === 'inn' ? ['int_bed', 'int_chest', 'int_stool'] : ['int_bed', 'int_chest', 'int_bed', 'int_table', 'int_stool', 'int_shelf'];
+  const per = st.kind === 'inn' ? 24 : want.length; let wi = 0; st.furn = [];
+  const near = new Set();   // a step between pieces
+  for (const [x, y] of cells) { if (st.furn.length >= per) break; const k = y * W + x; if (near.has(k) || !reach(k)) continue;
+    const id = st.kind === 'inn' ? want[st.furn.filter(f => storeyRoomOf(st, f[1], f[2]) === storeyRoomOf(st, x, y)).length % want.length] : want[wi++ % want.length];
+    if (st.kind !== 'inn' && wi > want.length) break;
+    solid.add(k); for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) near.add((y + oy) * W + x + ox);
+    storeyPut(st, id, x + .5, y + .5, { d: x + y + 1 }); st.furn.push([id, x, y]); }
+}
+/* which guest room a tile is in (inns with partitions): its 4-tile column south of the passage, else the passage (-1) */
+function storeyRoomOf(st, x, y) { const B = st.host; return st.rooms && y >= B.y + 2 && y < B.y + B.h ? Math.min(Math.floor((x - B.x) / 4), st.rooms - 1) : -1; }
+/* the wooden stair, drawn as stepped boxes (no art yet: a Blender stair piece can replace it, docs/design/BUILDING_SHAPES.md) */
+function drawStoreyStair(g, p) {
+  const st = p.stair, s = st.stair; if (!s) return; const [s0, , s2] = s.t, n = 9, X = s.dir === 'x';
+  const well = VIEW === st;   // upstairs: seen down the opening, clipped to it, out of the dark
+  if (well) { g.save(); g.beginPath(); for (const k of st.hole) { const x = k % W, y = (k - x) / W, L = STOREY_PX; g.moveTo(SX(x, y), SY(x, y) - L); g.lineTo(SX(x + 1, y), SY(x + 1, y) - L); g.lineTo(SX(x + 1, y + 1), SY(x + 1, y + 1) - L); g.lineTo(SX(x, y + 1), SY(x, y + 1) - L); g.closePath(); } g.clip(); g.fillStyle = '#140d07'; g.fillRect(SX(s0[0], s2[1] + 2) - 64, SY(s0[0], s0[1]) - STOREY_PX - 40, 300, 200); }
+  const pt = (x, y, h) => [SX(x, y), SY(x, y) - h * HPX], poly = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y, h], i) => { const [a, b] = pt(x, y, h); if (i) g.lineTo(a, b); else g.moveTo(a, b); }); g.closePath(); g.fill(); g.strokeStyle = 'rgba(30,18,8,.55)'; g.lineWidth = 1; g.stroke(); };
+  for (let i = n - 1; i >= 0; i--) {   // the top step (furthest back) first
+    const h = STOREY_H * (i + 1) / n;
+    let x0, x1, y0, y1;
+    if (X) { x1 = s2[0] + 1 - i * 3 / n; x0 = x1 - 3 / n; y0 = s0[1] + .06; y1 = s0[1] + .94; if (i === n - 1) x0 = s0[0]; }
+    else { y1 = s2[1] + 1 - i * 3 / n; y0 = y1 - 3 / n; x0 = s0[0] + .06; x1 = s0[0] + .94; if (i === n - 1) y0 = s0[1]; }
+    poly([[x0, y1, 0], [x1, y1, 0], [x1, y1, h], [x0, y1, h]], X ? '#5a3a1e' : '#7a4e2a');   // south face: the stringer (dir x) or the riser (dir y)
+    poly([[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]], X ? '#7a4e2a' : '#5a3a1e');   // east face: the riser (dir x) or the stringer (dir y)
+    poly([[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]], '#9a6a3c');
+  }
+  if (well) g.restore();
+}
+/* render hooks (game.js render / drawPiece) */
+/* upstairs, a ground-storey piece hung on the outside of the host's far (north or west) walls is under the floor too (signs, lamps) */
+function storeyUnder(st, p) { if (!(p.h > 0) || p.up) return false; for (const [x, y, w, h] of st.rects) if (p.x >= x - .35 && p.x < x + w && p.y >= y - .35 && p.y < y + h) return true; return false; }
+/* hidden from the viewer: someone in another pocket, or on the ground floor under you while you are upstairs */
+function storeyHiddenE(e) { const es = storeyOf(e.x, e.y); if (!VIEW) return !!es; return es !== VIEW && (!!es || VIEW.foot.has(Math.floor(e.y) * W + Math.floor(e.x))); }
+function storeyView() {
+  if (!P || P.ghost && !storeyOf(P.x, P.y)) return null; return storeyOf(P.x, P.y);
+}
+/* is this host piece hidden for the viewer? inB is the building the viewer is in (upstairs: the storey's host) */
+function storeyHides(p, G, inB, ST) {
+  if (p.up) { if (!ST && inB === G) return true; if (p.upIn && !(ST && ST.host === G)) return true; return false; }
+  return false;
+}
+/* for tests: is this upper piece hidden from where the player stands now (after a render), is a host's roof drawn */
+const storeyInB = () => P && (VIEW ? VIEW.host : insideBuild(P.x, P.y));
+function storeyHidden(q) { const G = q.grp && (q.grp.main || q.grp); return storeyHides(q, G, storeyInB(), VIEW); }
+function storeyRoofShown(B) { return storeyInB() !== B; }
+Object.assign(window.__SF, { storeyHidden, storeyRoofShown, viewPos, STOREYS, STOREY_PLAN, STOREY_SEA, storeyOf, genStoreys, pxOf });
+Object.defineProperty(window.__SF, 'VIEW', { get: () => VIEW });
 
 /* ================= EQUIPMENT UI (v0.25): paper doll window, backpack, item tooltips, drag and drop, armor crafting =================
    Every change to items goes through the validated commands in SF.EQ (equipItem, unequipItem, dropItem, pickupItem, splitStack,
