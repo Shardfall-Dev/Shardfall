@@ -34,7 +34,12 @@
      recent keys are read back at hello and a retry is still answered, never applied twice;
    - command exception safety (MP-01-04, R-10): every item and counter command runs in World.command, which puts the
      character, the nearby ground and what is in transit back if the command throws (answered COMMAND_UNDONE); if that fails
-     too, this process stops serving and saving (the fencing path) and exits. */
+     too, this process stops serving and saving (the fencing path) and exits;
+   - admission (MP-01-03, R-09): at most cfg.admission.perAccount open sockets per account (the next is closed 4009, and the page
+     stops retrying), perIp per client address (refused before the session is even looked up, and closed 4009 if several race
+     past that), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
+     said hello within helloMs is closed 1008. The address is Fastify's request.ip, so TRUST_PROXY decides whether
+     X-Forwarded-For is believed (only behind a proxy that sets it). */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -55,6 +60,7 @@ interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
   seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; log: any;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
+  ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
@@ -99,6 +105,7 @@ export class Gateway {
   private ledger: Ledger | null = null;
   private fenced = false;
   counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
+    refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
@@ -414,6 +421,8 @@ export class Gateway {
       preValidation: async (req: FastifyRequest, reply: FastifyReply) => {
         if (this.fenced) { this.counters.rejectedUpgrades++; return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Reconnect in a moment.' } }); }
         if (!originAllowed(this.cfg, requestOrigin(req))) { this.counters.rejectedUpgrades++; return reply.code(403).send({ error: { code: 'bad_origin', message: 'Origin not allowed.' } }); }
+        // MP-01-03: an address already at its cap is refused here, before the session costs a database read (open() checks again)
+        if (this.openFrom(req.ip) >= this.cfg.admission.perIp) { this.counters.rejectedUpgrades++; this.counters.refusedIp++; return reply.code(429).send({ error: { code: 'too_many_connections', message: 'Too many connections from this address.' } }); }
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
         if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
         req.sess = s; req.sessToken = req.cookies[this.cfg.cookiePrefix + 'sf_session'];
@@ -427,15 +436,41 @@ export class Gateway {
   private open(socket: WebSocket, req: FastifyRequest) {
     if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
-      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0 };
+      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }), openedAt: Date.now(), bytesIn: 0, bytesOut: 0, msgsOut: 0,
+      ip: req.ip, helloTimer: null };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
+    /* MP-01-03: counted here, where adding the connection cannot interleave with another open (the upgrade check above can) */
+    const A = this.cfg.admission, refuse = this.admit(c);
     this.conns.add(c); this.counters.opened++; c.log.info('ws open');
+    if (refuse) {
+      c.log.warn({ ip: c.ip, why: refuse }, 'connection refused');
+      if (refuse === 'full') { this.counters.refusedFull++; this.close(c, P.CLOSE.TRY_LATER, 'server full', true); }
+      else { if (refuse === 'account') this.counters.refusedAccount++; else this.counters.refusedIp++;
+        this.close(c, P.CLOSE.TOO_MANY, refuse === 'account' ? 'too many connections for this account' : 'too many connections from this address', true); }
+    } else this.helloDeadline(c, A.helloMs);
     socket.on('pong', () => { c.alive = true; });
     socket.on('message', (data: any, isBinary: boolean) => { this.onMessage(c, data, isBinary).catch(e => { c.log.error({ err: (e as Error).message }, 'ws message failed'); this.error(c, 'server_error', 'Something went wrong.'); }); });
     socket.on('close', (code: number) => this.onClose(c, code));
     socket.on('error', (e: Error) => c.log.warn({ err: e.message }, 'ws error'));
   }
 
+  /* MP-01-03: a socket must have a character by then; one still loading its character (the hello is in) is looked at again a
+     second later, so a hello that ends without one (try_later) still closes the socket */
+  private helloDeadline(c: Conn, ms: number) {
+    c.helloTimer = setTimeout(() => {
+      c.helloTimer = null; if (c.characterId || c.closed) return;
+      if (c.joining) return this.helloDeadline(c, 1000);
+      this.counters.helloTimeouts++; c.log.info('no hello in time'); this.close(c, P.CLOSE.POLICY, 'hello timeout', true);
+    }, ms);
+    c.helloTimer.unref();
+  }
+  /* MP-01-03: sockets still open (one already closing — taken over, kicked — no longer counts) */
+  private openFrom(ip: string) { let n = 0; for (const c of this.conns) if (c.ip === ip && c.socket.readyState === 1) n++; return n; }
+  private admit(c: Conn): 'full' | 'account' | 'ip' | null {
+    const A = this.cfg.admission; let all = 0, acct = 0, ip = 0;
+    for (const o of this.conns) { if (o.socket.readyState !== 1) continue; all++; if (o.accountId === c.accountId) acct++; if (o.ip === c.ip) ip++; }
+    return all >= A.total ? 'full' : acct >= A.perAccount ? 'account' : ip >= A.perIp ? 'ip' : null;
+  }
   private take(c: Conn) { const now = Date.now(); c.tokens = Math.min(BUCKET, c.tokens + (now - c.lastRefill) / 1000 * REFILL_PER_S); c.lastRefill = now; if (c.tokens < 1) return false; c.tokens -= 1; return true; }
 
   /* receipt to handled, per message type (the metrics' command latency; a move is only queued here, the world applies it next tick) */
@@ -517,7 +552,7 @@ export class Gateway {
       for (let i = 0; i < 3 && !fresh; i++) {
         const gen = this.removals.get(characterId) || 0;
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
-        ch = await this.chars.snapshot(c.accountId, characterId);
+        ch = await this.chars.snapshot(c.accountId, characterId, { quarantine: !this.fenced && !this.world.actors.has(characterId) });   // MP-02-05: a load into play sets bad stored items aside (never by a replaced process)
         if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
@@ -577,7 +612,7 @@ export class Gateway {
 
   private onClose(c: Conn, code: number) {
     if (c.closed && !this.conns.has(c)) return;
-    c.closed = true; this.conns.delete(c); this.counters.closed++;
+    c.closed = true; this.conns.delete(c); this.counters.closed++; if (c.helloTimer) { clearTimeout(c.helloTimer); c.helloTimer = null; }
     c.log.info({ code }, 'ws closed');
     const e = c.characterId ? this.presence.get(c.characterId) : null;
     if (!e || e.conn !== c) return;                        // taken over, or never joined

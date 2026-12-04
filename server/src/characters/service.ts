@@ -8,6 +8,7 @@ import { fail } from '../auth/guard';
 import type { RulesApi } from '../../../shared/game-rules-adapter';
 import { assertOwner, type Fence } from '../world/store';
 import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledger';
+import { quarantined } from '../world/integrity';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
   hp, stam, mana, position, hotbar, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
@@ -99,8 +100,35 @@ export class Characters {
     const items = (await c.query('select id, container, slot, position, item_def, qty, props, state_version from game.items where character_id = $1 order by container, position, slot', [id])).rows;
     return publicCharacter(r.rows[0], this.rules, items);
   }
-  /* snapshot(accountId, id): the full character with its items, or null if it is not this account's live character */
-  snapshot(accountId: string, id: string) { return this.snapshotTx(this.db, accountId, id); }
+  /* snapshot(accountId, id): the full character with its items, or null if it is not this account's live character.
+     quarantine (MP-02-05, the gateway's hello for a character that is not in the world): first every stored item that no longer
+     fits the rules (checkStoredItem) is moved out of game.items into game.item_quarantine, with its reason, so it is never
+     played and never saved again; gold moved out is a sink in the economy journal, in the same transaction. Only a load into
+     play does this: a character already in the world holds its items in memory and writes them whole. */
+  async snapshot(accountId: string, id: string, opts: { quarantine?: boolean } = {}) {
+    if (opts.quarantine) await this.quarantine(accountId, id);
+    return this.snapshotTx(this.db, accountId, id);
+  }
+  private async quarantine(accountId: string, id: string) {
+    const rows = (await this.db.query(`select i.id, i.container, i.slot, i.item_def, i.qty from game.items i join game.characters c on c.id = i.character_id
+      where i.character_id = $1 and c.account_id = $2 and c.deleted_at is null`, [id, accountId])).rows;
+    const bad = rows.map((r: any) => ({ id: r.id as string, reason: this.rules.checkStoredItem(r) })).filter(b => b.reason) as { id: string; reason: string }[];
+    if (!bad.length) return 0;
+    const moved = await tx(this.db, async c => {
+      /* one statement: what is deleted is exactly what is inserted (a row another load already moved is simply not there) */
+      const m = (await c.query(`with gone as (delete from game.items i using game.characters ch where i.character_id = $1 and ch.id = i.character_id and i.id = any($2::uuid[]) returning i.*, ch.realm_id)
+          insert into game.item_quarantine (item_id, character_id, realm_id, container, slot, position, item_def, qty, props, reason, item_created_at)
+          select g.id, g.character_id, g.realm_id, g.container, g.slot, g.position, g.item_def, g.qty, g.props, b.reason, g.created_at
+            from gone g join unnest($2::uuid[], $3::text[]) as b(id, reason) on b.id = g.id
+          returning item_id as id, realm_id, container, slot, item_def, qty, reason`, [id, bad.map(b => b.id), bad.map(b => b.reason.slice(0, 64))])).rows;
+      const gold = m.filter((r: any) => r.item_def === 'gold').reduce((g: number, r: any) => g + r.qty, 0);
+      if (m.length) await insertEntries(c, [new Ledger().entry({ realm: m[0].realm_id, op: 'quarantine', actor: id, category: 'quarantine', gold: -gold, moves: { [id]: -gold },
+        items: m.map((r: any) => ({ sid: r.id, def: r.item_def, qty: r.qty, from: id })), detail: { reasons: [...new Set(m.map((r: any) => r.reason))] } })]);
+      return m;
+    });
+    quarantined(id, moved);
+    return moved.length;
+  }
 
   /* soft delete: the character leaves the roster now and frees its slot; its name stays reserved for the recovery window */
   async remove(accountId: string, id: string, confirmName: string) {

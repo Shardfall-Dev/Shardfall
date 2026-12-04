@@ -24,6 +24,9 @@ export interface Config {
   metricsToken: string | null; metricsLogSeconds: number;   // GET /api/metrics bearer token (public aggregates when unset); seconds between 'server metrics' log lines (0 = off)
   rateLimit: { globalPerMin: number; authPerMin: number };
   viewRadius: number;
+  /* connection admission (MP-01-03, R-09): open sockets per account and per client address (the address Fastify reports, which
+     honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello */
+  admission: { perAccount: number; perIp: number; total: number; helloMs: number };
   creatures: boolean;
   gm: { hash: GmHash | null; accounts: Set<string> | null; sessionMs: number; loginPerWindow: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
 }
@@ -66,6 +69,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   if (gmRaw && !gmHash) throw new Error('GM_PASSWORD_HASH is not a valid hash — make one with: npm run gm:hash (never put the password itself here)');
   const gmIds = (e.GM_ACCOUNT_IDS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   for (const id of gmIds) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error('GM_ACCOUNT_IDS has a value that is not an account UUID: ' + id);
+  // MP-01-05: on a real host (production and staging both run NODE_ENV=production) a GM password alone is not enough: without
+  // an account allow-list any signed-in account could try it. Refuse to start rather than enable GM for everyone.
+  if (env === 'production' && gmHash && !gmIds.length) throw new Error('GM_PASSWORD_HASH is set but GM_ACCOUNT_IDS is not — in production the Game Master must be limited to named accounts (comma-separated account UUIDs); unset GM_PASSWORD_HASH to keep GM off');
   return {
     env, host: e.HOST || (env === 'production' ? '0.0.0.0' : '127.0.0.1'), port: num(e.PORT, 8787, 1, 65535, 'PORT'),
     publicUrl, allowedOrigins: origins, databaseUrl, databaseSsl,
@@ -84,6 +90,8 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     logLevel: e.LOG_LEVEL || (env === 'test' ? 'warn' : 'info'),
     metricsToken: e.METRICS_TOKEN || null, metricsLogSeconds: num(e.METRICS_LOG_SECONDS, env === 'test' ? 0 : 60, 0, 3600, 'METRICS_LOG_SECONDS'),
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
+    admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
+      total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
