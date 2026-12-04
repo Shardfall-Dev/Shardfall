@@ -193,7 +193,7 @@ function storeyLodgers(npc) {
       const p = lifeSpot({ id: 31 + i }, { x: B.cx, y: B.cy }, Math.max(1, Math.min(B.w, B.h) / 2 - .9)), home = { x: p.x, y: p.y, b: B };
       const e = npc('resident', STOREY_LODGER_NAMES[i], p.x, p.y); e.town = 'abeerdoom'; lifeAdopt(e, 'lodger', 'abeerdoom', home, { x: p.x, y: p.y });
       const L = e.life, off = (((e.id * 2654435761 >>> 0) / 4294967296) - .5) * .9; L.sched = ablShift(LIFE_SCHED.lodger, off);
-      L.lodge = st; L.room = i; L.inns = [st.id]; L.workKey = 'sq'; L.sn = 0; L.leg = 0; L.var = { p0: ['sq', 'em', 'garden', 'lyre'][i % 4], p1: ['em', 'sq', 'lyre', 'garden'][i % 4], p2: 'sq' };
+      L.lodge = st; L.room = i; L.inns = [st.id]; L.workKey = 'sq'; L.sn = 0; L.leg = 0; L.var = { p0: i % 2 ? 'em' : 'sq', p1: i % 2 ? 'sq' : 'em', p2: 'sq' };   // the Exchange and the East market, near the inn (long cross-river searches are slow)
       STOREY_LODGERS.push(e); npcArm(e); lifeResume(e); }
     break; }   // the King's Rest only, for now (one inn with guest rooms)
 }

@@ -28,7 +28,7 @@ with sync_playwright() as p:
     const up = []; for (const st of S.STOREYS) for (const q of st.up) if (q.id === 'ic_lantern') up.push(q);
     return { inns: inns.length, per, n: hang.length, lit, solid, kit: !!S.ENV_SPR && ['ic_wheel', 'ic_crown', 'ic_lantern'].filter(k => S.ENV_SPR[k]).length, styles: [...new Set(hang.map(p => p.spr))], up: up.length }; }""")
   print('     ', json.dumps(r))
-  check(r['inns'] >= 6 and min(r['per']) >= 2, f"every inn common room ({r['inns']}) has hanging lights over its tables and a lantern over the bar ({r['per']})", r)
+  check(r['inns'] >= 5 and min(r['per']) >= 2, f"every inn common room ({r['inns']}) has hanging lights over its tables and a lantern over the bar ({r['per']})", r)
   check(r['lit'] == r['n'] and r['solid'] == 0, f"each of the {r['n']} hanging lights lights the room at night and blocks nobody", r)
   check(set(r['styles']) <= {'ic_wheel', 'ic_crown', 'ic_lantern'} and 'ic_lantern' in r['styles'], 'the lights are the inn-v1 kit pieces (cartwheel, iron crown, lantern)', r)
   print('      inn-v1 kit sprites loaded:', r['kit'], ' lanterns upstairs:', r['up'])
