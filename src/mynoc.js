@@ -177,6 +177,10 @@ function annMynoc(H) {
 function annInnFurnish(b, lm) {
   const { x, y, w, d } = b, door = b.door || 'S', dc = (w >> 1) + .5, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), H = (a, c) => Math.abs((hash(Math.round(x), Math.round(y)) * 31 + a * 17 + c * 7) >>> 3) % 100;
   const aisle = (fx, fy) => (door === 'N' && Math.abs(fx - dc) < .9 && fy < 2.6) || (door === 'S' && Math.abs(fx - dc) < .9 && fy > d - 2.6) || (door === 'E' && fx > w - 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6) || (door === 'W' && fx < 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6);
+  // every chair is also a seat (ANN.seatMap, keyed by place so a second generation replaces rather than doubles): the world position nudged a hair toward
+  // the table (so the patron sorts in front of a chair behind him and behind a chair in front), and the point he faces. townlife.js (lifeSit) seats the evening crowd.
+  const chair = (k, fx, fy, tx, ty) => { const p = F(k, fx, fy), ox = p.x - (x + fx), oy = p.y - (y + fy), X = x + tx + ox, Y = y + ty + oy, l = Math.hypot(X - p.x, Y - p.y) || 1;
+    (ANN.seatMap || (ANN.seatMap = new Map())).set(p.x.toFixed(2) + ',' + p.y.toFixed(2), { x: p.x + (X - p.x) / l * .14, y: p.y + (Y - p.y) / l * .14, tx: X, ty: Y, occ: null, bad: 0 }); };
   // north wall: bar on the left (the keeper stands behind it at 2.2, 1.6), the hearth on the right
   F('inn_shelf', 1.5, .62); F('inn_shelf', 3.1, .62); F('inn_keg', 4.5, 1.0); F('counter', 1.0, 2.3, { extra: { len: 3 } }); F('mugs', 1.9, 2.3); F('mugs', 3.0, 2.3);
   for (const sx of [1.5, 2.6, 3.7]) F('stool', sx, 3.0);
@@ -190,11 +194,11 @@ function annInnFurnish(b, lm) {
       const rugged = H(ri, Math.round(u)) % 3 === 0; if (rugged) F('inn_rug', u, v, { d: x + u + y + v - 6 });
       if (t % 4 === 0 && u + 2.6 <= w - 1.2) {   // a long table with chairs along both sides and at one end
         F('inn_table_long', u + .9, v);
-        for (const cu of [u + .3, u + 1.5]) { F('chair_ne', cu, v - .95); F('chair_sw', cu, v + .95); }
-        F('chair_nw', u + 2.45, v); F('chair_se', u - .55, v); continue; }
+        for (const cu of [u + .3, u + 1.5]) { chair('chair_ne', cu, v - .95, cu, v); chair('chair_sw', cu, v + .95, cu, v); }
+        chair('chair_nw', u + 2.45, v, u + .9, v); chair('chair_se', u - .55, v, u + .9, v); continue; }
       F('inn_table', u, v);
       const seats = [['chair_se', -.95, 0], ['chair_nw', .95, 0], ['chair_sw', 0, -.95], ['chair_ne', 0, .95]];
-      seats.forEach(([k, du, dv], i) => { if (H(t, i) % 7 === 0) return; if (aisle(u + du, v + dv)) return; F(k, u + du, v + dv); });
+      seats.forEach(([k, du, dv], i) => { if (H(t, i) % 7 === 0) return; if (aisle(u + du, v + dv)) return; chair(k, u + du, v + dv, u, v); });
     }
   });
   if (rows.length > 1) F('inn_settle_e', .95, rows[1]);
