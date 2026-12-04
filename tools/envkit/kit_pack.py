@@ -95,8 +95,8 @@ def pixelate(pid, im, kind):
     pal = src.quantize(colors=36 if kind == 'wall' else 30, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     q = np.asarray(pal)
     out[body, :3] = q[body]; out[body, 3] = 255
-    if kind in ('prop', 'tree'):
-        shadow = (~body) & (A > 0.12)
+    if kind in ('prop', 'tree', 'hang'):
+        shadow = (~body) & (A > 0.12) & (kind != 'hang')   # hang: a light hung from the ceiling casts no ground shadow
         if pid.startswith(KEEP_PREFIX): shadow = keep_connected(body, shadow)
         out[shadow] = (22, 20, 28, 92)
         # 1 px outline outside the silhouette, darker than the neighbouring fill
