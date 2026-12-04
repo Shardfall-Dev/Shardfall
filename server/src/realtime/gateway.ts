@@ -38,7 +38,7 @@ interface Entry { characterId: string; accountId: string; realmId: string; conn:
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
 const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of ch.items || []) if (i.container === 'equip' && i.slot) o[i.slot] = Object.assign({}, i.props, { id: i.itemDef }); return o; };
-const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX = 512, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000;
+const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX = 512, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000, GROUND_OP_MS = 100;
 const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.';
 
 export class Gateway {
@@ -56,7 +56,8 @@ export class Gateway {
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any) {
     world.onFlush(() => this.flush());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
-    world.onInventory = (a: Actor) => { void this.saveItems(a); };
+    world.onInventory = (a: Actor, ground?: boolean) => { void this.saveItems(a, !!ground); };
+    world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
   /* Realm fencing (MP-02-01). With a living world every realm this process serves was claimed at boot and every write carries
@@ -102,6 +103,22 @@ export class Gateway {
     for (const id of ids) { this.pending.set(id, p); void p.then(() => { if (this.pending.get(id) === p) this.pending.delete(id); }); }
     return p;
   }
+  /* MP-02-02: the world's own saves (Living's opts.queue) wait in the same queue, so the ground and the characters' items are
+     always written in the order things happened. A job that fails never stops the queue. Not refused while stopping: the
+     last world save runs after the gateway's own shutdown. */
+  enqueue(job: () => Promise<void>): Promise<void> {
+    const p = this.itemQueue.then(job).then(() => undefined, e => { this.log.error({ err: (e as Error).message }, 'a queued world save failed'); });
+    this.itemQueue = p; return p;
+  }
+  /* characters whose last save with the ground failed: their next save takes the ground with it again. While any is waiting,
+     the realm's world save keeps the last committed ground (Living.holdGround), so the ground never runs ahead of a
+     character whose items did not move with it. */
+  private groundRetry = new Set<string>();
+  private groundOps = new Map<string, number>();
+  private retryGround(a: Actor, on: boolean) {
+    if (on) this.groundRetry.add(a.characterId); else this.groundRetry.delete(a.characterId);
+    if (this.living) this.living.holdGround(a.realmId, a.characterId, on);
+  }
   private gone(a: Actor) { return this.world.actors.get(a.characterId) !== a; }
   private mark(a: Actor, what: 'items' | 'pos', bad: boolean) {
     let u = this.unsaved.get(a.characterId);
@@ -110,14 +127,24 @@ export class Gateway {
   }
   /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
   private progressOf(a: Actor) { return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: a.ch.str, dex: a.ch.dex, int: a.ch.int }; }
-  private saveItems(a: Actor) {
+  /* ground (MP-02-02, rule 7): something passed between this character and the ground (a drop, a take, a death). The realm's
+     ground row (and the id counter it draws on) as it is this instant is written in the same transaction as the items: both
+     or neither, so nothing is duplicated or lost. */
+  private saveItems(a: Actor, ground = false) {
     if (!a.ch || this.stopping || this.fenced) return this.itemQueue;
     const fence = this.fenceOf(a.realmId);
     if (fence === false) { this.log.error({ character: a.characterId, realm: a.realmId }, 'items not saved: this process does not own the realm'); return this.itemQueue; }
     const id = a.characterId, rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
-    return this.queue([id], () => this.chars.saveInventory(id, rows, progress, fence),
-      e => { if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.log.error({ err: e.message, character: id }, 'saving items failed'); },
-      () => this.mark(a, 'items', false));
+    const withGround = (ground || this.groundRetry.has(id)) && !!fence && !!this.living;
+    const g = withGround ? this.living!.capture(a.realmId, ['core', 'ground']) : null;
+    if (withGround && !g) {   // fail closed: the items never move in the database without the ground they came from or went to
+      this.retryGround(a, true); if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true;
+      this.log.error({ character: id, realm: a.realmId }, 'the ground could not be captured (a failed snapshot or a row over the limit): the items are not saved until it can be');
+      return this.itemQueue;
+    }
+    return this.queue([id], () => this.chars.saveInventory(id, rows, progress, fence, g ? c => g.write(c) : undefined),
+      e => { if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+      () => { if (g) { g.done(); this.retryGround(a, false); } this.mark(a, 'items', false); });
   }
   /* save positions (never blocks the tick; failures are logged and retried at the next save); one write per realm, under
      that realm's epoch */
@@ -205,6 +232,13 @@ export class Gateway {
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
+    /* MP-02-02: a drop or a take writes the realm's ground in the character's own transaction, so one character cannot queue
+       more than one of them every GROUND_OP_MS (the save queue is shared by everyone) */
+    if (m.type === 'item' && (m.p.op === 'drop' || m.p.op === 'take' || m.p.op === 'takeall')) {
+      const now = Date.now(), last = this.groundOps.get(c.characterId) ?? 0;
+      if (now - last < GROUND_OP_MS) return this.send(c, 'combat', { k: 'refused', what: m.type, reason: 'You are doing that too quickly.' }, m.id, true);
+      this.groundOps.set(c.characterId, now);
+    }
     if (m.type === 'target' || m.type === 'war' || m.type === 'resurrect' || m.type === 'item' || m.type === 'counter') {
       const why = m.type === 'target' ? this.world.target(c.characterId, m.p.nid as number | null) : m.type === 'war' ? this.world.setWar(c.characterId, m.p.on === true) : m.type === 'item' ? this.world.item(c.characterId, m.p as any) : m.type === 'counter' ? this.world.counter(c.characterId, m.p as any) : this.world.resurrect(c.characterId, m.p.at as 'shrine' | 'bound');
       if (why) this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true);

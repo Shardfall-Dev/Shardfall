@@ -15,7 +15,8 @@ The world is the server's and runs with nobody in it. Design, the ten rules and 
 | Safety | A row that cannot be restored is kept as `<key>.rejected` and only that system starts fresh; rows that cannot be read stop the boot; one writer per realm by epoch on every world, character and item write (MP-02-01); a replaced process is `fenced`, closes every socket with 1013, saves nothing more and `/api/health` is 503 |
 | Health | `/api/ready` reports `living`: realms, epoch, seconds away, systems, saves, bytes, pulse cost, restore errors, `fenced` |
 | Tests | 11 unit tests (`tests/server/unit/living.test.ts`), one end-to-end on PostgreSQL with no client at all (`tests/server/living.test.ts`) |
-| Not yet | The market, bodies on the ground, townsfolk, guards and law, camps, adventurers, expeditions (steps 2 to 7), and an always-on host (step 8, the owner's decision) |
+| Ground | Piles, creature remains and characters' bodies come back after a restart (crash or clean) under the same ids with the same items; a drop, take or death writes the ground with the character's items in one fenced transaction; decay timers resume (a body gets at least 5 minutes); decay with items is logged as a sink; a boot check removes any ground copy of an item a character holds (MP-02-02) |
+| Not yet | The market, townsfolk, guards and law, camps, adventurers, expeditions (steps 2 to 7), and an always-on host (step 8, the owner's decision) |
 
 ---
 
@@ -74,7 +75,7 @@ commands, creature remains with loot, a dead character's body, dropped piles, we
 | --- | --- |
 | Commands | equip, unequip, drop, take, take all, split, merge, merge all — `SF.EQ` / `SF.transfer`, items named by server id |
 | Remains | Creature loot (tables exported from the build), death bodies (`SF.deathTransaction`, owner only online), piles; decay |
-| Saving | At once after every command, in one ordered queue; wear and arrows with the periodic save; the ground is not saved |
+| Saving | At once after every command, in one ordered queue; wear and arrows with the periodic save; the ground is saved with every drop, take and death in the same transaction (MP-02-02) |
 | Protocol | v5: `item` from clients; `inv`, `remains`, remains in `actor.enter`; look / broke / arrow events |
 | Client | The game's backpack, paper doll and loot panel routed to the server; B / C keys and Bag / Gear in the online bar |
 | Not yet | Banker, vendors (since v0.51: [ECONOMY.md](ECONOMY.md)), crafting, repair, using items, skinning, trading, looting others' bodies |

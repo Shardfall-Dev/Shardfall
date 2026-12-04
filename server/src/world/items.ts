@@ -10,16 +10,23 @@
        garment and the journal stay), for 12 minutes; online only its owner may take from it (there is no criminal system
        online yet, so looting someone else's body is not possible rather than a crime);
      · dropped items make a pile at the character's feet (game.js dropPile: one pile per spot), for 10 minutes.
-   Remains, piles and their contents are not saved: a server restart clears the ground (as creatures repopulate). Everything a
-   character holds is saved at once after every change (server/src/characters/service.ts saveInventory). */
+   Since MP-02-02 (Server Living World step 3, server/src/world/ground.ts) the ground is the world's own state: remains, piles
+   and bodies come back after a restart with the same ids and items, and whatever passes between a character and the ground
+   is written in one transaction with that character's items. Everything a character holds is saved at once after every
+   change (server/src/characters/service.ts saveInventory). */
 import crypto = require('node:crypto');
 
-export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000 };
+export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000,
+  maxPileItems: 4000,   // dropped stacks a realm's ground holds at most (a bound on the saved row, not a game rule)
+  pileCap: 200 };       // stacks in one pile; a further drop on that spot starts a new pile (MP-02-02: every pile restores whole)
 
 export interface Remains {
   kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number;
   cont: { cid: string; kind: string; items: any[]; ver: number }; name: string; mon: string | null; owner: string | null; ownerName: string | null;
   expires: number; pile: boolean; killer: string | null;
+  /* MP-02-02: the stable id ('corpse:12', 'pile:40', LIVING_WORLD rule 8), and the world-clock second it decays at, worked
+     out once for the tick time in untilOf so an unchanged remains is saved as the same row every time */
+  id: string; until: number; untilOf: number;
 }
 
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */

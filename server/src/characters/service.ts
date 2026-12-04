@@ -153,15 +153,18 @@ export class Characters {
      lesson (gold in the items, the skill on the character) or a death (the pack on the body, the ghost on the character) is
      saved whole or not at all.
      fence (MP-02-01): as for savePositions; a fenced write throws FencedError and leaves the character and its items as they
-     were, and a character of another realm is never written under this realm's epoch. */
+     were, and a character of another realm is never written under this realm's epoch.
+     also (MP-02-02, LIVING_WORLD rule 7): more to write in the same transaction after the owner check, the realm's ground
+     that an item came from or went to. If it throws, nothing is written. */
   async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
-    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } | undefined, fence: Fence | null) {
+    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>) {
     await tx(this.db, async c => {
       if (fence) {
         await assertOwner(c, fence);
         const home = await c.query('select 1 from game.characters where id = $1 and realm_id = $2', [characterId, fence.realmId]);
         if (!home.rowCount) throw new Error(`character ${characterId} is not in realm ${fence.realmId}: its items are not written under that realm's epoch`);
       }
+      if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
         [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
       await c.query('delete from game.items where character_id = $1', [characterId]);
