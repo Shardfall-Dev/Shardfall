@@ -484,7 +484,7 @@ export class Gateway {
       for (let i = 0; i < 3 && !fresh; i++) {
         const gen = this.removals.get(characterId) || 0;
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
-        ch = await this.chars.snapshot(c.accountId, characterId);
+        ch = await this.chars.snapshot(c.accountId, characterId, { quarantine: !this.fenced && !this.world.actors.has(characterId) });   // MP-02-05: a load into play sets bad stored items aside (never by a replaced process)
         if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
