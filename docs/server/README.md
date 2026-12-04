@@ -3,6 +3,11 @@
 The first step from the single-player browser game towards a persistent MMORPG: real accounts, an online character roster kept on
 the server, and authenticated realtime connections. The specification is [SERVER_FOUNDATION_V1.md](SERVER_FOUNDATION_V1.md).
 
+**Multiplayer engineering programme (2026-12-04):** the contract is [MULTIPLAYER_MASTER_PLAN.md](MULTIPLAYER_MASTER_PLAN.md); the Stage 00
+audit of what exists is [MP_BASELINE.md](MP_BASELINE.md), with the [capability matrix](MP_CAPABILITY_MATRIX.md), the
+[risk register](MP_RISK_REGISTER.md), the dependency-ordered [backlog](MP_BACKLOG.md) and [architecture decisions](adr/).
+Start any new server task from the backlog.
+
 **Update — Server Movement v1 (v0.47):** online characters now walk in the real world together and the server decides where
 everyone is; see [MOVEMENT.md](MOVEMENT.md). The rest of this page describes the foundation (accounts, sessions, roster,
 gateway), which is unchanged.
