@@ -21,7 +21,7 @@ export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife
   pileCap: 200 };       // stacks in one pile; a further drop on that spot starts a new pile (MP-02-02: every pile restores whole)
 
 export interface Remains {
-  kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number;
+  kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
   cont: { cid: string; kind: string; items: any[]; ver: number }; name: string; mon: string | null; owner: string | null; ownerName: string | null;
   expires: number; pile: boolean; killer: string | null;
   /* MP-02-02: the stable id ('corpse:12', 'pile:40', LIVING_WORLD rule 8), and the world-clock second it decays at, worked
