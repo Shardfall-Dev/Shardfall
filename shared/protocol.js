@@ -49,8 +49,9 @@
    build.sh from tools/release-manifest.js). The server refuses a hello whose rules hash differs from its own, or that has none,
    with error 'release_mismatch' and close 4005, before the character joins, so a mismatched page can send no gameplay command.
    welcome carries release { build, protocol, rules, world, commit } for the client's own check. The build id is for display;
-   compatibility is protocol + rules hash. */
-   Since build vNEXT (MP-02-03, acknowledge after commit; no version change: older clients ignore the new combat kinds): an
+   compatibility is protocol + rules hash.
+
+   Since build v0.162 (MP-02-03, acknowledge after commit; no version change: older clients ignore the new combat kinds): an
    item or counter command that is applied is confirmed with combat { k: 'saved', what } and the request id once the database
    holds it; if the write fails the client hears combat { k: 'unsaved', what, reason } at once, then { k: 'saved', late: true }
    when the retry commits. With no confirmation before a disconnect the client cannot know: the character's
