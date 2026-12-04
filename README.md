@@ -182,9 +182,18 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.171 — Online: what lies in a body is seen only by whoever opens it
+## v0.172 — Online: what lies in a body is seen only by whoever opens it
 
 Online, the server used to send every item of every body, creature corpse and pile to everyone in sight, so a modified page could read what anyone was carrying when they died. Now remains are announced with only whether anything lies in them (the glint), and the contents go to a player who opens them from beside them, with the same right as taking (your own body, creature loot, piles), and keep updating while that player stays within reach. Everyone else hears only when remains become empty. Tapping remains asks the server to open them, and the loot window opens when the answer arrives. Nothing changes offline. Backlog MP-03-03, risk R-19; protocol notes in `shared/protocol.js`; tests in `tests/server/unit/items.test.ts` and `tests/server/items.test.ts`.
+## v0.171 — Online: take the stairs into dungeons and upstairs
+
+Online characters can now take every stair the offline game has (MP-05-01): the dungeon stairs down to the Sunken Bell, Hollowdeep, Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold levels (the sealed `LEVELS` pockets) and back up, and the house stairs to the upper floors of two-storey buildings (`src/storeys.js`). Before, the server had no stairs at all: walking onto one did nothing online.
+
+- The stairs (60 links: 42 dungeon, 18 house) are part of the exported world (`tools/export-world.py` takes them from the game's `STAIRS` through `src/online.js onWorldSource`, the same rule as `game.js worldTick`: a dungeon stair on a stair tile, a house stair where `storeys.js` put it). `shared/collision.js` keeps them in the world file and in the world hash, so a page whose stairs differ from the server's is refused as before (world mismatch).
+- The stair is taken inside `shared/movement.js step`, so the server, the page's prediction and its replay take it on the same step: no correction, no extra message. A stair rests for 1.5 s (dungeon) or 0.8 s (house) after use (`MV.STAIR_CD`, the game's `stairCd`), so nobody bounces back; the rest goes to the page in `state.you.sc`. Nothing a client sends can choose where a stair leads.
+- A dungeon stair lowers your weapon and drops your target (server and page), fades in from black and names where you are, as offline. `/api/metrics` counts stairs taken (`world.stairs`).
+- Not online yet: the creatures, bosses and ore of the dungeon levels (MP-05-09: the levels are empty online for now), and doors (still always open online, MP-05-01 follow-up).
+- Tests: `tests/server/unit/travel.test.ts` (every stair walked onto and back, the rest, the world hash, two watchers above and below), and the browser flow (`tests/e2e/online_flow.py`) now walks a character down the Sunken Bell's stair with no correction.
 
 ## v0.170 — Online: dropped and taken items survive every crash; a database hiccup no longer stops the server
 

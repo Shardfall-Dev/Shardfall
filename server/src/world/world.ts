@@ -166,7 +166,7 @@ export class World {
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
@@ -313,7 +313,7 @@ export class World {
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0 }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max }; }
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
-  selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain,
+  selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war }; }
 
   step() {
@@ -324,16 +324,16 @@ export class World {
       const zero = { x: 0, y: 0, want: 0, sprint: false };
       for (const a of this.actors.values()) this.guard('move', () => {
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
-        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0;
+        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false;
         while (a.inputs.length && a.credit >= 1) {
           const i = a.inputs.shift()!; a.credit -= 1; steps++;
           const r = MV.step(t.world, a.s, { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
-          moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++;
+          moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++; if (r.stair) { stair = true; this.tookStair(a, r.stair); }
         }
-        if (!steps) MV.step(t.world, a.s, zero, a.ctx, COL);   // standing still: stamina recovers
-        a.speed = moved / (P.TICK_MS / 1000);
+        if (!steps) { const r = MV.step(t.world, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
+        a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
-        if (moved) { a.dirty = true; a.movedAt = this.now; this.place(a); }
+        if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
@@ -486,6 +486,13 @@ export class World {
         items: itemMoves(body.cont.items, a.characterId, body.id), detail: { body: body.id, by } }); }   // written with the death itself (rule 7)
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
     }
+  }
+  /* MP-05-01: a character took a stair (shared/movement.js did the move). A dungeon stair, like game.js worldTick, lowers the
+     weapon and drops the target: nobody fights across a stair. Counted for /api/ready; the character's position is saved with
+     the next positions write like any other step. */
+  private tookStair(a: Actor, st: COL.Stair) {
+    this.stats.stairs++;
+    if (!st[4]) { a.armed = 0; }
   }
   /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
   resurrect(characterId: string, at: 'shrine' | 'bound'): string | null {

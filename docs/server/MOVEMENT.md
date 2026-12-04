@@ -93,7 +93,7 @@ A reconnect within the grace period finds the character exactly where it was, be
 | Server → client | |
 | --- | --- |
 | `welcome { …, world: { hash, W, H, step, viewRadius }, you, authoritative: { movement: true, combat: false, items: false } }` | |
-| `state { tick, you: { nid, x, y, sect, stam, stamMax, ack, t, ld }, moves: [[nid, x, y, sect, speed]] }` | |
+| `state { tick, you: { nid, x, y, sect, stam, stamMax, ack, t, ld, sc }, moves: [[nid, x, y, sect, speed]] }` | |
 | `actor.enter { nid, characterId, name, body, appearance, title, town, equip, x, y, sect, speed }` | |
 | `actor.leave { nid }` | |
 
@@ -131,3 +131,12 @@ A v1 client is refused with `protocol_mismatch` (close 4005), and the page reloa
     drawn and combat poses come with combat.
 - **Next:** server-owned creatures and NPCs in the world loop (with the same interest management), then combat, then items
   and the economy — one subsystem at a time. Creatures arrived in v0.48: [CREATURES.md](CREATURES.md).
+
+## Stairs (MP-05-01)
+
+The exported world carries the game's stair links (`STAIRS`: dungeon stairs to the `LEVELS` pockets, house stairs to the upper
+floors of `src/storeys.js`) as `[x, y, toX, toY, kind]` (kind 0 dungeon, 1 house), in the world file and in its hash.
+`shared/movement.js step` takes a stair when the body stands on its tile and the stair has rested (`s.t > s.sc`): the body moves to
+the other end and `s.sc = s.t + MV.STAIR_CD[kind]` (1.5 s dungeon, 0.8 s house, as `game.js worldTick`). Because it is part of the
+step, the server, the client's prediction and its replay agree without a message of their own; `state.you.sc` carries the rest.
+A dungeon stair lowers the weapon (`armed` 0) on the server; the page also drops its target and fades in. Doors are still open online.
