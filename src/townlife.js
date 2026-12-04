@@ -178,7 +178,7 @@ function lifeTick(e, dt) {
 }
 function lifeGo(e, g, o) {
   if (Math.hypot(g.x - e.x, g.y - e.y) < .5) { e.nav = null; return; }
-  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000 }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search
+  navTo(e, g.x, g.y, Object.assign({ direct: true, doors: true, speed: SF.WALK * .55, name: g.act || g.place, maxNodes: e.life && e.life.town === 'abeerdoom' ? 400000 : 120000, pad: e.life && e.life.town === 'abeerdoom' && e.life.prof !== 'guard' && Math.hypot(g.x - e.x, g.y - e.y) > 90 ? 130 : undefined }, o || {}));   // Abeerdoom is wider than the old towns: a walk across its river takes a bigger search, and a long one (over 90 m, so a detour round the river) a wider box; short walks keep the normal one (wide searches for every walk starved the wild creatures in the shared path queue)
 }
 /* danger: a hostile creature the NPC can see (§7: abandon the routine and seek safety) */
 function lifeDanger(e, r) {

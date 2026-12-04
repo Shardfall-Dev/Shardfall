@@ -522,7 +522,7 @@ SF.removeQty = (c, id, qty) => {
 };
 /* item shape: a known id, a positive safe-integer uid and quantity, and a single unit for anything that does not stack */
 SF.validQty = q => Number.isSafeInteger(q) && q >= 1;
-SF.itemShapeOk = it => !!(it && Number.isSafeInteger(it.uid) && it.uid > 0 && SF.ITEMS[it.id] && SF.validQty(it.qty));
+SF.itemShapeOk = it => !!(it && Number.isSafeInteger(it.uid) && it.uid > 0 && SF.ITEMS[it.id] && SF.validQty(it.qty) && (SF.ITEMS[it.id].stack || it.qty === 1));
 /* transfer: move qty of the item with uid from -> to. Version guard optional. Conserves units exactly.
    qty undefined → the whole stack; otherwise a whole number from 1 to the stack size. Anything else, a move into the same
    container, a partial move of a non-stacking item or a malformed item is refused before anything changes. */
