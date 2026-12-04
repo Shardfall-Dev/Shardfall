@@ -108,7 +108,7 @@ function navRequest(sx, sy, gx, gy, o, fresh) {
      the goal when the line between them is clear), so the walker's path is unchanged; the search it skips was most of the cost of
      the busier wilds (creatures walking home after a chase or a scare, ~500 nodes each). */
   if (o.straight !== false && (sx !== gx || sy !== gy)) { const pass = navPass(o); if (pass(sx, sy) && pass(gx, gy) && navClear(pass, o)(sx, sy, gx, gy)) { NAV.searches++; NAV.straight = (NAV.straight || 0) + 1; job.status = 'found'; job.path = [[sx, sy], [gx, gy]]; NAV.cache.set(key, job.path); return job; } }
-  const pad = 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
+  const pad = o.pad || 40, b = [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)];
   const pass = navPass(o); job.o = o; job.search = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: o.maxNodes || 30000, goalR: o.goalR || 1.5, bounds: b }); job.pass = pass;
   (o.low ? NAV.low : NAV.jobs).push(job); NAV.searches++; return job;   // low: a background lane (NPC adventurers' long walks, v0.36)
 }

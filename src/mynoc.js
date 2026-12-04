@@ -30,11 +30,11 @@ const MYNOC_PLAN = {
     { no: 5, id: 'stable', role: 'mynoc_stable', n: 'Bridle Yard', x: 597, y: 306, w: 10, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'rivet', kind: 'stable' },
     { no: 6, id: 'music', role: 'mynoc_music', n: 'The Hollow Fiddle', x: 511, y: 300, w: 12, d: 6, door: 'S', mat: 'timber', district: 'artisan', kind: 'hall' },
     { no: 7, id: 'butcher', role: 'mynoc_butcher', n: 'The Cleaver Block', x: 527, y: 280, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'shop', rooms: 1 },
-    { no: 8, id: 'supply', role: 'mynoc_supply', n: 'Wick & Wedge', x: 571, y: 281, w: 8, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'shop', rooms: 1 },
+    { no: 8, id: 'supply', role: 'mynoc_supply', n: 'Wick & Wedge', x: 571, y: 281, w: 8, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, wing: { at: 'N', w: 4, d: 4 }, kind: 'shop', rooms: 1 },
     { no: 9, id: 'milepost', role: 'mynoc_milepost', n: 'The Milepost', x: 546, y: 322, w: 8, d: 4, door: 'S', mat: 'timber', district: 'arrival', kind: 'shop' },
     { no: 10, id: 'ward', role: 'mynoc_ward', n: 'The Quiet Ward', x: 577, y: 306, w: 8, d: 4, door: 'W', mat: 'stone', district: 'rivet', kind: 'healer' },
     { no: 11, id: 'petition', role: 'mynoc_petition', n: 'Petition House', x: 522, y: 318, w: 8, d: 4, door: 'S', mat: 'stone', district: 'arrival', turn: 1, kind: 'hall' },
-    { no: 12, id: 'oath', role: 'mynoc_oath', n: 'The Iron Oath', x: 497, y: 318, w: 10, d: 4, door: 'N', mat: 'timber', district: 'artisan', kind: 'guild' },
+    { no: 12, id: 'oath', role: 'mynoc_oath', n: 'The Iron Oath', x: 497, y: 318, w: 10, d: 4, door: 'N', mat: 'timber', wing: { at: 'W', w: 4, d: 4 }, district: 'artisan', kind: 'guild' },
     { no: 13, id: 'weigh', role: 'mynoc_weigh', n: 'The Weigh House', x: 577, y: 292, w: 8, d: 4, door: 'S', mat: 'timber', open: 'S', district: 'ore', kind: 'works' },
     { no: 14, id: 'guild', role: 'mynoc_guild', n: 'Deepdelvers’ Hall', x: 555, y: 278, w: 12, d: 6, door: 'S', mat: 'stone', district: 'workers', kind: 'guild' },
     { no: 15, id: 'tinker', role: 'mynoc_tinker', n: 'Cog & Pin', x: 569, y: 306, w: 6, d: 4, door: 'E', mat: 'timber', district: 'rivet', kind: 'shop', rooms: 1 },
@@ -48,7 +48,7 @@ const MYNOC_PLAN = {
     { id: 'cottage2', role: 'cottage', n: 'Cottage', x: 514, y: 281, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
     { id: 'cottage3', role: 'cottage', n: 'Cottage', x: 505, y: 268, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
     { id: 'cottage4', role: 'cottage', n: 'Cottage', x: 514, y: 268, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
-    { id: 'cottage5', role: 'cottage', n: 'Cottage', x: 530, y: 267, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, kind: 'home', home: 2 },
+    { id: 'cottage5', role: 'cottage', n: 'Cottage', x: 530, y: 267, w: 6, d: 4, door: 'S', mat: 'timber', district: 'workers', turn: 1, wing: { at: 'S', w: 4, d: 4 }, kind: 'home', home: 2 },
     { id: 'cottage6', role: 'cottage', n: 'Cottage', x: 523, y: 260, w: 6, d: 4, door: 'E', mat: 'timber', district: 'workers', kind: 'home', home: 2 },
     { id: 'cottage7', role: 'cottage', n: 'Cottage', x: 532, y: 260, w: 6, d: 4, door: 'W', mat: 'timber', district: 'workers', kind: 'home', home: 2 } ],
   /* streets: t 'RD' cobbles, 'DI' packed earth; w = half width in tiles (annAlong radius) */
@@ -114,7 +114,7 @@ function annMynoc(H) {
   for (const [x, y] of [[566, 273], [571, 270], [577, 273], [583, 270], [586, 275], [569, 276], [562, 270], [580, 266], [507, 262], [499, 268], [498, 279], [500, 292], [538, 263], [546, 262], [556, 264], [610, 300], [604, 313]]) if (Gt(x, y) === T.G) S(x, y, T.TR);
   // 3. buildings: kit modules, then a short door path to the street
   for (const b of M.buildings) {
-    const B = kitBuilding(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open, turn: b.turn });
+    const B = (b.wing ? kitBuildingL : kitBuilding)(b.x + AO, b.y, b.w, b.d, b.door, kitTownMat('mynoc', b.mat, b.role), b.role, { open: b.open, turn: b.turn, wing: b.wing });   // wing: an L (Building shapes Stage 3)
     Object.assign(B, { id: 'mynoc_' + b.id, n: b.n, no: b.no || 0, kind: b.kind, rooms: b.rooms || 0, beds: b.home || 0, town: 'mynoc' });
     if (b.open && typeof ENV_SPR !== 'undefined' && ENV_SPR.floor_earth) B.floor = 'floor_earth';   // packed earth in the open-front work buildings once the art kit's tile is in
     ANN.mynoc[b.role === 'cottage' ? b.id : b.role] = B;
@@ -171,6 +171,40 @@ function annMynoc(H) {
   npc('healer', 'Sister Ewe, healer', 581.5, 307.6, 'mynoc'); npc('guard', 'Mynoc warden', A.post_square[0], A.post_square[1], 'mynoc'); npc('guard', 'Mynoc warden', A.post_mine_road[0], A.post_mine_road[1], 'mynoc');
   H.label('Mynoc Mine', 614, 212, true); for (const [n, x, y, minor] of M.labels) H.label(n, x, y, minor);
 }
+/* An inn's common room, lived in: the bar and its back shelf and kegs along the north wall, a hearth beside the door side, rows of round
+   tables with a chair on every side facing the table (four facings from two paintings), long tables with settles, rugs,
+   barrels in the corner, and guest beds where an L wing gives a back room. Kit paintings (town-v1 inn_* and chair_*), no colliders: patrons walk through. */
+function annInnFurnish(b, lm) {
+  const { x, y, w, d } = b, door = b.door || 'S', dc = (w >> 1) + .5, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), H = (a, c) => Math.abs((hash(Math.round(x), Math.round(y)) * 31 + a * 17 + c * 7) >>> 3) % 100;
+  const aisle = (fx, fy) => (door === 'N' && Math.abs(fx - dc) < .9 && fy < 2.6) || (door === 'S' && Math.abs(fx - dc) < .9 && fy > d - 2.6) || (door === 'E' && fx > w - 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6) || (door === 'W' && fx < 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6);
+  // north wall: bar on the left (the keeper stands behind it at 2.2, 1.6), the hearth on the right
+  F('inn_shelf', 1.5, .62); F('inn_shelf', 3.1, .62); F('inn_keg', 4.5, 1.0); F('counter', 1.0, 2.3, { extra: { len: 3 } }); F('mugs', 1.9, 2.3); F('mugs', 3.0, 2.3);
+  for (const sx of [1.5, 2.6, 3.7]) F('stool', sx, 3.0);
+  F('inn_hearth', w - 2.7, .95); F('candles', w - 4.7, 1.0);
+  if (d >= 7) F('inn_barrels', w - .9, d - 1.0, { d: x + w + y + d }); F('inn_barrels', .8, d - .9);
+  const n = d >= 10 ? 3 : d >= 8 ? 2 : 1, rows = n === 1 ? [d - 2.4] : Array.from({ length: n }, (_, i) => 3.6 + i * (d - 2.0 - 3.6) / (n - 1));
+  let t = 0;
+  rows.forEach((v, ri) => {
+    for (let u = ri === 0 ? 5.4 : 2.5; u <= w - 1.5; u += 2.9) {
+      if (aisle(u, v)) continue; t++;
+      const rugged = H(ri, Math.round(u)) % 3 === 0; if (rugged) F('inn_rug', u, v, { d: x + u + y + v - 6 });
+      if (t % 4 === 0 && u + 2.6 <= w - 1.2) {   // a long table with chairs along both sides and at one end
+        F('inn_table_long', u + .9, v);
+        for (const cu of [u + .3, u + 1.5]) { F('chair_ne', cu, v - .95); F('chair_sw', cu, v + .95); }
+        F('chair_nw', u + 2.45, v); F('chair_se', u - .55, v); continue; }
+      F('inn_table', u, v);
+      const seats = [['chair_se', -.95, 0], ['chair_nw', .95, 0], ['chair_sw', 0, -.95], ['chair_ne', 0, .95]];
+      seats.forEach(([k, du, dv], i) => { if (H(t, i) % 7 === 0) return; if (aisle(u + du, v + dv)) return; F(k, u + du, v + dv); });
+    }
+  });
+  if (rows.length > 1) F('inn_settle_e', .95, rows[1]);
+  // the guest chamber in an L wing: beds, chests, a rug and a candle
+  if (b.wing && (door === 'N' || door === 'S')) {
+    const wu = b.wing.at === 'E' ? w - b.wing.w : 0, wv = door === 'N' ? d : -b.wing.d, back = door === 'N' ? d + b.wing.d - 1.3 : wv + 1.3;
+    for (let k = 0; k < 3; k++) F('bed', wu + 1.1 + k * 1.9, back); F('chest', wu + .8, back - 1.6); F('chest', wu + b.wing.w - .9, back - 1.6);
+    F('inn_rug', wu + b.wing.w / 2, door === 'N' ? d + 2.6 : wv + 3.4, { d: x + y + d + wv + 2 }); F('candles', wu + b.wing.w - .8, door === 'N' ? d + .9 : wv + b.wing.d - .8);
+  }
+}
 /* customer side and work side of each interior (placeholder art keyed by id) */
 /* Interiors: every public building has a WORK side (back wall, behind the counter or round the hearth) and a CUSTOMER side
    (between the counter and the door: a rug, a bench or a stool, goods on show). The door is at x + (w >> 1) on the south wall,
@@ -183,9 +217,7 @@ function annMynocFurnish(b, lm) {
       F('counter', 1.0, 1.8, { extra: { len: w - 2 } }); rug(2.9, 2.2); F('bench', 1.6, 3.2); F('bench', w - 1.6, 3.2); break;
     case 'forge':  // open front. work: rack, coal, quench, grindstone round the forge. customer: a finished-goods rack at the front
       F('rack', 1.2, .8); F('coal', 8.6, 1.0); F('quench', 6.6, 2.6); F('grindstone', 4.4, 1.2); F('bellows', 1.6, 1.6); F('rack', 8.2, 3.0); F('crates', 9.0, 3.2); break;
-    case 'inn':    // work: bar, casks, hearth with the cook's table. customer: five tables and benches, the miners' long table
-      F('hearth', mid, .45, { extra: { big: 1 } }); F('casks', 1.0, .7); F('casks', 2.2, .7); F('counter', 1.0, 1.6, { extra: { len: 3 } }); F('stool', 1.6, 2.3); F('stool', 2.8, 2.3);
-      for (const [tx, ty] of [[6.4, 2.6], [9.2, 2.6], [6.4, 4.6], [9.2, 4.6], [3.2, 4.4]]) { F('table', tx, ty); F('bench', tx, ty + .7); } F('table', mid, 1.5, { extra: { long: 1 } }); break;
+    case 'inn': annInnFurnish(b, lm); break;   // a lived-in common room: see annInnFurnish
     case 'music':  // work: stage, instrument cases. customer: two rows of benches
       F('stage', mid, 1.2, { extra: { len: 4 } }); F('cases', w - 1.2, .8); F('cases', 1.2, .8); for (const ty of [3.2, 4.4]) for (const tx of [2.5, 4.5, 8.5, 10.0]) F('bench', tx, ty); break;
     case 'charter': // work: clerks' desks, record shelves, the charter on the wall. customer: petition bench and rug
@@ -304,6 +336,12 @@ const MYNOC_LMD = {
   cases(g, p) { const [X, Y] = mynXY(p); annPoly(g, '#5a2e1e', [[X - 10, Y - 4], [X - 6, Y - 26], [X + 2, Y - 30], [X + 6, Y - 22], [X + 4, Y - 4]]); },
   board(g, p) { MYNOC_LMD.tally(g, p); }, map(g, p) { const [X, Y] = mynXY(p); g.fillStyle = '#d8cba6'; g.fillRect(X - 10, Y - 46, 20, 16); g.strokeStyle = '#7a4a2a'; g.beginPath(); g.moveTo(X - 8, Y - 34); g.lineTo(X - 2, Y - 42); g.lineTo(X + 7, Y - 38); g.stroke(); },
   lamps(g, p) { const [X, Y] = mynXY(p); for (const ox of [-6, 4]) { g.fillStyle = MYC.iron; g.fillRect(X + ox, Y - 22, 5, 7); g.fillStyle = '#ffd27a'; g.fillRect(X + ox + 1, Y - 20, 3, 3); } },
+  chair_sw(g, p) { envDraw(g, 'td_chair_sw', p.x, p.y); }, chair_se(g, p) { envDraw(g, 'td_chair_se', p.x, p.y); }, chair_ne(g, p) { envDraw(g, 'td_chair_ne', p.x, p.y); }, chair_nw(g, p) { envDraw(g, 'td_chair_nw', p.x, p.y); },
+  inn_table(g, p) { envDraw(g, 'td_inn_table', p.x, p.y); }, inn_table_long(g, p) { envDraw(g, 'td_inn_table_long', p.x, p.y); }, inn_shelf(g, p) { envDraw(g, 'td_inn_shelf_bottles', p.x, p.y); },
+  inn_hearth(g, p) { envDraw(g, 'td_inn_fireplace', p.x, p.y); }, inn_keg(g, p) { envDraw(g, 'td_inn_keg', p.x, p.y); }, inn_rug(g, p) { envDraw(g, 'td_inn_rug', p.x, p.y); },
+  inn_settle_e(g, p) { envDraw(g, 'td_inn_settle_e', p.x, p.y); }, inn_chandelier(g, p) { envDraw(g, 'td_inn_chandelier', p.x, p.y, 1.75); },
+  inn_barrels(g, p) { envDraw(g, 'td_barrels', p.x, p.y); }, candles(g, p) { envDraw(g, 'td_candelabra', p.x, p.y); },
+  mugs(g, p) { const [X, Y] = mynXY(p); for (const [ox, oy] of [[-5, 1], [3, -1], [9, 2]]) { g.fillStyle = '#8d9096'; g.fillRect(X + ox - 2, Y - 25 + oy, 5, 6); g.fillStyle = '#d9a441'; g.fillRect(X + ox - 1, Y - 25 + oy, 3, 2); g.fillStyle = '#6b6f75'; g.fillRect(X + ox + 3, Y - 23 + oy, 2, 3); } },
   stall(g, p) { mynBox(g, p.x - .1, p.y - 1.4, .2, 2.4, 22, MYC.timberL, MYC.timber, MYC.timberD); MYNOC_LMD.hay(g, { x: p.x + .9, y: p.y - .9 }); },
   hides(g, p) { const [X, Y] = mynXY(p); for (const [ox, c] of [[-8, '#a8774a'], [0, '#c49a6a'], [8, '#8f6238']]) { g.fillStyle = c; g.fillRect(X + ox - 4, Y - 30, 8, 22); } },
   drafting(g, p) { const [X, Y] = mynXY(p); g.fillStyle = MYC.timberD; g.fillRect(X - 10, Y - 14, 2, 14); g.fillRect(X + 8, Y - 14, 2, 14); annPoly(g, '#e8dfc6', [[X - 14, Y - 14], [X + 12, Y - 20], [X + 16, Y - 14], [X - 10, Y - 8]]); },

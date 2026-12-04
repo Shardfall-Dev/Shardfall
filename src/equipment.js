@@ -338,7 +338,7 @@ EQ.tx = (ch, fn, commit) => {
 EQ.audit = (ch, extra) => {
   const seen = new Set(), dups = [], bad = [];
   const see = it => { if (!it) return; if (seen.has(it.uid)) dups.push(it.uid); seen.add(it.uid);
-    if (!Number.isSafeInteger(it.uid) || it.uid <= 0) bad.push({ uid: it.uid, why: 'uid' }); else if (!SF.ITEMS[it.id]) bad.push({ uid: it.uid, why: 'id' }); else if (!SF.validQty(it.qty)) bad.push({ uid: it.uid, why: 'qty' });
+    if (!Number.isSafeInteger(it.uid) || it.uid <= 0) bad.push({ uid: it.uid, why: 'uid' }); else if (!SF.ITEMS[it.id]) bad.push({ uid: it.uid, why: 'id' }); else if (!SF.validQty(it.qty) || (!SF.ITEMS[it.id].stack && it.qty !== 1)) bad.push({ uid: it.uid, why: 'qty' });
     if (Array.isArray(it.items)) it.items.forEach(see); };
   (ch.pack ? ch.pack.items : []).forEach(see); (ch.bank ? ch.bank.items : []).forEach(see); for (const s in ch.equip || {}) see(ch.equip[s]); for (const c of extra || []) (c.items || []).forEach(see);
   return { ok: !dups.length && !bad.length, dups, bad };
@@ -357,10 +357,13 @@ EQ.normalize = (ch, extra) => {
     if (!Number.isSafeInteger(it.uid) || it.uid <= 0 || seen.has(it.uid)) { it.uid = SF.newItem(it.id, 1).uid; out.reassigned++; }
     seen.add(it.uid); if (Array.isArray(it.items)) fixList(it.items); return true;
   };
+  // a non-stacking item with several units becomes that many single items (no unit is lost; the first keeps the uid and ids)
+  const splitMulti = list => { for (let i = list.length - 1; i >= 0; i--) { const it = list[i]; if (!it || !SF.ITEMS[it.id] || SF.ITEMS[it.id].stack || !(it.qty > 1)) continue; const n = Math.min(Math.floor(it.qty), 1000); it.qty = 1; for (let k = 1; k < n; k++) { const c = Object.assign({}, it, { uid: SF.newItem(it.id, 1).uid }); delete c.sid; list.splice(i + 1, 0, c); } out.fixedQty++; } };
   // the first pass registers every valid uid so the next-uid counter moves past them before anything is reassigned
   let max = 0; const scan = it => { if (it && Number.isSafeInteger(it.uid)) max = Math.max(max, it.uid); if (it && Array.isArray(it.items)) it.items.forEach(scan); };
   const lists = [ch.pack && ch.pack.items, ch.bank && ch.bank.items].concat((extra || []).map(c => c && c.items)).filter(Array.isArray);
   lists.forEach(l => l.forEach(scan)); for (const s in ch.equip || {}) scan(ch.equip[s]); SF.setUidBase(max + 1);
+  for (const l of lists) splitMulti(l);
   for (const l of lists.slice(0, 2)) fixList(l);
   for (const s in ch.equip || {}) if (ch.equip[s] && !fixOne(ch.equip[s])) { ch.equip[s] = null; out.removed++; }
   for (const l of lists.slice(2)) fixList(l);
@@ -370,6 +373,7 @@ EQ.normalize = (ch, extra) => {
 EQ.find = (ch, uid) => { uid = +uid; const i = ch.pack.items.findIndex(it => it.uid === uid); if (i >= 0) return { where: 'pack', item: ch.pack.items[i], index: i }; for (const s in ch.equip || {}) if (ch.equip[s] && ch.equip[s].uid === uid) return { where: 'equip', slot: s, item: ch.equip[s] }; return null; };
 EQ.canEquip = (ch, it, slot) => {
   const d = it && SF.ITEMS[it.id]; if (!d) return { ok: false, reason: 'unknown item' };
+  if (!d.stack && it.qty !== 1) return { ok: false, reason: 'that item is damaged' };
   if (!d.slot) return { ok: false, reason: (d.legacy ? 'that old suit has to be converted first' : SF.itemName(it) + ' cannot be worn') };
   slot = slot || d.slot; if (!EQ.SLOT[slot]) return { ok: false, reason: 'no such equipment slot' };
   if (slot !== d.slot) return { ok: false, reason: `${SF.itemName(it)} does not go in the ${EQ.SLOT[slot].n.toLowerCase()} slot` };

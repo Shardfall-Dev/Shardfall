@@ -28,7 +28,11 @@ const ABL_ROSTER = [
   ['Philippa Rowe', 'citizen', 'green', 'sq'], ['Perdita Hargrave', 'citizen', [520, 1000], 'em'],
   // masterplan Stage 6: the West Gate yard's grooms and travellers, the King's Mine's haulers (data rows; the places are 'wg' and 'mineyard')
   ['Corwin Marsh, groom', 'groom', 'gate_west', 'mews'], ['Isaura Wayfarer, traveller', 'traveller', 'gate_west', 'wg'], ['Leofric Roame, traveller', 'traveller', 'gate_west', 'wg'],
-  ['Orrin Slate, hauler', 'hauler', 'mine_forge', 'mineyard'], ['Sigrid Pitt, hauler', 'hauler', 'mine_forge', 'mineyard'], ['Tamsin Coalby, hauler', 'hauler', 'mine_forge', 'mineyard'] ];
+  ['Orrin Slate, hauler', 'hauler', 'mine_forge', 'mineyard'], ['Sigrid Pitt, hauler', 'hauler', 'mine_forge', 'mineyard'], ['Tamsin Coalby, hauler', 'hauler', 'mine_forge', 'mineyard'],
+  // acceptance follow-up: 'locals' keep to one quarter all day (the East Market, Crown Road, the castle court, the east streets), so those views are never empty at noon
+  ['Bryony Faulkes', 'local', [560, 1040], 'em'], ['Caspar Tillow', 'local', [575, 1062], 'em'], ['Maudlin Reed', 'local', [330, 990], 'court'],
+  ['Alaric Venn', 'local', [330, 960], 'court'], ['Pippa Gage', 'local', [330, 1020], 'court'], ['Fenwick Oake', 'local', [450, 960], 'crown'], ['Linnet Ashby', 'local', [450, 1020], 'crown'],
+  ['Hobart Quill', 'local', [526, 882], 'eastres'], ['Sybil Marrow', 'local', [526, 900], 'eastres'], ['Tarquin Bell', 'local', [450, 990], 'crown'] ];
 /* the gate and mine wardens and the old fixed posts: standing guards that fight (masterplan Stage 6) */
 const ABL_WARDENS = [['Gatewarden Cadoc', 304.6, 1110.3], ['Gatewarden Hesper', 304.6, 1114.7], ['Mine-warden Torvald', 588.4, 856.6], ['Mine-warden Ysolde', 594.4, 856.6]];
 /* patrol sites: the post where the shift changes, the route between existing guard posts, where the off-shift rests */
@@ -48,13 +52,14 @@ Object.assign(LIFE_LINES, {
 const ablTo = (a, b) => ((b - a) % 24 + 24) % 24;
 /* base schedules (validated with the others); a person's own copy is shifted by a seeded offset */
 Object.assign(LIFE_SCHED, {
-  citizen:   [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'sq'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
+  citizen:   [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 10, 'stroll', 'p0'], [10, 12, 'stroll', 'em'], [12, 13, 'eat', 'hall'], [13, 16.5, 'stroll', 'p1'], [16.5, 19, 'stroll', 'p2'], [19, 22.5, 'social', 'hall']],
   porter:    [[21, 5.5, 'sleep', 'home'], [5.5, 6.5, 'home', 'home'], [6.5, 11.5, 'haul', 'cargo'], [11.5, 12.5, 'eat', 'hall'], [12.5, 17, 'haul', 'cargo'], [17, 20, 'social', 'hall'], [20, 21, 'home', 'home']],
   docker:    [[22, 6, 'sleep', 'home'], [6, 7, 'home', 'home'], [7, 12, 'dock', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'dock', 'work'], [17.5, 20, 'social', 'hall'], [20, 22, 'home', 'home']],
   gardener:  [[20, 5, 'sleep', 'home'], [5, 6, 'home', 'home'], [6, 12, 'tend', 'work'], [12, 13, 'eat', 'hall'], [13, 17.5, 'tend', 'work'], [17.5, 20, 'social', 'hall']],
   scullion:  [[21, 4.5, 'sleep', 'home'], [4.5, 5.5, 'home', 'home'], [5.5, 12, 'serve', 'work'], [12, 13, 'eat', 'hall'], [13, 18, 'serve', 'work'], [18, 20, 'social', 'hall'], [20, 21, 'home', 'home']] });
+LIFE_SCHED.local = [[22.5, 6.5, 'sleep', 'home'], [6.5, 7.5, 'home', 'home'], [7.5, 13, 'stroll', 'loc'], [13, 14, 'eat', 'hall'], [14, 19, 'stroll', 'loc'], [19, 22.5, 'social', 'hall']];
 LIFE_SCHED.netmender = LIFE_SCHED.docker; LIFE_SCHED.groom = LIFE_SCHED.gardener; LIFE_SCHED.hauler = LIFE_SCHED.docker;
-LIFE_SCHED.traveller = LIFE_SCHED.citizen.map(([a, b, act, pl]) => [a, b, act, pl === 'sq' || pl === 'em' ? 'wg' : pl]);
+LIFE_SCHED.traveller = LIFE_SCHED.citizen.map(([a, b, act, pl]) => [a, b, act, pl === 'sq' || pl === 'em' || pl === 'p0' ? 'wg' : pl]);
 const ablShift = (sched, off) => sched.map(([a, b, act, pl]) => [((a + off) % 24 + 24) % 24, ((b + off) % 24 + 24) % 24, act, pl]);
 
 /* ---------- places ---------- */
@@ -64,7 +69,8 @@ const ablInB = (x, y) => { for (const k in AB.b) { const b = AB.b[k]; if (x > b.
 const ablBanks = () => [AB.anchors.westbank_door, AB.anchors.eastbank_door].filter(Boolean);
 function ablPlace(e, place) {
   const L = e.life; let c, r = 2;
-  if (place === 'p1' || place === 'p2') place = L.var[place];   // the afternoon and early evening choice of a citizen
+  if (place === 'p0' || place === 'p1' || place === 'p2') place = L.var[place];   // the morning, afternoon and early evening choice of a citizen: nobody shares the whole day with the crowd
+  if (place === 'loc') place = L.workKey;   // a local's own quarter
   switch (place) {
     case 'sq': c = ablAnchor('square'); c = { x: c.x + 1, y: c.y + 4 }; r = 7; break;
     case 'em': c = { x: 576, y: 1063 }; r = 9; break;
@@ -72,6 +78,10 @@ function ablPlace(e, place) {
     case 'equay': c = { x: 505 + (e.id * 29) % 75, y: 1117.6 }; r = 1.3; break;
     case 'wg': c = { x: 280, y: 1117 }; r = 3.4; break;   // the travellers' camp south of the West Road
     case 'mineyard': c = { x: 577, y: 856 }; r = 5.2; break;   // the ore stacks and carts of the forge yard
+    case 'court': c = { x: 320, y: 990 }; r = 10; break;   // the castle courtyard, off the guards' route
+    case 'crown': c = { x: 450, y: 990.5 }; r = 14; break;   // Crown Road east of King's Way
+    case 'eastres': c = { x: 526, y: 882 }; r = 9; break;   // the east residential streets
+    case 'eastrow': c = { x: 526, y: 958 }; r = 9; break;   // Lamplighter Street and the temple approach
     case 'garden': c = ablAnchor('gazebo'); r = 9; break;
     case 'lyre': c = { x: 398, y: 925.5 }; r = 7; break;
     case 'green': c = ablAnchor('green'); r = 6; break;
@@ -130,7 +140,7 @@ function ablPopulate(npc) {
     L.inns = ABL_INNS.slice().sort((a, b) => near(AB.b[a].cx, AB.b[a].cy) - near(AB.b[b].cx, AB.b[b].cy)).slice(0, 3);
     const spots = [['garden', 570, 914], ['lyre', 398, 925], ['sq', 415, 1051], ['em', 576, 1063]].sort((a, b) => near(a[1], a[2]) - near(b[1], b[2])).map(a => a[0]).slice(0, 3);
     const p1 = spots[(i + (e.id % 3)) % spots.length], ok = spots.filter(x => !(x === 'lyre' && p1 === 'garden') && !(x === 'garden' && p1 === 'lyre'));   // no walk from the Lyre Garden to the Gazebo Garden: the navigator finds no way round the river between them
-    L.var = { p1, p2: ok[(i + 1 + (e.id % 2)) % ok.length] };
+    L.var = { p1, p2: ok[(i + 1 + (e.id % 2)) % ok.length], p0: ['sq', p1, 'em'][(i + (e.id >> 1)) % 3] };   // p0: the morning stroll (7:30 to 10:00): a third each on the square, the East market and their afternoon spot, so a new character at 09:00 meets a few people, not all of them (only places the day already walks between: other spots exposed navigator dead ends)
     L.work = prof === 'citizen' || prof === 'porter' ? ablAnchor(workKey === 'cargo' ? 'dock_ship' : 'square') : null;
     ABL.people.push(e); i++; }
   // standing guards: the seventeen named posts keep their names and places but now fight; four wardens are new (West Gate, Mine Road)
