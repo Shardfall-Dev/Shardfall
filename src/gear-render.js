@@ -277,7 +277,7 @@ function drawGearCorpse(e) {
   const age = GT - (e.t0 || -9), dying = age >= 0 && age < .6, act = dying ? 'death' : 'corpse', f = dying ? Math.min(7, Math.floor(age / .6 * 8)) : 0;
   const strip = grStrip(e._gA, act, e.sect || 0, false, true); if (!strip) return false;
   g.fillStyle = 'rgba(120,0,0,.3)'; g.beginPath(); g.ellipse(x + 2, y + 2, 16, 6, 0, 0, 7); g.fill(); grDraw(g, strip, f, x, y);
-  if (e.cont && e.cont.items.length && !e.mine) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
+  if (e.cont && (e.cont.items.length || e.full) && !e.mine) { const tw = (Math.sin(GT * 5 + e.x) + 1) / 2; g.fillStyle = `rgba(255,224,120,${.4 + .6 * tw})`; g.fillRect(Math.round(x + 9), Math.round(y - 12), 2, 2); }
   return true;
 }
 /* test and developer access */

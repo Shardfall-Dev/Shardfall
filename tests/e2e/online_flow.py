@@ -178,6 +178,24 @@ async def main():
             await pa.keyboard.down('a'); await pa.wait_for_timeout(600); await pa.keyboard.up('a'); await pa.wait_for_timeout(800)
             a2 = await pa.evaluate("({ p: [__ONLINE.world.ps.x, __ONLINE.world.ps.y], pending: __ONLINE.world.pending.length, corrections: __ONLINE.world.corrections, resyncs: __ONLINE.state.lobby.resyncs })")
             check(a2['pending'] == 0 and a2['corrections'] == 0 and a2['resyncs'] == 1 and abs(a2['p'][0] - r['p'][0]) > 1, f'walking after the resync: acknowledged, no corrections, no further resync ({a2})')
+            # MP-03-03: A drops a coin; B sees a pile with something in it, but not what; A opens it beside it and sees the coin
+            PILE = "[...__ONLINE.world.remotes.values()].find(e => e.kind === 'corpse' && e.pile && Math.hypot(e.x - __SF.P.x, e.y - __SF.P.y) < 1.5)"
+            gold_uid = await pa.evaluate("(__ONLINE.player.pack.items.find(i => i.id === 'gold') || {}).uid")
+            check(gold_uid is not None, 'A carries gold to drop')
+            await pa.evaluate(f"__ONLINE.itemAct('drop', {{ u: {gold_uid}, q: 1 }})")
+            await pa.wait_for_function(f"!!{PILE}", timeout=8000)
+            nid = await pa.evaluate(f"{PILE}.nid")
+            await pb.wait_for_function(f"__ONLINE.world.remotes.has({nid})", timeout=8000)
+            seen_b = await pb.evaluate(f"(() => {{ const e = __ONLINE.world.remotes.get({nid}); return {{ full: e.full, n: e.cont.items.length }}; }})()")
+            check(seen_b == {'full': True, 'n': 0}, f'B sees the pile glint but is not sent what lies in it ({seen_b})')
+            check(await pa.evaluate(f"{PILE}.cont.items.length") == 0, 'A too, until A opens it')
+            await pa.wait_for_timeout(700); await pa.evaluate(f"__ONLINE.openRemains({PILE})")
+            await pa.wait_for_function(f"__SF.P.lootOpen === {PILE} && __SF.P.lootOpen.cont.items.some(i => i.id === 'gold' && i.qty === 1)", timeout=8000)
+            check(True, 'A opens the pile beside it: the loot window shows the coin')
+            await pa.evaluate("__ONLINE.itemAct('takeall', {})")
+            await pa.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
+            await pb.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
+            check(True, 'A takes the coin back; the emptied pile goes for both')
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
             # B leaves the world: A sees B go
