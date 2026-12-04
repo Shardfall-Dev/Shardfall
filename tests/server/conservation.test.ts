@@ -152,5 +152,6 @@ test('the conservation harness: a seeded run with kill -9, database disconnects 
   const r = await runConservation({ seed: Number(process.env.CONSERVATION_SEED || 20261204), bots: 12, seconds: 40, kills: 2, disconnects: 2, failWindows: 2, log: l => lines.push(l) });
   assert.ok(r.ok, `seed ${r.seed}: ${JSON.stringify(r.violations).slice(0, 3000)}\n${lines.join('\n')}`);
   assert.ok(r.commands.saved > 200, 'the bots did real work: ' + JSON.stringify(r.commands));
+  assert.ok(r.commands.takes > 20, 'the bots took from the ground (they open piles to see them, MP-03-03): ' + JSON.stringify(r.commands));
   assert.ok(r.checks >= 6, 'checked at the start, after each kill and restart, and after the clean stop');
 });

@@ -125,8 +125,20 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-16, R-23. **Files** `world.ts` (stats only), `app.ts`, `gateway.ts`, `tests/server/load/bots.ts`.
 
 ### MP-03-03 Private information in payloads
-- **Priority** P2 (P0 before PvP) · **Model** Sonnet medium · **Status** LATER
+- **Priority** P2 (P0 before PvP) · **Model** Sonnet medium · **Status** DONE in its PR (vNEXT)
 - **Description** Send remains contents only to someone who opens them within reach; review every `actor.enter` field. R-19.
+- **Done (vNEXT)** `actor.enter` kind `remains` carries `full` (anything inside: the glint the game draws), never the items.
+  New item op `open { from }` (no protocol version change; the release rules hash keeps old pages out): within
+  `ITEMS.openReach` (3 tiles), not a ghost, with the same right as taking (own body, loot, piles), the server answers
+  `remains { nid, full, items, open: true }` and adds the character to the remains' `watch`; watchers (and anyone who takes
+  from it) get `remains { nid, full, items }` on each change until they leave reach, die, leave the realm or disconnect; everyone
+  else in view gets only `remains { nid, full }` when it flips. Opening changes nothing: answered at once by the gateway, outside
+  the confirmed value queue, never journaled. `watch` is not saved. The client opens the loot window when the answer arrives.
+  Field review of `actor.enter`: player (`characterId`, name, body, appearance, title, town, equip, position, speed, ghost) is
+  what everyone sees in the game and in `presence`; `characterId` is an id, not a credential (every use is checked against the
+  session's account). Creature `hp`/`max` are the health bars. Keeper fields are public posts. Remains `owner`/`ownerName`
+  stay (whose body it is is shown in the game). Nothing private remains. Tests `tests/server/unit/items.test.ts` (MP-03-03),
+  `tests/server/items.test.ts`.
 
 ### MP-03-04 Mobile and bad-network tests
 - **Priority** P1 · **Model** Sonnet medium · **Status** READY after #271

@@ -512,6 +512,12 @@ export class Gateway {
       if (now - last < GROUND_OP_MS) return this.send(c, 'combat', { k: 'refused', what: m.type, reason: 'You are doing that too quickly.' }, m.id, true);
       this.groundOps.set(c.characterId, now);
     }
+    /* MP-03-03: looking inside remains changes nothing: answered at once, outside the confirmed value queue */
+    if (m.type === 'item' && m.p.op === 'open') {
+      const why = this.world.openRemains(c.characterId, m.p.from as number);
+      if (why) { this.world.metrics.reject('refused:open'); this.send(c, 'combat', { k: 'refused', what: 'item', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'item' || m.type === 'counter') return this.valueCmd(c, m.type, m.p, m.id);   // MP-02-03: confirmed after commit
     if (m.type === 'door') {   // MP-05-01b: everyone in the realm hears the door from the world; only a refusal is answered here
       const why = this.world.door(c.characterId, m.p.i as number, m.p.open === true);

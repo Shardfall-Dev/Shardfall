@@ -41,7 +41,7 @@ export interface Options {
 }
 export interface Report {
   seed: number; ok: boolean; violations: (Violation & { at: string })[]; faults: string[]; checks: number;
-  commands: { sent: number; saved: number; unsaved: number; refused: number; replayed: number; timeouts: number; resent: number };
+  commands: { sent: number; saved: number; unsaved: number; refused: number; replayed: number; timeouts: number; resent: number; takes: number };
   start: { supply: number; items: number }; end: { supply: number; items: number; journal: number } | null; db: string; seconds: number;
 }
 
@@ -115,9 +115,12 @@ class Bot {
       case 'welcome': this.ready = true; break;
       case 'actor.enter':
         if (p.kind === 'npc' && p.name === this.keeperName) this.keeper = p.nid;
-        else if (p.kind === 'remains' && p.pile) this.piles.set(p.nid, p.items || []);
+        else if (p.kind === 'remains' && p.pile) {   // MP-03-03: announced without contents; a bot opens it to see what lies there
+          this.piles.set(p.nid, []);
+          if (p.full) this.send('item', { op: 'open', from: p.nid }, 'look-' + crypto.randomBytes(6).toString('hex'));
+        }
         break;
-      case 'remains': if (this.piles.has(p.nid)) this.piles.set(p.nid, p.items || []); break;
+      case 'remains': if (this.piles.has(p.nid)) { if (Array.isArray(p.items)) this.piles.set(p.nid, p.items); else if (!p.full) this.piles.set(p.nid, []); } break;
       case 'actor.leave': this.piles.delete(p.nid); break;
       case 'inv': this.pack = p.pack || []; this.seq++; break;
       case 'counter': if (p.offers) this.offers = p.offers; if (Array.isArray(p.bank)) this.bank = p.bank; break;
@@ -160,6 +163,7 @@ class Bot {
     } else {
       type = 'item'; if (!piles.length) return;
       const [nid, l] = r.pick(piles);
+      this.h.stats.takes++;
       if (r.next() < .25) p = { op: 'takeall', from: nid };
       else { const it = r.pick(l); p = { op: 'take', from: nid, item: it.id }; if (r.next() < .5 && it.qty > 1) p.qty = r.int(1, it.qty - 1); }
     }
@@ -173,7 +177,7 @@ class Bot {
 /* ---------- the harness ---------- */
 export class Harness {
   srv!: ServerProc; admin!: pg.Pool; bots: Bot[] = []; acked = new Set<string>(); faults: string[] = []; violations: (Violation & { at: string })[] = [];
-  stats = { sent: 0, saved: 0, unsaved: 0, refused: 0, replayed: 0, timeouts: 0, resent: 0 }; checks = 0;
+  stats = { sent: 0, saved: 0, unsaved: 0, refused: 0, replayed: 0, timeouts: 0, resent: 0, takes: 0 }; checks = 0;
   goodsAtStart: Record<string, number> = {}; dbName = ''; dbUrl = ''; t0 = 0; private running = false;
   constructor(public o: Options) {}
   log(s: string) { (this.o.log || (() => {}))(`[${((Date.now() - this.t0) / 1000).toFixed(1)}s] ${s}`); }

@@ -589,12 +589,21 @@ function owInventory(inv) {
   try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot') renderPanel(); refreshHud();
 }
 function owRemainsEnter(p, now) {
-  const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = (p.items || []).map(owItem);
-  const e = { kind: 'corpse', online: true, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
+  const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = [];   // MP-03-03: the contents come only when opened
+  const e = { kind: 'corpse', online: true, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: true, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   W.remotes.set(p.nid, e); ents.unshift(e);
 }
-function owRemainsItems(p) { const e = ONW.remotes.get(p.nid); if (!e || e.kind !== 'corpse') return; e.cont.items = (p.items || []).map(owItem); e.cont.ver = (e.cont.ver || 0) + 1; if (P.lootOpen === e) renderPanel(); }
+/* MP-03-03: everyone in view hears only whether something lies there (full: the glint); what lies there comes to those who opened
+   it (or took from it) while they stay beside it. The loot window opens when the server's answer to 'open' arrives. */
+function owRemainsItems(p) {
+  const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'corpse') return;
+  if (p.full !== undefined) e.full = !!p.full;
+  if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
+  e.cont.ver = (e.cont.ver || 0) + 1;
+  if (p.open && W.opening === p.nid) { W.opening = 0; if (P.ghost || dist(e, P) > 3) return; P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { } return; }
+  if (P.lootOpen === e) renderPanel();
+}
 function owItemCmd(op, a) { if (!ONW || !ONW.items) return false; owSend('item', Object.assign({ op }, a)); return true; }
 const owSidOf = u => { const it = [...P.pack.items, ...Object.values(P.equip), ...P.bank.items].find(i => i && i.uid === +u); return it && it.sid; };
 /* the game's equip paths (button, double-click, drag, context menu) end here online */
@@ -612,12 +621,12 @@ function owItemAct(a, d) {
   if (a === 'takeall') { owItemCmd('takeall', { from: c.nid }); try { snd('loot.rummage'); } catch (e) { } return; }
   if (a === 'take') { const it = c.cont.items.find(i => i.uid === +d.u); if (!it) return; owItemCmd('take', d.half ? { from: c.nid, item: it.sid, qty: Math.ceil(it.qty / 2) } : { from: c.nid, item: it.sid }); try { snd(it.id === 'gold' ? 'loot.coin' : 'loot.rummage'); } catch (e) { } }
 }
-/* tapping remains beside you opens them (the server checks the distance and ownership again when you take) */
+/* tapping remains beside you opens them (the server checks the distance and ownership when you look inside, and again when you take) */
 function owOpenRemains(e) {
   if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
   if (dist(e, P) > 2.2) return log('Walk next to the remains to loot them.');
   if (e.owner && !e.mine) return log(`That is ${e.name}; only its owner can take from it.`, '#ffb070');
-  P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { }
+  ONW.opening = e.nid; owItemCmd('open', { from: e.nid });   // MP-03-03: the server shows what lies inside (owRemainsItems opens the window)
 }
 /* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
 function owOpenCounter(e) {

@@ -65,7 +65,14 @@
    realm's. The world (shared/collision.js) carries every doorway by index; a client asks door { i, open } (open: the state it
    wants) and the server answers everyone in the realm with door { i, open, by } (by: the nid of who used it). A refusal comes
    back as combat { k: 'refused', what: 'door', reason }. welcome and a live resync snapshot carry doors: the indices of the
-   doors that stand closed. Closed doors block walking on the server and in the client's prediction alike. */
+   doors that stand closed. Closed doors block walking on the server and in the client's prediction alike.
+
+   Since build vNEXT (MP-03-03, private contents; no version change, the release rules hash keeps old pages out): remains are
+   announced without their items (actor.enter kind 'remains' carries full: true | false, whether anything lies in them), and
+   remains { nid, full } tells everyone in view when that flips. A client looks inside with item { op: 'open', from } within
+   3 tiles, with the same right as taking (its own body, loot, piles); the answer is remains { nid, full, items, open: true },
+   and while it stays within reach (and after any take) it gets remains { nid, full, items } on every change. Opening changes
+   nothing and is never confirmed with 'saved'; a refusal is combat { k: 'refused', what: 'item', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -85,7 +92,7 @@
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door'];
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open'];
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
 
@@ -110,7 +117,7 @@
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
-      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [] }[p.op];
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
