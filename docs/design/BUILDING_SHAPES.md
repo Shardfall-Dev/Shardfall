@@ -28,6 +28,14 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 
 `kitBuilding(..., { turn: true })` with door `S`/`N` builds the turned building with its door on the short gable wall (same door tile as the unturned one, so paths and anchors stay). `{ gable: true }` with door `E`/`W` puts the door on the short end wall of a "\\" building. Towns use `turn` in their plan data; Mynoc 10 buildings, Abeerdoom homes alternate plus 8 shops. Buildings with open fronts and wide halls (w > 8 in Mynoc) stay unturned: a turned wide building becomes a long sawtooth of ridges.
 
+## Stage 2c: turned buildings run the other way (owner, 2026-12-03 evening)
+
+After Stage 2 the owner still saw every building on one angle ("lets say on normal compass they facing from NW to SE ... we could do some buildings from SW to NE"). In-game screenshots showed why: `turn` swapped the ridge, but the town data kept the old footprints, which are wider than deep (8 × 6 homes, 10 × 8 shops). A turned 8 × 6 house is four short "/" ridges on a block whose long walls still run "\", and the eye reads the block, not the ridges. In Abeerdoom 40 of the 47 turned buildings and in Mynoc all 14 had that shape.
+
+The fix is data: every turned building is now deeper than wide, at least 1.6 : 1 (6 × 10 homes, 6 × 12 and 8 × 10 shops, 4 × 8 cottages), with the door kept on the same tile (gable doors) or the same lane wall (E / W doors), so paths, lanes and keepers stay put. Footprints were fitted against streets, other buildings (2-tile gap), landmarks, anchors and townsfolk by a probe in the running game. Abeerdoom pairs lane houses by overlapping rows instead of an equal `y`. Mynoc: the butcher (no room to deepen) is unturned and Cog & Pin keeps an unturned block with a gable door (`gable: 1`). Vespar turns four more houses and Moonglen its bank and the Magister's house (`house(…, turn)`), each next to an unturned neighbour, so both diagonals stand side by side. No new art: the walls are the kit's `_z` pieces and the roofs the mirrored X pieces, as before.
+
+Shares now (main blocks; L wings left as Stage 3 built them): Abeerdoom 41 of 94 run "/", Mynoc 9 of 27, Vespar 8 of 21, Moonglen 3 of 8. Screenshots: `/mnt/project-files/building-shapes5/`.
+
 ## Stage 3 as built (L shapes)
 
 `kitBuildingL(x, y, w, d, doorSide, mat, role, { turn, wing: { at, w, d, door } })` in `src/game.js`.
