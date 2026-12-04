@@ -22,7 +22,7 @@
    No rule is re-implemented here: items are checked by the shared rules (the adapter's checkStoredItem), and decay times are
    the ones the world already uses. */
 import adapter = require('../../../shared/game-rules-adapter');
-import type { World, SnapCtx } from './world';
+import type { World, SnapCtx, Taken } from './world';
 import type { WorldSystem } from './living';
 import { CLOCK_EPOCH_MS } from './creatures';
 import { ITEMS, publicItem } from './items';
@@ -55,14 +55,35 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
   ctx.mark = world.mark();
   const transit = world.settling, writer = ctx.writer;
   const shown = (it: any) => { const t = transit.size ? transit.get(it.sid) : undefined; return !t || t.by === writer; };
+  /* MP-02-06: what others have taken but not yet written goes back where it lay (World.taken), the part taken added to what is
+     left of its stack, or the stack itself, or the whole remains if it is gone from memory (an emptied pile, a decayed body) */
+  const back = new Map<string, Taken[]>();
+  for (const t of world.takenBack(realmId, writer)) {
+    const s = transit.size ? transit.get(t.item.sid) : undefined; if (s && s.by === t.by) continue;   // taken back from its own drop or body before that was written: the database still has it with the taker
+    let l = back.get(t.rid); if (!l) back.set(t.rid, l = []); l.push(t);
+  }
+  const putBack = (list: any[], taken: Taken[]) => {
+    const out = list.slice();
+    for (const t of taken) { const i = out.findIndex(x => x.sid === t.item.sid); if (i >= 0) out[i] = Object.assign({}, out[i], { qty: out[i].qty + t.item.qty }); else out.push(t.item); }
+    return out;
+  };
   for (const r of world.remains.values()) {
-    if (r.realmId !== realmId || (r.pile && !r.cont.items.length)) continue;   // an emptied pile is already gone
-    const list = transit.size ? r.cont.items.filter(shown) : r.cont.items;
+    if (r.realmId !== realmId) continue;
+    const taken = back.get(r.id); if (taken) back.delete(r.id);
+    if (r.pile && !r.cont.items.length && !taken) continue;   // an emptied pile is already gone
+    let list = transit.size ? r.cont.items.filter(shown) : r.cont.items;
+    if (taken) list = putBack(list, taken);
     if (r.pile && !list.length) continue;   // nothing of it is the ground's yet
     /* the decay second is worked out once per expiry, so an unchanged remains is saved as the same row every time */
     if (r.untilOf !== r.expires) { r.until = wt + Math.round(r.expires - world.now); r.untilOf = r.expires; }
     const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: list.map(packItem) };
     if (r.mon) row.m = r.mon; if (r.owner) row.o = r.owner; if (r.ownerName) row.on = r.ownerName; if (r.killer) row.by = r.killer;
+    items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
+  }
+  for (const [rid, taken] of back) {   // remains no longer in memory: the database still has them, with what was taken
+    const h = taken[0].head;
+    const row: GroundRow = { id: rid, k: h.k, x: r3(h.x), y: r3(h.y), s: h.s, u: wt + Math.round(h.expires - world.now), n: h.n, it: putBack([], taken).map(packItem) };
+    if (h.m) row.m = h.m; if (h.o) row.o = h.o; if (h.on) row.on = h.on; if (h.by) row.by = h.by;
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
   /* the row has a size limit. What characters own or dropped always goes in (drops are bounded by ITEMS.maxPileItems);

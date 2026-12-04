@@ -107,8 +107,9 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-13. **Acceptance** a seeded qty-3 dagger row is quarantined on load and never re-saved; a duplicate id raises a metric.
 
 ### MP-02-06 Conservation harness and fault injection
-- **Priority** P1 · **Model** Opus medium · **Status** READY (the gold side can use `auditSupply`, MP-02-04)
+- **Priority** P1 · **Model** Opus medium · **Status** IN REVIEW (PR vNEXT)
 - **Description** Seeded random workloads of drop/take/buy/sell/deposit across many bots with kill -9 and DB disconnects at random points; an invariant checker: every item id in exactly one place; total gold = start + recorded faucets − recorded sinks.
+- **Done (vNEXT)** `tests/server/conservation/` (harness + invariant checker), `npm run test:conservation`, a short seeded run in CI (`tests/server/conservation.test.ts`). The server runs as a child process and is really killed with SIGKILL; PostgreSQL terminates its connections; a trigger fails item writes for seconds at a time. Invariants: place, gold, acked, once, goods, alive ([CONSERVATION.md](CONSERVATION.md)). Found and fixed: (1) a take in transit was lost if another write carried the ground before the taker's write and the server crashed (`World.taken`, `packGround`); (2) a connection dropped while checked out of the pool was an uncaught exception that stopped the server (`db/pool.ts`). Not covered: trades, crafting, combat deaths, several processes per realm.
 
 ## Stage 03 — networking and performance
 
