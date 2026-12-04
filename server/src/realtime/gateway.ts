@@ -25,14 +25,17 @@ import MV = require('../../../shared/movement');
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; closed: boolean; noGrace: boolean; log: any;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; log: any;
 }
 interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
 const wornOf = (ch: any) => { const o: Record<string, any> = {}; for (const i of ch.items || []) if (i.container === 'equip' && i.slot) o[i.slot] = Object.assign({}, i.props, { id: i.itemDef }); return o; };
-const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX = 512, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000;
+/* SF-QA-021: the per-tick queue is bounded by bytes, not by a message count. It is emptied every tick (50 ms), so it only ever
+   holds one tick's worth; a crowd's first view (paced by the world, ENTER_PER_TICK) or a burst of fights is many small messages,
+   never a slow consumer. A client that really cannot keep up is caught by the socket's own buffer (MAX_BUFFERED) in write(). */
+const BUCKET = 40, REFILL_PER_S = 20, MAX_OUTBOX_BYTES = 1 << 20, MAX_BUFFERED = 1 << 20, SESSION_CHECK_MS = 30_000, SAVE_MS = 30_000;
 const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.';
 
 export class Gateway {
@@ -130,7 +133,7 @@ export class Gateway {
 
   private open(socket: WebSocket, req: FastifyRequest) {
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
-      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], closed: false, noGrace: false, log: this.log.child({ conn: 0 }) };
+      seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], outboxBytes: 0, closed: false, noGrace: false, log: this.log.child({ conn: 0 }) };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
     this.conns.add(c); this.counters.opened++; c.log.info('ws open');
     socket.on('pong', () => { c.alive = true; });
@@ -285,15 +288,15 @@ export class Gateway {
     if (c.closed) return;
     const text = P.encode(type, payload, { id, seq: ++c.seq });
     if (now) { this.flushOne(c); return this.write(c, text); }
-    if (c.outbox.length >= MAX_OUTBOX) { c.log.warn('send queue full'); return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
-    c.outbox.push(text);
+    if (c.outboxBytes + text.length > MAX_OUTBOX_BYTES) { c.log.warn({ queued: c.outbox.length, bytes: c.outboxBytes }, 'send queue full'); return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
+    c.outbox.push(text); c.outboxBytes += text.length;
   }
   private write(c: Conn, text: string) {
     if (c.closed || c.socket.readyState !== 1) return;
     if (c.socket.bufferedAmount > MAX_BUFFERED) { c.log.warn('socket buffer full'); return this.close(c, P.CLOSE.TRY_LATER, 'slow consumer', false); }
     c.socket.send(text);
   }
-  private flush() { for (const c of this.conns) { if (!c.outbox.length) continue; const q = c.outbox; c.outbox = []; for (const t of q) this.write(c, t); } }
+  private flush() { for (const c of this.conns) if (c.outbox.length) this.flushOne(c); }
   private error(c: Conn, code: string, message: string, id?: string) { this.send(c, 'error', { code, message }, id, true); }
   private kick(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.TAKEN_OVER, reason, false); }
   private close(c: Conn, code: number, reason: string, noGrace: boolean) {
@@ -301,7 +304,7 @@ export class Gateway {
     this.flushOne(c); try { c.socket.close(code, reason.slice(0, 100)); } catch { /* already closing */ }
     setTimeout(() => { if (c.socket.readyState !== 3) c.socket.terminate(); }, 2000).unref();
   }
-  private flushOne(c: Conn) { const q = c.outbox; c.outbox = []; for (const t of q) this.write(c, t); }
+  private flushOne(c: Conn) { const q = c.outbox; c.outbox = []; c.outboxBytes = 0; for (const t of q) this.write(c, t); }
 
   private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
   private async checkSessions() { for (const c of [...this.conns]) { const s = await this.sessions.lookup(c.sessionToken); if (!s) this.endConn(c, 'session_ended'); } }

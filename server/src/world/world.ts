@@ -62,6 +62,9 @@ export interface Trade { characterId: string; op: string; keeper: string; itemDe
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
 const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
+/* SF-QA-021 (crowds): at most this many bodies are announced (actor.enter) to one viewer in one tick, nearest first; the rest
+   follow over the next ticks. A first view of a crowd of 600 takes 15 ticks (0.75 s) instead of 600 messages in one flush. */
+export const ENTER_PER_TICK = 40;
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
 /* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
 export interface RealmCore { ids: SimIds }
@@ -94,7 +97,7 @@ export class World {
   private nextNid = 1;
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0 };
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -264,16 +267,20 @@ export class World {
       for (const v of this.actors.values()) this.guard('interest', () => {
         if (!v.viewing) return;
         const cx = Math.floor(v.s.x / CELL), cy = Math.floor(v.s.y / CELL); const near = new Set<number>(); const moves: number[][] = [];
+        const fresh: [number, Body][] = [];   // in view but not yet announced to this viewer
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
           const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
           for (const o of g) {
             if (o === v || o.realmId !== v.realmId) continue;
             const d2 = (o.s.x - v.s.x) ** 2 + (o.s.y - v.s.y) ** 2;
             if (v.known.has(o.nid)) { if (d2 <= L2) { near.add(o.nid); if (o.changed) moves.push([o.nid, r3(o.s.x), r3(o.s.y), o.s.sect ?? 0, r3(o.speed)]); } }
-            else if (d2 <= R2) { near.add(o.nid); v.known.add(o.nid); this.sink(v, 'actor.enter', this.enterPayload(o)); }
+            else if (d2 <= R2) fresh.push([d2, o]);
           }
         }
         for (const nid of [...v.known]) if (!near.has(nid)) { v.known.delete(nid); this.sink(v, 'actor.leave', { nid }); }
+        // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
+        if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
+        for (const [, o] of fresh) { v.known.add(o.nid); this.sink(v, 'actor.enter', this.enterPayload(o)); }
         const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
       });
