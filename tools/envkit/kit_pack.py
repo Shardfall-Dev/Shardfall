@@ -37,6 +37,22 @@ HD_COL = {'hd_vein_a': [[-0.42, -0.42, 0.42, 0.42]], 'hd_vein_b': [[-0.45, -0.42
           'hd_spoil': [[-0.45, -0.4, 0.45, 0.4]], 'hd_lantern': [[-0.1, -0.1, 0.1, 0.1]], 'hd_cage': [[-0.45, -0.45, 0.45, 0.45]],
           'hd_forge': [[-0.48, -0.48, 0.48, 0.48], [0.4, -0.45, 0.8, -0.1]], 'hd_crates': [[-0.45, -0.38, 0.48, 0.32]]}
 
+# Keep kit (keep-v1: Liar's Keep and Gilt Maw props) colliders, same convention
+KP_COL = {'kp_mirror': [[-0.4, -0.15, 0.4, 0.15]], 'kp_masks': [[-0.42, -0.1, 0.42, 0.1]], 'kp_banner': [[-0.08, -0.08, 0.08, 0.08]],
+          'kp_candelabra': [[-0.12, -0.12, 0.12, 0.12]], 'kp_throne': [[-0.8, -0.65, 0.8, 0.65]], 'kp_lever_off': [[-0.3, -0.2, 0.3, 0.2]],
+          'kp_lever_on': [[-0.3, -0.2, 0.3, 0.2]], 'kp_statue': [[-0.38, -0.38, 0.38, 0.38]], 'kp_armour': [[-0.25, -0.25, 0.25, 0.25]],
+          'kp_banquet': [[-0.8, -0.4, 0.8, 0.4]], 'kp_bookcase': [[-0.55, -0.12, 0.55, 0.16]], 'kp_pillar': [[-0.3, -0.3, 0.3, 0.3]],
+          'kp_pillar_broken': [[-0.3, -0.3, 0.3, 0.3]], 'gm_hoard': [[-0.5, -0.45, 0.5, 0.45]], 'gm_counting': [[-0.82, -0.42, 0.82, 0.42]],
+          'gm_vaultdoor': [[-0.95, -0.14, 0.95, 0.14]], 'gm_urn': [[-0.2, -0.2, 0.2, 0.2]], 'gm_brazier': [[-0.25, -0.25, 0.25, 0.25]],
+          'gm_idol': [[-0.5, -0.5, 0.5, 0.5]], 'gm_pillar': [[-0.3, -0.3, 0.3, 0.3]], 'gm_chest_broken': [[-0.4, -0.3, 0.4, 0.3]]}
+# Crypt kit (crypt-v1: Sorrowstone props) colliders, same convention
+SR_COL = {'sr_sarcophagus': [[-1.0, -0.5, 1.0, 0.5]], 'sr_sarcophagus_open': [[-1.0, -0.5, 1.0, 0.5]], 'sr_shrine_lit': [[-0.6, -0.36, 0.6, 0.36]],
+          'sr_shrine_out': [[-0.6, -0.36, 0.6, 0.36]], 'sr_mourner': [[-0.4, -0.4, 0.4, 0.4]], 'sr_angel': [[-0.5, -0.4, 0.5, 0.4]],
+          'sr_ossuary': [[-0.95, -0.36, 0.95, 0.06]], 'sr_skull_pyramid': [[-0.4, -0.4, 0.4, 0.4]], 'sr_pillar': [[-0.3, -0.3, 0.3, 0.3]],
+          'sr_pillar_broken': [[-0.3, -0.3, 0.3, 0.3]], 'sr_bone_arch': [[-1.1, -0.2, -0.7, 0.2], [0.7, -0.2, 1.1, 0.2]], 'sr_throne': [[-0.9, -0.75, 0.9, 0.75]],
+          'sr_brazier': [[-0.25, -0.25, 0.25, 0.25]], 'sr_coffin': [[-0.85, -0.3, 0.85, 0.3]], 'sr_urn': [[-0.2, -0.2, 0.2, 0.2]]}
+KEEP_PREFIX = ('hd_', 'kp_', 'gm_', 'sr_')
+
 def keep_connected(body, shadow):
     """drop shadow pixels that do not touch the object (stray shadow-catcher specks at canvas corners)"""
     keep = body.copy(); allow = body | shadow
@@ -73,7 +89,7 @@ def pixelate(pid, im, kind):
     out[body, :3] = q[body]; out[body, 3] = 255
     if kind in ('prop', 'tree'):
         shadow = (~body) & (A > 0.12)
-        if pid.startswith('hd_'): shadow = keep_connected(body, shadow)
+        if pid.startswith(KEEP_PREFIX): shadow = keep_connected(body, shadow)
         out[shadow] = (22, 20, 28, 92)
         # 1 px outline outside the silhouette, darker than the neighbouring fill
         pad = np.pad(body, 1); nb = pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
@@ -168,7 +184,7 @@ def main():
         for k, (pg, x, y) in pos.items():
             if pg == p: spr[k] = [cat, x, y, sprites[k].width, sprites[k].height, anchors[k][0], anchors[k][1]]
     for k in spr:
-        c = colliders(k) or HD_COL.get(k)
+        c = colliders(k) or HD_COL.get(k) or KP_COL.get(k) or SR_COL.get(k)
         if c: col[k] = c
     mask_uri = {}
     if masks:   # R recolour masks: one PNG per piece, same size and pivot as its sprite

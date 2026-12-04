@@ -706,7 +706,18 @@ SF.DUNGEON_ORE = {
      first level; no valorite anywhere (src/liarskeep.js) */
   lk1: { stock: 12, ore: { iron: 40, dull_copper: 24, shadow_iron: 18, copper: 14, bronze: 4 } },
   lk2: { stock: 14, ore: { iron: 20, dull_copper: 12, shadow_iron: 14, copper: 20, bronze: 18, golden: 10, agapite: 6 } },
-  lk3: { stock: 16, ore: { iron: 16, dull_copper: 10, shadow_iron: 12, copper: 18, bronze: 20, golden: 14, agapite: 8, verite: 2 } } };
+  lk3: { stock: 16, ore: { iron: 16, dull_copper: 10, shadow_iron: 12, copper: 18, bronze: 20, golden: 14, agapite: 8, verite: 2 } },
+  /* Gilt Maw (tier 4): the golden dungeon. Golden and agapite rise with depth, verite is a fair find below, valorite stays a rare roll
+     and there is no mithril; level 1 sits above Hollowdeep's first level, the deep levels under Hollowdeep's (the mining dungeon) */
+  gm1: { stock: 16, ore: { iron: 8, dull_copper: 6, shadow_iron: 12, copper: 18, bronze: 22, golden: 20, agapite: 10, verite: 4 } },
+  gm2: { stock: 18, ore: { iron: 4, copper: 10, bronze: 18, golden: 30, agapite: 24, verite: 12, valorite: 2 } },
+  gm3: { stock: 20, ore: { bronze: 10, golden: 32, agapite: 32, verite: 22, valorite: 4 } },
+  /* Sorrowstone (tier 5): above Gilt Maw on every level, golden, agapite and verite rising with depth; valorite a rare roll (6 at most)
+     and no mithril. Its last level stays under Hollowdeep's deepest, which is still the best seam in Anniabreen (the mining dungeon). */
+  sr1: { stock: 18, ore: { iron: 6, shadow_iron: 8, copper: 20, bronze: 26, golden: 24, agapite: 12, verite: 4 } },
+  sr2: { stock: 20, ore: { copper: 10, bronze: 22, golden: 30, agapite: 24, verite: 12, valorite: 2 } },
+  sr3: { stock: 22, ore: { bronze: 14, golden: 28, agapite: 30, verite: 24, valorite: 4 } },
+  sr4: { stock: 24, ore: { bronze: 6, golden: 22, agapite: 34, verite: 32, valorite: 6 } } };
 /* the mean metal rank (0 iron … 9 mithril) a table rolls: the "better ore deeper" check in tests/rules.test.js */
 SF.oreRank = tab => { const ids = SF.METALS.map(m => m[0]); let s = 0, n = 0; for (const k in tab) { s += ids.indexOf(k) * tab[k]; n += tab[k]; } return n ? s / n : 0; };
 SF.stockLabel = (n, max) => n <= 0 ? 'Exhausted' : n >= max ? 'Fresh' : n > max / 3 ? 'Worked' : 'Nearly empty';

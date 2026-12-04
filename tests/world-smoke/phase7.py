@@ -146,7 +146,10 @@ with sync_playwright() as p:
     for (let i = 0; i < 6000 && !Rd.loot && S.AMB.raid; i++) S.update(.05); if (!Rd.loot) return { noDrop: true, last: S.AMB.last };
     const left = T.uids(Rd.loot.cont.items); for (const m of Rd.members.slice()) S.killMon(m, null);   // someone cuts them down before they reach the goods
     for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && !m.raid && Math.hypot(m.x - Rd.loot.x, m.y - Rd.loot.y) < 40) S.rmEnt(m);   // v0.103: a wild highwayman of the living wilds by the goods would (rightly) keep Tobin away; this checks the raid
-    const tr = T.run(120, () => S.AMB.stats.recovered > 0 && !S.AMB.raid);   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, left, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
+    /* Gilt Maw (four new swamp spawners) moved the dice so the cart fell 33 m from Brigand's Rest: the camp's own fresh bandits idled by the
+       goods and (rightly) kept Tobin away until he gave up. This checks the raid, so keep the camp's next bandits clear of the goods too. */
+    const clear = () => { for (const m of S.ents.slice()) if (m.kind === 'mon' && !m.gone && !m.raid && m.type === 'bandit' && Math.hypot(m.x - Rd.loot.x, m.y - Rd.loot.y) < 20) S.rmEnt(m); };
+    const tr = T.run(120, () => { clear(); return S.AMB.stats.recovered > 0 && !S.AMB.raid; });   /* the raid ends on the next half-second raid check, which can come just after the goods are back */ return { cargo, left, tr, back: T.uids(L.cargo), recovered: S.AMB.stats.recovered, raid: !!S.AMB.raid, phase: L.phase } }""")
   check(r.get('tr', -1) > 0 and r['left'] == r['cargo'] and r['back'] == r['cargo'] and not r['raid'], f"with the raiders gone, Tobin goes back for his goods: all {len(r.get('cargo', []))} back on the cart ({r.get('tr')} s)", r)
   r = J(pg, "() => { const L = __T.t().life; const t = __T.run(200, () => L.phase === 'selling'); return { t, town: L.town } }")
   check(r['t'] > 0, f"and carries on to {r['town']}", r)
