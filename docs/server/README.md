@@ -136,14 +136,14 @@ server message (a gap triggers `resync`).
 
 | Client → server | |
 | --- | --- |
-| `hello { characterId }` | join with one of your own characters |
+| `hello { characterId, release }` | join with one of your own characters; `release { build?, rules }` is the page's `SF_RELEASE`: a rules hash that differs from the server's, or none, is refused with `release_mismatch` (close 4005) before joining (MP-01-02) |
 | `ping { t }` | latency; answered with `pong { t, tick, serverTime }` |
 | `resync {}` | ask for a fresh `snapshot`: answered from the live world (`live: true`, `you`), followed by `inv` and every actor in view again; no database read (SF-QA-022) |
 | anything else | `move`, `attack`, `cast`, `equip`, `pickup`, `drop`, `trade`, `gold`, `skill`, `stat`, `inventory`, `damage`, `craft`, `loot`, `say` are **refused** with `not_authoritative`; unknown types with `unknown_type` |
 
 | Server → client | |
 | --- | --- |
-| `welcome { protocol, tick, tickMs, serverAuthoritative: false, character, presence[], resumed }` | the authoritative snapshot (with items) and who else is here |
+| `welcome { protocol, release { build, protocol, rules, world, commit }, tick, tickMs, serverAuthoritative: false, character, presence[], resumed }` | the authoritative snapshot (with items) and who else is here |
 | `presence.join { character }`, `presence.leave { characterId }` | others arriving and leaving (name, look, town, title — no account ids) |
 | `snapshot`, `pong`, `error { code, message }`, `kicked { reason }` | every message, queued or immediate, reaches the wire in `seq` order (SF-QA-015) |
 

@@ -43,7 +43,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** additive: drop and re-add the check constraint with the six ids (no data change); rollback re-adds the old one only if no Abeerdoom rows exist.
 
 ### MP-01-02 Release manifest and compatibility handshake
-- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** READY
+- **Priority** P1 · **Department** build/protocol · **Model** Sonnet medium (Opus review of the contract) · **Status** IN REVIEW (PR vNEXT: `shared/release.js`, `tools/release-manifest.js`, `server/data/release.json`; compatibility = protocol + rules hash, build id display-only; git commit comes from the server's `GIT_COMMIT` env, not the file)
 - **Description** One manifest: build id, git commit, protocol version, shared-rules hash (the adapter's loaded sources), world/population/economy hashes, schema version range. Exported with `server/data`, sent in `welcome`, compared by the client; a mismatch shows "update the page" and the client sends no gameplay mutation. Fix stale comments and `serverAuthoritative: false` (R-22).
 - **Existing** protocol v8 check (`protocol.js`), collision hash check (`online.js owEnter`), `economy.json` world-hash check at boot, `export-world.py --check` in CI.
 - **Evidence** R-11; v0.144 QA metadata drift.
@@ -57,8 +57,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-09, `gateway.ts:131-140`. **Files** `gateway.ts`, `config/index.ts`, `tests/server/realtime.test.ts`.
 - **Acceptance** the fourth socket of one account is refused; an idle socket without hello is closed; caps are config.
 
-### MP-01-04 ★ Command exception safety
-- **Priority** P1 · **Model** Opus medium · **Status** READY (after MP-02-01 to avoid churn)
+### MP-01-04 ★ Command exception safety — DONE
+- **Priority** P1 · **Model** Opus medium, review `shardfall-security` · **Status** DONE (vNEXT): `World.command` snapshots the character (`structuredClone` of `ch`), the remains within reach, `settling` and the drop record, and on an exception restores them and answers `COMMAND_UNDONE`; a write the command already queued snapshots after the restore and writes the state from before. An undo that throws raises `UndoFailed`: the gateway fences the process (no more serving or saving) and `index.ts` exits 1. Tests `tests/server/command-undo.test.ts` (buy, drop, failed undo over PostgreSQL), `tests/server/unit/command-undo.test.ts`. Counters `/api/ready`: world `commandsUndone`, `undoFailed`; gateway `valueUndone`, `undoFailed`. Journal rows (MP-02-04) an undone command recorded are dropped with it (`Ledger.mark`/`rollback`). Open: a death (`die`, not a command) is not covered.
 - **Description** Run `item` and `counter` handlers through `World.guard` with an undo that restores the character's containers from a copy taken before the command; on an uncaught exception do not save actors whose command was mid-flight.
 - **Evidence** R-10. **Files** `world.ts`, `gateway.ts`, `index.ts`. **Tests** unit test that injects a throw mid-transfer and checks the containers and DB are unchanged.
 

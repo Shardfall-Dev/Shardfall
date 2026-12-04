@@ -10,7 +10,11 @@
    - outgoing events are batched and flushed on the world tick (50 ms);
    - movement: the client sends intents (move); the world applies them and the positions it computes are the only ones sent;
      positions are saved every 30 s, when a character leaves the world and when the server stops;
-   - nothing else the client sends can change game state: combat, items, gold, skills and stats are refused;
+   - a hello must carry the release the page was built from (rules hash); another one is refused with release_mismatch before
+     the character joins (MP-01-02, src: ../release.ts);
+   - the client sends intents and requests only (move, target, war, item, counter, say, resurrect); positions, damage, prices and
+     gold are always the server's, and anything else is refused. The welcome's serverAuthoritative stays false until every system
+     (magic, crafting, trading) is the server's: `authoritative` says which ones are today;
    - realm fencing (MP-02-01, docs/server/adr/ADR-0001-realm-write-fencing.md): every character and item write carries the
      realm's epoch and the database refuses it once a newer server process has claimed the realm. When this process learns it
      was replaced (a refused write, or the living world's owner check) it stops at once: upgrades and messages are answered
@@ -27,7 +31,10 @@
    - the economy journal (MP-02-04, server/src/world/ledger.ts): every purchase, sale, lesson, bank move, drop, take and death
      is a journal row with its own transaction id, written in the same transaction as the character's items (taken when the
      write snapshots them, given back if it fails). The rows keep the command's retry key, so after a restart a character's
-     recent keys are read back at hello and a retry is still answered, never applied twice. */
+     recent keys are read back at hello and a retry is still answered, never applied twice;
+   - command exception safety (MP-01-04, R-10): every item and counter command runs in World.command, which puts the
+     character, the nearby ground and what is in transit back if the command throws (answered COMMAND_UNDONE); if that fails
+     too, this process stops serving and saving (the fencing path) and exits. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -36,12 +43,13 @@ import CHAT = require('../../../shared/chat');
 import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
-import type { World, Actor, SnapCtx } from '../world/world';
+import { COMMAND_UNDONE, UndoFailed, type World, type Actor, type SnapCtx } from '../world/world';
 import { rowsOf, ITEMS } from '../world/items';
 import type { Living } from '../world/living';
 import { isFenced, type Fence } from '../world/store';
 import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
+import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
@@ -90,10 +98,10 @@ export class Gateway {
   private living: Living | null = null;
   private ledger: Ledger | null = null;
   private fenced = false;
-  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0,
-    valueCmds: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
+  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
+    valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
 
-  constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any) {
+  constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any, readonly release: Release) {
     world.onFlush(() => this.flush());
     world.metrics.gauge('realtime', () => this.metricsGauge());
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
@@ -106,7 +114,7 @@ export class Gateway {
      the tests without creatures); false when this process does not own the realm (fenced, or a realm it did not boot), and
      then nothing of that realm is written. */
   attachLiving(living: Living) {
-    this.living = living; living.whenFenced(() => this.onFenced());
+    this.living = living; living.whenFenced(why => this.onFenced(why));
     this.world.setTransitTracking(true);   // MP-02-03: what a character drops is the ground's only once the character's write commits
   }
   /* MP-02-04: the economy journal (the app attaches it with the living world) */
@@ -119,13 +127,13 @@ export class Gateway {
     return true;
   }
   /* this process was replaced: stop serving and saving at once; it never tries to take the realm back */
-  private onFenced() {
+  private onFenced(why?: string) {
     if (this.fenced) return;
     this.fenced = true;
     if (this.saver) clearInterval(this.saver); this.saver = null;
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     this.unsaved.clear();
-    this.log.fatal({ connections: this.conns.size, present: this.presence.size }, 'realm taken over by another server process: closing every connection and saving nothing more');
+    this.log.fatal({ connections: this.conns.size, present: this.presence.size }, why || 'realm taken over by another server process: closing every connection and saving nothing more');
     for (const c of [...this.conns]) this.refuseFenced(c);
   }
   private refuseFenced(c: Conn, reqId?: string) {
@@ -259,7 +267,7 @@ export class Gateway {
   /* item and counter commands. 'open' (looking at a counter) changes nothing and is answered at once. */
   private valueCmd(c: Conn, type: 'item' | 'counter', p: any, reqId?: string) {
     const id = c.characterId!, what = type;
-    if (type === 'counter' && p.op === 'open') { const why = this.world.counter(id, p); if (why) this.send(c, 'combat', { k: 'refused', what, reason: why }, reqId, true); return; }
+    if (type === 'counter' && p.op === 'open') { const why = this.apply(id, () => this.world.counter(id, p), false); if (why) this.send(c, 'combat', { k: 'refused', what, reason: why }, reqId, true); return; }
     const v = this.valueOf(id);
     if (this.keyOf(reqId)) {   // the same command again (a retry after a reconnect): answered as it stands, never applied twice
       const seen = v.seen.get(reqId!);
@@ -286,7 +294,8 @@ export class Gateway {
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
     if (this.ledger) this.ledger.context = { req: this.keyOf(reqId) };   // MP-02-04: the retry key goes on the journal row
-    try { why = type === 'item' ? this.world.item(id, p) : this.world.counter(id, p); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
+    try { why = this.apply(id, () => type === 'item' ? this.world.item(id, p) : this.world.counter(id, p)); } finally { this.cur = null; if (this.ledger) this.ledger.context = null; }
+    if (why === COMMAND_UNDONE) { this.counters.valueUndone++; if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }   // MP-01-04: put back; a write it asked for writes the state from before it
     if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
     if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
     if (!cur.writes.length) { this.remember(v, reqId, 'saved', what); this.toChar(id, { k: 'saved', what }, reqId); return this.nextValue(id); }   // nothing to write
@@ -306,6 +315,22 @@ export class Gateway {
       }
       this.nextValue(id);
     });
+  }
+  /* MP-01-04 (R-10): the command runs in World.command, which puts everything back if it throws. If even that fails, memory
+     is not trusted any more: this process stops serving and saving at once, exactly as when it loses the realm (fencing), so
+     nothing half-done reaches the database; players reconnect to a restarted process that loads the last saved state. */
+  onFatal: (why: string) => void = () => {};   // index.ts: exit 1 after the shutdown (which saves nothing once fenced), so the host restarts a clean process
+  private apply(id: string, run: () => string | null, changes = true): string | null {
+    try { return this.world.command(id, run, changes); }
+    catch (e) {
+      if (!(e instanceof UndoFailed)) throw e;
+      this.counters.undoFailed++;
+      const a = this.world.actors.get(id), why = 'a command could not be undone: memory is not trusted, so this process stops serving and saving (restart it; the database holds the state from before the command)';
+      this.log.fatal({ character: id, err: e.message }, why);
+      if (this.living && a) this.living.fence(a.realmId, 'command undo failed', why); else this.onFenced(why);
+      try { this.onFatal(why); } catch { /* */ }
+      return COMMAND_UNDONE;
+    }
   }
   private nextValue(id: string) {
     const v = this.values.get(id); if (!v || v.busy) return;
@@ -359,7 +384,7 @@ export class Gateway {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => (this.itemJobs.get(a.characterId) || 0) > 0 || (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam,
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam,
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
@@ -433,7 +458,15 @@ export class Gateway {
     }
     const m = r.msg; ctx.type = m.type;
     if (m.type === 'ping') return this.send(c, 'pong', { t: m.p.t ?? null, tick: this.world.tick, serverTime: Date.now() }, m.id, true);
-    if (m.type === 'hello') return this.hello(c, m.p.characterId, m.id);
+    if (m.type === 'hello') {
+      /* MP-01-02: a client built from other rules (or one that does not say) never joins, so it can send no gameplay command */
+      const why = refuseClient(this.release, m.p.release);
+      if (why) {
+        this.counters.releaseRefused++; c.log.info({ why, client: m.p.release }, 'client refused: release mismatch');
+        this.error(c, 'release_mismatch', UPDATE_MESSAGE, m.id); return this.close(c, P.CLOSE.PROTOCOL, 'release mismatch', true);
+      }
+      return this.hello(c, m.p.characterId, m.id);
+    }
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
@@ -516,7 +549,7 @@ export class Gateway {
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
