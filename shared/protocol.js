@@ -48,10 +48,12 @@
    Since build vNEXT (MP-02-03, acknowledge after commit; no version change: older clients ignore the new combat kinds): an
    item or counter command that is applied is confirmed with combat { k: 'saved', what } and the request id once the database
    holds it; if the write fails the client hears combat { k: 'unsaved', what, reason } at once, then { k: 'saved', late: true }
-   when the retry commits (or nothing, if the server stopped first: the change did not happen). While a character has an
+   when the retry commits. With no confirmation before a disconnect the client cannot know: the character's
+   welcome after reconnecting shows what the server holds. While a character has an
    unconfirmed command its next one waits; while a failed write is being retried they are refused ("still saving"). A request
    id of 16 or more characters is a retry key: the same command sent again with it (after a reconnect) is answered with its
-   outcome and never applied twice. */
+   outcome and never applied twice while this server process runs (across a restart: MP-02-04). A takeall that stops part-way
+   answers { k: 'refused', partial: true, reason } and is then confirmed like any change. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

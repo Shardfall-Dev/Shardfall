@@ -20,9 +20,10 @@
      when the database transaction that holds it has committed. A character's next such command waits for that commit. If the
      write fails, the client is told at once (k: 'unsaved'), the write is retried within seconds, the character's item and
      counter commands are refused until it is in ("degraded", /api/ready), and the confirmation follows when it commits. A
-     crash before then loses the change, never more: the database still has the character as it was, and nothing it dropped
-     is on the saved ground (World.settling). A command sent again with the same request id after a reconnect is answered,
-     never applied twice. */
+     crash before then loses the change: the database still has the character as it was, and nothing it dropped is on the
+     saved ground (World.settling), so nothing is duplicated. Declared loss window: an item picked up from the ground whose
+     write fails, followed by a crash before the retry, can be lost (docs/server/MP_BACKLOG.md MP-02-03). A command sent again
+     with the same retry key after a reconnect is answered, never applied twice (in memory: across a restart is MP-02-04). */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -32,7 +33,7 @@ import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import type { World, Actor, SnapCtx } from '../world/world';
-import { rowsOf } from '../world/items';
+import { rowsOf, ITEMS } from '../world/items';
 import type { Living } from '../world/living';
 import { isFenced, type Fence } from '../world/store';
 import MV = require('../../../shared/movement');
@@ -152,31 +153,42 @@ export class Gateway {
      or neither, so nothing is duplicated or lost. */
   private saveItems(a: Actor, ground = false): Promise<boolean> {
     if (!a.ch || this.stopping || this.fenced) return Promise.resolve(false);
-    const fence = this.fenceOf(a.realmId);
-    if (fence === false) { this.log.error({ character: a.characterId, realm: a.realmId }, 'items not saved: this process does not own the realm'); return Promise.resolve(false); }
+    if (this.fenceOf(a.realmId) === false) { this.log.error({ character: a.characterId, realm: a.realmId }, 'items not saved: this process does not own the realm'); return Promise.resolve(false); }
     const id = a.characterId;
-    /* MP-02-03: whenever the character has items in transit, its write carries the ground (they are written nowhere else) */
-    const withGround = (ground || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
-    const ctx: SnapCtx = { writer: id };
-    const g = withGround ? this.living!.capture(a.realmId, ['core', 'ground'], ctx) : null;
-    if (withGround && !g) {   // fail closed: the items never move in the database without the ground they came from or went to
-      this.retryGround(a, true); if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true;
-      this.itemWriteFailed();
-      this.log.error({ character: id, realm: a.realmId }, 'the ground could not be captured (the realm is not served here): the items are not saved until it can be');
-      return Promise.resolve(false);
-    }
-    let ok = false;
-    /* MP-02-03: the character's items and the ground are snapshotted together when the write's turn comes, not when it was
-       asked for, so they are one instant of the world, and a write queued earlier (this character's or anyone's) has
-       committed or failed by then */
+    /* MP-02-03: a change between the character and the ground (drop, take, death) is remembered by a number until a write
+       that carries the ground and was snapshotted after it commits; every write of the character until then carries it */
+    if (ground) this.groundDue.set(id, ++this.groundSeq);
+    this.itemJobs.set(id, (this.itemJobs.get(id) || 0) + 1);
+    const left = () => { const n = (this.itemJobs.get(id) || 1) - 1; if (n > 0) this.itemJobs.set(id, n); else this.itemJobs.delete(id); };
+    let ok = false, g: ReturnType<Living['capture']> = null; const ctx: SnapCtx = { writer: id }; let due = 0, stamp = 0;
+    /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
+       and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
+       and a write queued earlier (this character's or anyone's) has committed or failed by then */
     return this.queue([id], () => {
+      const fence = this.fenceOf(a.realmId);
+      if (fence === false) throw new Error('this process does not own the realm');
+      stamp = ++this.jobSeq; due = this.groundDue.get(id) ?? 0;
+      const withGround = (due > 0 || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
+      if (withGround) {   // fail closed: the items never move in the database without the ground they came from or went to
+        g = this.living!.capture(a.realmId, ['core', 'ground'], ctx);
+        if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
+      }
       const rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
       if (g) g.snap!();
-      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g.write(c) : undefined);
+      return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined);
     },
-      e => { if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
-      () => { ok = true; if (g) { g.done(); this.retryGround(a, false); if (ctx.mark !== undefined) this.world.settledUpTo(id, ctx.mark); } this.mark(a, 'items', false); this.itemsCommitted(id); }).then(() => ok);
+      e => { left(); if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+      () => {
+        ok = true; left();
+        if (g) { g.done(); this.retryGround(a, false); if (ctx.mark !== undefined) this.world.settledUpTo(id, ctx.mark); if (this.groundDue.get(id) === due) this.groundDue.delete(id); }
+        this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
+      }).then(() => ok);
   }
+  private groundDue = new Map<string, number>();
+  private itemJobs = new Map<string, number>();   // item writes queued and not yet ended, per character
+  private groundSeq = 0;
+  /* the order in which item writes were snapshotted (one queue, so also the order they commit or fail in) */
+  private jobSeq = 0;
   /* MP-02-03: a failed item write is tried again soon (1 s, doubling to 15 s while the database keeps failing), not only with
      the 30 s save; a character with items in transit or an unconfirmed command waits on it */
   private retryTimer: NodeJS.Timeout | null = null;
@@ -228,19 +240,20 @@ export class Gateway {
     if (v.busy) {
       if (v.waiting.length >= VALUE.maxWaiting) return this.send(c, 'combat', { k: 'refused', what, reason: 'You are doing that too quickly.' }, reqId, true);
       this.remember(v, reqId, 'queued', what);
-      v.waiting.push(() => this.runValue(id, type, p, reqId));
+      v.waiting.push(() => { try { this.runValue(id, type, p, reqId); } catch (e) { this.log.error({ err: (e as Error).message, character: id }, 'a waiting command failed'); v.busy = false; this.nextValue(id); } });
       return;
     }
     this.runValue(id, type, p, reqId);
   }
   private runValue(id: string, type: 'item' | 'counter', p: any, reqId?: string) {
-    const v = this.valueOf(id), what = type, t0 = Date.now();
+    const v = this.valueOf(id), what = type, t0 = Date.now(), after = this.jobSeq;   // any write snapshotted later holds this command
     if (v.failed || this.fenced || this.stopping) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: SAVING }, reqId); return this.nextValue(id); }
     this.counters.valueCmds++;
     const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
     let why: string | null;
     try { why = type === 'item' ? this.world.item(id, p) : this.world.counter(id, p); } finally { this.cur = null; }
-    if (why) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
+    if (why && !cur.writes.length) { if (reqId) v.seen.delete(reqId); this.toChar(id, { k: 'refused', what, reason: why }, reqId); return this.nextValue(id); }
+    if (why) this.toChar(id, { k: 'refused', what, reason: why, partial: true }, reqId);   // part of it was done (a takeall that stopped): told, then confirmed like any change
     if (!cur.writes.length) { this.remember(v, reqId, 'saved', what); this.toChar(id, { k: 'saved', what }, reqId); return this.nextValue(id); }   // nothing to write
     this.remember(v, reqId, 'pending', what); v.busy = true;
     void Promise.all(cur.writes).then(oks => {
@@ -250,7 +263,7 @@ export class Gateway {
         this.remember(v, reqId, 'saved', what); this.toChar(id, { k: 'saved', what }, reqId);
       } else {
         this.counters.valueUnsaved++;
-        if (!v.failed && this.committedSince(id, t0)) { this.remember(v, reqId, 'saved', what); this.toChar(id, { k: 'saved', what }, reqId); }   // a later write of the character already holds it
+        if (!v.failed && this.committedAfter(id, after)) { this.remember(v, reqId, 'saved', what); this.toChar(id, { k: 'saved', what }, reqId); }   // a later write of the character already holds it
         else {
           v.failed = true; v.awaiting.push({ id: reqId, what }); this.remember(v, reqId, 'unsaved', what);
           this.toChar(id, { k: 'unsaved', what, reason: 'The server could not save that yet. It is trying again; until it is saved, items and gold wait.' }, reqId);
@@ -269,9 +282,9 @@ export class Gateway {
   }
   /* a write of this character committed: everything it holds in memory up to that write's turn is in the database */
   private lastCommit = new Map<string, number>();
-  private committedSince(id: string, t: number) { return (this.lastCommit.get(id) ?? -1) >= t; }
-  private itemsCommitted(id: string) {
-    this.lastCommit.set(id, Date.now());
+  private committedAfter(id: string, seq: number) { return (this.lastCommit.get(id) ?? 0) > seq; }
+  private itemsCommitted(id: string, stamp: number) {
+    this.lastCommit.set(id, Math.max(stamp, this.lastCommit.get(id) ?? 0));
     this.retryDelay = VALUE.retryMs;   // the database answers again
     const v = this.values.get(id); if (!v || !v.failed) return;
     v.failed = false;
@@ -290,6 +303,9 @@ export class Gateway {
       for (const [k, s] of v.seen) if (s.at < old && s.o !== 'queued' && s.o !== 'pending') v.seen.delete(k);
       if (!v.busy && !v.failed && !v.waiting.length && !v.seen.size && !this.world.actors.has(id)) this.values.delete(id);
     }
+    for (const id of [...this.lastCommit.keys()]) if (!this.world.actors.has(id) && !this.values.has(id)) this.lastCommit.delete(id);
+    const life = this.world.now - ITEMS.pileLife;
+    for (const [id, t] of [...this.world.dropsBy]) if (!t.length || t[t.length - 1] <= life) this.world.dropsBy.delete(id);
   }
 
   /* save positions (never blocks the tick; failures are logged and retried at the next save); one write per realm, under
@@ -304,10 +320,12 @@ export class Gateway {
   private persistRealm(realmId: string, list: Actor[]) {
     const fence = this.fenceOf(realmId);
     if (fence === false) { this.log.error({ realm: realmId, characters: list.length }, 'positions not saved: this process does not own the realm'); return Promise.resolve(); }
-    const rows = JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, combat: a.ch ? this.progressOf(a) : undefined }))));
-    /* a character whose items write failed keeps its progress for that items write (SF-QA-023: never the skill without the gold) */
-    const itemsBehind = (a: Actor) => this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty;
-    return this.queue(list.map(a => a.characterId), () => this.chars.savePositions(rows.map((r: any, i: number) => itemsBehind(list[i]) ? Object.assign(r, { combat: undefined }) : r), fence),
+    /* a character whose items write failed, or is still queued, keeps its progress for that items write (SF-QA-023: never the
+       skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
+       after a newer one */
+    const itemsBehind = (a: Actor) => (this.itemJobs.get(a.characterId) || 0) > 0 || (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
+    return this.queue(list.map(a => a.characterId), () => this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam,
+      combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
   }

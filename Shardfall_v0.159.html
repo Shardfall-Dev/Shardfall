@@ -21425,10 +21425,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    Since build vNEXT (MP-02-03, acknowledge after commit; no version change: older clients ignore the new combat kinds): an
    item or counter command that is applied is confirmed with combat { k: 'saved', what } and the request id once the database
    holds it; if the write fails the client hears combat { k: 'unsaved', what, reason } at once, then { k: 'saved', late: true }
-   when the retry commits (or nothing, if the server stopped first: the change did not happen). While a character has an
+   when the retry commits. With no confirmation before a disconnect the client cannot know: the character's
+   welcome after reconnecting shows what the server holds. While a character has an
    unconfirmed command its next one waits; while a failed write is being retried they are refused ("still saving"). A request
    id of 16 or more characters is a retry key: the same command sent again with it (after a reconnect) is answered with its
-   outcome and never applied twice. */
+   outcome and never applied twice while this server process runs (across a restart: MP-02-04). A takeall that stops part-way
+   answers { k: 'refused', partial: true, reason } and is then confirmed like any change. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -22207,7 +22209,7 @@ function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'refused') { log(p.reason || 'Not now.', '#ffb070'); return; }
   /* MP-02-03: item and counter commands are confirmed once the server's database holds them; a failed write is told at once
-     and confirmed late when the retry is in (nothing, if the server stopped first: then the change did not happen) */
+     and confirmed late when the retry is in */
   if (p.k === 'unsaved') { log(p.reason || 'The server could not save that yet.', '#ffb070'); return; }
   if (p.k === 'saved') { if (p.late) log('Saved.', '#a0e0a0'); return; }
   if (p.k === 'tele' && a && a.kind === 'mon') { a.state = 'tele'; a.st = GT; a.atkSt = GT; a.atkRow = a.sect || 0; a.mode = 'melee'; a.recUntil = GT + (p.dur || .6) + 2; return; }

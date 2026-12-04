@@ -210,3 +210,66 @@ test('a death whose write failed, then a crash: the belongings are with the char
   assert.deepEqual(onGround.filter(s => held0.includes(s)), [], 'and none of it lies on the ground');
   await healWrites(srv.db);
 });
+
+/* review follow-ups (MP-02-03 security review) */
+test('two pipelined buys, the second write fails: the first is confirmed, the second is told it is not saved', async () => {
+  const p = await player(srv, 'Pip'); const w = await join(srv, p.c, p.ch.id); const gus = await gusOf(w);
+  const b0 = await units(srv.db, p.ch.id, 'bandage');
+  await srv.db.query(`create table if not exists public.sf_fail_qty (id uuid not null, lim int not null)`);
+  await srv.db.query(`create or replace function public.sf_fail_qty() returns trigger language plpgsql as $$ begin
+      if new.item_def = 'bandage' and exists (select 1 from public.sf_fail_qty where id = new.character_id and new.qty >= lim) then raise exception 'injected: too many bandages'; end if; return new; end $$`);
+  await srv.db.query(`drop trigger if exists sf_fail_qty on game.items`);
+  await srv.db.query(`create trigger sf_fail_qty before insert or update on game.items for each row execute function public.sf_fail_qty()`);
+  await srv.db.query('insert into public.sf_fail_qty (id, lim) values ($1, $2)', [p.ch.id, b0 + 5]);
+  try {
+    const one = w.send('counter', { op: 'buy', at: gus.p.nid, itemDef: 'bandage', qty: 2 });
+    const two = w.send('counter', { op: 'buy', at: gus.p.nid, itemDef: 'bandage', qty: 3 });
+    assert.equal((await answer(w, one)).p.k, 'saved');
+    assert.equal((await answer(w, two)).p.k, 'unsaved', 'never a false confirmation');
+    assert.equal(await units(srv.db, p.ch.id, 'bandage'), b0 + 2);
+  } finally { await srv.db.query('delete from public.sf_fail_qty'); }
+  await answer(w, w.msgs.filter(m => m.p && m.p.k === 'unsaved').pop()!.id, 'saved');   // the retry commits once the condition clears
+  assert.equal(await units(srv.db, p.ch.id, 'bandage'), b0 + 5);
+  w.close(); await sleep(200);
+});
+
+test('a save asked for before a take but run after it carries the ground: the gold is never on the character and on the saved ground at once', async () => {
+  const A = await player(srv, 'Lzy'), B = await player(srv, 'Lzd');
+  const wa = await join(srv, A.c, A.ch.id), wb = await join(srv, B.c, B.ch.id);
+  const binv = await wb.wait(m => m.type === 'inv'); const bg = binv.p.pack.find((i: any) => i.itemDef === 'gold');
+  const d = wb.send('item', { op: 'drop', item: bg.id, qty: 30 }); await answer(wb, d, 'saved');
+  const pile = [...srv.app.world.remains.values()].find(r => r.pile && r.cont.items.some((i: any) => i.id === 'gold' && i.qty === 30))!; const sid = pile.cont.items.find((i: any) => i.qty === 30).sid;
+  // hold the saved ground row (character writes that do not touch it go through), and the items table, from other connections
+  const gl = new pg.Client({ connectionString: srv.dbUrl }); await gl.connect(); await gl.query('begin');
+  await gl.query(`select 1 from game.world_state where realm_id = $1 and key = 'ground' for update`, [REALM]);
+  const release = await slowItems(srv.dbUrl);
+  const gusB = await gusOf(wb); wb.send('counter', { op: 'buy', at: gusB.p.nid, itemDef: 'bandage', qty: 1 }); await sleep(100);   // the queue is busy: B's write waits on the lock
+  const a = srv.app.world.actors.get(A.ch.id)!;
+  const early = (srv.app.gateway as any).saveItems(a) as Promise<boolean>;   // e.g. the 30 s save: asked for before the take, with nothing of the ground
+  const t = wa.send('item', { op: 'take', from: pile.nid, item: sid }); await sleep(150);
+  await release(); await sleep(700);
+  const aGold = await units(srv.db, A.ch.id, 'gold'), onGround = await groundGold(srv.db);
+  assert.ok(!(aGold === 130 && (await groundRows(srv.db)).some(r => r.it.some((i: any) => i[0] === sid))), 'the taken 30 are not both with A and on the saved ground');
+  await gl.query('commit'); await gl.end();
+  assert.equal(await early, true); await answer(wa, t, 'saved');
+  assert.equal(await units(srv.db, A.ch.id, 'gold'), 130); assert.equal((await groundRows(srv.db)).some(r => r.it.some((i: any) => i[0] === sid)), false);
+  void onGround; wa.close(); wb.close(); await sleep(200);
+});
+
+test('a takeall that stops part-way is told so and still confirmed after its write', async () => {
+  const A = await player(srv, 'Tka'), B = await player(srv, 'Tkb');
+  const wa = await join(srv, A.c, A.ch.id), wb = await join(srv, B.c, B.ch.id);
+  const binv = await wb.wait(m => m.type === 'inv'); const bg = binv.p.pack.find((i: any) => i.itemDef === 'gold');
+  const d = wb.send('item', { op: 'drop', item: bg.id, qty: 10 }); await answer(wb, d, 'saved');
+  await failWrites(srv.db, B.ch.id); await sleep(150);   // drops are paced (one per 100 ms)
+  const bgold2 = (srv.app.world.actors.get(B.ch.id)!.ch.pack.items.find((i: any) => i.id === 'gold')).sid;
+  const d2 = wb.send('item', { op: 'drop', item: bgold2, qty: 5 }); assert.equal((await answer(wb, d2)).p.k, 'unsaved');   // in transit on the same pile
+  const pile = [...srv.app.world.remains.values()].find(r => r.pile && r.cont.items.some((i: any) => i.qty === 5 && srv.app.world.settling.has(i.sid)))!;
+  assert.equal(pile.cont.items.length, 2);
+  const t = wa.send('item', { op: 'takeall', from: pile.nid });
+  const first = await answer(wa, t); assert.equal(first.p.k, 'refused'); assert.equal(first.p.partial, true); assert.match(first.p.reason, /only just put down/);
+  await answer(wa, t, 'saved');
+  assert.equal(await units(srv.db, A.ch.id, 'gold'), 110);
+  await healWrites(srv.db); await answer(wb, d2, 'saved');
+  wa.close(); wb.close(); await sleep(200);
+});
