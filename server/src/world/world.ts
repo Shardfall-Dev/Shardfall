@@ -59,6 +59,14 @@ export type Body = Actor | Creature | Remains | Keeper;
 export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number }
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
+/* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
+export const COMMAND_UNDONE = 'Something went wrong on the server. Nothing was changed.';
+export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
+interface CommandSnapshot {
+  a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
+  remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
+  settling: Map<string, { by: string; at: number }>; drops: number[]; hadDrops: boolean;
+}
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
 const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
@@ -141,7 +149,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -577,7 +585,7 @@ export class World {
         this.inventoryChanged(a, true, true); return null;
       }
       case 'unequip': {
-        if (!cmd.slot || !EQ.SLOT[cmd.slot]) return 'No such slot.';
+        if (!cmd.slot || !Object.hasOwn(EQ.SLOT, cmd.slot)) return 'No such slot.';
         const r = EQ.unequipItem(ch, { slot: cmd.slot }); if (!r.ok) return cap1(r);
         this.inventoryChanged(a, true, true); return null;
       }
@@ -596,7 +604,9 @@ export class World {
           else pile = this.addRemains(a.realmId, { name: 'dropped items', items: [out], x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true });
           return true;
         });
-        if (!res.ok) return cap1(res);
+        /* MP-01-04: the rules catch an exception in their own transaction and put the pack back, but the pile already holds the
+           item: thrown on, so the command's undo takes it off the ground again (never in both places) */
+        if (!res.ok) { if (dropped) throw new Error('a drop was placed on the ground, then refused: ' + res.reason); return cap1(res); }
         stamp(this.SF, pile!.cont.items, new Set(allItems(ch).map((i: any) => i.sid)));   // a split-off stack gets its own id
         recent.push(this.now); this.dropsBy.set(a.characterId, recent);
         this.inTransit(a.characterId, [dropped]);   // MP-02-03: still the dropper's until the dropper's write commits
@@ -678,6 +688,64 @@ export class World {
     this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef || r.skill, qty: cmd.qty ?? (r.skill ? (r.to! - r.from!) : undefined), gold: r.gold });
     return null;
+  }
+  /* ---------- MP-01-04 (R-10): a value command is all or nothing in memory ----------
+     An item or counter command changes the character's containers, the ground near it, what is in transit and its drop
+     record. If the shared rules or the world throw half-way (a bug), the half-moved state must never be played or saved: the
+     command runs on a copy of everything it can touch, and an exception puts all of it back and answers COMMAND_UNDONE. A
+     write it already asked for is still queued, but it snapshots when its turn comes (after this), so it writes the restored
+     state. If even the restore throws, UndoFailed is raised: memory is no longer trusted, and the gateway stops this process
+     from serving and saving (the database still holds the state from before the command). */
+  command(characterId: string, run: () => string | null, changes = true): string | null {
+    const a = this.actors.get(characterId);
+    let snap: CommandSnapshot | null = null;
+    try { if (changes && a && a.ch) snap = this.snapshotFor(a); }   // changes false: a look (counter 'open'), nothing to put back
+    catch (e) { this.fault('command snapshot', e); return COMMAND_UNDONE; }   // nothing ran yet: nothing changed
+    try { return run(); }
+    catch (e) {
+      this.fault('command', e); this.stats.commandsUndone++;
+      if (snap) { try { this.restoreFrom(snap); } catch (e2) { this.fault('command undo', e2); this.stats.undoFailed++; throw new UndoFailed(characterId, e2); } }
+      return COMMAND_UNDONE;
+    }
+  }
+  private snapshotFor(a: Actor): CommandSnapshot {
+    const near = Math.max(ITEMS.pileJoin, ITEMS.reach, ITEMS.openReach) + 1, here: Remains[] = [];
+    for (const r of this.remains.values()) {
+      if (r.realmId !== a.realmId) continue;
+      if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) <= near) here.push(r);
+    }
+    return {
+      a, ch: structuredClone(a.ch), info: a.info, ctx: a.ctx, stam: a.s.stam, dirty: a.dirty, invDirty: a.invDirty,
+      remains: here.map(r => ({ r, items: structuredClone(r.cont.items), expires: r.expires, ver: r.cont.ver })), nidMark: this.nextNid,
+      settling: new Map(this.settling), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
+    };
+  }
+  private restoreFrom(s: CommandSnapshot) {
+    const a = s.a;
+    /* the character: its own object keeps its identity (others hold the actor, not the containers) */
+    for (const k of Object.keys(a.ch)) if (!(k in s.ch)) delete a.ch[k];
+    Object.assign(a.ch, s.ch);
+    const lookChanged = a.info !== s.info;
+    a.info = s.info; a.ctx = s.ctx; a.s.stam = s.stam; a.dirty = s.dirty; a.invDirty = s.invDirty;
+    /* the ground: remains the command made go, remains it emptied (and so removed) come back, with what they held */
+    for (const r of [...this.remains.values()]) if (r.nid >= s.nidMark) this.removeRemains(r);   // nids only grow: these are new
+    for (const o of s.remains) {
+      const r = o.r; r.cont.items = o.items; r.expires = o.expires; r.cont.ver = Math.max(o.ver, r.cont.ver) + 1;
+      if (!this.remains.has(r.nid)) { this.coreOf(r.realmId).ids.claim(r.id); this.remains.set(r.nid, r); this.place(r); }
+    }
+    this.settling.clear(); for (const [k, v] of s.settling) this.settling.set(k, v);
+    if (s.hadDrops) this.dropsBy.set(a.characterId, s.drops); else this.dropsBy.delete(a.characterId);
+    /* everyone who saw a part of it is told how things stand again. The state is whole by now: a failure to tell is only a
+       fault, never an UndoFailed (a lesson's 'gain' already sent is corrected by the next inventory or counter view) */
+    try { this.tellRestored(s, lookChanged); } catch (e) { this.fault('command undo notice', e); }
+  }
+  private tellRestored(s: CommandSnapshot, lookChanged: boolean) {
+    const a = s.a;
+    this.sink(a, 'inv', inventoryOf(a.ch));
+    if (lookChanged) this.event(a.realmId, a.s.x, a.s.y, { k: 'look', t: a.nid, equip: a.info.equip });
+    const r2 = this.viewRadius * this.viewRadius;
+    for (const o of s.remains) if (this.remains.has(o.r.nid))
+      for (const v of this.actors.values()) if (v.viewing && v.realmId === o.r.realmId && v.known.has(o.r) && (v.s.x - o.r.s.x) ** 2 + (v.s.y - o.r.s.y) ** 2 <= r2) this.sink(v, 'remains', { nid: o.r.nid, items: o.r.cont.items.map(publicItem) });
   }
   /* the live inventory for a character that just (re)joined: the welcome's snapshot comes from the database, which can trail memory */
   sendInventory(characterId: string) { const a = this.actors.get(characterId); if (a && a.ch) this.sink(a, 'inv', inventoryOf(a.ch)); }
