@@ -77,7 +77,7 @@ world time pass, check that the system moved by its rules, restart, check that t
 | --- | --- | --- | --- | --- |
 | 1 | **Foundation** | Realms boot with the server; the pulse; `game.world_state`; epochs; the `core` row (ids, dice); the creature **population** survives restarts and catches up on downtime; creatures left mid-chase far from everyone settle at home | none | **Tested** (this PR) |
 | 2 | Living market | Shop stock, prices that follow stock, keepers' purses, restock on the world clock (`SIM.mkt*`) | PR #118 merged | Planned |
-| 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Planned |
+| 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Done (MP-02-02): system `ground`, `server/src/world/ground.ts` |
 | 4 | Townsfolk | The build's named NPCs with homes and schedules: abstract by the hour, walking when live. Needs the navigation graph, homes and schedules exported by `tools/export-world.py` | 1 | Planned |
 | 5 | Guards and law | Guards patrol and answer fights; notoriety and criminal flags online | 4 | Planned |
 | 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Planned |

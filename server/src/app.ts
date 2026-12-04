@@ -22,6 +22,7 @@ import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
+import { auditGround } from './world/ground';
 import { registerGmRoutes } from './gm/routes';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
@@ -57,10 +58,13 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
      world is never replaced by a fresh one because the database was away. */
   let living: Living | null = null;
   if (cfg.creatures) {
-    living = new Living(world, new PgWorldStore(db), { log: (level, msg, extra) => app.log[level](extra || {}, 'living world: ' + msg) });
+    living = new Living(world, new PgWorldStore(db), { log: (level, msg, extra) => app.log[level](extra || {}, 'living world: ' + msg),
+      queue: job => gateway.enqueue(job) });   // MP-02-02: the world's saves and the characters' saves share one ordered queue
     try {
       const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
       await living.boot(realms);
+      const twice = await auditGround(world, db);   // MP-02-02: nothing lies on the ground that a character also holds
+      if (twice) app.log.error({ items: twice }, 'living world: items found both on the ground and with a character; the ground copies were removed');
       gateway.attachLiving(living);   // MP-02-01: character and item writes carry the realm's epoch; a replaced process stops serving
     } catch (e) {
       if (!opts.db) await db.end().catch(() => {});

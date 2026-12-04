@@ -81,7 +81,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** none (uses the existing `_owner` row). Rollback: revert the PR; nothing persisted changes shape.
 
 ### MP-02-02 ★ The ground through a restart (bodies, remains, piles)
-- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** BLOCKED on MP-02-01
+- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** DONE (PR on top of MP-02-01): `game.world_state` row `ground` (no new table, no migration), tests `tests/server/ground.test.ts`, `tests/server/unit/ground.test.ts`
 - **Description** LIVING_WORLD.md step 3. Revive the WIP on `claude/project-thread-aes3qx` (`2daccb0`): a `ground` system with stable ids `corpse:N` / `pile:N`; every drop, take and death writes the ground row and the character's items in **one** transaction under the epoch; boot audit; decay is a recorded sink. Bring the WIP up to `main`, finish its tests (the WIP notes 4 unit tests expecting `['core','population']`) and the nobody-online e2e.
 - **Evidence** R-02, probe `ground.test.ts`.
 - **Acceptance** drop → kill -9 → restart: the pile is there with the same ids and quantities; death away from protected ground → restart: the body and its items are there and owner-lootable; an item id is never in two places in the DB after any of these; decay removes and records.
