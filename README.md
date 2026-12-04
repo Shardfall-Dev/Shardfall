@@ -192,6 +192,10 @@ A crowd no longer disconnects everyone, and its world update fits the budget aga
 - **Measured** (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 600 piles at Saltmarsh Quay, bots in the same process): before, every bot was disconnected; the paced first view alone kept them connected at 29.7 ms a tick with 21 of 595 ticks over 50 ms; now 11.6 ms a tick, none over 50 ms, all 200 connected and seeing each other. The mixed 150-bot run: 4.2 ms.
 - Tests: `tests/server/unit/crowd.test.ts` (state text identical to `P.encode`, shared rows, a reused grid slot never reads as known, a teleport leaves the view), the paced first view in `tests/server/unit/movement.test.ts`.
 
+## v0.158 — Online characters can start in Abeerdoom
+
+The database only allowed the five older towns as a starting town, so creating an online character in Abeerdoom (the capital and default start) failed with a server error. A new additive migration (`supabase/migrations/20261204160000_characters_abeerdoom_start.sql`) widens the check; no rows are touched. A server test creates an Abeerdoom character. The shared validation, spawns and protocol already listed Abeerdoom; no other town list was out of date.
+
 ## v0.157 — Inn chandeliers, and townsfolk upstairs
 
 The inns are lit from above and the upper floors are lived in (owner's choice, 2026-12-04).

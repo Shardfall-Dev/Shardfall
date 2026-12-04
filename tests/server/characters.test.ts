@@ -32,6 +32,16 @@ test('create: the server validates the choices and generates stats, skills, star
   const roster = await c.get(R); assert.equal(roster.json.characters.length, 1); assert.equal(roster.json.characters[0].items, undefined, 'roster is light');
 });
 
+test('create: Abeerdoom, the royal capital, is a valid starting town and persists with its shrine', async () => {
+  const { c } = await signUp(srv);
+  const r = await c.post(R, creation(uniq('Capi'), { town: 'abeerdoom' }));
+  assert.equal(r.status, 201, r.text);
+  const ch = r.json.character;
+  assert.equal(ch.startingTown, 'abeerdoom'); assert.equal(ch.boundShrine, 'abeerdoom'); assert.equal(ch.startingTownName, 'Abeerdoom');
+  const again = await c.get('/api/characters/' + ch.id); assert.equal(again.status, 200); assert.equal(again.json.character.startingTown, 'abeerdoom');
+  const row = await srv.db.query('select starting_town from game.characters where id = $1', [ch.id]); assert.equal(row.rows[0].starting_town, 'abeerdoom');
+});
+
 test('forged values are refused: stats, skills, extra fields (gold, items) and non-integers', async () => {
   const { c } = await signUp(srv);
   const n = uniq('Forge');
