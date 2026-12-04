@@ -26,7 +26,7 @@ async function player(tag: string, near: string) {
 }
 async function join(p: { c: Client; ch: any }) { const { w } = await WsClient.open(srv, p.c); assert.ok(w); w!.send('hello', { characterId: p.ch.id }); const welcome = await w!.wait(m => m.type === 'welcome'); return { w: w!, welcome }; }
 const units = async (id: string, def: string, container = 'pack') => Number((await srv.db.query('select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2 and container = $3', [id, def, container])).rows[0].n);
-async function cmd(w: WsClient, p: any) { const id = w.send('counter', p); await sleep(200); const r = w.msgs.find(m => m.id === id && m.type === 'combat'); return r ? r.p.reason : null; }
+async function cmd(w: WsClient, p: any) { const id = w.send('counter', p); await sleep(200); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
 const keeperIn = (w: WsClient, name: string) => w.wait(m => m.type === 'actor.enter' && m.p.kind === 'npc' && m.p.name === name, 5000);
 
 test('a shop: the keeper is in view, buying and selling at the build’s prices are saved to the database at once', async () => {

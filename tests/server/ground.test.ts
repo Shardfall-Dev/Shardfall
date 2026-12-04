@@ -38,7 +38,7 @@ async function player(srv: TestServer, at: { x: number; y: number }) {
 }
 const as = (srv: TestServer, c: Client) => { const o = new Client(srv.base); o.cookies = c.cookies; o.csrf = c.csrf; return o; };
 async function join(srv: TestServer, c: Client, id: string) { const { w } = await WsClient.open(srv, as(srv, c)); assert.ok(w, 'upgrade'); w!.send('hello', { characterId: id }); await w!.wait(m => m.type === 'welcome'); return w!; }
-async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(200); const r = w.msgs.find(m => m.id === id && m.type === 'combat'); return r ? r.p.reason : null; }
+async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(200); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
 const settle = (s: TestServer) => (s.app.gateway as any).itemQueue as Promise<void>;
 async function units(db: pg.Pool, id: string, def: string) { return Number((await db.query(`select coalesce(sum(qty), 0) as n from game.items where character_id = $1 and item_def = $2`, [id, def])).rows[0].n); }
 async function groundRows(db: pg.Pool): Promise<any[]> { const r = (await db.query(`select data from game.world_state where realm_id = $1 and key = 'ground'`, [REALM])).rows[0]; return r ? r.data.rows : []; }

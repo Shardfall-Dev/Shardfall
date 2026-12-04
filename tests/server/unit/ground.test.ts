@@ -155,3 +155,49 @@ test('the drop limit keeps the saved row bounded', async () => {
     assert.match(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }) || '', /no room/);
   } finally { (ITEMS as any).maxPileItems = keep; }
 });
+
+/* MP-02-03: items in transit. With the gateway's tracking on (setTransitTracking), what a character drops or leaves on its
+   body is that character's until its own write commits: no world save and no other character's write carries it, and nobody
+   else may take it. The character's own write does carry it, and its commit (settledUpTo the snapshot's mark) ends it. */
+test('items in transit are written only in their owner\'s own write, and nobody else takes them meanwhile', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  A.w.setTransitTracking(true);
+  const a = join(A.w, 'Tess'); join(A.w, 'Ugo');
+  await A.living.save(); const before = JSON.stringify(groundRow(store));
+  assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 30 }), null);
+  const pile = pileOf(A.w), sid = pile.cont.items[0].sid;
+  assert.equal(A.w.settling.get(sid)?.by, 'Tess'); assert.equal(A.w.hasTransit('Tess'), true);
+  assert.match(A.w.item('Ugo', { op: 'take', from: pile.nid, item: sid }) || '', /only just put down/);
+  assert.match(A.w.item('Ugo', { op: 'takeall', from: pile.nid }) || '', /only just put down/);
+  await A.living.save();
+  assert.equal(JSON.stringify(groundRow(store)), before, 'a world save leaves it out (the database has it with Tess)');
+  const other = A.living.capture(REALM, ['core', 'ground'], { writer: 'Ugo' })!; await other.write(null); other.done();
+  assert.equal(groundRow(store).rows.filter((r: any) => r.k === 'p').length, 0, 'so does someone else\'s write');
+  const ctxT: any = { writer: 'Tess' }; const own = A.living.capture(REALM, ['core', 'ground'], ctxT)!;
+  own.snap!(); await own.write(null); own.done();
+  assert.deepEqual(groundRow(store).rows.filter((r: any) => r.k === 'p').flatMap((r: any) => r.it.map((i: any) => i[0])), [sid], 'the dropper\'s own write carries it');
+  A.w.settledUpTo('Tess', ctxT.mark); assert.equal(A.w.settling.size, 0, 'committed: no longer in transit');
+  assert.equal(A.w.item('Ugo', { op: 'take', from: pile.nid, item: sid }), null, 'now anyone near may take it');
+  // a drop after the snapshot is not ended by that snapshot's commit
+  const b = A.w.actors.get('Ugo')!; const c1: any = { writer: 'Ugo' }; A.living.capture(REALM, ['ground'], c1)!.snap!();
+  assert.equal(A.w.item('Ugo', { op: 'drop', item: goldOf(b).sid, qty: 1 }), null);
+  A.w.settledUpTo('Ugo', c1.mark); assert.equal(A.w.hasTransit('Ugo'), true, 'dropped after the snapshot: still in transit');
+  // a death: the body's belongings are in transit too
+  (A.w as any).die(a, 'a test');
+  const body = [...A.w.remains.values()].find(r => r.owner === 'Tess')!;
+  assert.ok(body.cont.items.length && body.cont.items.every((i: any) => A.w.settling.get(i.sid)?.by === 'Tess'));
+  await A.living.save();
+  assert.deepEqual(groundRow(store).rows.filter((r: any) => r.o === 'Tess').flatMap((r: any) => r.it), [], 'the saved body is empty until the death is written');
+});
+
+test('one character cannot keep the realm\'s drop limit full by itself', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const A = await server(store, clock);
+  const a = join(A.w, 'Tess'); const keep = ITEMS.dropsPerLife; (ITEMS as any).dropsPerLife = 3;
+  try {
+    for (let i = 0; i < 3; i++) assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }), null);
+    assert.match(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }) || '', /Wait a while/);
+    A.w.tick += Math.ceil((ITEMS.pileLife + 1) / MV.STEP);
+    assert.equal(A.w.item('Tess', { op: 'drop', item: goldOf(a).sid, qty: 1 }), null, 'after a pile\'s life the budget is back');
+  } finally { (ITEMS as any).dropsPerLife = keep; }
+  assert.ok(ITEMS.dropsPerLife * 5 <= ITEMS.maxPileItems, 'it takes several characters to fill the realm\'s ground');
+});

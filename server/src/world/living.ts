@@ -18,7 +18,7 @@
    queued, so the database only ever moves from one moment to a later one, whatever is written first.
    A living system is a WorldSystem. The rules stay in src/world.js (SIM) and the shared modules; a system here only holds
    state, asks the rules and answers restore / pulse / snapshot. Every call into a system runs through World.guard. */
-import type { World, WorldRows } from './world';
+import type { World, WorldRows, SnapCtx } from './world';
 import type { WorldStore, SaveRow, Fence } from './store';
 import { isFenced } from './store';
 import { groundSystem } from './ground';
@@ -31,7 +31,7 @@ export interface WorldSystem {
      cannot be used": Living keeps it as '<key>.rejected' and calls restore(null, 0). */
   restore(saved: { version: number; data: any } | null, away: number): void;
   pulse?(dt: number): void;    // dt: simulation seconds since the last pulse
-  snapshot(): unknown;         // plain JSON, bounded (LIVING.maxRowBytes)
+  snapshot(ctx?: SnapCtx): unknown;   // plain JSON, bounded (LIVING.maxRowBytes). ctx: whose write it is for (MP-02-03, the ground)
 }
 export const LIVING = { saveMs: 60_000, ownerCheckMs: 5_000, maxRowBytes: 2 * 1024 * 1024 };
 type Log = (level: 'info' | 'warn' | 'error' | 'fatal', msg: string, extra?: Record<string, unknown>) => void;
@@ -116,8 +116,9 @@ export class Living {
     const ms = performance.now() - t0; this.stats.pulses++; this.stats.pulseMs += ms; if (ms > this.stats.maxPulseMs) this.stats.maxPulseMs = ms;
   }
 
-  /* write what changed. Snapshots are taken together, now, so a realm's systems agree with each other; the write itself waits
-     its turn in the queue. life.last is what was last handed to the queue for each row (forgotten again if that write fails),
+  /* write what changed. Snapshots are taken together, so a realm's systems agree with each other, when the write's turn in the
+     queue comes (MP-02-03): a write queued earlier has committed or failed by then, so the snapshot knows which items in transit
+     are the ground's (World.settling) and never writes the ground ahead of a character's items. life.last is what was last handed to the queue for each row (forgotten again if that write fails),
      so an unchanged row is not written twice. A failed write is counted and tried again at the next save; nothing here ever
      throws into the caller. */
   save(): Promise<void> {
@@ -125,9 +126,9 @@ export class Living {
     return this.saving;
   }
   /* one system's snapshot as JSON; null if it failed or is over the row limit (the row in the database stays as it was) */
-  private take(life: RealmLife, s: WorldSystem): string | null {
+  private take(life: RealmLife, s: WorldSystem, ctx?: SnapCtx): string | null {
     const out: { json?: string } = {};
-    this.world.guard('snapshot:' + s.key, () => { out.json = JSON.stringify(s.snapshot()); });
+    this.world.guard('snapshot:' + s.key, () => { out.json = JSON.stringify(s.snapshot(ctx)); });
     if (out.json === undefined) return null;
     if (Buffer.byteLength(out.json) > LIVING.maxRowBytes) { this.stats.skippedRows++; this.log('error', 'a world system snapshot is over the row limit and was not saved', { realm: life.realmId, system: s.key, bytes: Buffer.byteLength(out.json) }); return null; }
     return out.json;
@@ -137,15 +138,15 @@ export class Living {
     if (this.stats.fenced) return;
     const waits: Promise<void>[] = [];
     for (const life of this.realms.values()) {
-      const pend = life.pending.splice(0, life.pending.length), rows: SaveRow[] = pend.slice(), mine = new Map<string, string>();
-      for (const s of life.systems) {
-        if (s.key === 'ground' && life.held.size) continue;   // holdGround: the last committed ground stays
-        const json = this.take(life, s);
-        if (json === null || life.last.get(s.key) === json) continue;
-        rows.push({ key: s.key, version: s.version, json }); mine.set(s.key, json); life.last.set(s.key, json);
-      }
       waits.push(this.queue(async () => {
         if (this.stats.fenced) return;
+        const pend = life.pending.splice(0, life.pending.length), rows: SaveRow[] = pend.slice(), mine = new Map<string, string>();
+        for (const s of life.systems) {
+          if (s.key === 'ground' && life.held.size) continue;   // holdGround: the last committed ground stays
+          const json = this.take(life, s);
+          if (json === null || life.last.get(s.key) === json) continue;
+          rows.push({ key: s.key, version: s.version, json }); mine.set(s.key, json); life.last.set(s.key, json);
+        }
         const at = this.now();
         let ok: boolean;
         try { ok = await this.store.save(life.realmId, life.epoch, rows, at); }
@@ -160,22 +161,32 @@ export class Living {
      (Characters.saveInventory). write() runs in that transaction under the realm's epoch and throws (FencedError) if this
      process has been replaced, so the items are not written either; done() and failed() report how the transaction ended.
      null: there is nothing to write with (no such realm, fenced, or a snapshot failed), and the caller saves the items alone. */
-  capture(realmId: string, keys: string[]): WorldRows | null {
+  capture(realmId: string, keys: string[], ctx?: SnapCtx): WorldRows | null {
     const life = this.realms.get(realmId); if (!life || this.stats.fenced) return null;
-    const rows: SaveRow[] = [], mine = new Map<string, string>();
-    for (const key of keys) {
-      const s = life.systems.find(x => x.key === key); if (!s) continue;
-      const json = this.take(life, s); if (json === null) { this.stats.atOnceSkipped++; return null; }
-      rows.push({ key, version: s.version, json }); mine.set(key, json);
-    }
-    if (!rows.length) return null;
-    for (const [k, j] of mine) life.last.set(k, j);
+    const systems = keys.map(k => life.systems.find(x => x.key === k)).filter((s): s is WorldSystem => !!s);
+    if (!systems.length) return null;
+    /* MP-02-03: the rows are snapshotted when the write's turn comes (snap, called by the gateway at the same instant as the
+       character's own items), not when it was asked for; write() snapshots itself if snap was not called. A failed snapshot
+       throws, and the character's items are not written either (fail closed). */
+    let rows: SaveRow[] | null = null; const mine = new Map<string, string>();
+    const snap = () => {
+      if (this.stats.fenced) throw new Error('this process no longer owns the realm');
+      const out: SaveRow[] = [];
+      for (const s of systems) {
+        const json = this.take(life, s, ctx); if (json === null) { this.stats.atOnceSkipped++; throw new Error('a world system could not be snapshotted (failed or over the row limit): ' + s.key); }
+        out.push({ key: s.key, version: s.version, json }); mine.set(s.key, json);
+      }
+      for (const [k, j] of mine) life.last.set(k, j);
+      rows = out;
+    };
     return {
+      snap,
       write: async c => {
-        try { await this.store.saveIn(c, realmId, life.epoch, rows); }
+        if (!rows) snap();
+        try { await this.store.saveIn(c, realmId, life.epoch, rows!); }
         catch (e) { if (isFenced(e)) this.fence(realmId, 'a ground write was refused'); throw e; }
       },
-      done: () => { this.stats.atOnce++; this.stats.rowsSaved += rows.length; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json); },
+      done: () => { const list: SaveRow[] = rows || []; this.stats.atOnce++; this.stats.rowsSaved += list.length; for (const r of list) this.stats.bytesSaved += Buffer.byteLength(r.json); },
       failed: () => this.forget(life, mine) };
   }
   /* MP-02-02: while a character's ground write is waiting to be retried, the world save keeps the realm's last committed
