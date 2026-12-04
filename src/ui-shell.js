@@ -48,7 +48,11 @@ function panelDefault(kind, w, h) {
   const right = VW - SAFE.r - 6;
   if (kind === 'bag') {
     if (!phone && eq && eq.right + 10 + w <= right) return { x: eq.right + 10, y: eq.top };
-    if (phone) { const x = tr && tr.left - 6 - w > (eq ? eq.right + 4 : 0) ? tr.left - 6 - w : right - w; return { x, y: SAFE.t + 6 }; }
+    if (phone) {   // clear of the minimap AND of the action buttons at the lower right (menus must not hide the HUD)
+      let lim = tr ? tr.left - 6 : right; const act = $('#act');
+      if (act) for (const b of act.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (r.width && r.height && r.top < SAFE.t + 6 + h && r.left < lim) lim = r.left - 6; }
+      const side = tr ? tr.left - 6 - w : right - w, x = lim - w > (eq ? eq.right + 4 : 0) ? lim - w : side;   // with the Character window open there is no room for both: side by side wins
+      return { x, y: SAFE.t + 6 }; }
     return { x: right - w - 8, y: tr ? tr.bottom + 10 : 110 };
   }
   let x = (VW - w) / 2; const y = Math.max(SAFE.t + 6, (VH - h) / 2);

@@ -180,12 +180,26 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.148 — playtest fixes: shrine crowd, citizen looks, phone bag
+
+- Abeerdoom's morning stroll (07:30–10:00) is now spread by person (`L.var.p0`: Exchange Square, East market, Lyre Garden or Gazebo Garden, nearest to home) instead of all fourteen citizens standing on the square where a new character starts at 09:00 (QA-0312-01).
+- Citizens, porters, dockers, gardeners and the rest of the Abeerdoom crews now have wardrobe roles (`W.PROF_ALIAS`, `W.ACTOR_ROLE`); before, every one hit the "unknown role / prof citizen → villager fallback" and looked alike (QA-0312-02). The watchman was fine in a GPU-less test render; the crowd was the real bug.
+- On a phone in landscape the Backpack opens clear of the action buttons as well as the minimap (QA-0312-03).
+
 ## v0.147 — three QA regressions fixed (items, counter orders, server data version)
 
 - A non-stacking item (a dagger, a sword) with more than one unit is now an invalid item shape: `SF.itemShapeOk`, `EQ.audit` and `EQ.canEquip` refuse it, and `EQ.normalize` repairs a loaded save by splitting it into that many single items (no unit is lost).
 - The counter refuses a purchase of more than one non-stacking item before it reaches `ACT.buy` (the normal UI only offers one; a console or scripted order took the gold and stock for several and delivered one).
 - `server/data/*.json` build numbers match the client again. `tools/export-world.py --check` now also compares the build number when `EXPORT_CHECK_BUILD=1`, which the merge queue sets, so a renumbering at merge time re-exports.
 - Counters only: `MKT.stats.extGold` totals gold the open-market fallback pays adventurers from outside the town (the fallback itself is unchanged), and `tests/qa/economy-soak.py` runs a seeded multi-day economy soak. Regression tests: `node --test tests/qa/adversarial-v0144.test.cjs`.
+## v0.148 — playtest fixes: shrine crowd, citizen looks, phone bag
+
+- Abeerdoom's morning stroll (07:30–10:00) is now spread by person (`L.var.p0`: Exchange Square, East market, Lyre Garden or Gazebo Garden, nearest to home) instead of all fourteen citizens standing on the square where a new character starts at 09:00 (QA-0312-01).
+- Citizens, porters, dockers, gardeners and the rest of the Abeerdoom crews now have wardrobe roles (`W.PROF_ALIAS`, `W.ACTOR_ROLE`); before, every one hit the "unknown role / prof citizen → villager fallback" and looked alike (QA-0312-02). The watchman was fine in a GPU-less test render; the crowd was the real bug.
+- On a phone in landscape the Backpack opens clear of the action buttons as well as the minimap (QA-0312-03).
+## v0.148 — Lived-in inns
+
+Inn common rooms (the King's Rest, Lute & Laurel, Drawbridge, Gull & Anchor, Lantern Gate, the Copper Kettle) are furnished by `annInnFurnish` in `src/mynoc.js`: a bar with bottle shelves, a keg and stools along the north wall, a stone hearth with candelabra, rows of round tables with a proper chair on every side facing the table (four facings from two Ludo paintings, the second pair mirrored), long laden tables, settles, rugs, barrels, and guest beds in the King's Rest wing. New town-v1 kit sprites `td_chair_*`, `td_inn_*` (6 Ludo credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`). Furniture has no colliders, so patrons walk through. Screenshots: project files `inns/`.
 
 ## v0.146 — Liar's Keep, the tier-2 dungeon
 
@@ -210,6 +224,9 @@ Doors no longer all face one way. In Abeerdoom 28 of the 45 homes are paired acr
 ## v0.142 — turned buildings in Mynoc and Abeerdoom (Building shapes Stage 2)
 
 Buildings in both orientations in the two big towns. `kitBuilding` gains `o.turn` (a ridge-along-Y "/" building whose door stays on the short north or south gable wall, so every street, door path, sign and NPC route is unchanged) and `o.gable` (an east or west door on the short wall of the "\\" building). Ten Mynoc buildings (`turn: 1` in `MYNOC_PLAN`: butcher, supply, ward, petition, tinker, foreman, four cottages) and about half of Abeerdoom's homes plus eight shops (`turn` in `AB_PLAN`, homes alternate) are turned. World export re-run; no save change. Tests: mynoc, abeerdoom, anniabreen smoke.
+## v0.144 — Abeerdoom: acceptance pass and the walk between the gardens
+
+The navigator could not find the way from the Lyre Garden to the Gazebo Garden: the route goes south round the river by the Exchange Bridge, outside the 40-tile search box a walk normally gets. Town life now gives Abeerdoom walkers a wider box (`pad` 130 in `lifeGo`, read by `navRequest`); other towns and creatures keep 40. Citizens may pick any two gardens for their afternoon walks again (Stage 5 kept them off that pair). Ten more citizens (the `local` routine in `src/abeerdoom-life.js`) keep to one quarter all day: the East Market (2), the castle court (3), Crown Road (3) and the east streets (2); Abeerdoom now has 44 citizens. Measured at 12:00 within 14 tiles: East Market 9 (was 0 to 2), castle court 3, Crown Road 2. The final scored city acceptance pass is written up at the end of `docs/design/abeerdoom-urban-masterplan/STAGE6_REPORT.md`, with 96 desktop and phone screenshots by day and night in the project files. No save change, no art.
 
 ## v0.140 — worn shoes and boots walk with the legs
 
