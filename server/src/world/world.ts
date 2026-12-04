@@ -64,10 +64,13 @@ export interface Trade { characterId: string; op: string; keeper: string; itemDe
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
 export const COMMAND_UNDONE = 'Something went wrong on the server. Nothing was changed.';
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
+/* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
+   saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
+export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p'; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
-  settling: Map<string, { by: string; at: number }>; drops: number[]; hadDrops: boolean; ledger: ReturnType<Ledger['mark']> | null;
+  settling: Map<string, { by: string; at: number }>; taken: Map<number, Taken>; drops: number[]; hadDrops: boolean; ledger: ReturnType<Ledger['mark']> | null;
 }
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
@@ -148,6 +151,13 @@ export class World {
      The gateway turns tracking on (trackTransit) and clears a character's entries when a write of that character that
      snapshotted them commits (settledUpTo). mark orders the entries against snapshots. */
   readonly settling = new Map<string, { by: string; at: number }>();
+  /* MP-02-06 (found by the conservation harness) — the other direction: an item TAKEN off the ground (a take, a takeall) is
+     still on the ground in the database until the taker's write commits. Until then every other snapshot of the ground (a
+     world save, another character's write with the ground) writes it where it lay, as if it were still there, and only the
+     taker's own write leaves it out (its items carry it). Before this, such a write left it out and a crash before the
+     taker's write lost it: neither with the taker nor on the ground. Cleared by settledUpTo like settling. */
+  readonly taken = new Map<number, Taken>();
+  private takenSeq = 0;
   private trackTransit = false;
   private markSeq = 0;
   dropsBy = new Map<string, number[]>();   // MP-02-03 follow-up of MP-02-02: when each character's recent drops were made
@@ -156,7 +166,7 @@ export class World {
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
@@ -303,7 +313,7 @@ export class World {
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), items: r.cont.items.map(publicItem) }; }
   creaturePayload(c: Creature) { return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max }; }
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
-  selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain,
+  selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war }; }
 
   step() {
@@ -314,16 +324,16 @@ export class World {
       const zero = { x: 0, y: 0, want: 0, sprint: false };
       for (const a of this.actors.values()) this.guard('move', () => {
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
-        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0;
+        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false;
         while (a.inputs.length && a.credit >= 1) {
           const i = a.inputs.shift()!; a.credit -= 1; steps++;
           const r = MV.step(t.world, a.s, { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
-          moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++;
+          moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++; if (r.stair) { stair = true; this.tookStair(a, r.stair); }
         }
-        if (!steps) MV.step(t.world, a.s, zero, a.ctx, COL);   // standing still: stamina recovers
-        a.speed = moved / (P.TICK_MS / 1000);
+        if (!steps) { const r = MV.step(t.world, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
+        a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
-        if (moved) { a.dirty = true; a.movedAt = this.now; this.place(a); }
+        if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
@@ -477,6 +487,13 @@ export class World {
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
     }
   }
+  /* MP-05-01: a character took a stair (shared/movement.js did the move). A dungeon stair, like game.js worldTick, lowers the
+     weapon and drops the target: nobody fights across a stair. Counted for /api/ready; the character's position is saved with
+     the next positions write like any other step. */
+  private tookStair(a: Actor, st: COL.Stair) {
+    this.stats.stairs++;
+    if (!st[4]) { a.armed = 0; }
+  }
   /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
   resurrect(characterId: string, at: 'shrine' | 'bound'): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.terrain) return 'Not available.';
@@ -503,12 +520,26 @@ export class World {
     if (stat) { const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); }
   }
   /* ---------- items in transit (MP-02-03) ---------- */
-  setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) this.settling.clear(); }
+  setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) { this.settling.clear(); this.taken.clear(); } }
   mark() { return this.markSeq; }
   private inTransit(characterId: string, items: any[]) { if (!this.trackTransit) return; const at = ++this.markSeq; for (const it of items) if (it && it.sid) this.settling.set(it.sid, { by: characterId, at }); }
-  hasTransit(characterId: string) { for (const v of this.settling.values()) if (v.by === characterId) return true; return false; }
+  hasTransit(characterId: string) { for (const v of this.settling.values()) if (v.by === characterId) return true; for (const v of this.taken.values()) if (v.by === characterId) return true; return false; }
   /* a write of this character that snapshotted the world at `mark` committed: everything it had in transit up to then is written */
-  settledUpTo(characterId: string, mark: number) { for (const [sid, v] of [...this.settling]) if (v.by === characterId && v.at <= mark) this.settling.delete(sid); }
+  settledUpTo(characterId: string, mark: number) {
+    for (const [sid, v] of [...this.settling]) if (v.by === characterId && v.at <= mark) this.settling.delete(sid);
+    for (const [k, v] of [...this.taken]) if (v.by === characterId && v.at <= mark) this.taken.delete(k);
+  }
+  /* MP-02-06: a part of a remains' stack (or all of it) went to a character whose write has not committed */
+  private tookInTransit(characterId: string, r: Remains, copy: any, qty: number) {
+    if (!this.trackTransit || !(qty > 0) || typeof copy.sid !== 'string') return;
+    const head: Taken['head'] = { k: r.pile ? 'p' : r.owner ? 'b' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
+    if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer;
+    copy.qty = qty;
+    this.taken.set(++this.takenSeq, { by: characterId, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
+  }
+  /* what a snapshot of the realm's ground by `writer` puts back where it lay: every take in transit but the writer's own */
+  takenBack(realmId: string, writer?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer) out.push(t); return out; }
+  takenSettling(): Taken[] { return [...this.taken.values()]; }
   /* ---------- items (Server Items v1) ---------- */
   private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string }) {
     stamp(this.SF, o.items);
@@ -655,14 +686,19 @@ export class World {
         const all = cmd.op === 'takeall' ? r.cont.items.slice() : [findSid(r.cont.items, cmd.item || '')].filter(Boolean);
         if (!all.length) return cmd.op === 'takeall' ? 'Nothing left to take.' : 'That item is gone.';
         /* MP-02-03: what someone else has only just put down is theirs until their write commits (a few milliseconds) */
-        const mine = (it: any) => { const t = this.settling.get(it.sid); return !t || t.by === a.characterId; };
+        /* MP-02-06 review: a stack part of which someone else took and has not written yet waits too, so one id is never saved with
+           two takers (the second taker's write would carry the id while the first's part is still only on the saved ground) */
+        const takenBy = new Set<string>(); for (const t of this.taken.values()) if (t.by !== a.characterId) takenBy.add(t.item.sid);
+        const mine = (it: any) => { const t = this.settling.get(it.sid); return (!t || t.by === a.characterId) && !takenBy.has(it.sid); };
         const list = all.filter(mine), busy = all.length - list.length;
         if (!list.length) return 'That was only just put down. Try again in a moment.';
         let took = 0, why = busy ? 'Some of it was only just put down. Try again in a moment.' : '';
         for (const it of list) {
           const q = cmd.op === 'take' && cmd.qty !== undefined ? cmd.qty : it.qty;
-          const before = it.qty, res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
-          this.moved.push({ sid: it.sid, def: it.id, qty: r.cont.items.includes(it) ? before - it.qty : before, from: r.id, to: a.characterId });
+          const before = it.qty, copy = this.trackTransit ? structuredClone(it) : null, res = EQ.pickupItem(ch, r.cont, { uid: it.uid, qty: q }); if (!res.ok) { why = cap1(res); break; } took++;
+          const n = r.cont.items.includes(it) ? before - it.qty : before;
+          this.moved.push({ sid: copy ? copy.sid : it.sid, def: it.id, qty: n, from: r.id, to: a.characterId });
+          if (copy) this.tookInTransit(a.characterId, r, copy, n);   // MP-02-06: still on the saved ground until this write commits
         }
         if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, false, true); this.remainsChanged(r); }   // SF-QA-014: a part taken never shares an id with what stays on the ground
         return took ? (why && cmd.op === 'takeall' ? 'Stopped: ' + why : null) : why || 'Not possible.';
@@ -779,7 +815,7 @@ export class World {
       a, ch: structuredClone(a.ch), info: a.info, ctx: a.ctx, stam: a.s.stam, dirty: a.dirty, invDirty: a.invDirty,
       remains: here.map(r => ({ r, items: structuredClone(r.cont.items), expires: r.expires, ver: r.cont.ver })), nidMark: this.nextNid,
       ledger: this.ledger ? this.ledger.mark(a.characterId, a.realmId) : null,
-      settling: new Map(this.settling), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
+      settling: new Map(this.settling), taken: new Map(this.taken), drops: (this.dropsBy.get(a.characterId) || []).slice(), hadDrops: this.dropsBy.has(a.characterId),
     };
   }
   private restoreFrom(s: CommandSnapshot) {
@@ -796,6 +832,7 @@ export class World {
       if (!this.remains.has(r.nid)) { this.coreOf(r.realmId).ids.claim(r.id); this.remains.set(r.nid, r); this.place(r); }
     }
     this.settling.clear(); for (const [k, v] of s.settling) this.settling.set(k, v);
+    this.taken.clear(); for (const [k, v] of s.taken) this.taken.set(k, v);
     if (s.hadDrops) this.dropsBy.set(a.characterId, s.drops); else this.dropsBy.delete(a.characterId);
     if (s.ledger && this.ledger) this.ledger.rollback(s.ledger);   // MP-02-04: no journal row for what did not happen
     /* everyone who saw a part of it is told how things stand again. The state is whole by now: a failure to tell is only a

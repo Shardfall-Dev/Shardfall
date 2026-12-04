@@ -108,8 +108,9 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Done (vNEXT)** `game.item_quarantine` (additive migration `20261204200000_item_quarantine.sql`); a character loaded into play (gateway `hello`, not already in the world) has every row checked by `checkStoredItem` (now also `wrong slot`, and inherited names like `constructor` are unknown); a failing row is moved out of `game.items` with its reason in one statement, never sent or saved again; gold moved out is a `quarantine` sink in the economy journal. `stamp` counts and logs a duplicate id (`integrity.dupIds` in `/api/metrics`). GM report `GET /api/gm/quarantine`. Tests `tests/server/integrity.test.ts`, unit `adapter.test.ts`, `items.test.ts`.
 
 ### MP-02-06 Conservation harness and fault injection
-- **Priority** P1 · **Model** Opus medium · **Status** READY (the gold side can use `auditSupply`, MP-02-04)
+- **Priority** P1 · **Model** Opus medium · **Status** IN REVIEW (PR vNEXT)
 - **Description** Seeded random workloads of drop/take/buy/sell/deposit across many bots with kill -9 and DB disconnects at random points; an invariant checker: every item id in exactly one place; total gold = start + recorded faucets − recorded sinks.
+- **Done (vNEXT)** `tests/server/conservation/` (harness + invariant checker), `npm run test:conservation`, a short seeded run in CI (`tests/server/conservation.test.ts`). The server runs as a child process and is really killed with SIGKILL; PostgreSQL terminates its connections; a trigger fails item writes for seconds at a time. Invariants: place, gold, acked, once, goods, alive ([CONSERVATION.md](CONSERVATION.md)). Found and fixed: (1) a take in transit was lost if another write carried the ground before the taker's write and the server crashed (`World.taken`, `packGround`); (2) a connection dropped while checked out of the pool was an uncaught exception that stopped the server (`db/pool.ts`). Not covered: trades, crafting, combat deaths, several processes per realm.
 
 ## Stage 03 — networking and performance
 
@@ -147,7 +148,7 @@ conservation check.
 
 | ID | Slice | Model | Notes |
 | --- | --- | --- | --- |
-| MP-05-01 | Travel: stairs and `LEVELS` pockets, storeys (`STOREY_SEA`), doors (collision currently treats all doors as open) | Opus medium | Precondition for dungeons and inns online |
+| MP-05-01 | Travel: stairs and `LEVELS` pockets, storeys (`STOREY_SEA`), doors (collision currently treats all doors as open) | Opus medium | **Stairs DONE (vNEXT)**: the game's 60 stair links are in the exported world and its hash; taken inside `shared/movement.js step` (server, prediction and replay alike), 1.5 s / 0.8 s rest (`MV.STAIR_CD`, sent as `you.sc`), a dungeon stair disarms. Tests `tests/server/unit/travel.test.ts`, `online_flow.py`. **Open: doors** (shared door state per realm, closed doors in collision and prediction): MP-05-01b. Dungeon creatures are still left out of the online population (MP-05-09) |
 | MP-05-02 | Weapon procs (49 weapons, one automatic proc each) | Sonnet medium | Shared rules already exist offline |
 | MP-05-03 | Use and consumables: bandages, potions, food | Sonnet medium | `use` is reserved today |
 | MP-05-04 | Gathering: mining, lumberjacking, fishing with node contention, tool wear, capacity | Opus medium | needs MP-04-05 |

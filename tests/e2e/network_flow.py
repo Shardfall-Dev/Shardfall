@@ -85,7 +85,9 @@ def seen_js(name):   # how many times this page holds the other player: in its m
       const d = __SF.ents.filter(e => e.kind === 'remote' && e.name === '{name}'); const nids = [...__ONLINE.world.remotes.keys()];
       return {{ remotes: r.length, drawn: d.length, uniqueNids: new Set(nids).size === nids.length, at: r[0] ? [r[0].x, r[0].y] : null }}; }})()"""
 GOLD = "__ONLINE.player.pack.items.filter(i => i.id === 'gold').reduce((s, i) => s + i.qty, 0)"
-PILES = """(() => __SF.ents.filter(e => e.kind === 'corpse' && e.online && e.pile).map(e => ({ nid: e.nid, gold: e.cont.items.filter(i => i.id === 'gold').reduce((s, i) => s + i.qty, 0) })))()"""
+PILES = """(() => __SF.ents.filter(e => e.kind === 'corpse' && e.online && e.pile).map(e => ({ nid: e.nid, full: !!e.full, gold: e.cont.items.filter(i => i.id === 'gold').reduce((s, i) => s + i.qty, 0) })))()"""
+# MP-03-03: a page learns what lies in a pile only by opening it from beside it (within 2.2 m, the loot reach)
+OPEN_PILES = """__SF.ents.filter(e => e.kind === 'corpse' && e.online && e.pile && Math.hypot(e.x - __SF.P.x, e.y - __SF.P.y) <= 2.2).forEach(e => __ONLINE.openRemains(e))"""
 
 async def wait_js(page, expr, timeout):
     try: await page.wait_for_function(expr, timeout=timeout); return True
@@ -171,7 +173,8 @@ async def main():
 
             # 2. a network switch with a gold drop in flight: applied exactly once; one sent into the dead socket is not applied
             g0a, g0b = await pa.evaluate(GOLD), await pb.evaluate(GOLD)
-            piles0 = await pa.evaluate(PILES)
+            await pb.evaluate(OPEN_PILES); await asyncio.sleep(1)
+            piles0 = await pb.evaluate(PILES)
             check(g0b >= 10, f'B carries gold to drop ({g0b})')
             uid = await pb.evaluate("__ONLINE.player.pack.items.find(i => i.id === 'gold').uid")
             s0 = await pb.evaluate(STATE)
@@ -187,13 +190,18 @@ async def main():
             await wait_js(pb, f"{GOLD} === {g0b - 5}", 8000)
             g1b = await pb.evaluate(GOLD)
             check(g1b == g0b - 5, f'switch: the drop in flight is applied once, the one sent into the dead socket not at all (gold {g0b} -> {g1b})')
-            # ground persists across restarts, so the drop may join a pile already lying here: count the gold on the ground
+            # ground persists across restarts, so the drop may join a pile already lying here: count the gold on the ground.
+            # MP-03-03: B, beside the pile, opens it to see what lies there; A, a few steps off, sees only that something does
             ground0 = sum(x['gold'] for x in piles0)
-            await wait_js(pa, f"{PILES}.reduce((s, x) => s + x.gold, 0) !== {ground0}", 8000)
+            for _ in range(16):
+                await pb.evaluate(OPEN_PILES); await asyncio.sleep(.5)
+                if sum(x['gold'] for x in await pb.evaluate(PILES)) != ground0: break
             ga_piles, gb_piles = await pa.evaluate(PILES), await pb.evaluate(PILES)
-            ga_ground, gb_ground = sum(x['gold'] for x in ga_piles), sum(x['gold'] for x in gb_piles)
-            check(ga_ground == ground0 + 5, f'switch: A sees 5 more gold on the ground, once ({ground0} -> {ga_ground})')
-            check(gb_ground == ga_ground and len({x['nid'] for x in gb_piles}) == len(gb_piles), f'switch: B sees the same ground, each pile once ({gb_piles})')
+            gb_ground = sum(x['gold'] for x in gb_piles)
+            check(gb_ground == ground0 + 5, f'switch: B, opening the pile at its feet, finds 5 more gold on the ground, once ({ground0} -> {gb_ground})')
+            check(sorted(x['nid'] for x in ga_piles) == sorted(x['nid'] for x in gb_piles) and len({x['nid'] for x in ga_piles}) == len(ga_piles) and all(x['full'] for x in ga_piles),
+                  f'switch: A sees the same piles, each once, with something in them ({ga_piles})')
+            check(all(x['gold'] == 0 for x in ga_piles), 'switch: A, not beside them, is not sent what lies in them (MP-03-03)')
             check(await pa.evaluate(GOLD) == g0a, 'switch: A\'s gold untouched')
             await agree(pa, pb, na, nb, 'switch')
             off_window['on'] = False
