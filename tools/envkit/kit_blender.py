@@ -1122,7 +1122,366 @@ def kit_hollowdeep_v1():
     K['hd_crates'] = (lambda: hd_crates(328), 112, 100, 46, 70, 'prop')
     return K
 
-EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1}
+# ---------------------------------------------------------------- Keep kit (keep-v1): Liar's Keep and Gilt Maw props
+# Liar's Keep: gilt-framed cracked mirrors, theatre masks, drapes, banners, candelabra, the throne, levers, a banquet table, statues,
+# columns, armour stands, bookcases. Gilt Maw: hoard heaps, coin spills and stacks, counting tables, round vault doors, serpent bones,
+# gilded urns, braziers, columns and the golden idol. Self-contained like hollowdeep-v1 (helpers prefixed kp_), no Ludo, no masks.
+KPAL = dict(stone=['#5b5752', '#4d4945', '#625d57'], stoned='#3a3734', gilt='#c9a23c', giltd='#8a6a22', giltl='#f0cf6a', crimson='#6a1a2a', crimsonl='#8e2a3c',
+            purple='#4a2a5a', wood='#5a4128', woodd='#3b2a1a', woodl='#7a5a38', glass='#9fb4c4', glassl='#cfe0ea', iron='#34353a', ironl='#5b5d63',
+            bone='#cfc5a8', boned='#a69c82', wax='#e8e0c8', flame='#ffc060', paper='#cbb98e', leather='#4a2c1c', steel='#8d9096', coin='#e2b830', coind='#a97c1a',
+            snake='#6b6a3c', ruby='#a01830', emerald='#2f8a52')
+def kp_stone(): return mat_color('kp_stone', rough=0.85, noise=0.5)
+def kp_gilt(): return mat_color('kp_gilt', rough=0.32, noise=0.15)
+def kp_wood(): return mat_color('kp_wood', rough=0.85, noise=0.35)
+def kp_cloth(): return mat_color('kp_cloth', rough=0.95, noise=0.2)
+def kp_metal(): return mat_color('kp_metal', rough=0.45, noise=0.2)
+def kp_glass(): return mat_color('kp_glass', rough=0.12, emit=0.18)
+def kp_glow(): return mat_color('kp_glow', rough=0.5, emit=3.0)
+def kp_c(k, j=0.0, rnd=None): return hexcol(KPAL[k] if isinstance(KPAL[k], str) else KPAL[k][0], j, rnd)
+
+def kp_plinth(w, d, h, rnd, col='stone'):
+    box(-w, -d, 0, w, d, h * 0.7, hexcol(rnd.choice(KPAL['stone']), 0.05, rnd), mat=kp_stone(), bevel=0.02)
+    box(-w * 0.85, -d * 0.85, h * 0.7, w * 0.85, d * 0.85, h, hexcol(KPAL['stone'][2], 0.05, rnd), mat=kp_stone(), bevel=0.02)
+
+def kp_column(seed, h=2.1, broken=False, gilded=False):
+    rnd = random.Random(seed); mat = kp_gilt() if gilded else kp_stone(); col = kp_c('gilt') if gilded else hexcol(KPAL['stone'][0], 0.05, rnd)
+    box(-0.3, -0.3, 0, 0.3, 0.3, 0.14, col, mat=mat, bevel=0.02); cyl(0, 0, 0.14, h if not broken else h * 0.55, 0.2, col, mat=mat, seg=12, r1=0.17)
+    for i in range(6): a = i / 6 * math.tau; cyl(math.cos(a) * 0.18, math.sin(a) * 0.18, 0.2, (h if not broken else h * 0.52) - 0.05, 0.02, hexcol(KPAL['stoned']) if not gilded else kp_c('giltd'), mat=mat, seg=5)
+    if not broken:
+        box(-0.28, -0.28, h, 0.28, 0.28, h + 0.12, col, mat=mat, bevel=0.02); box(-0.22, -0.22, h - 0.1, 0.22, 0.22, h, col, mat=mat, bevel=0.02)
+    else:
+        for i in range(5):
+            a = rnd.uniform(0, math.tau); d = rnd.uniform(0.28, 0.5); blob(math.cos(a) * d, math.sin(a) * d, 0.08, rnd.uniform(0.07, 0.13), hexcol(KPAL['stone'][1], 0.08, rnd), mat=kp_stone(), rnd=rnd, sub=1, squash=0.6, jitter=0.25)
+        cyl(0.5, 0.2, 0.14, 0.34, 0.18, col, mat=mat, seg=12, rz=0, axis='z')
+
+def kp_mirror(seed):
+    rnd = random.Random(seed); W, H = 0.42, 1.75
+    box(-W, -0.07, 0, W, 0.07, 0.08, kp_c('woodd'), mat=kp_wood(), bevel=0.01)
+    for s in (-1, 1): box(s * W * 0.82 - 0.03, -0.15, 0, s * W * 0.82 + 0.03, 0.15, 0.1, kp_c('woodd'), mat=kp_wood())
+    box(-W, -0.04, 0.18, W, 0.04, H, kp_c('gilt'), mat=kp_gilt(), bevel=0.03)
+    box(-W + 0.07, 0.04, 0.25, W - 0.07, 0.065, H - 0.08, kp_c('glass'), mat=kp_glass())
+    for x0 in (-0.2, 0.1):
+        box(x0, 0.066, 0.45, x0 + 0.08, 0.07, H - 0.2, kp_c('glassl'), mat=kp_glass(), rz=0)
+    for i in range(6):   # the cracks: thin dark wedges from one impact point
+        a = math.radians(i * 60 + rnd.uniform(-12, 12)); L = rnd.uniform(0.25, 0.5); cx, cz = 0.04, 1.0
+        box(cx - 0.006, 0.07, cz - 0.006, cx + math.cos(a) * L, 0.075, cz + math.sin(a) * L, kp_c('iron'), mat=kp_metal(), ry=0) if False else None
+        bm = bmesh.new(); p0 = G(cx, 0.07, cz); p1 = G(cx + math.cos(a) * L, 0.07, cz + math.sin(a) * L)
+        vs = [bm.verts.new(p0 + Vector((0, 0, 0.006))), bm.verts.new(p0 - Vector((0, 0, 0.006))), bm.verts.new(p1)]; bm.faces.new(vs); _obj(bm, 'crack', kp_c('iron'), mat_color('kp_crack', rough=0.9))
+    for x in (-W, W): blob(x, 0, H + 0.02, 0.05, kp_c('giltl'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.05)
+    blob(0, 0, H + 0.08, 0.07, kp_c('giltl'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.05)
+    for i in range(4): box(rnd.uniform(-0.5, 0.5), rnd.uniform(0.15, 0.4), 0.0, 0, 0, 0, kp_c('glass'), mat=kp_glass()) if False else blob(rnd.uniform(-0.45, 0.45), rnd.uniform(0.15, 0.4), 0.015, rnd.uniform(0.03, 0.06), kp_c('glassl'), mat=kp_glass(), rnd=rnd, sub=0, squash=0.3, jitter=0.4)
+
+def kp_masks(seed):
+    rnd = random.Random(seed); wm = kp_wood(); wc = kp_c('wood')
+    for s in (-1, 1): box(s * 0.4 - 0.04, -0.06, 0, s * 0.4 + 0.04, 0.06, 1.7, wc, mat=wm, bevel=0.01)
+    box(-0.44, -0.06, 1.62, 0.44, 0.06, 1.7, wc, mat=wm); box(-0.44, -0.06, 0.1, 0.44, 0.06, 0.16, wc, mat=wm)
+    for x, z, c, smile in ((-0.2, 1.2, '#e8e0cc', 1), (0.2, 0.8, '#2a2228', 0), (-0.15, 0.55, '#8a1a2a', 1)):
+        blob(x, 0.07, z, 0.16, hexcol(c, 0.03, rnd), mat=mat_color('kp_mask_' + c, rough=0.5), rnd=rnd, sub=2, squash=0.3, jitter=0.03).scale.y = 0.45
+        for ex in (-0.06, 0.06): blob(x + ex, 0.1, z + 0.04, 0.025, hexcol('#14101a'), mat=mat_color(rough=1), rnd=rnd, sub=1, jitter=0)
+        box(x - 0.06, 0.1, z - 0.08 + (0 if smile else -0.02), x + 0.06, 0.11, z - 0.06 + (0.03 if smile else 0), hexcol('#14101a'), mat=mat_color(rough=1))
+        box(x - 0.01, 0.05, z + 0.12, x + 0.01, 0.08, 1.62, kp_c('giltd'), mat=kp_gilt())
+
+def kp_curtain(seed):
+    rnd = random.Random(seed); wm = kp_wood(); wc = kp_c('woodd')
+    for s in (-1, 1): box(s * 0.62 - 0.04, -0.06, 0, s * 0.62 + 0.04, 0.06, 2.0, wc, mat=wm, bevel=0.01)
+    box(-0.66, -0.06, 1.94, 0.66, 0.06, 2.02, kp_c('gilt'), mat=kp_gilt())
+    cm = kp_cloth()
+    for s in (-1, 1):
+        for i in range(5):
+            x = s * (0.55 - i * 0.075); w = 0.07; sway = math.sin(i * 1.3 + s) * 0.03
+            c = hexcol(KPAL['crimson'] if i % 2 else KPAL['crimsonl'], 0.04, rnd)
+            hd_hull([(x - w / 2, 0.0 + sway, 1.92), (x + w / 2, 0.0 + sway, 1.92), (x - w / 2 + s * 0.05, 0.06, 0.0), (x + w / 2 + s * 0.05, 0.06, 0.0), (x - w / 2 + s * 0.05, 0.11 + sway, 0.0), (x + w / 2 + s * 0.05, 0.11 + sway, 0.0)], c, mat=cm)
+        box(s * 0.62 - 0.07, -0.02, 0.9, s * 0.62 + 0.07, 0.08, 0.96, kp_c('gilt'), mat=kp_gilt())      # tie-back
+    for i in range(8): box(-0.6 + i * 0.16, -0.05, 1.84, -0.52 + i * 0.16, 0.05, 1.94, kp_c('giltd'), mat=kp_gilt()) if i % 2 == 0 else None
+
+def kp_banner(seed):
+    rnd = random.Random(seed)
+    cyl(0, 0, 0, 2.0, 0.035, kp_c('woodd'), mat=kp_wood(), seg=6); box(-0.42, -0.03, 1.86, 0.42, 0.03, 1.91, kp_c('woodd'), mat=kp_wood())
+    for s in (-1, 1): blob(s * 0.44, 0, 1.88, 0.04, kp_c('gilt'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.05)
+    blob(0, 0, 2.04, 0.06, kp_c('gilt'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.05)
+    cm = kp_cloth()
+    hd_hull([(-0.38, 0.03, 1.86), (0.38, 0.03, 1.86), (-0.36, 0.1, 0.95), (0.4, 0.07, 1.05), (-0.36, 0.04, 0.95), (0.36, 0.03, 1.05)], kp_c('purple'), mat=cm)
+    for i, (x, z) in enumerate(((-0.3, 0.95), (-0.12, 0.8), (0.04, 1.0), (0.2, 0.85), (0.34, 1.0))):
+        hd_hull([(x - 0.06, 0.09, z + 0.12), (x + 0.06, 0.09, z + 0.12), (x, 0.1, z - 0.1 - 0.1 * (i % 2)), (x, 0.06, z + 0.1)], kp_c('purple'), mat=cm)
+    blob(0, 0.11, 1.5, 0.15, kp_c('gilt'), mat=kp_gilt(), rnd=rnd, sub=2, squash=0.9, jitter=0.02).scale.y = 0.25
+    box(-0.05, 0.1, 1.38, 0.05, 0.12, 1.42, kp_c('purple'), mat=cm); box(-0.38, 0.09, 1.78, 0.38, 0.1, 1.82, kp_c('gilt'), mat=kp_gilt())
+
+def kp_candelabra(seed):
+    rnd = random.Random(seed); im = kp_metal(); ic = kp_c('iron'); gm = kp_gilt()
+    cyl(0, 0, 0, 0.06, 0.2, ic, mat=im, seg=10, r1=0.14); cyl(0, 0, 0.06, 1.2, 0.03, ic, mat=im, seg=8)
+    for z in (0.5, 1.2): blob(0, 0, z, 0.06, kp_c('gilt'), mat=gm, rnd=rnd, sub=1, jitter=0.03)
+    box(-0.35, -0.025, 1.2, 0.35, 0.025, 1.24, ic, mat=im)
+    for x, z in ((-0.34, 1.24), (0.0, 1.32), (0.34, 1.24)):
+        cyl(x, 0, z - 0.04, z + 0.02, 0.05, ic, mat=im, seg=8)
+        cyl(x, 0, z + 0.02, z + 0.22, 0.022, hexcol(KPAL['wax'], 0.04, rnd), mat=mat_color('kp_wax', rough=0.7), seg=6)
+        blob(x, 0, z + 0.27, 0.035, hexcol(KPAL['flame']), mat=kp_glow(), rnd=rnd, sub=1, squash=1.7, jitter=0.0)
+    blob(-0.18, 0.18, 0.02, 0.07, hexcol(KPAL['wax']), mat=mat_color('kp_wax', rough=0.7), rnd=rnd, sub=1, squash=0.3, jitter=0.3)
+
+def kp_throne(seed):
+    rnd = random.Random(seed); sm = kp_stone(); sc = hexcol(KPAL['stoned'])
+    box(-0.8, -0.65, 0, 0.8, 0.65, 0.18, hexcol(KPAL['stone'][0]), mat=sm, bevel=0.03); box(-0.65, -0.52, 0.18, 0.65, 0.52, 0.34, hexcol(KPAL['stone'][2]), mat=sm, bevel=0.03)
+    box(-0.45, -0.4, 0.34, 0.45, 0.35, 0.62, sc, mat=sm, bevel=0.03); box(-0.4, -0.35, 0.62, 0.4, 0.3, 0.7, kp_c('crimson'), mat=kp_cloth(), bevel=0.04)
+    box(-0.5, 0.2, 0.62, 0.5, 0.42, 2.2, sc, mat=sm, bevel=0.03); box(-0.4, 0.17, 0.72, 0.4, 0.23, 2.0, kp_c('crimsonl'), mat=kp_cloth(), bevel=0.03)
+    for s in (-1, 1):
+        box(s * 0.52 - 0.1, -0.35, 0.34, s * 0.52 + 0.1, 0.4, 0.95, sc, mat=sm, bevel=0.03); box(s * 0.52 - 0.12, -0.38, 0.95, s * 0.52 + 0.12, 0.2, 1.02, kp_c('gilt'), mat=kp_gilt(), bevel=0.02)
+        blob(s * 0.52, -0.38, 0.98, 0.07, kp_c('giltl'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.03)
+        for k in range(3): cyl(s * 0.5 + 0.0, 0.22, 2.2 + k * 0.0, 2.2 + 0.28 + (0.1 if k == 1 else 0), 0.06 - k * 0.0, kp_c('gilt'), mat=kp_gilt(), seg=4, r1=0.0) if False else None
+    for i, (x, h) in enumerate(((-0.4, 0.22), (-0.2, 0.34), (0.0, 0.44), (0.2, 0.34), (0.4, 0.22))):
+        cyl(x, 0.3, 2.2, 2.2 + h, 0.07, kp_c('gilt'), mat=kp_gilt(), seg=4, r1=0.0)
+    box(-0.5, 0.2, 2.2, 0.5, 0.42, 2.26, kp_c('gilt'), mat=kp_gilt())
+    for z in (1.3, 1.6): box(-0.28, 0.14, z, 0.28, 0.17, z + 0.03, kp_c('gilt'), mat=kp_gilt())
+    for x, z in ((-0.7, 0.18), (0.7, 0.18)): box(x - 0.04, -0.6, z, x + 0.04, -0.57, z + 0.04, kp_c('giltd'), mat=kp_gilt())
+
+def kp_lever(seed, on):
+    rnd = random.Random(seed); sm = kp_stone(); sc = hexcol(KPAL['stone'][1])
+    box(-0.3, -0.2, 0, 0.3, 0.2, 0.5, sc, mat=sm, bevel=0.03); box(-0.34, -0.24, 0.5, 0.34, 0.24, 0.58, hexcol(KPAL['stoned']), mat=sm, bevel=0.02)
+    box(-0.18, -0.01, 0.58, 0.18, 0.12, 0.64, kp_c('iron'), mat=kp_metal())
+    a = math.radians(32 if on else -32); L = 0.78; px, pz = 0.0, 0.64
+    hd_beam((px, 0.0, pz), (px + math.sin(a) * L, 0.0, pz + math.cos(a) * L), 0.05, 0.05, kp_c('woodl'), kp_wood())
+    blob(px + math.sin(a) * L, 0, pz + math.cos(a) * L + 0.02, 0.07, kp_c('gilt') if on else kp_c('ruby'), mat=kp_gilt() if on else mat_color('kp_ruby', rough=0.3, emit=0.5), rnd=rnd, sub=1, jitter=0.02)
+    blob(0, 0, 0.64, 0.045, kp_c('ironl'), mat=kp_metal(), rnd=rnd, sub=1, jitter=0.02)
+    for i in range(5): blob(rnd.uniform(-0.4, 0.4), rnd.uniform(0.25, 0.45), 0.02, rnd.uniform(0.04, 0.08), sc, mat=sm, rnd=rnd, sub=1, squash=0.5, jitter=0.3)
+
+def kp_statue(seed, headless=True):
+    rnd = random.Random(seed); sm = kp_stone(); sc = hexcol(KPAL['stone'][2])
+    kp_plinth(0.38, 0.38, 0.55, rnd)
+    hd_hull([(-0.22, -0.12, 0.55), (0.22, -0.12, 0.55), (-0.2, 0.12, 0.55), (0.2, 0.12, 0.55), (-0.17, -0.09, 1.5), (0.17, -0.09, 1.5), (-0.17, 0.09, 1.5), (0.17, 0.09, 1.5)], sc, mat=sm)     # robe
+    hd_hull([(-0.3, -0.1, 1.4), (0.3, -0.1, 1.4), (-0.3, 0.1, 1.4), (0.3, 0.1, 1.4), (-0.17, -0.09, 1.52), (0.17, -0.09, 1.52), (-0.17, 0.09, 1.52), (0.17, 0.09, 1.52)], sc, mat=sm)       # shoulders
+    hd_beam((0.28, 0, 1.35), (0.34, -0.25, 1.0), 0.09, 0.09, sc, sm); hd_beam((-0.28, 0, 1.35), (-0.3, -0.1, 0.9), 0.09, 0.09, sc, sm)
+    cyl(0, 0, 1.52, 1.62, 0.07, sc, mat=sm, seg=8)
+    if headless:
+        blob(0.4, -0.45, 0.1, 0.12, sc, mat=sm, rnd=rnd, sub=2, squash=1.0, jitter=0.1)
+        for i in range(4): blob(rnd.uniform(0.2, 0.6), rnd.uniform(-0.6, -0.25), 0.03, rnd.uniform(0.03, 0.07), sc, mat=sm, rnd=rnd, sub=1, squash=0.5, jitter=0.3)
+    else: blob(0, 0, 1.72, 0.12, sc, mat=sm, rnd=rnd, sub=2, squash=1.1, jitter=0.03)
+
+def kp_armour(seed):
+    rnd = random.Random(seed); sm = kp_metal(); sc = kp_c('steel', 0.05, rnd)
+    box(-0.25, -0.25, 0, 0.25, 0.25, 0.08, kp_c('woodd'), mat=kp_wood(), bevel=0.01)
+    for s in (-1, 1): hd_beam((s * 0.09, 0, 0.08), (s * 0.1, 0, 0.85), 0.1, 0.1, sc, sm); blob(s * 0.1, 0, 0.18, 0.08, sc, mat=sm, rnd=rnd, sub=1, jitter=0.03)
+    hd_hull([(-0.2, -0.12, 0.85), (0.2, -0.12, 0.85), (-0.2, 0.12, 0.85), (0.2, 0.12, 0.85), (-0.24, -0.15, 1.35), (0.24, -0.15, 1.35), (-0.24, 0.15, 1.35), (0.24, 0.15, 1.35)], sc, mat=sm)
+    for s in (-1, 1): blob(s * 0.3, 0, 1.38, 0.12, sc, mat=sm, rnd=rnd, sub=1, jitter=0.03); hd_beam((s * 0.3, 0, 1.3), (s * 0.34, -0.12, 0.95), 0.09, 0.09, sc, sm)
+    blob(0, 0, 1.58, 0.14, sc, mat=sm, rnd=rnd, sub=2, squash=1.15, jitter=0.02); box(-0.1, -0.16, 1.55, 0.1, -0.12, 1.58, kp_c('iron'), mat=sm)
+    cyl(0, 0, 1.7, 1.84, 0.015, kp_c('crimson'), mat=kp_cloth(), seg=4, r1=0.04)
+    hd_beam((0.34, -0.12, 0.3), (0.34, -0.12, 1.6), 0.04, 0.04, kp_c('woodl'), kp_wood()); hd_cone((0.34, -0.12, 1.6), (0.34, -0.12, 1.85), 0.05, 0.0, sc, mat=sm, seg=4)
+
+def kp_banquet(seed):
+    rnd = random.Random(seed); wm = kp_wood(); wc = kp_c('wood', 0.04, rnd)
+    for sx in (-0.62, 0.62):
+        for sy in (-0.28, 0.28): box(sx - 0.05, sy - 0.05, 0, sx + 0.05, sy + 0.05, 0.7, kp_c('woodd'), mat=wm)
+    box(-0.78, -0.4, 0.7, 0.78, 0.4, 0.76, wc, mat=wm, bevel=0.015)
+    box(-0.74, -0.37, 0.76, 0.74, 0.37, 0.765, kp_c('crimsonl'), mat=kp_cloth())
+    for x in (-0.5, -0.1, 0.35):
+        cyl(x, -0.12, 0.765, 0.775, 0.1, hexcol('#d8d2c0'), mat=mat_color('kp_plate', rough=0.4), seg=10)
+        cyl(x + 0.14, 0.18, 0.765, 0.84, 0.03, kp_c('gilt'), mat=kp_gilt(), seg=8, r1=0.02)
+    for i in range(4): blob(-0.3 + i * 0.2, 0.0, 0.8, 0.045, hexcol(rnd.choice(['#a03a2a', '#c8a030', '#5a8a3a'])), mat=mat_color('kp_fruit', rough=0.5), rnd=rnd, sub=1, jitter=0.05)
+    box(-0.12, 0.04, 0.765, 0.22, 0.08, 0.8, kp_c('steel'), mat=kp_metal())
+    cyl(0.6, 0.0, 0.765, 1.0, 0.025, hexcol(KPAL['wax']), mat=mat_color('kp_wax', rough=0.7), seg=6); blob(0.6, 0, 1.03, 0.03, hexcol(KPAL['flame']), mat=kp_glow(), rnd=rnd, sub=1, squash=1.7, jitter=0)
+    for sx in (-0.9, 0.9):   # an overturned chair at one end
+        pass
+    box(0.95, 0.35, 0.0, 1.35, 0.7, 0.05, wc, mat=wm, rx=0, rz=30); box(0.95, 0.35, 0.05, 1.0, 0.7, 0.5, wc, mat=wm, rz=30)
+
+def kp_bookcase(seed):
+    rnd = random.Random(seed); wm = kp_wood(); wc = kp_c('woodd')
+    box(-0.55, -0.12, 0, 0.55, 0.16, 1.9, wc, mat=wm, bevel=0.02); box(-0.5, -0.04, 0.06, 0.5, 0.17, 1.84, kp_c('wood'), mat=wm)
+    for z in (0.5, 0.95, 1.4): box(-0.5, -0.04, z, 0.5, 0.17, z + 0.04, wc, mat=wm)
+    for z0 in (0.1, 0.54, 0.99, 1.44):
+        x = -0.46
+        while x < 0.38:
+            w = rnd.uniform(0.04, 0.09); h = rnd.uniform(0.26, 0.38)
+            if rnd.random() < 0.12: x += 0.1; continue
+            box(x, 0.0, z0, x + w, 0.15, z0 + h, hexcol(rnd.choice(['#6a2a2a', '#2a3a5a', '#4a3a22', '#3a4a2a', '#5a2a5a', '#8a7a4a']), 0.08, rnd), mat=kp_cloth()); x += w + 0.005
+    box(0.2, 0.0, 0.54, 0.44, 0.15, 0.58, kp_c('paper'), mat=kp_cloth(), rz=12)
+    for i in range(4): box(rnd.uniform(-0.6, 0.5), rnd.uniform(0.2, 0.5), 0.0, 0, 0, 0, kp_c('paper'), mat=kp_cloth()) if False else box(rnd.uniform(-0.5, 0.4), rnd.uniform(0.25, 0.5), 0.0, 0.0, 0.0, 0.0, kp_c('paper'), mat=kp_cloth()) if False else None
+    box(0.2, 0.22, 0.0, 0.5, 0.45, 0.012, kp_c('paper'), mat=kp_cloth(), rz=20); box(-0.5, 0.25, 0.0, -0.2, 0.5, 0.012, kp_c('paper'), mat=kp_cloth(), rz=-15)
+
+def kp_shards(seed):
+    rnd = random.Random(seed)
+    for i in range(14):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0.0, 0.42); w = rnd.uniform(0.05, 0.14)
+        pts = [(math.cos(a) * d + rnd.uniform(-w, w), math.sin(a) * d * 0.8 + rnd.uniform(-w, w)) for _ in range(3)]
+        hd_flat(pts, rnd.uniform(0.0, 0.01), kp_c('glassl' if i % 2 else 'glass'), mat=kp_glass(), t=0.01)
+    box(-0.3, -0.05, 0, 0.3, 0.05, 0.05, kp_c('gilt'), mat=kp_gilt(), rz=25)
+
+# ---- Gilt Maw
+def kp_goldmat(): return mat_color('kp_gold', rough=0.28, noise=0.22)
+def kp_coin(x, y, z, r, rnd, tilt=True, col=None):
+    o = cyl(x, y, z, z + 0.012, r, hexcol(col or rnd.choice([KPAL['coin'], KPAL['coin'], KPAL['coind'], KPAL['giltl']]), 0.06, rnd), mat=kp_goldmat(), seg=9)
+    if tilt: o.rotation_euler = (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.5, 0.5), 0.0)
+    return o
+
+def kp_hoard(seed, r=0.62, h=0.55, gems=True):
+    rnd = random.Random(seed); gm = kp_goldmat()
+    blob(0, 0, 0.05, r, hexcol(KPAL['coind']), mat=gm, rnd=rnd, sub=2, squash=h / r * 0.9, jitter=0.12)
+    for i in range(int(46 * r / 0.62) + 8):
+        a = rnd.uniform(0, math.tau); d = abs(rnd.gauss(0, r * 0.5)); d = min(d, r * 0.95); z = (h * 0.95) * (1 - (d / r) ** 1.6) + 0.02
+        kp_coin(math.cos(a) * d, math.sin(a) * d * 0.9, z, rnd.uniform(0.05, 0.075), rnd)
+    for i in range(int(7 * r / 0.62) + 1):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0.1, r * 0.7); z = h * (1 - (d / r) ** 1.6) + 0.04
+        hd_cone((math.cos(a) * d, math.sin(a) * d, z - 0.02), (math.cos(a) * d + rnd.uniform(-0.08, 0.08), math.sin(a) * d + rnd.uniform(-0.08, 0.08), z + rnd.uniform(0.1, 0.2)), 0.025, 0.012, kp_c('gilt'), mat=gm, seg=5)
+    if gems:
+        for col, em in (('ruby', 0.6), ('emerald', 0.5), ('ruby', 0.5)):
+            a = rnd.uniform(0, math.tau); d = rnd.uniform(0.05, r * 0.6); z = h * (1 - (d / r) ** 1.6) + 0.06
+            blob(math.cos(a) * d, math.sin(a) * d, z, 0.04, kp_c(col), mat=mat_color('kp_gem_' + col, rough=0.15, emit=em), rnd=rnd, sub=1, jitter=0.1)
+    cyl(r * 0.5, -r * 0.3, 0.05, 0.3, 0.05, kp_c('giltl'), mat=gm, seg=8, r1=0.035)                                    # a chalice
+    cyl(r * 0.5, -r * 0.3, 0.3, 0.35, 0.075, kp_c('giltl'), mat=gm, seg=10, r1=0.05)
+    box(-r * 0.6, r * 0.2, 0.0, -r * 0.2, r * 0.55, 0.2, kp_c('wood'), mat=kp_wood(), rz=30)                          # a spilled chest corner
+
+def kp_coins(seed):
+    rnd = random.Random(seed)
+    for i in range(34):
+        a = rnd.uniform(0, math.tau); d = abs(rnd.gauss(0, 0.2)); kp_coin(math.cos(a) * d, math.sin(a) * d * 0.85, 0.0 + rnd.uniform(0, 0.012) + (0.02 if d < 0.1 else 0), rnd.uniform(0.045, 0.065), rnd, tilt=d < 0.15)
+    for i in range(10): kp_coin(rnd.uniform(-0.5, 0.5), rnd.uniform(-0.4, 0.4), 0.0, 0.05, rnd, tilt=False)
+    for k in range(3):
+        for j in range(4 + k * 2): kp_coin(0.3 + k * 0.01, 0.12 - k * 0.1, j * 0.014, 0.06, rnd, tilt=False)
+
+def kp_coinstacks(seed):
+    rnd = random.Random(seed)
+    for sx, sy, n in ((-0.25, -0.12, 14), (0.0, 0.1, 9), (0.28, -0.1, 18), (-0.1, 0.3, 6), (0.35, 0.28, 11)):
+        for j in range(n): kp_coin(sx + rnd.uniform(-0.006, 0.006), sy + rnd.uniform(-0.006, 0.006), j * 0.0145, 0.075, rnd, tilt=False)
+    kp_coin(-0.3, 0.2, 0.0, 0.075, rnd, tilt=False); kp_coin(0.1, -0.3, 0.0, 0.075, rnd, tilt=False)
+
+def kp_counting(seed):
+    rnd = random.Random(seed); wm = kp_wood(); wc = kp_c('wood', 0.04, rnd)
+    for sx in (-0.68, 0.68):
+        for sy in (-0.3, 0.3): box(sx - 0.05, sy - 0.05, 0, sx + 0.05, sy + 0.05, 0.75, kp_c('woodd'), mat=wm)
+    box(-0.82, -0.42, 0.75, 0.82, 0.42, 0.82, wc, mat=wm, bevel=0.015); box(-0.7, -0.3, 0.3, 0.7, 0.3, 0.34, kp_c('woodd'), mat=wm)
+    box(-0.7, -0.22, 0.82, -0.3, 0.05, 0.86, kp_c('leather'), mat=kp_cloth(), rz=8); box(-0.66, -0.2, 0.86, -0.34, 0.03, 0.9, kp_c('paper'), mat=kp_cloth(), rz=8)
+    cyl(0.0, 0.2, 0.82, 0.86, 0.04, kp_c('iron'), mat=kp_metal(), seg=8)      # a pair of scales
+    cyl(0.0, 0.2, 0.86, 1.15, 0.012, kp_c('iron'), mat=kp_metal(), seg=5); box(-0.2, 0.19, 1.13, 0.2, 0.21, 1.15, kp_c('iron'), mat=kp_metal())
+    for s in (-1, 1): cyl(s * 0.2, 0.2, 0.97, 1.13, 0.003, kp_c('ironl'), mat=kp_metal(), seg=3); cyl(s * 0.2, 0.2, 0.93, 0.97, 0.07, kp_c('gilt'), mat=kp_gilt(), seg=10, r1=0.05)
+    for j in range(8): kp_coin(0.52, -0.12, 0.82 + j * 0.0145, 0.06, rnd, tilt=False)
+    for j in range(5): kp_coin(0.42, 0.12, 0.82 + j * 0.0145, 0.06, rnd, tilt=False)
+    for i in range(6): kp_coin(rnd.uniform(0.25, 0.7), rnd.uniform(-0.3, 0.3), 0.83, 0.05, rnd)
+    cyl(0.28, -0.15, 0.82, 0.88, 0.014, hexcol(KPAL['wax']), mat=mat_color('kp_wax', rough=0.7), seg=6); blob(0.28, -0.15, 0.91, 0.028, hexcol(KPAL['flame']), mat=kp_glow(), rnd=rnd, sub=1, squash=1.7, jitter=0)
+    box(-0.55, 0.38, 0.0, -0.25, 0.65, 0.35, wc, mat=wm, rz=10); box(-0.54, 0.4, 0.35, -0.28, 0.64, 0.4, kp_c('woodd'), mat=wm, rz=10)       # a stool
+
+def kp_vaultdoor(seed):
+    rnd = random.Random(seed); sm = kp_stone(); sc = hexcol(KPAL['stone'][0])
+    for s in (-1, 1): box(s * 0.8 - 0.15, -0.14, 0, s * 0.8 + 0.15, 0.14, 2.1, sc, mat=sm, bevel=0.02)
+    box(-0.95, -0.14, 1.95, 0.95, 0.14, 2.2, sc, mat=sm, bevel=0.02)
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=0.78, radius2=0.78, depth=0.14); bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'X'), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=G(0.1, 0.06, 1.0), verts=bm.verts); _obj(bm, 'door', kp_c('iron'), kp_metal())
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=24, radius1=0.62, radius2=0.62, depth=0.08); bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'X'), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=G(0.1, 0.12, 1.0), verts=bm.verts); _obj(bm, 'doorin', kp_c('ironl'), kp_metal())
+    for i in range(12): a = i / 12 * math.tau; blob(0.1 + math.cos(a) * 0.7, 0.12, 1.0 + math.sin(a) * 0.7, 0.04, kp_c('gilt'), mat=kp_gilt(), rnd=rnd, sub=1, jitter=0.03)
+    for i in range(8):
+        a = i / 8 * math.tau; hd_beam((0.1, 0.17, 1.0), (0.1 + math.cos(a) * 0.5, 0.17, 1.0 + math.sin(a) * 0.5), 0.045, 0.03, kp_c('giltd'), kp_metal())
+    cyl(0.1, 0.2, 0.98, 1.02, 0.14, kp_c('gilt'), mat=kp_gilt(), seg=14, axis='y') if False else blob(0.1, 0.2, 1.0, 0.13, kp_c('gilt'), mat=kp_gilt(), rnd=rnd, sub=2, squash=0.6, jitter=0.02)
+    hd_beam((0.1 - 0.5, 0.18, 1.0 + 0.4), (0.1 + 0.3, 0.19, 1.0 - 0.45), 0.02, 0.02, kp_c('iron'), kp_metal())                 # the crack
+    for i in range(4): blob(rnd.uniform(-1.0, 1.1), rnd.uniform(0.25, 0.55), 0.03, rnd.uniform(0.04, 0.09), sc, mat=sm, rnd=rnd, sub=1, squash=0.5, jitter=0.3)
+    for i in range(6): kp_coin(rnd.uniform(-0.5, 0.7), rnd.uniform(0.25, 0.5), 0.0, 0.05, rnd)
+
+def kp_serpent_bones(seed):
+    rnd = random.Random(seed); m = mat_color('kp_bone', rough=0.7); n = 15
+    pts = [(-0.9 + i * 0.12, math.sin(i * 0.8) * 0.18, 0) for i in range(n)]
+    for i, (x, y, _) in enumerate(pts):
+        sc = 1.0 - abs(i - 6) * 0.04; c = hexcol(KPAL['bone'], 0.06, rnd)
+        blob(x, y, 0.06, 0.045 * sc, c, mat=m, rnd=rnd, sub=1, squash=0.9, jitter=0.1)
+        for s in (-1, 1):
+            hd_cone((x, y, 0.07), (x + 0.02, y + s * 0.14 * sc, 0.0), 0.014, 0.01, hexcol(KPAL['boned'], 0.05, rnd), mat=m, seg=5)
+            hd_cone((x, y, 0.07), (x, y + s * 0.08 * sc, 0.2 * sc), 0.012, 0.008, c, mat=m, seg=5)
+    x, y = pts[-1][0] + 0.12, pts[-1][1]
+    blob(x + 0.08, y, 0.09, 0.1, hexcol(KPAL['bone']), mat=m, rnd=rnd, sub=2, squash=0.6, jitter=0.05)
+    blob(x + 0.2, y, 0.07, 0.07, hexcol(KPAL['bone']), mat=m, rnd=rnd, sub=2, squash=0.55, jitter=0.05)
+    for s in (-1, 1):
+        hd_cone((x + 0.22, y + s * 0.03, 0.04), (x + 0.24, y + s * 0.03, -0.02), 0.012, 0.0, hexcol(KPAL['wax']), mat=m, seg=4)
+        blob(x + 0.1, y + s * 0.05, 0.14, 0.022, hexcol('#14101a'), mat=mat_color(rough=1), rnd=rnd, sub=1, jitter=0)
+    kp_coin(0.1, -0.3, 0.0, 0.06, rnd); kp_coin(-0.5, 0.25, 0.0, 0.06, rnd); kp_coin(0.4, 0.2, 0.0, 0.06, rnd)
+
+def kp_urn(seed):
+    rnd = random.Random(seed); gm = kp_gilt()
+    cyl(0, 0, 0, 0.08, 0.2, kp_c('giltd'), mat=gm, seg=12, r1=0.15)
+    prof = [(0.08, 0.14), (0.24, 0.23), (0.44, 0.28), (0.62, 0.24), (0.78, 0.15), (0.86, 0.12), (0.92, 0.17)]
+    for (z0, r0), (z1, r1) in zip(prof, prof[1:]): cyl(0, 0, z0, z1, r0, kp_c('gilt'), mat=gm, seg=14, r1=r1)
+    for s in (-1, 1):
+        for z in (0.7, 0.45): hd_beam((s * 0.15, 0, z + 0.1), (s * 0.3, 0, z - 0.02), 0.035, 0.03, kp_c('giltl'), gm)
+        hd_beam((s * 0.3, 0, 0.7), (s * 0.3, 0, 0.45), 0.035, 0.03, kp_c('giltl'), gm)
+    for i in range(7): a = i / 7 * math.tau; blob(math.cos(a) * 0.27, math.sin(a) * 0.27, 0.46, 0.03, kp_c('ruby' if i % 2 else 'emerald'), mat=mat_color('kp_gem_' + str(i % 2), rough=0.15, emit=0.4), rnd=rnd, sub=1, jitter=0.05)
+    for i in range(5): kp_coin(rnd.uniform(0.3, 0.5), rnd.uniform(-0.3, 0.3), 0.0, 0.05, rnd)
+
+def kp_brazier(seed):
+    rnd = random.Random(seed); im = kp_metal(); ic = kp_c('iron')
+    for i in range(3):
+        a = math.radians(i * 120 + 30); hd_beam((math.cos(a) * 0.3, math.sin(a) * 0.3, 0.0), (math.cos(a) * 0.12, math.sin(a) * 0.12, 0.78), 0.05, 0.05, ic, im)
+    cyl(0, 0, 0.78, 0.9, 0.34, kp_c('giltd'), mat=kp_gilt(), seg=12, r1=0.2); cyl(0, 0, 0.9, 0.93, 0.34, kp_c('gilt'), mat=kp_gilt(), seg=12)
+    cyl(0, 0, 0.9, 0.92, 0.3, hexcol('#2a1a14'), mat=mat_color('kp_coal', rough=1), seg=12)
+    for i in range(5): hd_cone((rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), 0.9), (rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05), 1.15 + rnd.uniform(0, 0.2)), 0.1 - i * 0.012, 0.0, hexcol(KPAL['flame']), mat=kp_glow(), seg=6)
+    for i in range(5): blob(math.cos(i * 1.3) * 0.2, math.sin(i * 1.3) * 0.2, 0.95, 0.035, hexcol('#ff7a2a'), mat=kp_glow(), rnd=rnd, sub=1, jitter=0.2)
+    for i in range(3): kp_coin(rnd.uniform(0.3, 0.5), rnd.uniform(-0.3, 0.3), 0.0, 0.05, rnd)
+
+def kp_idol(seed):
+    rnd = random.Random(seed); gm = kp_goldmat(); sm = kp_stone(); sc = hexcol(KPAL['stone'][0])
+    kp_plinth(0.5, 0.5, 0.6, rnd)
+    n = 26; pts = []
+    for i in range(n):
+        t = i / (n - 1); a = t * 4.4 + 0.3; r = 0.3 * (1 - t * 0.55); z = 0.62 + t * 1.35 * (1 - 0.2 * t) + (0.08 if t > 0.82 else 0)
+        pts.append((math.cos(a) * r, math.sin(a) * r, z, 0.15 * (1 - t * 0.6) + 0.035))
+    for (x, y, z, rr) in pts: blob(x, y, z, rr, kp_c('gilt', 0.05, rnd), mat=gm, rnd=rnd, sub=2, squash=0.95, jitter=0.03)
+    x, y, z, rr = pts[-1]; blob(x - 0.05, y, z + 0.1, 0.11, kp_c('giltl'), mat=gm, rnd=rnd, sub=2, squash=0.75, jitter=0.03)
+    for s in (-1, 1): blob(x - 0.1, y + s * 0.06, z + 0.15, 0.025, kp_c('ruby'), mat=mat_color('kp_gem_ruby', rough=0.1, emit=1.2), rnd=rnd, sub=1, jitter=0)
+    hd_cone((x - 0.12, y, z + 0.05), (x - 0.22, y, z - 0.02), 0.02, 0.0, kp_c('wax'), mat=mat_color('kp_bone', rough=0.7), seg=4)
+    for i in range(14): kp_coin(rnd.uniform(-0.7, 0.7), rnd.uniform(-0.7, 0.7), 0.0, 0.055, rnd)
+
+def kp_chest_broken(seed):
+    rnd = random.Random(seed); wm = kp_wood(); wc = kp_c('wood', 0.05, rnd)
+    box(-0.4, -0.25, 0, 0.4, 0.25, 0.34, wc, mat=wm, bevel=0.015, rz=-8)
+    for x in (-0.28, 0.24): box(x, -0.27, 0, x + 0.07, 0.27, 0.35, kp_c('iron'), mat=kp_metal(), rz=-8)
+    box(-0.38, 0.05, 0.34, 0.38, 0.3, 0.4, wc, mat=wm, rx=-55, pivot=(0, 0.25, 0.34)) if False else box(-0.4, -0.7, 0.0, 0.4, -0.48, 0.34, wc, mat=wm, rz=-8, rx=0, ry=0)
+    blob(0, 0, 0.3, 0.3, kp_c('coind'), mat=kp_goldmat(), rnd=rnd, sub=2, squash=0.35, jitter=0.1)
+    for i in range(20): a = rnd.uniform(0, math.tau); d = rnd.uniform(0, 0.3); kp_coin(math.cos(a) * d * 0.9, math.sin(a) * d * 0.6, 0.34 + rnd.uniform(0, 0.03), 0.055, rnd)
+    for i in range(10): kp_coin(rnd.uniform(-0.6, 0.6), rnd.uniform(-0.7, 0.5), 0.0, 0.05, rnd)
+
+def kp_shed_skin(seed):
+    rnd = random.Random(seed); pts = []
+    n = 16
+    for i in range(n):
+        t = i / (n - 1); x = -0.7 + t * 1.4; y = math.sin(t * 6.0) * 0.18; w = 0.12 * (1 - abs(t - 0.4) * 1.1) + 0.02; pts.append((x, y, w))
+    L = [(x, y + w) for x, y, w in pts]; Rr = [(x, y - w) for x, y, w in reversed(pts)]
+    hd_flat(L + Rr, 0.0, hexcol('#7d7a52'), mat=mat_color('kp_skin', rough=0.8), t=0.006)
+    for x, y, w in pts[1::2]: hd_flat([(x - 0.02, y + w * 0.8), (x + 0.02, y + w * 0.8), (x + 0.02, y - w * 0.8), (x - 0.02, y - w * 0.8)], 0.006, hexcol('#5e5c3c'), mat=mat_color('kp_skin2', rough=0.8), t=0.004)
+
+def kp_rubble(seed):
+    rnd = random.Random(seed)
+    for i in range(9):
+        a = rnd.uniform(0, math.tau); d = rnd.uniform(0, 0.35); blob(math.cos(a) * d, math.sin(a) * d * 0.8, 0.06 + rnd.uniform(0, 0.08), rnd.uniform(0.07, 0.16), hexcol(rnd.choice(KPAL['stone']), 0.08, rnd), mat=kp_stone(), rnd=rnd, sub=1, squash=0.7, jitter=0.28)
+    box(-0.3, -0.2, 0, 0.15, 0.1, 0.1, hexcol(KPAL['stone'][2]), mat=kp_stone(), rz=22, bevel=0.02)
+
+def kp_cobweb_urns(seed): kp_urn(seed)
+
+def kit_keep_v1():
+    K = {}
+    K['kp_mirror'] = (lambda: kp_mirror(401), 140, 190, 70, 150, 'prop')
+    K['kp_masks'] = (lambda: kp_masks(402), 130, 180, 65, 140, 'prop')
+    K['kp_curtain'] = (lambda: kp_curtain(403), 150, 200, 75, 150, 'prop')
+    K['kp_banner'] = (lambda: kp_banner(404), 110, 200, 55, 150, 'prop')
+    K['kp_candelabra'] = (lambda: kp_candelabra(405), 110, 150, 55, 110, 'prop')
+    K['kp_throne'] = (lambda: kp_throne(406), 190, 230, 95, 170, 'prop')
+    K['kp_lever_off'] = (lambda: kp_lever(407, False), 100, 120, 50, 85, 'prop')
+    K['kp_lever_on'] = (lambda: kp_lever(407, True), 100, 120, 50, 85, 'prop')
+    K['kp_statue'] = (lambda: kp_statue(408), 140, 200, 70, 150, 'prop')
+    K['kp_armour'] = (lambda: kp_armour(409), 120, 190, 60, 150, 'prop')
+    K['kp_banquet'] = (lambda: kp_banquet(410), 190, 150, 90, 100, 'prop')
+    K['kp_bookcase'] = (lambda: kp_bookcase(411), 150, 190, 75, 150, 'prop')
+    K['kp_shards'] = (lambda: kp_shards(412), 90, 60, 45, 34, 'wall')
+    K['kp_pillar'] = (lambda: kp_column(413), 100, 190, 50, 150, 'prop')
+    K['kp_pillar_broken'] = (lambda: kp_column(414, broken=True), 110, 130, 55, 95, 'prop')
+    K['kp_rubble'] = (lambda: kp_rubble(415), 90, 60, 45, 38, 'prop')
+    K['gm_hoard'] = (lambda: kp_hoard(421), 130, 110, 65, 74, 'prop')
+    K['gm_hoard_small'] = (lambda: kp_hoard(422, r=0.38, h=0.34, gems=False), 90, 80, 45, 56, 'prop')
+    K['gm_coins'] = (lambda: kp_coins(423), 100, 60, 50, 36, 'prop')
+    K['gm_coinstacks'] = (lambda: kp_coinstacks(424), 100, 80, 50, 50, 'prop')
+    K['gm_counting'] = (lambda: kp_counting(425), 180, 160, 90, 112, 'prop')
+    K['gm_vaultdoor'] = (lambda: kp_vaultdoor(426), 170, 190, 85, 135, 'prop')
+    K['gm_serpent_bones'] = (lambda: kp_serpent_bones(427), 170, 80, 85, 52, 'prop')
+    K['gm_urn'] = (lambda: kp_urn(428), 100, 130, 50, 90, 'prop')
+    K['gm_brazier'] = (lambda: kp_brazier(429), 100, 130, 50, 90, 'prop')
+    K['gm_idol'] = (lambda: kp_idol(430), 150, 210, 75, 150, 'prop')
+    K['gm_chest_broken'] = (lambda: kp_chest_broken(431), 130, 100, 65, 62, 'prop')
+    K['gm_shed_skin'] = (lambda: kp_shed_skin(432), 110, 60, 55, 34, 'wall')
+    K['gm_pillar'] = (lambda: kp_column(433, gilded=True), 100, 190, 50, 150, 'prop')
+    return K
+
+EXTRA_KITS = {'hollowdeep-v1': kit_hollowdeep_v1, 'keep-v1': kit_keep_v1}
 
 # ---------------------------------------------------------------- the kit
 # id: (builder, canvas W, H at 1x, anchor x, y at 1x, kind)    kind: wall (no outline, no ground shadow) | prop | tree
