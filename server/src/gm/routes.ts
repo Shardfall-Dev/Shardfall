@@ -2,7 +2,7 @@
    A GM is a signed-in account whose current session has entered the GM password. The server checks it against
    GM_PASSWORD_HASH (salted scrypt, a host secret; see gm/password.ts and docs/server/GAME_MASTER.md). Nothing about the
    password is in the repository, the database or the browser build.
-   - GM is off (404) unless GM_PASSWORD_HASH is set. GM_ACCOUNT_IDS, when set, limits it to those accounts.
+   - GM is off (404) unless GM_PASSWORD_HASH is set. GM_ACCOUNT_IDS limits it to those accounts (required in production: config refuses to start without it).
    - Elevation lasts GM_SESSION_MINUTES (default 120), ends at sign-out, and never carries over to a new session.
    - Attempts are rate limited per IP (GM_LOGIN_ATTEMPTS_PER_15_MINUTES, default 5) and every attempt and GM action is audited.
    - Wrong password, account not allowed and GM off for this account all answer the same generic error.
