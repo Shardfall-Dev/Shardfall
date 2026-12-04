@@ -44,7 +44,7 @@ export class Ledger {
   private grounds = new Map<string, Entry[]>();
   /* the value command being applied right now (Gateway.runValue): its retry key goes on what it records */
   context: { req?: string } | null = null;
-  stats = { recorded: 0, written: 0, putBack: 0, failures: 0, opened: 0, reconciled: 0 };
+  stats = { recorded: 0, written: 0, putBack: 0, failures: 0, opened: 0, reconciled: 0, undone: 0 };
   constructor(private now: () => number = Date.now) {}
 
   /* an entry with its transaction id, not kept anywhere (openRealm writes its own at once) */
@@ -71,6 +71,13 @@ export class Ledger {
   putBackCharacter(characterId: string, list: Entry[]) { if (!list.length) return; this.stats.putBack += list.length; this.chars.set(characterId, list.concat(this.chars.get(characterId) || [])); }
   putBackGround(realmId: string, list: Entry[]) { if (!list.length) return; this.stats.putBack += list.length; this.grounds.set(realmId, list.concat(this.grounds.get(realmId) || [])); }
   written(n: number) { this.stats.written += n; }
+  /* MP-01-04: a command that threw is put back (World.command); what it recorded meanwhile goes too. Writes take the lists only
+     when they snapshot (after the command), so during a command they only grow: a mark is how long they were. */
+  mark(characterId: string, realmId: string) { return { characterId, realmId, c: (this.chars.get(characterId) || []).length, g: (this.grounds.get(realmId) || []).length }; }
+  rollback(m: ReturnType<Ledger['mark']>) {
+    const cut = (map: Map<string, Entry[]>, k: string, n: number) => { const l = map.get(k); if (!l || l.length <= n) return; this.stats.undone += l.length - n; if (n) l.length = n; else map.delete(k); };
+    cut(this.chars, m.characterId, m.c); cut(this.grounds, m.realmId, m.g);
+  }
   /* a write that had to leave the journal behind (fenced, or no longer possible): what it held is dropped with it */
   forget(characterId: string) { this.chars.delete(characterId); }
   pending() { let c = 0, g = 0; for (const l of this.chars.values()) c += l.length; for (const l of this.grounds.values()) g += l.length; return { characters: c, ground: g }; }
