@@ -104,3 +104,18 @@ test('interest: near characters are announced, far ones are not, and leaving the
   assert.ok(out.some(([x, t, q]) => x === a && t === 'actor.leave' && q.nid === b.nid));
   out.length = 0; w.remove('a'); assert.equal(out.length, 0, 'b no longer knew a');
 });
+
+/* SF-QA-016: a reconnect (or a reloaded page) is a new connection that numbers its intents from 0 again. The resumed character
+   must take them, not drop them as older than the last connection's numbers. */
+test('SF-QA-016: after a reconnect within the grace, intents numbered from 0 again move the character', () => {
+  const { w } = world(); const p = openStrip(12); const a = add(w, 'r', p.x, p.y);
+  w.input('r', Array.from({ length: 3 }, (_, i) => ({ s: 500 + i, x: 1, y: 0, w: 1 }))); for (let i = 0; i < 4; i++) w.step();
+  assert.equal(a.acked, 502); w.detach('r');
+  const again = w.add({ characterId: 'r', accountId: 'acc-r', realmId: 'anniabreen', info: info('r'), position: { x: p.x, y: p.y }, stam: 50, ctx });
+  assert.equal(again.resumed, true); assert.equal(again.actor, a);
+  assert.equal(w.selfPayload(a).ack, -1, 'the welcome tells the new connection nothing of it is acknowledged yet');
+  const x0 = a.s.x; const late = w.stats.inputsLate;
+  assert.equal(w.input('r', [{ s: 0, x: 1, y: 0, w: 1 }, { s: 1, x: 1, y: 0, w: 1 }]), 2, 'both taken');
+  for (let i = 0; i < 3; i++) w.step();
+  assert.equal(w.stats.inputsLate, late); assert.equal(a.acked, 1); assert.ok(a.s.x > x0, 'it walked');
+});
