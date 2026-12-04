@@ -182,6 +182,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Crowds online: 200 players in one spot stay connected (SF-QA-021)
+
+A crowd no longer disconnects everyone, and its world update fits the budget again (`docs/qa/EXTREME_BETA_REGISTER_2026-12-02.md` SF-QA-021, backlog MP-03-01). Server only: the game client is unchanged.
+
+- **First view paced.** A character who arrives in a crowd is shown at most 40 bodies a tick, nearest first (`ENTER_PER_TICK`); 800 bodies arrive in under a second.
+- **Send queue counted in bytes.** A client is closed as a slow consumer only when a tick's messages pass 1 MB or the socket's own buffer is full, no longer at 512 small messages.
+- **Cheaper ticks.** Profiled first: the interest scan was two thirds of a crowd's tick, message text and socket writes most of the rest. Each viewer now checks "already shown?" with one array read (`Known`, indexed by the body's grid slot) and walks its known bodies only when someone may have left; a body's move row is made once a tick and written as text once for all viewers (`World.moveRow`, `encodeState`); a tick's messages to one client go out in one socket write.
+- **Measured** (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 600 piles at Saltmarsh Quay, bots in the same process): before, every bot was disconnected; the paced first view alone kept them connected at 29.7 ms a tick with 21 of 595 ticks over 50 ms; now 11.6 ms a tick, none over 50 ms, all 200 connected and seeing each other. The mixed 150-bot run: 4.2 ms.
+- Tests: `tests/server/unit/crowd.test.ts` (state text identical to `P.encode`, shared rows, a reused grid slot never reads as known, a teleport leaves the view), the paced first view in `tests/server/unit/movement.test.ts`.
+
 ## v0.157 — Inn chandeliers, and townsfolk upstairs
 
 The inns are lit from above and the upper floors are lived in (owner's choice, 2026-12-04).

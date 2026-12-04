@@ -21,7 +21,7 @@ Baseline of this check: main `6e8c5da` (v0.113, 2026-12-02). Audit baseline: `e5
 | SF-QA-017 | P1 | FIXED (multiplayer beta stage 1: `owResume` takes `you.nid`, resets the intent counter, closes stale panels; client-only, covered by the e2e reconnect path) | `src/online.js` owResume (W.nid never updated), owEnt, owCombat | 4 | Opus med | none |
 | SF-QA-019 | P2 | FIXED-TESTED (multiplayer beta stage 1: `tests/server/unit/items.test.ts` red then green) | `world.ts` add resume branch `had.info = o.info`; `gateway.ts` hello (wornOf from DB snapshot) | 4 | Opus med | none |
 | SF-QA-020 | P2 | FIXED (v0.122, #199) | `src/online.js` owCombat death text; `world.ts` die ~371-383 (corpse drop; `inventoryChanged(a,true)` without look change; stale comment on line 371) | 5 | Sonnet med | none |
-| SF-QA-021 | P1 scale gate | OPEN | `gateway.ts` MAX_OUTBOX=512 / send ~213; `world.ts` interest loop ~262-275 (one `actor.enter` per unknown actor) | 6 | Opus med | #140 adds load tests only |
+| SF-QA-021 | P1 scale gate | FIXED (MP-03-01 PR) | `gateway.ts` MAX_OUTBOX=512 / send ~213; `world.ts` interest loop ~262-275 (one `actor.enter` per unknown actor) | 6 | Opus med | #140 adds load tests only |
 
 Status vocabulary: OPEN, REPRODUCED, FIXED-TESTED, ALREADY FIXED, NOT REPRODUCED, INTENTIONAL, BLOCKED. Update this table in each fix PR.
 
