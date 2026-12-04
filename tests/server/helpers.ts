@@ -39,7 +39,8 @@ export async function startServer(env: Record<string, string> = {}, reuse: { dbU
     NODE_ENV: 'test', PORT: String(port), HOST: '127.0.0.1', PUBLIC_URL: origin, DATABASE_URL: dbUrl, DATABASE_SSL: 'off',
     SUPABASE_AUTH_URL: AUTH_URL, SUPABASE_ANON_KEY: devJwt('anon'), SUPABASE_SERVICE_ROLE_KEY: devJwt('service_role'),
     SESSION_ENCRYPTION_KEY: crypto.randomBytes(32).toString('base64'), OAUTH_GOOGLE_ENABLED: 'true', OAUTH_APPLE_ENABLED: 'true',
-    AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000', LOG_LEVEL: process.env.TEST_LOG_LEVEL || 'error',
+    AUTH_RATE_LIMIT_PER_MINUTE: '1000', RATE_LIMIT_PER_MINUTE: '100000',
+    WS_MAX_PER_ACCOUNT: '100', WS_MAX_PER_IP: '100000',   // every test socket comes from 127.0.0.1; admission.test.ts sets the real caps LOG_LEVEL: process.env.TEST_LOG_LEVEL || 'error',
   }, env) as any);
   const app = await buildApp(cfg);
   await app.app.listen({ host: '127.0.0.1', port });
