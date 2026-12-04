@@ -182,7 +182,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online characters can start in Abeerdoom
+## v0.158 — Online characters can start in Abeerdoom
 
 The database only allowed the five older towns as a starting town, so creating an online character in Abeerdoom (the capital and default start) failed with a server error. A new additive migration (`supabase/migrations/20261204160000_characters_abeerdoom_start.sql`) widens the check; no rows are touched. A server test creates an Abeerdoom character. The shared validation, spawns and protocol already listed Abeerdoom; no other town list was out of date.
 
