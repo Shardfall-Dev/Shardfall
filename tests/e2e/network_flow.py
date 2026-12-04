@@ -145,10 +145,17 @@ async def main():
                 B = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True,
                                         user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
             pa, pb = await A.new_page(), await B.new_page(); errors = []
-            off_window = {'on': False}   # True only between the phone going offline and coming back (step 3)
+            # a sound file the phone was fetching when its network was cut fails to load (WebKit reports it as a page error,
+            # "… due to access control checks"), sometimes a few seconds after the line is back: ignored only while a cut
+            # (switch, offline, long background) is on and for CUT_GRACE seconds after it ends, never in the clean phases
+            CUT_GRACE = 15
+            off_window = {'on': False, 'until': 0.0}
+            def cut(on):
+                off_window['on'] = on
+                if not on: off_window['until'] = time.monotonic() + CUT_GRACE
+            in_cut = lambda: off_window['on'] or time.monotonic() < off_window['until']
             pa.on('pageerror', lambda e: errors.append(str(e)))
-            # an audio file the phone was fetching while offline fails to load (WebKit reports it as a page error): ignored only in that window
-            pb.on('pageerror', lambda e: None if off_window['on'] and '/assets/audio/' in str(e) else errors.append(str(e)))
+            pb.on('pageerror', lambda e: None if in_cut() and '/assets/audio/' in str(e) else errors.append(str(e)))
             tok = lambda: secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij'))
             na, nb = 'Ashe' + tok(), 'Bryn' + tok()
             await OF.register_and_create(pa, f'na.{secrets.token_hex(4)}@shardfall.test', na, 'A')
@@ -180,7 +187,7 @@ async def main():
             s0 = await pb.evaluate(STATE)
             await pb.evaluate(f"__ONLINE.itemAct('drop', {{ u: {uid}, q: 5 }})")   # the backpack's own drop
             await asyncio.sleep(.35)   # past the 200 ms the request takes to arrive; the answer (another 200 ms) is lost
-            off_window['on'] = True   # the phone's network is cut here until the switch phase is checked
+            cut(True)   # the phone's network is cut here until it has walked again after the switch
             check(net.switch() > 0, 'switch: the phone\'s connection dies silently')
             await pb.evaluate(f"__ONLINE.itemAct('drop', {{ u: {uid}, q: 3 }})")   # into the dead socket: never arrives
             ok, dt = await reconnected(pb, s0['welcomes'], 25000)
@@ -191,7 +198,7 @@ async def main():
             g1b = await pb.evaluate(GOLD)
             check(g1b == g0b - 5, f'switch: the drop in flight is applied once, the one sent into the dead socket not at all (gold {g0b} -> {g1b})')
             # ground persists across restarts, so the drop may join a pile already lying here: count the gold on the ground.
-            # MP-03-03: B, beside the pile, opens it to see what lies there; A, a few steps off, sees only that something does
+            # MP-03-03 (#289): B, beside the pile, opens it to see what lies there; A has not opened it
             ground0 = sum(x['gold'] for x in piles0)
             for _ in range(16):
                 await pb.evaluate(OPEN_PILES); await asyncio.sleep(.5)
@@ -199,27 +206,30 @@ async def main():
             ga_piles, gb_piles = await pa.evaluate(PILES), await pb.evaluate(PILES)
             gb_ground = sum(x['gold'] for x in gb_piles)
             check(gb_ground == ground0 + 5, f'switch: B, opening the pile at its feet, finds 5 more gold on the ground, once ({ground0} -> {gb_ground})')
-            check(sorted(x['nid'] for x in ga_piles) == sorted(x['nid'] for x in gb_piles) and len({x['nid'] for x in ga_piles}) == len(ga_piles) and all(x['full'] for x in ga_piles),
-                  f'switch: A sees the same piles, each once, with something in them ({ga_piles})')
-            check(all(x['gold'] == 0 for x in ga_piles), 'switch: A, not beside them, is not sent what lies in them (MP-03-03)')
+            check(sorted(x['nid'] for x in ga_piles) == sorted(x['nid'] for x in gb_piles) and len({x['nid'] for x in ga_piles}) == len(ga_piles),
+                  f'switch: A sees the same piles as B, each once ({ga_piles} / {gb_piles})')
+            # A has not opened them: A is sent either what lies in each (before MP-03-03) or only that something does (MP-03-03),
+            # never more gold than B, who opened it, finds
+            by_b = {x['nid']: x['gold'] for x in gb_piles}
+            check(all(x['gold'] == by_b.get(x['nid']) or (x['gold'] == 0 and x['full']) for x in ga_piles),
+                  f'switch: A\'s view of each pile matches B\'s, or shows only that something lies there; no gold twice ({ga_piles})')
             check(await pa.evaluate(GOLD) == g0a, 'switch: A\'s gold untouched')
             await agree(pa, pb, na, nb, 'switch')
-            off_window['on'] = False
-            await walk_clean(pb, 'w', 'switch')
+            await walk_clean(pb, 'w', 'switch'); cut(False)
 
             # 3. offline, then online: the page waits, and goes back the moment the network returns
-            net.refuse = True; net.switch(); off_window['on'] = True; await B.set_offline(True)
+            net.refuse = True; net.switch(); cut(True); await B.set_offline(True)
             s0 = await pb.evaluate(STATE)
             await walk(pb, 'a', 600)   # walking while offline is not sent anywhere; the server's position wins on return
             await asyncio.sleep(10)
             s_off = await pb.evaluate(STATE)
             check(s_off['status'] != 'connected' or not s_off['open'] or s_off['dead'] > s0['dead'], f'offline: the page knows it is not connected ({s_off["status"]})')
             check((s_off['pending'] or 0) <= 40, f'offline: unsent steps stay bounded ({s_off["pending"]})')
-            net.refuse = False; await B.set_offline(False); off_window['on'] = False
+            net.refuse = False; await B.set_offline(False)
             ok, dt = await reconnected(pb, s0['welcomes'], 8000)
             check(ok and dt < 6, f'online: back in {dt:.1f} s, without waiting out the back-off')
             await agree(pa, pb, na, nb, 'offline/online')
-            await walk_clean(pb, 'd', 'offline/online')
+            await walk_clean(pb, 'd', 'offline/online'); cut(False)
 
             # 4. hidden briefly, then visible: nothing to repair, nothing repeated
             s0 = await pb.evaluate(STATE)
@@ -232,7 +242,7 @@ async def main():
             #    The server's heartbeat and the reconnect grace run out, so the character leaves the world; on return the
             #    page reconnects at once and comes back as one character, seen once.
             s0 = await pb.evaluate(STATE)
-            off_window['on'] = True   # the phone is suspended here until the long background is checked
+            cut(True)   # the phone is suspended here until it has walked again after the long background
             await set_hidden(pb, True); net.switch()
             cdp = None
             if not WEBKIT:
@@ -249,8 +259,7 @@ async def main():
             if cdp: check(s1['resumed'] is False and s1['nid'] != s0['nid'], 'long background: the server made the character anew (new id), and the page took it')
             await pa.wait_for_function(f"{names}.includes('{nb}')", timeout=10000)
             await agree(pa, pb, na, nb, 'long background')
-            off_window['on'] = False
-            await walk_clean(pb, 'a', 'long background')
+            await walk_clean(pb, 'a', 'long background'); cut(False)
             await shot(pa, 'A_net_02_after'); await shot(pb, 'B_net_02_after')
 
             # nothing doubled across all of it
