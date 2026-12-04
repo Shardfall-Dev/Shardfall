@@ -13,6 +13,8 @@ const uniq = (p: string) => p + crypto.randomBytes(3).toString('hex').replace(/\
 async function player(tag: string) { const u = await signUp(srv); const ch = (await u.c.post(RT, creation(uniq(tag)))).json.character; return Object.assign(u, { ch }); }
 async function join(p: { c: Client; ch: any }) { const { w } = await WsClient.open(srv, p.c); assert.ok(w); w!.send('hello', { characterId: p.ch.id }); const welcome = await w!.wait(m => m.type === 'welcome'); return { w: w!, welcome }; }
 const rows = async (id: string) => (await srv.db.query('select id, container, slot, item_def, qty from game.items where character_id = $1 order by id', [id])).rows;
+/* MP-03-03: a viewer is told only that remains hold something; it opens them beside them to learn what */
+async function look(w: WsClient, nid: number) { w.send('item', { op: 'open', from: nid }); return (await w.wait(m => m.type === 'remains' && m.p.nid === nid && m.p.open, 5000)).p.items as any[]; }
 async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(150); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
 
 test('the live inventory follows the welcome; unequip and equip are saved to the database at once', async () => {
@@ -37,7 +39,9 @@ test('drop and take: a pile another character sees; the items move in the databa
   const unitsOf = async (def: string) => Number((await srv.db.query('select coalesce(sum(qty), 0) as n from game.items where character_id = any($1) and item_def = $2', [[a.ch.id, b.ch.id], def])).rows[0].n);
   const units0 = await unitsOf(thing.itemDef);
   assert.equal(await cmd(A.w, { op: 'drop', item: thing.id }), null);
-  const seen = await B.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains', 5000); assert.ok(seen.p.items.some((i: any) => i.id === thing.id));
+  const seen = await B.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains', 5000);
+  assert.equal(seen.p.full, true); assert.equal(seen.p.items, undefined, 'the announcement never lists the contents (MP-03-03)');
+  assert.ok((await look(B.w, seen.p.nid)).some((i: any) => i.id === thing.id), 'opened beside it, the finder sees the item');
   await sleep(300); assert.equal((await rows(a.ch.id)).length, total - 1, 'gone from the dropper');
   assert.equal(await cmd(B.w, { op: 'take', from: seen.p.nid, item: thing.id }), null, 'the finder stands on the same spot');
   await sleep(400);
@@ -77,7 +81,8 @@ test('SF-QA-014: a stack split between two finders keeps unique ids and both own
   const heldA = invA.p.pack.filter((i: any) => i.itemDef === def).reduce((s: number, i: any) => s + i.qty, 0);
   assert.equal(await unitsOf(), heldA);
   assert.equal(await cmd(A.w, { op: 'drop', item: stack.id }), null);
-  const pile = await B.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains' && m.p.items.some((i: any) => i.id === stack.id), 5000);
+  const pile = await B.w.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains', 5000);
+  assert.ok((await look(B.w, pile.p.nid)).some((i: any) => i.id === stack.id));
   const part = 1;
   assert.equal(await cmd(B.w, { op: 'take', from: pile.p.nid, item: stack.id, qty: part }), null, 'the finder takes part of it');
   assert.equal(await cmd(A.w, { op: 'take', from: pile.p.nid, item: stack.id }), null, 'the dropper takes the rest back');

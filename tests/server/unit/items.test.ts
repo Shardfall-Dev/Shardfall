@@ -81,10 +81,11 @@ test('drop makes a pile at your feet (one pile per spot), others see it, and tak
   const q = stack.qty; assert.equal(w.item('Drop', { op: 'drop', item: stack.sid, qty: 1 }), null);
   assert.equal(stack.qty, q - 1); assert.equal(w.remains.size, 1); const pile = [...w.remains.values()][0];
   assert.equal(pile.pile, true); assert.equal(pile.cont.items[0].qty, 1); assert.notEqual(pile.cont.items[0].sid, stack.sid, 'the split-off unit has its own id');
-  w.step(); assert.ok(out.some(m => m[0] === b && m[1] === 'actor.enter' && m[2].kind === 'remains' && m[2].nid === pile.nid && m[2].items.length === 1));
+  w.step(); assert.ok(out.some(m => m[0] === b && m[1] === 'actor.enter' && m[2].kind === 'remains' && m[2].nid === pile.nid && m[2].full === true && !('items' in m[2])), 'announced without its contents (MP-03-03)');
   const other = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade && i !== stack); assert.equal(w.item('Drop', { op: 'drop', item: other.sid }), null);
   assert.equal(w.remains.size, 1, 'the second drop joins the same pile'); assert.equal(pile.cont.items.length, 2);
-  assert.ok(out.some(m => m[0] === b && m[1] === 'remains' && m[2].nid === pile.nid && m[2].items.length === 2), 'viewers get the new contents');
+  assert.ok(!out.some(m => m[0] === b && m[1] === 'remains' && m[2].nid === pile.nid && m[2].items), 'a viewer who has not opened it is not told what was added');
+  assert.ok(!out.some(m => m[1] === 'remains' && m[2].nid === pile.nid && m[2].items), 'nobody has opened it, so nobody is sent its contents');
   assert.match(w.item('Seer', { op: 'take', from: pile.nid, item: pile.cont.items[0].sid })!, /within/, 'from 3 tiles away: too far');
   assert.equal(w.item('Drop', { op: 'takeall', from: pile.nid }), null);
   assert.deepEqual(units(allItems(a.ch)), before, 'every unit is back'); assert.equal(w.remains.size, 0, 'an emptied pile goes');
@@ -145,6 +146,40 @@ test('death away from protected ground leaves a body with the tradeable belongin
   for (let i = 0; i < 260; i++) w.step(); assert.equal(w.resurrect('Fallen', 'bound'), null);
   a.s.x = body.s.x + .5; a.s.y = body.s.y;   // walked back to the body
   assert.equal(w.item('Fallen', { op: 'takeall', from: body.nid }), null); assert.equal(body.cont.items.length, 0, 'everything taken back');
+});
+
+test('MP-03-03: remains contents go only to those who open them beside them; others in view learn only full or empty', () => {
+  const { w, out } = world(12); const o = openPatch(14);
+  const a = join(w, 'Dropper', o.x, o.y); const b = join(w, 'Looker', o.x + 2.5, o.y); const c = join(w, 'Far', o.x + 9, o.y); pop(w).clear();
+  const parse = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'item', p }));
+  assert.ok(parse({ op: 'open', from: 3 }).ok); assert.equal(parse({ op: 'open' }).ok, false, 'open needs the remains id');
+  w.step(); out.length = 0;
+  const thing = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade); assert.equal(w.item('Dropper', { op: 'drop', item: thing.sid }), null);
+  const pile = [...w.remains.values()][0]; w.step();
+  for (const v of [a, b, c]) { const e = out.find(m => m[0] === v && m[1] === 'actor.enter' && m[2].nid === pile.nid); assert.ok(e, v.characterId + ' sees the pile'); assert.equal(e![2].full, true); assert.equal('items' in e![2], false, 'never the items'); }
+  assert.ok(!out.some(m => m[1] === 'remains' && m[2].items), 'no contents to anyone yet');
+  assert.match(w.openRemains('Far', pile.nid)!, /closer/, 'too far to look inside');
+  out.length = 0; assert.equal(w.openRemains('Looker', pile.nid), null);
+  const seen = last(out, b, 'remains'); assert.ok(seen.open && seen.items.length === 1 && seen.items[0].id === thing.sid, 'the looker sees what lies there');
+  assert.ok(!out.some(m => m[0] !== b), 'nobody else is told');
+  out.length = 0; const more = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade && i !== thing); assert.equal(w.item('Dropper', { op: 'drop', item: more.sid }), null);
+  assert.equal(last(out, b, 'remains').items.length, 2, 'the looker hears each change while beside it');
+  assert.ok(!out.some(m => m[1] === 'remains' && m[0] !== b), 'still full: the others hear nothing');
+  b.s.x = o.x + 6; out.length = 0;   // the looker walks off (still in view)
+  const third = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].trade); assert.equal(w.item('Dropper', { op: 'drop', item: third.sid }), null);
+  assert.ok(!out.some(m => m[0] === b && m[1] === 'remains'), 'gone out of reach: no more contents');
+  assert.equal(pile.watch.has('Looker'), false, 'and no longer watching');
+  assert.equal(w.item('Dropper', { op: 'takeall', from: pile.nid }), null); assert.equal(w.remains.has(pile.nid), false);
+  // creature remains: emptied, everyone in view hears only that they are empty now
+  const r = (w as any).addRemains('realm', { name: 'rat remains', items: [SF.newItem('gold', 4)], x: o.x + .5, y: o.y, sect: 0, life: ITEMS.corpseLife, mon: 'rat' });
+  w.step(); out.length = 0; assert.equal(w.item('Dropper', { op: 'takeall', from: r.nid }), null);
+  assert.deepEqual(last(out, c, 'remains'), { nid: r.nid, full: false }, 'the far one: empty now, nothing more');
+  assert.equal(last(out, a, 'remains').items.length, 0, 'the taker sees what is left');
+  // someone else's body cannot be looked into; a ghost cannot look
+  (w as any).damagePlayer(b, 9999, 'test'); const body = [...w.remains.values()].find(x => x.owner === 'Looker')!; assert.ok(body);
+  a.s.x = body.s.x + 1; a.s.y = body.s.y; w.step(); assert.match(w.openRemains('Dropper', body.nid)!, /only they/);
+  b.s.x = body.s.x; b.s.y = body.s.y; assert.match(w.item('Looker', { op: 'open', from: body.nid })!, /Ghosts/);
+  assert.match(w.openRemains('Dropper', 999999)!, /gone/);
 });
 
 test('death on protected ground keeps the belongings', () => {
