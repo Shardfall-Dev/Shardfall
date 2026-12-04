@@ -113,3 +113,16 @@ test('a restart saves every position', async () => {
   assert.ok(Math.abs(row.y - st.p.you.y) < 0.001, 'saved on shutdown');
   await s2.close();
 });
+
+/* SF-QA-016 / 017 over the real gateway: a reloaded page reconnects inside the grace and numbers its intents from 0 again. */
+test('SF-QA-016: a page reloaded within the grace walks again: its intents from 0 are taken, the welcome acknowledges none yet', async () => {
+  const a = await player('Reload'); const A = await join(a);
+  const r = await walk(A.w, 0, 30, { x: 1, y: .5 }); await A.w.wait(m => m.type === 'state' && m.p.you.ack === r.last, 3000);
+  A.w.ws.terminate(); await sleep(300);
+  const B = await join(a); assert.equal(B.welcome.p.resumed, true); assert.equal(B.welcome.p.you.ack, -1);
+  assert.equal(B.welcome.p.you.nid, A.welcome.p.you.nid, 'same body inside the grace');
+  const r2 = await walk(B.w, 0, 6, { x: -1, y: -.5 });
+  const st = await B.w.wait(m => m.type === 'state' && m.p.you.ack === r2.last, 3000);
+  assert.ok(Math.hypot(st.p.you.x - B.welcome.p.you.x, st.p.you.y - B.welcome.p.you.y) > .2, 'it walked');
+  B.w.close();
+});
