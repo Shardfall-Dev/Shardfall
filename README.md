@@ -182,6 +182,10 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Playtest fix: merchants pay for weapon quality
+
+A coverage playtest of v0.154 (`docs/qa/playtest-2026-12-04.md`) found that merchant buy-back ignored material, quality and wear for weapons. Crafted weapons now follow the same modest rule as armour (owner, 2026-12-03): a premium for better material and quality, capped at x2, halved by wear. The item card shows what a merchant would pay for a weapon too. Tools and everything that is not gear are unchanged.
+
 ## v0.154 — Abeerdoom masterplan: building shapes on purpose
 
 The city masterplan now says how Abeerdoom (and every town after it) uses the new building shapes: both orientations, gable doors, doors on any wall and L shapes ("mix n match", owner 2026-12-03). The rules are in `docs/design/abeerdoom-urban-masterplan/MASTERPLAN.md` §10: a door faces the street that serves it, orientation follows the frontage, corners turn with an L or a gable door, the formal buildings (castle, banks, temple, Mint) keep their single axis door, and no more than three neighbours in a row look alike. Applied where the layout gains from it:
