@@ -9,7 +9,7 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
-import { rollLoot, rowsOf, allItems, ITEMS, wear } from '../../../server/src/world/items';
+import { rollLoot, rowsOf, allItems, ITEMS, wear, wornOf } from '../../../server/src/world/items';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -242,4 +242,14 @@ test('SF-QA-014: three looters, take-all, merging into an own stack, drop splits
   assert.equal(w.item('Lo2', { op: 'take', from: dp.nid, item: dp.cont.items.find((i: any) => i.qty === 7).sid, qty: 3 }), null);
   const bs = b.ch.pack.items.find((i: any) => i.id === 'arrow'); assert.equal(w.item('Lo2', { op: 'split', item: bs.sid, qty: 5 }), null);
   assert.deepEqual(dupes(sidsOf(w)), [], 'after drops, takes and splits');
+});
+
+/* SF-QA-019: a reconnect brings info read from the saved rows; the look others see must stay the live one. */
+test('SF-QA-019: a resumed character keeps its live look, not the equipment in the hello’s saved rows', () => {
+  const { w } = world(); const o = openPatch(8); const a = join(w, 'Look', o.x, o.y);
+  const live = JSON.stringify(wornOf(a.ch)); assert.notEqual(live, '{}', 'the fighter wears something');
+  w.detach('Look');
+  const r = w.add({ characterId: 'Look', accountId: 'acc-Look', realmId: 'realm', info: { characterId: 'Look', name: 'Look', body: 'male', appearance: {}, title: null, town: 'quay', equip: { helm: { id: 'stale' } } }, position: { x: o.x, y: o.y }, stam: 10, ctx: a.ctx });
+  assert.equal(r.resumed, true); assert.equal(JSON.stringify(r.actor.info.equip), live);
+  assert.equal(JSON.stringify(w.playerPayload(r.actor).equip), live);
 });

@@ -17,10 +17,10 @@ Baseline of this check: main `6e8c5da` (v0.113, 2026-12-02). Audit baseline: `e5
 | SF-QA-023 | P1 candidate | OPEN | `economy.ts` train 68-73; `world.ts` counter ~547-549; `service.ts` savePositions/saveInventory | 2 (with 018) | Opus med | none |
 | SF-QA-015 | P1 | FIXED-TESTED (Stage 3 PR: red then green in `tests/server/net-order.test.ts`, browser check in `tests/e2e/online_flow.py`) | `gateway.ts` send/write/flush ~209-229; `src/online.js` ~103-105 | 3 | Opus med | none |
 | SF-QA-022 | P1 candidate | FIXED-TESTED (Stage 3 PR: live resync, no DB read, `tests/server/net-order.test.ts`; browser rebuild in `tests/e2e/online_flow.py`) | `gateway.ts` resync ~123; `src/online.js` ~104-105 | 3 (after 015) | Opus med | none |
-| SF-QA-016 | P1 | OPEN | `world.ts` add resume ~190-192, input ~215; `src/online.js` owEnter seq:0, owResume | 4 | Opus med | none |
-| SF-QA-017 | P1 | OPEN | `src/online.js` owResume (W.nid never updated), owEnt, owCombat | 4 | Opus med | none |
-| SF-QA-019 | P2 | OPEN | `world.ts` add resume branch `had.info = o.info`; `gateway.ts` hello (wornOf from DB snapshot) | 4 | Opus med | none |
-| SF-QA-020 | P2 | OPEN | `src/online.js` owCombat death text; `world.ts` die ~371-383 (corpse drop; `inventoryChanged(a,true)` without look change; stale comment on line 371) | 5 | Sonnet med | none |
+| SF-QA-016 | P1 | FIXED-TESTED (multiplayer beta stage 1: `tests/server/unit/movement.test.ts` red then green; gateway reload walk in `tests/server/movement.test.ts`) | `world.ts` add resume ~190-192, input ~215; `src/online.js` owEnter seq:0, owResume | 4 | Opus med | none |
+| SF-QA-017 | P1 | FIXED (multiplayer beta stage 1: `owResume` takes `you.nid`, resets the intent counter, closes stale panels; client-only, covered by the e2e reconnect path) | `src/online.js` owResume (W.nid never updated), owEnt, owCombat | 4 | Opus med | none |
+| SF-QA-019 | P2 | FIXED-TESTED (multiplayer beta stage 1: `tests/server/unit/items.test.ts` red then green) | `world.ts` add resume branch `had.info = o.info`; `gateway.ts` hello (wornOf from DB snapshot) | 4 | Opus med | none |
+| SF-QA-020 | P2 | FIXED (v0.122, #199) | `src/online.js` owCombat death text; `world.ts` die ~371-383 (corpse drop; `inventoryChanged(a,true)` without look change; stale comment on line 371) | 5 | Sonnet med | none |
 | SF-QA-021 | P1 scale gate | OPEN | `gateway.ts` MAX_OUTBOX=512 / send ~213; `world.ts` interest loop ~262-275 (one `actor.enter` per unknown actor) | 6 | Opus med | #140 adds load tests only |
 
 Status vocabulary: OPEN, REPRODUCED, FIXED-TESTED, ALREADY FIXED, NOT REPRODUCED, INTENTIONAL, BLOCKED. Update this table in each fix PR.

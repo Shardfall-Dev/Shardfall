@@ -190,7 +190,14 @@ export class World {
   /* add(…) a character to the world (or return it if already there: a reconnect or a takeover) */
   add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null }): { actor: Actor; resumed: boolean } {
     const had = this.actors.get(o.characterId);
-    if (had) { had.viewing = true; had.known = new Set(); had.inputs = []; had.info = o.info; return { actor: had, resumed: true }; }
+    if (had) {
+      // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
+      // the old numbering is forgotten, or a reloaded page (which starts again at 0) would have every step dropped as late
+      had.viewing = true; had.known = new Set(); had.inputs = []; had.lastSeq = -1; had.acked = -1; had.credit = 0;
+      // the look others see is the live one: the saved rows the hello read can be older than what the character wears (SF-QA-019)
+      had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
+      return { actor: had, resumed: true };
+    }
     const p = this.resolvePosition(o.position, o.info.town);
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
