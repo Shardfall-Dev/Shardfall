@@ -90,7 +90,11 @@ the server tells connected clients it is restarting (`kicked: server_restart`) a
   reconnects, refused messages, world ticks and tick overruns. Fly's dashboard shows request rates and memory; logs are JSON
   (pino) with request ids and no secrets.
 - **Abuse**: rate limits are per IP (sign-in 10/min, overall 300/min) and per session (character creation). Behind a proxy set
-  `TRUST_PROXY=true` so the real client IP is used.
+  `TRUST_PROXY=true` so the real client IP is used. Game sockets (MP-01-03): at most 3 per account (`WS_MAX_PER_ACCOUNT`), 30 per
+  client address (`WS_MAX_PER_IP`; without `TRUST_PROXY` behind a proxy every player shares the proxy's address and the 31st is
+  refused), 2000 per process (`WS_MAX_CONNECTIONS`, answered 1013 "server full"), and a socket must say hello within 10 s
+  (`WS_HELLO_SECONDS`). Refusals are counted in `/api/ready` and `/api/metrics` (`refusedAccount`, `refusedIp`, `refusedFull`,
+  `helloTimeouts`). Never set `TRUST_PROXY` on a server players reach directly: anyone could then claim any address.
 
 ## Rollback
 

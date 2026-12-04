@@ -51,8 +51,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Acceptance** CI fails if the committed build and `server/data` manifest differ; an old client against a new server is refused before any mutation; build display version is independent from protocol and schema versions.
 - **Tests** unit test for manifest hashing; integration test with a forged older manifest; e2e still green.
 
-### MP-01-03 Connection admission limits
-- **Priority** P1 · **Model** Sonnet medium · **Status** READY
+### MP-01-03 Connection admission limits — DONE
+- **Priority** P1 · **Model** Sonnet medium · **Status** DONE (vNEXT): `cfg.admission` (`WS_MAX_PER_ACCOUNT` 3, `WS_MAX_PER_IP` 30, `WS_MAX_CONNECTIONS` 2000, `WS_HELLO_SECONDS` 10). Counted in `Gateway.open` (no interleaving), per-address also refused at the upgrade (429) before the session read. Over the account or address cap: close 4009 `TOO_MANY` (the page stops retrying and says why); server full: 1013 `server full` (the page retries with back-off); no hello in time: 1008. Address = Fastify `request.ip`, so `TRUST_PROXY` decides. Counters `refusedAccount`, `refusedIp`, `refusedFull`, `helloTimeouts`. Tests `tests/server/admission.test.ts`.
 - **Description** Cap sockets per account (e.g. 3) and per IP, a `hello` deadline (e.g. 10 s), and a server-wide cap answered with 1013 "server full". Trusted-proxy config for the client IP.
 - **Evidence** R-09, `gateway.ts:131-140`. **Files** `gateway.ts`, `config/index.ts`, `tests/server/realtime.test.ts`.
 - **Acceptance** the fourth socket of one account is refused; an idle socket without hello is closed; caps are config.
