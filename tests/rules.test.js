@@ -64,6 +64,12 @@ eq(+SF.itemKg({ id: 'sword', qty: 1, kgMul: .8 }).toFixed(2), 2, 'golden sword i
   eq(rk(D.hd1.ore) > rk(SF.REGIONS[2].ore) && rk(D.hd3.ore) > rk(SF.REGIONS[3].ore), true, 'level 1 beats the G2 frontier table, level 3 beats G3 (the Bell seams)');
   eq((D.hd1.ore.valorite || 0) === 0 && D.hd3.ore.valorite < 25, true, 'no valorite on the first level; under a quarter of the specialty rolls even at the bottom');
   eq(D.hd1.stock < D.hd2.stock && D.hd2.stock < D.hd3.stock && D.hd1.stock > SF.REGIONS[3].stock, true, 'deeper faces hold more strokes, all more than a surface seam'); }
+// Liar's Keep ore (tier 2): whole tables of real metals, better deeper, between the surface tiers and Hollowdeep, no valorite
+{ const D = SF.DUNGEON_ORE, rk = SF.oreRank;
+  for (const z of ['lk1', 'lk2', 'lk3']) eq([Object.values(D[z].ore).reduce((a, b) => a + b, 0), Object.keys(D[z].ore).every(k => SF.METAL[k]), D[z].ore.valorite || 0], [100, true, 0], z + ' ore table sums to 100, names real metals, holds no valorite');
+  eq(rk(D.lk1.ore) < rk(D.lk2.ore) && rk(D.lk2.ore) < rk(D.lk3.ore), true, `Liar's Keep: better ore deeper (${rk(D.lk1.ore).toFixed(2)} < ${rk(D.lk2.ore).toFixed(2)} < ${rk(D.lk3.ore).toFixed(2)})`);
+  eq(rk(D.lk1.ore) > rk(SF.REGIONS[1].ore) && rk(D.lk3.ore) < rk(D.hd1.ore), true, "Liar's Keep sits between the G1 table and Hollowdeep's first level");
+  eq(D.lk1.stock < D.lk2.stock && D.lk2.stock < D.lk3.stock && D.lk3.stock < D.hd1.stock, true, "Liar's Keep faces hold more strokes deeper, fewer than Hollowdeep's"); }
 // SF-QA-010: potion, tonic and flask cooldowns and the shared consumable gap survive a save as seconds left, validated on load
 { const ok = typeof SF.consumeCdSave === 'function' && typeof SF.consumeCdLoad === 'function'; eq(ok, true, 'SF-QA-010: consumable cooldowns have a save and a load');
   if (ok) {
