@@ -19,10 +19,10 @@ Lightweight and in-process: `server/src/metrics.ts`, no collector, no new servic
 | `gc`, `memory`, `cpu` | GC count, major count, total and longest pause; rss, heap, external; CPU share since start. |
 | `commands` | receipt-to-handled latency over the last 2 400 messages and per type (a `move` is only queued here; `hello` includes its database reads); `rejects` counts error codes sent to clients and `refused:<type>` combat/item refusals (at most 64 distinct codes). |
 | `net` | bytes and messages in and out, `slowConsumers` (connections closed for a full send queue or socket buffer). |
-| `realtime` | connections, send-queue depth (total, max, limit), bytes buffered in sockets, movement intents queued (total, max), bytes out per connection per second (avg, p95, max). The send queue is flushed every tick, so its age is at most one tick. |
+| `saveQueue` | the gateway's ordered save queue (characters' items and positions, the world's own saves): `depth` (waiting or running), `oldestAgeMs`, jobs completed and failed, `waitMs` (queued until started) and `runMs` percentiles. |
+| `realtime` | connections, send-queue depth (messages, KB total and max, limit in KB), bytes buffered in sockets, movement intents queued (total, max), bytes out per connection per second (avg, p95, max). The send queue is flushed every tick, so its age is at most one tick. |
 | `db` | query latency (p50 / p95 / p99 / max over the last 2 400), count, errors, slow queries (> 250 ms), pool total / idle / waiting. Pool queries and transaction clients are both timed. |
 
 ## Not measured yet
 
-- Save-queue depth and oldest age (`Gateway.queue`): left out on purpose while persistence PRs (#276, #278, ack-after-commit) touch that code. Add it when they have merged.
 - The load generator still runs in the server's process, so event-loop and CPU numbers include the bots; the child-process split from the backlog is a follow-up.

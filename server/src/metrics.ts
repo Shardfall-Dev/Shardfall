@@ -40,6 +40,16 @@ export class Metrics {
   ticks = 0; overruns = 0; maxTickMs = 0; tickBudgetMs = 50;
   private systems = new Map<string, Acc>(); private commands = new Map<string, Acc>();
   rejects: Record<string, number> = {};
+  /* the gateway's ordered save queue: jobs waiting or running (depth, oldest age), time waited before starting, time running */
+  private saves = new Map<number, number>(); private saveSeq = 0; saveWaitMs = new Ring(); saveRunMs = new Ring(); saveDone = 0; saveFailed = 0;
+  /* a job joins the queue; the returned function wraps it: it notes when it starts, how long it ran and whether it failed */
+  saveJob<T>(job: () => Promise<T>): () => Promise<T> {
+    const id = ++this.saveSeq, t0 = performance.now(); this.saves.set(id, t0);
+    return async () => {
+      const t1 = performance.now(); this.saveWaitMs.add(t1 - t0);
+      try { const r = await job(); this.saveDone++; return r; } catch (e) { this.saveFailed++; throw e; } finally { this.saveRunMs.add(performance.now() - t1); this.saves.delete(id); }
+    };
+  }
   bytesIn = 0; bytesOut = 0; msgsIn = 0; msgsOut = 0; slowConsumers = 0;
   db = { queries: 0, errors: 0, slow: 0, slowMs: 250 };
   private gc = { count: 0, totalMs: 0, maxMs: 0, major: 0 };
@@ -100,6 +110,7 @@ export class Metrics {
       memory: { rssMB: Math.round(mem.rss / 1048576), heapUsedMB: Math.round(mem.heapUsed / 1048576), heapTotalMB: Math.round(mem.heapTotal / 1048576), externalMB: Math.round(mem.external / 1048576) },
       cpu: { share: r3((cpu.user + cpu.system) / Math.max(1, wall)) },
       commands: { window: this.cmdMs.stats(), byType: accOut(this.commands), rejects: { ...this.rejects } },
+      saveQueue: (() => { let oldest = 0; const now = performance.now(); for (const t of this.saves.values()) { oldest = now - t; break; } return { depth: this.saves.size, oldestAgeMs: r3(oldest), completed: this.saveDone, failed: this.saveFailed, waitMs: this.saveWaitMs.stats(), runMs: this.saveRunMs.stats() }; })(),
       net: { bytesIn: this.bytesIn, bytesOut: this.bytesOut, msgsIn: this.msgsIn, msgsOut: this.msgsOut, slowConsumers: this.slowConsumers },
       db: { queries: this.db.queries, errors: this.db.errors, slow: this.db.slow, slowOverMs: this.db.slowMs, latency: this.dbMs.stats(), pool: dbPool ?? null },
       ...g,
@@ -111,7 +122,7 @@ export class Metrics {
     const s = this.snapshot() as any, net = s.realtime || {};
     return { uptimeS: s.uptimeS, ticks: s.tick.ticks, tickAvgMs: s.tick.window.avg, tickP95Ms: s.tick.window.p95, tickP99Ms: s.tick.window.p99, tickMaxMs: s.tick.maxMs, overruns: s.tick.overruns,
       lateP99Ms: s.tick.lateness.p99, loopP99Ms: s.eventLoop?.p99Ms ?? null, loopMaxMs: s.eventLoop?.maxMs ?? null, gcMs: s.gc.totalMs, gcMajor: s.gc.major, rssMB: s.memory.rssMB, heapMB: s.memory.heapUsedMB,
-      cmdP99Ms: s.commands.window.p99, dbP95Ms: s.db.latency.p95, dbP99Ms: s.db.latency.p99, dbErrors: s.db.errors, connections: net.connections ?? null, outboxMax: net.outboxMax ?? null,
+      cmdP99Ms: s.commands.window.p99, dbP95Ms: s.db.latency.p95, dbP99Ms: s.db.latency.p99, dbErrors: s.db.errors, connections: net.connections ?? null, outboxMaxKB: net.outboxMaxKB ?? null, saveDepth: s.saveQueue.depth, saveOldestMs: s.saveQueue.oldestAgeMs, saveWaitP99Ms: s.saveQueue.waitMs.p99,
       kBOut: Math.round(s.net.bytesOut / 1024), kBIn: Math.round(s.net.bytesIn / 1024), rejects: s.commands.rejects };
   }
 

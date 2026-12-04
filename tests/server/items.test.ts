@@ -13,7 +13,7 @@ const uniq = (p: string) => p + crypto.randomBytes(3).toString('hex').replace(/\
 async function player(tag: string) { const u = await signUp(srv); const ch = (await u.c.post(RT, creation(uniq(tag)))).json.character; return Object.assign(u, { ch }); }
 async function join(p: { c: Client; ch: any }) { const { w } = await WsClient.open(srv, p.c); assert.ok(w); w!.send('hello', { characterId: p.ch.id }); const welcome = await w!.wait(m => m.type === 'welcome'); return { w: w!, welcome }; }
 const rows = async (id: string) => (await srv.db.query('select id, container, slot, item_def, qty from game.items where character_id = $1 order by id', [id])).rows;
-async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(150); const r = w.msgs.find(m => m.id === id && m.type === 'combat'); return r ? r.p.reason : null; }
+async function cmd(w: WsClient, p: any) { const id = w.send('item', p); await sleep(150); const r = w.msgs.find(m => m.id === id && m.type === 'combat' && m.p.k === 'refused'); return r ? r.p.reason : null; }
 
 test('the live inventory follows the welcome; unequip and equip are saved to the database at once', async () => {
   const a = await player('Keeper'); const { w, welcome } = await join(a);

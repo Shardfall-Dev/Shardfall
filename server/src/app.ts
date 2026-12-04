@@ -23,6 +23,7 @@ import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
 import { Living } from './world/living';
 import { PgWorldStore } from './world/store';
+import { auditGround } from './world/ground';
 import { registerGmRoutes } from './gm/routes';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
@@ -59,10 +60,14 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
      world is never replaced by a fresh one because the database was away. */
   let living: Living | null = null;
   if (cfg.creatures) {
-    living = new Living(world, new PgWorldStore(db), { log: (level, msg, extra) => app.log[level](extra || {}, 'living world: ' + msg) });
+    living = new Living(world, new PgWorldStore(db), { log: (level, msg, extra) => app.log[level](extra || {}, 'living world: ' + msg),
+      queue: job => gateway.enqueue(job) });   // MP-02-02: the world's saves and the characters' saves share one ordered queue
     try {
       const realms = (await db.query(`select id from game.realms where status <> 'offline' order by sort, id`)).rows.map((r: any) => r.id as string);
       await living.boot(realms);
+      const twice = await auditGround(world, db);   // MP-02-02: nothing lies on the ground that a character also holds
+      if (twice) app.log.error({ items: twice }, 'living world: items found both on the ground and with a character; the ground copies were removed');
+      gateway.attachLiving(living);   // MP-02-01: character and item writes carry the realm's epoch; a replaced process stops serving
     } catch (e) {
       if (!opts.db) await db.end().catch(() => {});
       throw new Error('the living world could not be restored (' + (e as Error).message + '). Is the database reachable and migrated (npm run migrate)?');
@@ -94,6 +99,10 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   });
   app.setNotFoundHandler((req, reply) => reply.code(404).send({ error: { code: 'not_found', message: 'Not found.' } }));
 
+  /* MP-02-01: a replaced process changes nothing more over HTTP either (character create/delete/restore, account changes) */
+  app.addHook('preHandler', async (req, reply) => {
+    if (living && living.stats.fenced && req.method !== 'GET' && req.method !== 'HEAD' && req.url.startsWith('/api/')) return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Try again in a moment.' } });
+  });
   const endSessions = (ids: string[]) => gateway.closeSessions(ids);
   registerAuthRoutes(app, cfg, db, sessions, guards, endSessions);
   registerAccountRoutes(app, cfg, db, sessions, guards, endSessions, id => gateway.closeAccount(id));
@@ -121,6 +130,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
     try { await auth.health(); out.auth = true; } catch { /* reported below */ }
     out.realtime = gateway.stats(); out.world = world.stats; out.living = living ? living.info() : null;
+    out.saving = gateway.degraded();   // MP-02-03: characters whose item write failed and is being retried (their item and counter commands wait)
     return reply.code(out.db && out.auth ? 200 : 503).send(out);
   });
 

@@ -69,8 +69,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 
 ## Stage 02 — durable persistence and anti-duplication
 
-### MP-02-01 ★ Realm fencing on every durable write — NEXT
-- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** NEXT
+### MP-02-01 ★ Realm fencing on every durable write — DONE
+- **Priority** P0 · **Department** persistence · **Model** Opus medium, review `shardfall-security` · **Status** DONE (regression test `tests/server/fence.test.ts`)
 - **Description** Every write of realm-owned state checks, inside its own transaction, that this process still holds the realm's epoch; a process that loses it stops accepting commands at once.
 - **Existing** epoch claim and fenced world saves (`store.ts`), `/api/health` 503 when fenced, ordered save queue (`gateway.ts:61-114`).
 - **Evidence** R-01, probe `fence.test.ts` (fenced process committed a purchase).
@@ -81,17 +81,19 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Migration/recovery** none (uses the existing `_owner` row). Rollback: revert the PR; nothing persisted changes shape.
 
 ### MP-02-02 ★ The ground through a restart (bodies, remains, piles)
-- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** BLOCKED on MP-02-01
+- **Priority** P0 · **Model** Opus medium, review `shardfall-security` · **Status** DONE (PR on top of MP-02-01): `game.world_state` row `ground` (no new table, no migration), tests `tests/server/ground.test.ts`, `tests/server/unit/ground.test.ts`
 - **Description** LIVING_WORLD.md step 3. Revive the WIP on `claude/project-thread-aes3qx` (`2daccb0`): a `ground` system with stable ids `corpse:N` / `pile:N`; every drop, take and death writes the ground row and the character's items in **one** transaction under the epoch; boot audit; decay is a recorded sink. Bring the WIP up to `main`, finish its tests (the WIP notes 4 unit tests expecting `['core','population']`) and the nobody-online e2e.
 - **Evidence** R-02, probe `ground.test.ts`.
 - **Acceptance** drop → kill -9 → restart: the pile is there with the same ids and quantities; death away from protected ground → restart: the body and its items are there and owner-lootable; an item id is never in two places in the DB after any of these; decay removes and records.
 - **Migration/recovery** additive (world_state row and/or a `game.ground_items` table — decide in the ticket); old saves unaffected.
 
 ### MP-02-03 ★ Acknowledge after commit; degraded mode; declared loss windows
-- **Priority** P0 · **Model** Opus medium (Opus high only if the per-character ordering proves hard) · **Status** BLOCKED on MP-02-01
+- **Priority** P0 · **Model** Opus medium (Opus high only if the per-character ordering proves hard) · **Status** IN PR (stacked on MP-02-02)
 - **Description** Value-changing commands (item, counter, and every later trade/loot/craft) reply only after their transaction commits; the client shows a pending state; the character's next value command waits for the previous commit. If a save fails, the character's value commands are refused ("the server is saving, try again") until it succeeds; `/api/ready` reports degraded. Position, wear and combat gains keep a periodic save inside an owner-approved window (D-04) and are documented as such.
 - **Evidence** R-03, R-04, R-14, R-17.
 - **Acceptance** a forced DB failure during a buy: the client is told it failed and the DB and memory agree after recovery; the R-04 split-stack dupe cannot be produced with fault injection (failed dropper write + kill -9); p95 command ack measured under the 150-bot load.
+- **Done (vNEXT)** `gateway.ts` valueCmd/runValue: applied in memory at once (the tick never waits), confirmed with `combat { k: 'saved' }` after commit, per-character queue (8), `unsaved` at once on failure, refusals while degraded, retry 1 s doubling to 15 s, late confirmation; `/api/ready` → `saving`; retry keys (request ids of 16+ characters) remembered per character for 10 minutes (in memory: a retry across a server restart is MP-02-04's journal). Writes snapshot the character and the ground when their turn in the queue comes, not when asked. R-04: `World.settling` keeps a dropped or body item the character's until that character's write commits (nobody else takes it; no world save or other write carries it). Tests `tests/server/ack-commit.test.ts`, `tests/server/unit/ground.test.ts`. Not measured here: p95 ack under the 150-bot load (counters `ackMsTotal`/`ackMsMax`/`valueSaved` are in `/api/ready` for MP-03-02 to read).
+- **Declared loss windows after this task** (owner decision D-04 still open for the numbers): a crash before a write commits loses that unconfirmed change (the player never got `saved`); position, stamina, wear and combat gains are saved every 30 s; an item picked up from the ground while the database fails, followed by a crash before the retry, can be lost (it is never duplicated). Two-party changes (trade, others' loot, PvP death) still need MP-02-04 before they ship.
 
 ### MP-02-04 ★ Transaction journal and command identity
 - **Priority** P0 (before trade or PvP) · **Model** Opus medium · **Status** BLOCKED on MP-02-03
@@ -110,12 +112,12 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 ## Stage 03 — networking and performance
 
 ### MP-03-01 Crowds: byte-sized send queue, paced first view, tick cost
-- **Priority** P1 · **Model** Opus medium · **Status** WIP (`claude/project-thread-8iq6vo`, `b0798dbd`, paused), BLOCKED on #271
+- **Priority** P1 · **Model** Opus medium · **Status** DONE in its PR (branch `claude/project-thread-hy1ndb`): 200 in one spot, none disconnected, avg 11.6 ms, 0 of ~400 ticks over 50 ms (bots in-process; p99 needs MP-03-02's histogram)
 - **Description** Resume the WIP (40 enters per tick nearest first; send cap in bytes), then profile the 200-in-one-spot case to an average tick under 15 ms (per-viewer cell scans and `JSON.stringify` per message are the first suspects; measure first).
 - **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
 
 ### MP-03-02 Instrumentation
-- **Priority** P1 · **Model** Sonnet medium · **Status** PR open (`claude/project-thread-x9tpxq`): all but save-queue depth/age and the child-process load generator, see `docs/server/METRICS.md`
+- **Priority** P1 · **Model** Sonnet medium · **Status** PR open (`claude/project-thread-x9tpxq`): all but the child-process load generator, see `docs/server/METRICS.md`
 - **Description** `perf_hooks.monitorEventLoopDelay`, tick-duration histogram (p50/p95/p99/max), per-system ms, save-queue depth and oldest age, DB query latency, bytes and messages per client, reject reasons by code; run the load generator in a child process so server numbers are clean.
 - **Evidence** R-16, R-23. **Files** `world.ts` (stats only), `app.ts`, `gateway.ts`, `tests/server/load/bots.ts`.
 

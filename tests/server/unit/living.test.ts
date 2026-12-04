@@ -36,7 +36,7 @@ const somebody = { nid: 999_999, s: { x: 0, y: 0 }, speed: 0, ghost: false };
 test('nobody online: the realm is made with the server, its creatures stand in the world, and it ticks and pulses without a single character', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w, living, p } = await server(store, clock);
   assert.equal(w.actors.size, 0); assert.ok(p.creatures.size > 600, 'creatures: ' + p.creatures.size); assert.ok(w.keepers.size >= 20, 'keepers at their posts: ' + w.keepers.size);
-  assert.deepEqual(living.info().realm, [{ id: REALM, epoch: 1, awayS: 0, systems: ['core', 'population'], fresh: ['core', 'population'], rejected: [] }]);
+  assert.deepEqual(living.info().realm, [{ id: REALM, epoch: 1, awayS: 0, systems: ['core', 'population', 'ground'], fresh: ['core', 'population', 'ground'], rejected: [] }]);
   const ids = new Set([...p.creatures].map(c => c.id)); assert.equal(ids.size, p.creatures.size, 'every creature has its own actor id');
   for (const c of p.creatures) assert.match(c.id, new RegExp('^mon:' + c.type + ':\\d+$'));
   const spawned0 = p.stats.spawned; run(w, 12);
@@ -51,7 +51,7 @@ test('nobody online: the realm is made with the server, its creatures stand in t
 test('a restart: every creature comes back as itself (id, species, spawner, place), no spawner over its cap, and new ids never repeat old ones', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const a = await server(store, clock);
   run(a.w, 3); await a.living.save();
-  assert.deepEqual([...store.rows.get(REALM)!.keys()].sort(), ['core', 'population']);
+  assert.deepEqual([...store.rows.get(REALM)!.keys()].sort(), ['core', 'ground', 'population']);
   const before = faces(a.p), highest = Math.max(...[...a.p.creatures].map(c => +c.id.split(':')[2]));
   const b = await server(store, clock);   // the same moment: nothing is owed
   assert.equal(b.living.info().realm[0].epoch, 2); assert.deepEqual(b.living.info().realm[0].fresh, []);
@@ -152,11 +152,26 @@ test('one writer per realm: a server process replaced by a newer one is fenced a
   await young.living.save(); assert.equal(young.living.stats.fenced, false);
 });
 
+test('MP-02-01: the owner check fences a replaced process, tells its listeners once, and hands out no more write fences', async () => {
+  const store = new MemoryWorldStore(), clock = { ms: NOON }; const old = await server(store, clock);
+  assert.deepEqual(old.living.fenceFor(REALM), { realmId: REALM, epoch: 1 }); assert.equal(old.living.fenceFor('no-such-realm'), null);
+  let told = 0; old.living.whenFenced(() => told++);
+  await old.living.checkOwner(); assert.equal(old.living.stats.fenced, false, 'still the owner');
+  store.failOwns = true; await server(store, clock); await old.living.checkOwner();
+  assert.equal(old.living.stats.fenced, false, 'a database that cannot be read is not a takeover'); assert.ok(old.logs.some(l => l[0] === 'warn'));
+  store.failOwns = false; await old.living.checkOwner();
+  assert.equal(old.living.stats.fenced, true); assert.equal(told, 1); assert.equal(old.living.fenceFor(REALM), null);
+  assert.ok(old.logs.some(l => l[0] === 'fatal'));
+  await old.living.checkOwner(); old.living.fence(REALM, 'again'); assert.equal(told, 1, 'fenced once, for good');
+  let late = 0; old.living.whenFenced(() => late++); assert.equal(late, 1, 'a listener added after the fact is told at once');
+  const n = store.saves; await old.living.save(); assert.equal(store.saves, n, 'nothing more is saved');
+});
+
 test('saving: unchanged rows are not rewritten but the realm’s last-saved moment moves; a failed save is counted and tried again', async () => {
   const store = new MemoryWorldStore(), clock = { ms: NOON }; const { w, living } = await server(store, clock, (w, id) => defaultSystems(w, id).concat([{ key: 'still', version: 1, restore() {}, snapshot: () => ({ a: 1 }) }]));
-  await living.save(); assert.equal(living.stats.rowsSaved, 3);
+  await living.save(); assert.equal(living.stats.rowsSaved, 4);
   clock.ms += 60_000; await living.save();
-  assert.ok(living.stats.rowsSaved < 6, 'the unchanged row was not rewritten'); assert.equal(store.owners.get(REALM)!.savedAt, clock.ms);
+  assert.ok(living.stats.rowsSaved < 8, 'the unchanged row was not rewritten'); assert.equal(store.owners.get(REALM)!.savedAt, clock.ms);
   store.failSave = true; w.populations.get(REALM)!.rand(); await living.save(); assert.equal(living.stats.saveErrors, 1);
   store.failSave = false; const rows = living.stats.rowsSaved; await living.save(); assert.equal(living.stats.rowsSaved, rows + 1, 'the changed row went out with the next save');
 });
@@ -170,7 +185,7 @@ test('a system that throws in its pulse or its snapshot is skipped and counted; 
   w.onError = () => {}; run(w, 10.05);
   assert.equal(pulses, 2); assert.equal(w.stats.errors, 2); assert.equal(w.tick, 201);
   await living.save();
-  assert.deepEqual([...store.rows.get(REALM)!.keys()].sort(), ['core', 'population', 'steady']); assert.equal(living.stats.skippedRows, 1);
+  assert.deepEqual([...store.rows.get(REALM)!.keys()].sort(), ['core', 'ground', 'population', 'steady']); assert.equal(living.stats.skippedRows, 1);
   bad = false; await living.save(); assert.ok(store.rows.get(REALM)!.has('broken'));
   await assert.rejects(server(new MemoryWorldStore(), clock, (w, id) => defaultSystems(w, id).concat([{ key: 'Bad.Key', version: 1, restore() {}, snapshot: () => 1 }])), /not valid/);
 });

@@ -12,7 +12,7 @@ test('GET /api/metrics: tick, event loop, memory, database and realtime sections
     assert.ok(m.tick.ticks >= 3 && m.tick.window.p99 >= 0 && m.tick.budgetMs === 50, 'tick section: ' + JSON.stringify(m.tick).slice(0, 200));
     assert.ok(m.eventLoop && m.eventLoop.p99Ms >= 0); assert.ok(m.memory.rssMB > 0); assert.ok(m.gc.count >= 0);
     assert.ok(m.db.queries > 0 && m.db.latency.n > 0 && m.db.pool.total >= 1, 'the boot queries are timed');
-    assert.equal(m.realtime.connections, 0); assert.equal(m.realtime.outboxLimit, 512);
+    assert.equal(m.realtime.connections, 0); assert.equal(m.realtime.outboxLimitKB, 1024); assert.equal(m.saveQueue.depth, 0);
   } finally { await srv.close(); }
 });
 

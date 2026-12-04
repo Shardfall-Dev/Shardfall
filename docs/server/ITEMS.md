@@ -33,7 +33,7 @@ piles, weapons and armour wear in fights, and bows spend arrows. A client only n
   replaced before saving. Units are conserved by the shared rules' audited transfers (tested).
 - After every (re)join the server sends the live inventory, because the welcome's snapshot comes from the database and can
   trail memory by up to one periodic save.
-- **Not saved:** remains, piles and their contents (the ground). A server restart clears the ground, as creatures repopulate.
+- **The ground (MP-02-02):** remains, piles and their contents are the world's own state (`game.world_state` row `ground`, `server/src/world/ground.ts`). A drop, a take and a death write the ground and the character's items in one transaction under the realm's epoch, so an item is never both on the ground and with a character. After a restart (crash or clean) everything is back under the same ids (`pile:N`, `corpse:N`, item UUIDs); decay timers resume where they stopped, and a character's body gets at least 5 minutes. Untouched creature remains are written with the minute's world save (a crash can lose up to a minute of them, never anything a character held). Remains that decay with items in them are logged as a sink (`ground decay: items left the world`).
   Items in your backpack, worn and in the bank are always saved.
 
 ## Protocol v5

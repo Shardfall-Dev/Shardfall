@@ -43,3 +43,11 @@ test('metrics: database queries are timed, errors counted, pool and client both'
   await pool.query('select 1'); handlers.connect(client); await client.query('select 2'); await assert.rejects(pool.query('bad'));
   const s = m.snapshot() as any; assert.equal(s.db.queries, 3); assert.equal(s.db.errors, 1); assert.ok(s.db.latency.max >= 4); assert.deepEqual(s.db.pool, { total: 3, idle: 1, waiting: 0 });
 });
+
+test('metrics: save queue depth, oldest age, wait and run times, failures', async () => {
+  const m = new Metrics(); let release!: () => void; const gate = new Promise<void>(r => { release = r; });
+  const a = m.saveJob(async () => { await gate; return 1; }), b = m.saveJob(async () => { throw new Error('nope'); });
+  let q = (m.snapshot() as any).saveQueue; assert.equal(q.depth, 2); await new Promise(r => setTimeout(r, 15)); q = (m.snapshot() as any).saveQueue; assert.ok(q.oldestAgeMs >= 10);
+  const pa = a(); release(); assert.equal(await pa, 1); await assert.rejects(b());
+  q = (m.snapshot() as any).saveQueue; assert.equal(q.depth, 0); assert.equal(q.oldestAgeMs, 0); assert.equal(q.completed, 1); assert.equal(q.failed, 1); assert.equal(q.waitMs.n, 2); assert.ok(q.waitMs.max >= 10);
+});
