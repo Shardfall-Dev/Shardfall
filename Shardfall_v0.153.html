@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.152</title>
+<title>Shardfall v0.153</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -6655,6 +6655,10 @@ function annMynoc(H) {
 function annInnFurnish(b, lm) {
   const { x, y, w, d } = b, door = b.door || 'S', dc = (w >> 1) + .5, F = (k, fx, fy, o) => lm(k, x + fx, y + fy, o), H = (a, c) => Math.abs((hash(Math.round(x), Math.round(y)) * 31 + a * 17 + c * 7) >>> 3) % 100;
   const aisle = (fx, fy) => (door === 'N' && Math.abs(fx - dc) < .9 && fy < 2.6) || (door === 'S' && Math.abs(fx - dc) < .9 && fy > d - 2.6) || (door === 'E' && fx > w - 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6) || (door === 'W' && fx < 2.6 && Math.abs(fy - (d >> 1) - .5) < 1.6);
+  // every chair is also a seat (ANN.seatMap, keyed by place so a second generation replaces rather than doubles): the world position nudged a hair toward
+  // the table (so the patron sorts in front of a chair behind him and behind a chair in front), and the point he faces. townlife.js (lifeSit) seats the evening crowd.
+  const chair = (k, fx, fy, tx, ty) => { const p = F(k, fx, fy), ox = p.x - (x + fx), oy = p.y - (y + fy), X = x + tx + ox, Y = y + ty + oy, l = Math.hypot(X - p.x, Y - p.y) || 1;
+    (ANN.seatMap || (ANN.seatMap = new Map())).set(p.x.toFixed(2) + ',' + p.y.toFixed(2), { x: p.x + (X - p.x) / l * .14, y: p.y + (Y - p.y) / l * .14, tx: X, ty: Y, occ: null, bad: 0 }); };
   // north wall: bar on the left (the keeper stands behind it at 2.2, 1.6), the hearth on the right
   F('inn_shelf', 1.5, .62); F('inn_shelf', 3.1, .62); F('inn_keg', 4.5, 1.0); F('counter', 1.0, 2.3, { extra: { len: 3 } }); F('mugs', 1.9, 2.3); F('mugs', 3.0, 2.3);
   for (const sx of [1.5, 2.6, 3.7]) F('stool', sx, 3.0);
@@ -6668,11 +6672,11 @@ function annInnFurnish(b, lm) {
       const rugged = H(ri, Math.round(u)) % 3 === 0; if (rugged) F('inn_rug', u, v, { d: x + u + y + v - 6 });
       if (t % 4 === 0 && u + 2.6 <= w - 1.2) {   // a long table with chairs along both sides and at one end
         F('inn_table_long', u + .9, v);
-        for (const cu of [u + .3, u + 1.5]) { F('chair_ne', cu, v - .95); F('chair_sw', cu, v + .95); }
-        F('chair_nw', u + 2.45, v); F('chair_se', u - .55, v); continue; }
+        for (const cu of [u + .3, u + 1.5]) { chair('chair_ne', cu, v - .95, cu, v); chair('chair_sw', cu, v + .95, cu, v); }
+        chair('chair_nw', u + 2.45, v, u + .9, v); chair('chair_se', u - .55, v, u + .9, v); continue; }
       F('inn_table', u, v);
       const seats = [['chair_se', -.95, 0], ['chair_nw', .95, 0], ['chair_sw', 0, -.95], ['chair_ne', 0, .95]];
-      seats.forEach(([k, du, dv], i) => { if (H(t, i) % 7 === 0) return; if (aisle(u + du, v + dv)) return; F(k, u + du, v + dv); });
+      seats.forEach(([k, du, dv], i) => { if (H(t, i) % 7 === 0) return; if (aisle(u + du, v + dv)) return; chair(k, u + du, v + dv, u, v); });
     }
   });
   if (rows.length > 1) F('inn_settle_e', .95, rows[1]);
@@ -10275,7 +10279,7 @@ function lifeAdopt(e, prof, town, home, work) {
 }
 /* after a load (or at boot): stand where the schedule says right now, not where the day started */
 function lifeResume(e) {
-  const L = e.life; L.goal = null; L.thinkAt = 0; e.nav = null;
+  const L = e.life; lifeStand(e); L.seatCool = 0; L.goal = null; L.thinkAt = 0; e.nav = null;
   if (L.escort) return ambEscortPlace(e);   // the caravan guard stands by the merchant (v0.46)
   if (L.fixed) { lifeTeleport(e, L.post); return; }   // a standing post (Abeerdoom, masterplan Stage 6)
   if (L.shift !== undefined) return ablResume(e);   // Abeerdoom's shift guards (src/abeerdoom-life.js)
@@ -10290,6 +10294,7 @@ const lifeNight = () => { const h = hourOfDay(); return h >= 19 || h < 6; };
 /* ---------- the controller: civilians, merchants and guards with a life (others keep the phase 2 behaviour) ---------- */
 function lifeTick(e, dt) {
   const L = e.life; if (!L || e.dev) return townTick(e, dt);
+  if (L.seat && (e.downed || e.gone || (e.hitT && GT - e.hitT < 2) || !L.goal || (L.goal.act !== 'social' && L.goal.act !== 'eat'))) lifeStand(e);   // a patron leaves his chair when the routine moves on, or he is hurt
   if (npcCombatTick(e, dt)) return;   // knocked down, or a guard in a fight (src/npcfight.js)
   if (L.escort && ambEscortStep(e, dt)) return;   // the caravan guard keeps beside the merchant on the road (v0.46)
   if (L.shock > GT) { e.speed = 0; return; }   // frozen for a moment as an ambush bursts on him (v0.46, src/ambush.js)
@@ -10297,12 +10302,12 @@ function lifeTick(e, dt) {
   if (GT >= L.thinkAt) { const t0 = DEV.on ? performance.now() : 0; L.thinkAt = GT + .9 + (e.id % 10) * .02; if (L.prof === 'guard') guardThink(e); else if (L.prof === 'trader') traderThink(e); else lifeThink(e); if (DEV.on) LIFE.thinkMs += performance.now() - t0; }
   if (!e.nav && L.doing === 'sleep' && L.goal && L.goal.act === 'sleep' && (!P || Math.abs(e.x - P.x) + Math.abs(e.y - P.y) > 20)) { e.speed = 0; return; }   // v0.55: asleep at home, out of earshot: nothing to do until the next think (Mynoc's 40 residents)
   if (e.nav && e.nav.state === 'moving') {
-    const gd = L.goal ? Math.hypot(L.goal.x - e.x, L.goal.y - e.y) : 0;
+    const wg = L.sg || L.goal, gd = wg ? Math.hypot(wg.x - e.x, wg.y - e.y) : 0;   // L.sg: the chair a patron is walking to
     if (!L.wd || gd < L.wd.d - .3 || (e.nav.job && e.nav.job.status === 'running')) L.wd = { d: gd, t: GT };   // a path still being searched is not a stall
-    else if (GT - L.wd.t > 6 && L.goal) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
-      L.wd = null; e.nav = null; if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
+    else if (GT - L.wd.t > 6 && wg) {   // watchdog: a journey that has got no closer for 6 s ends here; close enough counts as there, otherwise try again
+      L.wd = null; e.nav = null; if (L.sg) { if (L.seat) L.seat.bad = GT + 600; lifeStand(e); return; }  if (Math.hypot(L.goal.x - e.x, L.goal.y - e.y) < 4.5) { L.goal.x = e.x; L.goal.y = e.y; } else { L.retryAt = GT + 2; lifeGo(e, L.goal); } return; }
     navStep(e, dt * (L.hurry ? 1.35 : 1)); lifeSeparate(e); return; }
-  if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0)) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
+  if (e.nav && e.nav.state === 'failed' && L.goal && GT > (L.retryAt || 0) && !L.sg) { L.retryAt = GT + 5; lifeGo(e, L.goal); }
   e.speed = 0; if (L.prof !== 'trader') lifeDo(e, dt); lifeSeparate(e);
 }
 function lifeGo(e, g, o) {
@@ -10332,6 +10337,7 @@ function lifeThink(e) {
 /* doing the act once there */
 function lifeDo(e, dt) {
   const L = e.life, g = L.goal; if (!g) return; const gd = Math.hypot(g.x - e.x, g.y - e.y), there = gd < 1.2 || (gd < 2.6 && e.nav && e.nav.state === 'done') || (g.near && !g.near.gone && dist(e, g.near) < 3.2);   // a journey that ends a step short (behind a counter) still counts as arrived
+  if ((L.seat || g.act === 'social' || g.act === 'eat') && lifeSit(e, g, there)) return;   // the evening crowd takes the inn's chairs
   if (!there) { if (!e.nav || e.nav.state !== 'moving') { if (!e.nav || e.nav.state === 'done') lifeGo(e, g); } return; }
   L.doing = g.act;
   if (L.town === 'abeerdoom' && ablDo(e, g, dt)) return;   // Abeerdoom's routines (src/abeerdoom-life.js)
@@ -10342,6 +10348,35 @@ function lifeDo(e, dt) {
   if (g.act === 'trade' && L.carry > 0) return lifeSell(e);
   if (g.act === 'social' || g.act === 'eat') { if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
       if (o) { faceToward(e, o.x, o.y); if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } } }
+}
+/* ---------- inn seats: patrons at the common-room chairs ----------
+   annInnFurnish (src/mynoc.js) records every chair as a seat in ANN.seatMap (x, y: where a patron sits; tx, ty: the table he faces). A townsperson whose routine
+   is a meal or an evening at the hall, once he has arrived near an inn, takes a free chair about seven times in ten, walks to it (a plain nav journey, so a chair
+   that cannot be reached is skipped by everyone for ten minutes and never stalls the routine), sits facing the table (e.seated; the renderer draws the sitting
+   pose, src/npc3d.js) for about an hour of game time, then gets up and goes on with the day. The rest of the chairs stay empty. Seats are not saved. */
+const LIFE_SIT = { cache: null, n: -1, taken: 0, reach: 7.5 };
+function lifeSeats() { const m = ANN.seatMap; if (!m) return []; if (LIFE_SIT.n !== m.size) { LIFE_SIT.cache = [...m.values()]; LIFE_SIT.n = m.size; } return LIFE_SIT.cache; }
+function lifeStand(e) { const L = e.life, s = L && L.seat; e.seated = false; if (!s) return; if (s.occ === e) s.occ = null; L.seat = null; L.sg = null; L.seatCool = GT + WS.clock.secondsPerHour() * .6; }
+function lifeSit(e, g, there) {
+  const L = e.life, s = L.seat, sph = WS.clock.secondsPerHour();
+  if (s) {
+    if (e.gone || s.occ !== e || (e.seated ? GT > L.seatUntil : GT > L.seatBy)) { if (!e.seated) s.bad = GT + 600; lifeStand(e); return false; }
+    if (!e.seated) {
+      if (e.nav && e.nav.state === 'failed') { s.bad = GT + 600; lifeStand(e); return false; }
+      if (Math.hypot(s.x - e.x, s.y - e.y) > .6) { if (!e.nav || e.nav.state === 'done') lifeGo(e, L.sg); return true; }
+      e.nav = null; L.sg = null; e.x = s.x; e.y = s.y; e._px = e.x; e._py = e.y; e.seated = true; L.seatUntil = GT + sph * (.8 + (e.id % 7) * .15); }
+    e.speed = 0; L.doing = g.act; faceToward(e, s.tx, s.ty);
+    if (GT > (L.chatAt || 0)) { L.chatAt = GT + 25 + (e.id % 13) * 3; const o = LIFE.npcs.find(o => o !== e && !o.gone && o.life.goal && o.life.doing === g.act && dist(o, e) < 3.5);
+      if (o) { if (P && dist(e, P) < 16) say(e, pick(LIFE_LINES[g.act])); L.mem.note(GT, 'talked with', aidOf(o), null, 900); } }
+    return true; }
+  if (!there || GT < (L.seatCool || 0) || !ANN.seatMap || e.nav && e.nav.state === 'moving') return false;
+  L.seatCool = GT + 20;   // whether he sits or not, ask again in twenty seconds, not every tick
+  const day = WS.clock.dayAt ? WS.clock.dayAt(GT) : 1; if (((e.id * 13 + day * 5 + (g.key ? g.key.length : 0)) >>> 0) % 10 >= 7) return false;
+  let best = null, bs = 1e9; const seats = lifeSeats();
+  for (let i = 0; i < seats.length; i++) { const c = seats[i]; if (c.bad > GT || (c.occ && !c.occ.gone && c.occ.life && c.occ.life.seat === c)) continue;
+    const d = Math.abs(c.x - e.x) + Math.abs(c.y - e.y); if (d > LIFE_SIT.reach * 1.4) continue; const sc = d + ((e.id * 7 + i * 13) % 50) / 10; if (sc < bs && canStand({ kind: 'npc' }, c.x, c.y)) { bs = sc; best = c; } }
+  if (!best) return false;
+  best.occ = e; L.seat = best; L.seatBy = GT + 45; L.sg = { x: best.x, y: best.y, act: 'sit' }; LIFE_SIT.taken++; lifeGo(e, L.sg); return true;
 }
 /* resource workers take real strokes from real nodes (the same stock the player mines), carry the haul and sell it in town */
 function lifeGather(e, dt) {
@@ -10361,7 +10396,7 @@ function lifeSell(e) {
   L.carry = 0; L.gold += pay; LIFE.stock[L.town][key] = (LIFE.stock[L.town][key] || 0) + q; LIFE.events.trades++;
   L.mem.note(GT, 'sold ' + q + ' ' + item, null, null, 0); simEmit('ItemTransferred', { actor: aidOf(e), item, qty: q, detail: { to: L.town + ' stores', gold: pay } });
 }
-function lifeSeparate(e) { ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || o.kind !== 'npc' || o.gone) return; const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .55) moveBy(e, dx / l * .02, dy / l * .02); }); }
+function lifeSeparate(e) { if (e.seated) return; ECOS.grid.query(e.x, e.y, .55, o => { if (o === e || o.kind !== 'npc' || o.gone) return; const dx = e.x - o.x, dy = e.y - o.y, l = Math.hypot(dx, dy); if (l > 0 && l < .55) moveBy(e, dx / l * .02, dy / l * .02); }); }
 
 /* guards: patrol the town's doors and shrine by day; at night the watch stands at its post (gate) and the rest keep walking */
 function guardThink(e) {
@@ -20277,6 +20312,7 @@ function n3Strip(L, clip, dir, im) {
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
 }
+const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows of the 128-px cell (head from row 30, hips at row 70), how far the body drops, the folded leg height
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
 function drawNpc3D(g, e, x, y) {
   if (N3.off || H3.off || typeof HERO3D === 'undefined') return false;
@@ -20291,9 +20327,14 @@ function drawNpc3D(g, e, x, y) {
   if (e.ghost) g.globalAlpha = .75;
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
-  if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
-  const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y, false);   // overlays in their item's material (src/mattint.js)
-  over(L.nj, T.neck); over(L.bj, T.belt); over(L.sj, T.shield); if (!e.downed) over(L.wj, T.weapon); over(L.hj, T.head);
+  const sit = e.seated && useClip === 'Idle' && !e.downed, SD = sit ? N3_SIT.drop : 0;
+  if (sit) {   // sitting at an inn table (src/townlife.js lifeSit) from the standing Idle frame: head and body drop to the chair, the legs fold into a short stub, an arm-and-mug lift now and then
+    const src = st || im, sy = st ? 0 : dir * C, sip = (GT * .35 + e.id * 1.9) % 6 < .45 ? -2 : 0, T0 = N3_SIT.top, HP = N3_SIT.hip;
+    g.drawImage(src, f * C, sy + HP, C, 106 - HP + 2, X, Y + HP + SD, C, N3_SIT.legs);
+    g.drawImage(src, f * C, sy + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0);
+  } else if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
+  const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y + SD, false);   // overlays in their item's material (src/mattint.js)
+  over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit) over(L.wj, T.weapon); over(L.hj, T.head);
   return true;
 }
 /* test and developer access */

@@ -124,6 +124,7 @@ function n3Strip(L, clip, dir, im) {
   while (N3.px > N3.MAXPX && N3.strips.size > 1) { const [k0, s0] = N3.strips.entries().next().value; N3.strips.delete(k0); N3.px -= s0.width * s0.height; }
   return s;
 }
+const N3_SIT = { drop: 14, top: 30, hip: 70, legs: 16 };   // sitting pose: rows of the 128-px cell (head from row 30, hips at row 70), how far the body drops, the folded leg height
 /* draw a human NPC from the 3D sheets; false → the caller draws the previous sprite */
 function drawNpc3D(g, e, x, y) {
   if (N3.off || H3.off || typeof HERO3D === 'undefined') return false;
@@ -138,9 +139,14 @@ function drawNpc3D(g, e, x, y) {
   if (e.ghost) g.globalAlpha = .75;
   g.imageSmoothingEnabled = false;
   const st = (L.shirt || L.trous) && job === L.job && !N3.noTint && useClip !== 'Death' ? n3Strip(L, useClip, dir, im) : null;
-  if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
-  const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y, false);   // overlays in their item's material (src/mattint.js)
-  over(L.nj, T.neck); over(L.bj, T.belt); over(L.sj, T.shield); if (!e.downed) over(L.wj, T.weapon); over(L.hj, T.head);
+  const sit = e.seated && useClip === 'Idle' && !e.downed, SD = sit ? N3_SIT.drop : 0;
+  if (sit) {   // sitting at an inn table (src/townlife.js lifeSit) from the standing Idle frame: head and body drop to the chair, the legs fold into a short stub, an arm-and-mug lift now and then
+    const src = st || im, sy = st ? 0 : dir * C, sip = (GT * .35 + e.id * 1.9) % 6 < .45 ? -2 : 0, T0 = N3_SIT.top, HP = N3_SIT.hip;
+    g.drawImage(src, f * C, sy + HP, C, 106 - HP + 2, X, Y + HP + SD, C, N3_SIT.legs);
+    g.drawImage(src, f * C, sy + T0, C, HP - T0, X, Y + T0 + SD + sip, C, HP - T0);
+  } else if (st) g.drawImage(st, f * C, 0, C, C, X, Y, C, C); else g.drawImage(im, f * C, dir * C, C, C, X, Y, C, C);
+  const T = L.mat || {}, over = (j, it) => matOver(g, L.body, j, useClip, f, dir, it, X, Y + SD, false);   // overlays in their item's material (src/mattint.js)
+  over(L.nj, T.neck); over(L.bj, T.belt); if (!sit) over(L.sj, T.shield); if (!e.downed && !sit) over(L.wj, T.weapon); over(L.hj, T.head);
   return true;
 }
 /* test and developer access */
