@@ -25,17 +25,27 @@ WEBKIT = bool(os.environ.get('E2E_WEBKIT'))
 
 class Line:
     """One TCP connection through the proxy: two pumps, each delaying its chunks by the one-way latency, in order."""
-    def __init__(self, phone): self.phone, self.dead, self.writers = phone, False, []
+    def __init__(self, phone, ws): self.phone, self.ws, self.dead, self.writers = phone, ws, False, []
 
 class BadNet:
     def __init__(self, target_port):
         self.target, self.rtt, self.refuse, self.lines = target_port, 0, False, []
     async def start(self): self.server = await asyncio.start_server(self.accept, '127.0.0.1', PROXY_PORT)
     def oneway(self, line): return self.rtt / 2000 if line.phone else 0
-    def switch(self):   # every open phone connection dies silently (no FIN, no RST reaches either end); new ones work
+    def switch(self):
+        """the phone's game socket dies silently (no FIN, no RST reaches either end): the case the page must find out by
+        itself. Its plain HTTP connections (sound files, API calls) are reset at once, as the phone's network stack drops
+        sockets on the lost network: kept silently they would sit in the browser's connection pool and fail a later sound
+        load long after the cut. New connections work. Returns how many game sockets died."""
         n = 0
         for l in self.lines:
-            if l.phone and not l.dead: l.dead = True; n += 1
+            if not l.phone or l.dead: continue
+            l.dead = True
+            if l.ws: n += 1
+            else:
+                for w in l.writers:
+                    try: w.transport.abort()
+                    except Exception: pass
         return n
     async def accept(self, cr, cw):
         try: first = await cr.read(65536)
@@ -44,7 +54,7 @@ class BadNet:
         if phone and self.refuse: cw.transport.abort(); return
         try: sr, sw = await asyncio.open_connection('127.0.0.1', self.target)
         except Exception: cw.close(); return
-        line = Line(phone); line.writers = [cw, sw]; self.lines.append(line)
+        line = Line(phone, b'websocket' in first.lower()); line.writers = [cw, sw]; self.lines.append(line)
         asyncio.ensure_future(self.pump(line, cr, sw, first)); asyncio.ensure_future(self.pump(line, sr, cw, b''))
     async def pump(self, line, r, w, first):
         q = asyncio.Queue()
