@@ -34,7 +34,11 @@
     return ((Math.round((ang - 90) / 45) % 8) + 8) % 8;
   };
 
-  /* step(world, s, input, ctx, COL) → { moved, speed, sprinting }. Mutates s = { x, y, stam, lastDrain, sect, t }.
+  /* stairs (MP-05-01, game.js worldTick): standing on a stair tile takes you to its other end, then the stair rests for a moment
+     (STAIR_CD by the stair's kind: 1.5 s for a dungeon stair, 0.8 s for a house stair) so you do not bounce straight back. Part of
+     the step, so the server, the client's prediction and its replay all take the same stair on the same step. */
+  M.STAIR_CD = [1.5, .8];
+  /* step(world, s, input, ctx, COL) → { moved, speed, sprinting, stair }. Mutates s = { x, y, stam, lastDrain, sect, t, sc }.
      ctx (from the rules, computed by the caller from the character): { walk, sprint, drain, regen, delay, stamMax, armourSpd, enc: { speed, stam, run }, ghost }
      COL: shared/collision.js. dt is always M.STEP. */
   M.step = function (world, s, input, ctx, COL) {
@@ -49,7 +53,10 @@
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
     if (sprint && moved > 0) { s.stam = Math.max(0, s.stam - ctx.drain * ctx.enc.stam * dt); s.lastDrain = s.t; }
     else if (s.t - (s.lastDrain ?? -99) > ctx.delay) s.stam = Math.min(ctx.stamMax, s.stam + ctx.regen * dt);
-    return { moved, speed: moved / dt, sprinting: sprint && moved > 0 };
+    let stair = null;
+    const st = COL.stairAt ? COL.stairAt(world, s.x, s.y) : null;
+    if (st && s.t > (s.sc || 0)) { s.x = st[2]; s.y = st[3]; s.sc = s.t + M.STAIR_CD[st[4] ? 1 : 0]; stair = st; }
+    return { moved, speed: moved / dt, sprinting: sprint && moved > 0, stair };
   };
 
   /* prey flight (owner, 2026-12-03: "critters running too fast, no way to chase them"). A timid creature running from a character

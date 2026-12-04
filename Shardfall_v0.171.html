@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.170</title>
+<title>Shardfall v0.171</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -21561,7 +21561,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    thousands of points, that canStand here answers exactly as the game's canStand does (with every door open).
    Rules (game.js v0.36, players): a 0.26-tile body; blocked by wall / prop rectangles (ECOL) the body overlaps; by a blocking
    tile (BLK) under any body corner unless the tile is "soft" (trees, rock faces, reeds: only their trunk or boulder blocks);
-   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1). */
+   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1).
+   Stairs (MP-05-01): the world also carries the game's stair links (src/game.js STAIRS: dungeon stairs between the surface and
+   the LEVELS pockets, and house stairs to the upper floors of src/storeys.js), [x, y, toX, toY, kind] with kind 0 a dungeon
+   stair and 1 a house stair. They are part of the world's hash, so a client and a server that disagree on a stair never meet. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -21572,7 +21575,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   C.BODY = 0.26;     // the game's player radius (canStand)
   C.WATER = 2;       // T.WA: outside the map is water (tAt)
 
-  /* makeWorld({ W, H, tiles, blk, soft, rects }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does */
+  /* makeWorld({ W, H, tiles, blk, soft, rects, stairs }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does;
+     stairs: [[x, y, toX, toY, kind], …], the first link on a tile wins (game.js STAIRS.find) */
   C.makeWorld = function (o) {
     if (!(o.tiles instanceof Uint8Array) || o.tiles.length !== o.W * o.H) throw new Error('tiles must be a Uint8Array of W×H');
     const blk = new Uint8Array(64), soft = new Float32Array(64);
@@ -21583,8 +21587,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
         const k = y * W + x; let a = ecol.get(k); if (!a) ecol.set(k, a = []); a.push(r);
       }
     }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, meta: o.meta || {} };
+    const stairs = [], stairK = new Map();
+    for (const a of o.stairs || []) {
+      const r = [a[0], a[1], a[2], a[3], a[4] ? 1 : 0];
+      if (![0, 1, 2, 3].every(j => Number.isFinite(r[j])) || !Number.isInteger(r[0]) || !Number.isInteger(r[1])) throw new Error('a stair must be [x, y, toX, toY, kind] with a whole tile x, y');
+      const k = r[1] * W + r[0]; if (stairK.has(k)) continue;
+      stairs.push(r); stairK.set(k, r);
+    }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, meta: o.meta || {} };
   };
+  /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
+  C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
   C.tileAt = (w, x, y) => (x < 0 || y < 0 || x >= w.W || y >= w.H) ? C.WATER : w.tiles[y * w.W + x];
 
@@ -21616,7 +21629,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return null;
   };
 
-  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables and the rectangles: the client and server compare it */
+  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles and the stairs: the client and server compare it */
   C.hash = function (w) {
     let h = 0x811c9dc5 >>> 0;
     const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
@@ -21625,13 +21638,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     for (let i = 0; i < 64; i++) { mix(w.blk[i]); mix(Math.round(w.soft[i] * 1000) & 255); }
     const f = new Float64Array(1), b = new Uint8Array(f.buffer);
     for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     return ('0000000' + h.toString(16)).slice(-8);
   };
 
   /* binary format (before compression): "SFW1" | u32 header length | header JSON | tiles W×H | f64 rects ×4.
-     header: { format, W, H, blk[64], soft[64], rects: count, meta } */
+     header: { format, W, H, blk[64], soft[64], rects: count, stairs, meta } */
   C.encode = function (w) {
-    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, meta: w.meta || {} });
+    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, stairs: w.stairs || [], meta: w.meta || {} });
     const hb = new TextEncoder().encode(header);
     const out = new Uint8Array(8 + hb.length + w.tiles.length + w.rects.length * 32);
     out.set([83, 70, 87, 49]); new DataView(out.buffer).setUint32(4, hb.length, true); out.set(hb, 8); out.set(w.tiles, 8 + hb.length);
@@ -21648,7 +21662,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     const tiles = new Uint8Array(u.subarray(8 + hl, 8 + hl + h.W * h.H));
     const rects = []; const ro = 8 + hl + h.W * h.H;
     for (let i = 0; i < h.rects; i++) { const r = []; for (let j = 0; j < 4; j++) r.push(dv.getFloat64(ro + (i * 4 + j) * 8, true)); rects.push(r); }
-    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, meta: h.meta });
+    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, stairs: h.stairs || [], meta: h.meta });
   };
   return C;
 });
@@ -21688,7 +21702,11 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     return ((Math.round((ang - 90) / 45) % 8) + 8) % 8;
   };
 
-  /* step(world, s, input, ctx, COL) → { moved, speed, sprinting }. Mutates s = { x, y, stam, lastDrain, sect, t }.
+  /* stairs (MP-05-01, game.js worldTick): standing on a stair tile takes you to its other end, then the stair rests for a moment
+     (STAIR_CD by the stair's kind: 1.5 s for a dungeon stair, 0.8 s for a house stair) so you do not bounce straight back. Part of
+     the step, so the server, the client's prediction and its replay all take the same stair on the same step. */
+  M.STAIR_CD = [1.5, .8];
+  /* step(world, s, input, ctx, COL) → { moved, speed, sprinting, stair }. Mutates s = { x, y, stam, lastDrain, sect, t, sc }.
      ctx (from the rules, computed by the caller from the character): { walk, sprint, drain, regen, delay, stamMax, armourSpd, enc: { speed, stam, run }, ghost }
      COL: shared/collision.js. dt is always M.STEP. */
   M.step = function (world, s, input, ctx, COL) {
@@ -21703,7 +21721,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
     if (sprint && moved > 0) { s.stam = Math.max(0, s.stam - ctx.drain * ctx.enc.stam * dt); s.lastDrain = s.t; }
     else if (s.t - (s.lastDrain ?? -99) > ctx.delay) s.stam = Math.min(ctx.stamMax, s.stam + ctx.regen * dt);
-    return { moved, speed: moved / dt, sprinting: sprint && moved > 0 };
+    let stair = null;
+    const st = COL.stairAt ? COL.stairAt(world, s.x, s.y) : null;
+    if (st && s.t > (s.sc || 0)) { s.x = st[2]; s.y = st[3]; s.sc = s.t + M.STAIR_CD[st[4] ? 1 : 0]; stair = st; }
+    return { moved, speed: moved / dt, sprinting: sprint && moved > 0, stair };
   };
 
   /* prey flight (owner, 2026-12-03: "critters running too fast, no way to chase them"). A timid creature running from a character
@@ -21724,7 +21745,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.170","protocol":8,"rules":"7917fd644e96f23e42cff026ef5f8dba10a02a1f177f52c191d03f84f47f0420"};
+const SF_RELEASE = {"build":"0.171","protocol":8,"rules":"6e7a86c3059edaa6cfced8aa5d3d886625c8b9dc487c2ed23f5b0a8a8d3506e8"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22021,7 +22042,11 @@ async function onSubmit(form) {
 function onWorldSource() {
   for (const d of DOORS) if (!d.open) setDoor(d, true);
   const rects = []; const seen = new Set(); for (const a of ECOL.values()) for (const r of a) if (!seen.has(r)) { seen.add(r); rects.push(r); }
-  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, ecol: ECOL, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
+  /* the stairs the game takes you up and down (game.js worldTick): a dungeon stair works on a stair tile (T.SD, T.SU), a house stair
+     wherever src/storeys.js put it; on a tile the house stair wins, then the first link, as worldTick picks (MP-05-01) */
+  const stairs = []; for (const o of STAIRS) { const k = o.y * W + o.x, house = STOREY_STAIRK.size && STOREY_STAIRK.get(k) === o; if (house || map[k] === T.SD || map[k] === T.SU) stairs.push([o.x, o.y, o.to.x, o.to.y, house ? 1 : 0]); }
+  stairs.sort((a, b) => b[4] - a[4]);   // stable: house stairs first, each kind in STAIRS order
+  return { W, H, tiles: map, blk: BLK, soft: SOFT, rects, stairs, ecol: ECOL, shrines: SHRINES.map(s => ({ id: s.id, x: s.x, y: s.y })),
     gameStand: (x, y) => canStand({ kind: 'player' }, x, y),
     monStand: (x, y) => canStand({ kind: 'mon' }, x, y),
     population: onPopulationSource,
@@ -22121,7 +22146,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false;
-  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset();
   log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.' : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
@@ -22134,7 +22159,7 @@ function owEnter(L, w) {
 }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
   const W = ONW; for (const e of W.remotes.values()) rmEnt(e); W.remotes.clear(); W.creatures = 0; W.pending = []; W.batch = []; W.wasMoving = false;
-  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack;
+  const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack;
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
@@ -22145,7 +22170,7 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   const W = ONW; for (const e of W.remotes.values()) rmEnt(e); W.remotes.clear(); W.creatures = 0;
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
-  const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99 };
+  const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
   W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
   owVitals(y); owBar(); refreshHud();
@@ -22168,12 +22193,21 @@ function onlineStep(dt) {
   } else r = SF_MOVEMENT.step(W.world, W.ps, { x: 0, y: 0, want: 0 }, W.ctx, SF_COLLISION);
   W.wasMoving = !!moving;
   if (W.batch.length >= 2 || (W.batch.length && !moving)) { owSend('move', { inputs: W.batch }); W.batch = []; }
+  if (r.stair) owStair(r.stair);
   P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef()); } catch (e) { }
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
+}
+/* a stair taken (MP-05-01): the move itself is shared/movement.js, on the server and in this prediction alike; here only what the
+   game shows (game.js worldTick): a dungeon stair fades in from black, names where you are, lowers the weapon and drops the target;
+   a house stair does none of that. If the server disagrees, its next state moves you back like any other correction. */
+function owStair(st) {
+  if (st[4]) return;
+  P.stairT = GT; P.armed = false; P.sel = null; FX.push({ k: 'puff', x: st[2], y: st[3], t0: GT, dur: .5 });
+  log((ZONE_NAME[zoneAt(Math.floor(st[2]), Math.floor(st[3]))] || 'You climb out') + '.', '#ffe08a');
 }
 function owInterp(e, rt) {
   const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
@@ -22186,7 +22220,7 @@ function owMessage(m) {
   if (m.type === 'state') {
     const y = p.you; W.acked = y.ack;
     W.pending = W.pending.filter(i => i.s > y.ack);
-    const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld };
+    const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0 };
     for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
     W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;

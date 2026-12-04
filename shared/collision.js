@@ -6,7 +6,10 @@
    thousands of points, that canStand here answers exactly as the game's canStand does (with every door open).
    Rules (game.js v0.36, players): a 0.26-tile body; blocked by wall / prop rectangles (ECOL) the body overlaps; by a blocking
    tile (BLK) under any body corner unless the tile is "soft" (trees, rock faces, reeds: only their trunk or boulder blocks);
-   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1). */
+   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1).
+   Stairs (MP-05-01): the world also carries the game's stair links (src/game.js STAIRS: dungeon stairs between the surface and
+   the LEVELS pockets, and house stairs to the upper floors of src/storeys.js), [x, y, toX, toY, kind] with kind 0 a dungeon
+   stair and 1 a house stair. They are part of the world's hash, so a client and a server that disagree on a stair never meet. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -17,7 +20,8 @@
   C.BODY = 0.26;     // the game's player radius (canStand)
   C.WATER = 2;       // T.WA: outside the map is water (tAt)
 
-  /* makeWorld({ W, H, tiles, blk, soft, rects }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does */
+  /* makeWorld({ W, H, tiles, blk, soft, rects, stairs }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does;
+     stairs: [[x, y, toX, toY, kind], …], the first link on a tile wins (game.js STAIRS.find) */
   C.makeWorld = function (o) {
     if (!(o.tiles instanceof Uint8Array) || o.tiles.length !== o.W * o.H) throw new Error('tiles must be a Uint8Array of W×H');
     const blk = new Uint8Array(64), soft = new Float32Array(64);
@@ -28,8 +32,17 @@
         const k = y * W + x; let a = ecol.get(k); if (!a) ecol.set(k, a = []); a.push(r);
       }
     }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, meta: o.meta || {} };
+    const stairs = [], stairK = new Map();
+    for (const a of o.stairs || []) {
+      const r = [a[0], a[1], a[2], a[3], a[4] ? 1 : 0];
+      if (![0, 1, 2, 3].every(j => Number.isFinite(r[j])) || !Number.isInteger(r[0]) || !Number.isInteger(r[1])) throw new Error('a stair must be [x, y, toX, toY, kind] with a whole tile x, y');
+      const k = r[1] * W + r[0]; if (stairK.has(k)) continue;
+      stairs.push(r); stairK.set(k, r);
+    }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, meta: o.meta || {} };
   };
+  /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
+  C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
   C.tileAt = (w, x, y) => (x < 0 || y < 0 || x >= w.W || y >= w.H) ? C.WATER : w.tiles[y * w.W + x];
 
@@ -61,7 +74,7 @@
     return null;
   };
 
-  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables and the rectangles: the client and server compare it */
+  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles and the stairs: the client and server compare it */
   C.hash = function (w) {
     let h = 0x811c9dc5 >>> 0;
     const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
@@ -70,13 +83,14 @@
     for (let i = 0; i < 64; i++) { mix(w.blk[i]); mix(Math.round(w.soft[i] * 1000) & 255); }
     const f = new Float64Array(1), b = new Uint8Array(f.buffer);
     for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     return ('0000000' + h.toString(16)).slice(-8);
   };
 
   /* binary format (before compression): "SFW1" | u32 header length | header JSON | tiles W×H | f64 rects ×4.
-     header: { format, W, H, blk[64], soft[64], rects: count, meta } */
+     header: { format, W, H, blk[64], soft[64], rects: count, stairs, meta } */
   C.encode = function (w) {
-    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, meta: w.meta || {} });
+    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, stairs: w.stairs || [], meta: w.meta || {} });
     const hb = new TextEncoder().encode(header);
     const out = new Uint8Array(8 + hb.length + w.tiles.length + w.rects.length * 32);
     out.set([83, 70, 87, 49]); new DataView(out.buffer).setUint32(4, hb.length, true); out.set(hb, 8); out.set(w.tiles, 8 + hb.length);
@@ -93,7 +107,7 @@
     const tiles = new Uint8Array(u.subarray(8 + hl, 8 + hl + h.W * h.H));
     const rects = []; const ro = 8 + hl + h.W * h.H;
     for (let i = 0; i < h.rects; i++) { const r = []; for (let j = 0; j < 4; j++) r.push(dv.getFloat64(ro + (i * 4 + j) * 8, true)); rects.push(r); }
-    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, meta: h.meta });
+    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, stairs: h.stairs || [], meta: h.meta });
   };
   return C;
 });

@@ -95,6 +95,32 @@ async def register_and_create(page, email, char_name, tag):
     check(await page.locator('#owbar', has_text='Alpha').count() == 1 or tag == 'B', f'{tag}: in the world, the online bar says it is an alpha')
     check(await page.evaluate("document.querySelector('#cc').hidden && document.body.classList.contains('online')"), f'{tag}: the game world is shown, online')
 
+async def stairs(pa, a0, a1):
+    """The 'd' key's direction is the one A walked earlier (a0 -> a1). Find a dungeon stair that walking that way from a standable
+    spot reaches (the page's own world and shared movement, which the server shares), put A there through the database while it
+    is out of the world, enter, hold 'd': A must land at the stair's other end with no correction, and the page fades in."""
+    cid = await pa.evaluate("__ONLINE.player.charId")
+    spot = await pa.evaluate("""([dx, dy]) => { const W = __ONLINE.world.world, C = SF_COLLISION, M = SF_MOVEMENT, ctx = __ONLINE.world.ctx, l = Math.hypot(dx, dy); dx /= l; dy /= l;
+      for (const st of W.stairs) { if (st[4]) continue; for (const k of [1.2, 1.8, 2.5]) { const x = st[0] + .5 - dx * k, y = st[1] + .5 - dy * k; if (!C.canStand(W, x, y) || C.stairAt(W, x, y)) continue;
+        const s = { x, y, stam: 10, sect: 0, t: 0, lastDrain: -99 }; let r = null; for (let i = 0; i < 30 && !r; i++) r = M.step(W, s, { x: dx, y: dy, want: 1 }, ctx, C).stair;
+        if (r && r[2] === st[2] && r[3] === st[3]) return { x, y, to: [st[2], st[3]], n: W.stairs.length }; } } return null; }""", [a1['p'][0] - a0[0], a1['p'][1] - a0[1]])
+    check(spot is not None and spot['n'] > 30, f'the page knows the stairs ({spot and spot["n"]}) and one can be walked onto with the key A used (d)')
+    if not spot: return
+    await leave_world(pa); await pa.wait_for_selector('.oncard', timeout=45000)
+    await pa.wait_for_timeout(13000)   # a closed connection keeps A in the world for the reconnect grace (10 s), then its place is written; set the new one after
+    pos = json.dumps({'x': spot['x'], 'y': spot['y'], 'sect': 0})
+    js = "const {Client}=require('pg');(async()=>{const c=new Client({connectionString:process.env.DATABASE_URL||'postgres://postgres:postgres@localhost:54329/postgres'});await c.connect();const r=await c.query('update game.characters set position=$1::jsonb where id=$2',[process.argv[1],process.argv[2]]);console.log(r.rowCount);await c.end();})().catch(e=>{console.error(e);process.exit(1)})"
+    out = subprocess.run(['node', '-e', js, pos, cid], cwd=ROOT, capture_output=True, text=True)
+    check(out.stdout.strip() == '1', f'A placed beside a stair ({spot["x"]:.2f}, {spot["y"]:.2f}){" " + out.stderr[-300:] if out.returncode else ""}')
+    await pa.click('[data-c=on-play]'); await pa.wait_for_selector('#owbar .ondot.connected', timeout=20000)
+    p0 = await pa.evaluate("[__ONLINE.world.ps.x, __ONLINE.world.ps.y]")
+    check(abs(p0[0] - spot['x']) < .01 and abs(p0[1] - spot['y']) < .01, f'A entered where it was put ({p0})')
+    await pa.keyboard.down('d'); await pa.wait_for_timeout(900); await pa.keyboard.up('d'); await pa.wait_for_timeout(900)
+    r = await pa.evaluate("({ p: [__ONLINE.world.ps.x, __ONLINE.world.ps.y], pending: __ONLINE.world.pending.length, corrections: __ONLINE.world.corrections, stairT: __ONLINE.player.stairT ?? null })")
+    d = ((r['p'][0] - spot['to'][0]) ** 2 + (r['p'][1] - spot['to'][1]) ** 2) ** .5
+    check(d < 4 and r['pending'] == 0 and r['corrections'] == 0 and r['stairT'] is not None, f'A went down the stair: the server agreed with the prediction, no correction, the page faded in ({r}, {d:.2f} from the landing)')
+    await shot(pa, 'A_08_down_the_stair')
+
 async def main():
     for fd in (1, 2):
         try: os.set_blocking(fd, True)
@@ -167,6 +193,9 @@ async def main():
             await shot(pb, 'B_07_account_phone')
             await pb.click('[data-c=on-logout]'); await pb.wait_for_selector('form[data-f=signin]')
             check(await pb.locator('text=Signed out.').count() == 1, 'sign out')
+            # MP-05-01: A takes a dungeon stair online. A leaves, its saved place is set just off the Sunken Bell's way down (as if it
+            # had walked there), it comes back and walks onto the stair: the server and the page's prediction both take it down
+            await stairs(pa, a0, a1)
             # back to the title on desktop: the offline save is exactly as it was
             await leave_world(pa); await pa.wait_for_selector('.oncard', timeout=45000); await pa.click('[data-c=on-home]'); await pa.wait_for_selector('[data-c=cont]')
             check(await pa.evaluate("localStorage.getItem('shardfall.save.v1')") == offline, 'offline save byte-identical after online play')
