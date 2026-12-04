@@ -117,7 +117,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Evidence** R-08. **Acceptance** 200 bots in one spot: none disconnected, avg < 15 ms, p99 < 40 ms on documented hardware, overruns < 0.1 %.
 
 ### MP-03-02 Instrumentation
-- **Priority** P1 · **Model** Sonnet medium · **Status** READY
+- **Priority** P1 · **Model** Sonnet medium · **Status** PR open (`claude/project-thread-x9tpxq`): all but the child-process load generator, see `docs/server/METRICS.md`
 - **Description** `perf_hooks.monitorEventLoopDelay`, tick-duration histogram (p50/p95/p99/max), per-system ms, save-queue depth and oldest age, DB query latency, bytes and messages per client, reject reasons by code; run the load generator in a child process so server numbers are clean.
 - **Evidence** R-16, R-23. **Files** `world.ts` (stats only), `app.ts`, `gateway.ts`, `tests/server/load/bots.ts`.
 

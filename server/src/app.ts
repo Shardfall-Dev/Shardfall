@@ -1,5 +1,6 @@
 /* buildApp(cfg): the whole server as one Fastify instance (tests build it on a random port; index.ts listens). */
 import fs = require('node:fs');
+import crypto = require('node:crypto');
 import path = require('node:path');
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -52,6 +53,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
     combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null });
+  world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log);
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any
      character joins, and restored from game.world_state. If its rows cannot be read the server does not start: a saved
@@ -114,6 +116,15 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
     const last = world.stats.lastTickAt, stalled = last > 0 && Date.now() - last > 5000, fenced = !!(living && living.stats.fenced);   // fenced: a newer process owns the realm
     return reply.code(stalled || fenced ? 503 : 200).send({ ok: !stalled && !fenced, tick: world.tick, sinceTickMs: last ? Date.now() - last : null, errors: world.stats.errors, fenced: fenced || undefined });
   });
+  /* health metrics (MP-03-02, server/src/metrics.ts): tick, event loop, GC, memory, commands, bandwidth, queues, database. Aggregates only,
+     nothing about a player. With METRICS_TOKEN set it needs `Authorization: Bearer <token>`. */
+  app.get('/api/metrics', { config: { rateLimit: false } }, async (req, reply) => {
+    if (cfg.metricsToken) {
+      const h = (a: string) => crypto.createHash('sha256').update(a).digest(), given = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      if (!crypto.timingSafeEqual(h(given), h(cfg.metricsToken))) return reply.code(401).send({ error: { code: 'unauthorized', message: 'A metrics token is required.' } });
+    }
+    return reply.send(world.metrics.snapshot());
+  });
   app.get('/api/ready', { config: { rateLimit: false } }, async (req, reply) => {
     const out: Record<string, unknown> = { db: false, auth: false };
     try { await db.query('select 1 from game.realms limit 1'); out.db = true; } catch (e) { req.log.warn({ err: (e as Error).message }, 'db not ready'); }
@@ -138,10 +149,12 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   }
 
   world.onError = (where, e) => app.log.error({ where, err: e && e.message, stack: e && e.stack }, 'world system failed; the tick goes on');
+  world.metrics.start();
+  const metricsLog = cfg.metricsLogSeconds > 0 ? setInterval(() => { try { app.log.info({ metrics: world.metrics.summary() }, 'server metrics'); world.metrics.resetWindow(); } catch { /* never stops the server */ } }, cfg.metricsLogSeconds * 1000) : null; metricsLog?.unref();
   world.start(); if (living) living.start();
   const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); }, 3600_000); purge.unref();
   return {
     app, db, sessions, chars, gateway, world, living,
-    async close() { clearInterval(purge); world.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },
+    async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },
   };
 }
