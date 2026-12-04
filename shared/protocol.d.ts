@@ -6,7 +6,7 @@ export declare const RECONNECT_GRACE_MS: number;
 export declare const MAX_INPUTS: number;
 export declare const INPUT_QUEUE: number;
 export declare const VIEW_RADIUS: number;
-export declare const CLOSE: { NORMAL: number; GOING_AWAY: number; POLICY: number; TOO_BIG: number; TRY_LATER: number; UNAUTHORIZED: number; FORBIDDEN: number; TAKEN_OVER: number; PROTOCOL: number; RATE_LIMIT: number; SESSION_ENDED: number };
+export declare const CLOSE: { NORMAL: number; GOING_AWAY: number; POLICY: number; TOO_BIG: number; TRY_LATER: number; UNAUTHORIZED: number; FORBIDDEN: number; TAKEN_OVER: number; PROTOCOL: number; RATE_LIMIT: number; TOO_MANY: number; SESSION_ENDED: number };
 export declare const CLIENT: string[];
 export declare const SERVER: string[];
 export declare const ITEM_OPS: string[];
