@@ -17,7 +17,7 @@ import crypto = require('node:crypto');
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000 };
 
 export interface Remains {
-  kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number;
+  kind: 'remains'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
   cont: { cid: string; kind: string; items: any[]; ver: number }; name: string; mon: string | null; owner: string | null; ownerName: string | null;
   expires: number; pile: boolean; killer: string | null;
 }

@@ -6,7 +6,7 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
-import { World, type Actor } from '../../../server/src/world/world';
+import { World, ENTER_PER_TICK, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const W = T.world;
@@ -79,6 +79,28 @@ test('facing follows the game: 8 sectors, kept within 27.5°', () => {
 function world(radius = 40) { const w = new World(T, { viewRadius: radius }); const out: [Actor, string, any][] = []; w.setSink((a, t, p) => out.push([a, t, p])); return { w, out }; }
 const info = (n: string) => ({ characterId: n, name: n, body: 'male', appearance: {}, title: null, town: 'quay', equip: {} });
 const add = (w: World, id: string, x: number, y: number) => w.add({ characterId: id, accountId: 'acc-' + id, realmId: 'anniabreen', info: info(id), position: { x, y }, stam: 50, ctx }).actor;
+
+test('a crowd’s first view is paced (SF-QA-021): 600 bodies in view arrive nearest first, ENTER_PER_TICK a tick, none twice', () => {
+  const { w, out } = world(); const p = openStrip(12);
+  const v = add(w, 'viewer', p.x, p.y); const N = 600;
+  for (let i = 0; i < N; i++) { const a = (i * 2.399963) % (2 * Math.PI), r = 1 + 25 * Math.sqrt(i / N); add(w, 'c' + i, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); w.detach('c' + i); }
+  const seen: number[] = []; let ticks = 0;
+  while (seen.length < N && ticks < 100) {
+    out.length = 0; w.step(); ticks++;
+    const enters = out.filter(([x, t]) => x === v && t === 'actor.enter').map(([, , q]) => q);
+    assert.ok(enters.length <= ENTER_PER_TICK, `tick ${ticks}: ${enters.length} enters`);
+    for (const q of enters) seen.push(q.nid);
+    assert.ok(out.some(([x, t]) => x === v && t === 'state') || ticks > 1, 'the viewer still gets its state while the crowd arrives');
+  }
+  assert.equal(seen.length, N, 'everyone in view was announced'); assert.equal(new Set(seen).size, N, 'nobody was announced twice');
+  assert.equal(ticks, Math.ceil(N / ENTER_PER_TICK));
+  const d = (nid: number) => { const o = [...w.actors.values()].find(a => a.nid === nid)!; return Math.hypot(o.s.x - v.s.x, o.s.y - v.s.y); };
+  const firstMax = Math.max(...seen.slice(0, ENTER_PER_TICK).map(d)), lastMin = Math.min(...seen.slice(-ENTER_PER_TICK).map(d));
+  assert.ok(firstMax <= lastMin, `nearest first: ${firstMax} ≤ ${lastMin}`);
+  assert.ok(w.stats.entersDeferred > 0);
+  out.length = 0; w.step(); assert.equal(out.filter(([x, t]) => x === v && t === 'actor.enter').length, 0, 'nothing more to announce');
+  assert.equal(out.filter(([x, t]) => x === v && t === 'actor.leave').length, 0, 'no body was dropped while the rest arrived');
+});
 
 test('at most one intent per tick on average; a short stall may catch up three; a flood is dropped', () => {
   const { w } = world(); const p = openStrip(12); const a = add(w, 'a', p.x, p.y);
