@@ -177,6 +177,7 @@ async def main():
             s0 = await pb.evaluate(STATE)
             await pb.evaluate(f"__ONLINE.itemAct('drop', {{ u: {uid}, q: 5 }})")   # the backpack's own drop
             await asyncio.sleep(.35)   # past the 200 ms the request takes to arrive; the answer (another 200 ms) is lost
+            off_window['on'] = True   # the phone's network is cut here until the switch phase is checked
             check(net.switch() > 0, 'switch: the phone\'s connection dies silently')
             await pb.evaluate(f"__ONLINE.itemAct('drop', {{ u: {uid}, q: 3 }})")   # into the dead socket: never arrives
             ok, dt = await reconnected(pb, s0['welcomes'], 25000)
@@ -195,6 +196,7 @@ async def main():
             check(gb_ground == ga_ground and len({x['nid'] for x in gb_piles}) == len(gb_piles), f'switch: B sees the same ground, each pile once ({gb_piles})')
             check(await pa.evaluate(GOLD) == g0a, 'switch: A\'s gold untouched')
             await agree(pa, pb, na, nb, 'switch')
+            off_window['on'] = False
             await walk_clean(pb, 'w', 'switch')
 
             # 3. offline, then online: the page waits, and goes back the moment the network returns
@@ -222,6 +224,7 @@ async def main():
             #    The server's heartbeat and the reconnect grace run out, so the character leaves the world; on return the
             #    page reconnects at once and comes back as one character, seen once.
             s0 = await pb.evaluate(STATE)
+            off_window['on'] = True   # the phone is suspended here until the long background is checked
             await set_hidden(pb, True); net.switch()
             cdp = None
             if not WEBKIT:
@@ -238,6 +241,7 @@ async def main():
             if cdp: check(s1['resumed'] is False and s1['nid'] != s0['nid'], 'long background: the server made the character anew (new id), and the page took it')
             await pa.wait_for_function(f"{names}.includes('{nb}')", timeout=10000)
             await agree(pa, pb, na, nb, 'long background')
+            off_window['on'] = False
             await walk_clean(pb, 'a', 'long background')
             await shot(pa, 'A_net_02_after'); await shot(pb, 'B_net_02_after')
 
