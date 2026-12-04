@@ -24,6 +24,10 @@ Owner request (2026-12-03): buildings should not all face one way; entrances on 
 - Mirrored roofs are lit from the mirrored side. If that ever looks wrong next to unmirrored pieces, render real `_z` roof pieces in Blender with the kit's light and drop the mirror for them (`kitMirror` returns an existing `_z` id untouched).
 - Turned buildings need `w` even (the gabled roof runs in pairs along Y), just as X buildings need `d` even.
 
+## Using the shapes in towns (masterplan)
+
+How towns use the two orientations, gable doors, doors on any wall and L shapes is a planning rule, not a per-building whim: see [the Abeerdoom masterplan §10](abeerdoom-urban-masterplan/MASTERPLAN.md#10-building-shapes-orientation-l-shapes-and-door-sides) (door faces the street that serves it, orientation follows the frontage, corners turn with an L or a gable door, formal buildings stay formal, never more than three neighbours alike). Code support added with it: `gable` passes through `genAbeerdoom` for Abeerdoom plan rows, every east or west door and every L wing door gets a dirt path to the street (`sidePath`), and an inn's guest beds fit its wing and keep clear of the wing's own door (`annInnFurnish`).
+
 ## Stage 2 as built
 
 `kitBuilding(..., { turn: true })` with door `S`/`N` builds the turned building with its door on the short gable wall (same door tile as the unturned one, so paths and anchors stay). `{ gable: true }` with door `E`/`W` puts the door on the short end wall of a "\\" building. Towns use `turn` in their plan data; Mynoc 10 buildings, Abeerdoom homes alternate plus 8 shops. Buildings with open fronts and wide halls (w > 8 in Mynoc) stay unturned: a turned wide building becomes a long sawtooth of ridges.

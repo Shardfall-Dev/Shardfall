@@ -429,16 +429,16 @@ const TD_AUTHORED = {
     // the inn, the north homes and the rears of the Lute Lane shops
     { id: 'lute_quarter', rect: [413.0, 868.5, 474.0, 906.5], slots: [
       ['lute.f0', 'td_barrels', 423.1, 872.7], ['lute.f1', 'td_barrels', 429.9, 872.7], ['lute.f2', 'td_bench_wood', 421.2, 872.9], ['lute.f3', 'td_bench_wood', 431.8, 872.9],
-      ['lute.r0', 'td_bench_wood', 423.3, 881.7], ['lute.r1', 'td_bench_wood', 429.7, 881.7], ['lute.r2', 'td_barrels', 426.5, 881.7], ['lute.r3', 'td_lantern_double', 426.5, 883.4],
-      ['lute.r4', 'td_tree_small', 420.5, 882.6], ['lute.r5', 'td_tree_small_b', 432.5, 883.0], ['lute.r6', 'td_bench_wood', 423.3, 884.4], ['lute.r7', 'td_bench_wood', 429.7, 884.4],
-      ['lute.r8', 'td_flowerpots', 426.5, 885.2], ['home1.f0', 'td_flowerpots', 437.8, 872.8], ['home1.f1', 'td_flowerpots', 443.2, 872.8], ['home1.r0', 'td_beehives', 439.6, 886.3],
+      ['lute.r0', 'td_bench_wood', 425.6, 881.7], ['lute.r1', 'td_bench_wood', 431.4, 881.7], ['lute.r2', 'td_barrels', 428.5, 881.7], ['lute.r3', 'td_lantern_double', 428.5, 883.4],   // the beer garden in the angle of the L (the wing stands on x 420-424)
+      ['lute.r4', 'td_tree_small', 425.0, 887.6], ['lute.r5', 'td_tree_small_b', 433.5, 883.0], ['lute.r6', 'td_bench_wood', 425.6, 884.4], ['lute.r7', 'td_bench_wood', 431.4, 884.4],
+      ['lute.r8', 'td_flowerpots', 428.5, 885.2], ['home1.f0', 'td_flowerpots', 437.8, 872.8], ['home1.f1', 'td_flowerpots', 443.2, 872.8], ['home1.r0', 'td_beehives', 439.6, 886.3],
       ['home1.r1', 'td_shrub_flowering', 442.4, 885.8], ['home1.r2', 'td_tree_small_b', 443.7, 886.6], ['home2.f0', 'td_flowerpots', 449.8, 872.8], ['home2.f1', 'td_shrub_flowering', 455.2, 872.8],
       ['home2.r0', 'td_washing_line', 451.0, 886.3], ['home2.r1', 'td_barrels', 455.4, 881.5], ['home2.r2', 'td_flowerpots', 448.5, 885.5], ['home3.f0', 'td_flowerpots', 461.8, 872.8],
       ['home3.f1', 'td_planter_box', 467.2, 872.8], ['home3.r0', 'td_chicken_coop', 463.0, 882.2], ['home3.r1', 'td_hay_bales', 466.6, 881.7], ['home3.r2', 'td_firewood', 460.4, 881.6],
       ['guildhall.r0', 'td_tree_small', 451.5, 894.0], ['guildhall.r1', 'td_tree_small_b', 461.5, 894.0], ['guildhall.r2', 'td_shrub_round', 456.5, 894.4], ['guildhall.sw', 'td_shrub_flowering', 446.7, 899.5],
       ['guildhall.se', 'td_shrub_round', 465.3, 902.5], ['bowyer.r0', 'td_crates', 425.3, 892.4], ['bowyer.r1', 'td_hay_bales', 426.8, 892.3], ['bowyer.se', 'td_barrels', 431.3, 903.2],
       ['clothier.r0', 'td_washing_line', 439.5, 895.8], ['clothier.r1', 'td_barrels', 443.0, 896.4], ['clothier.sw', 'td_flowerpots', 432.7, 900.8], ['north.lamp6b', 'td_lantern', 431.0, 869.9],
-      ['north.lamp8b', 'td_lantern', 459.0, 869.9], ['kings.lamp1a', 'td_lantern', 413.6, 871.0], ['kings.lamp2b', 'td_lantern', 418.9, 884.0], ['kings.lamp3a', 'td_lantern', 413.6, 897.0],
+      ['north.lamp8b', 'td_lantern', 459.0, 869.9], ['kings.lamp1a', 'td_lantern', 413.6, 871.0], ['kings.lamp2b', 'td_lantern', 418.9, 886.6], ['kings.lamp3a', 'td_lantern', 413.6, 897.0],
     ] },
     // Lute Lane: bowyer, clothier, guildhall fronts, healer and homes
     { id: 'lute_lane', rect: [413.0, 906.5, 474.0, 925.0], slots: [
@@ -476,8 +476,8 @@ const TD_AUTHORED = {
     // Crown Office and Guild Street west
     { id: 'crown_office', rect: [386.0, 938.0, 413.0, 961.0], slots: [
       ['office.f0', 'td_planter_box', 396.7, 959.2], ['office.f1', 'td_planter_box', 404.3, 959.2], ['office.f2', 'td_notice_board', 392.7, 959.5], ['office.f3', 'td_signpost', 409.1, 959.5],
-      ['office.f4', 'td_lantern_double', 394.5, 959.3], ['office.f5', 'td_lantern_double', 406.5, 959.3], ['office.r0', 'td_tree_small', 394.5, 946.0], ['office.r1', 'td_tree_small_b', 406.5, 945.8],
-      ['office.r2', 'td_shrub_flowering', 398.0, 946.4], ['office.r3', 'td_shrub_round', 403.0, 946.4], ['office.sw', 'td_shrub_round', 388.7, 951.5], ['office.se', 'td_shrub_flowering', 411.3, 954.5],
+      ['office.f4', 'td_lantern_double', 411.4, 951.2], ['office.f5', 'td_lantern_double', 411.4, 955.8], ['office.r0', 'td_tree_small', 394.5, 946.0], ['office.r1', 'td_tree_small_b', 406.5, 945.8],
+      ['office.r2', 'td_shrub_flowering', 398.0, 946.4], ['office.r3', 'td_shrub_round', 403.0, 946.4], ['office.sw', 'td_shrub_round', 388.7, 951.5], ['office.se', 'td_shrub_flowering', 411.3, 948.8],
       ['guild.lamp1b', 'td_lantern', 390.0, 942.4], ['guild.lamp2b', 'td_lantern', 402.0, 942.4]
     ] },
     // Crown Road: homes, the Drawbridge, the Mint

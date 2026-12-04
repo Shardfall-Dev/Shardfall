@@ -1,4 +1,4 @@
-# Abeerdoom: the royal capital plan (v0.86, phase 1)
+# Abeerdoom: the royal capital plan (v0.86, phase 1; building table updated for the shapes masterplan)
 
 Abeerdoom is the royal capital of Anniabreen and the town every new character starts in. It plays the part of the classic
 two-bank capital: the same geography, routes and experience, with Shardfall's own names, buildings and art. Nothing here
@@ -80,59 +80,59 @@ Quarter (north), East Abeerdoom (East Bank, temple, mage, healers), the Royal Do
 
 ## Buildings and services
 
-46 establishments and 45 homes. Doors are in the middle of the south (S) or north (N) wall.
+49 establishments and 45 homes. Since the building-shapes stages (v0.140 to v0.150) a building runs either way and its door can be on any wall: “/” buildings (turned, ridge along y) are deeper than wide, a gable door sits on a short end wall, and an L has a wing with or without its own door. How the city uses this is in [the shapes masterplan](abeerdoom-urban-masterplan/MASTERPLAN.md#10-building-shapes-orientation-l-shapes-and-door-sides). The table is generated from `AB_PLAN` as built (v0.150 plus this change).
 
-| # | Name | District | Footprint (x, y, w×d) | Door | Build | Service | Keepers |
-|---|---|---|---|---|---|---|---|
-| 1 | Great Hall of Abeerdoom | Royal Castle | 298, 946, 30×18 | S | stone | throne room: audience with the king | Chamberlain Aldric Vane; Lord Scottish |
-| 2 | Council Chamber and Royal Library | Royal Castle | 266, 950, 22×10 | S | stone | library and council | Archivist Benedek Rhee |
-| 3 | Royal Barracks | Royal Castle | 338, 948, 26×10 | S | stone | barracks: arms trainer | Sergeant-at-arms Roderic Hale |
-| 4 | Castle Kitchens | Royal Castle | 268, 1022, 16×8 | S | stone | castle kitchens | — |
-| 5 | Castle Stores | Royal Castle | 290, 1022, 14×8 | S | stone | castle stores | — |
-| 6 | Greymantle Hold | Lute Quarter | 452, 812, 18×8 | S | stone | walled estate | — |
-| 7 | The Lute & Laurel | Lute Quarter | 420, 874, 12×6 | N | timber | inn: rest, food, rumours | — |
-| 8 | Abeerdoom Conservatory | Lute Quarter | 394, 896, 16×10 | S | stone | music conservatory | — |
-| 9 | Yew & Fletch | Lute Quarter | 420, 898, 10×8 | S | timber | shop | Ewart Yarrow, bowyer |
-| 10 | Weft & Warp | Lute Quarter | 434, 898, 10×8 | S | timber | shop | Lisbet Thorne, clothier |
-| 11 | Hall of the Free Guilds | Lute Quarter | 448, 896, 16×10 | S | stone | guildhall | — |
-| 12 | House of the White Hand | Lute Quarter | 420, 916, 10×6 | N | stone | healer: resurrection and healing | Brother Cael, healer |
-| 13 | Oakheart Joinery | Guild Street | 420, 928, 10×8 | S | timber | workshop / storehouse | Edwin Hartwood, joiner |
-| 14 | Hidewater Tannery | Guild Street | 434, 928, 10×8 | S, open front | timber | workshop / storehouse | Brisk Morrow, tanner |
-| 15 | The Crown Office | Guild Street | 390, 948, 20×10 | S | stone | civic hall | Osric Ashby, Crown Office clerk |
-| 16 | Kingsforge | Guild Street | 420, 944, 12×6 | N, open front | stone | forge and anvil (crafting station) | — |
-| 17 | Steelward Armoury | Guild Street | 436, 944, 8×6 | N | stone | shop | — |
-| 18 | The Drawbridge | Guild Street | 446, 974, 16×10 | S | timber | inn: rest, food, rumours | — |
-| 19 | Royal Mint | Guild Street | 446, 996, 14×8 | N | stone | civic hall | — |
-| 20 | West Bank | Exchange Square | 392, 1021, 16×10 | S | stone | shared bank (one ledger for the realm) | Aldous Penwright, West Bank banker; Wynne Reed, West Bank clerk |
-| 21 | The Silver Stag | Exchange Square | 422, 1023, 8×8 | S | stone | shop | Mireille Dask, jeweller |
-| 22 | Brightwater Provisions | Exchange Square | 434, 1023, 10×8 | S | timber | shop | Hal Brightwater, provisioner |
-| 23 | The King’s Rest | Exchange Square | 390, 1066, 14×8 | N | timber | inn: rest, food, rumours | — |
-| 24 | Exchange Hall | Exchange Square | 422, 1066, 12×8 | N | stone | shop | — |
-| 25 | King’s Warehouse | Royal Docks | 326, 1096, 16×10 | S | stone | workshop / storehouse | — |
-| 26 | Kingsway Shipwrights | Royal Docks | 346, 1096, 16×10 | S, open front | timber | workshop / storehouse | Bram Keelson, shipwright |
-| 27 | Customs Warehouse | Royal Docks | 366, 1096, 14×10 | S | stone | workshop / storehouse | — |
-| 28 | Customs House | Royal Docks | 388, 1094, 14×12 | S | stone | civic hall | Customs-reeve Helga Marr |
-| 29 | The Gull & Anchor | Royal Docks | 422, 1096, 14×10 | S | timber | inn: rest, food, rumours | — |
-| 30 | Saltrope Chandlery | Royal Docks | 440, 1098, 10×8 | S | timber | shop | Silas Saltrope, chandler |
-| 31 | The Silver Net | Royal Docks | 454, 1100, 10×6 | S | timber | shop | Old Brine Tess, fishmonger |
-| 32 | The King’s Mews | West Gate | 284, 1094, 14×6 | S, open front | timber | stable | Rolf Tanager, stablemaster |
-| 33 | The Lantern Gate | East Abeerdoom | 556, 872, 14×8 | N | timber | inn: rest, food, rumours | — |
-| 34 | The Gilded Needle | East Abeerdoom | 506, 978, 10×8 | S | timber | shop | Corisande Gale, tailor |
-| 35 | Hall of Lanterns | East Abeerdoom | 556, 966, 22×20 | S | stone | temple | Mother Hildreth, Hall of Lanterns |
-| 36 | The Azure Spire | East Abeerdoom | 506, 994, 10×8 | N | stone | mage: spells, scrolls | Magister Vell Arrant |
-| 37 | Mortar & Moon | East Abeerdoom | 520, 994, 8×6 | N | timber | shop | Nim Halloway, reagent seller |
-| 38 | Mercy House | East Abeerdoom | 532, 994, 12×8 | N | stone | healer: resurrection and healing | Sister Ilse, healer |
-| 39 | Eastward Watch House | East Abeerdoom | 556, 994, 14×8 | N | stone | civic hall | — |
-| 40 | Rivergate Trading House | East Abeerdoom | 506, 1034, 14×10 | S | stone | shop | Ottilie March, trader |
-| 41 | East Bank | East Abeerdoom | 556, 1034, 12×10 | S | stone | shared bank (one ledger for the realm) | Ambrose Marsh, East Bank banker; Ysabel Fenn, East Bank clerk |
-| 42 | Inkwell & Quill | East Abeerdoom | 572, 1036, 10×8 | S | stone | shop | Linus Ambry, scribe |
-| 43 | Netmenders’ Fish Hall | East Abeerdoom | 504, 1098, 12×8 | S | timber | shop | Dunstan Reel, fishmonger |
-| 44 | East Quay Warehouse | East Abeerdoom | 520, 1096, 16×10 | S | stone | workshop / storehouse | — |
-| 45 | Spice Warehouse | East Abeerdoom | 552, 1096, 16×10 | S | stone | workshop / storehouse | — |
-| 46 | Harbourmaster’s House | East Abeerdoom | 572, 1098, 10×8 | S | stone | civic hall | Harbourmaster Teague Dunmore |
-| 47 | Hammer & Mail | The King’s Mine | 602, 850, 14×8 | S | stone | armour and weapon shop | Edric Mailwright, armourer; Rosalind Edge, weaponsmith |
-| 48 | The Royal Mausoleum | Cemetery | 300, 815, 14×10 | S | stone | tomb (stone coffins, altar) | — |
-| 49 | Chapel of Rest | Cemetery | 300, 847, 12×8 | N | stone | chapel | — |
+| # | Name | District | Footprint (x, y, w×d) | Door | Shape | Build | Service | Keepers |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Great Hall of Abeerdoom | Royal Castle | 298, 946, 30×18 | S | runs NW–SE (“\”) | stone | throne room: audience with the king | Chamberlain Aldric Vane; Lord Scottish |
+| 2 | Council Chamber and Royal Library | Royal Castle | 266, 950, 22×10 | S | runs NW–SE (“\”) | stone | library and council | Archivist Benedek Rhee |
+| 3 | Royal Barracks | Royal Castle | 338, 948, 26×10 | S | runs NW–SE (“\”) | stone | barracks: arms trainer | Sergeant-at-arms Roderic Hale |
+| 4 | Castle Kitchens | Royal Castle | 268, 1022, 16×8 | S | runs NW–SE (“\”) | stone | castle kitchens | — |
+| 5 | Castle Stores | Royal Castle | 290, 1022, 14×8 | S | runs NW–SE (“\”) | stone | castle stores | — |
+| 6 | Greymantle Hold | Lute Quarter | 452, 812, 18×8 | S | runs NW–SE (“\”) | stone | walled estate | — |
+| 7 | The Lute & Laurel | Lute Quarter | 420, 874, 12×6 | N | runs NW–SE (“\”), L (wing with its own door W) | whitewash | inn: rest, food, rumours | — |
+| 8 | Abeerdoom Conservatory | Lute Quarter | 394, 896, 16×10 | S | runs NW–SE (“\”) | stone | music conservatory | — |
+| 9 | Yew & Fletch | Lute Quarter | 422, 894, 6×12 | S (gable) | runs SW–NE (“/”) | timber | shop | Ewart Yarrow, bowyer |
+| 10 | Weft & Warp | Lute Quarter | 434, 898, 10×8 | S | runs NW–SE (“\”) | timber | shop | Lisbet Thorne, clothier |
+| 11 | Hall of the Free Guilds | Lute Quarter | 448, 896, 16×10 | S | runs NW–SE (“\”) | stone | guildhall | — |
+| 12 | House of the White Hand | Lute Quarter | 422, 916, 6×10 | N (gable) | runs SW–NE (“/”) | stone | healer: resurrection and healing | Brother Cael, healer |
+| 13 | Oakheart Joinery | Guild Street | 420, 928, 10×8 | S | runs NW–SE (“\”) | timber | workshop / storehouse | Edwin Hartwood, joiner |
+| 14 | Hidewater Tannery | Guild Street | 434, 928, 10×8 | S, open front | runs NW–SE (“\”) | timber | workshop / storehouse | Brisk Morrow, tanner |
+| 15 | The Crown Office | Guild Street | 390, 948, 20×10 | E (gable) | runs NW–SE (“\”) | stone | civic hall | Osric Ashby, Crown Office clerk |
+| 16 | Kingsforge | Guild Street | 420, 944, 12×6 | N, open front | runs NW–SE (“\”) | stone | forge and anvil (crafting station) | — |
+| 17 | Steelward Armoury | Guild Street | 437, 944, 6×10 | N (gable) | runs SW–NE (“/”) | stone | shop | — |
+| 18 | The Drawbridge | Guild Street | 446, 974, 16×10 | S | runs NW–SE (“\”) | timber | inn: rest, food, rumours | — |
+| 19 | Royal Mint | Guild Street | 446, 996, 14×8 | N | runs NW–SE (“\”) | stone | civic hall | — |
+| 20 | West Bank | Exchange Square | 392, 1021, 16×10 | S | runs NW–SE (“\”) | stone | shared bank (one ledger for the realm) | Aldous Penwright, West Bank banker; Wynne Reed, West Bank clerk |
+| 21 | The Silver Stag | Exchange Square | 423, 1021, 6×10 | S (gable) | runs SW–NE (“/”) | stone | shop | Mireille Dask, jeweller |
+| 22 | Brightwater Provisions | Exchange Square | 436, 1019, 6×12 | S (gable) | runs SW–NE (“/”) | timber | shop | Hal Brightwater, provisioner |
+| 23 | The King’s Rest | Exchange Square | 390, 1066, 14×8 | N | runs NW–SE (“\”), L (wing with its own door S) | darktimber | inn: rest, food, rumours | — |
+| 24 | Exchange Hall | Exchange Square | 422, 1066, 12×8 | N | runs NW–SE (“\”) | stone | shop | — |
+| 25 | King’s Warehouse | Royal Docks | 326, 1096, 16×10 | S | runs NW–SE (“\”) | stone | workshop / storehouse | — |
+| 26 | Kingsway Shipwrights | Royal Docks | 346, 1096, 16×10 | S, open front | runs NW–SE (“\”) | timber | workshop / storehouse | Bram Keelson, shipwright |
+| 27 | Customs Warehouse | Royal Docks | 366, 1096, 14×10 | S | runs NW–SE (“\”) | stone | workshop / storehouse | — |
+| 28 | Customs House | Royal Docks | 388, 1094, 14×12 | S | runs NW–SE (“\”) | stone | civic hall | Customs-reeve Helga Marr |
+| 29 | The Gull & Anchor | Royal Docks | 422, 1096, 14×10 | S | runs NW–SE (“\”) | timber | inn: rest, food, rumours | — |
+| 30 | Saltrope Chandlery | Royal Docks | 440, 1098, 10×8 | S | runs NW–SE (“\”) | timber | shop | Silas Saltrope, chandler |
+| 31 | The Silver Net | Royal Docks | 454, 1100, 10×6 | S | runs NW–SE (“\”) | timber | shop | Old Brine Tess, fishmonger |
+| 32 | The King’s Mews | West Gate | 284, 1094, 14×6 | S, open front | runs NW–SE (“\”) | timber | stable | Rolf Tanager, stablemaster |
+| 33 | The Lantern Gate | East Abeerdoom | 556, 872, 14×8 | N | runs NW–SE (“\”) | timber | inn: rest, food, rumours | — |
+| 34 | The Gilded Needle | East Abeerdoom | 508, 974, 6×12 | S (gable) | runs SW–NE (“/”) | timber | shop | Corisande Gale, tailor |
+| 35 | Hall of Lanterns | East Abeerdoom | 556, 966, 22×20 | S | runs NW–SE (“\”) | stone | temple | Mother Hildreth, Hall of Lanterns |
+| 36 | The Azure Spire | East Abeerdoom | 508, 994, 6×12 | N (gable) | runs SW–NE (“/”) | stone | mage: spells, scrolls | Magister Vell Arrant |
+| 37 | Mortar & Moon | East Abeerdoom | 521, 994, 6×10 | N (gable) | runs SW–NE (“/”) | timber | shop | Nim Halloway, reagent seller |
+| 38 | Mercy House | East Abeerdoom | 532, 994, 12×8 | N | runs NW–SE (“\”) | stone | healer: resurrection and healing | Sister Ilse, healer |
+| 39 | Eastward Watch House | East Abeerdoom | 556, 994, 14×8 | N | runs NW–SE (“\”) | stone | civic hall | — |
+| 40 | Rivergate Trading House | East Abeerdoom | 506, 1034, 14×10 | S | runs NW–SE (“\”) | stone | shop | Ottilie March, trader |
+| 41 | East Bank | East Abeerdoom | 556, 1034, 12×10 | S | runs NW–SE (“\”) | stone | shared bank (one ledger for the realm) | Ambrose Marsh, East Bank banker; Ysabel Fenn, East Bank clerk |
+| 42 | Inkwell & Quill | East Abeerdoom | 572, 1036, 10×8 | S | runs NW–SE (“\”) | stone | shop | Linus Ambry, scribe |
+| 43 | Netmenders’ Fish Hall | East Abeerdoom | 504, 1098, 12×8 | S | runs NW–SE (“\”) | timber | shop | Dunstan Reel, fishmonger |
+| 44 | East Quay Warehouse | East Abeerdoom | 520, 1096, 16×10 | S | runs NW–SE (“\”) | stone | workshop / storehouse | — |
+| 45 | Spice Warehouse | East Abeerdoom | 552, 1096, 16×10 | S | runs NW–SE (“\”) | stone | workshop / storehouse | — |
+| 46 | Harbourmaster’s House | East Abeerdoom | 572, 1098, 10×8 | S | runs NW–SE (“\”) | stone | civic hall | Harbourmaster Teague Dunmore |
+| 47 | The Royal Mausoleum | Cemetery | 300, 815, 14×10 | S | runs NW–SE (“\”) | stone | tomb (stone coffins, altar) | — |
+| 48 | Chapel of Rest | Cemetery | 300, 847, 12×8 | N | runs NW–SE (“\”) | stone | chapel | — |
+| 49 | Hammer & Mail, armour and weapons | The King’s Mine | 602, 850, 14×8 | S | runs NW–SE (“\”), L (wing no door) | stone | armour and weapon shop | Edric Mailwright, armourer; Rosalind Edge, weaponsmith |
 
 Outside: Captain Orla Wavecrest, royal packet; Herald Wyn Colbert. Guards: 17 (6 royal guards, the rest the Abeerdoom watch).
 

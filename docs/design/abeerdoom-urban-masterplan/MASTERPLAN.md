@@ -59,3 +59,37 @@ Keep existing isometric projection and street sprites. Grey stone, weathered tim
 
 ## 9. Wayfinding
 Every public building gets a meaningful approach and readable sign near its actual entrance. North-facing doors get local reveal (06 SVG), a short grounded threshold cue on approach, and mobile tap support. No through-wall use or global wall transparency. Entrance system is separate workstream; do not block architectural pilot on renderer rewrite. 
+
+## 10. Building shapes: orientation, L shapes and door sides
+Owner, 2026-12-03: "update our Abeerdoom / cities master plan with new shapes after L is done" and "doors on different sides, mix n match". The kit now builds both orientations, gable doors, doors on any wall and L shapes (docs/design/BUILDING_SHAPES.md, Stages 1 to 3 and 2c). This section says how a town uses them on purpose, so the shapes read as a planned medieval town and not as random rotation. It applies to Abeerdoom first and to every other town when it is next rebuilt (Mynoc, Vespar, Moonglen, Skara Bryn, new towns). Two storeys (Stage 4) are left out until they merge.
+
+### Terms
+- **"\" building**: ridge along X, long walls run NW to SE on screen; door on the long south or north wall, or a gable door on the short east or west wall (`gable: 1`).
+- **"/" building**: turned, ridge along Y, long walls run SW to NE; deeper than wide, at least 1.6 : 1 (CLAUDE.md rule); door on the long east or west wall, or a gable door on the short south or north wall (`turn: 1` with door S / N).
+- **L**: a main block plus one wing at right angles (`wing: { at, w, d, door }`); wings only on the camera's side (south or east); valleys need a slate roof (whitewash, dark timber, the grey civic stone).
+- **Visible door**: the camera looks from the south-east, so south and east doors face the player; north and west doors face away and need a threshold cue (a dirt path to the street, a lamp or sign beside the approach). Both are allowed: mixing them is the point, but a public building whose door faces away must still have its cue.
+
+### Rules
+1. **A door faces the street that serves it.** Pick the side from the street, never from habit. A building between two streets takes its door on the busier one; a corner plot can take a gable door onto the cross street.
+2. **Orientation follows the frontage.** On an east-west street the row is mostly "\" buildings with long-wall doors; on a north-south street (King's Way, Bell Street, East Lane, the house lanes) mostly "/" buildings with east or west doors, or "\" buildings with gable doors. A block mixes both: never more than three neighbours in a row with the same orientation and door side.
+3. **Corners turn.** Where two streets meet, prefer an L whose wing runs along the cross street, or a gable door onto it. Inns, guildhalls and the bigger houses are the first candidates; the angle of the L holds the yard (beer garden, work yard, kitchen garden), on the camera's side.
+4. **Formal buildings stay formal.** The castle, the Great Hall, the banks, the temple and the Mint keep a single door on their axis; their squares and approaches were designed around those doors (§3 to §5). Shapes are for the streets between them.
+5. **Packed, not random.** Keep the 2-tile gap between buildings and a 3 × 3 clear apron at every door; every door, whatever its side, gets its path to the street (`doorPath` / `sidePath` in `genAbeerdoom`). Re-place authored slots that a new footprint or door covers (`TD.free` spiral search, as Stage 2c did); never drop a zone's slot.
+6. **Identity is kept.** A building keeps its id, role, name, keepers and service; keepers stand inside clear of the new door; anchors and acceptance walks are re-checked (tests/abeerdoom-smoke).
+7. **Data, not code.** Shapes go in the town's plan data (`AB_PLAN`, `MYNOC_PLAN`, `house()` rows); the renderer is not touched per building.
+
+### Applied in Abeerdoom (this change)
+| Building | Before | After | Why |
+|---|---|---|---|
+| The Lute & Laurel (inn, corner of North Road and King's Way) | 12 × 6 timber block, one north door | whitewash L: the main block keeps its North Road door; a 4 × 6 wing runs south along King's Way with its own west door onto King's Way; the beer garden sits in the angle | rule 3: an inn on a corner gets a street door on both streets and an enclosed yard; the guest beds fit the wing and keep clear of its door |
+| The Crown Office | south door onto the back of Crown Green, 6 tiles from any street | east gable door onto King's Way, lamps beside it | rule 1: the clerk who gives directions now opens onto the main north-south street; visible door |
+| House at Bell Street and Orchard Lane (537, 898) | north door | east door onto Bell Street | rules 2 and 3: a corner house fronts the cross street, its door faces the camera; its neighbour to the north keeps its North Road door, so the row mixes |
+| House on East Lane (613, 994) | north door onto a side yard | west door onto East Lane | rule 1: fronts its lane; mixes door sides in that row |
+
+Shares after this change: of 49 establishments, 8 run "/" and 41 "\"; doors S 35, N 13, E 1 (plus the Lute's west wing door). Of 45 homes, 36 run "/"; doors E 15, W 15, N 10, S 5. The other towns are unchanged (their decoration fingerprints in tests/abeerdoom-smoke still match).
+
+### Next candidates (one PR each, measured first)
+- The Lantern Gate (East Abeerdoom): the same corner L as the Lute & Laurel, wing south along Bell Street.
+- Mynoc: its corner plots (gable doors onto the cross street), and an L for the tavern if its yard allows.
+- Vespar and Moonglen: alternate the rows of `house()` so no three neighbours share orientation and door side.
+- Two storeys (Stage 4, PR #267): once merged, inns and guildhalls on corners first.
