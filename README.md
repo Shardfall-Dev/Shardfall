@@ -190,6 +190,16 @@ Online, a buy, a sale, a deposit, a drop or a pick-up used to be confirmed befor
 
 Online, the ground used to be lost at every restart: dropped piles, creature remains and a dead character's body (with all its gear) vanished. Now they are the world's own saved state (MP-02-02, `server/src/world/ground.ts`, one `game.world_state` row per realm, no migration): after a crash or a clean restart they are back under the same ids with the same items and quantities, decay timers resume where they stopped (a body gets at least 5 minutes), and only a body's owner can take from it. A drop, a take and a death write the ground together with the character's items in one transaction under the realm's epoch (MP-02-01), so an item is never both on the ground and with a character. Server-only; tests `tests/server/ground.test.ts` (drop 40 gold, crash, restart; death, crash, restart) and `tests/server/unit/ground.test.ts`.
 
+## v0.159 — Crowds online: 200 players in one spot stay connected (SF-QA-021)
+
+A crowd no longer disconnects everyone, and its world update fits the budget again (`docs/qa/EXTREME_BETA_REGISTER_2026-12-02.md` SF-QA-021, backlog MP-03-01). Server only: the game client is unchanged.
+
+- **First view paced.** A character who arrives in a crowd is shown at most 40 bodies a tick, nearest first (`ENTER_PER_TICK`); 800 bodies arrive in under a second.
+- **Send queue counted in bytes.** A client is closed as a slow consumer only when a tick's messages pass 1 MB or the socket's own buffer is full, no longer at 512 small messages.
+- **Cheaper ticks.** Profiled first: the interest scan was two thirds of a crowd's tick, message text and socket writes most of the rest. Each viewer now checks "already shown?" with one array read (`Known`, indexed by the body's grid slot) and walks its known bodies only when someone may have left; a body's move row is made once a tick and written as text once for all viewers (`World.moveRow`, `encodeState`); a tick's messages to one client go out in one socket write.
+- **Measured** (`BOTS=200 SCENARIO=crowd npm run test:load`, 200 bots and 600 piles at Saltmarsh Quay, bots in the same process): before, every bot was disconnected; the paced first view alone kept them connected at 29.7 ms a tick with 21 of 595 ticks over 50 ms; now 11.6 ms a tick, none over 50 ms, all 200 connected and seeing each other. The mixed 150-bot run: 4.2 ms.
+- Tests: `tests/server/unit/crowd.test.ts` (state text identical to `P.encode`, shared rows, a reused grid slot never reads as known, a teleport leaves the view), the paced first view in `tests/server/unit/movement.test.ts`.
+
 ## v0.158 — Online characters can start in Abeerdoom
 
 The database only allowed the five older towns as a starting town, so creating an online character in Abeerdoom (the capital and default start) failed with a server error. A new additive migration (`supabase/migrations/20261204160000_characters_abeerdoom_start.sql`) widens the check; no rows are touched. A server test creates an Abeerdoom character. The shared validation, spawns and protocol already listed Abeerdoom; no other town list was out of date.

@@ -24,7 +24,7 @@ import path = require('node:path');
 
 export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer'; name: string; x: number; y: number; town: string | null }
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
-export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; post: Post }
+export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 
 export const ECONOMY = { sellRate: .4, maxBuy: 100 };
 
