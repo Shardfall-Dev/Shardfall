@@ -69,6 +69,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   if (gmRaw && !gmHash) throw new Error('GM_PASSWORD_HASH is not a valid hash — make one with: npm run gm:hash (never put the password itself here)');
   const gmIds = (e.GM_ACCOUNT_IDS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   for (const id of gmIds) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error('GM_ACCOUNT_IDS has a value that is not an account UUID: ' + id);
+  // MP-01-05: on a real host (production and staging both run NODE_ENV=production) a GM password alone is not enough: without
+  // an account allow-list any signed-in account could try it. Refuse to start rather than enable GM for everyone.
+  if (env === 'production' && gmHash && !gmIds.length) throw new Error('GM_PASSWORD_HASH is set but GM_ACCOUNT_IDS is not — in production the Game Master must be limited to named accounts (comma-separated account UUIDs); unset GM_PASSWORD_HASH to keep GM off');
   return {
     env, host: e.HOST || (env === 'production' ? '0.0.0.0' : '127.0.0.1'), port: num(e.PORT, 8787, 1, 65535, 'PORT'),
     publicUrl, allowedOrigins: origins, databaseUrl, databaseSsl,

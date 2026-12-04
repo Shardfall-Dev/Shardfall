@@ -62,8 +62,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Description** Run `item` and `counter` handlers through `World.guard` with an undo that restores the character's containers from a copy taken before the command; on an uncaught exception do not save actors whose command was mid-flight.
 - **Evidence** R-10. **Files** `world.ts`, `gateway.ts`, `index.ts`. **Tests** unit test that injects a throw mid-transfer and checks the containers and DB are unchanged.
 
-### MP-01-05 GM accounts mandatory
-- **Priority** P1 · **Model** Sonnet low · **Status** READY
+### MP-01-05 GM accounts mandatory — DONE
+- **Priority** P1 · **Model** Sonnet low · **Status** DONE (config refuses `GM_PASSWORD_HASH` without `GM_ACCOUNT_IDS` when `NODE_ENV=production`; test in `tests/server/unit/gm.test.ts`)
 - **Description** Refuse to enable GM unless `GM_ACCOUNT_IDS` is set (production and staging); doc update. Full RBAC is Stage 09.
 - **Evidence** R-12, `gm/routes.ts:36`. **Files** `config/index.ts`, `gm/routes.ts`, `docs/server/GAME_MASTER.md`, `tests/server/gm.test.ts`.
 
