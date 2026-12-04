@@ -32,14 +32,15 @@ from the realm. In-world powers (spawn, items, skills) arrive with server-author
    one line that starts with `scrypt$`.
 2. Put that line in the server's secret store as `GM_PASSWORD_HASH` (local development: in `.env`, which git ignores).
    Use a long password that is **different** from the offline one.
-3. Optional: `GM_ACCOUNT_IDS` — only these account UUIDs may become GM (find yours in `game.accounts`). Without it any signed-in
-   account that knows the password can.
+3. `GM_ACCOUNT_IDS` — only these account UUIDs may become GM (find yours in `game.accounts`). **Required in production and
+   staging** (`NODE_ENV=production`): with `GM_PASSWORD_HASH` set and no list the server refuses to start. Only in local
+   development may it be left out, when any signed-in account that knows the password can.
 4. Restart the server. A malformed hash, or a plain password put there by mistake, stops the server with a clear message.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `GM_PASSWORD_HASH` | empty (GM off, `/api/gm/*` answers 404) | the scrypt line from `npm run gm:hash` |
-| `GM_ACCOUNT_IDS` | empty (any account) | comma-separated account UUIDs allowed to become GM |
+| `GM_ACCOUNT_IDS` | empty (development only: any account; production refuses to start if GM is on) | comma-separated account UUIDs allowed to become GM |
 | `GM_SESSION_MINUTES` | 120 | how long a GM sign-in lasts |
 | `GM_LOGIN_ATTEMPTS_PER_15_MINUTES` | 5 | GM password attempts per IP |
 
@@ -47,6 +48,6 @@ from the realm. In-world powers (spawn, items, skills) arrive with server-author
 
 - `POST /api/gm/login {password}` needs a signed-in session (cookie + CSRF). Right password and an allowed account mark that
   session as GM (`game.sessions.gm_at`, migration `20261128190000_game_master.sql`). A new sign-in never carries it over.
-- `GET /api/gm/status`, `POST /api/gm/logout`, `GET /api/gm/players`, `POST /api/gm/broadcast {text}`, `POST /api/gm/kick {characterId}`, `GET /api/gm/economy` (the economy journal's audit: sources, sinks, supply against the gold that exists; read-only, audited; [ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)).
+- `GET /api/gm/status`, `POST /api/gm/logout`, `GET /api/gm/players`, `POST /api/gm/broadcast {text}`, `POST /api/gm/kick {characterId}`, `GET /api/gm/quarantine?limit=N` (stored items set aside at load, MP-02-05: [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)), `GET /api/gm/economy` (the economy journal's audit: sources, sinks, supply against the gold that exists; read-only, audited; [ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)).
 - The realtime protocol gains one server message, `notice` (`{ from: 'gm', text }`); a removed player gets `kicked` with reason `gm_kick`.
 - Every attempt (`gm.login`, `gm.login_failed`) and every GM action is written to `game.audit_events`. The password never is.

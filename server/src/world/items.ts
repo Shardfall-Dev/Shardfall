@@ -15,6 +15,7 @@
    is written in one transaction with that character's items. Everything a character holds is saved at once after every
    change (server/src/characters/service.ts saveInventory). */
 import crypto = require('node:crypto');
+import { duplicateId } from './integrity';
 
 export const ITEMS = { reach: 2.2, openReach: 3, corpseLife: 240, bossCorpseLife: 600, pileLife: 600, pileJoin: 1, maxStack: 1_000_000_000,
   maxPileItems: 4000,   // dropped stacks a realm's ground holds at most (a bound on the saved row, not a game rule)
@@ -52,10 +53,13 @@ export function rowsOf(ch: any) {
 /* identity: the rules number items by a session uid (SF.newItem); the server adds a persistent sid (UUID), one per item in the
    whole world (SF-QA-014). A split (SF.transfer, EQ.splitStack, EQ.dropItem) or a new item (death garment, loot) has no sid yet,
    so after every change each item gets a uid if it has none, and any item without a sid, or whose sid is already taken (in this
-   list or in 'seen', e.g. what stays on the ground after a take), gets a fresh one. The remainder of a split keeps its ids. */
+   list or in 'seen', e.g. what stays on the ground after a take), gets a fresh one. The remainder of a split keeps its ids.
+   MP-02-05: no rule path copies a sid (a split never carries one), so a sid already taken is a defect: it is still reissued,
+   but counted and logged (integrity.ts), never quietly. */
 export function stamp(SF: any, items: Iterable<any>, seen = new Set<string>()) {
   for (const it of items) {
     if (!Number.isSafeInteger(it.uid) || it.uid <= 0) it.uid = SF.newItem('gold', 1).uid;
+    if (typeof it.sid === 'string' && seen.has(it.sid)) duplicateId(it.sid, String(it.id));
     if (typeof it.sid !== 'string' || seen.has(it.sid)) it.sid = crypto.randomUUID();
     seen.add(it.sid);
   }

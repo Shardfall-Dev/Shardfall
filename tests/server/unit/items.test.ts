@@ -9,7 +9,8 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
-import { rollLoot, rowsOf, allItems, ITEMS, wear, wornOf } from '../../../server/src/world/items';
+import { rollLoot, rowsOf, allItems, ITEMS, wear, wornOf, stamp } from '../../../server/src/world/items';
+import { INTEGRITY, setIntegrityLog } from '../../../server/src/world/integrity';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -252,4 +253,19 @@ test('SF-QA-019: a resumed character keeps its live look, not the equipment in t
   const r = w.add({ characterId: 'Look', accountId: 'acc-Look', realmId: 'realm', info: { characterId: 'Look', name: 'Look', body: 'male', appearance: {}, title: null, town: 'quay', equip: { helm: { id: 'stale' } } }, position: { x: o.x, y: o.y }, stam: 10, ctx: a.ctx });
   assert.equal(r.resumed, true); assert.equal(JSON.stringify(r.actor.info.equip), live);
   assert.equal(JSON.stringify(w.playerPayload(r.actor).equip), live);
+});
+
+/* MP-02-05: a persistent id met twice is reissued (no two items share one) and counted, never quietly; a missing one is normal */
+test('stamp counts a duplicate item id instead of reissuing it quietly', () => {
+  const logged: any[] = []; setIntegrityLog((msg, f) => logged.push([msg, f]));
+  try {
+    const before = INTEGRITY.dupIds;
+    const a = SF.newItem('gold', 5), b = SF.newItem('gold', 3), c = SF.newItem('dagger', 1);
+    a.sid = '11111111-1111-4111-8111-111111111111'; b.sid = a.sid;   // c has none: a fresh one, not a defect
+    stamp(SF, [a, b, c]);
+    assert.equal(a.sid, '11111111-1111-4111-8111-111111111111'); assert.notEqual(b.sid, a.sid); assert.equal(typeof c.sid, 'string');
+    assert.equal(INTEGRITY.dupIds - before, 1); assert.equal(logged.length, 1); assert.equal(logged[0][1].def, 'gold');
+    stamp(SF, [a, b, c]); assert.equal(INTEGRITY.dupIds - before, 1, 'a clean list counts nothing');
+    stamp(SF, [c], new Set([c.sid])); assert.equal(INTEGRITY.dupIds - before, 2, 'taken in the seen set too');
+  } finally { setIntegrityLog((msg, f) => console.warn(JSON.stringify(Object.assign({ level: 'warn', msg }, f)))); }
 });

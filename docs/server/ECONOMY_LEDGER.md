@@ -39,6 +39,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `training` | sink | a lesson |
 | `decay` | sink | remains or a pile rot away with gold still in them |
 | `purge` | sink | a deleted character is purged after its recovery window, or its account is deleted, with gold it still held |
+| `quarantine` | sink | gold in a stored row that failed the rules was set aside when its character was loaded (MP-02-05, [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)) |
 | `reconcile` | either | at boot, when the restored ground differs from the journal's ground balance (below) |
 
 Moves between holders change nothing in the supply and have no category: a drop or a take (character ↔ ground), a death

@@ -2,7 +2,7 @@
    A GM is a signed-in account whose current session has entered the GM password. The server checks it against
    GM_PASSWORD_HASH (salted scrypt, a host secret; see gm/password.ts and docs/server/GAME_MASTER.md). Nothing about the
    password is in the repository, the database or the browser build.
-   - GM is off (404) unless GM_PASSWORD_HASH is set. GM_ACCOUNT_IDS, when set, limits it to those accounts.
+   - GM is off (404) unless GM_PASSWORD_HASH is set. GM_ACCOUNT_IDS limits it to those accounts (required in production: config refuses to start without it).
    - Elevation lasts GM_SESSION_MINUTES (default 120), ends at sign-out, and never carries over to a new session.
    - Attempts are rate limited per IP (GM_LOGIN_ATTEMPTS_PER_15_MINUTES, default 5) and every attempt and GM action is audited.
    - Wrong password, account not allowed and GM off for this account all answer the same generic error.
@@ -61,6 +61,20 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     const out = []; for (const r of realms()) out.push(await auditSupply(db, r));
     await audit(db, req.sess!.account_id, 'gm.economy_audit', { realms: out.length });
     return { realms: out };
+  });
+
+  /* MP-02-05: stored items set aside at load because they no longer fit the rules (newest first; read-only). Restoring or
+     replacing one is a GM decision made by hand; docs/server/ITEM_INTEGRITY.md */
+  app.get<{ Querystring: { limit?: string } }>('/api/gm/quarantine', { preHandler: pre,
+    schema: { querystring: { type: 'object', additionalProperties: false, properties: { limit: { type: 'string', pattern: '^[1-9][0-9]{0,2}$' } } } } },
+  async req => {
+    const lim = Math.min(500, Number(req.query.limit) || 100);   // query strings are not coerced (app.ts ajv)
+    const r = await db.query(`select q.id, q.item_id, q.character_id, c.name as character_name, q.realm_id, q.container, q.slot, q.item_def, q.qty, q.props, q.reason, q.quarantined_at
+      from game.item_quarantine q left join game.characters c on c.id = q.character_id order by q.quarantined_at desc, q.id desc limit $1`, [lim]);
+    const total = Number((await db.query('select count(*) as n from game.item_quarantine')).rows[0].n);
+    await audit(db, req.sess!.account_id, 'gm.quarantine_read', { rows: r.rowCount });
+    return { total, items: r.rows.map((x: any) => ({ id: Number(x.id), itemId: x.item_id, characterId: x.character_id, characterName: x.character_name, realm: x.realm_id,
+      container: x.container, slot: x.slot, itemDef: x.item_def, qty: x.qty, props: x.props, reason: x.reason, at: x.quarantined_at })) };
   });
 
   app.post<{ Body: { text: string } }>('/api/gm/broadcast', { preHandler: pre,

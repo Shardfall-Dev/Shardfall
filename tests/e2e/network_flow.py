@@ -143,7 +143,10 @@ async def main():
                 B = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True,
                                         user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
             pa, pb = await A.new_page(), await B.new_page(); errors = []
-            for pg in (pa, pb): pg.on('pageerror', lambda e: errors.append(str(e)))
+            off_window = {'on': False}   # True only between the phone going offline and coming back (step 3)
+            pa.on('pageerror', lambda e: errors.append(str(e)))
+            # an audio file the phone was fetching while offline fails to load (WebKit reports it as a page error): ignored only in that window
+            pb.on('pageerror', lambda e: None if off_window['on'] and '/assets/audio/' in str(e) else errors.append(str(e)))
             tok = lambda: secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij'))
             na, nb = 'Ashe' + tok(), 'Bryn' + tok()
             await OF.register_and_create(pa, f'na.{secrets.token_hex(4)}@shardfall.test', na, 'A')
@@ -195,14 +198,14 @@ async def main():
             await walk_clean(pb, 'w', 'switch')
 
             # 3. offline, then online: the page waits, and goes back the moment the network returns
-            net.refuse = True; net.switch(); await B.set_offline(True)
+            net.refuse = True; net.switch(); off_window['on'] = True; await B.set_offline(True)
             s0 = await pb.evaluate(STATE)
             await walk(pb, 'a', 600)   # walking while offline is not sent anywhere; the server's position wins on return
             await asyncio.sleep(10)
             s_off = await pb.evaluate(STATE)
             check(s_off['status'] != 'connected' or not s_off['open'] or s_off['dead'] > s0['dead'], f'offline: the page knows it is not connected ({s_off["status"]})')
             check((s_off['pending'] or 0) <= 40, f'offline: unsent steps stay bounded ({s_off["pending"]})')
-            net.refuse = False; await B.set_offline(False)
+            net.refuse = False; await B.set_offline(False); off_window['on'] = False
             ok, dt = await reconnected(pb, s0['welcomes'], 8000)
             check(ok and dt < 6, f'online: back in {dt:.1f} s, without waiting out the back-off')
             await agree(pa, pb, na, nb, 'offline/online')

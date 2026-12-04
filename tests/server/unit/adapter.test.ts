@@ -46,6 +46,10 @@ test('stored items are re-checked against the rules', () => {
   assert.equal(R.checkStoredItem({ item_def: 'sword', qty: 2, container: 'pack', slot: null }), 'stacked non-stackable');
   assert.equal(R.checkStoredItem({ item_def: 'gold', qty: 0, container: 'pack', slot: null }), 'bad quantity');
   assert.equal(R.checkStoredItem({ item_def: 'sword', qty: 1, container: 'equip', slot: 'tail' }), 'bad slot');
+  assert.equal(R.checkStoredItem({ item_def: 'sword', qty: 1, container: 'equip', slot: 'weapon' }), null);
+  assert.equal(R.checkStoredItem({ item_def: 'sword', qty: 1, container: 'equip', slot: 'head' }), 'wrong slot');   // MP-02-05
+  assert.equal(R.checkStoredItem({ item_def: 'gold', qty: 5, container: 'equip', slot: 'ring' }), 'wrong slot');
+  assert.equal(R.checkStoredItem({ item_def: 'constructor', qty: 1, container: 'pack', slot: null }), 'unknown item', 'an inherited name is not an item');
 });
 
 test('Saltmarsh Quay spawns at the verified starter spawn; other towns keep their shrine', () => {

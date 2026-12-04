@@ -12,7 +12,7 @@
    each holder gained or lost (a character id, or 'ground'), so the sum of gold over a realm is the gold that exists there
    and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
    Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (online shops pay without limit for
-   now: owner decision D-03), reconcile (+). Sinks: shop_buy, training, decay, purge, reconcile (−).
+   now: owner decision D-03), reconcile (+). Sinks: shop_buy, training, decay, purge, quarantine (MP-02-05), reconcile (−).
    Command identity: a value command's retry key (a request id of 16-64 characters) is kept on its row; after a restart the
    gateway reads a character's recent keys back (recentRequests) so a retry is answered, never applied twice.
    Pure apart from the database helpers at the bottom; no timers. */
@@ -23,7 +23,7 @@ import { assertOwner, type Fence } from './store';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
-export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge';
+export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine';
 export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
 export interface Entry {
   tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;

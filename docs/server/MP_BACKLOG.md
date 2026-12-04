@@ -62,8 +62,8 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Description** Run `item` and `counter` handlers through `World.guard` with an undo that restores the character's containers from a copy taken before the command; on an uncaught exception do not save actors whose command was mid-flight.
 - **Evidence** R-10. **Files** `world.ts`, `gateway.ts`, `index.ts`. **Tests** unit test that injects a throw mid-transfer and checks the containers and DB are unchanged.
 
-### MP-01-05 GM accounts mandatory
-- **Priority** P1 · **Model** Sonnet low · **Status** READY
+### MP-01-05 GM accounts mandatory — DONE
+- **Priority** P1 · **Model** Sonnet low · **Status** DONE (config refuses `GM_PASSWORD_HASH` without `GM_ACCOUNT_IDS` when `NODE_ENV=production`; test in `tests/server/unit/gm.test.ts`)
 - **Description** Refuse to enable GM unless `GM_ACCOUNT_IDS` is set (production and staging); doc update. Full RBAC is Stage 09.
 - **Evidence** R-12, `gm/routes.ts:36`. **Files** `config/index.ts`, `gm/routes.ts`, `docs/server/GAME_MASTER.md`, `tests/server/gm.test.ts`.
 
@@ -102,9 +102,10 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 - **Done (vNEXT)** `game.econ_journal` (append-only by trigger) and the view `game.econ_totals`; `server/src/world/ledger.ts`. A character's rows go into its item transaction (taken at the snapshot, given back on failure); the ground's rows (loot, decay) go with the ground row (world save or a character's write with the ground). Sources: opening, starter, loot, shop_sell (unlimited online, D-03), reconcile; sinks: shop_buy, training, decay, purge. Boot opens each realm's journal once and reconciles the restored ground. Dedup by (character, retry key): keys read back from the journal at hello, so a retry after a restart is answered. Audit `GET /api/gm/economy` (supply by the journal vs. gold that exists, per holder). Tests `tests/server/ledger.test.ts`, `tests/server/unit/ledger.test.ts` (random-mix conservation), `tests/server/gm.test.ts`. Not done here: item-level conservation (every item id in one place) is MP-02-06; arrows used and items broken by wear are not journaled.
 
 ### MP-02-05 Item integrity on load and quarantine
-- **Priority** P1 · **Model** Sonnet medium · **Status** READY (small; can follow MP-01-01 in lane B)
+- **Priority** P1 · **Model** Sonnet medium · **Status** DONE in its PR (vNEXT): [ITEM_INTEGRITY.md](ITEM_INTEGRITY.md)
 - **Description** Run `checkStoredItem` on every loaded row; a bad row is moved to a quarantine table and reported, not played or silently "fixed"; `stamp` logs and counts a duplicate id instead of reissuing quietly.
 - **Evidence** R-13. **Acceptance** a seeded qty-3 dagger row is quarantined on load and never re-saved; a duplicate id raises a metric.
+- **Done (vNEXT)** `game.item_quarantine` (additive migration `20261204200000_item_quarantine.sql`); a character loaded into play (gateway `hello`, not already in the world) has every row checked by `checkStoredItem` (now also `wrong slot`, and inherited names like `constructor` are unknown); a failing row is moved out of `game.items` with its reason in one statement, never sent or saved again; gold moved out is a `quarantine` sink in the economy journal. `stamp` counts and logs a duplicate id (`integrity.dupIds` in `/api/metrics`). GM report `GET /api/gm/quarantine`. Tests `tests/server/integrity.test.ts`, unit `adapter.test.ts`, `items.test.ts`.
 
 ### MP-02-06 Conservation harness and fault injection
 - **Priority** P1 · **Model** Opus medium · **Status** READY (the gold side can use `auditSupply`, MP-02-04)

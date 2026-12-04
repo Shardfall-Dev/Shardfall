@@ -164,6 +164,7 @@ function onWake() {
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', onWake);
+  window.addEventListener('offline', () => { const L = ON.lobby; if (L && !L.stop && L.ws) { L.tickAt = performance.now(); onProbe(L, true); } });   // the old socket is likely gone: find out within ON_DEAD_MS
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') onWake(); });
   window.addEventListener('pageshow', ev => { if (ev.persisted) onWake(); });
 }
