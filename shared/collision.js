@@ -9,7 +9,12 @@
    and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1).
    Stairs (MP-05-01): the world also carries the game's stair links (src/game.js STAIRS: dungeon stairs between the surface and
    the LEVELS pockets, and house stairs to the upper floors of src/storeys.js), [x, y, toX, toY, kind] with kind 0 a dungeon
-   stair and 1 a house stair. They are part of the world's hash, so a client and a server that disagree on a stair never meet. */
+   stair and 1 a house stair. They are part of the world's hash, so a client and a server that disagree on a stair never meet.
+   Doors (MP-05-01b): the world also carries every kit doorway of the game (src/game.js DOORS, in that order) as
+   [x, y, axis, x0, y0, x1, y1]: the tile edge it stands on, 0 for a door in an X wall and 1 in a Z wall, and the collider its
+   closed leaf adds (game.js regDoor). Their places are part of the hash; whether each is open is not: that is live state
+   (world.shut, one byte per door, 1 = closed), set by setDoor. A fresh world has every door open, as the game starts. A closed
+   door blocks canStand exactly as game.js colBlocked does, for characters and creatures alike. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -20,7 +25,7 @@
   C.BODY = 0.26;     // the game's player radius (canStand)
   C.WATER = 2;       // T.WA: outside the map is water (tAt)
 
-  /* makeWorld({ W, H, tiles, blk, soft, rects, stairs }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does;
+  /* makeWorld({ W, H, tiles, blk, soft, rects, stairs, doors }) → a world. rects: [[x0, y0, x1, y1], …] bucketed per tile exactly as addCol does;
      stairs: [[x, y, toX, toY, kind], …], the first link on a tile wins (game.js STAIRS.find) */
   C.makeWorld = function (o) {
     if (!(o.tiles instanceof Uint8Array) || o.tiles.length !== o.W * o.H) throw new Error('tiles must be a Uint8Array of W×H');
@@ -39,8 +44,27 @@
       const k = r[1] * W + r[0]; if (stairK.has(k)) continue;
       stairs.push(r); stairK.set(k, r);
     }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, meta: o.meta || {} };
+    const doors = [], doorK = new Map();
+    for (const a of o.doors || []) {
+      const d = [a[0], a[1], a[2] ? 1 : 0, a[3], a[4], a[5], a[6]];
+      if (![0, 1, 3, 4, 5, 6].every(j => Number.isFinite(d[j])) || !(d[5] > d[3] && d[6] > d[4])) throw new Error('a door must be [x, y, axis, x0, y0, x1, y1] with a collider');
+      const i = doors.length; doors.push(d);
+      for (let y = Math.floor(d[4] - .5); y <= Math.floor(d[6] + .5); y++) for (let x = Math.floor(d[3] - .5); x <= Math.floor(d[5] + .5); x++) {
+        const k = y * W + x; let l = doorK.get(k); if (!l) doorK.set(k, l = []); l.push(i);
+      }
+    }
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), meta: o.meta || {} };
   };
+  /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
+     is open in another. Everything but shut is shared. */
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0) }); };
+  /* setDoor(world, i, open) — open or close door i; false if there is no such door */
+  C.setDoor = function (w, i, open) { if (!w.doors || !Number.isInteger(i) || i < 0 || i >= w.doors.length) return false; w.shut[i] = open ? 0 : 1; return true; };
+  C.doorOpen = (w, i) => !w.shut[i];
+  /* doorMid(door) — the middle of the doorway (game.js doorMid): an X-wall door spans x..x+1 on its edge y, a Z-wall door y..y+1 on x */
+  C.doorMid = d => d[2] ? [d[0], d[1] + .5] : [d[0] + .5, d[1]];
+  /* inDoor(door, x, y, r) — does a body of radius r at (x, y) stand in the door's closed leaf? (game.js useDoor's check) */
+  C.inDoor = (d, x, y, r) => x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6];
   /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
   C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
@@ -49,9 +73,11 @@
   function colBlocked(w, x, y, r) {
     const a = w.ecol.get(Math.floor(y) * w.W + Math.floor(x));
     if (a) for (const c of a) if (x + r > c[0] && x - r < c[2] && y + r > c[1] && y - r < c[3]) return true;
+    const ds = w.doorK && w.doorK.get(Math.floor(y) * w.W + Math.floor(x));
+    if (ds) for (const i of ds) { const d = w.doors[i]; if (w.shut[i] && x + r > d[3] && x - r < d[5] && y + r > d[4] && y - r < d[6]) return true; }
     return false;
   }
-  /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player', doors open, no fields) */
+  /* canStand(world, x, y) — may a player's body stand here? (game.js canStand for kind 'player': closed doors block, no fields) */
   C.canStand = function (w, x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     const r = C.BODY; if (colBlocked(w, x, y, r)) return false;
@@ -74,7 +100,8 @@
     return null;
   };
 
-  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles and the stairs: the client and server compare it */
+  /* hash(world) — FNV-1a 32 over the tiles, the soft/blocking tables, the rectangles, the stairs and the door places (not whether
+     they are open): the client and server compare it */
   C.hash = function (w) {
     let h = 0x811c9dc5 >>> 0;
     const mix = b => { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; };
@@ -84,13 +111,14 @@
     const f = new Float64Array(1), b = new Uint8Array(f.buffer);
     for (const r of w.rects) for (let j = 0; j < 4; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     for (const r of w.stairs || []) for (let j = 0; j < 5; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
+    for (const r of w.doors || []) for (let j = 0; j < 7; j++) { f[0] = r[j]; for (let k = 0; k < 8; k++) mix(b[k]); }
     return ('0000000' + h.toString(16)).slice(-8);
   };
 
   /* binary format (before compression): "SFW1" | u32 header length | header JSON | tiles W×H | f64 rects ×4.
-     header: { format, W, H, blk[64], soft[64], rects: count, stairs, meta } */
+     header: { format, W, H, blk[64], soft[64], rects: count, stairs, doors, meta } */
   C.encode = function (w) {
-    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, stairs: w.stairs || [], meta: w.meta || {} });
+    const header = JSON.stringify({ format: C.FORMAT, W: w.W, H: w.H, blk: Array.from(w.blk), soft: Array.from(w.soft, v => Math.round(v * 1e6) / 1e6), rects: w.rects.length, stairs: w.stairs || [], doors: w.doors || [], meta: w.meta || {} });
     const hb = new TextEncoder().encode(header);
     const out = new Uint8Array(8 + hb.length + w.tiles.length + w.rects.length * 32);
     out.set([83, 70, 87, 49]); new DataView(out.buffer).setUint32(4, hb.length, true); out.set(hb, 8); out.set(w.tiles, 8 + hb.length);
@@ -107,7 +135,7 @@
     const tiles = new Uint8Array(u.subarray(8 + hl, 8 + hl + h.W * h.H));
     const rects = []; const ro = 8 + hl + h.W * h.H;
     for (let i = 0; i < h.rects; i++) { const r = []; for (let j = 0; j < 4; j++) r.push(dv.getFloat64(ro + (i * 4 + j) * 8, true)); rects.push(r); }
-    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, stairs: h.stairs || [], meta: h.meta });
+    return C.makeWorld({ W: h.W, H: h.H, tiles, blk: h.blk, soft: h.soft, rects, stairs: h.stairs || [], doors: h.doors || [], meta: h.meta });
   };
   return C;
 });

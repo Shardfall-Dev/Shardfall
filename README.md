@@ -182,6 +182,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: doors open and close for everyone
+
+Online, doors work again (MP-05-01b). Before, every door stood open on the server and on every page. Now a character beside a door opens or closes it (the interact key, E by default, or a tap on the door, as offline), and everyone in the realm sees it at once: a closed door blocks walking for every character and creature, on the server and in each page's prediction.
+
+- Every kit doorway of the game (156) is in the exported world in the game's `DOORS` order (`[x, y, axis, closed-leaf collider]`, `src/online.js onWorldSource`) and in the world hash. Which doors are shut is live state per realm (`shared/collision.js` `view` / `setDoor`; the server keeps one view per realm), not part of the hash. `tools/export-world.py` now also checks, with every door shut, that a closed leaf blocks exactly as the game's `colBlocked` does.
+- The page asks `door { i, open }` (the state it wants, so two players pressing at once settle on one result) and changes nothing itself; the server checks reach (2.6 tiles from the doorway), the game's 0.45 s debounce, that the character is not a ghost, and never closes a door on anyone standing in it (a character, a ghost, a creature, a keeper). It tells everyone in the realm `door { i, open, by }`, near or far; `welcome` and a live resync carry the shut doors. Refusals come back as `combat { k: 'refused', what: 'door' }`. `/api/metrics` counts doors used and refused (`world.doors`, `world.doorsRefused`).
+- Door state is not saved: after a server restart every door stands open, as the game starts.
+- Tests: `tests/server/unit/doors.test.ts` (every door blocks when shut and lets you through when open, from both sides; realms apart; reach, ghosts, the debounce, nobody shut in a leaf; everyone hears it; creatures blocked too).
+
 ## vNEXT — Online: take the stairs into dungeons and upstairs
 
 Online characters can now take every stair the offline game has (MP-05-01): the dungeon stairs down to the Sunken Bell, Hollowdeep, Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold levels (the sealed `LEVELS` pockets) and back up, and the house stairs to the upper floors of two-storey buildings (`src/storeys.js`). Before, the server had no stairs at all: walking onto one did nothing online.
