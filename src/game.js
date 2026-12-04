@@ -1402,6 +1402,25 @@ function genDungeon(r, carve) {
   L1.forEach((o, i) => { if (i === 0 || i === L1.length - 1) return; mk(o, rpick(['spider', 'smuggler', 'skeleton', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, i % 2 ? 1 : 0); });
   L2.forEach((o, i) => { if (i === 0) return; mk(o, rpick(['wisp', 'sentinel', 'skeleton']), 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 1); });
   L3.forEach((o, i) => { if (i === 0) return; if (o.boss) { mk(o, 'bellkeeper', 1, { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; } mk(o, rpick(['sentinel', 'captain', 'wisp']), i % 3 === 0 ? 1 : 2); if (rc() < .5) placeChest(o.x + 2, o.y + o.h - 2, 2); });
+  /* the drowned chapel's dressing: broken columns, fallen stone, bones, standing water, old candelabra, a few statues and crates; deeper is bleaker (own stream) */
+  const BELL = [['kp_pillar_broken', 3], ['kp_rubble', 4], ['hd_bones', 3], ['hd_puddle', 3], ['kp_candelabra', 2], ['kp_statue', 1], ['hd_crates', 2], ['kp_shards', 1]];
+  for (const L of LEVELS) if (L.dg === 'bell') dunDress(rooms[L.id], 'bell' + L.id, 7300 + L.id, L.id === 3 ? BELL.concat([['kp_pillar', 3], ['kp_statue', 2]]) : BELL, L.id === 1 ? 3 : 4, BELL.concat([['kp_pillar', 5], ['kp_candelabra', 3]]));
+}
+/* Dungeon dressing from the Blender kits (keep-v1, hollowdeep-v1): a few extra props in every hall, from their own seeded stream and laid after
+   the creatures and chests, so no layout, spawner or chest moves. kinds = [[sprite id, weight], ...]; never on the hall's central cross (the passages),
+   on a stair, a chest, a lamp or water, and never two props closer than 1.7 tiles. Skips ids whose art is missing (older builds). */
+function dunDress(rooms, zone, seed, kinds, per, bossKinds) {
+  const rr = mulberry(seed), ok = kinds.filter(k => ENV_SPR[k[0]]); if (!ok.length) return 0; const tot = ok.reduce((a, k) => a + k[1], 0), used = [];
+  const free = (x, y) => tAt(x, y) === T.CF && !STAIRS.some(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
+  const clear = (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const t = tAt(x + dx, y + dy); if (t === T.CH || t === T.LP || t === T.SU || t === T.SD) return false; } return true; };
+  const pick = (list, t) => { let q = rr() * t; for (const k of list) { q -= k[1]; if (q <= 0) return k[0]; } return list[0][0]; };
+  let n = 0;
+  rooms.forEach((o, i) => { const boss = !!o.boss, want = boss ? 8 : (i === 0 ? 2 : per + Math.floor(rr() * 3)), list = boss && bossKinds ? bossKinds.filter(k => ENV_SPR[k[0]]) : ok, lt = list.reduce((a, k) => a + k[1], 0);
+    if (!list.length) return;
+    for (let k = 0, made = 0; made < want && k < 60; k++) { const x = o.x + 1 + Math.floor(rr() * (o.w - 2)), y = o.y + 1 + Math.floor(rr() * (o.h - 2));
+      if (!free(x, y) || !clear(x, y) || Math.abs(x - o.cx) <= 1 || Math.abs(y - o.cy) <= 1) continue; if (used.some(u => Math.hypot(u[0] - x, u[1] - y) < 1.7)) continue;
+      const id = pick(list, lt), px = x + .5, py = y + .5, p = place(id, px, py, { col: !!ENV_COL[id] }); p.dun = 1; used.push([x, y]); made++; n++; } });
+  return n;
 }
 /* the Sunken Bell's ruin by Abeerdoom (owner, 2026-12-03: the beginner dungeon belongs near the capital, where every character starts):
    a broken ring of old stones on the harbour shore south-west of the West Gate, the fallen bell beside the stair down, a lamp and a signpost,

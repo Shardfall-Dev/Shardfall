@@ -109,8 +109,19 @@ const LKLMD = {
   lever(g, p) { const X = Math.round(SX(p.x, p.y)), Y = Math.round(SY(p.x, p.y)), on = !!LK.open[p.zone]; annShadow(g, X, Y + 1, 9, 4);
     g.fillStyle = '#5a5654'; g.fillRect(X - 7, Y - 12, 14, 12); g.fillStyle = '#3a3634'; g.fillRect(X - 7, Y - 13, 14, 2);
     g.strokeStyle = '#6a5038'; g.lineWidth = 3; g.beginPath(); g.moveTo(X, Y - 10); g.lineTo(X + (on ? 9 : -9), Y - 26); g.stroke(); g.fillStyle = on ? '#c8a040' : '#8a2a2a'; g.beginPath(); g.arc(X + (on ? 9 : -9), Y - 27, 3, 0, 7); g.fill(); } };
-function lkProp(kind, x, y, o) { o = o || {}; const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = LKLMD[kind] || FLMD[kind] || LMD[kind]; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {});
+/* Blender kit keep-v1 (src/envkit-art-keep.js) where it has the piece; the procedural placeholder above otherwise */
+const LK_KIT = { mirror: 'kp_mirror', masks: 'kp_masks', curtain: 'kp_curtain', banner: 'kp_banner', candles: 'kp_candelabra', throne: 'kp_throne', lever: 'kp_lever_off' };
+function lkProp(kind, x, y, o) { o = o || {}; const k = LK_KIT[kind];
+  if (k && ENV_SPR[k]) { const p = place(k, x, y, { d: o.d !== undefined ? o.d : x + y, col: !!o.col && !!ENV_COL[k] }); p.dun = 1; p.lm = kind; Object.assign(p, o.extra || {}); return p; }
+  const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = LKLMD[kind] || FLMD[kind] || LMD[kind]; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {});
   if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
+/* the lever's sprite follows the false wall (a procedural lever reads LK.open itself) */
+function lkLeverArt(p, open) { if (p && ENV_SPR.kp_lever_on) p.id = open ? 'kp_lever_on' : 'kp_lever_off'; }
+/* more dressing for every hall, after the creatures and chests so nothing else moves: broken columns, statues, armour stands, bookcases, banquet tables, shards */
+const LK_EXTRA = { lk1: [['kp_pillar', 3], ['kp_armour', 2], ['kp_statue', 2], ['kp_rubble', 3], ['kp_shards', 2], ['kp_candelabra', 2], ['kp_bookcase', 1], ['kp_banner', 2]],
+  lk2: [['kp_bookcase', 3], ['kp_pillar', 2], ['kp_pillar_broken', 2], ['kp_statue', 2], ['kp_armour', 2], ['kp_shards', 3], ['kp_banquet', 2], ['kp_candelabra', 2], ['kp_masks', 1], ['kp_curtain', 1]],
+  lk3: [['kp_pillar', 3], ['kp_statue', 3], ['kp_armour', 3], ['kp_banquet', 2], ['kp_candelabra', 3], ['kp_shards', 2], ['kp_masks', 2], ['kp_banner', 2], ['kp_rubble', 1]] };
+const LK_COURT = [['kp_pillar', 5], ['kp_statue', 3], ['kp_armour', 4], ['kp_candelabra', 3], ['kp_banner', 2]];
 
 function genLiarsKeep() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(5119); try { lkGen(); } finally { R = R0; }
@@ -191,6 +202,7 @@ function lkGen() {
       if (o.boss) { mk(o, ['false_king', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + 6.5 }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .55) { const k = CHESTS.size; placeChest(o.x + 2, o.y + o.h - 2, C.chest[i % 2]); if (CHESTS.size > k) cand.push([...CHESTS.values()].pop()); } });
     for (let k = 0; k < C.mimics && cand.length; k++) { const c = cand.splice(Math.floor(r() * cand.length), 1)[0]; c.mimic = 1; c.trap = 45; c.trapSeen = false; LK.mimics.push({ c, zone: L.zone, m: null, back: 0 }); } }
+  for (const L of Ls) dunDress(LK.rooms[L.zone], L.zone, 5131 + L.id, LK_EXTRA[L.zone], L.zone === 'lk1' ? 3 : 4, LK_COURT);
 }
 
 /* the reveal levers and the mimic chests (before the ordinary chest rules in interactExtra) */
@@ -198,7 +210,7 @@ function lkInteract() {
   if (!P || P.ghost) return false;
   const lv = LK.levers.find(l => Math.hypot(l.x - P.x, l.y - P.y) <= 1.8);
   if (lv) { if (LK.open[lv.zone]) { log('The lever is thrown. The false wall stands open.', '#e8d8b0'); return true; }
-    LK.open[lv.zone] = 1; for (const [x, y] of LK.falseWalls[lv.zone] || []) { tSet(x, y, T.CF); VOID[y * W + x] = 0; }
+    LK.open[lv.zone] = 1; for (const l of LK.levers) if (l.zone === lv.zone) lkLeverArt(l.p, 1); for (const [x, y] of LK.falseWalls[lv.zone] || []) { tSet(x, y, T.CF); VOID[y * W + x] = 0; }
     log('You throw the lever. Somewhere close, stone grinds aside: that wall was a lie.', '#e8d8b0'); sndAt('door.iron.open', lv, { key: 'lklever' }); return true; }
   for (const M of LK.mimics) { const c = M.c; if (CHESTS.get(c.y * W + c.x) !== c || Math.hypot(c.x + .5 - P.x, c.y + .5 - P.y) > 2) continue;
     if (c.trapSeen && !(M.warned > GT)) { M.warned = GT + 6; floater(c.x + .5, c.y + .5, 'it breathes', '#ffe08a'); log('Something under that lid breathes. This chest is a mimic. (Interact again to wake it.)', '#ffb070'); return true; }

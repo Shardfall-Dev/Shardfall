@@ -103,8 +103,20 @@ const GMLMD = {
     g.fillStyle = '#3a3430'; g.fillRect(X - 1, Y - 18, 3, 18); g.fillRect(X - 6, Y - 1, 13, 2); g.fillStyle = '#8a6a2a'; g.beginPath(); g.ellipse(X, Y - 19, 8, 3, 0, 0, 7); g.fill();
     g.fillStyle = `rgba(255,${150 + Math.round(f * 70)},60,.95)`; g.beginPath(); g.moveTo(X - 6, Y - 20); g.quadraticCurveTo(X, Y - 32 - f * 4, X + 6, Y - 20); g.fill();
     g.fillStyle = 'rgba(255,240,170,.9)'; g.fillRect(X - 1, Y - 25, 2, 4); } };
-function gmProp(kind, x, y, o) { o = o || {}; const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = GMLMD[kind] || FLMD[kind] || LMD[kind]; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {});
+/* Blender kit keep-v1 (src/envkit-art-keep.js) where it has the piece; the procedural placeholder above otherwise */
+const GM_KIT = { hoard: 'gm_hoard', coins: ['gm_coins', 'gm_coinstacks'], counting: 'gm_counting', vaultdoor: 'gm_vaultdoor', bones: 'gm_serpent_bones', urn: 'gm_urn', brazier: 'gm_brazier' };
+function gmProp(kind, x, y, o) { o = o || {}; let k = GM_KIT[kind]; if (Array.isArray(k)) k = k[hash(Math.floor(x * 3), Math.floor(y * 3)) % k.length];
+  if (k && ENV_SPR[k]) { const p = place(k, x, y, { d: o.d !== undefined ? o.d : x + y, col: !!o.col && !!ENV_COL[k] }); p.dun = 1; p.lm = kind; Object.assign(p, o.extra || {}); return p; }
+  const p = place('__lm', x, y, { d: o.d !== undefined ? o.d : x + y }); p.draw = GMLMD[kind] || FLMD[kind] || LMD[kind]; p.lm = kind; p.dun = 1; Object.assign(p, o.extra || {});
   if (o.col) addCol(x - o.col, y - o.col, x + o.col, y + o.col); return p; }
+/* a taken hoard pile shows its small heap, a refilled one the full one (a procedural pile reads p.taken itself) */
+function gmHoardArt(p) { if (p && p.lm === 'hoard' && ENV_SPR.gm_hoard_small) p.id = p.taken ? 'gm_hoard_small' : 'gm_hoard'; }
+/* more dressing for every hall, after the creatures and chests so nothing else moves: gilded columns, spilled coin and coin stacks, broken chests,
+   shed skins, serpent bones, the golden idol in the hoard hall */
+const GM_EXTRA = { gm1: [['gm_coinstacks', 3], ['gm_coins', 2], ['gm_chest_broken', 2], ['gm_pillar', 2], ['kp_rubble', 2], ['gm_urn', 2], ['gm_counting', 1], ['gm_shed_skin', 1]],
+  gm2: [['gm_shed_skin', 3], ['gm_serpent_bones', 2], ['gm_pillar', 3], ['gm_coinstacks', 2], ['gm_chest_broken', 2], ['gm_coins', 2], ['kp_rubble', 2], ['gm_brazier', 2], ['gm_urn', 1], ['gm_hoard_small', 2]],
+  gm3: [['gm_pillar', 3], ['gm_idol', 2], ['gm_serpent_bones', 2], ['gm_shed_skin', 3], ['gm_chest_broken', 2], ['gm_coinstacks', 2], ['gm_coins', 2], ['gm_brazier', 2], ['gm_hoard_small', 3]] };
+const GM_COURT = [['gm_pillar', 5], ['gm_idol', 3], ['gm_coinstacks', 3], ['gm_chest_broken', 2], ['gm_shed_skin', 3], ['gm_hoard_small', 3]];
 
 function genGiltMaw() {   // chest traps roll on the game's R: give them a stream of their own, so the shared stream (and every seeded test) is untouched
   const R0 = R; R = mulberry(6137); try { gmGen(); } finally { R = R0; }
@@ -168,6 +180,7 @@ function gmGen() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['gilded_wyrm', 1, 1], { r: 1, delay: 600, boss: true }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); return; }
       mk(o, C.mix[(i - 1) % C.mix.length]); if (r() < .6) chest(o.x + 2, o.y + o.h - 2, C.chest[i % 2], L); }); }
+  for (const L of Ls) dunDress(GMW.rooms[L.zone], L.zone, 6151 + L.id, GM_EXTRA[L.zone], L.zone === 'gm1' ? 3 : 4, GM_COURT);
 }
 
 /* the hoard piles: take the gold, maybe wake what sleeps in it; too many on one level and the Maw curses you (before the chest rules) */
@@ -178,7 +191,7 @@ function gmInteract() {
   return gmTake(h);
 }
 function gmTake(h) {
-  const C = GM_LEVEL[h.zone], n = rnd(C.gold[0], C.gold[1]); h.taken = 1; h.p.taken = 1; h.back = GT + 1200; give('gold', n); snd('loot.coin');
+  const C = GM_LEVEL[h.zone], n = rnd(C.gold[0], C.gold[1]); h.taken = 1; h.p.taken = 1; gmHoardArt(h.p); h.back = GT + 1200; give('gold', n); snd('loot.coin');
   floater(h.x, h.y, '+' + n + ' gold', '#ffe08a'); log(`You scoop ${n} gold from the hoard.`, '#ffe08a');
   const g = GMW.greed[h.zone] = (GMW.greed[h.zone] || 0) + 1;
   if (R() < (h.zone === 'gm1' ? .35 : .45)) { const d = MON[C.wake], a = R() * 6.283, x = h.x + Math.cos(a) * 1.4, y = h.y + Math.sin(a) * 1.4, ok = !BLK[tAt(Math.floor(x), Math.floor(y))];
@@ -198,7 +211,7 @@ function gmTick() {
     for (const a of [-1, 0, 1]) { const d = MON.wyrm_brood, x = e.x + a * 1.8, y = e.y + 1.2 - Math.abs(a) * .6, ok = !BLK[tAt(Math.floor(x), Math.floor(y))];
       const m = addEnt({ kind: 'mon', type: 'wyrm_brood', name: d.n, x: ok ? x : e.x, y: ok ? y : e.y, hp: d.hp, max: d.hp, state: 'chase', target: P, st: GT, home: { x: e.x, y: e.y }, sect: 0, ward: 0 }); if (m) { m.gmFade = GT + 45; GMW.brood.push(m); } } }
   if (GMW.brood.length) { for (const e of GMW.brood) if (!e.gone && !e.dead && GT > e.gmFade) { floater(e.x, e.y, 'slithers away', '#d4a832'); rmEnt(e); } GMW.brood = GMW.brood.filter(e => !e.gone && !e.dead); }
-  for (const h of GMW.hoards) { if (!h.taken || GT < h.back || Math.hypot(h.x - P.x, h.y - P.y) < 10) continue; h.taken = 0; h.p.taken = 0; h.back = 0; h.woke = null;
+  for (const h of GMW.hoards) { if (!h.taken || GT < h.back || Math.hypot(h.x - P.x, h.y - P.y) < 10) continue; h.taken = 0; h.p.taken = 0; gmHoardArt(h.p); h.back = 0; h.woke = null;
     if (GMW.hoards.every(q => q.zone !== h.zone || !q.taken)) GMW.greed[h.zone] = 0; }
 }
 { const base = worldTick; worldTick = function () { const out = base.apply(this, arguments); gmTick(); return out; }; }
