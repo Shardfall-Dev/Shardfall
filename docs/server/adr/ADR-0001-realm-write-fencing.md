@@ -1,6 +1,6 @@
 # ADR-0001: Fence every realm write with the realm epoch
 
-**Status:** proposed (Stage 00, 2026-12-04) · **Task:** MP-02-01 · **Risk:** R-01
+**Status:** accepted and implemented (MP-02-01, 2026-12-04; proposed in Stage 00) · **Task:** MP-02-01 · **Risk:** R-01
 
 ## Context
 `docs/server/LIVING_WORLD.md` rule 10 says one server process owns a realm. Today a booting process claims the next epoch
@@ -31,3 +31,13 @@ showed a fenced process committing a purchase after a newer process took the rea
 - PostgreSQL advisory locks held for the process lifetime: tied to one connection; lost silently on pool reconnects.
 - A row version per character (optimistic `state_version`): useful later for per-character ordering, but does not stop a
   stale process from writing characters it alone touches.
+
+## Implementation (MP-02-01)
+- `server/src/world/store.ts`: `assertOwner(tx, { realmId, epoch })`, `FencedError` / `isFenced`, `WorldStore.owns` for the
+  periodic check.
+- `server/src/characters/service.ts`: `saveInventory` and `savePositions` take the fence (`null` only when no living world
+  runs, so nothing is claimed); `savePositions` is one transaction; a fenced write never writes a character of another realm.
+- `server/src/world/living.ts`: `fenceFor`, `fence`, `whenFenced`, `checkOwner` every `LIVING.ownerCheckMs` (5 s).
+- `server/src/realtime/gateway.ts`: positions are saved one realm per write; on fencing the gateway refuses upgrades (503),
+  hello and every message (`try_later`), closes every socket with 1013 and stops its saver; nothing more is written.
+- Account-level writes (sessions, roster, `last_played_at`) are unchanged, as decided above.

@@ -10,7 +10,11 @@
    - outgoing events are batched and flushed on the world tick (50 ms);
    - movement: the client sends intents (move); the world applies them and the positions it computes are the only ones sent;
      positions are saved every 30 s, when a character leaves the world and when the server stops;
-   - nothing else the client sends can change game state: combat, items, gold, skills and stats are refused. */
+   - nothing else the client sends can change game state: combat, items, gold, skills and stats are refused;
+   - realm fencing (MP-02-01, docs/server/adr/ADR-0001-realm-write-fencing.md): every character and item write carries the
+     realm's epoch and the database refuses it once a newer server process has claimed the realm. When this process learns it
+     was replaced (a refused write, or the living world's owner check) it stops at once: upgrades and messages are answered
+     try_later, every socket is closed with 1013 (the client reconnects, to the new process), and nothing more is saved. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -21,6 +25,8 @@ import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import type { World, Actor } from '../world/world';
 import { rowsOf } from '../world/items';
+import type { Living } from '../world/living';
+import { isFenced, type Fence } from '../world/store';
 import MV = require('../../../shared/movement');
 
 interface Conn {
@@ -43,7 +49,9 @@ export class Gateway {
   private sessionCheck: NodeJS.Timeout | null = null;
   private saver: NodeJS.Timeout | null = null;
   private stopping = false;
-  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0 };
+  private living: Living | null = null;
+  private fenced = false;
+  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0 };
 
   constructor(private cfg: Config, private sessions: Sessions, private chars: Characters, private world: World, private log: any) {
     world.onFlush(() => this.flush());
@@ -51,6 +59,32 @@ export class Gateway {
     world.onInventory = (a: Actor) => { void this.saveItems(a); };
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
+  /* Realm fencing (MP-02-01). With a living world every realm this process serves was claimed at boot and every write carries
+     its epoch. fenceOf: the fence for a realm's writes; null when no living world runs (nothing is claimed: the alpha lobby and
+     the tests without creatures); false when this process does not own the realm (fenced, or a realm it did not boot), and
+     then nothing of that realm is written. */
+  attachLiving(living: Living) { this.living = living; living.whenFenced(() => this.onFenced()); }
+  private fenceOf(realmId: string): Fence | null | false { return this.living ? (this.living.fenceFor(realmId) || false) : null; }
+  private refusedWrite(e: Error, realmId: string) {
+    if (!isFenced(e)) return false;
+    this.counters.fencedWrites++;
+    if (this.living) this.living.fence(realmId, 'a character write was refused'); else this.onFenced();
+    return true;
+  }
+  /* this process was replaced: stop serving and saving at once; it never tries to take the realm back */
+  private onFenced() {
+    if (this.fenced) return;
+    this.fenced = true;
+    if (this.saver) clearInterval(this.saver); this.saver = null;
+    this.unsaved.clear();
+    this.log.fatal({ connections: this.conns.size, present: this.presence.size }, 'realm taken over by another server process: closing every connection and saving nothing more');
+    for (const c of [...this.conns]) this.refuseFenced(c);
+  }
+  private refuseFenced(c: Conn, reqId?: string) {
+    this.error(c, 'try_later', 'The server is moving. Reconnect in a moment.', reqId);
+    this.close(c, P.CLOSE.TRY_LATER, 'server moving', true);
+  }
+
   /* Saving (Server Items v1, SF-QA-018). Every write of character state — items and positions alike — is taken from the live
      actor when it is queued and runs in one queue, in the order the changes happened: an item handed from one character to
      another (a body looted by its owner, a pile picked up) is always written to its latest holder last, and an older capture of
@@ -77,21 +111,31 @@ export class Gateway {
   /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
   private progressOf(a: Actor) { return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: a.ch.str, dex: a.ch.dex, int: a.ch.int }; }
   private saveItems(a: Actor) {
-    if (!a.ch || this.stopping) return this.itemQueue;
+    if (!a.ch || this.stopping || this.fenced) return this.itemQueue;
+    const fence = this.fenceOf(a.realmId);
+    if (fence === false) { this.log.error({ character: a.characterId, realm: a.realmId }, 'items not saved: this process does not own the realm'); return this.itemQueue; }
     const id = a.characterId, rows = rowsOf(a.ch), progress = JSON.parse(JSON.stringify(this.progressOf(a)));
-    return this.queue([id], () => this.chars.saveInventory(id, rows, progress),
-      e => { if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+    return this.queue([id], () => this.chars.saveInventory(id, rows, progress, fence),
+      e => { if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.log.error({ err: e.message, character: id }, 'saving items failed'); },
       () => this.mark(a, 'items', false));
   }
-  /* save positions (never blocks the tick; failures are logged and retried at the next save) */
-  private persist(list: Actor[]) {
-    if (!list.length || this.stopping) return Promise.resolve();
+  /* save positions (never blocks the tick; failures are logged and retried at the next save); one write per realm, under
+     that realm's epoch */
+  private persist(list: Actor[]): Promise<void> {
+    if (!list.length || this.stopping || this.fenced) return Promise.resolve();
     for (const a of list) if (a.invDirty) { a.invDirty = false; void this.saveItems(a); }
+    const realms = new Map<string, Actor[]>();
+    for (const a of list) { let g = realms.get(a.realmId); if (!g) realms.set(a.realmId, g = []); g.push(a); }
+    return Promise.all([...realms].map(([realmId, group]) => this.persistRealm(realmId, group))).then(() => {});
+  }
+  private persistRealm(realmId: string, list: Actor[]) {
+    const fence = this.fenceOf(realmId);
+    if (fence === false) { this.log.error({ realm: realmId, characters: list.length }, 'positions not saved: this process does not own the realm'); return Promise.resolve(); }
     const rows = JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, combat: a.ch ? this.progressOf(a) : undefined }))));
     /* a character whose items write failed keeps its progress for that items write (SF-QA-023: never the skill without the gold) */
     const itemsBehind = (a: Actor) => this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty;
-    return this.queue(list.map(a => a.characterId), () => this.chars.savePositions(rows.map((r: any, i: number) => itemsBehind(list[i]) ? Object.assign(r, { combat: undefined }) : r)),
-      e => { for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
+    return this.queue(list.map(a => a.characterId), () => this.chars.savePositions(rows.map((r: any, i: number) => itemsBehind(list[i]) ? Object.assign(r, { combat: undefined }) : r), fence),
+      e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
   }
   /* retry the writes that failed for characters no longer in the world */
@@ -117,6 +161,7 @@ export class Gateway {
     app.get('/ws', {
       websocket: true,
       preValidation: async (req: FastifyRequest, reply: FastifyReply) => {
+        if (this.fenced) { this.counters.rejectedUpgrades++; return reply.code(503).send({ error: { code: 'try_later', message: 'The server is moving. Reconnect in a moment.' } }); }
         if (!originAllowed(this.cfg, requestOrigin(req))) { this.counters.rejectedUpgrades++; return reply.code(403).send({ error: { code: 'bad_origin', message: 'Origin not allowed.' } }); }
         const s = await this.sessions.lookup(req.cookies[this.cfg.cookiePrefix + 'sf_session']);
         if (!s || s.kind !== 'full' || (await this.sessions.recheck(s)) !== 'ok') { this.counters.rejectedUpgrades++; return reply.code(401).send({ error: { code: 'not_signed_in', message: 'Please sign in.' } }); }
@@ -125,10 +170,11 @@ export class Gateway {
     } as any, (socket: WebSocket, req: FastifyRequest) => this.open(socket, req));
     this.heartbeat = setInterval(() => this.beat(), P.HEARTBEAT_MS);
     this.sessionCheck = setInterval(() => { this.checkSessions().catch(e => this.log.error({ err: e.message }, 'session check failed')); }, SESSION_CHECK_MS);
-    this.saver = setInterval(() => { for (const a of this.world.takeInvDirty()) void this.saveItems(a); void this.persist(this.world.takeDirty()); this.retryUnsaved(); }, SAVE_MS);
+    if (!this.fenced) this.saver = setInterval(() => { for (const a of this.world.takeInvDirty()) void this.saveItems(a); void this.persist(this.world.takeDirty()); this.retryUnsaved(); }, SAVE_MS);
   }
 
   private open(socket: WebSocket, req: FastifyRequest) {
+    if (this.fenced) { try { socket.close(P.CLOSE.TRY_LATER, 'server moving'); } catch { /* closing */ } return; }
     const c: Conn = { id: this.nextId++, socket, sessionId: req.sess!.id, sessionToken: req.sessToken!, accountId: req.sess!.account_id, characterId: null, realmId: null, joining: null,
       seq: 0, alive: true, tokens: BUCKET, lastRefill: Date.now(), violations: 0, outbox: [], closed: false, noGrace: false, log: this.log.child({ conn: 0 }) };
     c.log = this.log.child({ conn: c.id, account: c.accountId });
@@ -143,6 +189,7 @@ export class Gateway {
 
   private async onMessage(c: Conn, data: any, isBinary: boolean) {
     if (c.closed) return;
+    if (this.fenced) return this.refuseFenced(c);
     if (!this.take(c)) { this.error(c, 'rate_limited', 'Too many messages.'); if (++c.violations > 5) this.close(c, P.CLOSE.RATE_LIMIT, 'rate limit', true); return; }
     if (isBinary) { this.error(c, 'bad_frame', 'Text frames only.'); if (++c.violations > 5) this.close(c, P.CLOSE.PROTOCOL, 'protocol', true); return; }
     const r = P.parseClient(data.toString('utf8'));
@@ -202,8 +249,10 @@ export class Gateway {
       }
     } finally { c.joining = null; }
     if (c.closed || c.socket.readyState !== 1) return;   // closed (or closing: kicked, signed out, character deleted) while loading
+    if (this.fenced) return this.refuseFenced(c, reqId);   // replaced while the character was being read
     if (!fresh) { c.log.warn({ character: characterId }, 'character not saved yet'); return this.error(c, 'try_later', 'Your character is still being saved. Try again in a moment.', reqId); }
     if (!ch) { this.error(c, 'not_found', 'Character not found.', reqId); return this.close(c, P.CLOSE.FORBIDDEN, 'not your character', true); }
+    if (this.fenceOf(ch.realmId) === false) { this.error(c, 'try_later', 'This realm is not served here right now. Try again in a moment.', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'realm not served', true); }
     // one character per account per realm: another character of this account in the same realm is taken over
     for (const e of [...this.presence.values()]) if (e.accountId === c.accountId && e.realmId === ch.realmId && e.characterId !== characterId) {
       if (e.conn) { e.conn.noGrace = true; this.kick(e.conn, 'another_character'); }

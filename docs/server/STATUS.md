@@ -12,7 +12,7 @@ The world is the server's and runs with nobody in it. Design, the ten rules and 
 | Systems | `core` (the actor id counter, the combat and loot dice) and `population` (every creature as the offline save's own row, spawner timers, dice) |
 | Restart | The same creatures come back by id, species, spawner and place; a thinned spawner stays thin and keeps its timer; time the server was down counts (owed respawns, capped); the dice go on instead of replaying |
 | Settling | A creature left chasing, fleeing or hurt with nobody near is home, healed and idle after 30 s, never in anyone's sight |
-| Safety | A row that cannot be restored is kept as `<key>.rejected` and only that system starts fresh; rows that cannot be read stop the boot; one writer per realm by epoch, a replaced process is `fenced` and `/api/health` is 503 |
+| Safety | A row that cannot be restored is kept as `<key>.rejected` and only that system starts fresh; rows that cannot be read stop the boot; one writer per realm by epoch on every world, character and item write (MP-02-01); a replaced process is `fenced`, closes every socket with 1013, saves nothing more and `/api/health` is 503 |
 | Health | `/api/ready` reports `living`: realms, epoch, seconds away, systems, saves, bytes, pulse cost, restore errors, `fenced` |
 | Tests | 11 unit tests (`tests/server/unit/living.test.ts`), one end-to-end on PostgreSQL with no client at all (`tests/server/living.test.ts`) |
 | Not yet | The market, bodies on the ground, townsfolk, guards and law, camps, adventurers, expeditions (steps 2 to 7), and an always-on host (step 8, the owner's decision) |

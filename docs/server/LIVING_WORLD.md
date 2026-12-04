@@ -59,8 +59,11 @@ These ten rules are the part that is expensive to change later. Every later pull
 9. **Saved dice.** Each system draws from its own seeded stream per realm, and the stream's state is saved with the system.
    A restart never replays the same loot or the same decisions.
 10. **One writer per realm.** At boot a process takes the realm's next **epoch** (a counter in `world_state`). Every world save
-    checks it in the same transaction. A process that finds a newer epoch has been replaced: it stops saving, reports
-    `fenced`, and `/api/health` turns 503 so the host stops it. Run exactly one server machine per realm.
+    checks it in the same transaction, and so does every character and item write (MP-02-01,
+    [ADR-0001](adr/ADR-0001-realm-write-fencing.md): `assertOwner` takes the `_owner` row `for share`, `claim` takes it `for
+    update`). A process that finds a newer epoch (a refused write, or its owner check every 5 s) has been replaced: it stops
+    saving, closes every socket with 1013 and refuses new ones, reports `fenced`, and `/api/health` turns 503 so the host
+    stops it. Run exactly one server machine per realm.
 
 What a client may learn follows the existing rule: only what is within its view radius, plus whatever a counter or a
 conversation shows. Abstract state is never sent.

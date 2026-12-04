@@ -6,6 +6,7 @@ import { tx, isUniqueViolation } from '../db/pool';
 import { audit } from '../auth/sessions';
 import { fail } from '../auth/guard';
 import type { RulesApi } from '../../../shared/game-rules-adapter';
+import { assertOwner, type Fence } from '../world/store';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
   hp, stam, mana, position, hotbar, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
@@ -122,30 +123,45 @@ export class Characters {
     });
   }
 
-  /* save where characters are (the world loop's dirty list): one statement for the batch, live characters only */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } }[]) {
+  /* save where characters are (the world loop's dirty list): one transaction for the batch, live characters only.
+     Realm fencing (MP-02-01, ADR-0001): with a fence (the realm's epoch, from the living world) the transaction first checks
+     that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
+     characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
+     alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } }[], fence: Fence | null) {
     if (!list.length) return 0;
-    const fought = list.filter(a => a.combat);
-    if (fought.length) {   // Server Combat v1: health, mana, death and what the fights taught (one statement for the batch)
-      await this.db.query(`update game.characters c set hp = v.hp, mana = v.mana, ghost = v.ghost, skills = v.skills, str = v.str, dex = v.dex, int = v.int, updated_at = now()
-        from (select unnest($1::uuid[]) as id, unnest($2::int[]) as hp, unnest($3::int[]) as mana, unnest($4::boolean[]) as ghost, unnest($5::jsonb[]) as skills,
-          unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null`,
-        [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => JSON.stringify(a.combat!.skills)),
-          fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int)]);
-    }
-    const r = await this.db.query(`update game.characters c set position = v.position, stam = v.stam, updated_at = now(), state_version = c.state_version + 1
-      from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as position, unnest($3::int[]) as stam) v where c.id = v.id and c.deleted_at is null`,
-      [list.map(a => a.id), list.map(a => JSON.stringify({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect })), list.map(a => Math.max(0, Math.round(a.stam)))]);
-    return r.rowCount || 0;
+    return tx(this.db, async c => {
+      if (fence) await assertOwner(c, fence);
+      const realm = fence ? fence.realmId : null;
+      const fought = list.filter(a => a.combat);
+      if (fought.length) {   // Server Combat v1: health, mana, death and what the fights taught (one statement for the batch)
+        await c.query(`update game.characters c set hp = v.hp, mana = v.mana, ghost = v.ghost, skills = v.skills, str = v.str, dex = v.dex, int = v.int, updated_at = now()
+          from (select unnest($1::uuid[]) as id, unnest($2::int[]) as hp, unnest($3::int[]) as mana, unnest($4::boolean[]) as ghost, unnest($5::jsonb[]) as skills,
+            unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null and ($9::text is null or c.realm_id = $9)`,
+          [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => JSON.stringify(a.combat!.skills)),
+            fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int), realm]);
+      }
+      const r = await c.query(`update game.characters c set position = v.position, stam = v.stam, updated_at = now(), state_version = c.state_version + 1
+        from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as position, unnest($3::int[]) as stam) v where c.id = v.id and c.deleted_at is null and ($4::text is null or c.realm_id = $4)`,
+        [list.map(a => a.id), list.map(a => JSON.stringify({ map: 'anniabreen', town: a.town, x: Math.round(a.x * 1000) / 1000, y: Math.round(a.y * 1000) / 1000, sect: a.sect })), list.map(a => Math.max(0, Math.round(a.stam))), realm]);
+      return r.rowCount || 0;
+    });
   }
   /* save a character's items exactly as the world holds them (Server Items v1): in one transaction its rows are replaced by the
      current list; an item that arrived from someone else (a looted body, a pile) moves to this character by its id;
      progress (SF-QA-023): the character's skills, stats, health, mana and death are written in the same transaction, so a paid
      lesson (gold in the items, the skill on the character) or a death (the pack on the body, the ghost on the character) is
-     saved whole or not at all. */
+     saved whole or not at all.
+     fence (MP-02-01): as for savePositions; a fenced write throws FencedError and leaves the character and its items as they
+     were, and a character of another realm is never written under this realm's epoch. */
   async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
-    progress?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number }) {
+    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } | undefined, fence: Fence | null) {
     await tx(this.db, async c => {
+      if (fence) {
+        await assertOwner(c, fence);
+        const home = await c.query('select 1 from game.characters where id = $1 and realm_id = $2', [characterId, fence.realmId]);
+        if (!home.rowCount) throw new Error(`character ${characterId} is not in realm ${fence.realmId}: its items are not written under that realm's epoch`);
+      }
       if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
         [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
       await c.query('delete from game.items where character_id = $1', [characterId]);
