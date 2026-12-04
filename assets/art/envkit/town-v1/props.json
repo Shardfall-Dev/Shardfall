@@ -606,5 +606,107 @@
   ],
   "src": "well_roofed_2",
   "w": 64
+ },
+ "td_chair_sw": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "src": "chair_sw_1",
+  "w": 30
+ },
+ "td_chair_se": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "src": "chair_sw_1",
+  "w": 30,
+  "flip": true
+ },
+ "td_chair_ne": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "src": "chair_ne_1",
+  "w": 30
+ },
+ "td_chair_nw": {
+  "col": [
+   0.2,
+   0.2
+  ],
+  "src": "chair_ne_1",
+  "w": 30,
+  "flip": true
+ },
+ "td_inn_table": {
+  "col": [
+   0.4,
+   0.3
+  ],
+  "src": "inn_table_laden_1",
+  "w": 52
+ },
+ "td_inn_table_long": {
+  "col": [
+   1.1,
+   0.4
+  ],
+  "src": "inn_table_long_laden_1",
+  "w": 112
+ },
+ "td_inn_shelf_bottles": {
+  "col": [
+   0.4,
+   0.25
+  ],
+  "src": "inn_shelf_bottles_1",
+  "w": 46
+ },
+ "td_inn_fireplace": {
+  "col": [
+   0.8,
+   0.4
+  ],
+  "src": "inn_fireplace_1",
+  "w": 84
+ },
+ "td_inn_keg": {
+  "col": [
+   0.45,
+   0.35
+  ],
+  "src": "inn_keg_stand_1",
+  "w": 52
+ },
+ "td_inn_rug": {
+  "col": null,
+  "src": "inn_rug_red_1",
+  "w": 104,
+  "base": 0.5
+ },
+ "td_inn_settle": {
+  "col": [
+   0.55,
+   0.3
+  ],
+  "src": "inn_settle_1",
+  "w": 62
+ },
+ "td_inn_chandelier": {
+  "col": null,
+  "src": "inn_chandelier_1",
+  "w": 40
+ },
+ "td_inn_settle_e": {
+  "col": [
+   0.3,
+   0.55
+  ],
+  "src": "inn_settle_1",
+  "w": 62,
+  "flip": true
  }
 }

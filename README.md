@@ -191,6 +191,9 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - Abeerdoom's morning stroll (07:30–10:00) is now spread by person (`L.var.p0`: Exchange Square, East market, Lyre Garden or Gazebo Garden, nearest to home) instead of all fourteen citizens standing on the square where a new character starts at 09:00 (QA-0312-01).
 - Citizens, porters, dockers, gardeners and the rest of the Abeerdoom crews now have wardrobe roles (`W.PROF_ALIAS`, `W.ACTOR_ROLE`); before, every one hit the "unknown role / prof citizen → villager fallback" and looked alike (QA-0312-02). The watchman was fine in a GPU-less test render; the crowd was the real bug.
 - On a phone in landscape the Backpack opens clear of the action buttons as well as the minimap (QA-0312-03).
+## vNEXT — Lived-in inns
+
+Inn common rooms (the King's Rest, Lute & Laurel, Drawbridge, Gull & Anchor, Lantern Gate, the Copper Kettle) are furnished by `annInnFurnish` in `src/mynoc.js`: a bar with bottle shelves, a keg and stools along the north wall, a stone hearth with candelabra, rows of round tables with a proper chair on every side facing the table (four facings from two Ludo paintings, the second pair mirrored), long laden tables, settles, rugs, barrels, and guest beds in the King's Rest wing. New town-v1 kit sprites `td_chair_*`, `td_inn_*` (6 Ludo credits, ledger in `assets/art/envkit/town-v1/ludo/LEDGER.tsv`). Furniture has no colliders, so patrons walk through. Screenshots: project files `inns/`.
 
 ## v0.146 — Liar's Keep, the tier-2 dungeon
 
