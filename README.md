@@ -182,6 +182,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.155 — Online reconnects that keep working (multiplayer beta, stage 1)
+
+Three reconnect bugs from the extreme-beta register are fixed (`docs/qa/EXTREME_BETA_REGISTER_2026-12-02.md`). They hit a phone that drops its connection, a laptop that wakes from sleep, or a page reloaded mid-game.
+
+- **Stuck after a reload (SF-QA-016).** Every connection now numbers its movement intents from 0. Before, a page reloaded inside the 10 s grace started again at 0 while the server still remembered the old numbers, so it ignored every step as "late" and the character stood still. `World.add` forgets the old numbering on a resume (`lastSeq`, `acked`, `credit`), and the client resets its counter on a reconnect.
+- **Wrong body after the grace ran out (SF-QA-017).** A reconnect after the grace gets a new body with a new id. The client now takes that id from the welcome, so its own death, kills and target checks follow the right body. Open loot or counter panels and the old target are closed, and health and stance come from the server.
+- **Old armour shown to others (SF-QA-019).** On a resume, the look others see now comes from the live character, not from the saved rows the hello read.
+- Tests: `tests/server/unit/movement.test.ts` and `tests/server/unit/items.test.ts` (red before the fix, green after), plus a reload walk over the real gateway in `tests/server/movement.test.ts`.
+
 ## v0.154 — Abeerdoom masterplan: building shapes on purpose
 
 The city masterplan now says how Abeerdoom (and every town after it) uses the new building shapes: both orientations, gable doors, doors on any wall and L shapes ("mix n match", owner 2026-12-03). The rules are in `docs/design/abeerdoom-urban-masterplan/MASTERPLAN.md` §10: a door faces the street that serves it, orientation follows the frontage, corners turn with an L or a gable door, the formal buildings (castle, banks, temple, Mint) keep their single axis door, and no more than three neighbours in a row look alike. Applied where the layout gains from it:
