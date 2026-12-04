@@ -141,6 +141,12 @@ function hdGen() {
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['hollow_mother', 1, 1], { r: 1, delay: 600, boss: true }); placeChest(o.x + 2, o.y + 2, 2); placeChest(o.x + o.w - 3, o.y + 2, 2); return; }
       mk(o, C.solo && i === mid ? C.solo : C.mix[(i - 1) % C.mix.length]); if (r() < .5) chest(o, C.chest[i % 2]); }); }   // the mix in turn, so every level gets all of its creatures
+  /* more mine dressing, after the creatures and chests so nothing else moves (own stream): carts, timbers, crates, ore, spoil and picks up top; water, beams and
+     spoil in the shafts; fungus, cages, bones and rubble in the heart. Kit pieces only (hollowdeep-v1, keep-v1). */
+  const HD_EXTRA = { hd1: [['hd_ore_pile', 3], ['hd_crates', 3], ['hd_spoil', 3], ['hd_pick_rack', 2], ['hd_beam_fallen', 2], ['hd_cart', 1], ['hd_timber_set', 1], ['hd_bones', 1]],
+    hd2: [['hd_puddle', 3], ['hd_beam_fallen', 3], ['hd_spoil', 3], ['hd_ore_pile', 2], ['hd_bones', 2], ['hd_fungus_b', 2], ['hd_crates', 1], ['hd_cart_tipped', 1]],
+    hd3: [['hd_fungus_a', 3], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['kp_rubble', 2], ['hd_puddle', 2], ['hd_ore_pile', 1]] };
+  for (const L of Ls) dunDress(HD.rooms[L.zone], L.zone, 4141 + L.id, HD_EXTRA[L.zone], L.zone === 'hd1' ? 3 : 4, [['hd_fungus_a', 4], ['hd_fungus_b', 3], ['hd_bones', 3], ['hd_cage', 2], ['hd_spoil', 2], ['hd_ore_pile', 2]]);
 }
 /* the Hollow Mother's art: the earth elemental's sheet, recoloured once it has decoded (a masked sheet would share the base, like Bestiary 2.0) */
 let hdArtTimer = 0;

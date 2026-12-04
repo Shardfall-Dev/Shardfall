@@ -1,0 +1,471 @@
+{
+ "atlases": {
+  "keep": "assets/art/envkit/keep-v1/atlas_keep.png"
+ },
+ "colliders": {
+  "gm_brazier": [
+   [
+    -0.25,
+    -0.25,
+    0.25,
+    0.25
+   ]
+  ],
+  "gm_chest_broken": [
+   [
+    -0.4,
+    -0.3,
+    0.4,
+    0.3
+   ]
+  ],
+  "gm_counting": [
+   [
+    -0.82,
+    -0.42,
+    0.82,
+    0.42
+   ]
+  ],
+  "gm_hoard": [
+   [
+    -0.5,
+    -0.45,
+    0.5,
+    0.45
+   ]
+  ],
+  "gm_idol": [
+   [
+    -0.5,
+    -0.5,
+    0.5,
+    0.5
+   ]
+  ],
+  "gm_pillar": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "gm_urn": [
+   [
+    -0.2,
+    -0.2,
+    0.2,
+    0.2
+   ]
+  ],
+  "gm_vaultdoor": [
+   [
+    -0.95,
+    -0.14,
+    0.95,
+    0.14
+   ]
+  ],
+  "kp_armour": [
+   [
+    -0.25,
+    -0.25,
+    0.25,
+    0.25
+   ]
+  ],
+  "kp_banner": [
+   [
+    -0.08,
+    -0.08,
+    0.08,
+    0.08
+   ]
+  ],
+  "kp_banquet": [
+   [
+    -0.8,
+    -0.4,
+    0.8,
+    0.4
+   ]
+  ],
+  "kp_bookcase": [
+   [
+    -0.55,
+    -0.12,
+    0.55,
+    0.16
+   ]
+  ],
+  "kp_candelabra": [
+   [
+    -0.12,
+    -0.12,
+    0.12,
+    0.12
+   ]
+  ],
+  "kp_lever_off": [
+   [
+    -0.3,
+    -0.2,
+    0.3,
+    0.2
+   ]
+  ],
+  "kp_lever_on": [
+   [
+    -0.3,
+    -0.2,
+    0.3,
+    0.2
+   ]
+  ],
+  "kp_masks": [
+   [
+    -0.42,
+    -0.1,
+    0.42,
+    0.1
+   ]
+  ],
+  "kp_mirror": [
+   [
+    -0.4,
+    -0.15,
+    0.4,
+    0.15
+   ]
+  ],
+  "kp_pillar": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "kp_pillar_broken": [
+   [
+    -0.3,
+    -0.3,
+    0.3,
+    0.3
+   ]
+  ],
+  "kp_statue": [
+   [
+    -0.38,
+    -0.38,
+    0.38,
+    0.38
+   ]
+  ],
+  "kp_throne": [
+   [
+    -0.8,
+    -0.65,
+    0.8,
+    0.65
+   ]
+  ]
+ },
+ "contract": "ENV_SPR [atlas, sx, sy, w, h, pivotX, pivotY]; pivot = the game point (tile corner or prop foot) in sprite pixels",
+ "kinds": {
+  "gm_brazier": "prop",
+  "gm_chest_broken": "prop",
+  "gm_coins": "prop",
+  "gm_coinstacks": "prop",
+  "gm_counting": "prop",
+  "gm_hoard": "prop",
+  "gm_hoard_small": "prop",
+  "gm_idol": "prop",
+  "gm_pillar": "prop",
+  "gm_serpent_bones": "prop",
+  "gm_shed_skin": "wall",
+  "gm_urn": "prop",
+  "gm_vaultdoor": "prop",
+  "kp_armour": "prop",
+  "kp_banner": "prop",
+  "kp_banquet": "prop",
+  "kp_bookcase": "prop",
+  "kp_candelabra": "prop",
+  "kp_curtain": "prop",
+  "kp_lever_off": "prop",
+  "kp_lever_on": "prop",
+  "kp_masks": "prop",
+  "kp_mirror": "prop",
+  "kp_pillar": "prop",
+  "kp_pillar_broken": "prop",
+  "kp_rubble": "prop",
+  "kp_shards": "wall",
+  "kp_statue": "prop",
+  "kp_throne": "prop"
+ },
+ "kit": "keep-v1",
+ "sprites": {
+  "gm_brazier": [
+   "keep",
+   691,
+   135,
+   66,
+   59,
+   16,
+   51
+  ],
+  "gm_chest_broken": [
+   "keep",
+   883,
+   135,
+   72,
+   42,
+   22,
+   31
+  ],
+  "gm_coins": [
+   "keep",
+   132,
+   220,
+   58,
+   29,
+   27,
+   14
+  ],
+  "gm_coinstacks": [
+   "keep",
+   192,
+   220,
+   46,
+   29,
+   20,
+   16
+  ],
+  "gm_counting": [
+   "keep",
+   423,
+   135,
+   112,
+   70,
+   40,
+   52
+  ],
+  "gm_hoard": [
+   "keep",
+   819,
+   135,
+   62,
+   46,
+   26,
+   30
+  ],
+  "gm_hoard_small": [
+   "keep",
+   84,
+   220,
+   46,
+   32,
+   19,
+   23
+  ],
+  "gm_idol": [
+   "keep",
+   636,
+   2,
+   107,
+   98,
+   32,
+   82
+  ],
+  "gm_pillar": [
+   "keep",
+   280,
+   2,
+   70,
+   106,
+   20,
+   96
+  ],
+  "gm_serpent_bones": [
+   "keep",
+   2,
+   220,
+   80,
+   38,
+   33,
+   22
+  ],
+  "gm_shed_skin": [
+   "keep",
+   240,
+   220,
+   51,
+   23,
+   25,
+   12
+  ],
+  "gm_urn": [
+   "keep",
+   759,
+   135,
+   58,
+   52,
+   13,
+   41
+  ],
+  "gm_vaultdoor": [
+   "keep",
+   145,
+   2,
+   133,
+   125,
+   48,
+   104
+  ],
+  "kp_armour": [
+   "keep",
+   2,
+   135,
+   77,
+   83,
+   17,
+   74
+  ],
+  "kp_banner": [
+   "keep",
+   839,
+   2,
+   71,
+   85,
+   16,
+   83
+  ],
+  "kp_banquet": [
+   "keep",
+   81,
+   135,
+   106,
+   82,
+   38,
+   49
+  ],
+  "kp_bookcase": [
+   "keep",
+   527,
+   2,
+   107,
+   101,
+   32,
+   85
+  ],
+  "kp_candelabra": [
+   "keep",
+   351,
+   135,
+   70,
+   72,
+   15,
+   67
+  ],
+  "kp_curtain": [
+   "keep",
+   424,
+   2,
+   101,
+   104,
+   26,
+   91
+  ],
+  "kp_lever_off": [
+   "keep",
+   286,
+   135,
+   63,
+   74,
+   19,
+   62
+  ],
+  "kp_lever_on": [
+   "keep",
+   620,
+   135,
+   69,
+   61,
+   19,
+   49
+  ],
+  "kp_masks": [
+   "keep",
+   912,
+   2,
+   82,
+   84,
+   17,
+   75
+  ],
+  "kp_mirror": [
+   "keep",
+   745,
+   2,
+   92,
+   89,
+   22,
+   79
+  ],
+  "kp_pillar": [
+   "keep",
+   352,
+   2,
+   70,
+   106,
+   20,
+   96
+  ],
+  "kp_pillar_broken": [
+   "keep",
+   537,
+   135,
+   81,
+   65,
+   26,
+   50
+  ],
+  "kp_rubble": [
+   "keep",
+   293,
+   220,
+   35,
+   19,
+   16,
+   14
+  ],
+  "kp_shards": [
+   "keep",
+   330,
+   220,
+   17,
+   15,
+   10,
+   8
+  ],
+  "kp_statue": [
+   "keep",
+   189,
+   135,
+   95,
+   79,
+   25,
+   66
+  ],
+  "kp_throne": [
+   "keep",
+   2,
+   2,
+   141,
+   131,
+   46,
+   108
+  ]
+ }
+}

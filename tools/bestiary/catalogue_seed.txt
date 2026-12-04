@@ -43,9 +43,9 @@ panther | Panther | Panther | animal | quadruped-feline | classic | - | b2
 snow_leopard | Snow Leopard | SnowLeopard | animal | quadruped-feline | classic | - | gated:snow habitat
 walrus | Walrus | Walrus | animal | quadruped-pinniped | classic | - | gated:snow habitat
 gorilla | Gorilla | Gorilla | animal | biped-ape | classic | - | b3
-alligator | Alligator | Alligator | animal | quadruped-reptile | classic | - | b2
+alligator | Alligator | Alligator | animal | quadruped-reptile | classic | alligator | art1
 snake | Snake | Snake | animal | serpent | classic | - | b2
-giant_serpent | Giant Serpent | GiantSerpent | animal | serpent | classic | - | b2
+giant_serpent | Giant Serpent | GiantSerpent | animal | serpent | classic | giant_serpent | art1
 bullfrog | Bullfrog | BullFrog | animal | amphibian | classic | - | b3
 giant_toad | Giant Toad | GiantToad | animal | amphibian | classic | - | b3
 dolphin | Dolphin | Dolphin | animal | aquatic | classic | - | gated:swimming
