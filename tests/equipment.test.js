@@ -209,4 +209,15 @@ eq(EQ.DEFS.filter(d => d.rare).every(d => d.fam === 'dragon'), true, 'only drago
   eq(EQ.effective(cc, { hideUnid: true }).ar < EQ.effective(cc).ar, true, 'character total hides an unidentified level (combat still uses it)');
   delete helm.unid; eq(EQ.effective(cc, { hideUnid: true }).ar, EQ.effective(cc).ar, 'identified: character total equals the combat total');
 }
+// merchant buy-back (owner 2026-12-03): crafted weapons get the same modest, capped premium and wear cut as armour (playtest 2026-12-04)
+{
+  const sp = o => SF.sellPrice(EQ.make('sword', o));
+  const plain = sp({ material: 'iron', quality: 'normal' }), fine = sp({ material: 'valorite', quality: 'exceptional' }), poor = sp({ material: 'iron', quality: 'low' });
+  eq(plain, Math.floor(SF.PRICES.sword * .4), 'a plain iron sword pays the usual buy-back rate');
+  eq(fine, plain * SF.GEAR_SELL.cap, 'an exceptional valorite sword pays the capped premium (x2)');
+  eq(poor <= plain, true, 'a poor sword never pays more than a plain one');
+  const worn = EQ.make('sword', { material: 'iron', quality: 'normal' }); worn.cond = 0; eq(SF.sellPrice(worn), Math.floor(plain * .5), 'a worn-out sword pays half');
+  eq(SF.sellPrice(EQ.make('shortbow', { material: 'yew', quality: 'exceptional' })) > SF.sellPrice(EQ.make('shortbow', { material: 'pine', quality: 'normal' })), true, 'wood weapons price too');
+  eq(SF.sellPrice(EQ.make('plate_chest', { material: 'valorite', quality: 'exceptional' })) > SF.sellPrice(EQ.make('plate_chest')), true, 'armour keeps its premium');
+}
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

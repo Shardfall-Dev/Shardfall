@@ -270,8 +270,12 @@ EQ.value = it => { const d = SF.ITEMS[it.id]; if (!d) return 0; const base = d.v
    (the same wear factor as EQ.value: down to half when the piece is worn out). Everything that is not gear keeps the old price. */
 SF.GEAR_SELL = { step: .2, cap: 2 };
 { const baseSell = SF.sellPrice;
-  SF.sellPrice = (it, rate = .4) => { const d = SF.ITEMS[it.id], p = baseSell(it, rate); if (!d || !d.fam) return p;
-    const base = d.val || SF.PRICES[it.id] || 1, plain = Object.assign({}, it, { cond: undefined }), r = EQ.value(plain) / base, prem = Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * Math.max(0, r - 1)),
+  /* gear is a `fam` piece (armour, shields, jewellery) or a crafted weapon (loose gear: material and quality, no family); playtest 2026-12-04:
+     weapons ignored the premium and wear, so a worn iron sword paid the same as a fresh exceptional valorite one */
+  const looseGear = d => !!d.wpn && d.cat === 'weapon' && !!d.prim;
+  SF.sellPrice = (it, rate = .4) => { const d = SF.ITEMS[it.id], p = baseSell(it, rate); if (!d || !(d.fam || looseGear(d))) return p;
+    const base = d.val || SF.PRICES[it.id] || 1, plain = Object.assign({}, it, { cond: undefined }),
+      r = (d.fam ? EQ.value(plain) : base * EQ.mat(SF.matOf(it)).val * EQ.qual(it).val) / base, prem = Math.min(SF.GEAR_SELL.cap, 1 + SF.GEAR_SELL.step * Math.max(0, r - 1)),
       wear = it.cond === undefined ? 1 : .5 + .5 * clamp(0, 1, it.cond / (it.maxc || 1));
     return Math.max(1, Math.floor(p * prem * wear)); }; }
 SF.itemWt = it => SF.itemKg(it) * SF.WU;
