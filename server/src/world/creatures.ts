@@ -36,6 +36,10 @@ export interface Species {
   n: string; size: number; hp: number; speed: number; aggro: number; leash: number; reach?: number;
   atk?: number; def?: number; dmg?: number[]; tele?: number; rec?: number; armor?: number; ar?: number; str?: number; dex?: number; diff?: number;
   ward?: number; ranged?: number; keep?: number; aoe?: number;
+  /* MP-05-09, the dungeon bosses (game.js aiMon / monStrike): a broken ward re-forms wardEvery seconds later; a second, ranged
+     attack (a bolt) at whoever stands out of reach but within range; loot: rare drops by chance (game.js killMon) */
+  wardEvery?: number; ranged2?: { dmg: number[]; range: number; tele: number; magic?: number };
+  loot?: Record<string, number[]>; purse?: number[]; rare?: [string, number][];
   f?: string; hours?: string; temper?: string; hear?: number; terr?: number; pur?: number; flight?: number; social?: string; grp?: number[];
   resp?: number; cour?: number; nv?: number; night?: boolean; flee?: number; boss?: boolean;
 }
@@ -68,8 +72,9 @@ export interface CreatureHost {
   playerByNid(nid: number): PlayerView | null;
   creaturesNear(realmId: string, x: number, y: number, r: number, fn: (c: Creature) => void): void;
   activeCreatures(realmId: string, r: number, fn: (c: Creature) => void): void;
-  /* combat: a creature's blow lands on a character (resolved by the world with the shared rules); events go to those in view */
-  creatureStrikes(c: Creature, playerNid: number): void;
+  /* combat: a creature's blow lands on a character (resolved by the world with the shared rules); events go to those in view.
+     dmg: another damage range than the species' own (a boss's bolt, MP-05-09) */
+  creatureStrikes(c: Creature, playerNid: number, dmg?: number[]): void;
   event(realmId: string, x: number, y: number, payload: object): void;
 }
 
@@ -81,6 +86,9 @@ export interface Creature {
   state: CreatureState; act: string; target: number; threat: number; fleeUntil: number; fleeT0: number; preyTired: number;
   wx: number; wy: number; wt: number; wStuck: number; thinkAt: number; leader: Creature | null; seenAt: number; why: string;
   st: number; lastHurt: number; ward: number; fleeDone: boolean; dead: boolean;
+  /* MP-05-09 (game.js aiMon): the attack being wound up (a blow, a boss's area slam, a boss's bolt), where a bolt is aimed, when a
+     broken ward re-forms and when the next bolt may come */
+  mode: 'melee' | 'aoe' | 'r2'; aim: { x: number; y: number }; wardAt: number; r2At: number;
   liveTick: number; lone: number;   // the last tick it was stepped (near a character), and how long it has been unsettled with nobody near
 }
 /* the population's row in game.world_state (key 'population', version 1) */
@@ -97,6 +105,9 @@ const SPAWN_EVERY = 20;                   // spawners are checked once a second
 const PLAYER_FACTION = 'adventurers';
 export const SETTLE_AFTER = 30;           // seconds unsettled with nobody near before a creature is simply home, healed and idle
 const OWED_MAX = 8;                       // respawn turns a spawner can be owed for time the server was down
+export const BOLT_SPEED = 14;             // tiles a second: a boss's bolt flies to where it was aimed (game.js monStrike, 'r2')
+export const BOLT_EVERY = 5;              // seconds between a boss's bolts (game.js monStrike: m.r2At = GT + 5)
+export const BOLT_DODGE = 1.1;            // a bolt hits only a target still within this of where it was aimed
 
 /* the world clock: hour of day from wall-clock seconds since EPOCH, by SIM.newClock (a 120-minute day, 09:00 at the epoch) */
 export const CLOCK_EPOCH_MS = Date.UTC(2026, 10, 28);
@@ -112,11 +123,13 @@ export class Population {
   readonly creatures = new Set<Creature>();
   readonly byNid = new Map<number, Creature>();
   readonly spawners: Spawner[];
+  /* bolts in flight (MP-05-09): they land even if nobody is near the boss any more, then hit or are dodged */
+  readonly bolts: { c: Creature; nid: number; x: number; y: number; at: number }[] = [];
   private rng: SimRng;
   private factions: SimFactions;
   private t = 0;           // simulation seconds since this population started
   private ticks = 0;
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0 };
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0 };
   get now() { return this.t; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999) {
@@ -181,7 +194,7 @@ export class Population {
     const c: Creature = { kind: 'creature', nid: this.host.nextNid(), id: id || this.host.actorId(this.realmId, 'mon:' + s.type), realmId: this.realmId, type: s.type, sp: s, d,
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
-      st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, liveTick: -1, lone: 0 };
+      st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0 };
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
   /* one spawn at a spawner: a creature, or its pack behind a leader, up to the cap. Returns how many came. */
@@ -250,6 +263,16 @@ export class Population {
       if (c.s.x !== x0 || c.s.y !== y0) this.host.place(c);
     });
     this.stats.active = active;
+    if (this.bolts.length) this.boltsLand();
+  }
+  /* bolts land (game.js monStrike 'r2'): on a target still alive and within BOLT_DODGE of the aim, else dodged */
+  private boltsLand() {
+    for (let i = this.bolts.length - 1; i >= 0; i--) {
+      const b = this.bolts[i]; if (b.at > this.t) continue; this.bolts.splice(i, 1);
+      const p = this.host.playerByNid(b.nid), r2 = b.c.d.ranged2;
+      if (p && !p.ghost && r2 && Math.hypot(p.s.x - b.x, p.s.y - b.y) < BOLT_DODGE) { this.stats.strikes++; this.host.creatureStrikes(b.c, b.nid, r2.dmg); }
+      else this.host.event(this.realmId, b.x, b.y, { k: 'dodged', a: b.c.nid, t: b.nid, x: b.x, y: b.y });
+    }
   }
 
   /* creatures do not stand inside each other: a gentle push apart (ecology.js ecoSeparate) */
@@ -296,15 +319,38 @@ export class Population {
         if (!p || p.ghost || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
         const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y), reach = d.reach || 1.2;
         if (!(dd < d.leash) || !this.los(c.s.x, c.s.y, p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = 'lost sight'; break; }
+        if (d.ward && d.wardEvery && !(c.ward > 0) && this.t > c.wardAt) {   // aiMon: a boss's broken ward re-forms while it fights
+          c.wardAt = this.t + d.wardEvery; c.ward = d.ward; this.host.event(this.realmId, c.s.x, c.s.y, { k: 'ward', a: c.nid, ward: c.ward });
+        }
         if (d.ranged && d.keep && dd < d.keep - .5) { this.stepTo(c, p.s.x, p.s.y, d.speed, true); c.act = 'keeping its distance'; break; }
-        if (dd <= reach * .92) {   // aiMon: in reach and in sight, the wind-up starts
-          c.state = 'tele'; c.st = this.t; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
-          this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
+        const r2 = d.ranged2;
+        if (r2 && dd > reach + .5 && dd <= r2.range && this.t > c.r2At) {   // aiMon: out of reach but within range, a boss winds up its bolt
+          c.state = 'tele'; c.st = this.t; c.mode = 'r2'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up a bolt';
+          this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: r2.tele, mode: 'r2' }); break;
+        }
+        if (dd <= reach * .92) {   // aiMon: in reach and in sight, the wind-up starts (a boss with an area blow slams the ground)
+          c.state = 'tele'; c.st = this.t; c.mode = d.aoe ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
+          this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
         }
         this.stepTo(c, p.s.x, p.s.y, d.speed); c.act = 'chasing'; break;
       }
       case 'tele': {
-        const p = this.host.playerByNid(c.target); if (p) this.face(c, p.s.x, p.s.y);
+        const p = this.host.playerByNid(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
+        if (c.mode === 'r2' && d.ranged2) {   // the bolt flies to where it was aimed; it lands later (bolts) and hits only a target still there
+          if (this.t - c.st < d.ranged2.tele) break;
+          c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; c.r2At = this.t + BOLT_EVERY; this.stats.bolts++;
+          const flight = Math.hypot(c.aim.x - c.s.x, c.aim.y - c.s.y) / BOLT_SPEED;
+          this.bolts.push({ c, nid: c.target, x: c.aim.x, y: c.aim.y, at: this.t + flight });
+          this.host.event(this.realmId, c.s.x, c.s.y, { k: 'bolt', a: c.nid, t: c.target, x: +c.aim.x.toFixed(2), y: +c.aim.y.toFixed(2), flight: +flight.toFixed(3) }); break;
+        }
+        if (c.mode === 'aoe' && d.aoe) {   // game.js monStrike: the slam strikes every living character within its radius, once each
+          if (this.t - c.st < (d.tele || .6)) break;
+          c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; this.stats.blasts++;
+          this.host.event(this.realmId, c.s.x, c.s.y, { k: 'blast', a: c.nid, r: d.aoe });
+          const hit: number[] = []; this.host.playersNear(this.realmId, c.s.x, c.s.y, d.aoe, v => { if (!v.ghost && Math.hypot(v.s.x - c.s.x, v.s.y - c.s.y) <= d.aoe!) hit.push(v.nid); });
+          for (const nid of hit) { this.stats.strikes++; this.host.creatureStrikes(c, nid); }
+          break;
+        }
         if (this.t - c.st >= (d.tele || .6)) {
           c.state = 'rec'; c.st = this.t; c.act = 'striking';
           // the blow lands only on a target still alive, in reach (with the game's small grace) and in sight: a sidestep beats it
@@ -439,7 +485,7 @@ export class Population {
       c.lone += dt; if (c.lone < after) continue;
       let seen = false; this.host.playersNear(this.realmId, c.home.x, c.home.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
       if (this.stand(c.home.x, c.home.y)) { c.s.x = c.home.x; c.s.y = c.home.y; this.host.place(c); }
-      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0;
+      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0;
       n++; this.stats.settled++;
     }
     return n;

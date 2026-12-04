@@ -202,7 +202,7 @@ export class World {
       actorId: (realm, prefix) => this.coreOf(realm).ids.seq(prefix),
       claimId: (realm, id) => this.coreOf(realm).ids.claim(id),
       releaseId: (realm, id) => this.coreOf(realm).ids.release(id),
-      creatureStrikes: (c, nid) => this.creatureHits(c, nid),
+      creatureStrikes: (c, nid, dmg) => this.creatureHits(c, nid, dmg),
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
 
@@ -447,7 +447,7 @@ export class World {
     this.resolveSwing(a, p, c, r, w.fam || 'Unarmed');
   }
   private resolveSwing(a: Actor, p: Population, c: Creature, r: ReturnType<typeof playerSwing>, fam: string) {
-    if (r.ward) c.ward = Math.max(0, c.ward - r.ward);
+    if (r.ward) { c.ward = Math.max(0, c.ward - r.ward); if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }   // game.js damageMon: a broken boss ward re-forms wardEvery s later (MP-05-09)
     const hpAfter = Math.max(0, c.hp - r.dmg);
     this.event(a.realmId, c.s.x, c.s.y, { k: r.hit ? 'hit' : 'miss', a: a.nid, t: c.nid, dmg: r.dmg, ward: r.ward || undefined, hp: hpAfter, max: c.max, w: fam });
     if (r.hit && hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
@@ -470,9 +470,9 @@ export class World {
     this.shots = keep;
   }
   /* a creature's blow lands (or misses) on a character */
-  private creatureHits(c: Creature, nid: number) {
+  private creatureHits(c: Creature, nid: number, dmg?: number[]) {
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
-    const r = creatureBlow(this.SF, c.d, a.ch, this.crng, this.now, 'c' + c.nid);
+    const r = creatureBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined });
