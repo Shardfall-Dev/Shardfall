@@ -22,6 +22,7 @@ import type { World, WorldRows, SnapCtx } from './world';
 import type { WorldStore, SaveRow, Fence } from './store';
 import { isFenced } from './store';
 import { groundSystem } from './ground';
+import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
 
 export interface WorldSystem {
@@ -77,6 +78,9 @@ export class Living {
   private now: () => number; private log: Log;
   /* every write waits its turn behind the ones asked for before it (the gateway's save queue; alone, it runs at once) */
   private queue: (job: () => Promise<void>) => Promise<void>;
+  /* MP-02-04: the economy journal. The ground's own rows (loot, decay) are taken at the instant the ground is snapshotted and
+     written in the same transaction as that ground row; given back if the write fails */
+  ledger: Ledger | null = null;
   constructor(private world: World, private store: WorldStore, opts: { now?: () => number; log?: Log; queue?: (job: () => Promise<void>) => Promise<void> } = {}) {
     this.now = opts.now || Date.now; this.queue = opts.queue || (job => job()); this.log = opts.log || ((level, msg, extra) => { if (level !== 'info') console.error('living world: ' + msg, extra || ''); });
   }
@@ -141,17 +145,20 @@ export class Living {
       waits.push(this.queue(async () => {
         if (this.stats.fenced) return;
         const pend = life.pending.splice(0, life.pending.length), rows: SaveRow[] = pend.slice(), mine = new Map<string, string>();
+        let journal: Entry[] = [];
         for (const s of life.systems) {
-          if (s.key === 'ground' && life.held.size) continue;   // holdGround: the last committed ground stays
+          if (s.key === 'ground' && life.held.size) continue;   // holdGround: the last committed ground stays (and its journal rows wait with it)
           const json = this.take(life, s);
+          if (json !== null && s.key === 'ground' && this.ledger) journal = this.ledger.takeGround(life.realmId);   // what this ground row holds
           if (json === null || life.last.get(s.key) === json) continue;
           rows.push({ key: s.key, version: s.version, json }); mine.set(s.key, json); life.last.set(s.key, json);
         }
         const at = this.now();
         let ok: boolean;
-        try { ok = await this.store.save(life.realmId, life.epoch, rows, at); }
-        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
+        try { ok = await this.store.save(life.realmId, life.epoch, rows, at, journal); }
+        catch (e) { this.stats.saveErrors++; this.forget(life, mine); life.pending.unshift(...pend); if (this.ledger) this.ledger.putBackGround(life.realmId, journal); this.log('error', 'saving a realm failed; it is tried again at the next save', { realm: life.realmId, err: (e as Error).message }); return; }
         if (!ok) { this.forget(life, mine); this.fence(life.realmId, 'world save refused'); return; }
+        if (this.ledger) this.ledger.written(journal.length);
         this.stats.saves++; this.stats.rowsSaved += rows.length; this.stats.lastSaveAt = at; for (const r of rows) this.stats.bytesSaved += Buffer.byteLength(r.json);
       }));
     }
@@ -168,7 +175,7 @@ export class Living {
     /* MP-02-03: the rows are snapshotted when the write's turn comes (snap, called by the gateway at the same instant as the
        character's own items), not when it was asked for; write() snapshots itself if snap was not called. A failed snapshot
        throws, and the character's items are not written either (fail closed). */
-    let rows: SaveRow[] | null = null; const mine = new Map<string, string>();
+    let rows: SaveRow[] | null = null; const mine = new Map<string, string>(); let journal: Entry[] = [];
     const snap = () => {
       if (this.stats.fenced) throw new Error('this process no longer owns the realm');
       const out: SaveRow[] = [];
@@ -177,17 +184,18 @@ export class Living {
         out.push({ key: s.key, version: s.version, json }); mine.set(s.key, json);
       }
       for (const [k, j] of mine) life.last.set(k, j);
+      if (this.ledger && systems.some(s => s.key === 'ground')) journal = this.ledger.takeGround(realmId);   // MP-02-04: the ground's rows go with this ground row
       rows = out;
     };
     return {
       snap,
       write: async c => {
         if (!rows) snap();
-        try { await this.store.saveIn(c, realmId, life.epoch, rows!); }
+        try { await this.store.saveIn(c, realmId, life.epoch, rows!, journal); }
         catch (e) { if (isFenced(e)) this.fence(realmId, 'a ground write was refused'); throw e; }
       },
-      done: () => { const list: SaveRow[] = rows || []; this.stats.atOnce++; this.stats.rowsSaved += list.length; for (const r of list) this.stats.bytesSaved += Buffer.byteLength(r.json); },
-      failed: () => this.forget(life, mine) };
+      done: () => { const list: SaveRow[] = rows || []; if (this.ledger) this.ledger.written(journal.length); journal = []; this.stats.atOnce++; this.stats.rowsSaved += list.length; for (const r of list) this.stats.bytesSaved += Buffer.byteLength(r.json); },
+      failed: () => { this.forget(life, mine); if (this.ledger) this.ledger.putBackGround(realmId, journal); journal = []; } };
   }
   /* MP-02-02: while a character's ground write is waiting to be retried, the world save keeps the realm's last committed
      ground row (it would otherwise run ahead of that character's items: the known split-stack dupe, MP-02-03) */

@@ -16,6 +16,7 @@
    MemoryWorldStore is the same contract in memory, for unit tests. */
 import type { Db, Tx } from '../db/pool';
 import { tx } from '../db/pool';
+import { insertEntries, type Entry } from './ledger';
 
 export interface StateRow { key: string; version: number; data: unknown }
 export interface SaveRow { key: string; version: number; json: string }
@@ -23,9 +24,10 @@ export interface Claim { epoch: number; savedAt: number | null }   // savedAt: m
 export interface WorldStore {
   claim(realmId: string): Promise<Claim>;
   load(realmId: string): Promise<StateRow[]>;
-  save(realmId: string, epoch: number, rows: SaveRow[], at: number): Promise<boolean>;
+  /* journal (MP-02-04): the ground's economy rows, written in the same transaction as the ground row they describe */
+  save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal?: Entry[]): Promise<boolean>;
   owns(realmId: string, epoch: number): Promise<boolean>;
-  saveIn(c: unknown, realmId: string, epoch: number, rows: SaveRow[]): Promise<void>;
+  saveIn(c: unknown, realmId: string, epoch: number, rows: SaveRow[], journal?: Entry[]): Promise<void>;
 }
 const OWNER = '_owner';
 
@@ -58,20 +60,22 @@ export class PgWorldStore implements WorldStore {
     const r = await this.db.query(`select key, version, data from game.world_state where realm_id = $1 and key <> $2`, [realmId, OWNER]);
     return r.rows.map((o: any) => ({ key: o.key, version: o.version, data: o.data }));
   }
-  async save(realmId: string, epoch: number, rows: SaveRow[], at: number): Promise<boolean> {
+  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = []): Promise<boolean> {
     return tx(this.db, async c => {
       /* the owner row is taken for share first and only updated last, so character writes are not held behind the upserts */
       const o = await c.query(`select 1 from game.world_state where realm_id = $1 and key = $2 and version = $3 for share`, [realmId, OWNER, epoch]);
       if (!o.rowCount) return false;
       await this.put(c, realmId, rows, at);
+      await insertEntries(c, journal);
       await c.query(`update game.world_state set saved_at = to_timestamp($3::double precision / 1000) where realm_id = $1 and key = $2 and version = $4`, [realmId, OWNER, at, epoch]);
       return true;
     });
   }
-  async saveIn(c: unknown, realmId: string, epoch: number, rows: SaveRow[]): Promise<void> {
+  async saveIn(c: unknown, realmId: string, epoch: number, rows: SaveRow[], journal: Entry[] = []): Promise<void> {
     const t = c as Tx;
     await assertOwner(t, { realmId, epoch });   // throws FencedError: the caller's whole transaction is rolled back
     await this.put(t, realmId, rows, Date.now());
+    await insertEntries(t, journal);
   }
   private async put(c: Tx, realmId: string, rows: SaveRow[], at: number) {
     for (const r of rows) await c.query(`insert into game.world_state (realm_id, key, version, data, saved_at) values ($1, $2, $3, $4::jsonb, to_timestamp($5::double precision / 1000))
@@ -87,6 +91,7 @@ export class MemoryWorldStore implements WorldStore {
   readonly rows = new Map<string, Map<string, StateRow>>();
   readonly owners = new Map<string, Claim>();
   failLoad = false; failSave = false; failOwns = false; saves = 0; atOnce = 0;
+  readonly journal: Entry[] = [];   // MP-02-04: the economy rows written with the ground, in order
   async claim(realmId: string): Promise<Claim> {
     const had = this.owners.get(realmId), any = !!(this.rows.get(realmId) && this.rows.get(realmId)!.size);
     const c = { epoch: had ? had.epoch + 1 : 1, savedAt: had ? had.savedAt : null }; this.owners.set(realmId, c);
@@ -96,17 +101,18 @@ export class MemoryWorldStore implements WorldStore {
     if (this.failLoad) throw new Error('the database is not reachable');
     return [...(this.rows.get(realmId) || new Map()).values()].map(r => ({ key: r.key, version: r.version, data: JSON.parse(JSON.stringify(r.data)) }));
   }
-  async save(realmId: string, epoch: number, rows: SaveRow[], at: number): Promise<boolean> {
+  async save(realmId: string, epoch: number, rows: SaveRow[], at: number, journal: Entry[] = []): Promise<boolean> {
     if (this.failSave) throw new Error('the database is not reachable');
     const o = this.owners.get(realmId); if (!o || o.epoch !== epoch) return false;
-    o.savedAt = at; this.saves++; this.put(realmId, rows);
+    o.savedAt = at; this.saves++; this.put(realmId, rows); this.keep(journal);
     return true;
   }
-  async saveIn(_c: unknown, realmId: string, epoch: number, rows: SaveRow[]): Promise<void> {
+  async saveIn(_c: unknown, realmId: string, epoch: number, rows: SaveRow[], journal: Entry[] = []): Promise<void> {
     if (this.failSave) throw new Error('the database is not reachable');
     const o = this.owners.get(realmId); if (!o || o.epoch !== epoch) throw new FencedError(realmId, epoch);
-    this.put(realmId, rows); this.atOnce++;
+    this.put(realmId, rows); this.keep(journal); this.atOnce++;
   }
+  private keep(list: Entry[]) { const had = new Set(this.journal.map(e => e.tx)); for (const e of list) if (!had.has(e.tx)) this.journal.push(e); }
   private put(realmId: string, rows: SaveRow[]) {
     let m = this.rows.get(realmId); if (!m) this.rows.set(realmId, m = new Map());
     for (const r of rows) m.set(r.key, { key: r.key, version: r.version, data: JSON.parse(r.json) });

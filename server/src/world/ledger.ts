@@ -1,0 +1,161 @@
+/* MP-02-04 — the economy journal (docs/server/ECONOMY_LEDGER.md, migration 20261204190000_econ_journal.sql).
+   Every economic transaction gets a durable transaction id (tx_id, a UUID made when it happens) and one row in the
+   append-only game.econ_journal, written in the SAME database transaction as the change it records, so a row exists exactly
+   when its change was saved — never a row for a change a crash lost, never a saved change without its row:
+     · a character's transactions (a purchase, a sale, a lesson, a drop, a take, a death, every item command) wait in that
+       character's list until its next item write (Gateway.saveItems) takes them, at the instant it snapshots the character's
+       items; they go into that write's transaction, and back to the front of the list if the write fails;
+     · the ground's own transactions (a creature's loot, remains that decay) wait in the realm's list until the next write
+       that carries the realm's ground row (a world save, or a character's write with the ground: Living.save / capture) takes
+       them, at the instant it snapshots the ground.
+   Money supply: gold is the change to the realm's supply (+ a source, − a sink, 0 a move between holders) and moves is what
+   each holder gained or lost (a character id, or 'ground'), so the sum of gold over a realm is the gold that exists there
+   and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
+   Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (online shops pay without limit for
+   now: owner decision D-03), reconcile (+). Sinks: shop_buy, training, decay, purge, reconcile (−).
+   Command identity: a value command's retry key (a request id of 16-64 characters) is kept on its row; after a restart the
+   gateway reads a character's recent keys back (recentRequests) so a retry is answered, never applied twice.
+   Pure apart from the database helpers at the bottom; no timers. */
+import crypto = require('node:crypto');
+import type { Db, Tx } from '../db/pool';
+import { tx } from '../db/pool';
+import { assertOwner, type Fence } from './store';
+
+export const GROUND = 'ground';
+export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
+export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge';
+export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
+export interface Entry {
+  tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;
+  category: Category | null; gold: number; moves: Record<string, number>; items: ItemMove[]; detail: Record<string, unknown>;
+}
+export type NewEntry = Omit<Entry, 'tx' | 'at' | 'req' | 'category' | 'actor' | 'items' | 'detail' | 'moves' | 'gold'> &
+  Partial<Pick<Entry, 'actor' | 'req' | 'category' | 'items' | 'detail' | 'moves' | 'gold'>>;
+
+const reqKey = (r: unknown) => typeof r === 'string' && r.length >= LEDGER.requestMin && r.length <= LEDGER.requestMax ? r : null;
+/* moves without the zero entries; gold is the sum of moves unless a source or sink says otherwise */
+const clean = (m: Record<string, number>) => { const o: Record<string, number> = {}; for (const k of Object.keys(m)) if (Number.isSafeInteger(m[k]) && m[k] !== 0) o[k] = m[k]; return o; };
+
+export class Ledger {
+  private chars = new Map<string, Entry[]>();
+  private grounds = new Map<string, Entry[]>();
+  /* the value command being applied right now (Gateway.runValue): its retry key goes on what it records */
+  context: { req?: string } | null = null;
+  stats = { recorded: 0, written: 0, putBack: 0, failures: 0, opened: 0, reconciled: 0 };
+  constructor(private now: () => number = Date.now) {}
+
+  /* an entry with its transaction id, not kept anywhere (openRealm writes its own at once) */
+  entry(e: NewEntry): Entry {
+    const moves = clean(e.moves || {});
+    const gold = e.gold ?? 0;
+    return { tx: crypto.randomUUID(), at: this.now(), realm: e.realm, op: e.op, actor: e.actor ?? null, req: reqKey(e.req ?? this.context?.req),
+      category: gold ? (e.category ?? null) : (e.category === 'opening' || e.category === 'reconcile' ? e.category : null), gold, moves,
+      items: (e.items || []).slice(0, LEDGER.maxItems), detail: e.detail || {} };
+  }
+  /* a character's transaction: written with that character's next item write */
+  character(characterId: string, e: NewEntry): Entry {
+    const x = this.entry(Object.assign({ actor: characterId }, e)); this.stats.recorded++;
+    let l = this.chars.get(characterId); if (!l) this.chars.set(characterId, l = []); l.push(x); return x;
+  }
+  /* the ground's own transaction: written with the next write that carries the realm's ground row */
+  ground(realmId: string, e: Omit<NewEntry, 'realm'>): Entry {
+    const x = this.entry(Object.assign({}, e, { realm: realmId })); x.req = null; this.stats.recorded++;
+    let l = this.grounds.get(realmId); if (!l) this.grounds.set(realmId, l = []); l.push(x); return x;
+  }
+  /* taken by a write at the instant it snapshots; given back (in front, in order) if that write fails */
+  takeCharacter(characterId: string): Entry[] { const l = this.chars.get(characterId); if (!l) return []; this.chars.delete(characterId); return l; }
+  takeGround(realmId: string): Entry[] { const l = this.grounds.get(realmId); if (!l) return []; this.grounds.delete(realmId); return l; }
+  putBackCharacter(characterId: string, list: Entry[]) { if (!list.length) return; this.stats.putBack += list.length; this.chars.set(characterId, list.concat(this.chars.get(characterId) || [])); }
+  putBackGround(realmId: string, list: Entry[]) { if (!list.length) return; this.stats.putBack += list.length; this.grounds.set(realmId, list.concat(this.grounds.get(realmId) || [])); }
+  written(n: number) { this.stats.written += n; }
+  /* a write that had to leave the journal behind (fenced, or no longer possible): what it held is dropped with it */
+  forget(characterId: string) { this.chars.delete(characterId); }
+  pending() { let c = 0, g = 0; for (const l of this.chars.values()) c += l.length; for (const l of this.grounds.values()) g += l.length; return { characters: c, ground: g }; }
+  info() { return Object.assign({}, this.stats, { pending: this.pending() }); }
+}
+
+/* gold a character holds anywhere (backpack, bank; worn pieces are never gold) */
+export function goldOf(SF: any, ch: any): number { return (ch && ch.pack ? SF.count(ch.pack, 'gold') : 0) + (ch && ch.bank ? SF.count(ch.bank, 'gold') : 0); }
+export function goldIn(items: any[]): number { let g = 0; for (const it of items || []) if (it && it.id === 'gold' && Number.isSafeInteger(it.qty)) g += it.qty; return g; }
+export const itemMoves = (items: any[], from?: string, to?: string): ItemMove[] =>
+  (items || []).slice(0, LEDGER.maxItems).map(it => { const m: ItemMove = { def: String(it.id), qty: it.qty | 0 }; if (typeof it.sid === 'string') m.sid = it.sid; if (from) m.from = from; if (to) m.to = to; return m; });
+
+/* ---------- database ---------- */
+/* the rows, in the caller's transaction. A tx id already in the journal is skipped (a write retried after a commit whose
+   answer was lost), so writing the same entries again is harmless. */
+export async function insertEntries(c: Tx | { query(q: string, v: unknown[]): Promise<unknown> }, list: Entry[]): Promise<void> {
+  if (!list.length) return;
+  await c.query(`insert into game.econ_journal (tx_id, realm_id, at, op, actor, request_id, category, gold, moves, items, detail)
+    select v.tx, v.realm, to_timestamp(v.at::double precision / 1000), v.op, v.actor, v.req, v.cat, v.gold, v.moves, v.items, v.detail
+      from unnest($1::uuid[], $2::text[], $3::bigint[], $4::text[], $5::uuid[], $6::text[], $7::text[], $8::bigint[], $9::jsonb[], $10::jsonb[], $11::jsonb[])
+        as v(tx, realm, at, op, actor, req, cat, gold, moves, items, detail)
+    on conflict (tx_id) do nothing`,
+  [list.map(e => e.tx), list.map(e => e.realm), list.map(e => e.at), list.map(e => e.op), list.map(e => e.actor), list.map(e => e.req), list.map(e => e.category),
+    list.map(e => e.gold), list.map(e => JSON.stringify(e.moves)), list.map(e => JSON.stringify(e.items)), list.map(e => JSON.stringify(e.detail))]);
+}
+
+/* gold by holder in the database: every character of the realm (deleted ones too, until purged) and the saved ground row */
+async function heldGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
+  const chars = (await c.query(`select i.character_id::text as id, sum(i.qty)::bigint as g from game.items i join game.characters ch on ch.id = i.character_id
+    where ch.realm_id = $1 and i.item_def = 'gold' group by i.character_id`, [realmId])).rows;
+  const ground = (await c.query(`select coalesce(sum((it->>2)::bigint), 0)::bigint as g from game.world_state w, jsonb_array_elements(w.data->'rows') r, jsonb_array_elements(r->'it') it
+    where w.realm_id = $1 and w.key = 'ground' and it->>1 = 'gold'`, [realmId])).rows[0];
+  const out: Record<string, number> = {}; for (const r of chars) out[r.id] = Number(r.g); out[GROUND] = Number(ground ? ground.g : 0); return out;
+}
+async function journalGold(c: { query(q: string, v: unknown[]): Promise<{ rows: any[] }> }, realmId: string) {
+  const rows = (await c.query(`select m.key, sum(m.value::bigint)::bigint as g from game.econ_journal j, jsonb_each_text(j.moves) m where j.realm_id = $1 group by m.key`, [realmId])).rows;
+  const out: Record<string, number> = {}; for (const r of rows) out[r.key] = Number(r.g); return out;
+}
+
+/* At boot, after the ground is restored and audited and before anyone joins, under the realm's epoch:
+   · a realm with no 'opening' row gets one: whatever each holder has that the journal does not explain yet (the gold that
+     existed before the journal, once);
+   · otherwise the ground is reconciled: world-owned remains not yet saved when the server stopped are lost by design
+     (docs/server/MP_BACKLOG.md MP-02-02), and remains that decayed or were dropped on restore leave the ground, so the
+     ground restored in memory (groundNow) is what the journal's ground balance is set to. Characters are never reconciled:
+     their rows and their journal are written together, so a difference there is a defect that auditSupply reports. */
+export async function openRealm(db: Db, ledger: Ledger, fence: Fence, groundNow: number): Promise<{ opened?: number; reconciled?: number }> {
+  return tx(db, async c => {
+    await assertOwner(c, fence);
+    const realm = fence.realmId;
+    const opened = (await c.query(`select 1 from game.econ_journal where realm_id = $1 and op = 'opening' limit 1`, [realm])).rowCount;
+    const book = await journalGold(c, realm);
+    if (!opened) {
+      const held = await heldGold(c, realm); held[GROUND] = groundNow;
+      const moves: Record<string, number> = {}; let net = 0;
+      for (const k of new Set([...Object.keys(held), ...Object.keys(book)])) { const d = (held[k] || 0) - (book[k] || 0); if (d) { moves[k] = d; net += d; } }
+      const e = ledger.entry({ realm, op: 'opening', category: 'opening', gold: net, moves, detail: { holders: Object.keys(moves).length } });
+      await insertEntries(c, [e]); ledger.stats.opened++;
+      return { opened: net };
+    }
+    const d = groundNow - (book[GROUND] || 0);
+    if (!d) return {};
+    const e = ledger.entry({ realm, op: 'reconcile', category: 'reconcile', gold: d, moves: { [GROUND]: d }, detail: { why: 'ground restored', journal: book[GROUND] || 0, restored: groundNow } });
+    await insertEntries(c, [e]); ledger.stats.reconciled++;
+    return { reconciled: d };
+  });
+}
+
+/* the audit: total supply by the journal against the gold that exists, and per holder. Read-only. The ground figure is the
+   saved ground row; between world saves both it and the journal's ground rows trail memory together. */
+export async function auditSupply(db: Db, realmId: string) {
+  return tx(db, async c => {
+    await c.query('set transaction isolation level repeatable read');
+    const totals = (await c.query(`select category, sum(gold)::bigint as gold, count(*)::int as n from game.econ_journal where realm_id = $1 and category is not null group by category order by category`, [realmId])).rows;
+    const book = await journalGold(c, realmId), held = await heldGold(c, realmId);
+    const supply = totals.reduce((s: number, r: any) => s + Number(r.gold), 0), exists = Object.values(held).reduce((s, v) => s + v, 0);
+    const holders: { holder: string; journal: number; held: number }[] = [];
+    for (const k of new Set([...Object.keys(book), ...Object.keys(held)])) if ((book[k] || 0) !== (held[k] || 0)) holders.push({ holder: k, journal: book[k] || 0, held: held[k] || 0 });
+    const sources: Record<string, number> = {}, sinks: Record<string, number> = {};
+    for (const r of totals) { const g = Number(r.gold); if (g >= 0) sources[r.category] = g; else sinks[r.category] = -g; }
+    const n = (await c.query('select count(*)::int as n from game.econ_journal where realm_id = $1', [realmId])).rows[0].n;
+    return { realm: realmId, transactions: n, sources, sinks, supply, exists, drift: exists - supply, holdersOff: holders.slice(0, 50), holdersOffCount: holders.length };
+  });
+}
+
+/* a character's retry keys of the last LEDGER.recentMs: those commands were saved (their rows commit with them) */
+export async function recentRequests(db: Db, characterId: string): Promise<{ req: string; op: string; at: number }[]> {
+  const r = await db.query(`select request_id, op, at from game.econ_journal where actor = $1 and request_id is not null and at > now() - ($2::double precision * interval '1 millisecond') order by at`,
+    [characterId, LEDGER.recentMs]);
+  return r.rows.map((x: any) => ({ req: x.request_id, op: x.op, at: (x.at as Date).getTime() }));
+}
