@@ -1,0 +1,57 @@
+name: Active hunting load
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tests/server/load/hunters.cjs'
+      - '.github/workflows/hunting-load.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hunting-load-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hunters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        bots: [50, 100, 200, 500]
+        scenario: [distributed, crowded]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          node --check tests/server/load/hunters.cjs
+      - name: Start isolated PostgreSQL, Supabase Auth and Mailpit
+        run: docker compose -f server/dev/docker-compose.yml up -d --wait
+      - name: Real WebSocket hunting
+        env:
+          BOTS: ${{ matrix.bots }}
+          SCENARIO: ${{ matrix.scenario }}
+          DURATION: ${{ matrix.bots == 200 && '1800' || '120' }}
+          HUNTER_REPORT: reports/hunters-${{ matrix.bots }}-${{ matrix.scenario }}.json
+        run: node --import tsx tests/server/load/hunters.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hunters-${{ matrix.bots }}-${{ matrix.scenario }}
+          path: reports/
+          if-no-files-found: warn
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose -f server/dev/docker-compose.yml logs --tail=100
+      - name: Tear down disposable test stack
+        if: always()
+        run: docker compose -f server/dev/docker-compose.yml down -v
