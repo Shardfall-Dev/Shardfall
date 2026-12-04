@@ -107,6 +107,7 @@ async def main():
         try: olde = json.load(open(OUT_ECO))
         except FileNotFoundError: raise SystemExit('FAIL server/data/economy.json is missing: run python3 tools/export-world.py')
         if any(olde.get(k) != eco[k] for k in ('world', 'posts', 'shops', 'prices', 'trainers', 'train', 'reach')): raise SystemExit(f"FAIL the counters in {name} differ from server/data/economy.json: run python3 tools/export-world.py and commit server/data/")
+        if os.environ.get('EXPORT_CHECK_BUILD') and any(j.get('build') != manifest['build'] for j in (old, oldp, olde)): raise SystemExit(f"FAIL server/data was exported for build {old.get('build')}, not {manifest['build']}: re-export")
         print(f"ok   server/data matches {name}"); return
     os.makedirs(os.path.dirname(OUT_BIN), exist_ok=True)
     with gzip.GzipFile(OUT_BIN, 'wb', compresslevel=9, mtime=0) as f: f.write(raw)

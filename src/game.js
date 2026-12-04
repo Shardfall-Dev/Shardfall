@@ -1505,10 +1505,10 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
   if (((doorSide === 'E' || doorSide === 'W') && !(o && o.gable)) || (o && o.turn && (doorSide === 'S' || doorSide === 'N'))) return kitBuildingZ(x, y, w, d, doorSide, mat, role, o);
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat };
   const open = o.open === true ? doorSide : o.open, openY = open === 'S' ? y + d : open === 'N' ? y : null, kitOpen = !!ENV_SPR.post_timber;
-  B.door = { x: x + (w >> 1), y: doorSide === 'S' ? y + d : y, side: doorSide, open: !!open };
   const gab = o.gable && (doorSide === 'E' || doorSide === 'W');   // gable door: on a short end wall (east or west) of the ridge-along-X building
-  const doorX = gab ? (doorSide === 'E' ? x + w : x) : x + (w >> 1), doorY = gab ? y + (d >> 1) : doorSide === 'S' ? y + d : y;
-  if (gab) B.door = { x: doorX, y: doorY, side: doorSide, open: false, axis: 'z' };
+  const doorX = !doorSide ? null : gab ? (doorSide === 'E' ? x + w : x) : o.doorAt !== undefined ? o.doorAt : x + (w >> 1), doorY = gab ? (o.doorAt !== undefined ? o.doorAt : y + (d >> 1)) : doorSide === 'S' ? y + d : y;
+  B.door = !doorSide ? null : gab ? { x: doorX, y: doorY, side: doorSide, open: false, axis: 'z' } : { x: doorX, y: doorY, side: doorSide, open: !!open };
+  const cut = kitCut(o.cut, x, y, w, d), corner0 = o.skipCorners || null;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B; const near = (ex, ey, axis) => axis === 'x' ? ey === y + d : ex === x + w;
@@ -1518,26 +1518,31 @@ function kitBuilding(x, y, w, d, doorSide, mat, role, o) {
       if (kitOpen && ENV_SPR.beam_timber_x) place('beam_timber_x', x + i, ey, { d: x + i + .5 + ey, grp, near: ey === y + d });
       if (i && i % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, x + i, ey, { d: x + i + ey + .02, grp, near: ey === y + d, col: true });
       continue; }
+    if (cut('x', x + i, ey)) continue;
     const isDoor = !gab && ey === doorY && x + i === doorX; const win = !isDoor && (i % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_x` : win ? `wall_${wall}_window_x` : `wall_${wall}_x`;
     place(alt(id, x + i), x + i, ey, { d: x + i + .5 + ey, grp, near: near(x + i, ey, 'x'), col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: near(x + i, ey, 'x') }), K.door); if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } }
   }
-  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { const isDoor = gab && ex === doorX && y + j === doorY, win = !isDoor && j % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_z` : `wall_${wall}_${win ? 'window_' : ''}z`;
+  for (let j = 0; j < d; j++) for (const ex of [x, x + w]) { if (cut('z', ex, y + j)) continue; const isDoor = gab && ex === doorX && y + j === doorY, win = !isDoor && j % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_z` : `wall_${wall}_${win ? 'window_' : ''}z`;
     place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: near(ex, y + j, 'z'), col: true });
     if (isDoor) { regDoor(ex, y + j, place(doorSide === 'E' ? 'door_open_left_z' : 'door_open_right_z', ex, y + j, { d: ex + y + j + .52, grp, near: near(ex, y + j, 'z') }), K.door, 'z');
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } } }
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cy === openY && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: gabled pairs along X, back to front; drawn as one group just behind the front corner
   const vF = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vN = K.roofNear.replace('roof_slate_', 'roof_slate_verge_');   // slate overhang past each gable
+  const joinW = o.join === 'W' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = y; z < y + d; z += 2) {
     // back to front: the far gable end and its verge first, so the slopes cover it; the near gable end and its verge last
-    if (vF && ENV_SPR[vF]) roof.push([vF, x - .16, z], [vN, x - .16, z + 1]);
-    roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1]);
-    for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]); roof.push([alt(K.roofNear, x + i), x + i, z + 1]); }
+    if (joinW) roof.push([alt(KIT_VALLEY.c, x - 1), x - 1, z], [alt(KIT_VALLEY.d, x - 1), x - 1, z + 1]);   // the wing's half of the valley, on the main roof's last column
+    else { if (vF && ENV_SPR[vF]) roof.push([vF, x - .16, z], [vN, x - .16, z + 1]);
+      roof.push([K.gableFar, x, z], [K.gableNear, x, z + 1]); }
+    for (let i = 0; i < w; i++) { roof.push([alt(K.roofFar, x + i), x + i, z]);
+      const vi = va && z + 2 >= y + d && x + i >= va.a0 && x + i < va.a1 ? (x + i - va.a0) & 1 : -1;   // the main roof's half of the valley over a wing
+      roof.push([alt(vi < 0 ? K.roofNear : vi ? KIT_VALLEY.b : KIT_VALLEY.a, x + i), x + i, z + 1]); }
     roof.push([K.gableFar, x + w, z], [K.gableNear, x + w, z + 1]);
     if (vF && ENV_SPR[vF]) roof.push([vF, x + w, z], [vN, x + w, z + 1]); }
-  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
+  if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .45, y + .8]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }
@@ -1549,8 +1554,9 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
   o = o || {}; const K = kitMat(mat), wall = K.wall, B = { x, y, w, h: d, role, cx: x + w / 2, cy: y + d / 2, kit: true, mat, axis: 'z' };
   const open = o.open === true ? doorSide : o.open, openX = open === 'E' ? x + w : open === 'W' ? x : null, kitOpen = !!ENV_SPR.post_timber;
   const gab = doorSide === 'S' || doorSide === 'N';   // gable door: on a short end wall (south or north), as the unturned building's door
-  const doorX = gab ? x + (w >> 1) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : y + (d >> 1);
-  B.door = { x: doorX, y: doorY, side: doorSide, open: !!open, axis: gab ? 'x' : 'z' };
+  const doorX = !doorSide ? null : gab ? (o.doorAt !== undefined ? o.doorAt : x + (w >> 1)) : doorSide === 'E' ? x + w : x, doorY = gab ? (doorSide === 'S' ? y + d : y) : o.doorAt !== undefined ? o.doorAt : y + (d >> 1);
+  B.door = !doorSide ? null : { x: doorX, y: doorY, side: doorSide, open: !!open, axis: gab ? 'x' : 'z' };
+  const cut = kitCut(o.cut, x, y, w, d), corner0 = o.skipCorners || null;
   for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) tSet(x + i, y + j, T.FL);
   B.floor = K.floor;
   const grp = B, alt = (id, n) => (n & 1) && ENV_SPR[id + '_b'] ? id + '_b' : id;
@@ -1560,6 +1566,7 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       if (kitOpen && ENV_SPR.beam_timber_x) place(kitMirror('beam_timber_x'), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w });
       if (j && j % 3 === 0) place(kitOpen ? 'post_timber' : K.corner, ex, y + j, { d: ex + y + j + .02, grp, near: ex === x + w, col: true });
       continue; }
+    if (cut('z', ex, y + j)) continue;
     const isDoor = !gab && ex === doorX && y + j === doorY, win = !isDoor && (j % 3 === 1);
     const id = isDoor ? `wall_${wall}_doorframe_z` : win ? `wall_${wall}_window_z` : `wall_${wall}_z`;
     place(alt(ENV_SPR[id] ? id : `wall_${wall}_z`, y + j), ex, y + j, { d: ex + y + j + .5, grp, near: ex === x + w, col: true });
@@ -1567,28 +1574,68 @@ function kitBuildingZ(x, y, w, d, doorSide, mat, role, o) {
       if (doorSide === 'E') { place('foundation_step_z', ex, y + j, { d: ex + y + j + .3 }); place('lantern_wall_lit', ex + .12, y + j + .88, { h: 1.58, d: ex + y + j + 1.05, grp, near: true }); LIGHTS.push({ x: ex + .3, y: y + j + 1, r: 4 }); } }
   }
   // the short gable-end walls (north and south)
-  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { const isDoor = gab && ey === doorY && x + i === doorX, win = !isDoor && i % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_x` : `wall_${wall}_${win ? 'window_' : ''}x`;
+  for (let i = 0; i < w; i++) for (const ey of [y, y + d]) { if (cut('x', x + i, ey)) continue; const isDoor = gab && ey === doorY && x + i === doorX, win = !isDoor && i % 2 === 1, id = isDoor ? `wall_${wall}_doorframe_x` : `wall_${wall}_${win ? 'window_' : ''}x`;
     place(alt(id, x + i), x + i, ey, { d: x + i + ey + .5, grp, near: ey === y + d, col: true });
     if (isDoor) { regDoor(x + i, ey, place(doorSide === 'S' ? 'door_open_left_x' : 'door_open_right_x', x + i, ey, { d: x + i + .52 + ey, grp, near: ey === y + d }), K.door);
       if (doorSide === 'S') { place('foundation_step_x', x + i, ey, { d: x + i + ey + .3 }); place('lantern_wall_lit', x + i + .88, ey + .12, { h: 1.58, d: x + i + ey + 1.05, grp, near: true }); LIGHTS.push({ x: x + i + 1, y: ey + .3, r: 4 }); } } }
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) place(cx === openX && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
+  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + d], [x + w, y + d]]) if (!(corner0 && corner0.has(cx + ',' + cy))) place(cx === openX && kitOpen ? 'post_timber' : K.corner, cx, cy, { d: cx + cy + .02, grp, near: cx === x + w || cy === y + d, col: true });
   // roof: the X building's pieces mirrored, pairs along Y, back (west) to front (east)
   const wx = ENV_SPR[`wall_${wall}_x`], wz = ENV_SPR[`wall_${wall}_z`], lift = wx && wz ? (wz[6] - wx[6]) / 32 : 0;   // + : the Z walls stand taller
   const M = kitMirror, rF = M(K.roofFar), rN = M(K.roofNear), gF = M(K.gableFar), gN = M(K.gableNear);
   const vF0 = K.roofFar.replace('roof_slate_', 'roof_slate_verge_'), vF = ENV_SPR[vF0] ? M(vF0) : null, vN = vF ? M(K.roofNear.replace('roof_slate_', 'roof_slate_verge_')) : null;
   const S = (id, px, py, up) => [id, px - up, py - up];   // raise a piece by `up` (x+y) units: SY drops 2·HH px per unit
+  const joinN = o.join === 'N' && o.valley, va = o.valley && o.valley.a0 !== undefined ? o.valley : null;   // L wings: see kitBuildingL
   const roof = []; for (let z = x; z < x + w; z += 2) {
-    if (vF) roof.push(S(vF, z, y - .16, lift), S(vN, z + 1, y - .16, lift));
-    roof.push(S(gF, z, y, -lift), S(gN, z + 1, y, -lift));
-    for (let j = 0; j < d; j++) { roof.push(S(alt(rF, y + j), z, y + j, lift)); roof.push(S(alt(rN, y + j), z + 1, y + j, lift)); }
+    if (joinN) roof.push(S(M(alt(KIT_VALLEY.c, y - 1)), z, y - 1, lift), S(M(alt(KIT_VALLEY.d, y - 1)), z + 1, y - 1, lift));   // the wing's half of the valley, on the main roof's last row
+    else { if (vF) roof.push(S(vF, z, y - .16, lift), S(vN, z + 1, y - .16, lift));
+      roof.push(S(gF, z, y, -lift), S(gN, z + 1, y, -lift)); }
+    for (let j = 0; j < d; j++) { roof.push(S(alt(rF, y + j), z, y + j, lift));
+      const vj = va && z + 2 >= x + w && y + j >= va.a0 && y + j < va.a1 ? (y + j - va.a0) & 1 : -1;   // the main roof's half of the valley beside a wing
+      roof.push(S(vj < 0 ? alt(rN, y + j) : M(alt(vj ? KIT_VALLEY.b : KIT_VALLEY.a, y + j)), z + 1, y + j, lift)); }
     roof.push(S(gF, z, y + d, -lift), S(gN, z + 1, y + d, -lift));
     if (vF) roof.push(S(vF, z, y + d, lift), S(vN, z + 1, y + d, lift)); }
-  if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
+  if (o.chimney === false) { } else if (o.chimney) roof.push([o.chimney[2] || K.chimney, o.chimney[0], o.chimney[1]]); else if (K.chimney && mat !== 'whitewash') roof.push([K.chimney, x + .8, y + .45]);
   B.roof = roof; place('__roof', x, y, { d: x + w + y + d - .4, grp, roof: true, bx: x + (w >> 1), by: y + (d >> 1) });
   KBUILD.push(B); BUILD.push(B); return B;
 }
-if (typeof window !== 'undefined') window.__KIT = { kitBuilding };   // test and survey hook (screenshots of both orientations)
-function insideBuild(px, py) { for (const b of KBUILD) if (px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h) return b; return null; }
+/* L-shaped buildings (Building shapes Stage 3, docs/design/BUILDING_SHAPES.md). A main block plus one wing at right angles, sharing
+   floor and walls: the main block's wall is left open where the wing joins, and the two roofs meet in valleys. Roofs are 2-tile
+   gabled pairs, so a wing's ridges run into the main block's last ridge: on that row the tiles are valley pieces (KIT_VALLEY,
+   tools/envkit roof_cut), the main roof's half (a / b) and the wing's half (c / d) drawn mirrored with the wing's own roof, so the
+   wing's slopes keep the light of its other mirrored tiles. Two layouts, mirror images of each other:
+   - main block unturned (ridge along X): the wing hangs south (towards the camera) from its west or east end, ridge along Y;
+   - main block turned (o.turn, ridge along Y): the wing runs east from its north or south end, ridge along X.
+   o.wing = { at: 'W' | 'E' (unturned main) or 'N' | 'S' (turned main), w, d, door }; wing.w is even (unturned main) and wing.d
+   even (turned main), as for any building of that orientation. doorSide / o.doorAt place the main block's door; it must sit on wall
+   the wing does not cover. wing.door: 'S' | 'E' | 'W' (south wing) or 'E' | 'S' | 'N' (east wing), or none.
+   The wing is its own KBUILD record (role 'wing', .main = the main block): rectangle tests, floors and decor see both rectangles;
+   insideBuild answers with the main block, so the whole roof fades together. Needs the slate roof (the kit's valley art); other
+   roofs get the same footprint with the wing's gable butted against the main eave. */
+const KIT_VALLEY = { a: 'roof_slate_valley_a_x', b: 'roof_slate_valley_b_x', c: 'roof_slate_valley_c_x', d: 'roof_slate_valley_d_x' };
+function kitCut(c, x, y, w, d) {
+  if (!c) return () => false; const a0 = c.a0 !== undefined ? c.a0 : -1e9, a1 = c.a1 !== undefined ? c.a1 : 1e9;
+  if (c.side === 'S' || c.side === 'N') { const ey0 = c.side === 'S' ? y + d : y; return (ax, ex, ey) => ax === 'x' && ey === ey0 && ex >= a0 && ex < a1; }
+  const ex0 = c.side === 'E' ? x + w : x; return (ax, ex, ey) => ax === 'z' && ex === ex0 && ey >= a0 && ey < a1;
+}
+function kitBuildingL(x, y, w, d, doorSide, mat, role, o) {
+  const wg = o.wing, K = kitMat(mat), slate = K.roofFar === 'roof_slate_far_x' && ['a', 'b', 'c', 'd'].every(k => !!ENV_SPR[KIT_VALLEY[k]]);
+  const base = Object.assign({}, o); delete base.wing; delete base.turn;
+  const corners = (bx, by, bw, bd) => new Set([[bx, by], [bx + bw, by], [bx, by + bd], [bx + bw, by + bd]].map(c => c[0] + ',' + c[1]));
+  let A, Wg; const turned = !!o.turn || ((doorSide === 'E' || doorSide === 'W') && !o.gable);   // as kitBuilding decides: an east or west door turns the block
+  if (!turned) {   // main ridge along X; the wing hangs south from one end
+    const wx = wg.at === 'E' ? x + w - wg.w : x, wy = y + d;
+    A = kitBuilding(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'S', a0: wx, a1: wx + wg.w }, valley: slate && { a0: wx, a1: wx + wg.w } }));
+    Wg = kitBuildingZ(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'N', valley: slate, cut: { side: 'N' }, skipCorners: corners(x, y, w, d), chimney: false });
+  } else {         // main ridge along Y; the wing runs east from one end
+    const wy = wg.at === 'S' ? y + d - wg.d : y, wx = x + w;
+    A = kitBuildingZ(x, y, w, d, doorSide, mat, role, Object.assign(base, { cut: { side: 'E', a0: wy, a1: wy + wg.d }, valley: slate && { a0: wy, a1: wy + wg.d } }));
+    Wg = kitBuilding(wx, wy, wg.w, wg.d, wg.door || null, mat, 'wing', { join: 'W', valley: slate, cut: { side: 'W' }, skipCorners: corners(x, y, w, d), gable: wg.door === 'E', chimney: false });
+  }
+  Wg.main = A; Wg.floor = A.floor; A.wings = [Wg]; A.lshape = turned ? 'E' + wg.at : 'S' + wg.at;
+  return A;
+}
+if (typeof window !== 'undefined') window.__KIT = { kitBuilding, kitBuildingL, envDraw, ENV_SPR, SX: (x, y) => SX(x, y), SY: (x, y) => SY(x, y) };   // test and survey hook (screenshots of both orientations)
+function insideBuild(px, py) { for (const b of KBUILD) if (px > b.x && px < b.x + b.w && py > b.y && py < b.y + b.h) return b.main || b; return null; }   // an L wing answers with its main block
 /* ---- ground mapping ---- */
 const VAR = h => (h % 7 === 0 ? 2 : h % 5 === 0 ? 3 : 1);
 function envGroundId(t, x, y, wf) {
@@ -1639,9 +1686,9 @@ function envTall(g, t, x, y) {
 function insideQuayBox(x, y) { const q = ZONES.quay; return x >= q.x0 - 1 && x <= q.x1 + 1 && y >= q.y0 - 1 && y <= q.y1 + 1; }
 function drawPiece(g, p) {
   if (p.draw) return p.draw(g, p);
-  const inB = P && insideBuild(P.x, P.y);
-  if (p.roof) { const inside = inB === p.grp; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
-  envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === p.grp ? .35 : p.grp && inB !== p.grp && wallHides(p) ? .3 : 1);
+  const inB = P && insideBuild(P.x, P.y), G = p.grp && (p.grp.main || p.grp);   // an L wing fades with its main block
+  if (p.roof) { const inside = inB === G; for (const [id, x, y] of p.grp.roof) envDraw(g, id, x, y, 0, inside ? .12 : roofTileHides(p.grp, x, y) ? .3 : 1); return; }
+  envDraw(g, p.id, p.x, p.y, p.h, p.near && inB === G ? .35 : p.grp && inB !== G && wallHides(p) ? .3 : 1);
 }
 /* A player outside a building but hidden behind it (a door on the north, far side, or walking round the back) sees the roof and the
    far walls over them fade, like standing inside. Screen test: a piece drawn after the player whose sprite reaches up over the player. */
@@ -3495,6 +3542,7 @@ function atCounter(kind) { const n = P && P.talkTo; if (!n || !P || P.ghost || !
 for (const k in COUNTER_ACT) { const fn = ACT[k]; ACT[k] = d => { d = d || {};
   if (!atCounter(COUNTER_ACT[k])) { log('You are no longer at the counter.', '#ffb070'); closePanel(); return; }
   if (k === 'buy' && (!SF.validQty(+d.n) || !(SHOPS[P.talkTo.role] || []).includes(d.id))) return log('That is not for sale here.', '#ffb070');
+  if (k === 'buy' && !(SF.ITEMS[d.id] && SF.ITEMS[d.id].stack) && +d.n !== 1) return log('That is sold one at a time.', '#ffb070');
   if (k === 'train' && !(SF.SK.TRAINERS[trainerRole(P.talkTo)] || []).includes(d.k)) return log('Speak to a teacher of that skill.', '#ffb070');
   return fn(d); }; }
 

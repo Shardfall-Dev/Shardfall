@@ -145,8 +145,21 @@ def r_mask(path, sprite, bb):
     return Image.fromarray(out, 'RGBA')
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('--kit', default='mining-v1'); ap.add_argument('--raw', required=True)
+    ap.add_argument('--merge', action='store_true', help='keep every shipped sprite of the kit exactly as it is and add (or replace) only the pieces found in --raw')
+    ap.add_argument('--calibrate', default='', help='with --merge: a shipped piece also rendered into --raw; the new sprites get the per-channel gain that matches '
+                    'its new render to the shipped one (another machine or Blender build), and the shipped piece is kept')
+    a = ap.parse_args()
     meta = json.load(open(os.path.join(a.raw, 'raw.json'))); sprites, anchors, kinds, masks = {}, {}, {}, {}
+    if a.merge:   # the shipped sprites, cut back out of the current atlas pixel for pixel (no second reduction)
+        old = json.load(open(os.path.join(ROOT, 'assets', 'art', 'envkit', a.kit, 'manifest.json'))); pages = {}
+        for pid, (cat, sx, sy, w, h, px, py) in old['sprites'].items():
+            if pid in meta and pid != a.calibrate: continue
+            if cat not in pages: pages[cat] = Image.open(os.path.join(ROOT, old['atlases'][cat])).convert('RGBA')
+            sprites[pid] = pages[cat].crop((sx, sy, sx + w, sy + h)); anchors[pid] = (px, py); kinds[pid] = old['kinds'][pid]
+        if old.get('masks'):
+            for pid, mp in old['masks'].items():
+                if pid not in meta: masks[pid] = Image.open(os.path.join(ROOT, mp)).convert('RGBA')
     for pid in sorted(meta):
         m = meta[pid]; im = Image.open(os.path.join(a.raw, pid + '.png'))
         ov = OVERRIDES.get(a.kit, {}).get(pid)
@@ -155,8 +168,15 @@ def main():
         img, _, _ = pixelate(pid, im, m['kind'])
         bb = img.getbbox()
         if not bb: print('empty', pid); continue
+        if a.calibrate == pid: cal_new = img.crop(bb); continue
         sprites[pid] = img.crop(bb); anchors[pid] = (m['ax'] - bb[0], m['ay'] - bb[1]); kinds[pid] = m['kind']
         if m.get('mask'): masks[pid] = r_mask(os.path.join(a.raw, m['mask']), sprites[pid], bb)
+    if a.calibrate:   # gain = shipped / new render of the same piece, over its opaque pixels; applied to every new sprite
+        old_ref = sprites[a.calibrate]; ra, rb = np.asarray(old_ref, float), np.asarray(cal_new, float); ma, mb = ra[..., 3] > 200, rb[..., 3] > 200
+        gain = ra[ma][:, :3].mean(0) / np.maximum(rb[mb][:, :3].mean(0), 1); print('calibration gain (R, G, B):', gain.round(3))
+        for pid in meta:
+            if pid in sprites and pid != a.calibrate:
+                q = np.asarray(sprites[pid]).astype(float); q[..., :3] = (q[..., :3] * gain).clip(0, 255); sprites[pid] = Image.fromarray(q.round().astype(np.uint8), 'RGBA')
     cat0 = a.kit.split('-')[0]
     pos, pages = pack(sprites)
     out_dir = os.path.join(ROOT, 'assets', 'art', 'envkit', a.kit); os.makedirs(out_dir, exist_ok=True)

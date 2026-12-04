@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
 shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
 if shots and shots in args: args.remove(shots)
-f = os.path.abspath(args[0] if args else 'Shardfall_v0.144.html')
+f = os.path.abspath(args[0] if args else 'Shardfall_v0.148.html')
 chrome = args[1] if len(args) > 1 else os.environ.get('CHROME', '/usr/bin/google-chrome')
 fails = 0
 def check(ok, msg, got=None):

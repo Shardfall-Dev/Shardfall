@@ -206,10 +206,15 @@ W.ROLE_ALIAS = { smith: 'blacksmith', qsmith: 'blacksmith', miner: 'merchant', t
   king: 'royal', chamberlain: 'noble', herald: 'noble', carpenter: 'woodcutter', jeweller: 'merchant', customs: 'assayer', shipwright: 'woodcutter', harbour: 'captain_sea', royalboat: 'captain_sea', priest: 'priest' };
 // town-life profession (e.life.prof) → role, for residents whose npc.role is the generic 'resident'
 W.PROF_ALIAS = { fisher: 'fisher', dockhand: 'sailor', townsfolk: 'villager', miner: 'miner', woodcutter: 'woodcutter', student: 'student',
-  crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager' };
+  crewA: 'miner', crewB: 'miner', carter: 'miner', apprentice: 'blacksmith', courier: 'villager', foreman: 'villager', recruit: 'villager', surveyor: 'villager', orderly: 'priest', caravaner: 'trader', cook: 'cook', washer: 'villager',
+  // Abeerdoom's people (src/abeerdoom-life.js): citizens are villagers (then varied per person in ACTOR_ROLE); the working crews dress for the work
+  citizen: 'villager', porter: 'woodcutter', docker: 'sailor', netmender: 'fisher', gardener: 'farmer', scullion: 'cook', groom: 'farmer', traveller: 'traveller', hauler: 'miner' };
 // stable actor id → role, where the name says more than the generic profession (data, reviewable; never changes the NPC's rules)
 W.ACTOR_ROLE = { 'npc:lise-weaver': 'tailor', 'npc:mabry-cook': 'cook', 'npc:ysolde-herb-gatherer': 'herbalist', 'npc:old-tomas': 'elder', 'npc:corin-carter': 'villager', 'npc:old-wenna': 'elder', 'npc:mother-orla-caravan-cook': 'cook', 'npc:foreman-hadley': 'assayer',
-  'npc:tollin-mine-stores': 'miner', 'npc:sister-maud-healer': 'priest', 'npc:sister-ewe-healer': 'priest', 'npc:sister-moira-healer': 'priest', 'npc:brother-lune-healer': 'priest', 'npc:wren': 'hireling' };
+  'npc:tollin-mine-stores': 'miner', 'npc:sister-maud-healer': 'priest', 'npc:sister-ewe-healer': 'priest', 'npc:sister-moira-healer': 'priest', 'npc:brother-lune-healer': 'priest', 'npc:wren': 'hireling',
+  // Abeerdoom's citizens, spread over the civilian looks so a crowd is not fourteen of the same villager (data; rules unchanged)
+  'npc:cecily-fairweather': 'merchant', 'npc:dorian-ashlock': 'scholar', 'npc:eglantine-vo': 'tailor', 'npc:garrow-sparrow': 'fletcher', 'npc:gwendal-prosser': 'musician', 'npc:hettie-brook': 'herbalist', 'npc:ulmer-larkspur': 'farmer',
+  'npc:jessamy-cole': 'villager', 'npc:kit-wetherby': 'musician', 'npc:thessaly-dray': 'innkeeper', 'npc:nessa-orchard': 'farmer', 'npc:ozias-penn': 'tinker', 'npc:philippa-rowe': 'noble', 'npc:perdita-hargrave': 'elder' };
 // mob type → hostile preset (only ids that exist in the game; everything else keeps its own creature art untouched)
 W.MOB_ROLE = { bandit: 'bandit_road', smuggler: 'smuggler', captain: 'drowned_captain',
   tithe_acolyte: 'tithe_acolyte', tithe_flayer: 'tithe_flayer', tithe_priest: 'tithe_priest', tithe_high_priest: 'tithe_high_priest' };
