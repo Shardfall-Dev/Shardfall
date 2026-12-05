@@ -114,7 +114,7 @@ export interface Creature {
   /* MP-05-06b: Inflict Poison (SF.poisonOnto on the population's clock; src: the caster's nid). Not saved: it lasts seconds. */
   poison?: { tier: number; ticks: number; next: number; src: number };
   /* MP-05-06b: boons, hexes and Ward of Protection on it (server/src/world/magic.ts Statuses, population clock). Not saved. */
-  mg?: { mods?: any; armor?: { v: number; until: number } | null };
+  mg?: { mods?: any; armor?: { v: number; until: number } | null; bindEnd?: number };
   /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
      when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
   pet?: PetState; held?: number;

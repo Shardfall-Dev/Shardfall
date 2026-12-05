@@ -1023,6 +1023,22 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   /* MP-05-06b: Conjure Rations, Night Sight, Restore Life */
   if (p.k === 'spell' && p.food) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'rations', '#7ee08a'); if (a === P) log('You conjure ' + ((SF.ITEMS[p.food] || {}).n || 'a ration').toLowerCase() + '.', '#7ee08a'); return; }
   if (p.k === 'spell' && p.night !== undefined) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'night sight', '#fff0a0'); if (t === P && a !== P && a) log((a.name || 'Someone') + ' gives you night sight.', '#fff0a0'); return; }
+  /* MP-05-06b: Drain Mana, Mana Siphon (magic.js manaSpell's words) and Paralyzing Bind (bindActor's) */
+  if (p.k === 'spell' && p.mana !== undefined) {
+    if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
+    if (t.kind === 'mon' && a === P) t.nameUntil = GT + 3;
+    if (p.resisted) { floater(t.x, t.y, 'resists', '#c8c8c8'); if (a === P) log(`${t === P ? 'You resist' : t.name + ' resists'} ${sp ? sp.n : 'the spell'}.`); return; }
+    if (p.none) { floater(t.x, t.y, 'no mana', '#c8c8c8'); if (a === P) log(`${t === P ? 'You have' : t.name + ' has'} no mana to draw.`); return; }
+    if (sp && sp.effect === 'mana_transfer') floater(a ? a.x : t.x, a ? a.y : t.y, '+' + p.mana + ' mana', '#8ab0ff'); else floater(t.x, t.y, '\u2212' + p.mana + ' mana', '#8ab0ff');
+    return;
+  }
+  if (p.k === 'spell' && p.bound !== undefined) {
+    if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
+    if (t.kind === 'mon' && a === P) t.nameUntil = GT + 3;
+    if (p.immune || !(p.bound > 0)) { floater(t.x, t.y, 'immune', '#c8c8c8'); if (a === P && t !== P) log(`${t.name} cannot be bound right now.`); return; }
+    t.rooted = GT + p.bound; t.pinHold = GT + p.bound; floater(t.x, t.y, 'bound', '#5fe0d0'); if (t === P) log('Teal bands pin your feet!', '#5fe0d0');
+    return;
+  }
   if (p.k === 'spell' && p.res) { if (t) { FX.push({ k: 'ring', x: t.x, y: t.y, c: '#fff0c0', t0: GT, dur: 1 }); try { if (sp) spellSnd(sp, t); } catch (e) { } } return; }
   /* MP-05-06b: the wards on yourself (Rebounding Armor's pool, Mirror Ward) */
   if (p.k === 'spell' && (p.rebound !== undefined || p.mirror)) {
