@@ -40,6 +40,7 @@ import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Cat
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, type Casting } from './magic';
+import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, type UseState } from './use';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -64,7 +65,10 @@ export interface Actor {
   wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
   /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
   craft?: CraftBatch | null;
+  /* MP-05-09b: a chest's lock being picked (game.js P.task 'lock', still: moving ends it) */
+  pick?: PickTask | null;
 }
+export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number }
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
@@ -85,7 +89,7 @@ export const COMMAND_UNDONE = 'Something went wrong on the server. Nothing was c
 export class UndoFailed extends Error { constructor(public characterId: string, public cause: unknown) { super('a command could not be undone for ' + characterId + ': ' + ((cause as Error)?.message || cause)); } }
 /* MP-02-06 — an item taken off the ground by a character whose write has not committed yet (World.taken): where it lay, as the
    saved ground row has it, and the part taken (a copy, with the ground stack's id and the quantity taken) */
-export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p'; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
+export interface Taken { by: string; at: number; realmId: string; rid: string; head: { k: 'c' | 'b' | 'p' | 'h'; ch?: string; x: number; y: number; s: number; n: string; m?: string; o?: string; on?: string; by?: string; expires: number }; item: any }
 interface CommandSnapshot {
   a: Actor; ch: any; info: ActorInfo; ctx: MV.MoveCtx; stam: number; dirty: boolean; invDirty: boolean;
   remains: { r: Remains; items: any[]; expires: number; ver: number }[]; nidMark: number;
@@ -200,11 +204,15 @@ export class World {
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
   private realmWorlds = new Map<string, COL.World>();
-  private doorCd = new Map<string, number>();   // realm + door → world time before which it cannot be used again (game.js d.cd)
+  private doorCd = new Map<string, number>();
+  /* MP-05-09b: each realm's chests by tile (server/src/world/chests.ts), the mimics that are awake, the levers thrown */
+  private chestsBy = new Map<string, Map<string, ChestState>>();
+  private mimics = new Map<Creature, { realm: string; key: string }>();
+  private leversOpen = new Map<string, Set<string>>();   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -332,7 +340,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; } }
+  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -354,7 +362,7 @@ export class World {
   /* the public face of an actor for actor.enter */
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
-  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0 }; }   // MP-03-03: never the items
+  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max }; }
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
@@ -388,6 +396,8 @@ export class World {
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
+      // 1a'''. chest locks picked, woken mimics' chests come back (MP-05-09b)
+      if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); }
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -864,7 +874,8 @@ export class World {
   /* MP-02-06: a part of a remains' stack (or all of it) went to a character whose write has not committed */
   private tookInTransit(characterId: string, r: Remains, copy: any, qty: number) {
     if (!this.trackTransit || !(qty > 0) || typeof copy.sid !== 'string') return;
-    const head: Taken['head'] = { k: r.pile ? 'p' : r.owner ? 'b' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
+    const head: Taken['head'] = { k: r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r.s.x, y: r.s.y, s: r.s.sect, n: r.name, expires: r.expires };
+    if (r.chest) head.ch = r.chest;
     if (r.mon) head.m = r.mon; if (r.owner) head.o = r.owner; if (r.ownerName) head.on = r.ownerName; if (r.killer) head.by = r.killer;
     copy.qty = qty;
     this.taken.set(++this.takenSeq, { by: characterId, at: ++this.markSeq, realmId: r.realmId, rid: r.id, head, item: copy });
@@ -873,12 +884,13 @@ export class World {
   takenBack(realmId: string, writer?: string): Taken[] { const out: Taken[] = []; for (const t of this.taken.values()) if (t.realmId === realmId && t.by !== writer) out.push(t); return out; }
   takenSettling(): Taken[] { return [...this.taken.values()]; }
   /* ---------- items (Server Items v1) ---------- */
-  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string }) {
+  private addRemains(realmId: string, o: { name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; id?: string; chest?: string }) {
     stamp(this.SF, o.items);
     const id = o.id || this.coreOf(realmId).ids.seq(o.pile ? 'pile' : 'corpse');   // the stable id, kept through a restart (rule 8)
     const r: Remains = { id, until: 0, untilOf: NaN, kind: 'remains', nid: this.nextNid++, realmId, s: { x: o.x, y: o.y, sect: o.sect }, speed: 0, changed: false, cell: -1, slot: -1,
       cont: { cid: 'r' + this.nextNid, kind: o.pile ? 'pile' : 'corpse', items: o.items, ver: 0 }, name: o.name, mon: o.mon ?? null, owner: o.owner ?? null, ownerName: o.ownerName ?? null,
       expires: this.now + o.life, pile: !!o.pile, killer: o.killer ?? null, watch: new Set(), fullSent: o.items.length > 0 };
+    if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string) {
@@ -888,15 +900,17 @@ export class World {
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
+    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); } }   // game.js chestRelock: shut again, a new trap roll
     for (const it of r.cont.items) this.settling.delete(it.sid);   // decayed with it: nothing of it is in transit any more
   }
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
   clearRemains(realmId: string) { for (const r of [...this.remains.values()]) if (r.realmId === realmId) this.removeRemains(r); }
   /* one saved remains back on the ground under its own id; null if that id is already in the world */
-  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null }): Remains | null {
+  putRemains(realmId: string, o: { id: string; name: string; items: any[]; x: number; y: number; sect: number; life: number; mon?: string | null; owner?: string | null; ownerName?: string | null; pile?: boolean; killer?: string | null; chest?: string }): Remains | null {
     if (!this.SF) throw new Error('no item rules: the ground cannot be restored');
     return this.coreOf(realmId).ids.claim(o.id) ? this.addRemains(realmId, o) : null;
   }
+  knownChest(realmId: string, key: string) { const c = this.chestsOf(realmId).get(key); return !!c && !c.gone && !c.open; }
   knownSpecies(type: string) { return !!(this.creatureOpts && Object.prototype.hasOwnProperty.call(this.creatureOpts.data.species, type)); }
   /* a boot check (ground.ts auditGround): items on the ground that a character also holds are taken off the ground */
   groundSids(): string[] { const out: string[] = []; for (const r of this.remains.values()) for (const it of r.cont.items) out.push(it.sid); return out; }
@@ -957,7 +971,7 @@ export class World {
     if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.openReach) return 'Move closer to look inside.';
     if (r.owner && r.owner !== a.characterId) return `That is ${r.ownerName || 'someone'}'s body; only they can look inside.`;
     r.watch.add(characterId);
-    this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true });
+    this.sink(a, 'remains', Object.assign({ nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true }, r.chest ? { chest: true } : {}));
     return null;
   }
   /* after any change to a character's items: identities fixed, movement follows the weight, the owner gets the new inventory,
@@ -1368,6 +1382,133 @@ export class World {
     return o;
   }
   /* ---------- counters (Server Economy v1) ---------- */
+  /* ---------- dungeon devices, first group (MP-05-09b: chests, their traps, the mimics, Liar's Keep's levers) ----------
+     server/src/world/chests.ts holds the rules. A character beside a chest sends chest { op: 'open', x, y }: an open chest is
+     looked into (openRemains), a mimic wakes, a locked one needs a lockpick and starts the pick (a.pick, SF.LOCK_TIME standing
+     still). The pick is one command (MP-01-04): Lockpicking checked and learned, a broken pick journaled and saved at once. A
+     picked lock lifts the lid outside it: the loot is a source on the ground (journal 'loot', with the ground row, as a
+     creature's), an armed trap fires on the picker, and the picker is shown the loot. Chest state is the realm's live state:
+     an open chest is its remains, which go through a restart with the ground (ground.ts kind 'h'); the rest (traps rolled
+     since, woken mimics, thrown levers) starts again as the world makes it. */
+  get chestsOn() { return !!(this.SF && this.res && this.terrain && this.res.chests.length); }
+  chestsOf(realmId: string): Map<string, ChestState> {
+    let m = this.chestsBy.get(realmId);
+    if (!m) { m = new Map(); if (this.res) this.res.chests.forEach(([x, y, tier, trapMin, mimic], i) => m!.set(chestKey(x, y), { i, x, y, tier, trap: trapRoll(tier, this.rng, trapMin), trapMin, mimic: !!mimic, open: 0, gone: false, back: 0, mon: 0 })); this.chestsBy.set(realmId, m); }
+    return m;
+  }
+  chest(characterId: string, cmd: { op: string; x?: number; y?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.chestsOn) return 'Chests are not online on this server.';
+    if (cmd.op === 'stop') { if (a.pick) this.endPick(a, null); return null; }
+    if (a.ghost) return 'Ghosts cannot handle items.';
+    const key = chestKey(cmd.x as number, cmd.y as number), c = this.chestsOf(a.realmId).get(key);
+    const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y); if (why) return why;
+    if (c!.open) { const r = this.remains.get(c!.open); if (r && !a.known.has(r)) { r.watch.add(characterId); this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true }); return null; } return this.openRemains(characterId, c!.open); }
+    if (c!.mimic) return this.wakeMimic(a, c!);
+    if (a.pick && a.pick.key === key) return null;   // already at it
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null);   // one task at a time (game.js P.task)
+    const dur = this.SF.LOCK_TIME;
+    a.pick = { key, realm: a.realmId, t1: this.now + dur, x0: a.s.x, y0: a.s.y };
+    this.sink(a, 'chest', { k: 'pick', x: c!.x, y: c!.y, dur });
+    return null;
+  }
+  private endPick(a: Actor, why: string | null) { a.pick = null; this.sink(a, 'chest', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  private pickStep(a: Actor) {
+    const t = a.pick!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endPick(a, null);
+    if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > CHEST.still) return this.endPick(a, null);   // still: moving ends it
+    if (this.now < t.t1) return;
+    a.pick = null; const c = this.chestsOf(a.realmId).get(t.key);
+    /* SF-QA-013: the pick lands only on the same chest, still locked, still in reach, with a pick still in the pack */
+    if (!c || c.gone || Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) > 2.5) return this.endPick(a, 'You are no longer at that lock.');
+    if (c.open) return this.endPick(a, 'That lock is already open.');
+    if (!this.SF.count(a.ch.pack, 'lockpick')) return this.endPick(a, 'You no longer have a lockpick.');
+    let ok = false, broke = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], d = SF.CHEST_DIFF[c.tier], [lo, hi] = SF.SK.lockWindow(d);
+        const r = SF.SK.check(ch, 'lockpicking', lo, hi, { rng: this.rng, now: this.now, target: 'lock', locks: ch.statLocks }); note(SF, ch, before, 'lockpicking', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        this.stats.picks++; ok = !!r.success;
+        if (!ok && this.rng() < CHEST.breakPick) {
+          const it = ch.pack.items.find((i: any) => i.id === 'lockpick');
+          if (it && SF.removeQty(ch.pack, 'lockpick', 1)) {
+            broke = true;
+            if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'chest.pick', moves: {}, items: [{ sid: it.sid, def: 'lockpick', qty: 1, from: a.characterId }], detail: { x: c.x, y: c.y, broke: true } });
+            this.inventoryChanged(a, true);
+          }
+        }
+        return null;
+      });
+      if (why) return this.endPick(a, why);
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (!ok) return this.endPick(a, broke ? 'You broke the lockpick.' : 'You are unable to pick the lock.');
+    this.sink(a, 'chest', { k: 'picked', x: c.x, y: c.y });
+    this.liftLid(a, c);
+  }
+  /* game.js liftLid: the loot is rolled once, an armed trap fires, the picker sees what lies inside */
+  private liftLid(a: Actor, c: ChestState) {
+    const items = chestLoot(this.SF, c.tier, this.rng);
+    const r = this.addRemains(a.realmId, { name: 'chest', items, x: c.x + .5, y: c.y + .5, sect: 0, life: CHEST.life, chest: chestKey(c.x, c.y) });
+    if (!r.chest) { this.removeRemains(r); return; }   // never: the chest was checked shut a moment ago
+    this.stats.chestsOpened++;
+    if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, chest: r.chest, tier: c.tier } }); }   // a source, written with the ground row that first holds it
+    if (c.trap) {
+      const p = c.trap, s = springTrap(p, this.rng); c.trap = 0; this.stats.trapsSprung++;
+      this.event(a.realmId, c.x + .5, c.y + .5, Object.assign({ k: 'trap', x: c.x, y: c.y, t: a.nid, how: s.how }, s.how === 'boom' ? { dmg: s.dmg } : {}));
+      if (s.how === 'boom') this.damagePlayer(a, s.dmg, 'trap'); else this.poisonOn(a, s.tier);
+    }
+    if (a.ghost) return;   // a trap that killed the opener shows the ghost nothing; the contents stay in the chest
+    r.watch.add(a.characterId);
+    this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true });
+  }
+  /* src/liarskeep.js lkSpring: the chest is gone and a mimic stands where it stood, on whoever woke it */
+  private wakeMimic(a: Actor, c: ChestState): string | null {
+    const p = this.population(a.realmId); if (!p) return 'The lid will not budge.';
+    this.setTiles(a.realmId, [[c.x, c.y, this.res!.devices.CF]]);
+    const m = p.spawnAt('mimic:' + chestKey(c.x, c.y), c.x + .5, c.y + .5);
+    if (!m) { this.setTiles(a.realmId, [[c.x, c.y, null]]); return 'The lid will not budge.'; }
+    m.state = 'stalk'; m.target = a.nid; m.why = 'woken';
+    c.gone = true; c.mon = m.nid; c.back = this.now + CHEST.mimicBack; this.mimics.set(m, { realm: a.realmId, key: chestKey(c.x, c.y) }); this.stats.mimicsWoken++;
+    this.event(a.realmId, c.x + .5, c.y + .5, { k: 'mimic', x: c.x, y: c.y, t: m.nid, by: a.nid });
+    return null;
+  }
+  /* src/liarskeep.js lkTick: a woken mimic's chest comes back once its time is up, the mimic is dead or gone and nobody is near */
+  private mimicStep() {
+    for (const [m, o] of [...this.mimics]) {
+      const p = this.populations.get(o.realm), c = this.chestsOf(o.realm).get(o.key);
+      if (!c) { this.mimics.delete(m); continue; }
+      if ((p && p.creatures.has(m)) || this.now < c.back) continue;
+      let near = false; for (const v of this.actors.values()) if (v.realmId === o.realm && Math.hypot(v.s.x - c.x - .5, v.s.y - c.y - .5) < CHEST.mimicClear) { near = true; break; }
+      if (near) continue;
+      this.mimics.delete(m); c.gone = false; c.mon = 0; c.back = 0; c.trap = 45;
+      this.setTiles(o.realm, [[c.x, c.y, null]]);
+    }
+  }
+  /* src/liarskeep.js lkInteract: a reveal lever opens its zone's false wall, for the whole realm */
+  lever(characterId: string, i: number): string | null {
+    const a = this.actors.get(characterId); if (!a || !this.chestsOn) return 'Not available.';
+    const l = this.res!.devices.levers[i]; if (!l) return 'There is no lever there.';
+    if (a.ghost) return 'You cannot do that as a ghost.';
+    if (Math.hypot(l[0] - a.s.x, l[1] - a.s.y) > CHEST.leverReach + CHEST.slack) return 'Walk up to the lever.';
+    let open = this.leversOpen.get(a.realmId); if (!open) this.leversOpen.set(a.realmId, open = new Set());
+    if (open.has(l[2])) return 'The lever is thrown. The false wall stands open.';
+    open.add(l[2]); this.stats.levers++;
+    this.setTiles(a.realmId, this.res!.devices.walls.filter(w => w[0] === l[2]).map(w => [w[1], w[2], this.res!.devices.CF] as [number, number, number]));
+    this.event(a.realmId, l[0], l[1], { k: 'lever', i, zone: l[2], by: a.nid });
+    return null;
+  }
+  /* the realm's own ground where a device changed it: set on its walkable view (creatures and characters walk on it alike) and
+     told to everyone in the realm, as doors are; t null puts the ground's own tile back */
+  private setTiles(realmId: string, list: [number, number, number | null][]) {
+    const w = this.worldOf(realmId), set: number[][] = [];
+    for (const [x, y, t] of list) { if (!COL.setTile(w, x, y, t)) continue; set.push([x, y, t === null ? w.tiles[y * w.W + x] : t]); }
+    if (!set.length) return;
+    for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'tiles', { set });
+  }
+  /* what a device changed in a realm's ground, as [x, y, t] (for the welcome and a resync) */
+  tilesOf(realmId: string): number[][] {
+    if (!this.terrain || !this.realmWorlds.has(realmId)) return [];
+    const w = this.worldOf(realmId), out: number[][] = []; for (const [k, t] of w.over) out.push([k % w.W, Math.floor(k / w.W), t]); return out;
+  }
   placeKeepers(realmId: string) {
     if (!this.eco || this.keeperRealms.has(realmId)) return; this.keeperRealms.add(realmId);
     for (const post of this.eco.posts) {

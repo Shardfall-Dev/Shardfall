@@ -14732,7 +14732,7 @@ const RES = new Map();
 /* ---- Sunken Bell: three levels with two surface exits ---- */
 const STAIRS = [], CHESTS = new Map(), VOID = new Uint8Array(W * H);
 /* dungeon chests of the second and third tier are trapped half the time (power 40 / 70): Detecting Hidden finds it, Remove Trap clears it */
-function chestTrapRoll(c) { c.trap = c.tier >= 1 && R() < .5 ? [0, 40, 70][c.tier] : 0; c.trapSeen = false; return c; }
+function chestTrapRoll(c) { c.trap = Math.max(c.trapMin || 0, c.tier >= 1 && R() < .5 ? [0, 40, 70][c.tier] : 0); c.trapSeen = false; return c; }   // MP-05-09b: a dungeon chest's floor (trapMin) holds when it relocks
 function placeChest(x, y, tier) { for (let k = 0; k < 8; k++) { const xx = x + (k % 3) - 1, yy = y + Math.floor(k / 3) - 1; const t = tAt(xx, yy); if (!BLK[t] && t !== T.WA && t !== T.SD && t !== T.SU) { tSet(xx, yy, T.CH); CHESTS.set(yy * W + xx, chestTrapRoll({ x: xx, y: yy, tier, open: false, refill: 0 })); return; } } }
 function genDungeon(r, carve) {
   const rooms = {};
@@ -18379,7 +18379,7 @@ function gmGen() {
       const o = pool[(k * 3 + 1) % pool.length]; if (GMW.hoards.some(h => h.x >= o.x && h.x < o.x + o.w && h.y >= o.y && h.y < o.y + o.h)) continue; const q = at(o); if (!q) continue; hoard(L.zone, q[0], q[1]); made++; } }
   // 5. creatures and chests (the Bell's spawner and chest rules); never in the entrance hall or on a stair. Every chest is trapped.
   const mk = (o, [type, max, pack], extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.max(1, Math.min(o.w, o.h) / 2 - 1), max, pack: pack || 1, n: 0, next: 0, dg: 'giltmaw' }, extra || {}));
-  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trap = Math.max(c.trap || 0, 40 + 15 * L.grade); c.trapSeen = false; };
+  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trapMin = 40 + 15 * L.grade; c.trap = Math.max(c.trap || 0, c.trapMin); c.trapSeen = false; };
   for (const L of Ls) { const R2 = GMW.rooms[L.zone], C = GM_LEVEL[L.zone];
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['gilded_wyrm', 1, 1], { r: 1, delay: 600, boss: true }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); return; }
@@ -18601,7 +18601,7 @@ function srGen() {
     LIGHTS.push({ x: cx, y: b.y + b.h - 5, r: 6 }); }
   // 5. creatures and chests (the Bell's spawner and chest rules); never in the entrance hall or on a stair. Every chest is trapped.
   const mk = (o, [type, max, pack], extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.max(1, Math.min(o.w, o.h) / 2 - 1), max, pack: pack || 1, n: 0, next: 0, dg: 'sorrowstone' }, extra || {}));
-  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trap = Math.max(c.trap || 0, 50 + 15 * L.grade); c.trapSeen = false; };
+  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trapMin = 50 + 15 * L.grade; c.trap = Math.max(c.trap || 0, c.trapMin); c.trapSeen = false; };
   for (const L of Ls) { const R2 = SRS.rooms[L.zone], C = SR_LEVEL[L.zone];
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['sorrow_lich', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); return; }
@@ -18865,7 +18865,7 @@ function whGen() {
     LIGHTS.push({ x: cx, y: b.y + b.h - 5, r: 6 }); }
   // 5. creatures and chests (the Bell's spawner and chest rules); never in the entrance hall or on a stair. Every chest is trapped.
   const mk = (o, [type, max, pack], extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.max(1, Math.min(o.w, o.h) / 2 - 1), max, pack: pack || 1, n: 0, next: 0, dg: 'wyrmhold' }, extra || {}));
-  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trap = Math.max(c.trap || 0, 55 + 15 * L.grade); c.trapSeen = false; };
+  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trapMin = 55 + 15 * L.grade; c.trap = Math.max(c.trap || 0, c.trapMin); c.trapSeen = false; };
   for (const L of Ls) { const R2 = WHS.rooms[L.zone], C = WH_LEVEL[L.zone];
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['archdaemon', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); chest(o.x + o.w - 3, o.y + o.h - 3, 2, L); return; }
@@ -21503,7 +21503,20 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    combat { k: 'use', id, ph: 'begin' | 'slip' | 'done' | 'poisoned' | 'poisonfades', msg?, kind?, dur?, t?, amt? } (id: the item kind;
    msg: the line to show), a patient someone else bandages hears ph 'tended' / 'done'; everyone in view sees
    combat { k: 'heal', a, t, amt, hp } (health given), { k: 'cured', a, t } and { k: 'poison', t, dmg, hp } (a poison tick), and a
-   ghost brought back by a bandage as { k: 'res', t, name, by }. */
+   ghost brought back by a bandage as { k: 'res', t, name, by }.
+
+   Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
+   authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
+   client beside one sends chest { op: 'open', x, y } (the chest's tile): a locked chest needs a lockpick and starts the pick
+   (chest { k: 'pick', x, y, dur }, ended by moving, chest { op: 'stop' } or chest { k: 'stop', reason? }); a picked lock lifts
+   the lid: a trap on it fires (everyone in view: combat { k: 'trap', x, y, t, how: 'boom' | 'needle', dmg? }) and the loot lies
+   in remains at the chest (actor.enter kind 'remains' with chest: true), opened for the picker at once (remains { nid, full,
+   items, open: true, chest: true }); an open chest is reopened the same way and looted with item take / takeall like any
+   remains. It relocks, with a new trap roll, when its remains decay (10 minutes). A mimic chest wakes as a mimic instead.
+   lever { i } throws Liar's Keep's reveal lever i (resources.json devices.levers). What the realm's ground looks like where a
+   device changed it is tiles { set: [[x, y, t], …] } to the whole realm (a mimic's chest gone and back, a false wall opened),
+   and the welcome carries tiles: the same list; the client's prediction walks on it as the server does. Refusals are
+   combat { k: 'refused', what: 'chest' | 'lever', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -21521,13 +21534,14 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever'];
+  P.CHEST_OPS = ['open', 'stop'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft'];   // notice: a Game Master message to everyone online (v0.44)
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -21587,6 +21601,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (has(p, 'mark') && typeof p.mark !== 'boolean') return 'mark must be true or false';
       return null;
     },
+    chest: p => {
+      if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
+      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
+      return null;
+    },
+    lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
@@ -21707,11 +21728,19 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
         const k = y * W + x; let l = doorK.get(k); if (!l) doorK.set(k, l = []); l.push(i);
       }
     }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), meta: o.meta || {} };
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), over: new Map(), meta: o.meta || {} };
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
-  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0) }); };
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map() }); };
+  /* setTile(world, x, y, t) — MP-05-09b: this world (a realm's view, or the client's prediction) stands on tile t at (x, y) in
+     place of the ground's own: a sprung mimic leaves floor where its chest stood, a lever opens a false wall. t null puts the
+     ground's own tile back. The ground itself (tiles) and its hash never change. */
+  C.setTile = function (w, x, y, t) {
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= w.W || y >= w.H) return false;
+    if (!w.over) w.over = new Map(); const k = y * w.W + x;
+    if (t === null || t === undefined || t === w.tiles[k]) w.over.delete(k); else w.over.set(k, t); return true;
+  };
   /* setDoor(world, i, open) — open or close door i; false if there is no such door */
   C.setDoor = function (w, i, open) { if (!w.doors || !Number.isInteger(i) || i < 0 || i >= w.doors.length) return false; w.shut[i] = open ? 0 : 1; return true; };
   C.doorOpen = (w, i) => !w.shut[i];
@@ -21722,7 +21751,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
   C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
-  C.tileAt = (w, x, y) => (x < 0 || y < 0 || x >= w.W || y >= w.H) ? C.WATER : w.tiles[y * w.W + x];
+  C.tileAt = (w, x, y) => { if (x < 0 || y < 0 || x >= w.W || y >= w.H) return C.WATER; const k = y * w.W + x; if (w.over && w.over.size) { const t = w.over.get(k); if (t !== undefined) return t; } return w.tiles[k]; };
 
   function colBlocked(w, x, y, r) {
     const a = w.ecol.get(Math.floor(y) * w.W + Math.floor(x));
@@ -21872,7 +21901,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.180","protocol":8,"rules":"a306e7412713ac7548b7d278966b4349fa078acb8981c6d376c507c9d466340d"};
+const SF_RELEASE = {"build":"0.180","protocol":8,"rules":"a2acd78a25ecd1e4eb596925d0e387b313bc04b74a002b01f5ee8d580c967488"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -21985,7 +22014,7 @@ function onConnect() {
     if (typeof m.seq === 'number') { if (L.seq && m.seq !== L.seq + 1 && L.character && !L.resyncing) { L.resyncing = true; L.resyncs = (L.resyncs || 0) + 1; ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type: 'resync', p: {} })); } L.seq = m.seq; }
     if (m.type === 'snapshot') { L.resyncing = false; if (m.p.live) { m.p.character = Object.assign({}, L.character, m.p.character); if (ONW && m.p.you) owResync(m.p); } }
     if (m.type === 'welcome' || m.type === 'snapshot') { L.character = m.p.character; L.tick = m.p.tick; L.presence = new Map((m.p.presence || []).map(x => [x.characterId, x])); L.status = 'connected'; L.tries = 0; L.note = m.p.notice || L.note; if (m.type === 'welcome' && !onReleaseOk(m.p.release)) { L.stop = true; L.status = 'ended'; L.note = ON_UPDATE; try { ws.close(1000, 'release mismatch'); } catch (e) { } } else if (m.type === 'welcome') { L.joinedAt = Date.now(); L.welcomes = (L.welcomes || 0) + 1; L.resumed = !!m.p.resumed; if (ONW) owResume(m.p); else if (m.p.world && !owEnter(L, m.p)) { L.stop = true; L.status = 'ended'; try { ws.close(1000, 'world mismatch'); } catch (e) { } } } }
-    else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft') { if (ONW) owMessage(m); return; }
+    else if (m.type === 'state' || m.type === 'actor.enter' || m.type === 'actor.leave' || m.type === 'combat' || m.type === 'gain' || m.type === 'inv' || m.type === 'remains' || m.type === 'counter' || m.type === 'door' || m.type === 'gather' || m.type === 'craft' || m.type === 'chest' || m.type === 'tiles') { if (ONW) owMessage(m); return; }
     else if (m.type === 'presence.join') L.presence.set(m.p.character.characterId, Object.assign({ connected: true }, m.p.character));
     else if (m.type === 'presence.leave') L.presence.delete(m.p.characterId);
     else if (m.type === 'notice') { L.notices = (L.notices || []).concat([m.p.text]).slice(-5); if (ONW) log('Game Master: ' + m.p.text, '#ffd27a'); }
@@ -22261,7 +22290,12 @@ function onResourceSource() {
      a campfire a player lights (Camping) is not one of them */
   const camp = new Set(CAMPS.map(c => c.st)), stations = STATIONS.filter(s => !camp.has(s) && ['forge', 'anvil', 'bench', 'still', 'fire'].includes(s.k)).map(s => [s.k, s.x, s.y])
     .sort((a, b) => a[1] - b[1] || a[2] - b[2] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations };
+  /* MP-05-09b: the world's chests (game.js CHESTS as the world makes them; a dug treasure chest is not one of them) as
+     [x, y, tier, trapMin, mimic] (trapMin: a dungeon's floor for its chests' traps; the traps themselves are rolled by the server), sorted; and Liar's Keep's reveal levers [x, y, zone] and false walls [zone, x, y] (src/liarskeep.js) */
+  const chests = [...CHESTS.values()].filter(c => !c.treasure).map(c => [c.x, c.y, c.tier, c.trapMin || 0, c.mimic ? 1 : 0]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
+  for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls } };
 }
 /* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
    temperament (MON + the ecosystem profiles, src/ecology.js), every spawner the offline game builds (Anniabreen, the stretch,
@@ -22278,6 +22312,9 @@ function onPopulationSource() {
     if (s.nightMax) o.nightMax = s.nightMax; if (s.pack > 1) o.pack = s.pack; if (s.region) o.region = s.region; if (s.camp) o.camp = s.camp.id; if (s.boss) o.boss = true; if (s.delay) o.delay = s.delay;
     spawners.push(o); types.add(s.type);
   }
+  /* MP-05-09b: each mimic chest wakes as one mimic (src/liarskeep.js lkSpring): a spawner that never fills by itself (max 0), so a
+     sprung mimic has its species and a place in the saved population */
+  if (typeof LK !== 'undefined' && MON.mimic) for (const M of LK.mimics) { spawners.push({ key: `mimic:${M.c.x},${M.c.y}`, type: 'mimic', x: M.c.x + .5, y: M.c.y + .5, r: 1, max: 0 }); types.add('mimic'); }
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -22329,13 +22366,13 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0;
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); while (P.hotbar.length < 9) P.hotbar.push(null);
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); while (P.hotbar.length < 9) P.hotbar.push(null);
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false;
-  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
   log(w.authoritative && w.authoritative.economy ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow, every item and every coin. ' + (w.authoritative.crafting ? 'Trading between players is not online yet.' : 'Trading between players and crafting are not online yet.') : w.authoritative && w.authoritative.items ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does, every blow and every item. Banks, shops and trading are not online yet.' : w.authoritative && w.authoritative.combat ? 'Welcome to Anniabreen, online. The server decides where everyone walks, what the wildlife does and every blow. Items, loot and trading are not online yet.' : w.authoritative && w.authoritative.creatures ? 'Welcome to Anniabreen, online. The server decides where everyone walks and what the wildlife does. Combat, items and trading are not online yet: creatures may stalk you, but cannot attack.' : 'Welcome to Anniabreen, online. Walking is decided by the server; creatures, combat, items and trading are not online yet.', '#ffe08a');
@@ -22351,19 +22388,21 @@ function owEnter(L, w) {
   refreshHud(); return true;
 }
 function owResume(w) {   // a reconnect: the server's position replaces the prediction; others are re-announced
-  const W = ONW; for (const e of W.remotes.values()) rmEnt(e); W.remotes.clear(); W.creatures = 0; W.pending = []; W.batch = []; W.wasMoving = false;
+  const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0; W.pending = []; W.batch = []; W.wasMoving = false;
   const y = w.you; W.ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 }; P.x = y.x; P.y = y.y; P.stam = y.stam; W.acked = y.ack;
   W.seq = 0;   // a new connection numbers its intents from 0 again, as the server expects (SF-QA-016)
   W.nid = y.nid;   // after the grace ran out the server made the character anew, with a new id (SF-QA-017)
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;   // the old ids mean nothing now; the server re-announces everyone in view
   if (y.hp !== undefined) owVitals(y);   // health, ghost and stance as the server holds them
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
+  owTiles(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
-  const W = ONW; for (const e of W.remotes.values()) rmEnt(e); W.remotes.clear(); W.creatures = 0;
+  const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0;
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
+  owTiles(W.world, w.tiles);
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
@@ -22465,7 +22504,9 @@ function owMessage(m) {
   else if (m.type === 'gain') owGain(p);
   else if (m.type === 'craft') owCraft(p);
   else if (m.type === 'door') owDoor(p);
-  else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon') W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; rmEnt(e); owBar(); } }
+  else if (m.type === 'tiles') owTiles(W.world, p.set);
+  else if (m.type === 'chest') owChestMsg(p);
+  else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon') W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
@@ -22476,8 +22517,13 @@ function owVitals(y) {
 }
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
-  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
-  if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }   // MP-05-04: a node in view emptied (a stump, a spent face) or back
+  if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
+  if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }; try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
+    if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
+  if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
+  if (p.k === 'lever') { if (owEnt(p.by) === P) log('You throw the lever. Somewhere close, stone grinds aside: that wall was a lie.', '#e8d8b0'); const l = typeof LK !== 'undefined' && LK.levers[p.i]; if (l) try { sndAt('door.iron.open', l, { key: 'lklever' }); } catch (e) { } return; }   // MP-05-04: a node in view emptied (a stump, a spent face) or back
   /* MP-02-03: item and counter commands are confirmed once the server's database holds them; a failed write is told at once
      and confirmed late when the retry is in */
   if (p.k === 'unsaved') { log(p.reason || 'The server could not save that yet.', '#ffb070'); return; }
@@ -22618,6 +22664,7 @@ function owInventory(inv) {
   try { renderEqWin(true); } catch (e) { } if (PANEL === 'bag' || PANEL === 'gear' || PANEL === 'loot') renderPanel(); refreshHud();
 }
 function owRemainsEnter(p, now) {
+  if (p.chest) return owChestEnter(p);   // MP-05-09b: an open chest's loot: the chest itself is drawn, not remains
   const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = [];   // MP-03-03: the contents come only when opened
   const e = { kind: 'corpse', online: true, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
     mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: true, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
@@ -22626,11 +22673,12 @@ function owRemainsEnter(p, now) {
 /* MP-03-03: everyone in view hears only whether something lies there (full: the glint); what lies there comes to those who opened
    it (or took from it) while they stay beside it. The loot window opens when the server's answer to 'open' arrives. */
 function owRemainsItems(p) {
-  const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'corpse') return;
+  const W = ONW, e = W.remotes.get(p.nid); if (!e && p.open && p.chest) { W.chestOpen = p; return; }   // MP-05-09b: a lid just lifted; its remains are announced next
+  if (!e || e.kind !== 'corpse') return;
   if (p.full !== undefined) e.full = !!p.full;
   if (Array.isArray(p.items)) { e.cont.items = p.items.map(owItem); e.opened = true; } else if (!e.full) e.cont.items = [];
   e.cont.ver = (e.cont.ver || 0) + 1;
-  if (p.open && W.opening === p.nid) { W.opening = 0; if (P.ghost || dist(e, P) > 3) return; P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { } return; }
+  if (p.open && (W.opening === p.nid || p.chest)) { W.opening = 0; if (P.ghost || dist(e, P) > 3) return; P.lootOpen = e; openPanel('loot'); try { sndAt('loot.rummage', e); } catch (x) { } return; }
   if (P.lootOpen === e) renderPanel();
 }
 function owItemCmd(op, a) { if (!ONW || !ONW.items) return false; owSend('item', Object.assign({ op }, a)); return true; }
@@ -22693,6 +22741,43 @@ function owOpenRemains(e) {
   if (dist(e, P) > 2.2) return log('Walk next to the remains to loot them.');
   if (e.owner && !e.mine) return log(`That is ${e.name}; only its owner can take from it.`, '#ffb070');
   ONW.opening = e.nid; owItemCmd('open', { from: e.nid });   // MP-03-03: the server shows what lies inside (owRemainsItems opens the window)
+}
+/* ---------- dungeon devices online (MP-05-09b): chests, their traps, the mimics, Liar's Keep's levers ----------
+   The server keeps them: the client asks with chest { op: 'open', x, y } and lever { i }, shows the pick's progress, opens the
+   loot window when the server shows what lies in the chest, and walks on the tiles the server says a device changed. */
+function owDevice() {
+  const levers = typeof LK !== 'undefined' ? LK.levers : [];
+  const li = levers.findIndex(l => Math.hypot(l.x - P.x, l.y - P.y) <= 1.8);
+  if (li >= 0) { if (LK.open[levers[li].zone]) log('The lever is thrown. The false wall stands open.', '#e8d8b0'); else owSend('lever', { i: li }); return true; }
+  let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
+  if (!c) return false;
+  if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
+  owSend('chest', { op: 'open', x: c.x, y: c.y }); return true;
+}
+function owChestMsg(p) {
+  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
+  if (p.k === 'picked') { if (P.task && P.task.kind === 'owpick') P.task = null; log('The lock quickly yields to your skill.', '#ffe08a'); try { sndAt('door.unlock', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
+  if (p.k === 'stop') { if (P.task && P.task.kind === 'owpick') P.task = null; if (p.reason) log(p.reason, '#ffb070'); }
+}
+/* the loot of an open chest: kept as a pseudo-remains (never drawn: the chest tile is) so the loot window and take work as for remains */
+function owChestEnter(p) {
+  const O = ONW, x = Math.floor(p.x), y = Math.floor(p.y), k = y * W + x, c = CHESTS.get(k), cont = SF.newContainer('chest'); cont.items = [];
+  const e = { kind: 'corpse', online: true, chestKey: k, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: 0, name: 'chest', pile: false, mine: false, owner: null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: true, speed: 0, gone: false };
+  O.remotes.set(p.nid, e); if (c) { c.open = true; c.owCont = e; }
+  if (O.chestOpen && O.chestOpen.nid === p.nid) { const q = O.chestOpen; O.chestOpen = null; owRemainsItems(q); try { sndAt('chest.open', e, { delay: .1 }); } catch (x2) { } }
+}
+function owChestShut(e) { const c = CHESTS.get(e.chestKey); if (c && c.owCont === e) { c.open = false; c.owCont = null; } }
+/* what the server says a device changed in the realm's ground (welcome, resync, tiles): the prediction's world and the game's own map */
+function owTiles(world, set) {
+  if (!Array.isArray(set)) return;
+  for (const r of set) {
+    if (!Array.isArray(r) || r.length < 3) continue; const [x, y, t] = r; if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(t)) continue;
+    SF_COLLISION.setTile(world, x, y, t); const k = y * W + x, was = tAt(x, y); if (was === t) continue;
+    tSet(x, y, t); if (t !== T.WL) VOID[k] = 0;
+    if (was === T.CH && t !== T.CH) { const c = CHESTS.get(k); if (c) { ONW.hidden = ONW.hidden || new Map(); ONW.hidden.set(k, c); CHESTS.delete(k); } }   // a mimic woke: its chest is gone
+    if (t === T.CH && ONW.hidden && ONW.hidden.has(k)) { CHESTS.set(k, Object.assign(ONW.hidden.get(k), { open: false, owCont: null })); ONW.hidden.delete(k); }   // and back
+    if (typeof LK !== 'undefined') for (const z of Object.keys(LK.falseWalls)) if (LK.falseWalls[z].some(([fx, fy]) => fx === x && fy === y) && !LK.open[z]) { LK.open[z] = 1; for (const l of LK.levers) if (l.zone === z) lkLeverArt(l.p, 1); }
+  }
 }
 /* ---------- online counters (Server Economy v1): the server keeps the bank and the shops; the panels are the game's own ---------- */
 function owOpenCounter(e) {
@@ -22757,6 +22842,7 @@ function owInteract(survey) {
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
   if (!survey && sel && sel.kind === 'npc' && sel.keeper) return owOpenCounter(sel);
+  if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');
   if (sel && sel.kind === 'node') { if (owNodeDist(sel) <= owNodeReach(sel)) return owGatherAt(sel, survey); if (survey) return log('Move within 2 m.'); }

@@ -534,6 +534,11 @@ export class Gateway {
       if (why) { this.world.metrics.reject('refused:craft'); this.send(c, 'combat', { k: 'refused', what: 'craft', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'chest' || m.type === 'lever') {   // MP-05-09b: a pick runs in the world tick (its outcome is a command, saved at once); only a refusal is answered here
+      const why = m.type === 'chest' ? this.world.chest(c.characterId, m.p as { op: string; x?: number; y?: number }) : this.world.lever(c.characterId, m.p.i as number);
+      if (why) { this.world.metrics.reject('refused:' + m.type); this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'door') {   // MP-05-01b: everyone in the realm hears the door from the world; only a refusal is answered here
       const why = this.world.door(c.characterId, m.p.i as number, m.p.open === true);
       if (why) { this.world.metrics.reject('refused:door'); this.send(c, 'combat', { k: 'refused', what: 'door', reason: why }, m.id, true); }
@@ -565,7 +570,7 @@ export class Gateway {
     }
     const i = e.info;
     this.send(c, 'snapshot', { tick: this.world.tick, live: true, character: { id, name: i.name, body: i.body, appearance: i.appearance, startingTown: i.town, title: i.title },
-      presence: this.others(c), you: this.world.selfPayload(a), doors: this.world.doorsShut(a.realmId) }, reqId);
+      presence: this.others(c), you: this.world.selfPayload(a), doors: this.world.doorsShut(a.realmId), tiles: this.world.tilesOf(a.realmId) }, reqId);
     this.world.sendInventory(id);
     this.world.reannounce(id);
   }
@@ -615,9 +620,9 @@ export class Gateway {
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
-      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId) }, reqId, true);
+      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     c.log.info({ character: characterId, resumed }, 'joined lobby');
     this.chars.markPlayed(characterId).catch(() => {});

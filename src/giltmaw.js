@@ -175,7 +175,7 @@ function gmGen() {
       const o = pool[(k * 3 + 1) % pool.length]; if (GMW.hoards.some(h => h.x >= o.x && h.x < o.x + o.w && h.y >= o.y && h.y < o.y + o.h)) continue; const q = at(o); if (!q) continue; hoard(L.zone, q[0], q[1]); made++; } }
   // 5. creatures and chests (the Bell's spawner and chest rules); never in the entrance hall or on a stair. Every chest is trapped.
   const mk = (o, [type, max, pack], extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.max(1, Math.min(o.w, o.h) / 2 - 1), max, pack: pack || 1, n: 0, next: 0, dg: 'giltmaw' }, extra || {}));
-  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trap = Math.max(c.trap || 0, 40 + 15 * L.grade); c.trapSeen = false; };
+  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trapMin = 40 + 15 * L.grade; c.trap = Math.max(c.trap || 0, c.trapMin); c.trapSeen = false; };
   for (const L of Ls) { const R2 = GMW.rooms[L.zone], C = GM_LEVEL[L.zone];
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['gilded_wyrm', 1, 1], { r: 1, delay: 600, boss: true }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); return; }
