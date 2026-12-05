@@ -138,7 +138,7 @@
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison'];   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -162,6 +162,9 @@
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      /* MP-05-02c: the work takes 2 s; the worker hears combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'charge' | 'spent', msg?, dur?, success?, target?, charges? }
+         and everyone in view sees combat { k: 'venom', a, t, tier } when a loaded blade poisons a creature */
+      if (p.op === 'poison') return !has(p, 'item') ? 'poison needs item' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'poison takes item and into only' : null;
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';

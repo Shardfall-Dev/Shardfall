@@ -83,7 +83,31 @@ Without an effect online, as offline: mace stamina damage and the tetsubo's stro
 natural stamina), the improved armour wear of the maul and two-handed axe (creatures wear no armour pieces), the lance's mounted
 bonus (no mounts). Between characters these wait for PvP (MP-07-00).
 
+## Blade venom (MP-05-02c)
+
+Poisoning works online as offline (`server/src/world/venom.ts`, `World.beginCoat` / `coatStep` / `venomHit`; game.js `poisonApply`,
+`TASKS.poison`, `applyBlow`, `SF.PROC.venomHit`).
+
+- **Applying it.** The game's Poisoning panel sends `item { op: 'poison', item, into? }`: `item` is a poison potion in the backpack,
+  `into` a piece of food in the backpack; without `into` the poison goes on the weapon in hand, which must be a blade or a point
+  (`SF.WEAPONS[id].poison`). The work takes 2 s standing still (`COAT.time`); moving more than half a metre, any blow or poison tick,
+  or starting to gather or craft ends it, and nothing is spent. When it finishes, as offline and in that order: the potion is used and
+  an empty vial comes back (if there is room), Poisoning is checked in the potion's window (lesser 0–60, regular 30–70, greater
+  50–90, deadly 80–120) and teaches, and on success the same weapon, still in hand, carries `SK.poisonCharges(tier)` charges
+  (18 / 16 / 14 / 12; the dagger and the butcher knife two more), or one piece of the food (split off a stack, never stacking back)
+  is poisoned. A weapon put away, or food that is gone, wastes the dose. The finish is one command (`World.command`), journaled as
+  `poisoning` (the potion out, the vial in) and saved at once.
+- **On a hit.** A character's melee blow that wounds a creature (final damage above 0, after its ward and armour) spends one charge
+  and poisons the creature (`SF.poisonOnto`: a stronger poison replaces a weaker one, an equal or weaker one leaves the running
+  poison). It ticks on the population's clock with Inflict Poison's ticks (MP-05-06b, `venomStep`), credited to the wielder. A blow
+  that kills still spends its charge; the last charge clears the venom. Only the weapon in hand that made the blow is spent.
+- **Saved with the weapon.** The charges are the item's property (`venom { tier, charges }`): saved with it, shown in its name
+  (`venom ×N`), kept when it is put away.
+- **Messages.** The worker hears `combat { k: 'coat', ph: 'begin' | 'stop' | 'done', msg, dur?, success?, target?, charges? }`; the
+  wielder hears `{ k: 'coat', ph: 'charge', charges }` after each charge and `{ k: 'coat', ph: 'spent', msg }` when the last one
+  goes; everyone in view sees `combat { k: 'venom', a, t, tier }` when the poison takes. Tests `tests/server/unit/venom.test.ts`.
+
 ## Not online yet
 
-- Venom on blades (Poisoning's charges, the dagger's and butcher knife's +2): MP-05-02c, after poison on creatures (#298).
+- Poisoned blades on characters, as every proc between characters, wait for PvP (MP-07-00).
 - Procs between characters wait for PvP (MP-07-00).
