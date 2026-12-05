@@ -49,10 +49,13 @@ export function tameRefusal(SF: any, o: { type: string; d: Species; owned: boole
 
 /* a creature's blow at another creature (game.js strikeOne → applyBlow for a pet or a provoked creature): the species' attack
    against the other's defence, its damage range through the other's natural armour. No parry, no proc, no gain, no wear. */
-export function beastBlow(SF: any, A: Species, D: Species, rng: () => number): { hit: boolean; dmg: number } {
-  if (rng() >= SF.hitChance(A.atk || 40, D.def || 30)) return { hit: false, dmg: 0 };
+/* mx (MP-05-07c, game.js fighter / applyBlow): a wild striker's dexterity and strength boon or hex (monAcc / monRaw are for kind 'mon'
+   only, so a pet's own stat boons do not move its blows) and the defender's Ward of Protection (magicArmor: any creature, a pet too) */
+export function beastBlow(SF: any, A: Species, D: Species, rng: () => number, mx?: { acc?: number; mul?: number; ar?: number }): { hit: boolean; dmg: number } {
+  const X = mx || {};
+  if (rng() >= SF.hitChance((A.atk || 40) + (X.acc || 0), D.def || 30)) return { hit: false, dmg: 0 };
   const raw = SF.rawDamage({ range: A.dmg || [4, 7], scale: 1 }, rng);
-  const m = SF.mitigate(raw.value, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar, player: false }, rng);
+  const m = SF.mitigate(raw.value * (X.mul ?? 1), { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar + (X.ar || 0), player: false }, rng);
   return { hit: true, dmg: Math.max(0, m.final) };
 }
 

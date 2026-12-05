@@ -79,9 +79,27 @@ the helpers in `server/src/world/pets.ts`, `World.feedPet / vetStart / vetStep /
   `cls` 'animal') within 8 m, to a spot within 12 m of you, once a second. Herding is checked on the animal's taming minimum
   (else its difficulty) ± 25. It walks there at 0.7 of its pace and lingers up to 5 s, at most 25 s in all; being hurt ends it.
 
+## Spells on pets (MP-05-07c)
+
+On the offline rules (`src/magic.js`: a 'friend' spell takes yourself, a pet or a creature; `game.js` fighter):
+
+- **Friendly spells reach a pet**, anyone's: Lesser and Greater Mend (k 'mend' with the pet's `hp` and `max`, never above its
+  most), Cure Venom (its creature poison), the stat boons and Ward of Protection (on the pet's `c.mg`, its population's clock, not
+  saved). A pet can be the anchor of an area spell (Circle of Cure takes it in, as it always did; Circle of Protection now wards the
+  pets inside along with the characters, `warded` lists both). Code: `World.petOf`, `FRIEND_TGT` in `world.ts`.
+- **Hostile spells never reach a pet** ("cannot be cast on a pet", the spell stays held), and the hostile areas leave pets out, as
+  before, until the PvP contract (MP-07-00).
+- **In fights between creatures** (`beastBlow`'s `mx`): the defender's Ward of Protection adds to its armour, a pet's or a wild
+  creature's (offline `magicArmor` on any creature); a wild striker's dexterity and strength boons or hexes move its aim and
+  blows (offline `monAcc` / `monRaw`, kind 'mon' only, so a pet's own stat boons do not change its blows, as offline).
+- The client lets you name your own pet (the blue ring) for a friendly spell, by tap or by selection (`OW_PET_TGT`).
+- Restore Life: offline a dead pet is gone (no remains, no ghost), so there is nothing to bring back; the spell itself waits with
+  the Restore Life group of MP-05-06b.
+
+Tests `tests/server/unit/pet-spells.test.ts`.
+
 ## Not online yet
 
-- Healing spells on a pet (Mend Wounds and the like) and Restore Life: MP-05-07c.
 - Pets defending you unasked (offline they only attack on order too).
 - Summoned creatures (Magery) as pets: MP-05-06b summons, which can build on this.
 - PvP: a character cannot attack a pet, a pet cannot attack a character.

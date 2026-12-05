@@ -118,6 +118,7 @@ const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 /* MP-05-01b: a door is used from within DOOR_REACH tiles of its middle (game.js: 1.6 by the interact key, 2.2 by a tap; a little more
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
 const DOOR_REACH = 2.6, DOOR_CD = .45;
+const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
 export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
 /* MP-02-03: a snapshot for one character's own write. writer: whose transaction it is (its items in transit are written with
@@ -513,6 +514,9 @@ export class World {
     const r2 = this.viewRadius * this.viewRadius;
     for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload);
   }
+  /* MP-05-07c: a living pet in the caster's realm, anyone's (magic.js isLiving: a pet is a friend spell's target, and the anchor of an
+     area); the friendly spells (heal, cure, boons, Ward of Protection) and the areas' anchors reach it, never a hostile one */
+  private petOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && c.pet ? { p: p!, c } : null; }
   private creatureOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && !c.pet ? { p: p!, c } : null; }   // MP-05-07: no blow, shot or spell of a character reaches a pet (PvP waits for MP-07-00)
   /* target(): arm on a creature (nid) or stand down (null). Returns a refusal reason or null. */
   target(characterId: string, nid: number | null): string | null {
@@ -833,8 +837,8 @@ export class World {
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
     if (nid === a.nid) tp = a;
-    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch) tp = o; else tc = this.creatureOf(a, nid!); }
-    if (!tp && !tc) return `${sp.n} needs a living target. The spell is still held.`;
+    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : null); }
+    if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on a pet (spells against them wait for the law).` : `${sp.n} needs a living target.`) + ' The spell is still held.';
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
     if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
@@ -1078,12 +1082,15 @@ export class World {
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, hexed, amt: -A });
     for (const c of cs) if (!c.dead) p!.hurt(c, 0, a);
   }
-  /* Circle of Protection (magic.js area_armor_boon): every living character within the radius of the anchor and in its sight */
+  /* Circle of Protection (magic.js area_armor_boon): every living character and pet within the radius of the anchor and in its sight */
   private protectArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
     const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 3, warded: Actor[] = [];
     this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && (!p || p.los(x, y, o.s.x, o.s.y))) warded.push(o); });
+    const pets: Creature[] = [];   // MP-05-07c: magic.js livingNear(e.kind !== 'mon'): the pets inside are warded too, never a wild creature
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) pets.push(c); });
     let v = 0; for (const o of warded) { v = armorBoon(SF, o.mg, M, this.now); this.restat(o, true); }
-    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: warded.map(o => o.nid), armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
+    for (const c of pets) v = armorBoon(SF, this.creatureMg(c), M, p!.now);
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: [...warded.map(o => o.nid), ...pets.map(c => c.nid)], armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
   }
   /* ---------- MP-05-06b: the wards (wards.ts) ----------
      Everyone in view hears spell { a, t: a, id, rebound: pool, dur } or spell { a, t: a, id, mirror: true }; the caster's status
@@ -1586,7 +1593,7 @@ export class World {
   /* a creature's blow at a pet (game.js strikeOne on a pet): the species against the species; a pet at 0 is gone (killMon: no remains) */
   private creatureHitsPet(c: Creature, pc: Creature, dmg?: number[]) {
     if (pc.dead) return; const p = this.populations.get(pc.realmId); if (!p) return;
-    const r = beastBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, pc.d, this.crng), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
+    const r = beastBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, pc.d, this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(pc.mg, p.now) }), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
     this.event(pc.realmId, pc.s.x, pc.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: pc.nid, dmg: r.dmg, hp: hpAfter, max: pc.max });
     if (!r.hit || r.dmg <= 0) return;
     pc.hp -= r.dmg; pc.lastHurt = p.now;
@@ -1600,7 +1607,7 @@ export class World {
   /* a pet's blow at the creature it was set on: as a character's would land (ward, provocation, death, remains), credited to its owner */
   private petHits(pc: Creature, t: Creature) {
     const p = this.populations.get(t.realmId); if (!p || t.dead) return;
-    const r = beastBlow(this.SF, pc.d, t.d, this.crng); let v = r.dmg, ward = 0;
+    const r = beastBlow(this.SF, pc.d, t.d, this.crng, { ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
     if (r.hit && t.ward > 0) { ward = Math.min(t.ward, t.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; t.ward -= ward; if (t.ward <= 0 && t.d.wardEvery) t.wardAt = p.now + t.d.wardEvery; }
     const hpAfter = Math.max(0, t.hp - v);
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max });
