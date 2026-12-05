@@ -637,6 +637,7 @@ function owCombat(p) {
   if (p.k === 'bolt' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); EFX.push({ k: 'proj', x: a.x, y: a.y, tx: p.x, ty: p.y, t0: GT, t1: GT + (p.flight || .5), col: MON[a.type] && MON[a.type].boss ? '#ffd070' : '#ff8a30', big: 1, at: GT + 99, fn: () => { } }); return; }
   if (p.k === 'dodged') { floater(p.x, p.y, 'dodged', '#c8c8c8'); return; }
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
+  if (p.k === 'status') { owStatus(p); return; }   // MP-05-06b: your stats under a boon or hex, and your ward
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
@@ -735,6 +736,17 @@ function owSpell(p) {   // what the caster hears about its own spell
   else if (p.ph === 'faded') log(n + ' fades unreleased.', '#a8a8a8');
   else if (p.ph === 'letgo') log('You let ' + n + ' go.', '#a8a8a8');
 }
+/* MP-05-06b: the server's account of your stats (effective and natural), each boon or hex with its seconds left, and your ward;
+   the HUD's chips (magic.js magicChips) read P.mg as offline */
+function owStatus(p) {
+  for (const s of ['str', 'dex', 'int']) if (Number.isFinite(p[s])) P[s] = p[s];
+  if (p.base) P.base = { str: p.base.str, dex: p.base.dex, int: p.base.int };
+  const g = P.mg || (P.mg = {}); g.mods = {};
+  for (const m of p.mods || []) (g.mods[m.s] || (g.mods[m.s] = {}))[m.v > 0 ? 'pos' : 'neg'] = { v: m.v, until: GT + m.left };
+  g.armor = p.armor ? { v: p.armor.v, until: GT + p.armor.left } : null;
+  if (p.rose) log(`Your ${STAT_NAME[p.rose]} rises to ${(P.base || P)[p.rose]}.`, '#ffe08a', 'skill');
+  ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud();
+}
 function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a fizzle, a missile, the impact, a mend
   const sp = SF.SPELL[p.id];
   if (p.k === 'cast') { if (a && sp) { say(a, sp.chant); FX.push({ k: 'msign', e: a, id: sp.id, t0: GT, dur: (p.dur || sp.prep) + .2 }); } return; }
@@ -763,6 +775,25 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     if (!p.poison) { floater(t.x, t.y, 'resists', '#c8c8c8'); if (a === P) log(`${t === P ? 'You resist' : t.name + ' resists'} ${sp ? sp.n : 'the poison'}.`, '#c8a0ff', 'combat'); return; }
     floater(t.x, t.y, 'poisoned', '#5bd65b');
     if (a === P) log(`${sp ? sp.n : 'Poison'} → ${t === P ? 'you' : t.name}: tier ${p.poison}${p.resisted ? ' (resisted)' : ''}`, '#7be07b', 'combat');
+    return;
+  }
+  /* MP-05-06b: boons, hexes and wards (one target, or Mass Malison / Circle of Protection around an anchor) */
+  if (p.k === 'spell' && (p.stat || p.hexed || p.warded || p.armor !== undefined)) {
+    try { if (sp) spellSnd(sp, t || a || P); } catch (e) { }
+    const list = p.hexed || p.warded;
+    if (list) {
+      if (Number.isFinite(p.x)) FX.push({ k: 'ring', x: p.x, y: p.y, c: p.hexed ? '#c97bff' : '#e8d090', t0: GT, dur: .9 });
+      for (const nid of list) { const e = owEnt(nid); if (!e) continue; floater(e.x, e.y, p.hexed ? 'cursed' : '+' + p.armor + ' armor', p.hexed ? '#c97bff' : '#e8d090'); if (p.hexed && a === P && e.kind === 'mon') e.nameUntil = GT + 3; }
+      if (a === P) log(`${sp ? sp.n : 'Spell'}: ${list.length} ${p.hexed ? 'cursed' : 'warded'}.`, '#c8a0ff');
+      return;
+    }
+    if (!t) return;
+    if (p.armor !== undefined) { floater(t.x, t.y, '+' + p.armor + ' armor', '#e8d090'); if (a === P || t === P) log(`${sp ? sp.n : 'Ward'} → ${t === P ? 'you' : t.name}: +${p.armor} armor for ${Math.round(p.dur || 0)} s.`, '#e8d090'); return; }
+    if (p.none) { floater(t.x, t.y, 'no stronger', '#c8c8c8'); return; }
+    const txt = p.stat.map(s => (p.amt > 0 ? '+' : '−') + Math.abs(p.amt) + ' ' + s.toUpperCase()).join(' ');
+    floater(t.x, t.y, txt, p.amt > 0 ? '#9fe8ff' : '#c97bff');
+    if (t.kind === 'mon' && a === P && p.amt < 0) t.nameUntil = GT + 3;
+    if (a === P || t === P) log(`${sp ? sp.n : 'Spell'} → ${t === P ? 'you' : t.name}: ${txt} for ${Math.round(p.dur || 0)} s.`, '#c8a0ff');
     return;
   }
   if (p.k === 'spell') {

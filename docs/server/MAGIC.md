@@ -63,8 +63,36 @@ at `prep` with nothing spent.
   is refused (MP-07-00). Event `spell { a, t, id, poison: tier, resisted }` (`poison: 0`: resisted to nothing). Not saved: a
   creature's poison lasts 8 s, and a creature settled home with nobody near loses it.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): boons and hexes (stat modifiers on
-the server), wards (Rebounding Armor, Mirror Ward, Ward of Protection), areas
+## Boons and hexes (MP-05-06b)
+
+As `src/magic.js` applyStats / armorBoon / recomputeStats (`server/src/world/magic.ts`, `World.boon` / `hex` / `hexArea` /
+`protectArea` / `restat`):
+
+- **Stat boons** (`stat_bonus`: Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing; yourself, another character or a
+  creature): `+MG.A(M)` (M/10) on each of the spell's stats for `MG.boonDuration(M)` (20 + M s). **Stat hexes** (`stat_penalty`:
+  Stumble, Cloud Mind, Sap Strength, Threefold Curse; a creature or yourself): `−MG.A(M)` for `MG.hexDuration(M, R)` rounded up to a
+  tick, R the recipient's Resisting Spells (a creature's `resist`); a hexed creature turns on the caster. **Mass Malison**
+  (`stat_penalty_area`, anchored on a character or a creature): every creature within `sp.radius` (2 m) of the anchor and in its
+  sight, each with its own duration; the caster and other characters are left out (MP-07-00). Hexes on other characters are refused.
+- One strongest positive and one strongest negative channel per stat (`MG.applyStatMod`); a weaker cast says `none: true`.
+- **Ward of Protection** (`armor_boon`) and **Circle of Protection** (`area_armor_boon`, every living character within 3 m of the
+  anchor and in its sight): `+MG.armorBonus(M)` (M/5) armour rating for `MG.boonDuration(M)`; a newer cast replaces it. It adds to
+  the region armour a creature's blow meets (`creatureBlow` `mx.ar`), and a warded creature's to the armour a character's blow meets.
+- On a character the channels live on its casting state (world clock). While any is active the natural stats are in `ch.base` and
+  `ch.str / dex / int` are `MG.effectiveStat` (clamped 1..125): `SF.maxHp`, `maxMana`, `maxStam`, combat, Mindburst and mana
+  regeneration read them. Pools never fill on a higher cap and clamp down on a lower one (a living character keeps 1 HP). Saves
+  write the natural values (`progressOf` reads `ch.base`), and `SK.learn` lands a stat gain on `ch.base` (`ctx.stats || ch.base ||
+  ch`). Death ends every boon, hex and ward.
+- On a creature they live on `c.mg` (its population's clock): a strength channel scales its blows by `1 + Δ/100` (magic.js
+  monRaw), a dexterity one adds Δ to its attack (monAcc). Cleared when it settles home.
+- Events: `spell { a, t, id, stat: [...], amt: ±A, dur, none? }`, `spell { a, t, id, armor, dur }`, the areas `spell { a, t: anchor,
+  id, x, y, r, hexed | warded: [nid], amt | armor }`. The character whose stats changed hears `combat { k: 'status', str, dex, int,
+  base, mods: [{ s, v, left }], armor?: { v, left }, rose? }` (rose: a natural stat that rose under a boon); the page shows them as
+  the offline chips.
+- Not saved, as offline. Not online yet: a strength drop does not yet move gear the character can no longer carry to the pack
+  (`SF.EQ.overStrength`, offline SF-QA-030).
+
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): wards (Rebounding Armor, Mirror Ward), areas
 (Chain Lightning, Meteor Shower, Earthshaker, the circles), fields and walls (Venom Field too), summons, travel (runes, recall, gate, Blink
 Step), containers (traps, locks), Conjure Rations, Night Sight, concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon

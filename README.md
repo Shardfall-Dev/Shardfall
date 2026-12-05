@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: boons and hexes (MP-05-06b)
+
+Online, the stat spells and the armour spells now work as offline (`docs/server/MAGIC.md`):
+
+- **Boons** (Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing) on yourself, another character or a creature: +Magery/10 to the stat for 20 + Magery seconds. Your health, mana and stamina caps follow at once; the pools never fill from a boon, and clamp down when it ends.
+- **Hexes** (Stumble, Cloud Mind, Sap Strength, Threefold Curse, Mass Malison) on creatures and on yourself: −Magery/10, shortened by the recipient's Resisting Spells. A hexed creature turns on the caster; a strength hex weakens its blows, a dexterity hex its aim. Hexes on other characters wait for the law (MP-07-00); Mass Malison leaves other characters out.
+- **Ward of Protection** and **Circle of Protection**: +Magery/5 armour rating against creatures' blows for the boon's time.
+- One strongest boon and one strongest hex per stat, as offline. Death ends them all. They are not saved: a save always keeps your natural stats, and a stat point you gain meanwhile lands on the natural value.
+- Tests: `tests/server/unit/boons.test.ts`.
+
 ## v0.184 — Online: creature venom, the cinder flask and the hotbar (MP-05-03b)
 
 Online, three more things work as offline (`docs/server/USE.md`):
