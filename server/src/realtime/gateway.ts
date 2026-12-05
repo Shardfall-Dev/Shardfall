@@ -114,6 +114,7 @@ export class Gateway {
     world.setSink((a: Actor, type: string, payload: object) => { const e = this.presence.get(a.characterId); if (e && e.conn) this.send(e.conn, type, payload); });
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
     world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
+    world.onUndoFailed = (id: string, e: Error) => { this.undone(id, e); };   // MP-05-04: a stroke is a command run by the world tick
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
   /* Realm fencing (MP-02-01). With a living world every realm this process serves was claimed at boot and every write carries
@@ -331,13 +332,16 @@ export class Gateway {
     try { return this.world.command(id, run, changes); }
     catch (e) {
       if (!(e instanceof UndoFailed)) throw e;
-      this.counters.undoFailed++;
-      const a = this.world.actors.get(id), why = 'a command could not be undone: memory is not trusted, so this process stops serving and saving (restart it; the database holds the state from before the command)';
-      this.log.fatal({ character: id, err: e.message }, why);
-      if (this.living && a) this.living.fence(a.realmId, 'command undo failed', why); else this.onFenced(why);
-      try { this.onFatal(why); } catch { /* */ }
-      return COMMAND_UNDONE;
+      return this.undone(id, e);
     }
+  }
+  private undone(id: string, e: Error): string {
+    this.counters.undoFailed++;
+    const a = this.world.actors.get(id), why = 'a command could not be undone: memory is not trusted, so this process stops serving and saving (restart it; the database holds the state from before the command)';
+    this.log.fatal({ character: id, err: e.message }, why);
+    if (this.living && a) this.living.fence(a.realmId, 'command undo failed', why); else this.onFenced(why);
+    try { this.onFatal(why); } catch { /* */ }
+    return COMMAND_UNDONE;
   }
   private nextValue(id: string) {
     const v = this.values.get(id); if (!v || v.busy) return;
@@ -519,6 +523,11 @@ export class Gateway {
       return;
     }
     if (m.type === 'item' || m.type === 'counter') return this.valueCmd(c, m.type, m.p, m.id);   // MP-02-03: confirmed after commit
+    if (m.type === 'gather') {   // MP-05-04: the stroke itself is resolved in the world tick, as a command, and saved at once
+      const why = this.world.gather(c.characterId, m.p as { op: string; x?: number; y?: number });   // starting changes nothing
+      if (why) { this.world.metrics.reject('refused:gather'); this.send(c, 'combat', { k: 'refused', what: 'gather', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'door') {   // MP-05-01b: everyone in the realm hears the door from the world; only a refusal is answered here
       const why = this.world.door(c.characterId, m.p.i as number, m.p.open === true);
       if (why) { this.world.metrics.reject('refused:door'); this.send(c, 'combat', { k: 'refused', what: 'door', reason: why }, m.id, true); }
@@ -600,7 +609,7 @@ export class Gateway {
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)

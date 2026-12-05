@@ -155,6 +155,7 @@ async def main():
                 B = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True,
                                         user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
             pa, pb = await A.new_page(), await B.new_page(); errors = []
+            # leaving a page (the sign-in link) no longer fails its sound downloads: audio.js aborts them on pagehide (PR #293).
             # a sound file the phone was fetching when its network was cut fails to load (WebKit reports it as a page error,
             # "… due to access control checks"), sometimes a few seconds after the line is back: ignored only while a cut
             # (switch, offline, long background) is on and for CUT_GRACE seconds after it ends, never in the clean phases
@@ -164,20 +165,23 @@ async def main():
                 off_window['on'] = on
                 if not on: off_window['until'] = time.monotonic() + CUT_GRACE
             in_cut = lambda: off_window['on'] or time.monotonic() < off_window['until']
-            pa.on('pageerror', lambda e: errors.append(str(e)))
-            pb.on('pageerror', lambda e: None if in_cut() and '/assets/audio/' in str(e) else errors.append(str(e)))
+            # each page error is kept with the phase it came in, so a failure says when it happened
+            phase = {'now': 'sign-in'}
+            pa.on('pageerror', lambda e: errors.append(f"A [{phase['now']}] {e}"))
+            pb.on('pageerror', lambda e: None if in_cut() and '/assets/audio/' in str(e) else errors.append(f"B [{phase['now']}] {e}"))
             tok = lambda: secrets.token_hex(2).translate(str.maketrans('0123456789', 'abcdefghij'))
             na, nb = 'Ashe' + tok(), 'Bryn' + tok()
             await OF.register_and_create(pa, f'na.{secrets.token_hex(4)}@shardfall.test', na, 'A')
             await OF.register_and_create(pb, f'nb.{secrets.token_hex(4)}@shardfall.test', nb, 'B')
             names = "[...__ONLINE.world.remotes.values()].map(e => e.name)"
             await pa.wait_for_function(f"{names}.includes('{nb}')", timeout=10000); await pb.wait_for_function(f"{names}.includes('{na}')", timeout=10000)
+            phase['now'] = 'in the world'
             check(True, f'both in the world and in sight ({na} desktop, {nb} phone{" in WebKit" if WEBKIT else ""})')
             check(sum(1 for l in net.lines if l.phone) > 0 and sum(1 for l in net.lines if not l.phone) > 0, 'the proxy tells the phone from the desktop')
 
             # 1. latency: the server still decides, prediction needs no correction, the ping shows the delay
             for rtt in (100, 200, 400):
-                net.rtt = rtt
+                net.rtt = rtt; phase['now'] = f'latency {rtt} ms'
                 await walk_clean(pb, 'd' if rtt != 200 else 'a', f'{rtt} ms')
                 await pb.evaluate("__ONLINE.state.lobby.rtt = null")
                 got = await wait_js(pb, "__ONLINE.state.lobby.rtt !== null", 8000)
@@ -189,6 +193,7 @@ async def main():
             await shot(pb, 'B_net_01_latency_400')
 
             # 2. a network switch with a gold drop in flight: applied exactly once; one sent into the dead socket is not applied
+            phase['now'] = 'switch'
             g0a, g0b = await pa.evaluate(GOLD), await pb.evaluate(GOLD)
             await pb.evaluate(OPEN_PILES); await asyncio.sleep(1)
             piles0 = await pb.evaluate(PILES)
@@ -228,6 +233,7 @@ async def main():
             await walk_clean(pb, 'w', 'switch'); cut(False)
 
             # 3. offline, then online: the page waits, and goes back the moment the network returns
+            phase['now'] = 'offline/online'
             net.refuse = True; net.switch(); cut(True); await B.set_offline(True)
             s0 = await pb.evaluate(STATE)
             await walk(pb, 'a', 600)   # walking while offline is not sent anywhere; the server's position wins on return
@@ -242,6 +248,7 @@ async def main():
             await walk_clean(pb, 'd', 'offline/online'); cut(False)
 
             # 4. hidden briefly, then visible: nothing to repair, nothing repeated
+            phase['now'] = 'short background'
             s0 = await pb.evaluate(STATE)
             await set_hidden(pb, True); await asyncio.sleep(5); await set_hidden(pb, False); await asyncio.sleep(1.5)
             s1 = await pb.evaluate(STATE)
@@ -251,6 +258,7 @@ async def main():
             # 5. a long background: the page's scripts are paused (Chrome; WebKit only hears it is hidden) and its socket dies with it.
             #    The server's heartbeat and the reconnect grace run out, so the character leaves the world; on return the
             #    page reconnects at once and comes back as one character, seen once.
+            phase['now'] = 'long background'
             s0 = await pb.evaluate(STATE)
             cut(True)   # the phone is suspended here until it has walked again after the long background
             await set_hidden(pb, True); net.switch()

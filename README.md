@@ -194,6 +194,21 @@ Online, bandages, potions and food work (MP-05-03, `docs/server/USE.md`). The ba
 - Not online yet (MP-05-03b): creature and weapon venom, pets as patients, the cinder flask, the hotbar saved online.
 - Tests: `tests/server/unit/use.test.ts`; the browser flow eats online (`tests/e2e/online_flow.py`).
 
+## v0.178 — Online: mining, lumberjacking, foraging and fishing
+
+Online characters can now gather (MP-04-05 and MP-05-04). The server keeps every tree, rock face, reed bed and dungeon vein the offline game has (exported from the build into `server/data/resources.*` by `tools/export-world.py`) and resolves every stroke by the game's own rules: the tool and the grade's skill minimum are checked, ore and logs (with the seam's specialty once your skill reaches its gate), reagents and fish go into your backpack within its carrying limit, the pickaxe, hatchet or rod wears and breaks, the skill rises, and every yield is saved at once and journaled. Nodes are shared by the whole realm: miners at one face empty it together, everyone sees a stump or a spent face, and it refills after its time, also through a server restart. Dungeon levels roll their rock faces from their own ore tables, as offline. E (Interact) and the target panel's Mine, Chop, Fish, Gather and Survey buttons work online as they do offline. Nothing changes offline. Docs `docs/server/GATHERING.md`; tests `tests/server/unit/gather.test.ts` and the browser flow (`tests/e2e/online_flow.py`), which now mines at a Quay face. The web build's background sound download now waits while the page is hidden or offline and is aborted when the page is left, so following the sign-in link no longer makes Safari log a failed load for each sound in flight.
+
+## v0.177 — Online: weapon procs (MP-05-02)
+
+Online, every weapon's automatic proc now fires as it does offline (`docs/server/WEAPON_PROCS.md`). Nothing is pressed: the server rolls each landed blow's proc on its own stream with the game's rules (`SF.PROC`) and applies it.
+
+- On creatures: Bleeding Wound bleeds every 2 s, Double Strike strikes again, Cleave reaches the other creatures fighting you, Paralyzing Blow holds and Hamstring slows (bosses are immune), Stagger delays a wind-up, Armour Dent weakens armour, and Precision Hit, Crushing Blow and Armour Pierce change the hit itself. Cooldowns are per character and survive a reconnect; a weapon swap locks procs for 2 s.
+- Creatures that fight with a weapon (`SF.MON_WPN`, now in `src/rules.js`) roll its proc on you: an orc's club drains stamina, a troll's maul dents your armour, a lizardman's spear holds you in place for a moment (your steps wait until it ends).
+- Riposte online: a sword, cutlass, sai or quarterstaff parries without a shield at half the chance, as offline, and a parry can answer with a counterattack.
+- You see the proc's name over the target, a journal line and its sound; bleeds and extra strikes show their damage.
+- A boss's bolt with a magic circle is now a spell online again (the creature host dropped the circle).
+- Tests: `tests/server/unit/procs.test.ts`.
+
 ## v0.176 — Online: magic, first group (MP-05-06)
 
 Online, spells are cast on the server (`docs/server/MAGIC.md`). **Spells** on the online bar opens your spellbook; Cast (or Read for a scroll) prepares, the server holds the spell for 30 s, and a tap on a creature, a person or yourself releases it. Esc or the Cancel button lets it go.
