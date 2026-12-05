@@ -183,6 +183,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: area spells (MP-05-06b areas)
+
+Chain Lightning, Meteor Shower and Earthshaker now work online, as offline. Chain Lightning and Meteor Shower are released on a
+creature, another person or yourself as the centre: everyone in view sees the warning ring, and a second later one 6d8 pool is
+shared among the creatures within 2 m of that spot and in its sight (whole shares, the remainder to the nearest), each share
+resisted and soaked by wards like any spell. Earthshaker is centred on the caster and takes half of each creature's current hit
+points within 8 m. A pool over empty ground is lost. Other characters inside an area are left out until the PvP rules exist
+(MP-07-00). Nothing changes offline. Docs `docs/server/MAGIC.md`; tests `tests/server/unit/areas.test.ts`.
+
 ## v0.185 — Online: venom on blades (MP-05-02c)
 
 Poisoning now works online, as offline. The Poisoning panel applies a poison potion to the blade or point in hand, or to a piece of
