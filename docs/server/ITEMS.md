@@ -57,7 +57,7 @@ refusal comes back as `combat { k: 'refused', what: 'item', reason }` with the r
 ## Not online yet
 
 Banks (the bank is held and saved, but there is no banker online), shops and vendors, crafting and repairing, using items
-(bandages, potions, food), skinning remains, treasure maps and magic loot from bosses, trading between players, and looting
+(bandages, potions, food), skinning remains, trading between players, and looting
 another character's body (there is no criminal system online, so it is not possible rather than a crime).
 
 ## Tests

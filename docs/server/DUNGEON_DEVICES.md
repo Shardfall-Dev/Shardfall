@@ -151,11 +151,51 @@ src/wyrmhold.js `whTick`). The rules are in `server/src/world/summons.ts`; `Worl
 
 Counters in `/api/ready`: world `summoned`, `floods`, `floodBurns`.
 
-## Not online yet (MP-05-09e)
+## Treasure maps (MP-05-09f)
 
-- Treasure maps from third-tier chests and bosses (and digging).
+The offline rules (`src/game.js` `newTreasureMap`, `ITEM_SKILL.decode`, `digUse`, `treasureUp`, `treasureLoot`; `src/skills.js`
+`SK.TMAP_*`), kept by the server. Pure parts in `server/src/world/treasure.ts`, applied by `World` (`decodeMap`, `beginDig` / `digStep`).
+
+| Where a map comes from | Chance | Level |
+| --- | --- | --- |
+| a creature of difficulty 75 or more | 15 in 100 | 1-3 |
+| a boss | always | 4 or 5 |
+| a third-tier chest | 20 in 100 | 1-2 |
+| a dug treasure chest | 30 in 100 | one up, at most 5 |
+
+- A map is the item `tmap` with `{ level, seed, tx, ty }`. The server picks the spot when it makes the map, from the map's own seed:
+  ground a character may stand on, not protected town ground, not a stair, not inside a dungeon level (`resources.json` `pockets`);
+  after 400 misses it points at 300, 300, as offline.
+- **Decode**: `item { op: 'decode', item }`. Needs a mapmaker's pen in the backpack and Cartography at least the level's floor
+  (`SK.tmapWindow`: -3, 41, 51, 61, 70, each a 60-point window). Cartography is checked and learned. A success marks the map
+  `decoded` (saved at once) and the decoder hears `chest { k: 'decoded', item, x, y, lvl, msg }`; the page pins the spot. A failure
+  is `chest { k: 'decoded', item, fail: true, msg }` and leaves the map as it was.
+- **Dig**: `item { op: 'dig', item? }` within 3 m of a decoded, undug map's spot (the one named, else the first), with a pickaxe in
+  the backpack or in hand. The digging is `chest { k: 'pick', job: 'dig', dur: 3 }`, 3 s standing still (moving or another task ends
+  it: `chest { k: 'stop' }`). Then the map is `dug` (saved at once), a locked chest stands on the spot (tier 2 from level 3, tier 1
+  below; trap 30 / 45 / 60 / 75 / 90 by level) and the level's guardians (`SK.TMAP_GUARDS`, skeletons up to an earth elemental) rise
+  beside it and go for the digger. The digger hears `chest { k: 'dug', item, x, y, lvl }`; everyone near sees
+  `combat { k: 'treasure', x, y, lvl, by, woke: [[nid, type], …] }`; the chest tile reaches the whole realm as `tiles`.
+- The dug chest is a chest like the others: Detecting Hidden finds its trap, Remove Trap disarms it, a lockpick opens it, an armed
+  trap fires on the opener. Its loot (`treasureLoot`) is the tier's chest loot, the level's gold (`SK.TMAP_GOLD`), one piece of
+  good gear per level (worn 70-100 %, a hidden magic property 8 times in 10, up to the level) and 30 times in 100 a map one level up.
+  It lies in the open chest for 10 minutes as any chest's; when that decays the chest is gone for good (it never relocks).
+- The guardians come from one spawner per kind that never fills by itself (`tm:skeleton`, `tm:orc`, `tm:troll`,
+  `tm:earth_elemental`, max 0, exported with the population). A restart does not bring them back.
+- **Through a restart**: the realm's dug chests are the world system `treasure` (one row in `game.world_state`, no migration),
+  `[x, y, level, trap, opened]`, restored before the ground. A shut chest comes back shut with its trap. An opened one comes back only
+  together with its open loot (ground kind `h`); if that loot did not come back, the chest is removed on the first tick, so the same
+  treasure is never rolled twice. Like remains nobody has touched yet, a dug chest is saved with the next world save: a crash in the
+  minute after digging can lose it (the map is already marked dug).
+- What the server never takes from the page: the spot, the level, the chest, the loot.
+
+Counters in `/api/ready`: world `mapsDropped`, `mapsDecoded`, `treasuresDug`.
+
+## Not online yet (MP-05-09f)
+
 - Wyrmhold's blood channels slowing a wader (needs the slow inside `shared/movement.js`, so prediction agrees).
 - Spell resistance for creatures' magic bolts (with MP-05-06).
+- Hiding being revealed by decoding a map (offline `useAbilityReveal`): Hiding is not online.
 
 Tests: `tests/server/unit/chests.test.ts`, `tests/server/unit/chest-traps.test.ts` (MP-05-09c), `tests/server/unit/fixtures.test.ts`
-(MP-05-09d), `tests/server/unit/summons.test.ts` (MP-05-09e).
+(MP-05-09d), `tests/server/unit/summons.test.ts` (MP-05-09e), `tests/server/unit/treasure.test.ts` (MP-05-09f).

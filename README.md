@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.196 — Online: taming and pets (MP-05-07)
+## vNEXT — Online: taming and pets (MP-05-07)
 
 Online, Animal Taming and pets are now the server's, on the offline game's rules (`docs/server/PETS.md`):
 
@@ -191,6 +191,15 @@ Online, Animal Taming and pets are now the server's, on the offline game's rules
 - **Pets** follow you (through stairs and recalls), stay, or attack the creature you select ("Pets attack"). They fight with their own numbers, the creature turns on them, and a pet can die. Dismiss lets one go.
 - **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
 - Not online yet: feeding and loyalty, Veterinary, Animal Lore, Herding.
+
+## v0.196 — Online: treasure maps (MP-05-09f)
+
+**Treasure maps** now work online. Strong creatures sometimes leave one in their remains, bosses always do, and the deepest chests
+hold one now and then. With a mapmaker's pen and enough Cartography, press Decode on the map: the spot is pinned on your map. Go
+there with a pickaxe and press Dig: after three seconds a locked, trapped chest comes out of the ground and its guardians rise to
+defend it. Pick the lock (Detecting Hidden and Remove Trap work on it too) for gold, good gear, magic and sometimes a better map.
+A dug chest stays put through a server restart. Nothing changes offline. Docs `docs/server/DUNGEON_DEVICES.md` "Treasure maps";
+tests `tests/server/unit/treasure.test.ts`.
 
 ## v0.195 — Online: the walls and Dispel Field (MP-05-06b fields)
 
