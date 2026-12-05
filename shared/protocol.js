@@ -118,7 +118,14 @@
    'search', dur }, then chest { k: 'found', ok, r, list: [[x, y, power, mimic?], …] }: the chest traps and mimics this character
    found); chest { op: 'untrap', x, y } is Remove Trap on a trap the character found (chest { k: 'pick', job: 'disarm', x, y,
    dur }, then chest { k: 'disarmed', x, y }, a sprung trap, or chest { k: 'stop', reason }); trying a mimic the character
-   found answers chest { k: 'breathes', x, y } once before it wakes. */
+   found answers chest { k: 'breathes', x, y } once before it wakes.
+   Since build vNEXT (MP-05-09d, no version change; authoritative.chests covers it): fixture { i } uses dungeon fixture i
+   (resources.json fixtures.list: Gilt Maw's hoard piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's cages and
+   offering bowls) beside you. Its user gets fixture { k: 'took', i, gold, goods: [[item, qty], …], left, warn?, curse?, mourn? }
+   (left: what the pack could not hold lies in a pile there), fixture { k: 'prayed', i, was } at a shrine, or fixture { k: 'empty',
+   i, msg } at a used one; everyone in view sees combat { k: 'fixture', i, kind, by, woke: [[nid, type], …] } (the creatures it called)
+   and combat { k: 'banished', t } when a bowl's bound daemon is pulled back; everyone in the realm hears fixture { k: 'state', i,
+   used } and the welcome and a resync carry fixtures: [i, …] (the used ones). Refusals: combat { k: 'refused', what: 'fixture', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -136,7 +143,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture'];
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
@@ -144,7 +151,7 @@
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison'];   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles'];   // notice: a Game Master message to everyone online (v0.44)
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -215,6 +222,7 @@
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
+    fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;

@@ -41,7 +41,9 @@ import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
+import { areaBases } from './magic';   // MP-05-06b, the areas
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
@@ -80,7 +82,7 @@ export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | 
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
-export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number }
+export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number }
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult }
 export interface CombatOpts { SF: any; seed?: number }
@@ -218,11 +220,15 @@ export class World {
   private chestsBy = new Map<string, Map<string, ChestState>>();
   private mimics = new Map<Creature, { realm: string; key: string }>();
   private leversOpen = new Map<string, Set<string>>();
+  /* MP-05-09d: each realm's fixtures (server/src/world/fixtures.ts), each character's greed and shame per level, the called creatures that fade */
+  private fixturesBy = new Map<string, FixtureState[]>();
+  private fxCount = new Map<string, Record<string, number>>();
+  private fxFading = new Map<Creature, { realm: string; until: number }>();
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -408,6 +414,8 @@ export class World {
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
       // 1a'''. chest locks picked, woken mimics' chests come back (MP-05-09b)
       if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); }
+      // 1a'''. used dungeon fixtures come back out of sight, a bowl's daemon is pulled back (MP-05-09d)
+      if (this.fixturesOn && this.tick % 20 === 0 && (this.fixturesBy.size || this.fxFading.size)) this.guard('fixtures', () => this.fixtureStep());
       // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1b. creatures
@@ -787,7 +795,7 @@ export class World {
     if (!tp && !tc) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
-    if (sp.tgt === 'self' && tp !== a) return `${sp.n} is cast on yourself. The spell is still held.`;   // MP-05-06b: the wards
+    if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -822,8 +830,33 @@ export class World {
       this.launch(a, sp, to, tx, ty, { M, E, base: mb.amount, mode: 'half_only', back: mb.victim === 'caster', none: mb.victim === 'none' || !mb.amount });
       return null;
     }
+    if (sp.effect === 'shared_damage' || sp.effect === 'area_percent_hit') { this.areaSpell(a, sp, to, tx, ty, M, E); return null; }   // MP-05-06b
     this.launch(a, sp, to, tx, ty, { M, E });
     return null;
+  }
+  /* MP-05-06b, the areas (magic.js shared_damage / area_percent_hit): the centre is fixed at release (the anchor's place then; for
+     Earthshaker the caster's), everyone in view sees the warning ring (missile { x, y, r, flight }), and the spell lands after its
+     impact delay on the creatures inside the radius and in sight of the centre (landArea). */
+  private areaSpell(a: Actor, sp: any, to: Impact['to'], x: number, y: number, M: number, E: number) {
+    const r = sp.radius || 2, rx = Math.round(x * 100) / 100, ry = Math.round(y * 100) / 100;
+    if (sp.effect === 'shared_damage') this.learned(a, evalCheck(this.SF, a.ch, this.crng, this.now));   // magic.js: Evaluating Intelligence learns from the cast
+    const imp: Impact = { a, sp, to, at: this.now + (sp.delay || 0), M, E, lx: x, ly: y, area: { x, y, r } };
+    this.event(a.realmId, x, y, { k: 'missile', a: a.nid, t: to.nid, id: sp.id, flight: sp.delay || 0, x: rx, y: ry, r });
+    if (sp.delay) this.impacts.push(imp); else this.land(imp);
+  }
+  /* the area lands: one event for the blast (spell { a, t: anchor, id, x, y, r, area: victims, pool }), then each creature's share as
+     a spell's impact (spellOnCreature: its resist, the caster's focus, its ward). A pool with nobody inside is lost, as offline. Other
+     characters inside are left out until the PvP contract (MP-07-00), and so is the caster. */
+  private landArea(i: Impact) {
+    const a = i.a, sp = i.sp, ar = i.area!, p = this.populations.get(a.realmId);
+    if (!this.actors.has(a.characterId) || a.ghost) return;
+    const cs: Creature[] = [];
+    if (p) this.host.creaturesNear(a.realmId, ar.x, ar.y, ar.r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - ar.x, c.s.y - ar.y) <= ar.r + 1e-6 && p.los(ar.x, ar.y, c.s.x, c.s.y)) cs.push(c); });
+    const { pool, base } = areaBases(this.SF, sp, i.M, cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), this.crng);
+    this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length, pool: pool || undefined });
+    if (!cs.length) return;
+    a.lastCombat = this.now;
+    for (const c of cs) if (!c.dead) this.spellOnCreature(a, sp, p!, c, base.get(c.nid) ?? 0, i.M, i.E);
   }
   private launch(a: Actor, sp: any, to: Impact['to'], tx: number, ty: number, o: { M: number; E: number; base?: number; mode?: string; back?: boolean; none?: boolean }) {
     if (o.none) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: to.nid, id: sp.id, none: true }); return; }
@@ -840,6 +873,7 @@ export class World {
      character (yourself, or a Mindburst's backfire) the damage is a spell's. A target that died, left, or took a stair is missed. */
   private land(i: Impact) {
     const a = i.a, SF = this.SF, MG = SF.MAGERY, sp = i.sp, now = this.now;
+    if (i.area) { this.landArea(i); return; }
     const victim: { kind: 'creature' | 'player'; nid: number } = i.back ? { kind: 'player', nid: a.nid } : i.to;
     if (!this.actors.has(a.characterId) || a.ghost && !i.back) return;
     if (victim.kind === 'player') {
@@ -854,8 +888,11 @@ export class World {
     }
     const t = this.creatureOf(a, victim.nid); if (!t) return;
     const { p, c } = t; if (Math.hypot(c.s.x - i.lx, c.s.y - i.ly) > 20) return;
-    const base = i.base ?? MG.rollBase(sp.id, i.M, this.crng);
-    const r = spellHit(SF, sp, base, { M: i.M, E: i.E, R: creatureResist(c.d), mode: i.mode }, this.crng, null, now);
+    this.spellOnCreature(a, sp, p, c, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode);
+  }
+  /* a spell's impact on a creature (magic.js spellHit): its resist and the caster's focus, its ward first (a boss ward at most half) */
+  private spellOnCreature(a: Actor, sp: any, p: Population, c: Creature, base: number, M: number, E: number, mode?: string) {
+    const r = spellHit(this.SF, sp, base, { M, E, R: creatureResist(c.d), mode }, this.crng, null, this.now);
     let v = r.applied, ward = 0;
     if (c.ward > 0 && v > 0) { ward = Math.min(c.ward, c.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; c.ward -= ward; if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }   // game.js damageMon: a spell meets the ward too
     const hpAfter = Math.max(0, c.hp - v);
@@ -1819,6 +1856,83 @@ export class World {
       if (near) continue;
       this.mimics.delete(m); c.gone = false; c.mon = 0; c.back = 0; c.trap = 45; c.seen = undefined;
       this.setTiles(o.realm, [[c.x, c.y, null]]);
+    }
+  }
+  /* ---------- dungeon fixtures (MP-05-09d: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's cages and bowls) ----------
+     server/src/world/fixtures.ts holds the rules. A character beside one sends fixture { i } (an index into resources.json
+     fixtures.list). A pile, a tomb, a cage or a bowl pays as one command (MP-01-04): gold and goods into the backpack, journaled as
+     a 'loot' source on the character and saved at once; what the pack cannot hold lies in a pile at the fixture (a ground source).
+     A shrine heals, cures and forgives the level's shame. The fixture is then used for the realm (fixture { k: 'state', i, used }
+     to everyone in it) and calls what it calls. Live state, not saved: after a restart every fixture stands as the world makes it. */
+  get fixturesOn() { return !!(this.SF && this.res && this.res.fixtures && this.res.fixtures.list.length); }
+  private fixturesOf(realmId: string): FixtureState[] {
+    let l = this.fixturesBy.get(realmId);
+    if (!l) { l = this.res!.fixtures.list.map(([kind, x, y, zone], i) => ({ i, kind, x, y, zone, used: false, back: 0 })); this.fixturesBy.set(realmId, l); }
+    return l;
+  }
+  /* the fixtures used in a realm now (welcome, resync) */
+  fixturesUsed(realmId: string): number[] { const l = this.fixturesBy.get(realmId); return l ? l.filter(f => f.used).map(f => f.i) : []; }
+  private fxState(realmId: string, f: FixtureState) { for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'fixture', { k: 'state', i: f.i, used: f.used }); }
+  fixture(characterId: string, i: number): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.fixturesOn) return 'That is not online on this server.';
+    if (a.ghost) return 'You cannot do that as a ghost.';
+    const f = this.fixturesOf(a.realmId)[i], why = fixtureRefusal(f, a.s.x, a.s.y); if (why) return why;
+    if (f.used) { this.sink(a, 'fixture', { k: 'empty', i, msg: FX_EMPTY[f.kind] }); return null; }
+    const cnt = this.fxCount.get(characterId) || {}; this.fxCount.set(characterId, cnt);
+    if (f.kind === 'shrine') {   // srPray: health, mana and stamina full, poison gone, the level's shame forgiven
+      const SF = this.SF, was = cnt[f.zone] || 0; cnt[f.zone] = 0;
+      a.hp = Math.max(a.hp, SF.maxHp(a.ch)); a.mana = Math.max(a.mana, SF.maxMana(a.ch)); a.s.stam = Math.max(a.s.stam, SF.maxStam(a.ch)); a.dirty = true;
+      const u = this.uses.get(characterId); if (u && u.poison) { u.poison = null; u.immune = this.now + 1; }
+      this.useFixture(a.realmId, f); this.sink(a, 'fixture', { k: 'prayed', i, was });
+      this.event(a.realmId, f.x, f.y, { k: 'fixture', i, kind: f.kind, by: a.nid, woke: [] });
+      return null;
+    }
+    const F = this.res!.fixtures, pay = fixtureReward(F, f, this.rng), left: any[] = [];
+    const no = this.command(characterId, () => {
+      const SF = this.SF, ch = a.ch, moved: ItemMove[] = [];
+      if (pay.gold) { SF.addItem(ch.pack, SF.newItem('gold', pay.gold)); moved.push({ def: 'gold', qty: pay.gold, to: characterId }); }   // gold always fits (game.js give)
+      for (const [id, q] of pay.goods) { const it = SF.newItem(id, q); if (SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) moved.push({ def: id, qty: q, to: characterId }); else left.push(SF.newItem(id, q)); }
+      if (this.ledger) this.ledger.character(characterId, { realm: a.realmId, op: 'fixture.' + f.kind, category: 'loot', gold: pay.gold, moves: { [characterId]: pay.gold }, items: moved, detail: { i, zone: f.zone } });
+      this.inventoryChanged(a, true);
+      return null;
+    });
+    if (no) return no;
+    if (left.length) {   // game.js give: what the pack cannot hold is left on the ground
+      const r = this.addRemains(a.realmId, { name: 'pile', items: left, x: f.x, y: f.y, sect: 0, life: ITEMS.pileLife, pile: true });
+      if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: { remains: r.id, fixture: i } });
+    }
+    const count = (f.kind === 'hoard' || f.kind === 'tomb') ? (cnt[f.zone] = (cnt[f.zone] || 0) + 1) : 0;
+    this.useFixture(a.realmId, f);
+    const woke: [number, string][] = [], p = this.population(a.realmId);
+    for (const [type, dx, dy, fade] of fixtureWakes(F, f, count, this.rng)) {
+      if (!p) break;
+      let m: Creature | null = null; for (const [x, y] of [[f.x + dx, f.y + dy], [f.x, f.y + 1], [f.x, f.y]]) if ((m = p.spawnAt(fxSpawner(f, type), x, y))) break;
+      if (!m) continue;
+      m.state = 'stalk'; m.target = a.nid; m.why = 'woken'; woke.push([m.nid, type]); this.stats.fixturesWoke++;
+      if (fade) this.fxFading.set(m, { realm: a.realmId, until: this.now + fade });
+    }
+    const omen = fixtureOmen(f, count);
+    if (omen.curse) this.poisonOn(a, omen.curse);
+    this.sink(a, 'fixture', Object.assign({ k: 'took', i, gold: pay.gold, goods: pay.goods, left: left.length > 0 }, omen.warn ? { warn: true } : {}, omen.curse ? { curse: omen.curse } : {}, omen.mourn ? { mourn: true } : {}));
+    this.event(a.realmId, f.x, f.y, { k: 'fixture', i, kind: f.kind, by: a.nid, woke });
+    return null;
+  }
+  private useFixture(realmId: string, f: FixtureState) { f.used = true; f.back = this.now + FIX.back[f.kind]; this.stats.fixturesUsed++; this.fxState(realmId, f); }
+  /* gmTick / srTick / whTick: a used fixture comes back once its time is up and nobody is within FIX.clear m; a level's greed is
+     forgiven when all its piles are back; a bowl's bound daemon is pulled back after its time */
+  private fixtureStep() {
+    for (const [m, o] of [...this.fxFading]) {
+      const p = this.populations.get(o.realm);
+      if (!p || !p.creatures.has(m)) { this.fxFading.delete(m); continue; }
+      if (this.now < o.until) continue;
+      this.fxFading.delete(m); this.event(o.realm, m.s.x, m.s.y, { k: 'banished', t: m.nid }); p.banish(m);
+    }
+    for (const [realm, list] of this.fixturesBy) for (const f of list) {
+      if (!f.used || this.now < f.back) continue;
+      let near = false; for (const v of this.actors.values()) if (v.realmId === realm && Math.hypot(v.s.x - f.x, v.s.y - f.y) < FIX.clear) { near = true; break; }
+      if (near) continue;
+      f.used = false; f.back = 0; this.stats.fixturesBack++; this.fxState(realm, f);
+      if (f.kind === 'hoard' && !list.some(q => q.kind === 'hoard' && q.zone === f.zone && q.used)) for (const c of this.fxCount.values()) if (c[f.zone]) c[f.zone] = 0;
     }
   }
   /* src/liarskeep.js lkInteract: a reveal lever opens its zone's false wall, for the whole realm */

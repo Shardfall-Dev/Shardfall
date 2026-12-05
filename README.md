@@ -192,6 +192,26 @@ Online, the two wards now work as offline (`docs/server/MAGIC.md`, "Wards"):
 - The two are exclusive, go only on yourself and go off as soon as they are prepared, as offline. Death ends both; they are not saved.
 - Tests: `tests/server/unit/wards.test.ts`.
 
+## v0.189 — Online: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives and bowls (MP-05-09d)
+
+Online, the dungeons' fixtures now work as offline, kept by the server (`docs/server/DUNGEON_DEVICES.md` "Fixtures"):
+
+- **Hoard piles** (Gilt Maw) pay gold and may wake what sleeps under them; the third pile on a level warns you, the fourth curses you with the Maw's venom.
+- **Tombs** (Sorrowstone) pay gold and grave goods and may raise their sleeper; past two on a level a pale wraith comes to mourn. **Mourning shrines** heal, cure and forgive the level's shame.
+- **Cages** (Wyrmhold) free a captive who pays you, and the Tithe answers the alarm; **offering bowls** pay well, and a bound daemon comes to collect for 45 s.
+- A used fixture is used for everyone in the realm and comes back out of sight, as offline. What your pack cannot hold is left in a pile there. Greed and shame are your own.
+
+Not online yet: treasure maps, Tithe casters' summons, the bosses' brood and risen knights, hidden creatures and snares.
+
+## v0.188 — Online: area spells (MP-05-06b areas)
+
+Chain Lightning, Meteor Shower and Earthshaker now work online, as offline. Chain Lightning and Meteor Shower are released on a
+creature, another person or yourself as the centre: everyone in view sees the warning ring, and a second later one 6d8 pool is
+shared among the creatures within 2 m of that spot and in its sight (whole shares, the remainder to the nearest), each share
+resisted and soaked by wards like any spell. Earthshaker is centred on the caster and takes half of each creature's current hit
+points within 8 m. A pool over empty ground is lost. Other characters inside an area are left out until the PvP rules exist
+(MP-07-00). Nothing changes offline. Docs `docs/server/MAGIC.md`; tests `tests/server/unit/areas.test.ts`.
+
 ## v0.187 — Online: boons and hexes (MP-05-06b)
 
 Online, the stat spells and the armour spells now work as offline (`docs/server/MAGIC.md`):
