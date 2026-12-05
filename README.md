@@ -191,6 +191,16 @@ Online, three more spells now work on the offline game's rules (`docs/server/MAG
 - **Night Sight** lifts the darkness for 120 + 3 × Magery seconds, on yourself or on another player; the server keeps the time, death ends it.
 - **Restore Life** brings back another player's ghost within 2 m, where it stands, at a quarter of its health (tap the ghost while the spell is held).
 
+## v0.202 — Online: healing and blessing your pets with magic (MP-05-07c)
+
+Online, the friendly spells now work on pets as they do offline (`docs/server/PETS.md` "Spells on pets"):
+
+- **Lesser and Greater Mend** heal a pet, **Cure Venom** cures one, and the **stat boons** and **Ward of Protection** go on a pet.
+  Select your pet (or tap it while the spell is held). You can mend someone else's pet too.
+- **Circle of Cure and Circle of Protection** take in the pets inside the circle, and a pet can be the circle's centre.
+- A warded pet takes softer blows from creatures; a hexed wild creature hits a pet as weakly as it hits you.
+- Hostile spells still never touch a pet. Nothing changes offline. Test `tests/server/unit/pet-spells.test.ts`.
+
 ## v0.201 — Online: the Quay's guild quests (MP-05-10b)
 
 Online, the two guild quests at Saltmarsh Quay now work too, on the offline game's rules (`docs/server/QUESTS.md`):

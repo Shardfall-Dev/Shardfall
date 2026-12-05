@@ -914,6 +914,7 @@ function owStepGate() {
   P.gateDeb = { until: GT + SF.MAGERY.GATE_DEBOUNCE, out: false };   // step out before the gate asks again, as offline
   owSend('gate', { id: pr.g.sid });
 }
+const OW_PET_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the spells a pet of yours may be named for (the mends, cures, boons, the areas' anchor)
 function owRelease(t) {
   if (!P.held) return false; const sp = P.held.sp; if (sp.tgt === 'self') t = P;   // Earthshaker: centred on the caster, whatever was tapped
   if (sp.tgt === 'rune') { openPanel('mrunes'); return false; }   // MP-05-06b: Mark Rune and Rune Recall name a rune (owRuneAct)
@@ -926,7 +927,7 @@ function owRelease(t) {
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
   const sp = P.held.sp; if (sp.tgt === 'ghost') { const gs = P.sel && P.sel.kind === 'remote' && P.sel.ghost ? P.sel : null; if (gs) return owRelease(gs); return log(`Select a ghost within 2 m for ${sp.n}.`, '#ffb070'); }   // MP-05-06b: Restore Life
-  const s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor'))) && !P.sel.ghost ? P.sel : null;
+  const s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor')) || (P.sel.kind === 'pet' && P.sel.online && OW_PET_TGT.has(sp.tgt))) && !P.sel.ghost ? P.sel : null;   // MP-05-07c: your pet takes the friendly spells
   if (s && sp.tgt !== 'rune' && !OW_POINT_TGT.has(sp.tgt) && !OW_CHEST_TGT.has(sp.tgt)) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || OW_POINT_TGT.has(sp.tgt) || OW_CHEST_TGT.has(sp.tgt)) return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
@@ -935,7 +936,7 @@ function owHeldTap(hits, w) {
   if (!P.held) return false; if (P.held.sp.tgt === 'rune' || OW_POINT_TGT.has(P.held.sp.tgt) || OW_CHEST_TGT.has(P.held.sp.tgt)) { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
   const tg = P.held.sp.tgt;
   if (tg === 'ghost') { const gh = hits.find(e => e.kind === 'remote' && e.ghost); if (gh) owRelease(gh); else log(`${P.held.sp.n} needs a ghost within 2 m. The spell is still held.`, '#ffb070'); return true; }   // MP-05-06b: Restore Life
-  const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0));   // MP-05-06b: the banishings name a summon
+  const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && OW_PET_TGT.has(tg)));   // MP-05-06b: the banishings name a summon
   if (t) { owRelease(t); return true; }
   if (tg === 'summon') { log('Only a summoned creature can be banished. The spell is still held.', '#ffb070'); return true; }
   if (Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }
