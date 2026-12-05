@@ -183,6 +183,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.192 — Online: the dungeon bosses' summons and the Archdaemon's flood (MP-05-09e)
+
+Online, the dungeons' summoners now call help as offline, run by the server (`docs/server/DUNGEON_DEVICES.md` "Summons"):
+
+- The **Gilded Wyrm** calls three of its brood at half its life; they slither back after 45 s.
+- The **Lich of Sorrowstone** raises two grave knights at its sarcophagi at two thirds of its life and two more at one third; they crumble after a minute.
+- The **Archdaemon** floods its hall at two thirds (standing in a pool burns 12 a second for 40 s) and tears two bound daemons out of the altar fire at one third.
+- **Tithe-priests** and the **High Priest** call a bound daemon when they fight you, then every 40 s; bound daemons are pulled back after 45 s.
+
+Not online yet: treasure maps, the blood channels' slow, spell resistance for creatures' bolts.
+
 ## v0.191 — Online: Blink Step, Mark Rune and Rune Recall (MP-05-06b travel)
 
 Three travel spells now work online, as offline. **Blink Step** takes a tap on open ground within 9 m and in sight (not a stair,
