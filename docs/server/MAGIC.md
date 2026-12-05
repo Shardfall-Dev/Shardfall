@@ -211,8 +211,39 @@ and dispelField. Wall of Stone, Wall of Flame, Wall of Venom, Wall of Paralysis,
   (one segment unravels, the rest holds). Neither: refused, still held.
 - Tests `tests/server/unit/fields.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Mass Banishment (with the
-summons), summons, Conjure Rations, Night Sight,
+## Summons (MP-05-06b)
+
+`server/src/world/conjure.ts` (pure) and `World.conjureCast` / `conjuredStep` / `conjuredPick` / `conjuredHits`, with the population's
+`conjure` / `summonAct` (`server/src/world/creatures.ts`); offline: `src/magic.js` summonAt, summonTarget, summonTick, summonMelee,
+summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishChance`.
+
+- A summon is called at a point (`cast { op: 'release', x, y }`): **Spirit Blades** and **Aether Vortex** (wild) on free ground
+  within 9 m and in sight; **Call Creature** (a conjured boar or hound) and **Call Air / Earth / Fire / Water Elemental** and **Call
+  Abyssal Daemon** (controlled) on free ground within 2 m (the `adjacent` target). Free ground: standable (pet ground), no stair,
+  nobody living within 0.55 m. Each takes its spell's control slots; every pet takes slots too (a tamed pet 1), 2 in all
+  (`SF.TAME.slots`). A refusal leaves the spell held.
+- It is a live pet with `c.summon` (spell, wild, banish difficulty, how it picks, the caster's Magery, the spell's circle, slots, its
+  bolt, when it fades): everyone in view sees `combat { k: 'conjure', a, t, id, x, y, wild?, ttl }`, then a creature whose
+  `actor.enter` carries `owner`, `ownerName`, `summon: id`, `wild?` and `ttl`. Its type is Call Creature's boar or hound, else
+  `conj:<spell id>`; its numbers are the spell's (`speciesOf`: attack 60, defence 30, the melee range, no armour).
+- A **controlled** summon obeys `pet { op: follow | stay | attack | release }` at once (no control roll), walks into its reach and
+  strikes at its melee pace (`beastBlow` against the other's defence and armour), and the elementals and the daemon that have a
+  bolt stop where it reaches and they can see: the same hit roll, then the bolt as spell damage at the spell's circle, halved
+  when resisted (`combat { k: 'bolt' }` then the usual `hit` / `miss` with `spell`). It lasts `4 × Magery` s.
+- A **wild** summon ignores orders and picks its own victim every 2 s: within 6 m, the highest Tactics (Spirit Blades; a creature's
+  attack) or Intelligence (Aether Vortex), then the nearest. Online it picks creatures and **its own caster only**, never another
+  character or anyone's pet, until the PvP contract (MP-07-00); against its caster it strikes like a creature (armour, parry,
+  Rebounding Armor). The vortex's wounding blows poison (tier 2) one time in four. It lasts 90 s.
+- What a summon strikes turns on it, as on a pet; what it kills leaves remains credited to its caster. No character's blow, shot or
+  spell reaches a summon (as pets). A summon at 0 is gone (`combat { k: 'pet', ph: 'died' }` to the owner).
+- **Banish Summon** (`dispel`, names a summon by nid) and **Mass Banishment** (`area_dispel`, an anchor nid or a point; every summon
+  within 3 m): `MG.banishChance(M, difficulty, mass)` each (+0.10 for the mass spell). Everyone in view sees `combat { k: 'spell',
+  …, banished: [nid…], held: [nid…] }` and `combat { k: 'banished', t, why: 'banished' }` as each goes; a time-out is `why: 'faded'`.
+  Until MP-07-00 they reach only **your own** summons ("Only your own summons can be banished for now").
+- Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
+- Tests `tests/server/unit/summons-spells.test.ts`.
+
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Conjure Rations, Night Sight,
 concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.

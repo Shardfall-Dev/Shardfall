@@ -32,6 +32,7 @@ import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 import { PET, type PetState } from './pets';
+import { CONJURE, type SummonState } from './conjure';
 
 export interface Species {
   n: string; size: number; hp: number; speed: number; aggro: number; leash: number; reach?: number;
@@ -86,6 +87,11 @@ export interface CreatureHost {
   /* MP-05-07: a pet's owner (null: not in the world, or a ghost), and a pet's blow at a creature (resolved by the world) */
   petOwner?(c: Creature): PlayerView | null;
   petStrikes?(c: Creature, t: Creature): void;
+  /* MP-05-06b, the summons (conjure.ts): a wild summon's next victim (a creature's or its caster's nid, 0: none), whether that victim
+     still counts, and a summon's blow ('melee') or bolt ('ranged') at a creature or at its caster (resolved by the world) */
+  conjuredPick?(c: Creature): number;
+  conjuredVictim?(c: Creature, nid: number): { x: number; y: number } | null;
+  conjuredStrikes?(c: Creature, nid: number, how: 'melee' | 'ranged'): void;
 }
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
@@ -112,6 +118,8 @@ export interface Creature {
   /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
      when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
   pet?: PetState; held?: number;
+  /* MP-05-06b (server/src/world/conjure.ts): a summon is a pet that carries its spell's numbers; never saved */
+  summon?: SummonState;
   /* MP-05-07b: Herding (game.js m.lured): walking to a spot on the population's clock, until it is hurt or the time is up. Not saved. */
   lured?: { x: number; y: number; t0: number; until: number; arrived?: boolean };
   /* MP-05-10 (server/src/world/quests.ts, game.js tutSpawn): a practice creature of an optional quest's drill, raised for one
@@ -224,8 +232,8 @@ export class Population {
     }
     return null;
   }
-  private born(s: Spawner, x: number, y: number, sect: number, hx: number, hy: number, leader: Creature | null, id?: string): Creature {
-    const d = this.data.species[s.type];
+  private born(s: Spawner, x: number, y: number, sect: number, hx: number, hy: number, leader: Creature | null, id?: string, own?: Species): Creature {
+    const d = own || this.data.species[s.type];
     const c: Creature = { kind: 'creature', nid: this.host.nextNid(), id: id || this.host.actorId(this.realmId, 'mon:' + s.type), realmId: this.realmId, type: s.type, sp: s, d,
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
@@ -490,6 +498,13 @@ export class Population {
     const c = this.born(petSpawner(type), x, y, 0, x, y, null, keep ? id : this.host.actorId(this.realmId, 'mon:' + type));
     c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; return c;
   }
+  /* MP-05-06b: a summon called into the world (conjure.ts): its own species (the spell's numbers), its caster as owner */
+  conjure(type: string, d: Species, x: number, y: number, pet: PetState, summon: SummonState): Creature | null {
+    if (!this.petStand(x, y)) return null;
+    const sp: Spawner = { key: 'conj:' + type, type, x: 0, y: 0, r: 0, max: 0, n: 0, next: 0 };
+    const c = this.born(sp, x, y, 0, x, y, null, this.host.actorId(this.realmId, 'conj:' + type.replace(/^conj:/, '')), d);
+    c.pet = pet; c.summon = summon; c.act = summon.wild ? 'waiting' : 'following'; return c;
+  }
   /* MP-05-07b: a pet at no loyalty goes wild where it stands (petLoyaltyTick): a creature again, home here, on its own pet
      spawner (never refilled, unknown to a restart: it is gone after one). One that cannot stand on wild ground (a town) runs off. */
   unadopt(c: Creature): boolean {
@@ -515,6 +530,7 @@ export class Population {
   /* petTick: follow a step behind the owner (catching up at once from far away), stay, or go for the creature named and strike it
      at the species' pace. Root and slow hold it as any creature (stepTo). Heals slowly once it has not been hurt for a while. */
   private petAct(c: Creature) {
+    if (c.summon) return this.summonAct(c);
     const pt = c.pet!, d = c.d, o = this.host.petOwner ? this.host.petOwner(c) : null;
     let t = pt.order === 'attack' ? this.byNid.get(pt.tgt) : undefined;
     if (t && (t.dead || t.pet)) t = undefined;
@@ -532,6 +548,33 @@ export class Population {
       pt.ready = this.t + (d.rec || 1.2) + .4; this.stats.strikes++; if (this.host.petStrikes) this.host.petStrikes(c, t);
     }
     if (c.hp < c.max && this.t - c.lastHurt > PET.calm && !c.poison) c.hp = Math.min(c.max, c.hp + PET.regen * STEP);
+  }
+  /* summonTick: a wild summon hunts what it picked (looking again every 2 s) and never follows; a controlled one does as its owner
+     says, like a pet. It walks into its reach, or stops where its bolt reaches and it can see; then a blow at its melee pace or a
+     bolt at its bolt's pace. A summon never heals. */
+  private summonAct(c: Creature) {
+    const pt = c.pet!, sm = c.summon!, o = this.host.petOwner ? this.host.petOwner(c) : null, look = this.host.conjuredVictim;
+    let tn = 0, tp: { x: number; y: number } | null = null;
+    if (sm.wild) {
+      if (this.t >= sm.retarget || !sm.tgt || !look || !look(c, sm.tgt)) { sm.tgt = this.host.conjuredPick ? this.host.conjuredPick(c) : 0; sm.retarget = this.t + CONJURE.retarget; }
+      if (sm.tgt && look) { tp = look(c, sm.tgt); if (tp) tn = sm.tgt; else sm.tgt = 0; }
+    } else if (pt.order === 'attack') {
+      const t = this.byNid.get(pt.tgt);
+      if (t && !t.dead && !t.pet) { tn = t.nid; tp = t.s; } else { pt.order = 'follow'; pt.tgt = 0; }
+    }
+    const reach = c.d.reach || CONJURE.reach, rng = sm.ranged ? sm.ranged[3] : 0, dd = tp ? Math.hypot(tp.x - c.s.x, tp.y - c.s.y) : 0;
+    const sees = !!tp && this.los(c.s.x, c.s.y, tp.x, tp.y);
+    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    if (goal) {
+      const gd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
+      if (!tp && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) { const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; }
+      else if (gd > (tp ? reach * .9 : PET.follow.near)) this.stepTo(c, goal.x, goal.y, c.d.speed);
+    } else if (tp) this.face(c, tp.x, tp.y);
+    c.act = tp ? 'attacking' : sm.wild ? 'waiting' : pt.order === 'stay' ? 'staying' : 'following';
+    c.state = tp ? 'stalk' : 'idle'; c.target = 0;
+    if (!tp || this.t < pt.ready || !sees) return;
+    if (dd <= reach + .2) { pt.ready = this.t + (c.d.rec || 1.8); this.stats.strikes++; if (this.host.conjuredStrikes) this.host.conjuredStrikes(c, tn, 'melee'); }
+    else if (sm.ranged && dd <= rng) { pt.ready = this.t + sm.ranged[2]; this.stats.strikes++; if (this.host.conjuredStrikes) this.host.conjuredStrikes(c, tn, 'ranged'); }
   }
 
   /* ---------- Server Living World step 1: the population through a restart, and creatures nobody is near ---------- */
