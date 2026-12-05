@@ -53,7 +53,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | War mode stance (peace default, never saved) | `war` → `world.setWar` | VERIFIED | `combat.test.ts` |
 | Arm on a creature, melee swing (reach, LOS, timer) | `target` → `fightStep` (`world.ts:310-335`) | VERIFIED | `combat.test.ts` |
 | Archery (aim, arrows used, flight, drift) | `world.ts:321-358` | VERIFIED | `unit/combat.test.ts` |
-| Weapon procs (49 weapons, one each) | — | ONLINE (PvE, MP-05-02) | `docs/server/WEAPON_PROCS.md`; innate weapon numbers MP-05-02b |
+| Weapon procs (49 weapons, one each) | — | ONLINE (PvE, MP-05-02) | `docs/server/WEAPON_PROCS.md`; innate weapon numbers MP-05-02b; blade venom MP-05-02c (`unit/venom.test.ts`) |
 | Creature blows, parry, armour regions | `creatureHits` | VERIFIED | `unit/combat.test.ts` |
 | Skill and stat gain from combat | `combat.ts` `note` | PARTIAL | Gains happen; saved only with the 30 s position save or the next item save (`gateway.ts:90`) |
 | Wear and breakage | `wornOut` | PARTIAL | Saved within 30 s (declared loss window needed) |
@@ -94,7 +94,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography, inscription, smelting, repairs | ONLINE (vNEXT, MP-05-05): server-resolved attempts at exported stations, quality and maker's mark, failure losses, tool wear, repairs ([CRAFTING.md](CRAFTING.md)) |
 | Wild | animallore, animaltaming, herding, camping, tracking | OFFLINE_ONLY |
 | Bard | musicianship, peacemaking, provocation, enticement | OFFLINE_ONLY |
-| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY |
+| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c) |
 | Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging | OFFLINE_ONLY |
 
 Every skill is stored and survives online (skills JSON on the character); only the rows above marked PARTIAL can change

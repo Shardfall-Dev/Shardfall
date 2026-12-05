@@ -21526,7 +21526,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison'];   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -21550,6 +21550,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      /* MP-05-02c: the work takes 2 s; the worker hears combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'charge' | 'spent', msg?, dur?, success?, target?, charges? }
+         and everyone in view sees combat { k: 'venom', a, t, tier } when a loaded blade poisons a creature */
+      if (p.op === 'poison') return !has(p, 'item') ? 'poison needs item' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'poison takes item and into only' : null;
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'] }[p.op];
@@ -21872,7 +21875,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.182","protocol":8,"rules":"a306e7412713ac7548b7d278966b4349fa078acb8981c6d376c507c9d466340d"};
+const SF_RELEASE = {"build":"0.182","protocol":8,"rules":"880242e40e88d5f9733ebdbf00caa3d2ef948cfc785ade263cc0d916056a7850"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22492,6 +22495,9 @@ function owCombat(p) {
   if (p.k === 'dodged') { floater(p.x, p.y, 'dodged', '#c8c8c8'); return; }
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
+  /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
+  if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
   if (p.k === 'heal' && t) { if (me && Number.isFinite(p.hp)) P.hp = p.hp; floater(t.x, t.y, '+' + p.amt, '#7ee08a'); FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); refreshHud(); return; }
@@ -22828,6 +22834,23 @@ function owGather(p) {
   if (p.broke) log(p.broke === 'rod' ? 'Your fishing rod snaps.' : 'Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' breaks.', '#ff6a5a');
   if (p.exhausted) log('The ' + nm() + ' is exhausted.');
 }
+/* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the
+   2 s of work, rolls the skill and loads the blade or the food (combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'spent' }) ---------- */
+function owPoisonApply(d) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  const pot = P.pack.items.find(i => i.uid === +d.u); if (!pot || !pot.sid) return log('That poison is gone.', '#ffb070');
+  if (d.t === 'weapon') owItemCmd('poison', { item: pot.sid });
+  else { const f = P.pack.items.find(i => i.uid === +d.t); if (!f || !f.sid) return log('That food is gone.', '#ffb070'); owItemCmd('poison', { item: pot.sid, into: f.sid }); }
+  try { closePanel(); } catch (e) { }
+}
+function owCoatNews(p) {
+  if (p.ph === 'begin') P.task = { kind: 'poison', online: true, label: 'Applying poison', t0: GT, t1: GT + (p.dur || 2), still: true, x0: P.x, y0: P.y };
+  if (p.ph === 'charge') { const w = P.equip.weapon; if (w && w.venom) w.venom.charges = p.charges; return; }   // the name's venom count
+  if (p.ph === 'spent') { const w = P.equip.weapon; if (w) delete w.venom; }
+  if (p.ph === 'stop') { const had = P.task && P.task.kind === 'poison'; P.task = null; if (had && p.msg) log(p.msg, '#ffb070'); return; }   // the page may have said it already (moving)
+  if (p.ph === 'done') P.task = null;
+  if (p.msg && p.ph !== 'begin') log(p.msg, p.ph === 'spent' ? '#a8a8a8' : p.success ? '#7be07b' : '#ffb070');
+}
 /* ---------- crafting online (MP-05-05): the game's own crafting panel and repair button; the server checks, rolls and keeps
    everything (craft { k: 'start' | 'made' | 'repaired' | 'stop' }), the page shows the task bar, the log lines and the sounds ---------- */
 const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'cn', 'cmark']);
@@ -22892,6 +22915,8 @@ document.addEventListener('click', e => {
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.craft && OW_CRAFT_UI.has(fb.dataset.a)) return;   // the crafting panel's own tabs and choices: drawing only
+  if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
+  if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast

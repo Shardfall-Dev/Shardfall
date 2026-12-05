@@ -37,6 +37,7 @@ import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCrea
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
+import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, type Casting } from './magic';
@@ -57,6 +58,8 @@ export interface Actor {
   movedAt: number; invDirty: boolean;
   /* MP-05-04: a gathering stroke or a survey under way (game.js P.task, still: moving ends it) */
   task?: GatherTask | null;
+  /* MP-05-02c: poison being applied to the weapon in hand or to food (game.js P.task 'poison'; still: moving or a blow ends it) */
+  coat?: CoatTask | null;
   /* MP-05-06: the spell being prepared or held, and when the hands are ready again (server/src/world/magic.ts) */
   mg: Casting;
   /* MP-05-02 (weapon procs): timed statuses and crowd-control diminishing returns a creature's weapon left on this character
@@ -333,7 +336,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; } }
+  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.coat = null; } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -389,6 +392,8 @@ export class World {
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
+      // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
+      if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -505,6 +510,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
+    if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
        already fighting this character for a share of the blow, as secondary damage through that foe's own armour */
@@ -513,6 +519,61 @@ export class World {
       const f = this.cleaveFoes(a, p, c, r.w.reach, 1)[0];
       if (f) { const n = secondaryOnCreature(this.SF, f.d, (r.av ?? r.pv) * arc, f, p.now, this.crng); this.woundCreature(a, p, f, n, 'arc'); }
     }
+  }
+  /* ---------- blade venom (MP-05-02c, server/src/world/venom.ts) ----------
+     a landed blow that wounds spends one charge of the venom on the weapon in hand and poisons the creature (game.js applyBlow,
+     SF.PROC.venomHit): the creature's poison ticks on the population's clock (venomStep), credited to this character. Everyone in
+     view sees combat { k: 'venom', a, t, tier } when the poison takes; the wielder hears combat { k: 'coat', ph: 'charge', charges }
+     after each charge and { k: 'coat', ph: 'spent', msg } when the last one goes. */
+  private venomHit(a: Actor, p: Population, c: Creature, r: SwingResult) {
+    const it = a.ch && a.ch.equip && a.ch.equip.weapon; if (!it || !it.venom || r.w !== this.SF.weaponOf(it)) return;
+    const v = bladeVenom(this.SF, it, r.w, r.dmg); if (!v.tier) return;
+    a.invDirty = true;   // the charge count is the weapon's: saved with the next write of this character
+    if (!c.dead) {
+      const np = this.SF.poisonOnto(c.poison, v.tier, p.now);
+      if (np) { c.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: a.nid }; this.venomed.add(c); this.event(a.realmId, c.s.x, c.s.y, { k: 'venom', a: a.nid, t: c.nid, tier: v.tier }); }   // an equal or weaker poison leaves the running one (magic.js applyPoison)
+    }
+    if (v.spent) { this.sink(a, 'combat', { k: 'coat', ph: 'spent', msg: 'The venom on your weapon is spent.' }); this.inventoryChanged(a, false); }
+    else this.sink(a, 'combat', { k: 'coat', ph: 'charge', charges: it.venom.charges });   // the count in the weapon's name
+  }
+  /* item { op: 'poison', item, into? } (game.js poisonApply): checks the potion and the target and starts the work; nothing is
+     spent until it finishes (coatStep). One task at a time: it ends a gathering stroke or a crafting batch. */
+  private beginCoat(a: Actor, pot: string | undefined, into: string | undefined): string | null {
+    const SF = this.SF, ch = a.ch, it = pot ? findSid(ch.pack.items, pot) : null, food = into ? findSid(ch.pack.items, into) : null;
+    const why = refuseCoat(SF, ch, it, food, into || null); if (why) return why;
+    if (a.task) this.endTask(a, null);
+    if (a.craft) this.endCraft(a, null);
+    const w = into ? null : ch.equip.weapon, lvl = SF.ITEMS[it.id].poisonLvl;
+    a.coat = { pot: it.sid, into: into || null, weapon: w ? w.sid : null, lvl, realm: a.realmId, t0: this.now, t1: this.now + COAT.time, x0: a.s.x, y0: a.s.y };
+    this.sink(a, 'combat', { k: 'coat', ph: 'begin', dur: COAT.time, msg: 'You begin applying the poison (' + COAT.time + ' s).' });
+    return null;
+  }
+  private endCoat(a: Actor, why: string | null) { a.coat = null; this.sink(a, 'combat', why ? { k: 'coat', ph: 'stop', msg: why } : { k: 'coat', ph: 'stop' }); }
+  /* the work finishes (game.js TASKS.poison) as one command: the potion and the vial, the skill and the poisoned weapon or food
+     change together, journaled ('poisoning') and saved at once, or not at all */
+  private coatStep(a: Actor) {
+    const t = a.coat!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endCoat(a, null);
+    if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > COAT.still) return this.endCoat(a, 'Applying poison interrupted by movement.');
+    if (this.now < t.t1) return;
+    a.coat = null;
+    let o: any = null, why: string | null;
+    try {
+      why = this.command(a.characterId, () => {
+        const ch = a.ch, used: ItemMove[] = [];
+        const take = (it: any) => { used.push({ def: it.id, qty: 1, sid: it.sid, from: a.characterId } as ItemMove); if (it.qty > 1) it.qty--; else ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver = (ch.pack.ver || 0) + 1; };
+        o = coat(this.SF, ch, t, findSid(ch.pack.items, t.pot), t.into ? findSid(ch.pack.items, t.into) : null, this.rng, this.now, take, (b, k, r, out) => note(this.SF, ch, b, k, r, out));
+        if (!o.ok) return o.why;
+        this.learned(a, o.learned);
+        if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'poisoning', moves: {}, items: used.concat(o.vial ? [{ def: 'vial', qty: 1, to: a.characterId } as ItemMove] : []),
+          detail: { target: o.target, tier: t.lvl, success: !!o.success } });
+        this.inventoryChanged(a, true);
+        return null;
+      });
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (why || !o || !o.ok) return this.endCoat(a, why || null);
+    const msg = !o.success ? 'You fail to apply a sufficient dose of poison.' : o.wasted ? o.wasted
+      : o.target === 'weapon' ? `You apply the poison. Your weapon carries it for ${o.charges} hits.` : 'You apply the poison to the food.';
+    this.sink(a, 'combat', { k: 'coat', ph: 'done', success: !!o.success && !o.wasted, target: o.target, charges: o.charges, vial: o.vial, msg: o.vial ? msg : msg + ' There was no room for the empty vial.' });
   }
   /* ---------- weapon procs (MP-05-02, Weapon System V1.1, src/procs.js SF.PROC; game.js applyProcEffects / procCC / procTick) ----------
      The roll and the 'pre' procs are combat.ts's; here a fired proc does the rest, through the same descriptors (SF.PROC.post) the
@@ -647,6 +708,7 @@ export class World {
   private damagePlayer(a: Actor, dmg: number, by: string) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
+    if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
     if (a.hp <= 0) this.die(a, by);
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
@@ -1079,6 +1141,7 @@ export class World {
       return { r };
     };
     switch (cmd.op) {
+      case 'poison': return this.beginCoat(a, cmd.item, cmd.into);   // MP-05-02c: a poison potion on the weapon in hand or on food
       case 'equip': {
         const it = own(cmd.item); if (!it) return 'That item is gone.';
         const r = EQ.equipItem(ch, { uid: it.uid, slot: cmd.slot }); if (!r.ok) return cap1(r);
@@ -1299,6 +1362,7 @@ export class World {
     const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st);
     if (why) { if (a.task) this.endTask(a, null); return why; }
     if (a.craft) this.endCraft(a, null);   // MP-05-05: one task at a time (game.js P.task): a stroke replaces a batch
+    if (a.coat) this.endCoat(a, null);   // MP-05-02c: so does applying poison
     this.startTask(a, cmd.op === 'survey' ? 'survey' : 'gather', s, 0);
     return null;
   }
