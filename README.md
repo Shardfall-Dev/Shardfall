@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.205 — Online: Drain Mana, Mana Siphon and Paralyzing Bind (MP-05-06b)
+
+Online, three more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Mana spells and Paralyzing Bind"):
+
+- **Drain Mana** and **Mana Siphon** roll against the target's resist; on yourself Drain Mana spends your own mana. Creatures have no mana, so on them the spell only draws their anger ("no mana").
+- **Paralyzing Bind** holds a creature where it stands for 4 + 0.08 × Magery seconds (shortened by its resist), or yourself for about 2 s. Bosses cannot be bound, and anyone just freed from a bind is immune for 6 s.
+- Against other players all three wait for the PvP rules.
+
 ## v0.204 — Online: A Light for the Quay (MP-05-10c)
 
 Online, Quaywarden Brann's beacon errand now works too, on the offline game's rules (`docs/server/QUESTS.md`):

@@ -36,13 +36,13 @@ import type { Learned } from './combat';
 
 /* the effect kinds online today, and the target kinds a release may name */
 export const ONLINE_EFFECTS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'heal', 'cleanse', 'area_cleanse', 'poison',
-  'stat_bonus', 'stat_penalty', 'stat_penalty_area', 'armor_boon', 'area_armor_boon']);
+  'stat_bonus', 'stat_penalty', 'stat_penalty_area', 'armor_boon', 'area_armor_boon', 'mana_attack', 'mana_transfer', 'control']);
 export const MAGIC = { regenEvery: 20 };   // mana regeneration is applied once a second (20 ticks), a second's worth at a time
 
 export interface Prep { id: string; scroll: boolean; t0: number; t1: number; x0: number; y0: number; mp: number }
 export interface Held { id: string; scroll: boolean; until: number }
 /* mods: MG.applyStatMod's channels (until on the world clock); armor: Ward of Protection; nat: the natural stats last told */
-export interface Statuses { mods?: any; armor?: { v: number; until: number } | null; nat?: { str: number; dex: number; int: number } }
+export interface Statuses { mods?: any; armor?: { v: number; until: number } | null; nat?: { str: number; dex: number; int: number }; bindEnd?: number }
 export interface Casting extends Statuses { prep: Prep | null; held: Held | null; readyAt: number; rid: number }
 export const newCasting = (): Casting => ({ prep: null, held: null, readyAt: -1e9, rid: 0 });
 
@@ -67,7 +67,7 @@ export const prepItems = (sp: any, scroll: boolean): string[] => scroll ? [sp.sc
 export function refusePrep(SF: any, ch: any, sp: any, scroll: boolean, mana: number, c: Casting, now: number, ghost: boolean): string | null {
   const MG = SF.MAGERY, M = SF.SK.value(ch, 'magery');
   if (ghost) return 'Ghosts cannot cast.';
-  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, the area spells, Blink Step, Mark Rune, Rune Recall, Rune Gate, the chest spells, the walls with Dispel Field, the summons with the banishings, Conjure Rations, Night Sight and Restore Life.`;
+  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, the area spells, Blink Step, Mark Rune, Rune Recall, Rune Gate, the chest spells, the walls with Dispel Field, the summons with the banishings, Conjure Rations, Night Sight, Restore Life, the mana spells and Paralyzing Bind.`;
   if (c.prep) return 'You are already preparing a spell.';
   if (now < c.readyAt) return 'Your hands are still recovering.';
   if (!scroll && !MG.bookSpells(ch.pack).has(sp.id)) return SF.count(ch.pack, 'spellbook') ? `${sp.n} is not in your spellbook.` : `You need your spellbook to cast ${sp.n}.`;
@@ -185,4 +185,27 @@ export function areaBases(SF: any, sp: any, M: number, victims: { nid: number; d
   const pool = MG.rollBase(sp.id, M, rng);
   for (const s of MG.splitPool(pool, victims.map(v => ({ id: v.nid, dist: v.dist })))) base.set(s.id, s.share);
   return { pool, base };
+}
+
+/* MP-05-06b, the mana spells (magic.js manaSpell). One resist roll first (MG.resistChance at the spell's circle): a resist negates it.
+   Drain Mana takes the lesser of the target's mana and MG.drainAmount(M), and the caster gets none of it; Mana Siphon moves the
+   smallest of the target's mana, the caster's empty room and MG.vampAmount(M). has undefined: the target has no mana at all
+   (every creature today), told as none. */
+export function manaCast(SF: any, sp: any, M: number, R: number, rng: () => number, has: number | undefined, room: number): { n: number; resisted?: true; none?: true } {
+  const MG = SF.MAGERY;
+  if (rng() < MG.resistChance(sp.circle, M, R)) return { n: 0, resisted: true };
+  if (has === undefined) return { n: 0, none: true };
+  const n = sp.effect === 'mana_attack' ? Math.min(has, MG.drainAmount(M)) : Math.max(0, Math.min(has, room, MG.vampAmount(M)));
+  return { n: Math.max(0, Math.floor(n)) };
+}
+/* MP-05-06b, Paralyzing Bind (magic.js bindActor + magicTick): bosses cannot be bound; once a bind ends the actor is immune to the
+   next one for MG.CONTROL_IMMUNE s; a bind lasts MG.bindDuration (2 s on a character, 4 + 0.08 M on a creature, shortened by the
+   resist), rounded up to the tick. st keeps when the last bind ends (on the actor's own clock). dur 0: immune. */
+export function bindCast(SF: any, M: number, R: number, isPlayer: boolean, boss: boolean, st: { bindEnd?: number }, now: number): { dur: number; immune?: true } {
+  const MG = SF.MAGERY;
+  if (boss) return { dur: 0, immune: true };
+  if (st.bindEnd !== undefined && now >= st.bindEnd && now < st.bindEnd + MG.CONTROL_IMMUNE) return { dur: 0, immune: true };
+  const dur = MG.ceilTick(MG.bindDuration(isPlayer, M, R));
+  st.bindEnd = Math.max(st.bindEnd !== undefined && now < st.bindEnd ? st.bindEnd : 0, now + dur);
+  return { dur };
 }
