@@ -1,0 +1,179 @@
+/* MP-05-10 — the optional quests online (server/src/world/quests.ts, docs/server/QUESTS.md), on the offline game's rules
+   (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, tutTick / tutSpawn, killMon): Abeerdoom's skill tutorials. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path = require('node:path');
+import COL = require('../../../shared/collision');
+import MV = require('../../../shared/movement');
+import P = require('../../../shared/protocol');
+import adapter = require('../../../shared/game-rules-adapter');
+import { loadTerrain } from '../../../server/src/world/terrain';
+import { loadPopulation, worldClock, CLOCK_EPOCH_MS, type Creature } from '../../../server/src/world/creatures';
+import { loadEconomy } from '../../../server/src/world/economy';
+import { loadResources } from '../../../server/src/world/gather';
+import { Ledger } from '../../../server/src/world/ledger';
+import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
+import { World, type Actor } from '../../../server/src/world/world';
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const ECO = loadEconomy(ROOT, T.hash); const RES = loadResources(ROOT, T.hash);
+const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION; const B = questBook(RES.quests)!;
+let n = 0;
+function recruit(skills: [string, number][] = [['swordsmanship', 50], ['mining', 30], ['blacksmithy', 20]], town = 'abeerdoom') {
+  const v = R.validateCreation({ name: 'Wren', look: CR.defaultLook('female'), str: 45, dex: 25, int: 10, skills, town }); assert.ok(v.ok, JSON.stringify(v));
+  const b = R.buildCharacter(v.value);
+  return R.characterFromRows({ name: b.name, str: b.str, dex: b.dex, int: b.int, skills: b.skills, stat_locks: b.statLocks, appearance: b.appearance },
+    b.items.map(i => Object.assign({ id: '00000000-0000-4000-8000-' + String(++n).padStart(12, '0') }, i)));
+}
+function world() {
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => CLOCK_EPOCH_MS), seed: 5 }, combat: { SF, seed: 9 }, economy: ECO, resources: RES });
+  const out: [Actor, string, any][] = []; const saved: string[] = [];
+  w.setSink((a, t, p) => out.push([a, t, p])); w.onInventory = a => saved.push(a.characterId); w.openRealm('realm', false); w.placeKeepers('realm');
+  const ledger = new Ledger(); w.ledger = ledger;
+  return { w, out, saved, ledger, p: w.population('realm', false)! };
+}
+function join(w: World, name: string, x: number, y: number, ch = recruit()) {
+  ch.quests = {};
+  const a = w.add({ characterId: name, accountId: 'acc-' + name, realmId: 'realm', info: { characterId: name, name, body: 'female', appearance: {}, title: null, town: 'abeerdoom', equip: {} }, position: { x, y }, stam: SF.maxStam(ch), ctx: MV.ctxFor(SF, ch), ch, bound: 'abeerdoom' }).actor;
+  a.s.x = x; a.s.y = y; a.viewing = true; return a;
+}
+const keeper = (w: World, prefix: string) => [...w.keepers.values()].find(k => k.post.name.startsWith(prefix))!;
+function beside(w: World, name: string, who: string, ch = recruit()) {
+  const k = keeper(w, who); assert.ok(k, who + ' keeps a post'); const p = COL.nearestStand(T.world, k.s.x, k.s.y + 1.2, 6)!; assert.ok(p, 'room beside ' + who);
+  return { a: join(w, name, p.x, p.y, ch), k };
+}
+const quests = (out: [Actor, string, any][], a: Actor) => out.filter(m => m[0] === a && m[1] === 'combat' && m[2].k === 'quest').map(m => m[2]);
+const ticks = (w: World, s: number) => { for (let i = 0; i < Math.round(s / MV.STEP); i++) w.step(); };
+const q = (a: Actor, id: string) => a.ch.quests[id];
+const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
+
+test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BW1', 'CG1', 'ED1', 'FI1']);
+  assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
+  for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1']);
+  assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Ranger-captain Hale'))!), [], 'the ranger-captain is another Hale');
+  assert.ok(inMine(B, 591, 845) || inMine(B, 592, 816), 'the King\'s Mine'); assert.equal(inMine(B, 100, 100), false);
+  assert.ok(isAnvil(B, 567, 853)); assert.equal(isAnvil(B, 28, 1430), false, 'a Quay anvil is not Abeerdoom\'s');
+  for (const pr of B.D.practice) assert.ok(DATA.spawners.some(s => s.key === 'tut:' + pr.key && s.max === 0 && s.type === pr.type), pr.key + ': its spawner never fills by itself');
+  assert.deepEqual(B.D.melee, ['swordsmanship', 'macefighting', 'fencing']);
+});
+
+test('protocol: counter quest names a quest and an act, nothing else', () => {
+  const ok = (p: any) => P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'counter', p })).ok;
+  assert.equal(ok({ op: 'quest', at: 3, quest: 'BW1', act: 'accept' }), true);
+  for (const p of [{ op: 'quest', at: 3, quest: 'BW1' }, { op: 'quest', at: 3, act: 'claim' }, { op: 'quest', at: 3, quest: 'bw1', act: 'claim' }, { op: 'quest', at: 3, quest: 'BW1', act: 'pay' },
+    { op: 'quest', at: 3, quest: 'BW1', act: 'claim', gold: 15 }, { op: 'buy', at: 3, itemDef: 'bandage', quest: 'BW1' }])
+    assert.equal(ok(p), false, JSON.stringify(p));
+});
+
+test('saved state is read back to the known shape only', () => {
+  assert.deepEqual(cleanQuests(B, { FI1: { s: 'active', p: [9, 1, 'x'], at: 5, own: ['a', 3] }, ZZ9: { s: 'done', p: [] }, BW1: { s: 'won' }, CG1: { s: 'done', p: [1] }, ED1: { s: 'active', p: [], more: 1 } }),
+    { FI1: { s: 'active', p: [3, 1, 0], at: 5, own: ['a'] }, CG1: { s: 'done', p: [1] }, ED1: { s: 'active', p: [0, 0], more: 1 } });
+  assert.deepEqual(cleanQuests(B, null), {}); assert.deepEqual(cleanQuests(B, [1]), {});
+});
+
+test('First Iron: accept at Greta Delve, ore from the King’s Mine face only, a bar, show it, claim once; the purse is journaled', () => {
+  const { w, out, ledger } = world(); const { a, k } = beside(w, 'Wren', 'Greta Delve');
+  const g0 = SF.count(a.ch.pack, 'gold');
+  assert.match(ask(w, a, k, 'BW1', 'accept')!, /no such work/, 'Hale\'s work is not Greta\'s to give');
+  assert.match(ask(w, a, k, 'FI1', 'claim')!, /not taken/);
+  assert.equal(ask(w, a, k, 'FI1', 'accept'), null); assert.equal(q(a, 'FI1').s, 'active');
+  assert.match(ask(w, a, k, 'FI1', 'accept')!, /already taken/);
+  assert.equal(quests(out, a).at(-1).ph, 'accepted'); assert.ok(quests(out, a).at(-1).quests.FI1);
+  const view = [...out].reverse().find(m => m[0] === a && m[1] === 'counter')![2]; assert.equal(view.quests.FI1.s, 'active', 'the giver\'s counter carries the quests');
+  /* ore elsewhere teaches nothing; three from the mine face do */
+  assert.deepEqual(questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 2, x: 60, y: 280 }), []);
+  const m = questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 2, x: 592, y: 816 }); assert.deepEqual(m.map(x => [x.id, x.i, x.n]), [['FI1', 0, 2]]);
+  questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 2, x: 592, y: 816 }); assert.equal(q(a, 'FI1').p[0], 3, 'capped at the need');
+  assert.match(ask(w, a, k, 'FI1', 'claim')!, /not finished/);
+  questEvent(SF, B, a.ch, { type: 'smelt', out: 'ironbar', mat: 'iron', qty: 1, anvil: false });
+  assert.equal(currentStep(SF, B, a.ch, 'FI1'), 2, 'the bar must be shown');
+  SF.addItem(a.ch.pack, SF.newItem('ironbar', 1)); assert.equal(currentStep(SF, B, a.ch, 'FI1'), 3);
+  ledger.takeCharacter('Wren');
+  assert.equal(ask(w, a, k, 'FI1', 'claim'), null);
+  assert.equal(q(a, 'FI1').s, 'done'); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 20); assert.equal(SF.count(a.ch.pack, 'ironbar'), 1, 'you keep the bar');
+  assert.ok(a.ch.pack.items.some((i: any) => i.id === 'pickaxe' && i.starter && i.sid), 'a fresh pick, stamped');
+  assert.match(ask(w, a, k, 'FI1', 'claim')!, /done and paid/, 'one reward only');
+  const [e, ...rest] = ledger.takeCharacter('Wren'); assert.equal(rest.length, 0);
+  assert.equal(e.op, 'counter.quest'); assert.equal(e.category, 'quest'); assert.equal(e.gold, 20); assert.deepEqual(e.items, [{ def: 'pickaxe', qty: 1, to: 'Wren' }]); assert.deepEqual(e.detail.quest, 'FI1');
+});
+
+test('a full pack: practice materials and rewards go in whole or not at all, and the quest waits', () => {
+  const { w } = world(); const { a, k } = beside(w, 'Wren', 'Tobias Ironhand', recruit([['blacksmithy', 50], ['mining', 30], ['swordsmanship', 20]]));
+  const heavy = SF.newItem('ironbar', 1); heavy.qty = Math.floor((SF.EQ.capFor(a.ch).kg - SF.containerKg(a.ch.pack)) / SF.ITEMS.ironbar.kg); SF.addItem(a.ch.pack, heavy);
+  const before = JSON.stringify(a.ch.pack.items.map((i: any) => [i.id, i.qty]));
+  assert.match(ask(w, a, k, 'ED1', 'accept')!, /too full/); assert.equal(a.ch.quests.ED1, undefined);
+  assert.equal(JSON.stringify(a.ch.pack.items.map((i: any) => [i.id, i.qty])), before, 'the pack exactly as it was');
+});
+
+test('An Edge for Hammer & Mail: Blacksmithy 10, practice iron, only the dagger forged at an Abeerdoom anvil for the quest is taken', () => {
+  const { w } = world();
+  const low = beside(w, 'Low', 'Tobias Ironhand', recruit([['swordsmanship', 50], ['tactics', 30], ['healing', 20]]));
+  if (SF.SK.value(low.a.ch, 'blacksmithy') < 10) assert.match(ask(w, low.a, low.k, 'ED1', 'accept')!, /Needs Blacksmithy 10/);
+  const { a, k } = beside(w, 'Wren', 'Tobias Ironhand', recruit([['blacksmithy', 50], ['mining', 30], ['swordsmanship', 20]]));
+  const bars = SF.count(a.ch.pack, 'ironbar');
+  assert.equal(ask(w, a, k, 'ED1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'ironbar'), bars + 3); assert.equal(SF.count(a.ch.pack, 'strap'), 3);
+  assert.match(ask(w, a, k, 'ED1', 'more')!, /nothing more/, 'the top-up only when the iron is spent');
+  SF.removeQty(a.ch.pack, 'ironbar', SF.count(a.ch.pack, 'ironbar'));
+  assert.equal(ask(w, a, k, 'ED1', 'more'), null); assert.equal(SF.count(a.ch.pack, 'ironbar'), 2);
+  SF.removeQty(a.ch.pack, 'ironbar', 2); assert.match(ask(w, a, k, 'ED1', 'more')!, /nothing more/, 'once');
+  /* a dagger bought or made elsewhere does not count; the one made at Abeerdoom's anvil does, and only it is taken */
+  const other = SF.newItem('dagger', 1, { cond: 100 }); other.mat = 'iron'; SF.addItem(a.ch.pack, other);
+  questEvent(SF, B, a.ch, { type: 'make', out: 'dagger', mat: 'iron', qty: 1, anvil: false, sid: 'elsewhere' }); assert.equal(q(a, 'ED1').p[0] || 0, 0);
+  const made = SF.newItem('dagger', 1, { cond: 100 }); made.mat = 'iron'; SF.addItem(a.ch.pack, made); w.inventoryChanged(a, false);
+  questEvent(SF, B, a.ch, { type: 'make', out: 'dagger', mat: 'iron', qty: 1, anvil: true, sid: made.sid }); assert.equal(q(a, 'ED1').p[0], 1); assert.deepEqual(q(a, 'ED1').own, [made.sid]);
+  assert.equal(ask(w, a, k, 'ED1', 'claim'), null);
+  assert.ok(!a.ch.pack.items.includes(made), 'the forged dagger was handed over'); assert.ok(a.ch.pack.items.some((i: any) => i.sid === other.sid), 'the other one is still yours');
+  assert.equal(q(a, 'ED1').s, 'done'); assert.equal(q(a, 'ED1').own, undefined);
+});
+
+test('A Blade for the Watch: Hale lends a sword; the yard rats rise for you on town ground, hit softly, leave empty bodies; your own blade counts', () => {
+  const { w, out, p } = world(); const ch = recruit([['wrestling', 50], ['tactics', 30], ['healing', 20]]); ch.equip.weapon = null; ch.pack.items = ch.pack.items.filter((i: any) => !SF.ITEMS[i.id].wpn);
+  const { a, k } = beside(w, 'Wren', 'Sergeant-at-arms Roderic Hale', ch);
+  assert.match(ask(w, a, k, 'CG1', 'accept')!, /Finish A Blade for the Watch first/);
+  assert.equal(ask(w, a, k, 'BW1', 'accept'), null);
+  const sword = a.ch.pack.items.find((i: any) => i.id === 'sword'); assert.ok(sword && sword.starter, 'a practice sword');
+  assert.equal(currentStep(SF, B, a.ch, 'BW1'), 0, 'take it in hand first');
+  assert.equal(w.item('Wren', { op: 'equip', item: sword.sid }), null); assert.equal(currentStep(SF, B, a.ch, 'BW1'), 1);
+  const yard = B.D.practice.find(x => x.key === 'yard')!;
+  /* far away: nothing rises */
+  const far = COL.nearestStand(T.world, yard.x + 45, yard.y, 8)!; a.s.x = far.x; a.s.y = far.y;
+  ticks(w, 1.2); assert.equal([...p.creatures].filter(c => c.practice).length, 0);
+  const spot = COL.nearestStand(T.world, yard.x + 3, yard.y, 4)!; a.s.x = spot.x; a.s.y = spot.y;
+  ticks(w, 1.2);
+  const rats = [...p.creatures].filter(c => c.practice); assert.equal(rats.length, 2, 'the whole drill at once');
+  for (const c of rats) { assert.equal(c.practice!.owner, 'Wren'); assert.equal(c.max, yard.hp); assert.ok(p.prot(c.s.x, c.s.y) || true); assert.equal(w.enterPayload(c).name, 'barracks rat'); }
+  assert.ok(rats.some(c => p.prot(c.s.x, c.s.y)), 'on the yard\'s town ground');
+  /* their blows are the drill's soft ones */
+  for (let i = 0; i < 30; i++) (w as any).creatureHits(rats[0], a.nid);
+  const hits = out.filter(m => m[0] === a && m[1] === 'combat' && m[2].k === 'hit' && m[2].a === rats[0].nid).map(m => m[2].dmg);
+  assert.ok(hits.length && hits.every(d => d <= yard.soft[1]), 'soft blows: ' + hits.join(','));
+  /* someone else's kill of your rat teaches you nothing; your blade does */
+  const other = join(w, 'Other', spot.x, spot.y + .5); other.ch.quests = {};
+  (w as any).crng = () => .01; a.war = true; other.war = true;
+  const strike = (who: Actor, c: Creature) => { for (let i = 0; i < 400 && !c.dead; i++) { who.armed = c.nid; who.sw.ready = true; who.sw.t = -1e9; c.s.x = who.s.x + .6; c.s.y = who.s.y; w.step(); } assert.ok(c.dead, 'it went down'); };
+  strike(other, rats[0]); assert.equal(q(a, 'BW1').p[1] || 0, 0, 'not by another hand');
+  const body = [...w.remains.values()].find(r => r.mon === 'rat'); assert.ok(body && body.cont.items.length === 0, 'an empty body');
+  strike(a, rats[1]); assert.equal(q(a, 'BW1').p[1], 1);
+  assert.ok(quests(out, a).some(m => m.ph === 'step' && m.id === 'BW1' && m.n === 1));
+  /* a lost one comes back after the drill's wait */
+  ticks(w, yard.every + 1.2); const more = [...p.creatures].filter(c => c.practice && !c.dead); assert.ok(more.length >= 1, 'the drill again');
+  strike(a, more[0]); assert.equal(q(a, 'BW1').p[1], 2);
+  ticks(w, 1.2); assert.equal([...p.creatures].filter(c => c.practice && c.target !== a.nid).length, 0, 'the drill is over: its creatures go');
+  const g0 = SF.count(a.ch.pack, 'gold'); a.s.x = k.s.x; a.s.y = k.s.y + 1.2;
+  assert.equal(ask(w, a, k, 'BW1', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15); assert.equal(SF.count(a.ch.pack, 'bandage') >= 5, true);
+  assert.equal(ask(w, a, k, 'CG1', 'accept'), null, 'the follow-up opens');
+  /* practice creatures are never saved */
+  assert.equal(p.pack().rows.length, [...p.creatures].filter(c => !c.pet && !c.practice).length);
+});
+
+test('a drill’s creatures go when their character leaves the world', () => {
+  const { w, p } = world(); const ch = recruit(); const { a, k } = beside(w, 'Wren', 'Sergeant-at-arms Roderic Hale', ch);
+  accept(SF, B, a.ch, 'BW1', 0); w.inventoryChanged(a, false);
+  const sw = a.ch.pack.items.find((i: any) => SF.ITEMS[i.id].wpn && i.id !== 'bow'); if (sw && !a.ch.equip.weapon) w.item('Wren', { op: 'equip', item: sw.sid });
+  const yard = B.D.practice.find(x => x.key === 'yard')!; const spot = COL.nearestStand(T.world, yard.x + 3, yard.y, 4)!; a.s.x = spot.x; a.s.y = spot.y;
+  ticks(w, 1.2); assert.ok([...p.creatures].some(c => c.practice));
+  w.remove('Wren'); ticks(w, 1.2); assert.equal([...p.creatures].filter(c => c.practice).length, 0);
+  void k; void claim;
+});

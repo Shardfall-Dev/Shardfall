@@ -51,6 +51,7 @@ import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, deco
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
+import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -98,7 +99,7 @@ export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostRet
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
 export type Body = Actor | Creature | Remains | Keeper;
-export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number }
+export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string }   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
 /* MP-01-04: the answer to a command that threw and was put back, and the error when even that failed */
@@ -180,6 +181,8 @@ export class World {
   private eco: EconomyData | null = null;
   /* MP-04-05 / MP-05-04: where the resource nodes are (server/data/resources.*), and each realm's nodes (game.js RES) */
   private res: ResourceData | null = null;
+  readonly quests: QuestBook | null = null;   // MP-05-10
+  private drills = new Map<string, number>();   // MP-05-10: character + drill → when its practice creatures may come again (tutTick c.next)
   readonly nodes = new Map<string, Nodes>();
   onTrade: (t: Trade) => void = () => {};
   /* a command the world tick ran itself (a gathering stroke) could not be undone: the gateway stops serving, as for a client's */
@@ -252,12 +255,13 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, drillsRisen: 0, drillsGone: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
     if (opts.economy && opts.combat) this.eco = opts.economy;
     if (opts.resources && opts.combat) this.res = opts.resources;
+    this.quests = this.res && opts.economy ? questBook(this.res.quests) : null;   // MP-05-10: the optional quests (their givers are counter keepers)
     /* MP-05-09g: Wyrmhold's blood channels slow a wader (shared/movement.js); set on the ground before any realm view is made, so
        every realm shares them, and sent in the welcome (wades) so the client's prediction slows on the same steps */
     if (terrain && this.res) COL.setWades(terrain.world, this.res.wades);
@@ -411,7 +415,7 @@ export class World {
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}) }; }   // MP-03-03: never the items
-  creaturePayload(c: Creature) { const pt = c.pet; return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}) }; }   // MP-05-07: a pet says whose
+  creaturePayload(c: Creature) { const pt = c.pet; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}) }; }   // MP-05-07: a pet says whose
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
@@ -450,6 +454,8 @@ export class World {
       if (this.fixturesOn && this.tick % 20 === 0 && (this.fixturesBy.size || this.fxFading.size)) this.guard('fixtures', () => this.fixtureStep());
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
       if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
+      // 1a'''. practice creatures rise beside a character on an optional quest's drill and go when it ends (MP-05-10)
+      if (this.quests && this.populations.size && this.tick % 20 === 5) this.guard('drills', () => this.drillStep());
       // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. taming attempts finish (MP-05-07)
@@ -571,8 +577,12 @@ export class World {
     this.event(a.realmId, c.s.x, c.s.y, { k: r.hit ? 'hit' : 'miss', a: a.nid, t: c.nid, dmg: r.dmg, ward: r.ward || undefined, hp: hpAfter, max: c.max, w: fam, proc: r.proc || undefined });
     if (r.hit && hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
+    const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill); }
+    /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
+       spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
+    if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
     if (r.hit && r.dmg > 0) this.venomHit(a, p, c, r);   // MP-05-02c: a loaded blade poisons through the wound
     if (r.proc) this.procHit(a, p, c, r);
     /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
@@ -691,7 +701,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding'); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice); }
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -754,7 +764,8 @@ export class World {
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
     /* MP-05-06b: Rebounding Armor meets a creature's own melee blow (game.js applyBlow: not a bolt, not a ranged creature's shot) */
     const mx: any = this.blowMods(c, a); if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
-    const r = creatureBlow(SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
+    const soft = !dmg && c.practice ? c.practice.soft : null;   // MP-05-10: a practice creature hits for less (game.js monStrike m.soft)
+    const r = creatureBlow(SF, dmg || soft ? Object.assign({}, c.d, { dmg: dmg || soft }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg)), rb = r.rebound;
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
@@ -989,7 +1000,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice); }
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -1606,7 +1617,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice); }
   }
   /* ---------- items in transit (MP-02-03) ---------- */
   setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) { this.settling.clear(); this.taken.clear(); } }
@@ -1640,9 +1651,9 @@ export class World {
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string) {
-    const items = rollLoot(this.SF, d, this.crng);
-    const lvl = this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false) {
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng);   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+    const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, mon: type, killer } }); }   // a source, written with the ground row that first holds it
   }
@@ -2075,6 +2086,7 @@ export class World {
     if (o.added.length || o.broke) {
       if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'gather.' + s.skill, items: o.added.map(i => ({ def: i.def, qty: i.qty, to: a.characterId })).concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId } as any] : []),
         detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}) });
+      if (o.item && o.qty) this.questHappened(a, { type: 'harvest', skill: s.skill, mat: o.mat ?? null, qty: o.qty, x: s.x, y: s.y }, true);   // MP-05-10 (game.js finishStroke questEvent): saved with the same write
       this.inventoryChanged(a, true, !!o.lookChanged);
     } else if (o.worn) { a.invDirty = true; this.sink(a, 'inv', inventoryOf(a.ch)); }   // a tool's use: saved with the next save, like wear
     if (o.exhausted) this.event(a.realmId, s.x + .5, s.y + .5, { k: 'node', x: s.x, y: s.y, empty: true });
@@ -2160,6 +2172,11 @@ export class World {
         .concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId }] : []),
       detail: Object.assign({ recipe: pl.r.id, success: !!o.success }, pl.mat ? { mat: pl.mat } : {}, pl.sec ? { sec: pl.sec } : {}, o.exceptional ? { exceptional: true } : {}, o.broke ? { broke: o.broke.def } : {}) });
     this.inventoryChanged(a, true, !!o.lookChanged);   // stamps the new piece (its sid) and saves at once, with the journal row
+    /* MP-05-10 (game.js finishCraft questEvent): a piece made counts for a quest step; stamped above, so the piece's id is known, and
+       the quest state goes into the write just asked for (it snapshots when its turn comes) */
+    const it = o.success && o.items && o.items[0];
+    if (it && this.quests) { const st = stationFor(this.res!.stations, pl.r, a.s.x, a.s.y).st;
+      this.questHappened(a, { type: pl.r.cat === 'Smelt' ? 'smelt' : 'make', out: pl.r.out, mat: this.SF.matOf(it) || null, qty: it.qty, anvil: !!st && st[0] === 'anvil' && isAnvil(this.quests, st[1], st[2]), sid: it.sid }, true); }
     return o;
   }
   private repairCommand(a: Actor, it: any): Repaired {
@@ -2658,8 +2675,9 @@ export class World {
     const SF = this.SF, base = { nid: k.nid, kind: k.post.kind, role: k.post.role, name: k.post.name };
     if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') });
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
-    if (k.post.kind === 'trainer') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') });
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post), offers: offersFor(SF, this.eco!, a.ch), gold: SF.count(a.ch.pack, 'gold') }, teach);
+    const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
+    if (k.post.kind === 'trainer') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post), offers: offersFor(SF, this.eco!, a.ch), gold: SF.count(a.ch.pack, 'gold') }, teach, work);
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
@@ -2673,11 +2691,11 @@ export class World {
     const why = this.counterOp(characterId, cmd);
     if (!why && this.invSeq !== seq) {
       const d = goldOf(SF, a.ch) - g0, dp = SF.count(a.ch.pack, 'gold') - p0;
-      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : null;
+      const category: Category | null = cmd.op === 'buy' ? 'shop_buy' : cmd.op === 'sell' ? 'shop_sell' : cmd.op === 'train' ? 'training' : cmd.op === 'quest' ? 'quest' : null;   // MP-05-10: a quest's purse is a source
       const items: ItemMove[] = cmd.op === 'buy' ? [{ def: String(cmd.itemDef), qty: cmd.qty ?? 1, to: characterId }]
-        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : [];
+        : cmd.op === 'sell' && soldDef ? [{ sid: cmd.item, def: soldDef, qty: cmd.qty ?? 1, from: characterId }] : cmd.op === 'deposit' || cmd.op === 'withdraw' ? this.bankMove(a.ch, cmd) : cmd.op === 'quest' ? this.questMoves : [];
       this.ledger.character(characterId, { realm: a.realmId, op: 'counter.' + cmd.op, category: category && d ? category : null, gold: category ? d : 0, moves: { [characterId]: d }, items,
-        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}) });
+        detail: Object.assign({ keeper: k ? k.post.key : null }, dp !== d ? { pack: dp, bank: d - dp } : {}, cmd.op === 'train' && cmd.skill ? { skill: cmd.skill } : {}, cmd.op === 'quest' ? { quest: cmd.quest, act: cmd.act } : {}, cmd.op === 'depositworn' && cmd.slot ? { slot: cmd.slot } : {}) });
     }
     return why;
   }
@@ -2692,6 +2710,7 @@ export class World {
     const k = this.keepers.get(cmd.at); if (!k || k.realmId !== a.realmId) return 'There is no one at that counter.';
     if (Math.hypot(k.s.x - a.s.x, k.s.y - a.s.y) > this.eco.reach + .5) return 'You are no longer at the counter.';
     const SF = this.SF, ch = a.ch, post = k.post;
+    if (cmd.op === 'quest') return this.questCounter(a, k, cmd);   // MP-05-10
     const bankOnly = ['deposit', 'depositgold', 'depositworn', 'withdraw'], shopOnly = ['buy', 'sell'];
     if (bankOnly.includes(cmd.op) && post.kind !== 'bank') return 'This keeper keeps no bank.';
     if (shopOnly.includes(cmd.op) && post.kind !== 'shop') return 'This keeper does not trade.';
@@ -2713,6 +2732,65 @@ export class World {
     this.sink(a, 'counter', this.counterView(a, k));
     this.onTrade({ characterId, op: cmd.op, keeper: post.key, itemDef: cmd.itemDef || r.skill, qty: cmd.qty ?? (r.skill ? (r.to! - r.from!) : undefined), gold: r.gold });
     return null;
+  }
+  /* ---------- MP-05-10: the optional quests (server/src/world/quests.ts, docs/server/QUESTS.md) ----------
+     Accept, claim and the top-up of practice iron are counter commands at the giver (op 'quest', act 'accept' | 'claim' | 'more'):
+     confirmed after commit like a purchase, journaled (a claim's purse is a 'quest' source), and the quest state goes into the
+     same write as the items, so a reward is paid once. */
+  private questMoves: ItemMove[] = [];
+  private questCounter(a: Actor, k: Keeper, cmd: CounterCmd): string | null {
+    const B = this.quests, d = B && cmd.quest ? B.byId.get(cmd.quest) : undefined;
+    this.questMoves = [];
+    if (!B || !d || !givesAt(d, k.post)) return 'There is no such work here.';
+    const SF = this.SF, ch = a.ch;
+    const r: QResult = cmd.act === 'accept' ? questAccept(SF, B, ch, d.id, Date.now() / 1000) : cmd.act === 'claim' ? questClaim(SF, B, ch, d.id) : cmd.act === 'more' ? questMore(SF, B, ch, d.id) : { ok: false, reason: 'Unknown quest command.' };
+    if (!r.ok) return r.reason;
+    this.questMoves = r.given.filter(g => g.id !== 'gold').map(g => ({ def: g.id, qty: g.qty, to: a.characterId } as ItemMove)).concat(r.taken.map(t => ({ def: t.def, qty: t.qty, sid: t.sid, from: a.characterId })));
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'quest', ph: cmd.act === 'accept' ? 'accepted' : cmd.act === 'claim' ? 'done' : 'more', id: d.id, msg: r.msg, quests: questsOf(ch) });
+    this.sink(a, 'counter', this.counterView(a, k));
+    this.onTrade({ characterId: a.characterId, op: 'quest.' + cmd.act, keeper: k.post.key, itemDef: d.id, gold: r.gold || undefined });
+    if (cmd.act === 'accept') this.drills.delete(a.characterId);
+    return null;
+  }
+  /* what the server resolved for this character moved a quest step (game.js questEvent). saved: inside a command whose write
+     carries the quest state; else (a kill) the character's next progress save does */
+  private questHappened(a: Actor, e: QEvent, saved = false) {
+    if (!this.quests || !a.ch || !a.ch.quests) return;
+    const moved: Moved[] = questEvent(this.SF, this.quests, a.ch, e); if (!moved.length) return;
+    if (!saved) a.dirty = true;
+    for (const m of moved) this.sink(a, 'combat', { k: 'quest', ph: 'step', id: m.id, i: m.i, n: m.n, need: m.need, done: m.done, ready: m.ready, quests: questsOf(a.ch) });
+  }
+  /* game.js tutTick, once a second: a character on a drill's step and within its reach of the spot gets the drill's creatures (a
+     lost one comes back after the drill's wait); a creature whose character left the step, went far, or left the world goes,
+     unless it is still fighting that character */
+  private practiceLive = new Map<number, { c: Creature; p: Population }>();
+  private drillStep() {
+    const B = this.quests!, SF = this.SF;
+    for (const [nid, { c, p }] of this.practiceLive) {
+      const dr = c.practice!, a = this.actors.get(dr.owner), P0 = B.D.practice.find(x => x.key === dr.key);
+      if (c.dead || !p.byNid.has(nid)) { this.practiceLive.delete(nid); continue; }
+      const keep = !!a && !!a.ch && !!P0 && a.realmId === c.realmId && !a.ghost && drillOn(SF, B, a.ch, P0) && Math.hypot(a.s.x - P0.x, a.s.y - P0.y) <= P0.near * 2.5;
+      if (!keep && !(a && c.target === a.nid && !a.ghost && a.realmId === c.realmId)) { p.banish(c); this.practiceLive.delete(nid); this.stats.drillsGone++; }
+    }
+    for (const a of this.actors.values()) {
+      if (!a.ch || a.ghost || !a.ch.quests) continue;
+      const p = this.populations.get(a.realmId); if (!p) continue;
+      for (const P0 of B.D.practice) {
+        if (!drillOn(SF, B, a.ch, P0) || Math.hypot(a.s.x - P0.x, a.s.y - P0.y) > P0.near) continue;
+        let mine = 0; for (const v of this.practiceLive.values()) if (v.c.practice!.owner === a.characterId && v.c.practice!.key === P0.key) mine++;
+        const key = a.characterId + '|' + P0.key;
+        if (mine >= P0.n || this.now < (this.drills.get(key) ?? -1e9)) continue;
+        this.drills.set(key, this.now + P0.every);   // the whole drill at once; a lost one comes back after `every` seconds
+        for (let i = 0, j = mine; i < 14 && j < P0.n; i++) {   // game.js tutSpawn's places around the spot
+          const ang = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = P0.x + Math.cos(ang) * r, y = P0.y + Math.sin(ang) * r;
+          if (Math.hypot(a.s.x - x, a.s.y - y) < 1.2) continue;
+          let crowd = false; this.near(a.realmId, x, y, .8, b => { if (b.kind === 'creature' || b.kind === 'npc' || b.kind === 'player') crowd = true; }); if (crowd) continue;
+          const c = p.practiceAt(P0.key, x, y, { owner: a.characterId, hp: P0.hp, soft: P0.soft, name: P0.name });
+          if (c) { this.practiceLive.set(c.nid, { c, p }); this.stats.drillsRisen++; j++; }
+        }
+      }
+    }
   }
   /* ---------- MP-01-04 (R-10): a value command is all or nothing in memory ----------
      An item or counter command changes the character's containers, the ground near it, what is in transit and its drop

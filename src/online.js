@@ -392,8 +392,31 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource() };
 }
+/* MP-05-10: the optional quests online, as data for the server (server/src/world/quests.ts holds what each step counts, keyed by
+   quest and step): Abeerdoom's skill tutorials (game.js GQD entries with a town: Greta Delve's First Iron, Hale's A Blade for the
+   Watch and The Cemetery Gate, Tobias Ironhand's An Edge for Hammer & Mail). The Quay's guild quests (Dena, Mara) wait for their
+   givers to keep posts online. Also: what the steps need to know about the world (the King's Mine face, game.js abMineAt; the
+   Abeerdoom anvils, the ED1 step's e.town / e.stn), the practice creatures (TUT_PRACTICE at TUT_SPOT), the melee families Hale
+   drills (TUT_MELEE) and the one top-up of practice iron (GQ_MORE). */
+function onQuestSource() {
+  const r2 = v => Math.round(v * 100) / 100, ids = Object.keys(GQD).filter(id => GQD[id].town === 'abeerdoom').sort();
+  const quests = ids.map(id => { const d = GQD[id];
+    return { id, n: d.n, npc: d.npc, town: d.town, giver: d.giver || null, skill: d.skill, min: d.min, after: d.after || null,
+      grant: (d.grant || []).map(g => Object.assign({ id: g.id, qty: g.qty || 1 }, g.starter ? { starter: true } : {}, g.ifNone ? { ifNone: true } : {})),
+      reward: { gold: d.reward.gold || 0, items: (d.reward.items || []).map(i => Object.assign({ id: i.id, qty: i.qty || 1 }, i.starter ? { starter: true } : {})) },
+      steps: d.steps.map(s => s.need ? { need: s.need } : s.deliver ? { deliver: Object.assign({}, s.deliver) } : s.have ? { have: true } : { show: true }) }; });
+  const Mi = typeof AB_PLAN !== 'undefined' && AB.mine ? AB_PLAN.mine.rect : null; let mine = null;
+  if (Mi) { const M8 = AB.mine; let b = ''; for (let i = 0; i < M8.length; i++) b += String.fromCharCode(M8[i] ? 1 : 0); mine = { rect: Mi.slice(), mask: btoa(b) }; }   // 1: a King's Mine tile (mountain face or floor)
+  const anvils = STATIONS.filter(t => t.k === 'anvil' && t.town === 'abeerdoom').map(t => [t.x, t.y]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  const practice = Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k]();
+    return { key: k, q: c.q, step: c.step, type: c.type, n: c.n, name: c.name, hp: c.hp, soft: c.soft.slice(), near: c.near, every: c.every, x: r2(at.x), y: r2(at.y) }; });
+  return { quests, mine, anvils, practice, melee: TUT_MELEE.slice(), more: JSON.parse(JSON.stringify(GQ_MORE)) };
+}
+/* MP-05-10: one spawner for each practice drill that never fills by itself (max 0, like a summoned kind's): the server raises the
+   drill's creatures beside the one character on that step (they are never saved), at the drill's spot */
+function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean); }
 /* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
 function onWadeSource() { const r = v => Math.round(v * 100) / 100; return typeof WHS !== 'undefined' ? WHS.channels.map(c => [r(c.x0), r(c.y0), r(c.x1), r(c.y1)]) : []; }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
@@ -469,6 +492,7 @@ function onPopulationSource() {
   for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
   for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
   for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
+  for (const o of onPracticeSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-10
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -505,9 +529,9 @@ const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror
 const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
 const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper doll, B / I the backpack
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot']);   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
+const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train']);   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore']);   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -522,7 +546,7 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0;
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; owQuestState(ch.quests || {}); P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); owFields(world, w.fields); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
@@ -705,6 +729,7 @@ function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
+  if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
@@ -1368,6 +1393,7 @@ function owCounter(p) {
   const W = ONW, e = W.remotes.get(p.nid); if (!e || e.kind !== 'npc') return;
   W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold };
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
+  if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
   P.talkTo = e; const want = p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : 'shop';   // a teacher's lessons: the game's trainer panel (Server Trainers v1)
   if (PANEL !== want) { openPanel(want); try { snd('ui.open'); } catch (x) { } } else renderPanel();
 }
@@ -1385,6 +1411,20 @@ function owCounterAct(a, d) {
   if (a === 'train') { if (!d.k || !P.skills[d.k]) return; if (d.t !== undefined) TRUI[d.k] = +d.t; const q = trainQuoteUI(d.k); if (!q.ok) return log(q.reason, '#ffb070');
     send({ op: 'train', skill: d.k, upTo: trainTo(d.k) }); delete TRUI[d.k]; return; }   // a lesson to the value the player chose: the server prices it and takes the gold
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
+  if (OW_QUEST_ACTS[a] && d.q) send({ op: 'quest', quest: d.q, act: OW_QUEST_ACTS[a] });   // MP-05-10: the quest panel's Accept, claim and practice-iron buttons
+}
+/* ---------- MP-05-10: the optional quests online (docs/server/QUESTS.md) ----------
+   The server keeps each character's quest state and is told nothing but Accept / claim / more at the giver; the game's own quest
+   blocks, journal, tracker and guide arrow draw from Q().guild, which mirrors what the server sent. */
+const OW_QUEST_ACTS = { gqacc: 'accept', gqclaim: 'claim', gqmore: 'more' };
+function owQuestState(qs) { if (!qs || typeof qs !== 'object') return; Q().guild = JSON.parse(JSON.stringify(qs)); }
+function owQuest(p) {
+  owQuestState(p.quests); const d = GQD[p.id];
+  if (p.msg) log(p.msg, p.ph === 'done' ? '#7ee08a' : p.ph === 'more' ? '#b6a68a' : '#ffe08a');
+  if (p.ph === 'accepted') { if (d) P.cx.track = p.id; try { snd('quest.accept'); } catch (e) { } }
+  if (p.ph === 'done') { if (P.cx.track === p.id) P.cx.track = null; if (d) for (const k of d.reward.pins || []) try { addPin(k); } catch (e) { } try { snd('quest.complete'); } catch (e) { } }
+  if (p.ph === 'step' && d) { const s = d.steps[p.i]; if (p.done && s) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); if (p.ready) { const g = GUILDS.find(x => x.k === d.guild); log(`${d.n}: return to ${(d.giver || (g && g.who) || 'the mentor').split(',')[0]}.`, '#ffe08a'); } }
+  if (PANEL) renderPanel(true); refreshHud();
 }
 /* war mode online (v0.67): the stance is shown here; the server swings only while you are armed, and arming always takes the
    stance. Since v0.81 the server keeps the stance too (protocol v8 war { on }): it swings only in war mode, and peace stands the

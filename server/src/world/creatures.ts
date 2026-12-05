@@ -114,6 +114,10 @@ export interface Creature {
   pet?: PetState; held?: number;
   /* MP-05-07b: Herding (game.js m.lured): walking to a spot on the population's clock, until it is hurt or the time is up. Not saved. */
   lured?: { x: number; y: number; t0: number; until: number; arrived?: boolean };
+  /* MP-05-10 (server/src/world/quests.ts, game.js tutSpawn): a practice creature of an optional quest's drill, raised for one
+     character on that step: its own name, softer blows (soft: the damage range), town ground under its feet, an empty body,
+     and never saved. Only its owner's own weapon earns the step. */
+  practice?: { owner: string; key: string; soft: [number, number]; name: string };
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
@@ -179,7 +183,7 @@ export class Population {
   }
   /* a pet walks where its owner walks: protected (town) ground keeps out only the wild (game.js canStand: kind 'mon') */
   petStand(x: number, y: number) { return COL.canStand(this.terrain.world, x, y); }
-  private foot(c: Creature, x: number, y: number) { return c.pet ? this.petStand(x, y) : this.stand(x, y); }
+  private foot(c: Creature, x: number, y: number) { return c.pet || c.practice ? this.petStand(x, y) : this.stand(x, y); }   // MP-05-10: a practice drill stands in the yard, on town ground
   private moveBy(c: Creature, dx: number, dy: number) {
     let moved = 0;
     if (dx && this.foot(c, c.s.x + dx, c.s.y)) { c.s.x += dx; moved += Math.abs(dx); }
@@ -255,6 +259,13 @@ export class Population {
   spawnAt(key: string, x: number, y: number): Creature | null {
     const s = this.spawners.find(o => o.key === key); if (!s || !this.stand(x, y)) return null;
     return this.born(s, x, y, 0, x, y, null);
+  }
+  /* MP-05-10 (game.js tutSpawn): a practice creature of drill `key` for one character, at a point it can stand on (town ground
+     too), with the drill's life, name and soft blows. Its spawner never fills by itself (max 0); it is never saved (pack). */
+  practiceAt(key: string, x: number, y: number, o: { owner: string; hp: number; soft: [number, number]; name: string }): Creature | null {
+    const s = this.spawners.find(v => v.key === 'tut:' + key); if (!s || !this.petStand(x, y)) return null;
+    const c = this.born(s, x, y, Math.floor(this.rng() * 8), x, y, null);
+    c.hp = c.max = Math.max(1, o.hp); c.practice = { owner: o.owner, key, soft: o.soft, name: o.name }; return c;
   }
   /* a saved place is rounded to 0.1 m (SIM.packCreatures): a creature that stood just inside a collider's edge comes back on the
      nearest standable point that rounds to the same saved place, instead of being sent home (v0.94) */
@@ -527,8 +538,8 @@ export class Population {
   /* the population as the offline save's creature rows, each spawner's seconds to its next spawn, and the dice */
   pack(): PopulationSave {
     const packNo = new Map<Creature, number>(); let n = 0;
-    for (const c of this.creatures) if (!c.pet && c.leader && this.creatures.has(c.leader) && !packNo.has(c.leader)) packNo.set(c.leader, ++n);
-    const list = [...this.creatures].filter(c => !c.pet).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
+    for (const c of this.creatures) if (!c.pet && !c.practice && c.leader && this.creatures.has(c.leader) && !packNo.has(c.leader)) packNo.set(c.leader, ++n);
+    const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
       pack: packNo.get(c.leader && this.creatures.has(c.leader) ? c.leader : c) || 0, lead: packNo.has(c) }));
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
