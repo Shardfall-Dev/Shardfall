@@ -6,7 +6,7 @@
    thousands of points, that canStand here answers exactly as the game's canStand does (with every door open).
    Rules (game.js v0.36, players): a 0.26-tile body; blocked by wall / prop rectangles (ECOL) the body overlaps; by a blocking
    tile (BLK) under any body corner unless the tile is "soft" (trees, rock faces, reeds: only their trunk or boulder blocks);
-   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent online (v1).
+   and by a soft tile's trunk square (half-size SOFT[t]) within reach. Doors are open and magic fields absent in a fresh world.
    Stairs (MP-05-01): the world also carries the game's stair links (src/game.js STAIRS: dungeon stairs between the surface and
    the LEVELS pockets, and house stairs to the upper floors of src/storeys.js), [x, y, toX, toY, kind] with kind 0 a dungeon
    stair and 1 a house stair. They are part of the world's hash, so a client and a server that disagree on a stair never meet.
@@ -14,7 +14,10 @@
    [x, y, axis, x0, y0, x1, y1]: the tile edge it stands on, 0 for a door in an X wall and 1 in a Z wall, and the collider its
    closed leaf adds (game.js regDoor). Their places are part of the hash; whether each is open is not: that is live state
    (world.shut, one byte per door, 1 = closed), set by setDoor. A fresh world has every door open, as the game starts. A closed
-   door blocks canStand exactly as game.js colBlocked does, for characters and creatures alike. */
+   door blocks canStand exactly as game.js colBlocked does, for characters and creatures alike.
+   Fields (MP-05-06b): the solid magic fields standing in a realm (Wall of Stone, Wall of Aether) are live state too (world.fld:
+   tile key → 1 blocks walking, 2 blocks walking and sight), set by setFields; as game.js canStand (fieldBlocks), a body is
+   refused when its centre's tile holds one. Never in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -57,7 +60,14 @@
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
-  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map() }); };
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map(), fld: new Map() }); };
+  /* setFields(world, list) — MP-05-06b: the solid field segments standing now, [[x, y, sight], …] (sight 1: it blocks sight too,
+     Wall of Stone); replaces the last list. fieldAt(world, x, y): 0 none, 1 blocks walking, 2 walking and sight. */
+  C.setFields = function (w, list) {
+    const m = new Map(); for (const f of list || []) { if (!Array.isArray(f) || !Number.isInteger(f[0]) || !Number.isInteger(f[1])) continue; const k = f[1] * w.W + f[0]; m.set(k, Math.max(m.get(k) || 0, f[2] ? 2 : 1)); }
+    w.fld = m; return m.size;
+  };
+  C.fieldAt = (w, x, y) => w.fld && w.fld.size ? w.fld.get(Math.floor(y) * w.W + Math.floor(x)) || 0 : 0;
   /* setTile(world, x, y, t) — MP-05-09b: this world (a realm's view, or the client's prediction) stands on tile t at (x, y) in
      place of the ground's own: a sprung mimic leaves floor where its chest stood, a lever opens a false wall. t null puts the
      ground's own tile back. The ground itself (tiles) and its hash never change. */
@@ -89,6 +99,7 @@
   C.canStand = function (w, x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
     const r = C.BODY; if (colBlocked(w, x, y, r)) return false;
+    if (w.fld && w.fld.size && w.fld.has(Math.floor(y) * w.W + Math.floor(x))) return false;   // a solid field on the centre's tile (game.js fieldBlocks)
     for (let i = 0; i < 4; i++) { const ox = i & 1 ? r : -r, oy = i & 2 ? r : -r; const t = C.tileAt(w, Math.floor(x + ox), Math.floor(y + oy)); if (w.blk[t] && !w.soft[t]) return false; }
     const fx = Math.floor(x), fy = Math.floor(y);
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const h = w.soft[C.tileAt(w, fx + dx, fy + dy)]; if (h && Math.abs(x - fx - dx - .5) < h + r && Math.abs(y - fy - dy - .5) < h + r) return false; }
