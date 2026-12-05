@@ -1,0 +1,87 @@
+# Taming and pets online (MP-05-07)
+
+Online, Animal Taming and pets are the server's. The rules are the offline game's: `src/game.js` (`tameStart`, `TASKS.tame`,
+`petTick`, `petCommand`, the pet save rows and `petLoadPos`) and `src/skills.js` (`TAME_MIN`, `tameWindow`, `controlChance`,
+`PET_LIMIT`, `LOYALTY`). Code: `server/src/world/pets.ts` (the pure rules), `Population.adopt / petAt / petAct`
+(`server/src/world/creatures.ts`) and `World.pet` (`server/src/world/world.ts`). Tests: `tests/server/unit/pets.test.ts`,
+`tests/server/pets.test.ts` (over the gateway and PostgreSQL).
+
+## Taming
+
+`pet { op: 'tame', nid }` on a creature:
+
+- only kinds with a taming minimum (`SF.SK.TAME_MIN`: hare, rat, deer, boar, hound, bear, mire spider, giant spider, mud
+  snapper, dire wolf), never a boss or a called creature (summons, fixtures, mimics), never someone's pet;
+- within 3 m (`SF.TAME.range`) and in sight, with at least the minimum in Animal Taming, not while it is fighting you, with a
+  pet slot free (`SF.SK.PET_LIMIT`, 5), and at most one try every 10 s;
+- the attempt takes 4 s (`SF.TAME.time`); moving more than half a metre, `pet { op: 'stop' }` or dying ends it. The creature
+  holds still while it lasts;
+- then the skill check on the taming window (minimum − 25 to minimum + 25), which can teach Animal Taming. Success: "It seems to
+  accept you as master." The creature leaves the wild (its spawner refills at its own pace, its pack lets it go, whoever fought
+  it gives up) and keeps its actor id. Failure: by the beast's bite chance (rat 20%, hound 45%, boar, bear and mire spider 50%,
+  mud snapper 60%; the others never) it turns on you.
+
+## Pets
+
+- A pet follows a step behind its owner, and is beside the owner again at once when the owner is more than 24 m away (stairs,
+  Rune Recall, Rune Gate). It walks on town ground, where wild creatures cannot.
+- `pet { op: 'follow' | 'stay', nid? }` and `pet { op: 'attack', nid?, at }` command one pet (`nid`) or all of them. A pet more
+  than 24 m away or out of sight does not hear; a harder one obeys by the control chance (80% Taming + 20% Animal Lore against
+  its minimum; anyone commands one of 45 or less). Attack names a creature within 14 m.
+- A pet fights with its species' own numbers (attack against defence, damage through the other's natural armour; no parry,
+  proc, gain or wear). A creature it strikes turns on it. A kill leaves remains as any kill does, credited to the owner.
+- A pet that dies is gone (no remains), as offline. `pet { op: 'release', nid }` lets one go for good.
+- A pet heals half a point a second once it has not been hurt for 6 s.
+- No character's blow, arrow or spell reaches a pet (not your own, not someone else's): the PvP contract (MP-07-00) decides that.
+
+## Saved with the character
+
+The pets are rows on the character (`game.characters.pets`, migration `20261205120000_character_pets.sql`): actor id, kind,
+health, order (follow or stay), place and loyalty. They are written with the character's position save, leave the world with
+their owner and come back with it: a pet told to stay waits where it was left if it can still stand there, the others appear
+beside the owner. They are never part of the population's saved rows. Bad rows are dropped when read (unknown or untameable
+kind, no health, repeated id), and at most five come back.
+
+## The client
+
+Your pets are the game's own pets (`kind 'pet'`: the blue ring, Follow / Stay / Dismiss, "Pets attack" on a creature), named
+"your brown hare". Someone else's pet is drawn as a creature named "Dorna's brown hare"; tapping it shows the creature panel, and anything
+you try on it is refused. Taming is the Tame button on a creature's panel, the Animal Taming ability or a hotbar slot, on the
+selected creature.
+
+## Care (MP-05-07b)
+
+The offline rules again: `src/game.js` (`petLoyaltyTick`, `feedPet`, `vetStart` / `TASKS.vet`, `loreUse`, `herdPick` /
+`herdUse`) and `src/skills.js` (`LOYALTY`, `DIET`, `FOOD`, `vetRange`, `vetChance`, `vetCureChance`, `HERD`). Code: `CARE` and
+the helpers in `server/src/world/pets.ts`, `World.feedPet / vetStart / vetStep / loreUse / herdUse / loyaltyStep`,
+`Population.unadopt / herd`. Tests: `tests/server/unit/pet-care.test.ts`.
+
+- **Loyalty.** A pet loses a step (`SK.LOYALTY.step`, 10 minutes) for every 10 minutes it spends in the world since its last
+  meal, from wonderfully happy (10). Only time in the world counts (a pet is in the world only with its owner, as offline only
+  while you play): the rows carry `fedAgo`, the seconds since the meal, and a pet comes back with it. The owner hears
+  combat { k: 'pet', ph: 'mood', loyal, hungry } at each step, `hungry` at 3. At 0 the pet goes wild where it stands
+  (ph 'wild'): it leaves the character's rows and is a creature again, on its own pet spawner, so a restart does not bring it
+  back; one standing where the wild cannot (town ground) simply runs off. Summoned creatures have no loyalty. Lower loyalty
+  already lowers the control chance (MP-05-07).
+- **Feeding.** `pet { op: 'feed', nid }` on a pet of yours within 2.5 m: one piece of the food its kind eats (`SK.DIET`, the
+  first of `SK.FOOD` you carry, a clean piece before a poisoned one) and it is wonderfully happy again. Refused: "will not eat",
+  "wants meat" (fish, greens or bread). The piece leaves the economy (journal `pet.feed`).
+- **Veterinary.** `pet { op: 'vet', nid }` on a hurt or poisoned pet of yours within 1.5 m (`SF.VET`) with a bandage: 3 s (ph
+  'treating'); `pet { op: 'stop' }` ends it. When it lands, the pet must still be yours, alive and within reach, and a bandage
+  is used then (journal `pet.vet`; offline it was taken at the start and given back when the patient was gone). Veterinary and
+  Animal Lore are checked (0-120, both can teach). A poisoned pet is cured by `vetCureChance` (from 60 real Veterinary and 60
+  real Animal Lore), else healed by `vetRange` at `vetChance`. The owner hears ph 'treated' with the game's words; everyone in
+  view sees the heal or the cure.
+- **Animal Lore.** `pet { op: 'lore', nid }` on any creature within 8 m, once a second: Animal Lore 0-110. Success tells
+  ph 'lore' with health, strength, dexterity (to the nearest ten, ±5, below 76 skill), armour, diet, taming minimum and, for a
+  pet, its loyalty.
+- **Herding.** `pet { op: 'herd', nid, x, y }` with a shepherd's crook in hand or in the pack, on a wild animal (species
+  `cls` 'animal') within 8 m, to a spot within 12 m of you, once a second. Herding is checked on the animal's taming minimum
+  (else its difficulty) ± 25. It walks there at 0.7 of its pace and lingers up to 5 s, at most 25 s in all; being hurt ends it.
+
+## Not online yet
+
+- Healing spells on a pet (Mend Wounds and the like) and Restore Life: MP-05-07c.
+- Pets defending you unasked (offline they only attack on order too).
+- Summoned creatures (Magery) as pets: MP-05-06b summons, which can build on this.
+- PvP: a character cannot attack a pet, a pet cannot attack a character.
