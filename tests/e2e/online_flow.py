@@ -228,4 +228,5 @@ async def main():
     print(('ALL PASS' if not fails else f'{fails} FAILED') + f' — screenshots in {SHOTS}')
     sys.exit(1 if fails else 0)
 
-asyncio.run(main())
+if __name__ == '__main__':   # tests/e2e/network_flow.py imports the helpers above
+    asyncio.run(main())

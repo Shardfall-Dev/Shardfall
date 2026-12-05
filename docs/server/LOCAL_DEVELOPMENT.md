@@ -59,6 +59,7 @@ npm run typecheck
 npm run test:unit                 # no services needed
 npm run test:server               # needs the compose services; each test file gets its own fresh database
 python3 tests/e2e/online_flow.py  # starts the server itself; needs `pip install playwright` and Google Chrome
+python3 tests/e2e/network_flow.py # the phone behind latency, a network switch, offline and background (port 8788 for its proxy)
 ```
 
 The offline game's suites are unchanged (`README.md` lists them); `.github/workflows/ci.yml` runs them and
