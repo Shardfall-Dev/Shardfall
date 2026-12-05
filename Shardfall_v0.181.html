@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.180</title>
+<title>Shardfall v0.181</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -21872,7 +21872,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.180","protocol":8,"rules":"a306e7412713ac7548b7d278966b4349fa078acb8981c6d376c507c9d466340d"};
+const SF_RELEASE = {"build":"0.181","protocol":8,"rules":"a306e7412713ac7548b7d278966b4349fa078acb8981c6d376c507c9d466340d"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22500,7 +22500,7 @@ function owCombat(p) {
   /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
      secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
   if (p.k === 'proc') { owProc(p, a, t, me); return; }
-  if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } return; }
+  if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } return; }
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && a.kind === 'mon') { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
     else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }
@@ -22565,7 +22565,7 @@ function owRelease(t) {
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
   const sp = P.held.sp, s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote') && !P.sel.ghost ? P.sel : null;
-  if (s) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self') return owRelease(P);
+  if (s) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor') return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
 /* a tap while a spell is held: the creature or person under the finger, or yourself */
@@ -22578,7 +22578,7 @@ function owHeldTap(hits, w) {
 function owSpell(p) {   // what the caster hears about its own spell
   const sp = SF.SPELL[p.id], n = sp ? sp.n : 'The spell';
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -22592,6 +22592,30 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'fizzle') { if (a) FX.push({ k: 'puff', x: a.x, y: a.y, t0: GT, dur: .6 }); return; }
   if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
   if (p.k === 'mend') { if (!t) return; if (t === P) P.hp = p.hp; else if (t.kind === 'mon') t.hp = p.hp; FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); floater(t.x, t.y, '+' + (p.amt || 0), '#7ee08a'); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) refreshHud(); return; }
+  /* MP-05-06b: Circle of Cure (a ring at the anchor, the cured and the failed), Cure Venom, Inflict Poison */
+  if (p.k === 'spell' && p.cured) {
+    if (Number.isFinite(p.x)) FX.push({ k: 'ring', x: p.x, y: p.y, c: '#7be07b', t0: GT, dur: .9 });
+    for (const nid of p.cured) { const e = owEnt(nid); if (!e) continue; if (e === P) { P.poison = null; refreshHud(); } else e.poison = null; floater(e.x, e.y, 'cured', '#7ee08a'); }
+    for (const nid of p.failed || []) { const e = owEnt(nid); if (e) floater(e.x, e.y, 'cure fails', '#c8c8c8'); }
+    try { if (sp && p.cured.length) sndAt('magic.heal', { x: p.x, y: p.y }); } catch (e) { }
+    if (a === P) log(`${sp ? sp.n : 'Circle of Cure'}: ${p.cured.length} cured${p.failed && p.failed.length ? ', ' + p.failed.length + ' still poisoned' : ''}.`, '#7ee08a');
+    return;
+  }
+  if (p.k === 'spell' && p.cure) {
+    if (!t) return;
+    if (p.cure === 'ok') { if (t === P) { P.poison = null; refreshHud(); } else t.poison = null; floater(t.x, t.y, 'cured', '#7ee08a'); try { sndAt('magic.heal', t); } catch (e) { } }
+    else if (p.cure === 'fail') { floater(t.x, t.y, 'cure fails', '#c8c8c8'); if (a === P || t === P) log('The poison holds.', '#ffb070'); }
+    else if (a === P) log(t === P ? 'You are not poisoned.' : 'Nothing to cure.');
+    return;
+  }
+  if (p.k === 'spell' && p.poison !== undefined) {
+    if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
+    if (t.kind === 'mon' && a === P) t.nameUntil = GT + 3;
+    if (!p.poison) { floater(t.x, t.y, 'resists', '#c8c8c8'); if (a === P) log(`${t === P ? 'You resist' : t.name + ' resists'} ${sp ? sp.n : 'the poison'}.`, '#c8a0ff', 'combat'); return; }
+    floater(t.x, t.y, 'poisoned', '#5bd65b');
+    if (a === P) log(`${sp ? sp.n : 'Poison'} → ${t === P ? 'you' : t.name}: tier ${p.poison}${p.resisted ? ' (resisted)' : ''}`, '#7be07b', 'combat');
+    return;
+  }
   if (p.k === 'spell') {
     if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
     if (p.none) { floater(t.x, t.y, 'no effect', '#c8c8c8'); if (a === P) log((sp ? sp.n : 'The spell') + ': equal minds, no effect.', '#c8a0ff'); return; }

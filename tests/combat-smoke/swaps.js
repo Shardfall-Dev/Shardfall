@@ -13,7 +13,10 @@
   P.armed = false; step(7); const readyBefore = P.sw.ready; const m2 = add('boar', -1, 0, 100000); P.sel = m2; S.update(.05); const keptOnRetarget = P.sw.ready;
   SF.addItem(P.pack, SF.newItem('black_pearl', 3)); SF.addItem(P.pack, SF.newItem('nightshade', 3)); P.skills.magery.v = 1000; P.mana = 50; const book = P.pack.items.find(i => i.id === 'spellbook'); if (book) book.spells = SF.MAGERY.SPELLS.map(s => s.id);
   for (const b of [m, m2]) { b.pacified = 1e12; b.target = null; b.state = 'idle'; }   // both boars stand down first: a boar still fighting back could break the preparation (held came back false once on CI, not reproduced in 15 local runs)
-  S.castSlot('magery.05'); step(.8); const held = !!P.held, keptWhileHeld = P.sw.ready; S.ACT.atk(); S.update(.05); const swungWhileHeld = !P.sw.ready && !!P.held;
+  /* the cast must reach the hold: wait for it (a stow delay can push it past a fixed 0.8 s) and cast again after a fizzle or an
+     interruption (Magery 100 is not a sure success, and a passing creature can still interrupt); what the check is about is the hold */
+  const castWhy = []; for (let k = 0; k < 4 && !P.held; k++) { P.spellReadyAt = 0; P.mana = 50; P.prep = null; S.castSlot('magery.05'); until(() => P.held || !P.prep, 60); if (!P.held) castWhy.push(P.prep ? 'still preparing' : 'fizzled or interrupted'); }
+  if (castWhy.length) console.log('swaps.js casts before the hold: ' + castWhy.join(', ')); const held = !!P.held, keptWhileHeld = P.sw.ready; S.ACT.atk(); S.update(.05); const swungWhileHeld = !P.sw.ready && !!P.held;
   out.readiness = { readyBefore, keptOnRetarget, held, keptWhileHeld, swungWhileHeld };
   // a prepared (not yet held) spell holds the swing
   P.armed = false; step(7); P.mana = 50; P.held = null; P.spellReadyAt = 0; S.castSlot('magery.05'); S.update(.05); S.ACT.atk(); S.update(.05); out.prepBlocks = P.sw.ready && !!P.prep;

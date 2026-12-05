@@ -16,13 +16,16 @@
        resisted (MG.resistChance at the spell's circle against the creature's difficulty), and teaches Resisting Spells below
        SK.resistMaxFor(circle).
    Online in this group: the direct hits (Arcane Arrow, Inflict Harm, Cinderball, Forked Lightning, Aether Bolt, Delayed
-   Explosion, Flame Pillar), Mindburst, and the two mends (on yourself or another character). Every other spell is refused
-   at preparation (nothing is spent) until its group comes online (docs/server/MAGIC.md). */
+   Explosion, Flame Pillar), Mindburst, and the two mends (on yourself or another character).
+   MP-05-06b, poison and cures: Cure Venom (magic.js cureActor: MG.cureChance against the poison's tier), Circle of Cure (the same
+   roll +0.20 for everyone living within its radius of the anchor and in sight of it) and Inflict Poison (magic.js poisonHit: tier
+   MG.poisonTier(M), one tier lower when resisted, MG.resistChance at circle 3). Every other spell is refused at preparation
+   (nothing is spent) until its group comes online (docs/server/MAGIC.md). */
 import type { Species } from './creatures';
 import type { Learned } from './combat';
 
 /* the effect kinds online today, and the target kinds a release may name */
-export const ONLINE_EFFECTS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'heal']);
+export const ONLINE_EFFECTS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'heal', 'cleanse', 'area_cleanse', 'poison']);
 export const MAGIC = { regenEvery: 20 };   // mana regeneration is applied once a second (20 ticks), a second's worth at a time
 
 export interface Prep { id: string; scroll: boolean; t0: number; t1: number; x0: number; y0: number; mp: number }
@@ -49,7 +52,7 @@ export const prepItems = (sp: any, scroll: boolean): string[] => scroll ? [sp.sc
 export function refusePrep(SF: any, ch: any, sp: any, scroll: boolean, mana: number, c: Casting, now: number, ghost: boolean): string | null {
   const MG = SF.MAGERY, M = SF.SK.value(ch, 'magery');
   if (ghost) return 'Ghosts cannot cast.';
-  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst and the mends.`;
+  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures and Inflict Poison.`;
   if (c.prep) return 'You are already preparing a spell.';
   if (now < c.readyAt) return 'Your hands are still recovering.';
   if (!scroll && !MG.bookSpells(ch.pack).has(sp.id)) return SF.count(ch.pack, 'spellbook') ? `${sp.n} is not in your spellbook.` : `You need your spellbook to cast ${sp.n}.`;
@@ -66,6 +69,14 @@ export function prepEnds(SF: any, ch: any, sp: any, scroll: boolean, rng: () => 
   const MG = SF.MAGERY, K = SF.SK, M = K.value(ch, 'magery'), chance = MG.chance(sp, M, scroll), ok = rng() < chance, learned: Learned[] = [];
   const b = stats(ch); note(SF, ch, b, 'magery', K.use(ch, 'magery', chance, ok, { rng, now, target: 'spell', locks: ch.statLocks }, K.magCircleWindow(scroll ? Math.max(1, sp.circle - 2) : sp.circle)), learned);
   return { ok, chance, learned };
+}
+
+/* magic.js cureActor: one cure roll against a poison of this tier (bonus: Circle of Cure's +0.20) */
+export const cureRoll = (SF: any, M: number, tier: number, bonus: number, rng: () => number) => rng() < SF.MAGERY.cureChance(M, tier, bonus);
+/* magic.js poisonHit: the tier Inflict Poison leaves (0: resisted to nothing). R: the recipient's Resisting Spells */
+export function poisonCast(SF: any, sp: any, M: number, R: number, rng: () => number): { tier: number; resisted: boolean } {
+  const MG = SF.MAGERY, tier = MG.poisonTier(M), resisted = rng() < MG.resistChance(sp.circle, M, R);
+  return { tier: resisted ? MG.poisonOnResist(tier) : tier, resisted };
 }
 
 /* a creature's Resisting Spells (game.js MON_R) and its mind (magic.js intOf) */
