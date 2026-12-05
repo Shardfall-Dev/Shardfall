@@ -66,7 +66,8 @@ export function populationSystem(world: World, realmId: string, note: (what: str
     snapshot: () => p.pack() };
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
-  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)])   // MP-05-09f: the dug chests before the ground (their open loot finds them).concat(world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : []);
+  /* MP-05-09f: the dug treasure chests before the ground (their open loot finds them) */
+  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : []);
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();
