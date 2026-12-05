@@ -129,7 +129,13 @@
    Since build vNEXT (MP-05-06b, Rune Gate; no version change): a Rune Gate opens for the whole realm, told to everyone in it as
    combat { k: 'gate', id, a: [x, y], b: [x, y], ttl, by } (ttl: seconds left); the welcome and a resync carry gates: [{ id, a, b,
    ttl }]. A character standing in a mouth sends gate { id } to step through; the move is seen as spell { …, from, to, end, gate }.
-   Refusals: combat { k: 'refused', what: 'gate', reason }. */
+   Refusals: combat { k: 'refused', what: 'gate', reason }.
+   Since build vNEXT (MP-05-06b, the fields; no version change): a wall cast at a point (cast { op: 'release', x, y }) is the realm's,
+   told to everyone in it as combat { k: 'field', id, sid, kind, segs: [[x, y, i], …], ttl, by }; Dispel Field takes one segment
+   away (combat { k: 'unfield', id, x, y, by }) or closes a gate mouth (combat { k: 'gateshut', id, m, by }; a gate's record carries
+   shut: ['a' | 'b']). The welcome and a resync carry fields: [{ id, sid, kind, segs, ttl, by }]. What a wall does to someone in it
+   is combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }. Solid walls (stone, aether) block walking in the
+   prediction too (SF_COLLISION.setFields). */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

@@ -585,7 +585,7 @@ export class Gateway {
     }
     const i = e.info;
     this.send(c, 'snapshot', { tick: this.world.tick, live: true, character: { id, name: i.name, body: i.body, appearance: i.appearance, startingTown: i.town, title: i.title },
-      presence: this.others(c), you: this.world.selfPayload(a), doors: this.world.doorsShut(a.realmId), tiles: this.world.tilesOf(a.realmId), fixtures: this.world.fixturesUsed(a.realmId), gates: this.world.gatesOpen(a.realmId) }, reqId);
+      presence: this.others(c), you: this.world.selfPayload(a), doors: this.world.doorsShut(a.realmId), tiles: this.world.tilesOf(a.realmId), fixtures: this.world.fixturesUsed(a.realmId), gates: this.world.gatesOpen(a.realmId), fields: this.world.fieldsStanding(a.realmId) }, reqId);
     this.world.sendInventory(id);
     this.world.reannounce(id);
   }
@@ -638,7 +638,7 @@ export class Gateway {
     if (actor.hotbar) ch.hotbar = actor.hotbar;   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
-      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId) }, reqId, true);
+      world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)
     c.log.info({ character: characterId, resumed }, 'joined lobby');
     this.chars.markPlayed(characterId).catch(() => {});

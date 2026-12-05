@@ -160,10 +160,10 @@ export class Population {
   }
   prot(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx >= 0 && fy >= 0 && fx < this.data.W && fy < this.data.H && (this.data.ground[fy * this.data.W + fx] & 1) === 1; }
   private noSpawn(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= this.data.W || fy >= this.data.H || (this.data.ground[fy * this.data.W + fx] & 3) !== 0; }
-  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile */
+  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile (MP-05-06b: nor a Wall of Stone, fieldBlocksSight) */
   los(ax: number, ay: number, bx: number, by: number) {
-    const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / .25), w = this.terrain.world;
-    for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (this.data.sightBlock[COL.tileAt(w, Math.floor(x), Math.floor(y))]) return false; }
+    const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / .25), w = this.terrain.world, fld = !!(w.fld && w.fld.size);
+    for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (this.data.sightBlock[COL.tileAt(w, Math.floor(x), Math.floor(y))]) return false; if (fld && COL.fieldAt(w, x, y) === 2) return false; }
     return true;
   }
   private moveBy(c: Creature, dx: number, dy: number) {

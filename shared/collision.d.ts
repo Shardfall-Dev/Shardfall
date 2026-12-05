@@ -1,10 +1,11 @@
-export interface World { W: number; H: number; tiles: Uint8Array; blk: Uint8Array; soft: Float32Array; rects: number[][]; ecol: Map<number, number[][]>; stairs: Stair[]; stairK: Map<number, Stair>; doors: Door[]; doorK: Map<number, number[]>; shut: Uint8Array; over: Map<number, number>; meta: Record<string, unknown> }
+export interface World { W: number; H: number; tiles: Uint8Array; blk: Uint8Array; soft: Float32Array; rects: number[][]; ecol: Map<number, number[][]>; stairs: Stair[]; stairK: Map<number, Stair>; doors: Door[]; doorK: Map<number, number[]>; shut: Uint8Array; over: Map<number, number>; fld?: Map<number, number>; meta: Record<string, unknown> }
 /** [x, y, toX, toY, kind]: kind 0 a dungeon stair, 1 a house stair */
 export type Stair = [number, number, number, number, number];
 /** [x, y, axis, x0, y0, x1, y1]: axis 0 an X-wall door, 1 a Z-wall door; x0..y1 the closed leaf's collider */
 export type Door = [number, number, number, number, number, number, number];
 export declare const FORMAT: number;
 export declare const BODY: number;
+export declare const WATER: number;
 export declare function makeWorld(o: { W: number; H: number; tiles: Uint8Array; blk: ArrayLike<number>; soft: ArrayLike<number>; rects: number[][]; stairs?: number[][]; doors?: number[][]; meta?: Record<string, unknown> }): World;
 export declare function tileAt(w: World, x: number, y: number): number;
 export declare function stairAt(w: World, x: number, y: number): Stair | null;
@@ -21,3 +22,6 @@ export declare function setDoor(w: World, i: number, open: boolean): boolean;
 export declare function doorOpen(w: World, i: number): boolean;
 export declare function doorMid(d: Door): [number, number];
 export declare function inDoor(d: Door, x: number, y: number, r: number): boolean;
+/** MP-05-06b: the solid fields standing now, [[x, y, sight], …]; fieldAt: 0 none, 1 blocks walking, 2 walking and sight */
+export declare function setFields(w: World, list: number[][]): number;
+export declare function fieldAt(w: World, x: number, y: number): number;
