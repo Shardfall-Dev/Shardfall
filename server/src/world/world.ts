@@ -40,6 +40,7 @@ import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Cat
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
+import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
@@ -712,10 +713,13 @@ export class World {
       this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n); return;
     }
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
-    const r = creatureBlow(SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, this.blowMods(c, a));   // a boss's bolt: its own damage range (MP-05-09)
+    /* MP-05-06b: Rebounding Armor meets a creature's own melee blow (game.js applyBlow: not a bolt, not a ranged creature's shot) */
+    const mx: any = this.blowMods(c, a); if (!dmg && !c.d.ranged) mx.ward = (v: number) => reboundHit(SF, a.mg as Wards, v, this.now);
+    const r = creatureBlow(SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, mx);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
-    const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
-    this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined });
+    const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg)), rb = r.rebound;
+    this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
+    if (rb) this.rebound(a, c, rb);
     if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n);
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
@@ -791,7 +795,7 @@ export class World {
     if (!tp && !tc) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
-    if (sp.tgt === 'self' && tp !== a) return `${sp.n} is centred on yourself. The spell is still held.`;   // Earthshaker
+    if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -815,6 +819,7 @@ export class World {
     if (sp.effect === 'area_cleanse') { this.cureArea(a, sp, M, tx, ty, nid!); return null; }
     if (sp.effect === 'stat_bonus' || sp.effect === 'armor_boon') { this.boon(a, sp, M, tp, tc, tx, ty); return null; }   // MP-05-06b
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
+    if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
@@ -991,6 +996,20 @@ export class World {
     let v = 0; for (const o of warded) { v = armorBoon(SF, o.mg, M, this.now); this.restat(o, true); }
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: warded.map(o => o.nid), armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
   }
+  /* ---------- MP-05-06b: the wards (wards.ts) ----------
+     Everyone in view hears spell { a, t: a, id, rebound: pool, dur } or spell { a, t: a, id, mirror: true }; the caster's status
+     (combat { k: 'status' }) carries rebound { pool, left } and mirror (gone: spent, run out or used). A soaked blow is told on the hit as absorbed; what goes back
+     to the striker is a wound { why: 'rebound' }. */
+  private ward(a: Actor, sp: any, M: number) {
+    const w = castWard(this.SF, a.mg as Wards, sp, M, this.now);
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: sp.id, rebound: w.pool, dur: w.dur, mirror: w.mirror });
+    this.restat(a, true);
+  }
+  private rebound(a: Actor, c: Creature, rb: NonNullable<BlowResult['rebound']>) {
+    const p = this.populations.get(c.realmId);
+    if (rb.recoil > 0 && p && !c.dead) this.woundCreature(a, p, c, rb.recoil, 'rebound');   // the retaliation cannot trigger another ward
+    this.restat(a, true);
+  }
   /* magic.js recomputeStats: the effective stats from the natural ones and the live channels; pools never fill on a higher cap and
      clamp down on a lower one (a living character keeps at least 1 HP); the movement context follows the stats */
   private restat(a: Actor, tell = false) {
@@ -998,7 +1017,7 @@ export class World {
     a.hp = Math.min(a.hp, SF.maxHp(a.ch)); if (!a.ghost) a.hp = Math.max(1, a.hp);
     a.s.stam = Math.min(a.s.stam, SF.maxStam(a.ch)); a.mana = Math.min(a.mana, SF.maxMana(a.ch));
     const gh = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(SF, a.ch), { ghost: gh }); a.dirty = true; a.changed = true;
-    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), { rose: r.rose || undefined }));
+    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), wardStatus(a.mg as Wards, this.now), { rose: r.rose || undefined }));
   }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
@@ -1011,8 +1030,9 @@ export class World {
   /* one tick of a character's magic: mana comes back (once a second), a preparation drifts, ends, or a held spell fades */
   private magicStep(a: Actor) {
     if (!a.ch) return; const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
-    if (a.ghost) { g.prep = null; g.held = null; if (g.mods || g.armor) { g.mods = undefined; g.armor = null; this.restat(a); } return; }   // death ends every boon and hex (magic.js magicTick)
+    if (a.ghost) { g.prep = null; g.held = null; const w = clearWards(g as Wards); if (g.mods || g.armor || w) { g.mods = undefined; g.armor = null; this.restat(a, w); } return; }   // death ends every boon, hex and ward (magic.js magicTick)
     if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
+    if ((g as Wards).reactive && wardsExpire(g as Wards, now)) this.restat(a, true);   // Rebounding Armor's 120 s are over (the status says so)
     if (this.tick % MAGIC.regenEvery === 0) { const mx = SF.maxMana(a.ch); if (a.mana < mx) { const b = Math.floor(a.mana); a.mana = Math.min(mx, a.mana + manaRegen(SF, a.ch, MAGIC.regenEvery * MV.STEP)); if (Math.floor(a.mana) !== b) a.dirty = true; } else if (a.mana > mx) a.mana = mx; }
     if (g.held && now >= g.held.until) { const id = g.held.id; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'faded', id }); }
     const pr = g.prep; if (!pr) return;
@@ -1031,6 +1051,7 @@ export class World {
     if (!r.ok) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'fizzle', id: sp.id, scroll: pr.scroll || undefined }); this.event(a.realmId, a.s.x, a.s.y, { k: 'fizzle', a: a.nid }); return; }
     g.held = { id: sp.id, scroll: pr.scroll, until: now + MG.HOLD };
     this.sink(a, 'combat', { k: 'spell', ph: 'held', id: sp.id, hold: MG.HOLD });
+    if (WARD_EFFECTS.has(sp.effect)) this.cast(a.characterId, { op: 'release', nid: a.nid });   // magic.js prepTick: a spell on yourself goes off as it is held
   }
   /* MP-05-01: a character took a stair (shared/movement.js did the move). A dungeon stair, like game.js worldTick, lowers the
      weapon and drops the target: nobody fights across a stair. Counted for /api/ready; the character's position is saved with
