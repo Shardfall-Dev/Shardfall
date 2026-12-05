@@ -395,7 +395,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource() };
 }
 /* MP-05-10: the optional quests online, as data for the server (server/src/world/quests.ts holds what each step counts, keyed by
    quest and step): Abeerdoom's skill tutorials (game.js GQD entries with a town: Greta Delve's First Iron, Hale's A Blade for the
@@ -483,7 +483,7 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee'];
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int', 'skin'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee'];
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || (s.starterMoved && !s.max && !s.nightMax)) continue;   // a post the starter grounds emptied (src/wilds.js) spawns nothing
@@ -739,6 +739,8 @@ function owCombat(p) {
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
+  if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
   if (p.k === 'trap' && p.how === 'rune') { owRuneBurst(p, t, me); return; }   // MP-05-06b: a Rune Trap's spark
   if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = [...CHESTS.values()].find(o => o.x === p.x && o.y === p.y); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent (W is ONW in here, not the map's width)
@@ -1127,7 +1129,7 @@ function owRemainsEnter(p, now) {
   if (p.chest) return owChestEnter(p);   // MP-05-09b: an open chest's loot: the chest itself is drawn, not remains
   const W = ONW, cont = SF.newContainer(p.pile ? 'pile' : 'corpse'); cont.items = [];   // MP-03-03: the contents come only when opened
   const e = { kind: 'corpse', online: true, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: p.sect || 0, name: p.ownerName ? p.ownerName + "'s body" : p.name, mon: p.mon || null, pile: !!p.pile,
-    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: true, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
+    mine: !!(p.owner && p.owner === W.charId), owner: p.owner || null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: !!p.carved || !p.mon, speed: 0, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
   W.remotes.set(p.nid, e); ents.unshift(e);
 }
 /* MP-03-03: everyone in view hears only whether something lies there (full: the glint); what lies there comes to those who opened
@@ -1201,6 +1203,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
+  if (s.k === 'act' && ONW.gather && s.id === 'camp') return owCamp();   // MP-05-05b
   if (s.k === 'act' && ONW.magic && s.id === 'meditate') return owMeditate();   // MP-05-06b
   if (s.k === 'spell' && ONW.magic) return castSlot(s.id);   // MP-05-06: the server prepares it (magic.js castSlot -> owCast)
   log('Not available online yet: that slot.', '#ffb070');
@@ -1497,6 +1500,8 @@ function owTiles(world, set) {
     if (!Array.isArray(r) || r.length < 3) continue; const [x, y, t] = r; if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(t)) continue;
     SF_COLLISION.setTile(world, x, y, t); const k = y * W + x, was = tAt(x, y); if (was === t) continue;
     tSet(x, y, t); if (t !== T.WL) VOID[k] = 0;
+    if (t === T.FP && !STATIONS.some(s => s.x === x && s.y === y)) STATIONS.push({ k: 'fire', x, y, camp: true });   // MP-05-05b: a campfire is a cooking fire while it burns
+    if (was === T.FP && t !== T.FP) { const i = STATIONS.findIndex(s => s.camp && s.x === x && s.y === y); if (i >= 0) STATIONS.splice(i, 1); }
     if (was === T.CH && t !== T.CH) { const c = CHESTS.get(k); if (c && c.treasure) CHESTS.delete(k); else if (c) { ONW.hidden = ONW.hidden || new Map(); ONW.hidden.set(k, c); CHESTS.delete(k); } }   // a mimic woke: its chest is gone; a dug treasure chest is gone for good (MP-05-09f)
     if (t === T.CH && ONW.hidden && ONW.hidden.has(k)) { CHESTS.set(k, Object.assign(ONW.hidden.get(k), { open: false, owCont: null })); ONW.hidden.delete(k); }   // and back
     else if (t === T.CH && !CHESTS.has(k)) CHESTS.set(k, { x, y, tier: 1, open: false, refill: 0, treasure: 1, under: was, trap: 0, trapSeen: false });   // MP-05-09f: a dug treasure chest (the server keeps its level and trap)
@@ -1603,6 +1608,7 @@ function owGather(p) {
   const rw = p.skill === 'mining' || p.skill === 'lumberjacking', nm = () => rw ? nodeLabel(n) : n.name;
   if (p.k === 'start') {
     if (p.node) owNode(p.x, p.y, p.node);
+    if (p.op === 'carve' || p.op === 'kindling') { P.task = { kind: 'ow' + p.op, online: true, label: p.op === 'carve' ? 'Carving' : 'Cutting kindling', t0: GT, t1: GT + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5); return; }   // MP-05-04b / MP-05-05b
     const label = p.op === 'survey' ? (p.skill === 'mining' ? 'Surveying' : 'Reading the grain') : p.skill === 'forage' ? 'Foraging' : SF.SKILL[p.skill].n;
     P.task = { kind: p.op === 'survey' ? 'survey' : 'gather', online: true, node: n, label, t0: GT + (p.wait || 0), t1: GT + (p.wait || 0) + p.dur, still: true, x0: P.x, y0: P.y }; faceToward(P, p.x + .5, p.y + .5);
     if (p.skill === 'fishing' && p.op !== 'survey') try { snd('fish.cast', { key: 'P' }); } catch (e) { }
@@ -1615,6 +1621,7 @@ function owGather(p) {
     log(p.id ? `${cap1(label)}: ${p.n} of ${p.max} strokes left.` : `An ${label}: ${p.n} of ${p.max} strokes left. You cannot yet tell what it holds.`, '#e8d8b0');
     return;
   }
+  if (p.k === 'carved' || p.k === 'kindling' || p.k === 'camp') return owCampNews(p);   // MP-05-04b / MP-05-05b
   if (p.k !== 'stroke') return;
   P.task = null; const at = { x: p.x + .5, y: p.y + .5 };
   if (p.node) owNode(p.x, p.y, p.node);
@@ -1627,6 +1634,30 @@ function owGather(p) {
   } else { log(`You gather ${p.qty} ${SF.ITEMS[p.item].n.toLowerCase()}${p.tier ? ' (grade ' + (p.tier + 1) + ')' : ''}.`); try { sndAt('gather.forage', at); } catch (e) { } }
   if (p.broke) log(p.broke === 'rod' ? 'Your fishing rod snaps.' : 'Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' breaks.', '#ff6a5a');
   if (p.exhausted) log('The ' + nm() + ' is exhausted.');
+}
+/* ---------- carving and campfires online (MP-05-04b / MP-05-05b): game.js skin / finishSkin and campUse, decided by the server
+   (gather { k: 'carved' | 'kindling' | 'camp' }); the Carve button sends item { op: 'carve', from }, Camping and Light gather { op: 'camp' } ---------- */
+function owCarve() {
+  const c = P.lootOpen || P.sel; if (P.ghost) return log('You are a ghost: your hands pass through the remains.', '#ffb070');
+  if (!c || c.kind !== 'corpse' || !c.online || !c.mon) return log('Stand by the remains.');
+  if (dist(c, P) > 2.2) return log('Move within 2 m.');
+  owItemCmd('carve', { from: c.nid });
+}
+function owCamp() { if (P.ghost) return log('Ghosts cannot do that.', '#ffb070'); owSend('gather', { op: 'camp' }); }
+const owPartList = l => (l || []).map(([id, q]) => q + ' ' + (SF.ITEMS[id] ? SF.ITEMS[id].n.toLowerCase() : id)).join(', ');
+function owCampNews(p) {
+  if (p.k === 'carved') {
+    P.task = null; const e = ONW.remotes.get(p.from); if (e) e.skinned = true;
+    try { sndAt('skin.cut', e || P); } catch (x) { }
+    log('You carve the ' + (MON[p.mon] ? MON[p.mon].n : 'remains') + (p.items && p.items.length ? ': ' + owPartList(p.items) + '.' : '.'));
+    if (p.left && p.left.length) log('Your pack is full: ' + owPartList(p.left) + ' left on the ground.', '#ffb070');
+    renderPanel(); refreshHud(); return;
+  }
+  if (p.k === 'kindling') { P.task = null; log(p.left ? 'You cut some kindling, but your pack is full: it is left on the ground.' : 'You cut some kindling.', p.left ? '#ffb070' : undefined); return; }
+  const M = { lit: ['The kindling catches. You can cook here; stay close and the camp will be secure.', '#ffd090'], fail: ['You fail to ignite the campfire.', '#a8a8a8'],
+    wait: [`Stay by your fire a little longer (${p.left} s) and the camp will be secure.`], made: ['You feel it would be safe to rest here. You make camp; you will wake here.', '#9fd0ff'],
+    secure: [p.bedroll === false ? 'Your camp is secure. With a bedroll you could make camp here.' : 'Your camp is now secure.', '#9fd0ff'], out: ['Your campfire dies down.', '#a8a8a8'] }[p.ph];
+  if (M) log(M[0], M[1]);
 }
 /* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the
    2 s of work, rolls the skill and loads the blade or the food (combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'spent' }) ---------- */
@@ -1713,6 +1744,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.stealth && ((fb.dataset.a === 'abil' && OW_HIDE_ABIL[fb.dataset.id]) || (fb.dataset.a === 'skuse' && OW_HIDE_SKILL[fb.dataset.k]))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owHide(fb.dataset.a === 'abil' ? OW_HIDE_ABIL[fb.dataset.id] : OW_HIDE_SKILL[fb.dataset.k]); } catch (x) { console.error(x); } return; }   // MP-05-08a: Hiding and Stealth
   if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
   if (fb && ONW.chests && ((fb.dataset.a === 'abil' && fb.dataset.id === 'dig') || (fb.dataset.a === 'skitem' && fb.dataset.k === 'decode'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owDig(); else owDecode(fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-09f: treasure maps
+  if (fb && ONW.gather && (fb.dataset.a === 'skin' || (fb.dataset.a === 'abil' && fb.dataset.id === 'camp'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skin') owCarve(); else owCamp(); } catch (x) { console.error(x); } return; }   // MP-05-04b / MP-05-05b
   if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
   if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }

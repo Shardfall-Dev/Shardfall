@@ -190,6 +190,14 @@ Online, two more spells now work on the offline game's rules, kept by the server
 - **Veil of Invisibility** hides you, or another player you cast it on, for 1.2 seconds per point of Magery. You vanish from other players' screens and creatures lose you. Moving, raising a weapon, taking a wound, casting or running out of time ends it. Cast over your own Hiding, it ends without giving you away.
 - **Unveil**: tap the ground (or tap the spell again to centre it on yourself). Every veiled player within 3 m is revealed at once, and players hidden by skill are found on a roll of your Magery and Detecting Hidden against their Hiding and Stealth.
 
+## v0.209 — Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)
+
+Online, two things the offline game has and the server did not now work too, on the offline game's rules (`docs/server/CAMPING.md`):
+
+- **Carve** a creature's remains with any blade (a skinning knife, a knife or dagger in the pack, or an edged weapon in hand): 1.4 s standing still, then hides, meat, sinew or bone as the creature gives go into your pack, saved at once. Each remains carves once, by anyone, also after a server restart; what your pack cannot hold is left at your feet.
+- **Camping**: with a blade by a tree, cut kindling; with kindling, light a campfire beside you (a Camping check). The fire is seen by everyone, is a cooking fire for anyone for two minutes, and becomes secure if you stay by it for 30 s; then a bedroll makes camp. Never inside a dungeon.
+- Server data re-exported (`tools/export-world.py`): the species now carry what carving gives, and the resource layer the fire-pit and tree tiles. Tests `tests/server/unit/camping.test.ts`. Nothing changes offline; no save change.
+
 ## v0.208 — Online: Veiled Identity and Borrowed Form (MP-05-06b)
 
 Online, two more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Veiled Identity and Borrowed Form"):
