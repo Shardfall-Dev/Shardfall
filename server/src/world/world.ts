@@ -44,6 +44,7 @@ import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -227,11 +228,15 @@ export class World {
   private fixturesBy = new Map<string, FixtureState[]>();
   private fxCount = new Map<string, Record<string, number>>();
   private fxFading = new Map<Creature, { realm: string; until: number }>();
+  /* MP-05-09e: the stage each summoning boss has reached and when each Tithe-priest may call again (live, not saved), each realm's flood */
+  private smStage = new WeakMap<Creature, number>();
+  private smNext = new WeakMap<Creature, number>();
+  private floods = new Map<string, { until: number; told: Set<string> }>();
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -419,6 +424,8 @@ export class World {
       if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); }
       // 1a'''. used dungeon fixtures come back out of sight, a bowl's daemon is pulled back (MP-05-09d)
       if (this.fixturesOn && this.tick % 20 === 0 && (this.fixturesBy.size || this.fxFading.size)) this.guard('fixtures', () => this.fixtureStep());
+      // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
+      if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
       // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1b. creatures
@@ -1999,12 +2006,7 @@ export class World {
   /* gmTick / srTick / whTick: a used fixture comes back once its time is up and nobody is within FIX.clear m; a level's greed is
      forgiven when all its piles are back; a bowl's bound daemon is pulled back after its time */
   private fixtureStep() {
-    for (const [m, o] of [...this.fxFading]) {
-      const p = this.populations.get(o.realm);
-      if (!p || !p.creatures.has(m)) { this.fxFading.delete(m); continue; }
-      if (this.now < o.until) continue;
-      this.fxFading.delete(m); this.event(o.realm, m.s.x, m.s.y, { k: 'banished', t: m.nid }); p.banish(m);
-    }
+    this.fadeCalled();
     for (const [realm, list] of this.fixturesBy) for (const f of list) {
       if (!f.used || this.now < f.back) continue;
       let near = false; for (const v of this.actors.values()) if (v.realmId === realm && Math.hypot(v.s.x - f.x, v.s.y - f.y) < FIX.clear) { near = true; break; }
@@ -2012,6 +2014,67 @@ export class World {
       f.used = false; f.back = 0; this.stats.fixturesBack++; this.fxState(realm, f);
       if (f.kind === 'hoard' && !list.some(q => q.kind === 'hoard' && q.zone === f.zone && q.used)) for (const c of this.fxCount.values()) if (c[f.zone]) c[f.zone] = 0;
     }
+  }
+  /* a called creature (a bowl's daemon, a boss's or a priest's summons) is pulled back once its time is up */
+  private fadeCalled() {
+    for (const [m, o] of [...this.fxFading]) {
+      const p = this.populations.get(o.realm);
+      if (!p || !p.creatures.has(m)) { this.fxFading.delete(m); continue; }
+      if (this.now < o.until) continue;
+      this.fxFading.delete(m); this.event(o.realm, m.s.x, m.s.y, { k: 'banished', t: m.nid }); p.banish(m);
+    }
+  }
+  /* ---------- dungeon summons (MP-05-09e: the Gilded Wyrm's brood, the Lich's risen knights, the Archdaemon's flood and bound
+     daemons, the Tithe-priests' bound daemons) ----------
+     server/src/world/summons.ts holds the rules. Once a second every summoner in a realm is looked at: a boss past a life stage
+     calls (each stage once), a priest in a fight calls when its 40 s are up. The called stalk the summoner's target and are
+     pulled back after their time (fxFading). The flood is the realm's: everyone near the altar is told (combat { k: 'flood',
+     left }), and anyone standing in a pool burns 12 a second (combat { k: 'burn' }). */
+  get summonsOn() { return !!(this.SF && this.res && this.res.summons && this.populations.size); }
+  private summonStep() {
+    this.fadeCalled();
+    const D = this.res!.summons, set = new Set(SUMMONERS);
+    for (const [realm, p] of this.populations) {
+      for (const c of p.creatures) {
+        if (c.dead || !set.has(c.type)) continue;
+        if (c.type === 'tithe_priest' || c.type === 'tithe_high_priest') {   // whTick: a priest fighting a character near calls a bound daemon
+          if (c.state === 'idle' || c.state === 'return' || this.now < (this.smNext.get(c) || 0)) continue;
+          const t = this.host.playerByNid(c.target) as Actor | null;
+          if (!t || t.ghost || t.realmId !== realm || Math.hypot(t.s.x - c.s.x, t.s.y - c.s.y) > SUMMON.priest.range) continue;
+          this.smNext.set(c, this.now + SUMMON.priest.every);
+          this.callUp(realm, c, '*By the Tithe, rise!*', { type: 'bound_daemon', fade: SUMMON.bound.fade, at: [[c.s.x + SUMMON.priest.dx, c.s.y + SUMMON.priest.dy]] });
+          continue;
+        }
+        const stage = bossStage(c.type, c.hp, c.max), was = this.smStage.get(c) || 0; if (stage <= was) continue;
+        this.smStage.set(c, stage);
+        for (let s = was + 1; s <= stage; s++) {
+          const b = bossCall(c.type, s, c.s.x, c.s.y, D); if (!b) continue;
+          if (b.flood) { this.floods.set(realm, { until: this.now + SUMMON.flood.lasts, told: new Set() }); this.stats.floods++; this.event(realm, c.s.x, c.s.y, { k: 'summon', a: c.nid, kind: c.type, stage: s, say: b.say, woke: [] }); }
+          else this.callUp(realm, c, b.say, b.call!, s);
+        }
+      }
+      const f = this.floods.get(realm); if (!f) continue;
+      if (this.now >= f.until) { this.floods.delete(realm); continue; }
+      const at = D.altar || D.pools[0];
+      for (const a of this.actors.values()) {
+        if (a.realmId !== realm || !at) continue;
+        if (a.viewing && !f.told.has(a.characterId) && Math.hypot(a.s.x - at[0], a.s.y - at[1]) <= this.viewRadius) { f.told.add(a.characterId); this.sink(a, 'combat', { k: 'flood', left: Math.ceil(f.until - this.now) }); }
+        if (a.ghost || !inPool(D, a.s.x, a.s.y)) continue;
+        this.stats.floodBurns++; this.event(realm, a.s.x, a.s.y, { k: 'burn', t: a.nid, dmg: SUMMON.flood.burn }); this.damagePlayer(a, SUMMON.flood.burn, 'flood');
+      }
+    }
+  }
+  private callUp(realm: string, c: Creature, say: string, call: Call, stage = 0) {
+    const p = this.populations.get(realm); if (!p) return;
+    const woke: [number, string][] = [], key = summonSpawner(call.type), t = this.host.playerByNid(c.target) as Actor | null;
+    for (const at of call.at) {
+      let m: Creature | null = null; for (const [x, y] of [at, [c.s.x, c.s.y + 1], [c.s.x, c.s.y]]) if ((m = p.spawnAt(key, x, y))) break;
+      if (!m) continue;
+      if (t && !t.ghost) { m.state = 'stalk'; m.target = t.nid; m.why = 'called'; }
+      woke.push([m.nid, call.type]); this.stats.summoned++;
+      this.fxFading.set(m, { realm, until: this.now + call.fade });
+    }
+    this.event(realm, c.s.x, c.s.y, { k: 'summon', a: c.nid, kind: c.type, stage, say, woke });
   }
   /* src/liarskeep.js lkInteract: a reveal lever opens its zone's false wall, for the whole realm */
   lever(characterId: string, i: number): string | null {

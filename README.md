@@ -191,6 +191,17 @@ asked "Step through?" and comes out beside the other mouth, on free ground. Ghos
 behind. Players who log in while a gate is open see it too. Nothing changes offline. Docs `docs/server/MAGIC.md` "Travel"; tests
 `tests/server/unit/travel-spells.test.ts`.
 
+## v0.192 — Online: the dungeon bosses' summons and the Archdaemon's flood (MP-05-09e)
+
+Online, the dungeons' summoners now call help as offline, run by the server (`docs/server/DUNGEON_DEVICES.md` "Summons"):
+
+- The **Gilded Wyrm** calls three of its brood at half its life; they slither back after 45 s.
+- The **Lich of Sorrowstone** raises two grave knights at its sarcophagi at two thirds of its life and two more at one third; they crumble after a minute.
+- The **Archdaemon** floods its hall at two thirds (standing in a pool burns 12 a second for 40 s) and tears two bound daemons out of the altar fire at one third.
+- **Tithe-priests** and the **High Priest** call a bound daemon when they fight you, then every 40 s; bound daemons are pulled back after 45 s.
+
+Not online yet: treasure maps, the blood channels' slow, spell resistance for creatures' bolts.
+
 ## v0.191 — Online: Blink Step, Mark Rune and Rune Recall (MP-05-06b travel)
 
 Three travel spells now work online, as offline. **Blink Step** takes a tap on open ground within 9 m and in sight (not a stair,
