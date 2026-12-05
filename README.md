@@ -192,6 +192,15 @@ defend it. Pick the lock (Detecting Hidden and Remove Trap work on it too) for g
 A dug chest stays put through a server restart. Nothing changes offline. Docs `docs/server/DUNGEON_DEVICES.md` "Treasure maps";
 tests `tests/server/unit/treasure.test.ts`.
 
+## v0.195 — Online: the walls and Dispel Field (MP-05-06b fields)
+
+The six field spells now work online. **Wall of Stone** and **Wall of Aether** raise a short wall across where you aim that
+nobody can walk through (stone also blocks sight, spells and arrows), for everyone in the realm and for creatures too; **Wall of
+Flame** burns, **Wall of Venom** poisons and **Wall of Paralysis** holds creatures that walk into it. For now these three only touch
+creatures and the mage who cast them, never other players, until the PvP rules come. **Dispel Field** unravels one segment of a
+wall or closes one mouth of a Rune Gate. Aim them by tapping the ground within 9 m. Nothing changes offline. Docs
+`docs/server/MAGIC.md` "Fields"; tests `tests/server/unit/fields.test.ts`.
+
 ## v0.194 — Online: the chest spells (MP-05-06b containers)
 
 Four chest spells now work online on the world's chests, as offline. **Rune Trap** puts a spark on a chest's latch that bursts when
