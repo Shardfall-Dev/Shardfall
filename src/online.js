@@ -701,7 +701,9 @@ function owCombat(p) {
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
-  if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = CHESTS.get(p.y * W + p.x); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
+  if (p.k === 'trap' && p.how === 'rune') { owRuneBurst(p, t, me); return; }   // MP-05-06b: a Rune Trap's spark
+  if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = [...CHESTS.values()].find(o => o.x === p.x && o.y === p.y); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent (W is ONW in here, not the map's width)
+    try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
     if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
   if (p.k === 'fixture') { owFixtureSeen(p); return; }   // MP-05-09d
@@ -840,7 +842,7 @@ function owStepGate() {
 function owRelease(t) {
   if (!P.held) return false; const sp = P.held.sp; if (sp.tgt === 'self') t = P;   // Earthshaker: centred on the caster, whatever was tapped
   if (sp.tgt === 'rune') { openPanel('mrunes'); return false; }   // MP-05-06b: Mark Rune and Rune Recall name a rune (owRuneAct)
-  if (sp.tgt === 'ground') { log(`Tap open ground for ${sp.n}.`, '#ffb070'); return false; }   // Blink Step takes a point (owTap's AIM)
+  if (sp.tgt === 'ground' || OW_CHEST_TGT.has(sp.tgt)) { log(`Tap ${sp.tgt === 'ground' ? 'open ground' : 'a chest'} for ${sp.n}.`, '#ffb070'); return false; }   // Blink Step takes a point (owTap's AIM)
   const nid = t === P ? ONW.nid : t && t.nid;
   if (!nid) { log(`${sp.n} needs a living target. The spell is still held.`, '#ffb070'); return false; }
   if (t !== P && dist(t, P) > (sp.range || SF.SPELL_RANGE) + .5) { log(`Out of range (${sp.range || SF.SPELL_RANGE} m). The spell is still held.`, '#ffb070'); return false; }
@@ -848,12 +850,12 @@ function owRelease(t) {
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
   const sp = P.held.sp, s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote') && !P.sel.ghost ? P.sel : null;
-  if (s && sp.tgt !== 'rune' && sp.tgt !== 'ground') return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || sp.tgt === 'ground') return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
+  if (s && sp.tgt !== 'rune' && sp.tgt !== 'ground' && !OW_CHEST_TGT.has(sp.tgt)) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || sp.tgt === 'ground' || OW_CHEST_TGT.has(sp.tgt)) return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
 /* a tap while a spell is held: the creature or person under the finger, or yourself */
 function owHeldTap(hits, w) {
-  if (!P.held) return false; if (P.held.sp.tgt === 'rune' || P.held.sp.tgt === 'ground') { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
+  if (!P.held) return false; if (P.held.sp.tgt === 'rune' || P.held.sp.tgt === 'ground' || OW_CHEST_TGT.has(P.held.sp.tgt)) { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
   const t = hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost));
   if (t) { owRelease(t); return true; }
   if (Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }
@@ -862,6 +864,7 @@ function owHeldTap(hits, w) {
 function owSpell(p) {   // what the caster hears about its own spell
   const sp = SF.SPELL[p.id], n = sp ? sp.n : 'The spell';
   if (owTravelPhase(p, sp)) return;   // MP-05-06b: a held rune spell opens the rune panel, a held Blink Step aims at the ground
+  if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
   if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
@@ -899,6 +902,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
     return;
   }
+  if (p.k === 'spell' && Array.isArray(p.chest)) { owChestSpellSeen(p, a, sp); return; }   // MP-05-06b: a chest spell
   if (p.k === 'spell' && p.mark !== undefined) { if (a === P) log('The rune now holds ' + p.mark + '.', '#ffe08a'); return; }
   /* MP-05-06b: an area spell lands (the blast; each creature's share follows as its own impact) */
   if (p.k === 'spell' && p.area !== undefined) {
@@ -1089,8 +1093,8 @@ function owDevice() {
   if (li >= 0) { if (LK.open[levers[li].zone]) log('The lever is thrown. The false wall stands open.', '#e8d8b0'); else owSend('lever', { i: li }); return true; }
   let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
   if (!c) return false;
-  if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick') && c.trapSeen && c.trap) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }   // MP-05-09c
-  if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
+  if (!c.open && !c.mimic && !(c.unsealed > GT) && !SF.count(P.pack, 'lockpick') && c.trapSeen && c.trap) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }   // MP-05-09c
+  if (!c.open && !c.mimic && !(c.unsealed > GT) && !SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
   owSend('chest', { op: 'open', x: c.x, y: c.y }); return true;
 }
 /* ---------- dungeon fixtures online (MP-05-09d): Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's cages and bowls ----------
@@ -1195,8 +1199,38 @@ function owChestMsg(p) {
 function owChestEnter(p) {
   const O = ONW, x = Math.floor(p.x), y = Math.floor(p.y), k = y * W + x, c = CHESTS.get(k), cont = SF.newContainer('chest'); cont.items = [];
   const e = { kind: 'corpse', online: true, chestKey: k, full: !!p.full, opened: false, nid: p.nid, id: 2e6 + p.nid, x: p.x, y: p.y, sect: 0, name: 'chest', pile: false, mine: false, owner: null, cont, expires: GT + (p.left || 600), t0: GT - 1, skinned: true, speed: 0, gone: false };
-  O.remotes.set(p.nid, e); if (c) { c.open = true; c.owCont = e; }
+  O.remotes.set(p.nid, e); if (c) { c.open = true; c.owCont = e; c.unsealed = 0; }
   if (O.chestOpen && O.chestOpen.nid === p.nid) { const q = O.chestOpen; O.chestOpen = null; owRemainsItems(q); try { sndAt('chest.open', e, { delay: .1 }); } catch (x2) { } }
+}
+/* MP-05-06b, the chest spells (server/src/world/containers.ts): Rune Trap, Unravel Trap, Arcane Lock, Open Seal and Far Hand aim
+   at a chest like a ground spell (AIM, with the range ring) and send the point; the server finds the chest, and everyone in view
+   sees what happened (spell { chest: [x, y], res }) with the game's own rings and lines (src/magic.js chestSpell). */
+const OW_CHEST_TGT = new Set(['container', 'object']);
+function owChestPhase(p, sp) {
+  if (!sp || !OW_CHEST_TGT.has(sp.tgt)) return false;
+  if (p.ph !== 'prep' && p.ph !== 'held') { if (AIM && AIM.kind === 'blink') AIM = null; return false; }
+  if (p.ph !== 'held') return false;
+  P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { }
+  AIM = { kind: 'blink', r: .6, range: sp.range || SF.SPELL_RANGE, fn: pt => { if (!P.held || P.held.sp !== sp) { AIM = null; return; } owSend('cast', { op: 'release', x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
+  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a chest within ${AIM.range} m; Esc lets it go.`, '#ffe08a'); return true;
+}
+const OW_CHEST_RES = { set: ['A spark settles into the latch.', '#ffb070', '#ff8a40'], already: ['That latch already carries a rune trap.'], pulled: ['You pull the spark from the latch.', '#7ee08a', '#c8c8c8'],
+  none: ['There is no rune trap on that latch.'], unsealed: ['The lock gives way. Any trap on it is still armed.', '#ffe08a'], undone: ['That lock is already undone.'], open: ['That chest is already open.'],
+  touch: ['The far hand touches the latch. Nothing happens.', undefined, '#c8e0ff'] };
+function owChestSpellSeen(p, a, sp) {
+  const c = CHESTS.get(p.chest[1] * W + p.chest[0]), at = { x: p.chest[0] + .5, y: p.chest[1] + .5 }, o = OW_CHEST_RES[p.res];
+  if (p.res === 'unsealed' && c) c.unsealed = GT + 600;   // the next Interact lifts the lid (owDevice): no lockpick
+  if (o && o[2]) FX.push({ k: 'ring', x: at.x, y: at.y, c: o[2], t0: GT, dur: .6 });
+  if (a !== P) return; try { if (sp) spellSnd(sp, at); } catch (e) { }
+  if (p.res === 'strong') return log(`The seal is too strong (Magery ${p.need}).`, '#ffb070');
+  if (p.res === 'touch' && p.sprung) return;   // the burst says the rest (owRuneBurst)
+  if (o) log(o[0], o[1]);
+}
+function owRuneBurst(p, t, me) {   // src/magic.js springRuneTrap
+  const at = { x: p.x + .5, y: p.y + .5 }; FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); try { sndAt('combat.blast', at); } catch (e) { }
+  if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a');
+  if (me) log(`A rune trap bursts in your face: ${p.dmg || 0}${p.resisted ? ' (resisted)' : ''}.`, '#ff8a6a', 'combat');
+  else if (!t && Math.hypot(at.x - P.x, at.y - P.y) < 12) log('The rune trap bursts at the latch, harming no one.', '#ffb070');
 }
 function owChestShut(e) { const c = CHESTS.get(e.chestKey); if (c && c.owCont === e) { c.open = false; c.owCont = null; c.trap = 0; c.trapSeen = false; } }   // relocked: a new trap nobody has found
 /* what the server says a device changed in the realm's ground (welcome, resync, tiles): the prediction's world and the game's own map */
