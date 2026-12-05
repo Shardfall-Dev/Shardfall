@@ -58,9 +58,32 @@ Secondary damage (bleeds, Double Strike, Cleave, Riposte) meets a boss's ward, n
 
 Older clients ignore the new kinds.
 
+## Innate numbers (MP-05-02b)
+
+Each weapon's innate property (`SF.WEAPONS[id].inn`, Weapon System V1.1) works online as `game.js fighter / swingAt / applyBlow`
+apply it offline. Code: `combat.ts` (`playerFighter`, `playerSwing`, `riposteRoll`, `swingDelay`), `world.ts` (`fightStep`,
+`resolveSwing`). Tests: `tests/server/unit/innate.test.ts`.
+
+| Innate | Online |
+| --- | --- |
+| +attack / +defence skill (broadsword, scepter, staves) | in the character's attack and defence rating, so in its hit chance and in a creature's |
+| Point blank (long melee weapons under 0.9 m, bows under 2 m) | hit chance × 0.85 (`SF.POINT_BLANK`) |
+| Moving cut (scimitar) | +10 % hit chance on a creature that moved in the last second |
+| Damage | the weapon's uniform range (`w.dmg`), the mace's reliable roll (two rolls averaged), the metal's points (`SF.METAL_DMG`, also on a Riposte) |
+| Damage types and bonuses | `SF.typeMul` × `SF.PROC.innateMul` inside `SF.TYPE_MUL_CAP`: a creature's hide counts as no armour (as offline), so the cleaver's light-armour +10 %, the executioner's axe on the wounded (under 35 %), the halberd's opening (no hit from you on it for 10 s, `SF.PROC.openingHit`) and the skinning knife on animals (`cls: 'animal'` in the exported species) |
+| Armour penetration (pickaxe, war hammer, hammer pick, crossbow) | the creature's armour counts less (`SF.PROC.arMul`) |
+| Attack interval | the swing timer is V1.1's `SF.swingDelay`: the weapon's own interval (the repeating crossbow's 1.9 s), Dexterity and the stamina share; the legacy T2A speed formula is gone from the server |
+| Stamina per swing | `SF.WEAPONS[id].stam` comes off the character's stamina at each swing (one less for the low-stamina weapons) |
+| Miss recovery (katana) | after a miss the next swing is ready 15 % of the interval sooner (the client's swing bar follows) |
+| Aim time (short bow) | it looses 0.35 s after the archer stops, not 0.5 s |
+| Wide arc (crescent blade, scythe) | a melee blow that drew blood strikes one more creature already fighting you for 15 % of the blow through its own armour: `combat { k: 'wound', why: 'arc' }` |
+| Improved Riposte, Cleave, Crushing Blow, stamina drains, Deep Wound bleed, parrying, shield pressure | already online with the procs (MP-05-02) |
+
+Without an effect online, as offline: mace stamina damage and the tetsubo's stronger drains on a creature (a creature fights at its
+natural stamina), the improved armour wear of the maul and two-handed axe (creatures wear no armour pieces), the lance's mounted
+bonus (no mounts). Between characters these wait for PvP (MP-07-00).
+
 ## Not online yet
 
-- The weapons' innate numbers (damage types against armour, the light / wounded / opening / beast bonuses, innate armour
-  penetration, metal damage, the katana's miss recovery, the scimitar's moving cut, point blank, the wide arc, mace stamina damage)
-  and venom on blades: MP-05-02b.
+- Venom on blades (Poisoning's charges, the dagger's and butcher knife's +2): MP-05-02c, after poison on creatures (#298).
 - Procs between characters wait for PvP (MP-07-00).
