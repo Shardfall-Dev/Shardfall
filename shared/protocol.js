@@ -167,7 +167,13 @@
    { op: 'stop' } gives the attempt up. While hidden, state.you carries hid: true and qs (the quiet steps left); combat { k: 'hide',
    ph: 'revealed', msg } says what revealed you. A hidden character is never in anyone else's view (actor.leave, then nothing);
    revealed, it enters their view again. chest { k: 'found' } carries people: how many hidden characters a search revealed.
-   Refusals: combat { k: 'refused', what: 'hide', reason }. */
+   Refusals: combat { k: 'refused', what: 'hide', reason }.
+   Since build vNEXT (MP-05-06b, Veil of Invisibility and Unveil; no version change): cast { op: 'release', nid } with the veil
+   hides that character (yourself or another in view) as hiding does: it hears combat { k: 'hide', ph: 'hidden', msg, veil: seconds }
+   and state.you carries iv (the veil's seconds left) beside hid. Moving, arming, a wound, casting, its time and anything that reveals
+   end it: ph 'revealed', or ph 'veil' (msg) when the character stays hidden by its own Hiding. Unveil releases at a point (x, y) or
+   centred on someone (nid); everyone in view sees spell { a, id, x, y, r, unveil: how many it found }, the veil spell { a, t, id,
+   veil }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
