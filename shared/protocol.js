@@ -95,7 +95,13 @@
    combat { k: 'use', id, ph: 'begin' | 'slip' | 'done' | 'poisoned' | 'poisonfades', msg?, kind?, dur?, t?, amt? } (id: the item kind;
    msg: the line to show), a patient someone else bandages hears ph 'tended' / 'done'; everyone in view sees
    combat { k: 'heal', a, t, amt, hp } (health given), { k: 'cured', a, t } and { k: 'poison', t, dmg, hp } (a poison tick), and a
-   ghost brought back by a bandage as { k: 'res', t, name, by }. */
+   ghost brought back by a bandage as { k: 'res', t, name, by }.
+   Since build vNEXT (MP-05-03b, no version change): a cinder flask is thrown at the ground with item { op: 'use', item, x, y }
+   (x, y: the world point, within 9 m and in sight); everyone in view sees combat { k: 'flask', a, x, y, r, fuse } as it flies and
+   combat { k: 'boom', a, x, y, r } when it bursts (each creature it burns: combat { k: 'wound', why: 'flask' }). A creature's venom
+   reaches the bitten character as combat { k: 'use', id: 'poison', ph: 'poisoned', tier, msg }. The hotbar is kept by the server:
+   hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null or { k: 'item' | 'spell' | 'act', id }) replaces it; it is saved
+   with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -113,7 +119,8 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'hotbar'];
+  P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
@@ -138,12 +145,14 @@
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on', 'x', 'y']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
+      if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
+      for (const k of ['x', 'y']) if (has(p, k) && !(p.op === 'use' && !has(p, 'on') && typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a world point, for a thrown use';
       const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
@@ -177,6 +186,11 @@
       if (has(p, 'n') && !(Number.isSafeInteger(p.n) && p.n >= 1 && p.n <= 20)) return 'n must be 1-20';
       for (const k of ['mat', 'sec']) if (has(p, k) && !name(p[k])) return k + ' must be a material';
       if (has(p, 'mark') && typeof p.mark !== 'boolean') return 'mark must be true or false';
+      return null;
+    },
+    hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
+      if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
+      for (const s of p.slots) if (s !== null && !(isObj(s) && onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id))) return "each slot is null or { k: 'item' | 'spell' | 'act', id }";
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,

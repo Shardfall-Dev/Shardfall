@@ -60,7 +60,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Creature loot (rolled on the server dice) | `rollLoot` → remains | PARTIAL | Rolled server-side; remains are memory only |
 | Bosses (scaled, tinted, flag) | — | OFFLINE_ONLY | Dungeons are not reachable online |
 | Two players on one creature: one reward | `resolveSwing` → `p.hurt` once | UNKNOWN | No test with two attackers |
-| Healing (bandages, potions, food) | `World.useItem` (`use.ts`) | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; venom and pets: MP-05-03b |
+| Healing (bandages, potions, food) | `World.useItem` (`use.ts`) | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; creature venom, the cinder flask and the hotbar: MP-05-03b (`unit/use-b.test.ts`); weapon venom MP-05-02c; pets with MP-05-07 |
 | Death → ghost, body with tradeable gear outside protected ground | `die` (`world.ts:374-385`) | PARTIAL | Works; body is memory only: **lost at restart** |
 | Resurrect at a shrine / return to bound shrine | `resurrect` | VERIFIED | `combat.test.ts` |
 | Disconnect during a fight | grace 10 s, actor stays and can be hit | PARTIAL | Then removed: a logout policy decision is needed before PvP |

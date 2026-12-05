@@ -40,7 +40,8 @@ import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Cat
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, type Casting } from './magic';
-import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, type UseState } from './use';
+import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
+const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
 export interface ActorInfo { characterId: string; name: string; body: string; appearance: any; title: string | null; town: string; equip: Record<string, any> }
@@ -64,6 +65,8 @@ export interface Actor {
   wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
   /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
   craft?: CraftBatch | null;
+  /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
+  hotbar?: ({ k: string; id: string } | null)[];
 }
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
@@ -152,6 +155,7 @@ export class World {
   private impacts: Impact[] = [];   // MP-05-06: spells on their way
   /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
   private uses = new Map<string, UseState>();
+  private flasks: Flask[] = [];   // MP-05-03b: cinder flasks in the air
   /* the counters (Server Economy v1): keepers by nid, and which realms have theirs */
   readonly keepers = new Map<number, Keeper>();
   private keeperRealms = new Set<string>();
@@ -384,7 +388,7 @@ export class World {
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
@@ -620,6 +624,9 @@ export class World {
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined });
     if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n);
+    /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
+       [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
+    const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1]) this.poisonOn(a, vn[0]);
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (r.proc && !a.ghost) this.procOnCharacter(c, a, r);
     /* Riposte (game.js applyBlow, SF-QA-031): the character's weapon answers a parried blow once it has resolved, only from a
@@ -1037,7 +1044,7 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
@@ -1054,7 +1061,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number; x?: number; y?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -1135,7 +1142,7 @@ export class World {
         this.inventoryChanged(a, true); return null;
       }
       case 'open': return this.openRemains(characterId, cmd.from);   // MP-03-03: looks, moves nothing
-      case 'use': return this.useItem(a, cmd.item, cmd.on);   // MP-05-03: a bandage, a potion, food
+      case 'use': return this.useItem(a, cmd.item, cmd.on, cmd.x !== undefined && cmd.y !== undefined ? { x: cmd.x, y: cmd.y } : undefined);   // MP-05-03: a bandage, a potion, food; MP-05-03b: a thrown flask
       case 'mergeall': { const n = EQ.mergeAll(ch.pack); if (n) this.inventoryChanged(a, true); return n ? null : 'Nothing to merge.'; }
       default: return 'Unknown item command.';
     }
@@ -1154,15 +1161,16 @@ export class World {
   private poisonOn(a: Actor, tier: number) {
     const u = this.useOf(a.characterId); if (u.immune > this.now) return;   // game.js applyPoison: a second's immunity after a cure
     const p = this.SF.poisonOnto(u.poison, tier, this.now); if (!p) return;
-    u.poison = p; this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisoned', tier });
+    u.poison = p; this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisoned', tier, msg: 'You are poisoned!' });
   }
   /* item { op: 'use' }: game.js firstAid / useConsumable / eat on the server's own item. Returns a refusal reason or null. */
-  private useItem(a: Actor, sid: string | undefined, on: number | undefined): string | null {
+  private useItem(a: Actor, sid: string | undefined, on: number | undefined, at?: { x: number; y: number }): string | null {
     const SF = this.SF, ch = a.ch, now = this.now;
     const it = sid ? findSid(ch.pack.items, sid) : null; if (!it) return 'That item is not in your backpack.';
     const kind = useKind(SF, it.id); if (!kind) return 'You cannot use that.';
     const had = this.uses.get(a.characterId), u = this.useOf(a.characterId);
-    const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u) };   // MP-01-04: the command undo restores the items; this, the rest
+    const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u), flasks: this.flasks.length };   // MP-01-04: the command undo restores the items; this, the rest
+    if (at && !(kind === 'potion' && SF.CONSUMABLES[it.id] && SF.CONSUMABLES[it.id].blast)) { if (!had) this.uses.delete(a.characterId); return 'Only a flask is thrown.'; }
     try {
       if (kind === 'bandage') {
         let t: Actor = a;
@@ -1176,6 +1184,17 @@ export class World {
         const who = self ? 'yourself' : t.info.name;
         this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'begin', kind: c.kind, dur: c.time, t: t.nid, msg: `You begin applying a ${FA_WORD[c.kind]} to ${who} (${c.time} s).` });
         if (!self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'tended', kind: c.kind, dur: c.time, a: a.nid, msg: `${a.info.name} begins to tend to you.` });
+      } else if (kind === 'potion' && SF.CONSUMABLES[it.id].blast) {   // MP-05-03b: the cinder flask (game.js throwFlask)
+        const c = SF.CONSUMABLES[it.id], no = (why: string) => { if (!had) this.uses.delete(a.characterId); return why; };
+        if (!at) return no('Choose the ground to throw the ' + String(c.n).toLowerCase() + ' at.');
+        const why = potionRefusal(SF, it.id, u, now); if (why) return no(why);
+        if (Math.hypot(at.x - a.s.x, at.y - a.s.y) > USE.throwRange + USE.reachLag) return no('Too far to throw.');
+        const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, at.x, at.y)) return no('You cannot throw it there.');
+        this.useUp(a, it); u.gap = now + SF.CONSUME_GAP; u.cd[c.fam] = now + c.cd;
+        const f: Flask = { by: a.characterId, nid: a.nid, realm: a.realmId, x: at.x, y: at.y, r: c.radius, dmg: flaskDamage(c, SF.SK.value(ch, 'alchemy')), at: now + c.fuse };
+        this.flasks.push(f);
+        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', cd: c.cd, msg: 'You throw the ' + String(c.n).toLowerCase() + '.' });
+        this.event(a.realmId, a.s.x, a.s.y, { k: 'flask', a: a.nid, x: rnd2(at.x), y: rnd2(at.y), r: c.radius, fuse: c.fuse });
       } else if (kind === 'potion') {
         const c = SF.CONSUMABLES[it.id], why = potionRefusal(SF, it.id, u, now); if (why) { if (!had) this.uses.delete(a.characterId); return why; }
         this.useUp(a, it); u.gap = now + SF.CONSUME_GAP; u.cd[c.fam] = now + c.cd;
@@ -1195,7 +1214,31 @@ export class World {
       }
       this.inventoryChanged(a, true);
       return null;
-    } catch (e) { a.hp = keep.hp; a.mana = keep.mana; a.s.stam = keep.stam; if (had) this.uses.set(a.characterId, keep.u); else this.uses.delete(a.characterId); throw e; }
+    } catch (e) { a.hp = keep.hp; a.mana = keep.mana; a.s.stam = keep.stam; this.flasks.length = keep.flasks; if (had) this.uses.set(a.characterId, keep.u); else this.uses.delete(a.characterId); throw e; }
+  }
+  /* MP-05-03b: a cinder flask bursts (game.js throwFlask): every creature within its radius takes the burst (credited to the
+     thrower while it is still in the realm), the thrower half when standing in it; never another character */
+  private flaskStep() {
+    const now = this.now, due = this.flasks.filter(f => f.at <= now); if (!due.length) return;
+    this.flasks = this.flasks.filter(f => f.at > now);
+    for (const f of due) {
+      const a = this.actors.get(f.by), by = a && a.realmId === f.realm ? a : null, p = this.populations.get(f.realm);
+      this.event(f.realm, f.x, f.y, { k: 'boom', a: f.nid, x: rnd2(f.x), y: rnd2(f.y), r: f.r });
+      if (p) { const cs: Creature[] = []; this.host.creaturesNear(f.realm, f.x, f.y, f.r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - f.x, c.s.y - f.y) <= f.r) cs.push(c); }); for (const c of cs) this.woundCreature(by, p, c, f.dmg, 'flask'); }
+      if (by && by.ch && !by.ghost && Math.hypot(by.s.x - f.x, by.s.y - f.y) <= f.r) {
+        const own = Math.round(f.dmg / 2);
+        this.event(by.realmId, by.s.x, by.s.y, { k: 'hit', a: by.nid, t: by.nid, dmg: own, hp: Math.max(0, Math.ceil(by.hp - own)), why: 'flask' });
+        this.damagePlayer(by, own, 'own flask');
+      }
+    }
+  }
+  /* MP-05-03b: hotbar { slots } (protocol-checked): the page's hotbar, kept on the actor and written with the next position save.
+     An item or a spell the game does not know becomes an empty slot; an action is the page's own (its abilities), kept as named. */
+  setHotbar(characterId: string, slots: ({ k: string; id: string } | null)[]): string | null {
+    const a = this.actors.get(characterId); if (!a) return 'Not in the world.';
+    const SF = this.SF, known = (s: { k: string; id: string }) => !SF || (s.k === 'item' ? !!SF.ITEMS[s.id] : s.k === 'spell' ? !!((SF.SPELL && SF.SPELL[s.id]) || (SF.MAGERY && SF.MAGERY.SPELL && SF.MAGERY.SPELL[SF.MAGERY.translate(String(s.id))])) : true);
+    a.hotbar = slots.map(s => s && known(s) ? { k: s.k, id: s.id } : null); a.dirty = true;
+    return null;
   }
   /* each tick, for a character with something going on: a slip when a blow landed, poison, a bandage that is done */
   private useStep(a: Actor) {
