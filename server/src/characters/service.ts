@@ -161,7 +161,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return tx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -173,6 +173,11 @@ export class Characters {
             unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null and ($9::text is null or c.realm_id = $9)`,
           [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => JSON.stringify(a.combat!.skills)),
             fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int), realm]);
+      }
+      const hb = list.filter(a => Array.isArray(a.hotbar));
+      if (hb.length) {   // MP-05-03b: the hotbar the page last sent (one statement for the batch)
+        await c.query(`update game.characters c set hotbar = v.hotbar from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as hotbar) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [hb.map(a => a.id), hb.map(a => JSON.stringify(a.hotbar)), realm]);
       }
       const r = await c.query(`update game.characters c set position = v.position, stam = v.stam, updated_at = now(), state_version = c.state_version + 1
         from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as position, unnest($3::int[]) as stam) v where c.id = v.id and c.deleted_at is null and ($4::text is null or c.realm_id = $4)`,

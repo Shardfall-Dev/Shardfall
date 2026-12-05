@@ -179,7 +179,7 @@ function srGen() {
     LIGHTS.push({ x: cx, y: b.y + b.h - 5, r: 6 }); }
   // 5. creatures and chests (the Bell's spawner and chest rules); never in the entrance hall or on a stair. Every chest is trapped.
   const mk = (o, [type, max, pack], extra) => SPAWNS.push(Object.assign({ type, x: o.cx + .5, y: o.cy + .5, r: Math.max(1, Math.min(o.w, o.h) / 2 - 1), max, pack: pack || 1, n: 0, next: 0, dg: 'sorrowstone' }, extra || {}));
-  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trap = Math.max(c.trap || 0, 50 + 15 * L.grade); c.trapSeen = false; };
+  const chest = (x, y, tier, L) => { const k = CHESTS.size; placeChest(x, y, tier); if (CHESTS.size === k) return; const c = [...CHESTS.values()].pop(); c.trapMin = 50 + 15 * L.grade; c.trap = Math.max(c.trap || 0, c.trapMin); c.trapSeen = false; };
   for (const L of Ls) { const R2 = SRS.rooms[L.zone], C = SR_LEVEL[L.zone];
     R2.forEach((o, i) => { if (i === 0) return;
       if (o.boss) { mk(o, ['sorrow_lich', 1, 1], { r: 1, delay: 600, boss: true, y: o.y + o.h - 7.5 }); chest(o.x + 2, o.y + 2, 2, L); chest(o.x + o.w - 3, o.y + 2, 2, L); chest(o.x + 2, o.y + o.h - 3, 2, L); return; }

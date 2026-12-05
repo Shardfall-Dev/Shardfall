@@ -192,6 +192,27 @@ more). Every blow that wounds a creature spends a charge and poisons it, ticking
 are saved with the weapon. Poisoned food splits off one piece and poisons whoever eats it. Nothing changes offline. Docs
 `docs/server/WEAPON_PROCS.md`; tests `tests/server/unit/venom.test.ts`.
 
+## v0.184 — Online: creature venom, the cinder flask and the hotbar (MP-05-03b)
+
+Online, three more things work as offline (`docs/server/USE.md`):
+
+- **Creature venom**: a mire spider, giant spider, dread spider, bog slime or giant serpent poisons you by its own chance when one of its blows wounds you (`MON[type].poison`, now in the exported species). The poison ticks, and bandages, antidotes and Cure Venom clear it, as before.
+- **Cinder flask**: tap the ground within 9 m (and in sight) to throw it. It is spent when thrown, shares the potion gap and has its own 14 s cooldown; 1.3 s later it bursts and burns every creature within 2.4 m for 15 + 5 × Alchemy / 100 (the thrower takes half when standing in it). Everyone in view sees it fly and burst. It never hurts another character (PvP waits for the law).
+- **The hotbar is kept by the server**: a change on the page is sent (`hotbar { slots }`, checked once a second), saved with the character's position and given back on the next visit, also after a quick reconnect.
+
+Not online yet: venom on weapons (Poisoning, MP-05-02c) and pets as patients (Veterinary, with taming).
+
+## v0.183 — Online: chests, traps, mimics and levers
+
+Online characters can now open the world's chests (MP-05-09b, first group of the dungeon devices; `docs/server/DUNGEON_DEVICES.md`). The 112 chests of the world (every dungeon's and the overworld's) are exported with the resource layer into `server/data/resources.json` by `tools/export-world.py`, with Liar's Keep's four mimics, its reveal levers and false walls.
+
+- Interact (E) beside a chest: a locked chest needs lockpicks; the server picks the lock (2 s standing still, Lockpicking checked and learned; a failed pick breaks the lockpick three times in ten, saved and journaled at once). A picked lock lifts the lid: an armed trap fires (an explosion or a poison needle), then the loot lies in the chest for anyone beside it, looted like remains, for 10 minutes; then the chest relocks with a new trap roll. The loot is a `loot` source in the economy journal, and an open chest goes through a server restart with the ground.
+- Gilt Maw, Sorrowstone and Wyrmhold chests keep their trap floor when they relock, online and offline (`trapMin`; offline the floor was lost at the first relock).
+- A mimic chest wakes as a mimic; its chest is gone for everyone in the realm and comes back 15 minutes later, with the mimic dead and nobody near.
+- Liar's Keep's levers open their false wall for the whole realm (until a restart, like doors); the client's prediction walks on the same ground (`tiles` message, `shared/collision.js setTile`).
+- Not online yet (MP-05-09c): Detecting Hidden and Remove Trap on chests (online every trap fires), treasure maps from chests, the other devices (hoards, tombs, shrines, captives, Tithe casters).
+- Tests: `tests/server/unit/chests.test.ts`.
+
 ## v0.182 — Online: the weapons' own numbers
 
 Online fights now use every weapon's innate property, as offline (MP-05-02b). The broadsword's and scepter's skill bonuses, the

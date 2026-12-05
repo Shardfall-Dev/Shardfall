@@ -30,6 +30,8 @@ export interface ResourceData {
   world: string; W: number; H: number; layer: Uint8Array; nodes: number;
   levels: [number, number, number, string][]; forage: Record<string, string>; water: number; fishing: { x: number; y: number; r: number };
   stations: [string, number, number][];   // MP-05-05: the crafting stations (server/src/world/craft.ts)
+  chests: [number, number, number, number, number][];   // MP-05-09b: [x, y, tier, trapMin, mimic] (server/src/world/chests.ts)
+  devices: { CH: number; CF: number; levers: [number, number, string][]; walls: [string, number, number][] };
 }
 export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -37,7 +39,8 @@ export function loadResources(repoRoot: string, worldHash?: string): ResourceDat
   if (worldHash && m.world !== worldHash) throw new Error(`resources.json was exported for world ${m.world}, the terrain is ${worldHash} — run python3 tools/export-world.py`);
   const layer = new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'resources.bin.gz'))));
   if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
-  return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [] };
+  return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [],
+    chests: m.chests || [], devices: m.devices || { CH: -1, CF: -1, levers: [], walls: [] } };
 }
 
 /* game.js hash(x, y): the forage stock of a tile */

@@ -43,6 +43,8 @@ export interface Species {
   /* MP-05-06: magic numbers (game.js MON): the circle of a creature's own ranged spell (the ash wisp's fire), its Resisting
      Spells (else diff − 15) and its mind for a Mindburst (else 20 + 0.6 diff) */
   magic?: number; resist?: number; int?: number;
+  /* MP-05-03b: venom (game.js MON poison: [tier, chance]), rolled on a blow of its own that wounds a character */
+  poison?: [number, number];
   loot?: Record<string, number[]>; purse?: number[]; rare?: [string, number][];
   f?: string; hours?: string; temper?: string; hear?: number; terr?: number; pur?: number; flight?: number; social?: string; grp?: number[];
   resp?: number; cour?: number; nv?: number; night?: boolean; flee?: number; boss?: boolean;

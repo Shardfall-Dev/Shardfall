@@ -103,6 +103,22 @@ test('positions persist: sign out and back in, reconnect within the grace period
   C.w.close();
 });
 
+/* MP-05-03b: the hotbar is kept by the server: saved with the position, given back in the welcome (resumed or not) */
+test('the hotbar is the server’s: hotbar { slots } is saved with the character and comes back in the welcome', async () => {
+  const a = await player('Bar'); const A = await join(a);
+  assert.ok(Array.isArray(A.welcome.p.character.hotbar), 'a new character has its starter hotbar');
+  const slots = [{ k: 'item', id: 'bandage' }, null, { k: 'act', id: 'bandother' }];
+  A.w.send('hotbar', { slots }); await sleep(300);
+  A.w.ws.terminate(); await sleep(300); const B = await join(a);
+  assert.equal(B.welcome.p.resumed, true); assert.deepEqual(B.welcome.p.character.hotbar, slots, 'the live hotbar before it was written');
+  B.w.send('hotbar', { slots: [{ k: 'thing', id: 'x' }] }); const bad = await B.w.wait(m => m.type === 'error' || (m.type === 'combat' && m.p.k === 'refused'), 2000); assert.ok(bad);
+  await a.c.post('/api/auth/logout'); await B.w.waitClose(); await sleep(300);
+  assert.deepEqual((await srv.db.query('select hotbar from game.characters where id = $1', [a.ch.id])).rows[0].hotbar, slots, 'saved on sign-out');
+  assert.equal((await a.c.post('/api/auth/login', { email: a.email, password: a.password })).status, 200);
+  const C = await join(a); assert.equal(C.welcome.p.resumed, false); assert.deepEqual(C.welcome.p.character.hotbar, slots);
+  C.w.close();
+});
+
 test('a restart saves every position', async () => {
   const s2 = await startServer();
   const u = await signUp(s2); const ch = (await u.c.post(RT, creation(uniq('Rest')))).json.character;
