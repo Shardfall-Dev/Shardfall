@@ -122,16 +122,40 @@ gets one spawner per creature a fixture can call (`fx:x,y:type`, `max: 0`, like 
    `fixtures: [i, …]`); using it again answers `fixture { k: 'empty', i, msg }` with the offline line. It comes back after the
    offline time (pile and bowl 20 min, tomb and cage 25 min, shrine 15 min) once nobody is within 10 m.
 
-Like doors and levers this is live state: after a restart every fixture stands as the world makes it. A bound daemon that a restart
-restores with the population is not pulled back again (it stays until killed). Counters in `/api/ready`:
+Like doors and levers this is live state: after a restart every fixture stands as the world makes it. A called creature is not
+brought back by a restart: its spawner holds none (max 0), so its saved row is dropped. Counters in `/api/ready`:
 world `fixturesUsed`, `fixturesBack`, `fixturesWoke`.
 
-## Not online yet (MP-05-09d)
+## Summons (MP-05-09e)
+
+The bosses and the Tithe's casters call help online as offline (src/giltmaw.js `gmTick`, src/sorrowstone.js `srTick`,
+src/wyrmhold.js `whTick`). The rules are in `server/src/world/summons.ts`; `World.summonStep` applies them once a second.
+
+| Summoner | When | What |
+|---|---|---|
+| Gilded Wyrm | at half its life, once | three of its brood beside it, gone after 45 s |
+| Lich of Sorrowstone | at two thirds, and at one third | two risen knights at its sarcophagi each time (`summons.risen`, two to a stage), gone after 60 s |
+| Archdaemon | at two thirds | the flood: its hall's six pools (`summons.pools`) burn anyone standing in one, 12 a second for 40 s |
+| Archdaemon | at one third | two bound daemons beside the altar (`summons.altar`), gone after 45 s |
+| Tithe-priest, High Priest | fighting a character within 10 m, then every 40 s | one bound daemon beside it, gone after 45 s |
+
+- A blow that takes a boss past two stages at once calls both, in order. Each stage is called once for that creature.
+- The called come from one spawner per kind that never fills by itself (`sm:wyrm_brood`, `sm:risen_knight`, `sm:bound_daemon`,
+  max 0, exported with the population): they carry nothing, stalk the summoner's target and are pulled back with
+  `combat { k: 'banished', t }`. A restart does not bring them back.
+- Events to everyone near: `combat { k: 'summon', a, kind, stage, say, woke: [[nid, type], …] }` (the overhead line and the
+  offline journal line on the client). The flood is the realm's: everyone within view of the altar is told once,
+  `combat { k: 'flood', left }`, and the pools show; a character in a pool gets `combat { k: 'burn', t, dmg }` each second.
+- Where the risen rise, the altar and the pools are exported from the build (`resources.json` `summons`, `src/online.js`
+  `onSummonSource`).
+
+Counters in `/api/ready`: world `summoned`, `floods`, `floodBurns`.
+
+## Not online yet (MP-05-09e)
 
 - Treasure maps from third-tier chests and bosses (and digging).
-- Wyrmhold's Tithe casters calling bound daemons, its blood channels and the Archdaemon's flood; the Gilded Wyrm's brood and the
-  Lich's risen knights.
+- Wyrmhold's blood channels slowing a wader (needs the slow inside `shared/movement.js`, so prediction agrees).
 - Spell resistance for creatures' magic bolts (with MP-05-06).
 
 Tests: `tests/server/unit/chests.test.ts`, `tests/server/unit/chest-traps.test.ts` (MP-05-09c), `tests/server/unit/fixtures.test.ts`
-(MP-05-09d).
+(MP-05-09d), `tests/server/unit/summons.test.ts` (MP-05-09e).

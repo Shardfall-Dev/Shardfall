@@ -22324,7 +22324,7 @@ function onResourceSource() {
   const chests = [...CHESTS.values()].filter(c => !c.treasure).map(c => [c.x, c.y, c.tier, c.trapMin || 0, c.mimic ? 1 : 0]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), summons: onSummonSource() };
 }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
    piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives' cages and offering bowls ([kind, x, y, zone]); what each
@@ -22355,6 +22355,22 @@ function onFixtureSpawners() {
   }
   return out;
 }
+/* MP-05-09e: what the dungeons' summoners call online (src/giltmaw.js gmTick, src/sorrowstone.js srTick, src/wyrmhold.js whTick):
+   where the Lich's grave knights rise (SRS.raised.at, two to a stage), the Archdaemon's altar and the pools its flood wells up in
+   (WHS.altar, WHS.pools). The rules themselves (life thresholds, how many, how long they stay) are in server/src/world/summons.ts. */
+function onSummonSource() {
+  const pt = o => [onFxPt(o.x), onFxPt(o.y)];
+  return { risen: typeof SRS !== 'undefined' && SRS.raised && SRS.raised.at ? SRS.raised.at.map(([x, y]) => [onFxPt(x), onFxPt(y)]) : [],
+    altar: typeof WHS !== 'undefined' && WHS.altar ? pt(WHS.altar) : null, pools: typeof WHS !== 'undefined' ? WHS.pools.map(pt) : [] };
+}
+/* one spawner for each kind of called creature that never fills by itself (max 0, like a fixture's): the Gilded Wyrm's brood, the
+   Lich's risen knights and the bound daemons the Tithe-priests and the Archdaemon call; it stands at the first summoner's post */
+const ON_SUMMONED = { gilded_wyrm: 'wyrm_brood', sorrow_lich: 'risen_knight', archdaemon: 'bound_daemon', tithe_priest: 'bound_daemon', tithe_high_priest: 'bound_daemon' };
+function onSummonSpawners() {
+  const out = [], seen = new Set();
+  for (const s of SPAWNS) { const t = ON_SUMMONED[s.type]; if (!t || seen.has(t) || !MON[t] || s.quest) continue; seen.add(t); out.push({ key: `sm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
+  return out;
+}
 /* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
    temperament (MON + the ecosystem profiles, src/ecology.js), every spawner the offline game builds (Anniabreen, the stretch,
    frontier camps, the ecosystem's habitat regions, and since MP-05-09 the six dungeons' levels with their bosses: the LEVELS
@@ -22374,6 +22390,7 @@ function onPopulationSource() {
      sprung mimic has its species and a place in the saved population */
   if (typeof LK !== 'undefined' && MON.mimic) for (const M of LK.mimics) { spawners.push({ key: `mimic:${M.c.x},${M.c.y}`, type: 'mimic', x: M.c.x + .5, y: M.c.y + .5, r: 1, max: 0 }); types.add('mimic'); }
   for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
+  for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -22574,6 +22591,25 @@ function owMessage(m) {
   else if (m.type === 'fixture') owFixtureMsg(p);
   else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon') W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
+/* MP-05-09e: the dungeons' summoners online (server/src/world/summons.ts), shown with the offline lines (gmTick, srTick, whTick) */
+const OW_SUMMON = { gilded_wyrm: ['The Gilded Wyrm hisses, and the gold around it begins to crawl: its brood!', '#b8e04a'],
+  sorrow_lich: ['The Lich of Sorrowstone lifts its hands, and the sarcophagi grind open: grave knights rise!', '#a8d8ff'],
+  archdaemon: ['The Archdaemon tears two bound daemons out of the altar fire!', '#ff6a4a'] };
+function owFlood(left) {
+  if (typeof WHS === 'undefined') return; const until = GT + left;
+  for (const q of WHS.pools) { q.until = until; if (q.p) q.p.on = 1; }
+  setTimeout(() => { for (const q of WHS.pools) if (q.until <= GT + .5) { q.until = 0; if (q.p) q.p.on = 0; } }, left * 1000 + 100);
+}
+function owSummonNews(p, a, t, me) {
+  const rg = typeof whReduced === 'function' && whReduced();
+  if (p.k === 'flood') { owFlood(p.left || 40); return; }
+  if (p.k === 'burn') { if (t) floater(t.x, t.y, '-' + p.dmg, '#ff6a4a'); if (me && GT >= (ONW.burnSay || 0)) { ONW.burnSay = GT + 6; log(rg ? 'The black water burns like ice. Get out of it!' : 'The blood burns like acid. Get out of it!', '#ff6a4a'); } return; }
+  if (a && p.say) try { say(a, p.say); } catch (e) { }
+  try { snd('combat.warn'); } catch (e) { }
+  if (p.kind === 'tithe_priest' || p.kind === 'tithe_high_priest') log(`${(a && a.name) || 'A Tithe-priest'} slashes a palm and calls a bound daemon!`, '#ff6a4a');
+  else if (p.kind === 'archdaemon' && p.stage === 1) { log(rg ? 'The Archdaemon roars, and black water wells up through the floor of the hall!' : 'The Archdaemon roars, and the blood channels overflow: the hall floods red!', '#ff6a4a'); owFlood(40); }
+  else if (OW_SUMMON[p.kind]) log(OW_SUMMON[p.kind][0], OW_SUMMON[p.kind][1]);
+}
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
@@ -22591,6 +22627,7 @@ function owCombat(p) {
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
   if (p.k === 'fixture') { owFixtureSeen(p); return; }   // MP-05-09d
   if (p.k === 'banished') { if (t) floater(t.x, t.y, 'banished', '#ff8a6a'); return; }
+  if (p.k === 'summon' || p.k === 'flood' || p.k === 'burn') { owSummonNews(p, a, t, me); return; }   // MP-05-09e
   if (p.k === 'lever') { if (owEnt(p.by) === P) log('You throw the lever. Somewhere close, stone grinds aside: that wall was a lie.', '#e8d8b0'); const l = typeof LK !== 'undefined' && LK.levers[p.i]; if (l) try { sndAt('door.iron.open', l, { key: 'lklever' }); } catch (e) { } return; }   // MP-05-04: a node in view emptied (a stump, a spent face) or back
   /* MP-02-03: item and counter commands are confirmed once the server's database holds them; a failed write is told at once
      and confirmed late when the retry is in */
