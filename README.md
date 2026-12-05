@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.208 — Online: Veiled Identity and Borrowed Form (MP-05-06b)
+
+Online, two more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Veiled Identity and Borrowed Form"):
+
+- **Veiled Identity** gives you a borrowed name for 60 + Magery seconds. Other players see it over your head and in your speech; your body, kills and pets stay yours.
+- **Borrowed Form** turns you into a marsh hound, reed boar or dock rat for 60 + Magery seconds. Other players now see the shape too. Gear, stats and footprint stay your own.
+- Both end on death and are not saved.
+
 ## v0.207 — Online: active meditation and learning scrolls (MP-05-06b)
 
 Online, two last pieces of magic now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Meditation and learning scrolls"):
