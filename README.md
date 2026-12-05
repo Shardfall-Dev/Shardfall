@@ -183,6 +183,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.191 — Online: Blink Step, Mark Rune and Rune Recall (MP-05-06b travel)
+
+Three travel spells now work online, as offline. **Blink Step** takes a tap on open ground within 9 m and in sight (not a stair,
+nobody standing there) and puts you there. **Mark Rune** opens the rune list: the rune you pick remembers where you stand (never
+inside a dungeon level or on a stair) and keeps it, named after the place, through logouts and restarts; overwriting a marked rune
+asks first. **Rune Recall** takes you to a marked rune's place (not while overloaded or held fast). A refused release keeps the
+spell held. Rune Gate stays offline for now. Nothing changes offline. Docs `docs/server/MAGIC.md` "Travel"; tests
+`tests/server/unit/travel-spells.test.ts`.
+
 ## v0.190 — Online: Rebounding Armor and Mirror Ward (MP-05-06b)
 
 Online, the two wards now work as offline (`docs/server/MAGIC.md`, "Wards"):

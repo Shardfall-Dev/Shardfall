@@ -391,7 +391,8 @@ function onResourceSource() {
   const chests = [...CHESTS.values()].filter(c => !c.treasure).map(c => [c.x, c.y, c.tier, c.trapMin || 0, c.mimic ? 1 : 0]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource() };
+  const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), pockets };
 }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
    piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives' cages and offering bowls ([kind, x, y, zone]); what each
@@ -744,8 +745,35 @@ function owCast(id, opt) {
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
 function owCancelCast() { if (P.prep || P.held) owSend('cast', { op: 'cancel' }); }
+/* MP-05-06b, the travel spells (server/src/world/travel.ts). The game's own rune panels (src/magic.js runePanel / markPanel) list the
+   runes; Use / Mark / Overwrite name the rune by its server id (owRuneAct). A marked rune asks before Mark Rune overwrites it. The
+   mark's label is the game's own name of the place (ZONE_NAME of zoneAt); the server keeps it as the rune's name. Blink Step aims
+   like a ground spell offline (AIM with its range ring) and sends the point. */
+const owPlaceName = (x, y) => (ZONE_NAME[zoneAt(Math.floor(x), Math.floor(y))] || 'the open marsh').slice(0, 48);
+function owMarkName(pt) { const it = pt && P.pack.items.find(i => i.id === 'rune' && i.mark && Math.abs(i.mark.x - pt[0]) < .01 && Math.abs(i.mark.y - pt[1]) < .01); return it ? it.mark.name : 'the marked place'; }
+function owTravelPhase(p, sp) {
+  if (!sp || !(sp.tgt === 'rune' || sp.tgt === 'ground')) return false;
+  if (p.ph !== 'prep' && p.ph !== 'held') { if (AIM && AIM.kind === 'blink') AIM = null; closeMagicPanel(); return false; }   // released, faded, let go: the panel and the aim go
+  if (p.ph !== 'held') return false;
+  P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { }
+  if (sp.tgt === 'rune') { openPanel('mrunes'); log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Choose a rune; Esc lets it go.`, '#ffe08a'); return true; }
+  AIM = { kind: 'blink', r: .6, range: sp.range || SF.SPELL_RANGE, fn: pt => { if (!P.held || P.held.sp !== sp) { AIM = null; return; } owSend('cast', { op: 'release', x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
+  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap open ground within ${AIM.range} m; Esc lets it go.`, '#ffe08a'); return true;
+}
+function owRuneAct(a, d) {
+  if (!P.held) return; const sp = P.held.sp, it = P.pack.items.find(i => i.uid === +d.u && i.id === 'rune');
+  if (!it || !it.sid) return log('Choose one of your runes.', '#ffb070');
+  if (sp.effect === 'travel_preparation') {
+    if (a === 'mrune' && it.mark) { PANEL_MARK = { uid: it.uid }; openPanel('mmark'); return; }   // the game's 'Overwrite mark?' panel
+    return owSend('cast', { op: 'release', rune: it.sid, name: owPlaceName(P.x, P.y) });
+  }
+  if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
+  owSend('cast', { op: 'release', rune: it.sid });
+}
 function owRelease(t) {
   if (!P.held) return false; const sp = P.held.sp; if (sp.tgt === 'self') t = P;   // Earthshaker: centred on the caster, whatever was tapped
+  if (sp.tgt === 'rune') { openPanel('mrunes'); return false; }   // MP-05-06b: Mark Rune and Rune Recall name a rune (owRuneAct)
+  if (sp.tgt === 'ground') { log(`Tap open ground for ${sp.n}.`, '#ffb070'); return false; }   // Blink Step takes a point (owTap's AIM)
   const nid = t === P ? ONW.nid : t && t.nid;
   if (!nid) { log(`${sp.n} needs a living target. The spell is still held.`, '#ffb070'); return false; }
   if (t !== P && dist(t, P) > (sp.range || SF.SPELL_RANGE) + .5) { log(`Out of range (${sp.range || SF.SPELL_RANGE} m). The spell is still held.`, '#ffb070'); return false; }
@@ -753,18 +781,20 @@ function owRelease(t) {
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
   const sp = P.held.sp, s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote') && !P.sel.ghost ? P.sel : null;
-  if (s) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor') return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
+  if (s && sp.tgt !== 'rune' && sp.tgt !== 'ground') return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || sp.tgt === 'ground') return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
 /* a tap while a spell is held: the creature or person under the finger, or yourself */
 function owHeldTap(hits, w) {
-  if (!P.held) return false; const t = hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost));
+  if (!P.held) return false; if (P.held.sp.tgt === 'rune' || P.held.sp.tgt === 'ground') { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
+  const t = hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost));
   if (t) { owRelease(t); return true; }
-  if (Math.hypot(w.wx - P.x, w.wy - P.y) < .7) { owRelease(P); return true; }
+  if (Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }
   log(`${P.held.sp.n} needs a living target. The spell is still held.`, '#ffb070'); return true;
 }
 function owSpell(p) {   // what the caster hears about its own spell
   const sp = SF.SPELL[p.id], n = sp ? sp.n : 'The spell';
+  if (owTravelPhase(p, sp)) return;   // MP-05-06b: a held rune spell opens the rune panel, a held Blink Step aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
   if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
@@ -795,6 +825,14 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'missile' && p.r) { if (Number.isFinite(p.x)) EFX.push({ k: 'groundwarn', x: p.x, y: p.y, r: p.r, t0: GT, at: GT + (p.flight || 1) }); return; }   // MP-05-06b: an area spell's warning ring
   if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
   if (p.k === 'mend') { if (!t) return; if (t === P) P.hp = p.hp; else if (t.kind === 'mon') t.hp = p.hp; FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); floater(t.x, t.y, '+' + (p.amt || 0), '#7ee08a'); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) refreshHud(); return; }
+  /* MP-05-06b: the travel spells: a ring (a rune) or a puff (Blink Step) at the end in view; Mark Rune, told to the caster alone */
+  if (p.k === 'spell' && Array.isArray(p.from)) {
+    const e = p.end ? p.to : p.from, blink = sp && sp.effect === 'movement'; if (!e) return;
+    FX.push(blink ? { k: 'puff', x: e[0], y: e[1], t0: GT, dur: .4 } : { k: 'ring', x: e[0], y: e[1], c: '#ffe08a', t0: GT, dur: .8 });
+    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
+    return;
+  }
+  if (p.k === 'spell' && p.mark !== undefined) { if (a === P) log('The rune now holds ' + p.mark + '.', '#ffe08a'); return; }
   /* MP-05-06b: an area spell lands (the blast; each creature's share follows as its own impact) */
   if (p.k === 'spell' && p.area !== undefined) {
     if (Number.isFinite(p.x)) { FX.push({ k: 'boom', x: p.x, y: p.y, r: sp && sp.effect === 'area_percent_hit' ? 3 : 1.2, t0: GT, dur: .7 }); try { if (sp && sp.effect === 'area_percent_hit') sndAt('combat.blast', { x: p.x, y: p.y }); else if (sp) spellSnd(sp, { x: p.x, y: p.y }); } catch (e) { } }
@@ -1245,7 +1283,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (AIM && AIM.kind === 'flask') { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && e.keeper)); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && e.keeper)); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }
@@ -1284,6 +1322,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
+  if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }
