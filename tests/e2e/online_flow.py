@@ -95,6 +95,35 @@ async def register_and_create(page, email, char_name, tag):
     check(await page.locator('#owbar', has_text='Alpha').count() == 1 or tag == 'B', f'{tag}: in the world, the online bar says it is an alpha')
     check(await page.evaluate("document.querySelector('#cc').hidden && document.body.classList.contains('online')"), f'{tag}: the game world is shown, online')
 
+async def mining(pa):
+    """MP-05-04: A is put beside a Quay rock face through the database with a pickaxe in its pack, enters, presses E (Interact):
+    the server starts the stroke, resolves it, and the iron ore lands in A's backpack; the pick wears; the page draws the task."""
+    cid = await pa.evaluate("__ONLINE.player.charId")
+    spot = await pa.evaluate("""() => { const W = __ONLINE.world.world, C = SF_COLLISION; for (const [dx, dy] of [[0, 1.3], [1.3, 0], [0, -1.3], [-1.3, 0], [1, 1], [-1, 1]]) { const x = 74.5 + dx, y = 281.5 + dy; if (C.canStand(W, x, y)) return { x, y }; } return null; }""")
+    check(spot is not None, 'a place to stand beside the Quay rock face (74, 281)')
+    if not spot: return
+    await leave_world(pa); await pa.wait_for_selector('.oncard', timeout=45000)
+    await pa.wait_for_timeout(13000)   # the reconnect grace ends and A's place is written; set the new one after
+    js = ("const {Client}=require('pg');(async()=>{const c=new Client({connectionString:process.env.DATABASE_URL||'postgres://postgres:postgres@localhost:54329/postgres'});await c.connect();"
+          "const r=await c.query('update game.characters set position=$1::jsonb where id=$2',[process.argv[1],process.argv[2]]);"
+          "const i=await c.query(\"insert into game.items (character_id, container, position, item_def, qty) values ($1, 'pack', 90, 'pickaxe', 1)\",[process.argv[2]]);"
+          "console.log(r.rowCount + i.rowCount);await c.end();})().catch(e=>{console.error(e);process.exit(1)})")
+    out = subprocess.run(['node', '-e', js, json.dumps({'x': spot['x'], 'y': spot['y'], 'sect': 0}), cid], cwd=ROOT, capture_output=True, text=True)
+    check(out.stdout.strip() == '2', f'A placed beside the face with a pickaxe{" " + out.stderr[-300:] if out.returncode else ""}')
+    await pa.click('[data-c=on-play]'); await pa.wait_for_selector('#owbar .ondot.connected', timeout=20000)
+    check(await pa.evaluate("__ONLINE.world.gather === true"), 'the server says gathering is its own (authoritative.gathering)')
+    ore0 = await pa.evaluate("__SF.SF.count(__ONLINE.player.pack, 'ore')")
+    await pa.keyboard.press('e')
+    await pa.wait_for_function("!!(__ONLINE.player.task && __ONLINE.player.task.online && __ONLINE.player.task.label === 'Mining')", timeout=8000)
+    check(True, 'E starts mining the face beside A: the server answered and the page shows the task')
+    await shot(pa, 'A_08_mining')
+    await pa.wait_for_function(f"__SF.SF.count(__ONLINE.player.pack, 'ore') > {ore0}", timeout=30000)
+    r = await pa.evaluate("({ ore: __SF.SF.count(__ONLINE.player.pack, 'ore'), pick: (__ONLINE.player.pack.items.find(i => i.id === 'pickaxe') || {}).uses, node: (__SF.RES.get(281 * __SF.GW + 74) || {}).max })")
+    check(r['ore'] >= ore0 + 3 and r['pick'] is not None and r['pick'] < 100 and r['node'] == 8, f'iron ore from the server, the pick worn, the face\'s stock known ({r})')
+    await pa.keyboard.down('a'); await pa.wait_for_timeout(500); await pa.keyboard.up('a'); await pa.wait_for_timeout(2600)
+    t = await pa.evaluate("({ task: !!__ONLINE.player.task, ore: __SF.SF.count(__ONLINE.player.pack, 'ore') })")
+    check(not t['task'], f'walking away ends the mining ({t})')
+
 async def stairs(pa, a0, a1):
     """The 'd' key's direction is the one A walked earlier (a0 -> a1). Find a dungeon stair that walking that way from a standable
     spot reaches (the page's own world and shared movement, which the server shares), put A there through the database while it
@@ -213,6 +242,7 @@ async def main():
             check(await pb.locator('text=Signed out.').count() == 1, 'sign out')
             # MP-05-01: A takes a dungeon stair online. A leaves, its saved place is set just off the Sunken Bell's way down (as if it
             # had walked there), it comes back and walks onto the stair: the server and the page's prediction both take it down
+            await mining(pa)
             await stairs(pa, a0, a1)
             # back to the title on desktop: the offline save is exactly as it was
             await leave_world(pa); await pa.wait_for_selector('.oncard', timeout=45000); await pa.click('[data-c=on-home]'); await pa.wait_for_selector('[data-c=cont]')

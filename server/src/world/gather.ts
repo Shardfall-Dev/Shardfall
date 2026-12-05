@@ -1,0 +1,215 @@
+/* MP-04-05 resource nodes and MP-05-04 gathering online — mining, lumberjacking, foraging and fishing are the server's.
+   The rules are the offline game's (src/game.js startGather / finishStroke / finishGather / startSurvey, src/rules.js): this
+   file holds the state the game keeps in RES and the few lines of game.js that decide a stroke, with the server's random stream.
+     · Where a node is and its grade come from the game itself: server/data/resources.bin.gz (one byte per tile, kind | grade << 2,
+       exported by tools/export-world.py from src/online.js onResourceSource), with the dungeon levels that roll their rock faces
+       from their own table (SF.DUNGEON_ORE). Fishing is any water tile within reach (grade 0 near the Quay, else 1).
+     · A node is made the first time anyone works it (game.js newNode): its stock from its region (SF.REGIONS[grade].stock, a
+       dungeon level's own stock, 6-11 for forage) and, for a rock face or a tree, one specialty rolled from its table. Every
+       stroke that yields takes one; at 0 it is exhausted until its refill time (SF.REGIONS[grade].refill, 300 s for forage), then
+       the next touch makes a new generation with a new specialty. Nodes are shared by everyone in the realm (contention): two
+       miners at one face empty it together, and whoever finds it empty is told so.
+     · A generation number is unique within a realm (genSeq), so a survey of one generation never names the next one's seam.
+     · The realm's nodes are a WorldSystem (key 'resources'): saved with the world, restored after a restart; the time the server
+       was down counts toward a refill (the world went on). At most NODES.keep nodes are kept; past that the least recently used
+       untouched-since-long ones are forgotten (they come back full, as a fresh generation).
+   Pure apart from the state it is given: no I/O after loading, no timers; the caller owns time and randomness. */
+import fs = require('node:fs');
+import path = require('node:path');
+import zlib = require('node:zlib');
+import crypto = require('node:crypto');
+import type { WorldSystem } from './living';
+
+export const GATHER = { reach: 2, fishReach: 8, slack: .35, again: .15, still: .5, surveyTime: 2 };
+export const NODES = { keep: 30_000, forageRefill: 300 };
+export const KIND = ['', 'mining', 'lumberjacking', 'forage'] as const;
+export type Skill = 'mining' | 'lumberjacking' | 'forage' | 'fishing';
+const TOOL: Record<string, string> = { lumberjacking: 'hatchet', mining: 'pickaxe', fishing: 'rod' };
+
+export interface ResourceData {
+  world: string; W: number; H: number; layer: Uint8Array; nodes: number;
+  levels: [number, number, number, string][]; forage: Record<string, string>; water: number; fishing: { x: number; y: number; r: number };
+}
+export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
+  const dir = path.join(repoRoot, 'server', 'data');
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'resources.json'), 'utf8'));
+  if (worldHash && m.world !== worldHash) throw new Error(`resources.json was exported for world ${m.world}, the terrain is ${worldHash} — run python3 tools/export-world.py`);
+  const layer = new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'resources.bin.gz'))));
+  if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
+  return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing };
+}
+
+/* game.js hash(x, y): the forage stock of a tile */
+export function hashXY(x: number, y: number) { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+
+export interface Spot { skill: Skill; tier: number; x: number; y: number; tile: number }
+/* what can be gathered at a tile: a node from the layer, or fishing water (tile is the terrain's, for what a forage ground gives) */
+export function spotAt(R: ResourceData, tileAt: (x: number, y: number) => number, x: number, y: number, fish: boolean): Spot | null {
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
+  if (x >= 0 && y >= 0 && x < R.W && y < R.H) { const b = R.layer[y * R.W + x]; if (b & 3) return { skill: KIND[b & 3] as Skill, tier: (b >> 2) & 3, x, y, tile: tileAt(x, y) }; }
+  if (fish && tileAt(x, y) === R.water) return { skill: 'fishing', tier: Math.hypot(x - R.fishing.x, y - R.fishing.y) < R.fishing.r ? 0 : 1, x, y, tile: R.water };
+  return null;
+}
+export const reachOf = (s: Spot) => s.skill === 'fishing' ? GATHER.fishReach : GATHER.reach;
+
+export interface NodeState { gen: number; n: number; max: number; t: number; spec?: string }
+
+/* one realm's nodes (game.js RES) */
+export class Nodes {
+  readonly map = new Map<number, NodeState>();
+  genSeq = 0;
+  constructor(private R: ResourceData, private SF: any) {}
+  private zoneAt(x: number, y: number) { for (const L of this.R.levels) if (x >= L[0] && x < L[0] + L[2] && y >= L[1] && y < L[1] + L[2]) return L[3]; return null; }
+  refillOf(s: Spot) { return s.skill === 'forage' ? NODES.forageRefill : this.SF.REGIONS[s.tier].refill; }
+  /* game.js newNode */
+  private fresh(s: Spot, rng: () => number): NodeState {
+    const SF = this.SF, gen = ++this.genSeq;
+    if (s.skill === 'mining' || s.skill === 'lumberjacking') {
+      const reg = SF.REGIONS[s.tier], zone = s.skill === 'mining' ? this.zoneAt(s.x, s.y) : null, dt = zone ? SF.DUNGEON_ORE[zone] : null;
+      const tab = dt ? dt.ore : s.skill === 'mining' ? reg.ore : reg.wood, n = dt ? dt.stock : reg.stock;
+      return { gen, n, max: n, t: 0, spec: SF.rollTable(tab, rng) };
+    }
+    const n = 6 + (hashXY(s.x, s.y) % 6); return { gen, n, max: n, t: 0 };
+  }
+  /* game.js nodeStock: the node as it is now, made or renewed if its time has come */
+  stock(s: Spot, now: number, rng: () => number): NodeState {
+    const k = s.y * this.R.W + s.x; let o = this.map.get(k);
+    if (o && o.n <= 0 && now > o.t) o = undefined;
+    if (!o) o = this.fresh(s, rng);
+    this.map.delete(k); this.map.set(k, o);   // most recently used last
+    if (this.map.size > NODES.keep) for (const [kk, v] of this.map) { if (this.map.size <= NODES.keep) break; if (v.n > 0 || now > v.t) this.map.delete(kk); }
+    return o;
+  }
+  peek(x: number, y: number) { return this.map.get(y * this.R.W + x) || null; }
+  /* exhausted nodes whose refill time has passed: forgotten (the next touch makes the new generation). Returns their tiles. */
+  refilled(now: number): [number, number][] {
+    const out: [number, number][] = [];
+    for (const [k, v] of this.map) if (v.n <= 0 && now > v.t) { this.map.delete(k); out.push([k % this.R.W, Math.floor(k / this.R.W)]); }
+    return out;
+  }
+  pack(now: number) { const nodes: (number | string)[][] = []; for (const [k, v] of this.map) nodes.push([k, v.gen, v.spec || 0, v.n, v.max, v.n > 0 ? 0 : Math.max(0, Math.round((v.t - now) * 10) / 10)]); return { gen: this.genSeq, nodes }; }
+  unpack(d: any, now: number, away: number) {
+    this.map.clear(); this.genSeq = 0;
+    if (!d || typeof d !== 'object' || !Number.isSafeInteger(d.gen) || d.gen < 0 || !Array.isArray(d.nodes)) throw new Error('resources row: malformed');
+    this.genSeq = d.gen; let bad = 0;
+    for (const r of d.nodes) {
+      const ok = Array.isArray(r) && r.length === 6 && Number.isSafeInteger(r[0]) && r[0] >= 0 && r[0] < this.R.W * this.R.H && (this.R.layer[r[0]] & 3) !== 0
+        && Number.isSafeInteger(r[1]) && r[1] >= 1 && r[1] <= d.gen && (r[2] === 0 || typeof r[2] === 'string') && Number.isSafeInteger(r[3]) && Number.isSafeInteger(r[4]) && r[4] >= 1 && r[3] >= 0 && r[3] <= r[4] && Number.isFinite(r[5]) && r[5] >= 0;
+      if (!ok || (r[2] && !(this.SF.METAL[r[2]] || this.SF.WOOD[r[2]]))) { bad++; continue; }
+      const left = r[5] - away; if (r[3] <= 0 && left <= 0) continue;   // refilled while the server was down
+      this.map.set(r[0], { gen: r[1], n: r[3], max: r[4], t: r[3] <= 0 ? now + left : 0, spec: r[2] || undefined });
+    }
+    return { nodes: this.map.size, bad };
+  }
+}
+
+/* ---------- one stroke, cast or pick: game.js finishStroke / finishGather on a character (ch) ---------- */
+export interface Learned { skill: string; value: number; stat?: string }
+export interface Outcome {
+  ok: boolean; why?: string; skill: Skill; x: number; y: number;
+  hit?: boolean; item?: string; qty?: number; mat?: string; rare?: boolean; q?: number; shards?: number; shardsLost?: boolean;
+  added: { def: string; qty: number }[]; learned: Learned[]; broke?: { sid: string; def: string } | null; worn?: boolean; lookChanged?: boolean;
+  node?: { gen: number; n: number; max: number; left: number; spec?: string }; exhausted?: boolean; full?: boolean;
+}
+
+/* a work tool in the pack or in the hand (game.js findTool) */
+export function findTool(SF: any, ch: any, id: string) { const it = SF.findTool(ch.pack, id); if (it) return it; const w = ch.equip && ch.equip.weapon; return w && w.id === id && SF.toolUses(w) > 0 ? w : null; }
+/* game.js spendTool: one use; true if it broke (a tool in the hand leaves the hand) */
+function spendTool(SF: any, ch: any, it: any): boolean {
+  if (ch.equip && ch.equip.weapon === it) { it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { ch.equip.weapon = null; return true; } return false; }
+  return SF.spendTool(ch.pack, it);
+}
+export const toolFor = (skill: Skill) => TOOL[skill] || null;
+
+function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
+  if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
+  for (const s of ['str', 'dex', 'int'] as const) if (ch[s] !== before[s] && !out.some(l => l.stat === s)) out.push({ skill: key, value: ch.skills[key] ? ch.skills[key].v : 0, stat: s });
+}
+function learn(SF: any, ch: any, key: string, chance: number, hit: boolean, win: number[], rng: () => number, now: number, out: Learned[]) {
+  const b = { str: ch.str, dex: ch.dex, int: ch.int };
+  note(SF, ch, b, key, SF.SK.use(ch, key, chance, hit, { rng, now, target: 'node', locks: ch.statLocks }, win), out);
+}
+const lower = (SF: any, id: string) => String(SF.ITEMS[id].n).toLowerCase();
+const nodeView = (st: NodeState, now: number) => ({ gen: st.gen, n: st.n, max: st.max, left: st.n > 0 ? 0 : Math.max(0, Math.ceil(st.t - now)) });
+
+/* why gathering cannot start or go on here (game.js startGather), or null */
+export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null): string | null {
+  const tid = toolFor(s.skill); if (tid && !findTool(SF, ch, tid)) return 'You need a ' + lower(SF, tid) + '.';
+  if (s.skill !== 'fishing') {
+    if (s.skill !== 'forage' && SF.SK.value(ch, s.skill) < SF.NODE_TIER_MIN[s.tier]) return `This is grade ${s.tier + 1}; it needs ${SF.SKILL[s.skill].n} ${SF.NODE_TIER_MIN[s.tier]}.`;
+    if (st && st.n <= 0) return 'This is exhausted for now.';
+  }
+  if (SF.EQ.encumbrance(ch).ratio > 1 + 1e-9) return 'You are carrying too much.';
+  return null;
+}
+
+/* the stroke itself. st is the node (null for fishing); refill: its refill time in seconds */
+export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number): Outcome {
+  const out: Outcome = { ok: true, skill: s.skill, x: s.x, y: s.y, added: [], learned: [] }, cap = () => SF.EQ.capFor(ch);
+  const fail = (why: string): Outcome => Object.assign(out, { ok: false, why });
+  const diff = SF.NODE_TIER_DIFF[s.tier];
+  if (s.skill === 'mining' || s.skill === 'lumberjacking') {
+    const sk = s.skill;
+    if (!st || st.n <= 0) return fail('This is exhausted for now.');
+    const tool = findTool(SF, ch, toolFor(sk)!); if (!tool) return fail('You need a ' + lower(SF, toolFor(sk)!) + '.');
+    const v = SF.SK.value(ch, sk), hch = SF.opposed(v, diff), hit = rng() < hch; let win = SF.SK.HARVEST.common;
+    out.hit = hit;
+    if (hit) {
+      const mat = SF.strokeMaterial(sk, st.spec, v, rng), id = sk === 'mining' ? SF.oreId(mat) : SF.logId(mat), q = SF.STROKE_YIELD[sk];
+      const add = SF.addItem(ch.pack, SF.newItem(id, q), cap());
+      if (!add.ok) return fail(`No room for ${q} ${lower(SF, id)}: ${add.reason}. Nothing was taken.`);   // commit nothing
+      out.added.push({ def: id, qty: q }); out.item = id; out.qty = q; out.mat = mat; out.rare = mat !== SF.commonOf(sk);
+      if (out.rare) win = SF.SK.HARVEST.rare(SF.gateFor(sk, mat));
+      st.n--; if (st.n <= 0) { st.t = now + refill; out.exhausted = true; }
+      if (sk === 'mining' && rng() < .12) { const r2 = SF.addItem(ch.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) { out.shards = 2; out.added.push({ def: 'ironshard', qty: 2 }); } else out.shardsLost = true; }
+    }
+    learn(SF, ch, sk, hch, hit, win, rng, now, out.learned);
+    const wasHeld = ch.equip && ch.equip.weapon === tool;
+    out.worn = true; if (spendTool(SF, ch, tool)) { out.broke = { sid: tool.sid, def: tool.id }; out.lookChanged = wasHeld; }
+    out.node = nodeView(st, now); return out;
+  }
+  if (s.skill === 'fishing') {
+    const rod = findTool(SF, ch, 'rod'); if (!rod) return fail('You need a fishing rod.');
+    const wasHeld = ch.equip && ch.equip.weapon === rod;
+    out.worn = true; if (spendTool(SF, ch, rod)) { out.broke = { sid: rod.sid, def: rod.id }; out.lookChanged = wasHeld; }
+    const ch0 = SF.opposed(SF.SK.value(ch, 'fishing'), diff), hit = rng() < ch0; out.hit = hit;
+    learn(SF, ch, 'fishing', ch0, hit, SF.SK.HARVEST.common, rng, now, out.learned);
+    if (!hit) return out;
+    const fish = SF.newItem('fish', 1, s.tier ? { q: s.tier } : null), add = SF.addItem(ch.pack, fish, cap());
+    if (!add.ok) { out.full = true; out.why = 'Your pack is full: ' + add.reason + '. The fish slips back into the water.'; return out; }
+    out.added.push({ def: 'fish', qty: 1 }); out.item = 'fish'; out.qty = 1; if (s.tier) out.q = s.tier; return out;
+  }
+  /* forage: picking reagents takes no skill and no tool in the Second Age */
+  if (!st || st.n <= 0) return fail('This is exhausted for now.');
+  const id = R.forage[String(s.tile)]; if (!id || !SF.ITEMS[id]) return fail('There is nothing to gather here.');
+  const q = 1 + (s.tier >= 2 ? 1 : 0), add = SF.addItem(ch.pack, SF.newItem(id, q, s.tier ? { q: s.tier } : null), cap());
+  if (!add.ok) return fail('Your pack is full: ' + add.reason + '. Nothing was taken.');
+  out.added.push({ def: id, qty: q }); out.item = id; out.qty = q; if (s.tier) out.q = s.tier;
+  st.n--; if (st.n <= 0) { st.t = now + refill; out.exhausted = true; }
+  out.node = nodeView(st, now); return out;
+}
+
+/* survey / read the grain (game.js startSurvey + TASKS.survey): what the node holds, if the character can tell */
+export function survey(SF: any, ch: any, s: Spot, st: NodeState) {
+  const ok = SF.SK.value(ch, s.skill) >= SF.gateFor(s.skill, st.spec);
+  return { gen: st.gen, id: ok ? st.spec || null : null, n: st.n, max: st.max };
+}
+export function refuseSurvey(SF: any, ch: any, s: Spot, st: NodeState): string | null {
+  if (s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey here.';
+  const tid = toolFor(s.skill)!; if (!findTool(SF, ch, tid)) return 'Surveying needs a ' + lower(SF, tid) + '.';
+  if (SF.SK.value(ch, s.skill) < SF.NODE_TIER_MIN[s.tier]) return `This ground needs ${SF.SKILL[s.skill].n} ${SF.NODE_TIER_MIN[s.tier]}.`;
+  if (st.n <= 0) return 'Nothing left to read here until it refills.';
+  return null;
+}
+
+/* the realm's nodes through a restart (docs/server/LIVING_WORLD.md: a WorldSystem, one row per realm, key 'resources') */
+export function resourcesSystem(nodes: () => Nodes | null, now: () => number, note: (what: string, extra: Record<string, unknown>) => void = () => {}): WorldSystem {
+  return { key: 'resources', version: 1,
+    restore(saved, away) {
+      const n = nodes(); if (!n) return;
+      if (!saved) { n.map.clear(); n.genSeq = 0; return; }
+      if (saved.version !== 1) throw new Error('resources row: unknown version ' + saved.version);
+      const r = n.unpack(saved.data, now(), away); note('resource nodes restored', r);
+    },
+    snapshot: () => { const n = nodes(); return n ? n.pack(now()) : { gen: 0, nodes: [] }; } };
+}
