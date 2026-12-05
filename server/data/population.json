@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.191",
+ "build": "0.193",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -2376,6 +2376,41 @@
    "cour": 0.75,
    "nv": 0.6
   },
+  "risen_knight": {
+   "n": "risen knight",
+   "size": 1.1,
+   "hp": 140,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 96,
+   "def": 90,
+   "dmg": [
+    46,
+    66
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 36,
+   "diff": 80,
+   "loot": {},
+   "resist": 58,
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 1,
+   "nv": 1,
+   "night": true
+  },
   "sentinel": {
    "n": "bell sentinel",
    "size": 1.3,
@@ -3470,6 +3505,44 @@
    "cour": 1,
    "nv": 1,
    "night": true
+  },
+  "wyrm_brood": {
+   "n": "wyrm brood",
+   "size": 0.9,
+   "hp": 70,
+   "speed": 3.8,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.6,
+   "atk": 62,
+   "def": 52,
+   "dmg": [
+    14,
+    22
+   ],
+   "tele": 0.9,
+   "rec": 1.8,
+   "armor": 14,
+   "diff": 60,
+   "poison": [
+    2,
+    0.3
+   ],
+   "loot": {},
+   "resist": 53,
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 18,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 0.9,
+   "nv": 0.6
   },
   "zombie": {
    "n": "zombie",
@@ -18789,6 +18862,30 @@
    "type": "bound_daemon",
    "x": 2494.5,
    "y": 1140.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "sm:wyrm_brood",
+   "type": "wyrm_brood",
+   "x": 2592.5,
+   "y": 1492.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "sm:risen_knight",
+   "type": "risen_knight",
+   "x": 2591.5,
+   "y": 1296.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "sm:bound_daemon",
+   "type": "bound_daemon",
+   "x": 2470.5,
+   "y": 1290.5,
    "r": 1,
    "max": 0
   }
