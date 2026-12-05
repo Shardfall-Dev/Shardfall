@@ -56,7 +56,7 @@ const stats = (ch: any) => ({ str: ch.str, dex: ch.dex, int: ch.int });
 
 /* the spell record for an id (old launch ids are translated, as castSlot does), or null */
 export function spellOf(SF: any, id: string): any | null { const MG = SF.MAGERY; const sp = MG.SPELL[MG.translate(String(id))]; return sp && !sp.legacy ? sp : null; }
-/* single spells still offline although their effect kind is online (travel.ts: Rune Gate) */
+/* single spells still offline although their effect kind is online (none today; Rune Gate was, until MP-05-06b gates) */
 export const OFFLINE_SPELLS = new Set<string>();
 export const onlineSpell = (sp: any) => ONLINE_EFFECTS.has(sp.effect) && !OFFLINE_SPELLS.has(sp.id);
 
@@ -67,7 +67,7 @@ export const prepItems = (sp: any, scroll: boolean): string[] => scroll ? [sp.sc
 export function refusePrep(SF: any, ch: any, sp: any, scroll: boolean, mana: number, c: Casting, now: number, ghost: boolean): string | null {
   const MG = SF.MAGERY, M = SF.SK.value(ch, 'magery');
   if (ghost) return 'Ghosts cannot cast.';
-  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, the area spells, Blink Step, Mark Rune and Rune Recall.`;
+  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, the area spells, Blink Step, Mark Rune, Rune Recall and Rune Gate.`;
   if (c.prep) return 'You are already preparing a spell.';
   if (now < c.readyAt) return 'Your hands are still recovering.';
   if (!scroll && !MG.bookSpells(ch.pack).has(sp.id)) return SF.count(ch.pack, 'spellbook') ? `${sp.n} is not in your spellbook.` : `You need your spellbook to cast ${sp.n}.`;

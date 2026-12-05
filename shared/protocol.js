@@ -126,6 +126,10 @@
    i, msg } at a used one; everyone in view sees combat { k: 'fixture', i, kind, by, woke: [[nid, type], …] } (the creatures it called)
    and combat { k: 'banished', t } when a bowl's bound daemon is pulled back; everyone in the realm hears fixture { k: 'state', i,
    used } and the welcome and a resync carry fixtures: [i, …] (the used ones). Refusals: combat { k: 'refused', what: 'fixture', reason }.
+   Since build vNEXT (MP-05-06b, Rune Gate; no version change): a Rune Gate opens for the whole realm, told to everyone in it as
+   combat { k: 'gate', id, a: [x, y], b: [x, y], ttl, by } (ttl: seconds left); the welcome and a resync carry gates: [{ id, a, b,
+   ttl }]. A character standing in a mouth sends gate { id } to step through; the move is seen as spell { …, from, to, end, gate }.
+   Refusals: combat { k: 'refused', what: 'gate', reason }.
    Since build vNEXT (MP-05-07, taming and pets; no version change; the welcome's authoritative.pets says the server does it):
    pet { op: 'tame', nid } starts Animal Taming on a creature (pet { op: 'stop' } or moving ends it); pet { op: 'follow' | 'stay',
    nid? } and pet { op: 'attack', nid?, at } command one of your pets (nid) or all of them (at: the creature to attack);
@@ -150,7 +154,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'pet'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet'];
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release'];   // MP-05-07: taming and pet commands
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
@@ -246,6 +250,7 @@
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
+    gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
       if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');

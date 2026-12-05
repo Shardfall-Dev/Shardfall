@@ -5,7 +5,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.192</title>
+<title>Shardfall v0.193</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -21534,6 +21535,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    i, msg } at a used one; everyone in view sees combat { k: 'fixture', i, kind, by, woke: [[nid, type], …] } (the creatures it called)
    and combat { k: 'banished', t } when a bowl's bound daemon is pulled back; everyone in the realm hears fixture { k: 'state', i,
    used } and the welcome and a resync carry fixtures: [i, …] (the used ones). Refusals: combat { k: 'refused', what: 'fixture', reason }.
+   Since build vNEXT (MP-05-06b, Rune Gate; no version change): a Rune Gate opens for the whole realm, told to everyone in it as
+   combat { k: 'gate', id, a: [x, y], b: [x, y], ttl, by } (ttl: seconds left); the welcome and a resync carry gates: [{ id, a, b,
+   ttl }]. A character standing in a mouth sends gate { id } to step through; the move is seen as spell { …, from, to, end, gate }.
+   Refusals: combat { k: 'refused', what: 'gate', reason }.
    Since build vNEXT (MP-05-07, taming and pets; no version change; the welcome's authoritative.pets says the server does it):
    pet { op: 'tame', nid } starts Animal Taming on a creature (pet { op: 'stop' } or moving ends it); pet { op: 'follow' | 'stay',
    nid? } and pet { op: 'attack', nid?, at } command one of your pets (nid) or all of them (at: the creature to attack);
@@ -21558,7 +21563,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'pet'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet'];
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release'];   // MP-05-07: taming and pet commands
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
@@ -21654,6 +21659,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
+    gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
       if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
@@ -21950,7 +21956,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.192","protocol":8,"rules":"bed8bf47e36d585731aae1f7f714fd18ccb907157219865cf5e29eabf09f9ca8"};
+const SF_RELEASE = {"build":"0.193","protocol":8,"rules":"21312b4353f4c22be1acae31fa2427432cb474d18ae34472c20b4604aa776c40"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22464,7 +22470,7 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0;
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); owGates(w.gates); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
@@ -22497,13 +22503,14 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
   owTiles(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
   owFixtures(w.fixtures);   // MP-05-09d: and which fixtures stand used
+  owGates(w.gates);   // MP-05-06b: and the Rune Gates open in the realm
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0;
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
-  owTiles(W.world, w.tiles); owFixtures(w.fixtures);
+  owTiles(W.world, w.tiles); owFixtures(w.fixtures); owGates(w.gates);
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
@@ -22537,6 +22544,7 @@ function onlineStep(dt) {
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
 }
 /* doors (MP-05-01b): the realm's doors are the server's. owDoors sets them all from a list of the closed ones (welcome, reconnect,
@@ -22642,6 +22650,7 @@ function owVitals(y) {
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
+  if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
   if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = CHESTS.get(p.y * W + p.x); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
@@ -22763,6 +22772,24 @@ function owRuneAct(a, d) {
   if (!it.mark) return log('That rune is blank. Mark it first.', '#ffb070');
   owSend('cast', { op: 'release', rune: it.sid });
 }
+/* MP-05-06b, Rune Gate: the realm's gates are the server's. They live in the game's own GATES (src/magic.js), so the game draws them
+   and its gateTick asks "Step through?" in a mouth; Step through sends gate { id } (owStepGate) and the server moves the traveller. */
+function owGateAdd(g) {
+  if (!g || !Number.isSafeInteger(g.id) || !Array.isArray(g.a) || !Array.isArray(g.b)) return null; if (GATES.some(x => x.sid === g.id)) return null;
+  const o = { id: 'ow' + g.id, sid: g.id, a: { x: g.a[0], y: g.a[1] }, b: { x: g.b[0], y: g.b[1] }, until: GT + Math.max(0, +g.ttl || 0) }; GATES.push(o); return o;
+}
+function owGates(list) { if (!Array.isArray(list)) return; for (let i = GATES.length - 1; i >= 0; i--) if (GATES[i].sid) GATES.splice(i, 1); for (const g of list) owGateAdd(g); }
+function owGateOpen(p) {
+  const o = owGateAdd(p); if (!o) return;
+  if (p.by === ONW.nid) { const it = P.pack.items.find(i => i.id === 'rune' && i.mark && Math.abs(i.mark.x - o.b.x) < .01 && Math.abs(i.mark.y - o.b.y) < .01); log('A gate opens to ' + (it ? it.mark.name : 'the marked place') + ' for ' + Math.round(+p.ttl || SF.MAGERY.GATE_LIFE) + ' s. Step in and confirm to travel.', '#ffe08a'); }
+  for (const m of [o.a, o.b]) FX.push({ k: 'ring', x: m.x, y: m.y, c: '#7aa8ff', t0: GT, dur: .8 });
+}
+function owStepGate() {
+  const pr = GATE_PROMPT; GATE_PROMPT = null; closePanel(); if (!pr || !pr.g.sid) return;
+  if (!GATES.includes(pr.g) || pr.g.until <= GT) return log('The gate is no longer there.', '#ffb070');
+  P.gateDeb = { until: GT + SF.MAGERY.GATE_DEBOUNCE, out: false };   // step out before the gate asks again, as offline
+  owSend('gate', { id: pr.g.sid });
+}
 function owRelease(t) {
   if (!P.held) return false; const sp = P.held.sp; if (sp.tgt === 'self') t = P;   // Earthshaker: centred on the caster, whatever was tapped
   if (sp.tgt === 'rune') { openPanel('mrunes'); return false; }   // MP-05-06b: Mark Rune and Rune Recall name a rune (owRuneAct)
@@ -22822,7 +22849,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   if (p.k === 'spell' && Array.isArray(p.from)) {
     const e = p.end ? p.to : p.from, blink = sp && sp.effect === 'movement'; if (!e) return;
     FX.push(blink ? { k: 'puff', x: e[0], y: e[1], t0: GT, dur: .4 } : { k: 'ring', x: e[0], y: e[1], c: '#ffe08a', t0: GT, dur: .8 });
-    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
+    if (p.end && a === P) { P.sel = null; P.armed = false; try { if (sp) spellSnd(sp, P); } catch (x) { } if (p.gate) log('You step through the gate.', '#ffe08a'); else if (!blink) log(`The rune pulls you to ${owMarkName(p.to)}.`, '#ffe08a'); refreshHud(); }
     return;
   }
   if (p.k === 'spell' && p.mark !== undefined) { if (a === P) log('The rune now holds ' + p.mark + '.', '#ffe08a'); return; }
@@ -23351,6 +23378,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
+  if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs

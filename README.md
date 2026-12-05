@@ -192,6 +192,14 @@ Online, Animal Taming and pets are now the server's, on the offline game's rules
 - **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
 - Not online yet: feeding and loyalty, Veterinary, Animal Lore, Herding.
 
+## v0.193 — Online: Rune Gate (MP-05-06b travel)
+
+**Rune Gate** now works online. Cast it on a marked rune and a pair of shimmering gates opens for 30 seconds: one where you stand,
+one at the rune's place. The gates belong to the whole realm, so anyone (you, friends, strangers) who steps into either mouth is
+asked "Step through?" and comes out beside the other mouth, on free ground. Ghosts, the overloaded and anyone held fast stay
+behind. Players who log in while a gate is open see it too. Nothing changes offline. Docs `docs/server/MAGIC.md` "Travel"; tests
+`tests/server/unit/travel-spells.test.ts`.
+
 ## v0.192 — Online: the dungeon bosses' summons and the Archdaemon's flood (MP-05-09e)
 
 Online, the dungeons' summoners now call help as offline, run by the server (`docs/server/DUNGEON_DEVICES.md` "Summons"):

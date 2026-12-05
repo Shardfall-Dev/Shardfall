@@ -128,8 +128,7 @@ As `src/magic.js` applyStats / armorBoon / recomputeStats (`server/src/world/mag
 ## Travel (MP-05-06b)
 
 `server/src/world/travel.ts` (`markRefusal`, `travelRefusal`, `blinkRefusal`, `runeOf`, `markName`) and `World.travel`, as `src/magic.js`
-effectOn `movement`, runeSpell and travelCheck. Rune Gate (a realm-shared pair of gate mouths with a step-in prompt) is still refused
-at `prep` (`OFFLINE_SPELLS`); it is the next travel PR.
+effectOn `movement`, runeSpell, travelCheck and the gate pair (`GATES`, gateTick, stepGate, landingSpot); `World.gate` steps through.
 
 - **Blink Step** (`movement`): `release { x, y }`, a point within the spell's 9 m (+0.5 m for lag) and in the caster's sight. It must
   be ground a character may stand on in the realm's view (`COL.canStand`: a shut door blocks it), not a stair tile, and nobody (a
@@ -148,9 +147,20 @@ at `prep` (`OFFLINE_SPELLS`); it is the next travel PR.
 - A refusal keeps the spell held. Events: `spell { a, t: a, id, from: [x, y], to: [x, y], end: 0 | 1 }` to everyone in view of
   each end (a ring for a rune, a puff for Blink Step); Mark Rune is told to the caster alone (`spell { a, t: a, id, mark: name }`)
   with the new inventory. No combat travel lock (it was never set offline either); no pets travel along (pets are not online yet).
+- **Rune Gate** (`travel`, magery.52): `release { rune }` names a marked rune; travelCheck as Recall, then a pair of mouths opens for
+  `MG.GATE_LIFE` (30 s), one where the caster stands and one at the mark; the caster stays. The gate is the realm's: everyone in the
+  realm hears `combat { k: 'gate', id, a: [x, y], b: [x, y], ttl, by }` (like a door), and the welcome and a resync carry `gates`
+  (`[{ id, a, b, ttl }]`). The page keeps them in the game's own `GATES`, so it draws them and asks "Step through?" in a mouth;
+  Step through sends `gate { id }`. The server checks again: the gate still open, the traveller (anyone living, not only the
+  caster) within 0.8 m of a mouth, travelCheck for the far mouth; then lands them on the nearest free legal point beside the far
+  mouth (`landingSpot`: rings of 0.7 to 2.2 m in eight directions, standable, not a stair, the same dungeon level, in sight of the
+  mouth, nobody within 0.55 m), the mouth itself as the last resort. Seen at both ends as Recall
+  (`spell { …, from, to, end, gate }`). Either mouth works both ways. Refusals: `combat { k: 'refused', what: 'gate', reason }`.
+  Gates are live state, not saved; `/api/ready` counts `gatesOpened` and `gateSteps`. Dispel Field closing a mouth comes with the
+  fields.
 
 Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Mass Banishment (with the
-summons), fields and walls (Venom Field too), summons, Rune Gate, containers (traps, locks), Conjure Rations, Night Sight,
+summons), fields and walls (Venom Field too), summons, containers (traps, locks), Conjure Rations, Night Sight,
 concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
