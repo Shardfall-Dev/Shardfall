@@ -41,6 +41,7 @@
      said hello within helloMs is closed 1008. The address is Fastify's request.ip, so TRUST_PROXY decides whether
      X-Forwarded-For is believed (only behind a proxy that sets it). */
 import { cleanQuests } from '../world/quests';
+import { shownName, type Guise } from '../world/guise';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -663,7 +664,7 @@ export class Gateway {
     const t = CHAT.clean(raw); if (!t) return this.error(c, 'bad_payload', 'Nothing to say.', reqId);
     const r = e.chat.take(Date.now(), t);
     if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
-    const line = { characterId: e.characterId, name: e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
+    const sa = this.world.actors.get(e.characterId), line = { characterId: e.characterId, name: sa ? shownName(sa.mg as Guise, e.info.name) : e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
     this.send(c, 'say', line);
     const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
     const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o))) this.send(o.conn, 'say', line);

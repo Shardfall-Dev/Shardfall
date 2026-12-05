@@ -284,7 +284,7 @@
     gate: p => !onlyKeys(p, ['id']) || !(Number.isSafeInteger(p.id) && p.id > 0) ? 'id must be a gate id' : null,   // MP-05-06b: step through Rune Gate id
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
     cast: p => {
-      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid', 'rune', 'x', 'y', 'name', 'form']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
       if (has(p, 'spell') && !(typeof p.spell === 'string' && /^[a-z0-9_.]{1,24}$/.test(p.spell))) return 'spell must be a spell id';
       if (has(p, 'scroll') && typeof p.scroll !== 'boolean') return 'scroll must be true or false';
       if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
@@ -293,6 +293,7 @@
       if (has(p, 'rune') && !(typeof p.rune === 'string' && /^[0-9a-f-]{36}$/.test(p.rune))) return 'rune must be an item id';
       if ((has(p, 'x') || has(p, 'y')) && !(Number.isFinite(p.x) && Number.isFinite(p.y) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5)) return 'x and y must be a point';
       if (has(p, 'name') && !(typeof p.name === 'string' && p.name.length <= 64)) return 'name must be text of at most 64 characters';
+      if (has(p, 'form') && !(typeof p.form === 'string' && /^[a-z_]{1,24}$/.test(p.form))) return 'form must be a creature type';   // MP-05-06b: Borrowed Form's shape
       if (p.op === 'release' && !has(p, 'nid') && !has(p, 'rune') && !has(p, 'x')) return 'release needs nid, rune, or x and y';
       return null;
     },

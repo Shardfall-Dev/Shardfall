@@ -243,8 +243,8 @@ summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishC
 - Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
 - Tests `tests/server/unit/summons-spells.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): concealment, Unveil, Veiled Identity,
-Borrowed Form; learning a scroll into the book;
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): concealment (Veil of Invisibility), Unveil
+(both wait for Hiding online, MP-05-08a); learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
 
@@ -286,5 +286,26 @@ drawn adds no stow delay online yet.
   `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline, a blow does not break the bind.
 - Against other characters all three wait for the PvP contract (MP-07-00): "Spells against other people are not online yet".
 - Tests `tests/server/unit/mana-bind.test.ts`.
-- Still offline: Veil of Invisibility, Unveil, Veiled Identity and Borrowed Form.
+- Still offline: Veil of Invisibility and Unveil.
+
+## Veiled Identity and Borrowed Form (MP-05-06b)
+
+`server/src/world/guise.ts` (pure) and `World.guise`; offline: `src/magic.js` effectOn `disguise` and `transformation`.
+
+- Both are cast on **yourself** (`cast { op: 'release', nid: yourself }`); naming anyone else keeps the spell held.
+- **Veiled Identity** (`disguise`): one of the game's four borrowed names (Hooded traveller, Grey wanderer, Marsh pilgrim,
+  Salt-stained sailor; equal odds) for `MG.incognito(M)` = 60 + floor(M) seconds. Everyone who sees the character sees that name:
+  `actor.enter` `name`, overhead speech (`say` `name`), the death and return lines, and "X heals you" / "X begins to tend to you" /
+  "restored by X". As the spell says, everything that is the character's own stays its own: `characterId`, the body's name and
+  owner, kill credit on remains, pets' owner name, the GM list and the account's presence list.
+- **Borrowed Form** (`transformation`): the release may name the shape, `cast { op: 'release', nid, form }` with `form` one of
+  `MG.FORMS` (hound, boar, rat); without it, the last shape chosen, else the hound (as offline). Another name keeps the spell held.
+  It lasts `MG.polymorph(M)` = 60 + floor(M) seconds; a recast picks a new shape and a new time. Only the sprite changes: gear,
+  stats, footprint and notoriety stay the caster's (the server changes nothing else). `actor.enter` carries `form` while it lasts.
+- When either begins or ends, everyone in view gets `look { t, name, form }` (the name now shown; `form` null is the character's own
+  shape), and at the cast `combat { k: 'spell', a, t, id, guise: 1, dur }` (the puff). The caster's `combat { k: 'status' }`
+  carries `disguise { name, left }` and `form { type, left }` (the HUD chips). The page opens the shape panel when Borrowed Form is
+  held, and draws another player's shape with the same sprites as its own (`drawForm`).
+- Not saved; death ends both; each ends by itself (`look` again, and a status).
+- Tests `tests/server/unit/guise.test.ts`.
 
