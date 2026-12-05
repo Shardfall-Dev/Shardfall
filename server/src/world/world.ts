@@ -41,6 +41,7 @@ import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { areaBases } from './magic';   // MP-05-06b, the areas
+import { TRAVEL, TRAVEL_EFFECTS, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -81,7 +82,7 @@ export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
-export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number }
+export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string }   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult }
 export interface CombatOpts { SF: any; seed?: number }
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
@@ -221,7 +222,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
@@ -776,6 +777,7 @@ export class World {
     if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
     if (a.ghost) return 'Ghosts cannot cast.';
     const sp = MG.SPELL[g.held.id], nid = cmd.nid;
+    if (TRAVEL_EFFECTS.has(sp.effect)) return this.travel(a, sp, cmd);   // MP-05-06b: Blink Step, Mark Rune, Rune Recall (a rune or a point, no nid)
     if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
@@ -820,6 +822,45 @@ export class World {
     }
     if (sp.effect === 'shared_damage' || sp.effect === 'area_percent_hit') { this.areaSpell(a, sp, to, tx, ty, M, E); return null; }   // MP-05-06b
     this.launch(a, sp, to, tx, ty, { M, E });
+    return null;
+  }
+  /* MP-05-06b, the travel spells (travel.ts; magic.js effectOn 'movement' and runeSpell). A refusal leaves the spell held. Everyone in
+     view of an end sees spell { a, id, from: [x, y], to: [x, y], end: 0 | 1 } (the ring or puff at that end); Mark Rune is told to the
+     caster alone (spell { a, id, mark: name }) with the new inventory. The move itself is resurrect's: the queued steps are dropped,
+     the weapon is lowered (moveWithFollowers: P.armed = false) and the next state puts the page there like any correction. */
+  private travel(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, w = this.worldOf(a.realmId), held = ' The spell is still held.';
+    let to: { x: number; y: number };
+    if (sp.effect === 'movement') {
+      const x = cmd.x, y = cmd.y; if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs a point on the ground.` + held;
+      const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x! - a.s.x, y! - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
+      const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x!, y!)) return 'No line of sight.' + held;
+      let occupied = false; this.near(a.realmId, x!, y!, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) occupied = true; });
+      const why = blinkRefusal(w, x!, y!, occupied); if (why) return why + held;
+      to = { x: x!, y: y! };
+    } else {
+      const r = runeOf(a.ch, cmd.rune); if ('why' in r) return r.why + held;
+      if (sp.effect === 'travel_preparation') {
+        if (!this.res) return 'Runes cannot be marked on this server.' + held;
+        const why = markRefusal(w, this.res.pockets || [], a.s.x, a.s.y); if (why) return why + held;
+        g.held = null; g.readyAt = this.now + MG.RECOVERY;
+        r.it.mark = markOf(a.s.x, a.s.y, cmd.name);
+        this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+        this.sink(a, 'combat', { k: 'spell', a: a.nid, t: a.nid, id: sp.id, mark: r.it.mark.name });
+        this.inventoryChanged(a, true);
+        return null;
+      }
+      if (!validMark(r.it.mark)) return 'That rune is blank. Mark it first.' + held;
+      to = { x: r.it.mark.x, y: r.it.mark.y };
+      const why = travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, to); if (why) return why + held;
+    }
+    g.held = null; g.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+    const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
+    const ev = { k: 'spell', a: a.nid, t: a.nid, id: sp.id, from, to: dest };
+    this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));   // seen where the caster leaves …
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.travels++;
+    this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));   // … and where it arrives (end: which of the two the page draws)
     return null;
   }
   /* MP-05-06b, the areas (magic.js shared_damage / area_percent_hit): the centre is fixed at release (the anchor's place then; for
