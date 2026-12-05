@@ -191,6 +191,13 @@ Online, two things the offline game has and the server did not now work too, on 
 - **Camping**: with a blade by a tree, cut kindling; with kindling, light a campfire beside you (a Camping check). The fire is seen by everyone, is a cooking fire for anyone for two minutes, and becomes secure if you stay by it for 30 s; then a bedroll makes camp. Never inside a dungeon.
 - Server data re-exported (`tools/export-world.py`): the species now carry what carving gives, and the resource layer the fire-pit and tree tiles. Tests `tests/server/unit/camping.test.ts`. Nothing changes offline; no save change.
 
+## v0.207 — Online: active meditation and learning scrolls (MP-05-06b)
+
+Online, two last pieces of magic now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Meditation and learning scrolls"):
+
+- **Meditate** (Abilities, the Skills page or a hotbar slot): with empty hands and nothing hitting you, your Meditation is checked against how empty your mana is; 5 s between tries. In the trance your mana comes back about twice as fast; a step, a blow, preparing a spell, hiding, Escape or full mana ends it. Heavy armour still stops it.
+- **Learn** on a spell scroll in your backpack writes the spell into your spellbook and uses up the scroll, as offline.
+
 ## v0.206 — Online: Hiding and Stealth (MP-05-08a)
 
 Online, Hiding and Stealth now work on the offline game's rules, kept by the server (`docs/server/STEALTH.md`):
