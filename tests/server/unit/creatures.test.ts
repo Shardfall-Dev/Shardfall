@@ -40,7 +40,7 @@ const keyOf = (type: string) => { const s = DATA.spawners.find(o => o.type === t
 test('the exported population matches the world: species, spawners, ground mask and sight-blocking tiles', () => {
   assert.equal(DATA.world, T.hash); assert.equal(DATA.ground.length, T.world.W * T.world.H);
   assert.ok(DATA.spawners.length > 300, 'spawners: ' + DATA.spawners.length);
-  for (const s of DATA.spawners) { const d = DATA.species[s.type]; assert.ok(d && d.speed > 0 && d.hp > 0 && d.aggro > 0 && d.leash > 0, s.key); assert.ok((Math.max(s.max, s.nightMax || 0) >= 1 || s.key.startsWith('mimic:') || s.key.startsWith('fx:') || s.key.startsWith('sm:') || s.key.startsWith('tm:')) && s.r > 0, s.key); }   // night-only spawners (v0.78 cemetery knights and liches) have max 0; a mimic's (MP-05-09b) and a dungeon fixture's (MP-05-09d) never fill by themselves
+  for (const s of DATA.spawners) { const d = DATA.species[s.type]; assert.ok(d && d.speed > 0 && d.hp > 0 && d.aggro > 0 && d.leash > 0, s.key); assert.ok((Math.max(s.max, s.nightMax || 0) >= 1 || s.key.startsWith('mimic:') || s.key.startsWith('fx:') || s.key.startsWith('sm:') || s.key.startsWith('tm:') || s.key.startsWith('tut:')) && s.r > 0, s.key); }   // night-only spawners (v0.78 cemetery knights and liches) have max 0; a mimic's (MP-05-09b), a dungeon fixture's (MP-05-09d) and a practice drill's (MP-05-10) never fill by themselves
   for (const t of ['hare', 'deer', 'boar', 'hound', 'dire_wolf', 'rat', 'skeleton']) assert.ok(DATA.species[t], t);
   assert.equal(DATA.species.hare.temper, 'timid'); assert.equal(DATA.species.hound.temper, 'hostile'); assert.equal(DATA.species.boar.temper, 'territorial');
   assert.ok(new Set(DATA.spawners.map(s => s.key)).size === DATA.spawners.length, 'spawner keys are unique');
@@ -162,8 +162,9 @@ test('without creatures configured the world is the movement world: no populatio
 });
 
 test('a creature step is cheap: 120 players spread over the map, one tick under 8 ms of CPU locally, 12 ms on CI (median of batches)', () => {
+  const SPX = DATA.spawners.filter(s => !s.key.startsWith('tut:'));   // MP-05-10: the practice drills' spawners (max 0) left out, so the players stand where the budget was measured
   const { w } = world(12); const pts: [number, number][] = []; const p0 = (join(w, 'P0', 330, 300), pop(w));
-  for (let i = 1; i < 120; i++) { const sp = DATA.spawners[(i * 37) % DATA.spawners.length]; const q = COL.nearestStand(T.world, sp.x, sp.y, 12); if (q) pts.push([q.x, q.y]); }
+  for (let i = 1; i < 120; i++) { const sp = SPX[(i * 37) % SPX.length]; const q = COL.nearestStand(T.world, sp.x, sp.y, 12); if (q) pts.push([q.x, q.y]); }
   pts.forEach(([x, y], i) => join(w, 'P' + (i + 1), x, y));
   // CPU time, median of 10 batches of 20 ticks after 20 warm-up ticks (tests/server/unit/timing.ts): the wall clock read 10 ms
   // for a 5 ms tick on a 4-core runner while the other unit files ran beside this one

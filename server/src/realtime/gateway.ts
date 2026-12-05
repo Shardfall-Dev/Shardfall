@@ -40,6 +40,7 @@
      past that), total on this process (closed 1013 "server full": the page retries with its back-off), and a socket that has not
      said hello within helloMs is closed 1008. The address is Fastify's request.ip, so TRUST_PROXY decides whether
      X-Forwarded-For is believed (only behind a proxy that sets it). */
+import { cleanQuests } from '../world/quests';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import type { Config } from '../config';
@@ -190,7 +191,7 @@ export class Gateway {
     if (u && u.a === a) { u[what] = false; if (!u.items && !u.pos) this.unsaved.delete(a.characterId); }
   }
   /* the progress written with the items (SF-QA-023: a lesson's gold and skill, a death's pack and ghost, in one transaction) */
-  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int }; }   // MP-05-06b: the natural stats (a boon or hex is not saved)
+  private progressOf(a: Actor) { const b = a.ch.base || a.ch; return { hp: Math.ceil(a.hp), mana: Math.round(a.mana), ghost: a.ghost, skills: a.ch.skills, str: b.str, dex: b.dex, int: b.int, ...(a.ch.quests ? { quests: a.ch.quests } : {}) }; }   // MP-05-10: the quest state with the items   // MP-05-06b: the natural stats (a boon or hex is not saved)
   /* ground (MP-02-02, rule 7): something passed between this character and the ground (a drop, a take, a death). The realm's
      ground row (and the id counter it draws on) as it is this instant is written in the same transaction as the items: both
      or neither, so nothing is duplicated or lost. */
@@ -638,11 +639,13 @@ export class Gateway {
     }
     c.characterId = characterId; c.realmId = ch.realmId;
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
+    rc.quests = cleanQuests(this.world.quests, ch.quests);   // MP-05-10: the saved quest state, the build's quests only
     const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
+    if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),

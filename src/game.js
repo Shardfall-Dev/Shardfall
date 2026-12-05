@@ -3837,7 +3837,8 @@ function guildPanel() {
 const gqHere = n => Object.keys(GQD).filter(id => GQD[id].town && gqGiver(GQD[id], n));
 /* Tobias tops up the practice iron once, when every bar or strap he gave is spent and no dagger came of it */
 const gqMoreOk = id => id === 'ED1' && gq(id).s === 'active' && gqStep(id) === 0 && !gq(id).more && (SF.count(P.pack, 'ironbar') < 1 || SF.count(P.pack, 'strap') < 1);
-function gqMore(id) { if (!gqMoreOk(id)) return; if (!gqGrant([{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }])) return log('Make room in your pack first.', '#ffb070'); gq(id).more = 1; say(P.talkTo, 'Two more. Steady hands this time.'); save(); renderPanel(true); }
+const GQ_MORE = { ED1: [{ id: 'ironbar', qty: 2 }, { id: 'strap', qty: 2 }] };   // the one top-up of practice iron (also the server's, MP-05-10: exported with the quests)
+function gqMore(id) { if (!gqMoreOk(id)) return; if (!gqGrant(GQ_MORE[id])) return log('Make room in your pack first.', '#ffb070'); gq(id).more = 1; say(P.talkTo, 'Two more. Steady hands this time.'); save(); renderPanel(true); }
 function npcTip(id) {
   if (id === 'BW1') return gqStep(id) === 0 ? '“Take the sword in hand first. Open your pack and equip it.”' : '“The yard, south of the barracks. War mode, then strike.”';
   if (id === 'CG1') return tutDay() ? '“North of the castle, past the north road. The gate is in the east fence.”' : '“Night now. The dead are up in numbers; I would wait for daylight.”';

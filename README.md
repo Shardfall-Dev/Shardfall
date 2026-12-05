@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.200 — Online: healing and blessing your pets with magic (MP-05-07c)
+## v0.201 — Online: healing and blessing your pets with magic (MP-05-07c)
 
 Online, the friendly spells now work on pets as they do offline (`docs/server/PETS.md` "Spells on pets"):
 
@@ -193,6 +193,15 @@ Online, the friendly spells now work on pets as they do offline (`docs/server/PE
 - A warded pet takes softer blows from creatures; a hexed wild creature hits a pet as weakly as it hits you.
 - Hostile spells still never touch a pet. Nothing changes offline. Test `tests/server/unit/pet-spells.test.ts`.
 
+## v0.200 — Online: Abeerdoom's tutorial quests (MP-05-10)
+
+Online, the optional quests of Abeerdoom are the server's, on the offline game's rules (`docs/server/QUESTS.md`):
+
+- **Greta Delve's First Iron, Hale's A Blade for the Watch and The Cemetery Gate, Tobias Ironhand's An Edge for Hammer & Mail** can be taken, worked and claimed online. Accept and claim at the giver's counter, as offline.
+- Progress comes only from what the server itself saw you do: ore from the King's Mine face, a bar smelted, the iron dagger you forged at an Abeerdoom anvil, and Hale's practice creatures put down by your own blade.
+- Hale's yard rats and the restless skeleton at the cemetery gate rise for you alone when you are on that step, hit softly, leave empty bodies and are never saved.
+- Each reward is paid once: the quest and its reward are saved together. Online there is nothing to collect later: if the reward does not fit, make room and claim again.
+- The Quay's guild quests and the beacon quest are not online yet.
 ## v0.199 — Online: the summon spells (MP-05-06b summons)
 
 The summon spells now work online. **Call Creature**, **Call Air / Earth / Fire / Water Elemental** and **Call Abyssal Daemon**

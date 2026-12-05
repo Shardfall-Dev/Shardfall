@@ -1,0 +1,200 @@
+/* MP-05-10 — the optional quests online (docs/server/QUESTS.md): Abeerdoom's skill tutorials, by the offline game's own rules
+   (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, stepDone, tutTick). The quests themselves (givers, minimums, what is
+   handed over on Accept, rewards, the steps and how many each needs) are data from the build (server/data/resources.json
+   `quests`, exported by tools/export-world.py from src/online.js onQuestSource); what each counting step counts is here, keyed by
+   quest and step (STEP_RULES), because the game writes those as functions. A test fails if the build has a step this file
+   does not know.
+     · Accept at the giver: the skill minimum, the quest before it, the practice materials (all or none fit), and Hale's practice
+       sword for a recruit with no melee weapon in hand or in the pack.
+     · Progress only from what the server itself resolved for this character: ore mined at the King's Mine face, a bar smelted,
+       an iron dagger forged at an Abeerdoom anvil (the piece's id kept, so only that one can be delivered), a practice
+       creature put down by the character's own melee weapon.
+     · Claim at the giver when every step holds: delivered items leave the pack, the reward goes in, and the quest is done — in
+       one command and one database write with the items, so the reward is paid exactly once. Unlike offline there is no owed
+       reward: a claim whose reward does not fit is refused until there is room (nothing to collect later, nothing to lose).
+   Pure: no I/O, no timers. */
+import { weaponOf } from './combat';
+
+export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean }
+export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
+export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
+export interface QuestDef { id: string; n: string; npc: string; town: string; giver: string | null; skill: string; min: number; after: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
+export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number }
+export interface QuestData { quests: QuestDef[]; mine: { rect: [number, number, number, number]; mask: string } | null; anvils: [number, number][]; practice: Practice[]; melee: string[]; more: Record<string, Grant[]> }
+/* one quest's state on the character (the offline Q().guild entry): s, the count of each counting step (p), when it was
+   accepted (at, seconds since the epoch), the pieces made for it (own: server item ids), the top-up taken (more) */
+export interface QState { s: 'active' | 'done'; p: number[]; at?: number; own?: string[]; more?: 1 }
+export type Quests = Record<string, QState>;
+export type QEvent =
+  | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
+  | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
+  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean };
+
+export const QUESTS = { maxOwn: 20 };
+
+/* the compiled data: quests by id, the mine mask decoded */
+export interface QuestBook { D: QuestData; byId: Map<string, QuestDef>; mine: Uint8Array | null; anvil: Set<string> }
+export function questBook(D: QuestData | null | undefined): QuestBook | null {
+  if (!D || !Array.isArray(D.quests) || !D.quests.length) return null;
+  const mine = D.mine ? Uint8Array.from(Buffer.from(D.mine.mask, 'base64')) : null;
+  return { D, byId: new Map(D.quests.map(q => [q.id, q])), mine, anvil: new Set(D.anvils.map(([x, y]) => x + ',' + y)) };
+}
+/* game.js abMineAt(x, y) > 0: a tile of the King's Mine (its mountain face or floor) */
+export function inMine(B: QuestBook, x: number, y: number) {
+  const m = B.D.mine; if (!m || !B.mine) return false; const [x0, y0, x1, y1] = m.rect;
+  return x >= x0 && y >= y0 && x <= x1 && y <= y1 && B.mine[(y - y0) * (x1 - x0 + 1) + (x - x0)] === 1;
+}
+export const isAnvil = (B: QuestBook, x: number, y: number) => B.anvil.has(x + ',' + y);
+
+/* game.js tutMelee: a melee weapon of a family Hale drills (never a bow, never bare hands) */
+export const meleeOk = (B: QuestBook, w: any) => !!w && B.D.melee.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
+
+/* what each counting step counts (game.js GQD steps[].ev), by quest and step. A rule returns how much the event adds. */
+type Rule = (e: QEvent, B: QuestBook) => number;
+export const STEP_RULES: Record<string, Rule> = {
+  'FI1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && inMine(B, e.x, e.y) ? e.qty : 0,
+  'FI1.1': e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0,
+  'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
+  'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
+  'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
+};
+/* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */
+const OWN_STEPS = new Set(['ED1.0']);
+/* the 'have' and 'show' steps (game.js steps[].have / show), on the character as it is now */
+export const STATE_RULES: Record<string, (SF: any, ch: any, B: QuestBook) => boolean> = {
+  'BW1.0': (SF, ch, B) => meleeOk(B, weaponOf(SF, ch).w),
+  'FI1.2': (SF, ch) => SF.count(ch.pack, 'ironbar') >= 1,
+};
+/* every step of the build's quests has a rule here (a test checks it, so a new quest in the game cannot go online half-known) */
+export function unknownSteps(B: QuestBook): string[] {
+  const out: string[] = [];
+  for (const q of B.D.quests) q.steps.forEach((s, i) => { const k = q.id + '.' + i; if (s.need ? !STEP_RULES[k] : (s.have || s.show) ? !STATE_RULES[k] : !s.deliver) out.push(k); });
+  return out;
+}
+
+/* a quest state read back from the database: only the build's quests, only the known shape (anything else is dropped) */
+export function cleanQuests(B: QuestBook | null, raw: unknown): Quests {
+  const out: Quests = {}; if (!B || !raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, v] of Object.entries(raw as Record<string, any>)) {
+    const d = B.byId.get(id); if (!d || !v || (v.s !== 'active' && v.s !== 'done')) continue;
+    const p = d.steps.map((s, i) => s.need && Array.isArray(v.p) && Number.isSafeInteger(v.p[i]) ? Math.max(0, Math.min(s.need, v.p[i])) : 0);
+    const q: QState = { s: v.s, p }; if (Number.isFinite(v.at)) q.at = v.at;
+    if (Array.isArray(v.own)) q.own = v.own.filter((x: unknown) => typeof x === 'string').slice(-QUESTS.maxOwn);
+    if (v.more === 1) q.more = 1;
+    out[id] = q;
+  }
+  return out;
+}
+export const questsOf = (ch: any): Quests => ch.quests || (ch.quests = {});
+const stateOf = (ch: any, id: string): QState | { s: 'none' } => questsOf(ch)[id] || { s: 'none' };
+
+/* the giver (game.js gqGiver): role and town, and the name when the quest names one (two smiths work in Abeerdoom) */
+export const givesAt = (d: QuestDef, post: { role: string; town: string | null; name: string }) => post.role === d.npc && post.town === d.town && (!d.giver || post.name.startsWith(d.giver));
+export const questsAt = (B: QuestBook, post: { role: string; town: string | null; name: string }) => B.D.quests.filter(d => givesAt(d, post)).map(d => d.id);
+
+/* game.js dlvOk / dlvCount: the pieces that count for a delivery */
+function dlvOk(SF: any, v: Deliver, q: QState, it: any) {
+  return it.id === v.id && (!v.mat || SF.matOf(it) === v.mat) && !(v.fresh && it.starter) && !(v.own && (q.own || []).length && !q.own!.includes(it.sid));
+}
+const dlvCount = (SF: any, ch: any, v: Deliver, q: QState) => ch.pack.items.reduce((a: number, it: any) => a + (dlvOk(SF, v, q, it) ? it.qty : 0), 0);
+
+/* game.js stepDone */
+export function stepDone(SF: any, B: QuestBook, ch: any, d: QuestDef, q: QState, i: number): boolean {
+  const s = d.steps[i], k = d.id + '.' + i;
+  if (s.need) return (q.p[i] || 0) >= s.need;
+  if (s.have) return STATE_RULES[k](SF, ch, B) || d.steps.slice(i + 1).some((s2, j) => !!s2.need && (q.p[i + 1 + j] || 0) > 0);
+  if (s.show) return STATE_RULES[k](SF, ch, B);
+  if (s.deliver) return dlvCount(SF, ch, s.deliver, q) >= s.deliver.n;
+  return false;
+}
+/* game.js gqStep: the first open step, or the number of steps when every one holds; -1 when not active */
+export function currentStep(SF: any, B: QuestBook, ch: any, id: string): number {
+  const d = B.byId.get(id), q = questsOf(ch)[id]; if (!d || !q || q.s !== 'active') return -1;
+  for (let i = 0; i < d.steps.length; i++) if (!stepDone(SF, B, ch, d, q, i)) return i;
+  return d.steps.length;
+}
+
+/* items into the pack, all or none (game.js gqGrant): the pack is put back exactly if one does not fit */
+function grantAll(SF: any, ch: any, list: Grant[]): { ok: true; added: Grant[] } | { ok: false } {
+  const c0 = ch.pack, snap: [any, number][] = c0.items.map((it: any) => [it, it.qty]), cap = SF.EQ.capFor(ch);
+  for (const g of list) {
+    const it = SF.ITEMS[g.id].stack ? SF.newItem(g.id, g.qty || 1) : SF.EQ.isGear(g.id) ? SF.EQ.make(g.id, { origin: 'npc' }) : SF.newItem(g.id, 1);
+    if (g.starter) it.starter = true;
+    if (!SF.addItem(c0, it, cap).ok) { c0.items.length = 0; for (const [o, n] of snap) { o.qty = n; c0.items.push(o); } c0.ver++; return { ok: false }; }
+  }
+  return { ok: true, added: list.slice() };
+}
+const hasTool = (SF: any, ch: any, id: string) => !!SF.findTool(ch.pack, id) || (!!ch.equip && !!ch.equip.weapon && ch.equip.weapon.id === id && SF.toolUses(ch.equip.weapon) > 0);
+/* game.js gqGrantList: the practice materials, without a tool you already have; Hale's sword for a recruit with no melee weapon */
+export function grantList(SF: any, B: QuestBook, ch: any, d: QuestDef): Grant[] {
+  const L = d.grant.filter(g => !(g.ifNone && (hasTool(SF, ch, g.id) || SF.count(ch.pack, g.id))));
+  if (d.id === 'BW1' && !meleeOk(B, weaponOf(SF, ch).w) && !ch.pack.items.some((it: any) => SF.ITEMS[it.id] && SF.ITEMS[it.id].wpn && meleeOk(B, SF.weaponOf(it)))) L.push({ id: 'sword', qty: 1, starter: true });
+  return L;
+}
+
+export type QResult = { ok: true; msg: string; given: Grant[]; taken: { def: string; qty: number; sid?: string }[]; gold: number } | { ok: false; reason: string };
+
+/* game.js gqAccept */
+export function accept(SF: any, B: QuestBook, ch: any, id: string, now: number): QResult {
+  const d = B.byId.get(id); if (!d) return { ok: false, reason: 'There is no such work here.' };
+  if (stateOf(ch, id).s !== 'none') return { ok: false, reason: 'You have already taken that work.' };
+  if (SF.SK.value(ch, d.skill) < d.min) return { ok: false, reason: `Needs ${SF.SKILL[d.skill].n} ${d.min}.` };
+  if (d.after && stateOf(ch, d.after).s !== 'done') return { ok: false, reason: `Finish ${B.byId.get(d.after)!.n} first.` };
+  const L = grantList(SF, B, ch, d), g = grantAll(SF, ch, L);
+  if (!g.ok) return { ok: false, reason: 'Your pack is too full to take the practice materials. Make room first.' };
+  questsOf(ch)[id] = { s: 'active', p: [], at: Math.floor(now) };
+  return { ok: true, msg: `Quest accepted: ${d.n}.`, given: L, taken: [], gold: 0 };
+}
+/* game.js gqClaim + payPending, all at once: deliveries out, reward in, the quest done; or nothing changes */
+export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
+  const d = B.byId.get(id), q = questsOf(ch)[id]; if (!d) return { ok: false, reason: 'There is no such work here.' };
+  if (!q || q.s !== 'active') return { ok: false, reason: q && q.s === 'done' ? 'That work is done and paid.' : 'You have not taken that work.' };
+  if (currentStep(SF, B, ch, id) < d.steps.length) return { ok: false, reason: 'The work is not finished yet.' };
+  const c0 = ch.pack, snap: [any, number][] = c0.items.map((it: any) => [it, it.qty]), put = () => { c0.items.length = 0; for (const [o, n] of snap) { o.qty = n; c0.items.push(o); } c0.ver++; };
+  const taken: { def: string; qty: number; sid?: string }[] = [];
+  for (const s of d.steps) {
+    if (!s.deliver) continue; let n = s.deliver.n;
+    for (let i = c0.items.length - 1; i >= 0 && n > 0; i--) {   // game.js dlvTake
+      const it = c0.items[i]; if (!dlvOk(SF, s.deliver, q, it)) continue;
+      const t = Math.min(n, it.qty); it.qty -= t; n -= t; taken.push({ def: it.id, qty: t, sid: it.sid }); if (it.qty <= 0) c0.items.splice(i, 1);
+    }
+    if (n > 0) { put(); return { ok: false, reason: 'You no longer have what was asked for.' }; }
+  }
+  c0.ver++;
+  const L = d.reward.items.slice(); if (d.reward.gold) L.push({ id: 'gold', qty: d.reward.gold });
+  const g = grantAll(SF, ch, L);
+  if (!g.ok) { put(); return { ok: false, reason: 'Your pack is too full for the reward. Make room, then claim it.' }; }
+  q.s = 'done'; q.p = q.p.slice(); delete q.own; delete q.more;
+  const what = d.reward.items.map(i => ' and ' + (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase());
+  return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };
+}
+/* game.js gqMoreOk / gqMore: one top-up of practice iron, when every bar or strap is spent and no dagger came of it */
+export function moreOk(SF: any, B: QuestBook, ch: any, id: string) {
+  const q = questsOf(ch)[id]; return !!B.D.more[id] && !!q && q.s === 'active' && currentStep(SF, B, ch, id) === 0 && !q.more && (SF.count(ch.pack, 'ironbar') < 1 || SF.count(ch.pack, 'strap') < 1);
+}
+export function more(SF: any, B: QuestBook, ch: any, id: string): QResult {
+  if (!moreOk(SF, B, ch, id)) return { ok: false, reason: 'There is nothing more to give you now.' };
+  const L = B.D.more[id], g = grantAll(SF, ch, L); if (!g.ok) return { ok: false, reason: 'Make room in your pack first.' };
+  questsOf(ch)[id].more = 1;
+  return { ok: true, msg: 'Two more. Steady hands this time.', given: L, taken: [], gold: 0 };
+}
+
+/* game.js questEvent: what the event adds to every active quest's counting steps. Returns the steps that moved. */
+export interface Moved { id: string; i: number; n: number; need: number; done: boolean; ready: boolean }
+export function questEvent(SF: any, B: QuestBook, ch: any, e: QEvent): Moved[] {
+  const out: Moved[] = [], qs = ch.quests as Quests | undefined; if (!qs) return out;
+  for (const id of Object.keys(qs)) {
+    const q = qs[id], d = B.byId.get(id); if (!d || q.s !== 'active') continue;
+    d.steps.forEach((s, i) => {
+      const k = id + '.' + i, rule = STEP_RULES[k]; if (!s.need || !rule) return;
+      const add = rule(e, B); if (!add) return;
+      if (OWN_STEPS.has(k) && 'sid' in e && e.sid) { q.own = (q.own || []).concat(e.sid).slice(-QUESTS.maxOwn); }
+      const before = q.p[i] || 0; q.p[i] = Math.min(s.need, before + add);
+      if (q.p[i] !== before) out.push({ id, i, n: q.p[i], need: s.need, done: q.p[i] >= s.need && before < s.need, ready: false });
+    });
+  }
+  for (const m of out) m.ready = currentStep(SF, B, ch, m.id) >= B.byId.get(m.id)!.steps.length;
+  return out;
+}
+/* the practice drill this character is on now (game.js tutTick: the quest active and this its current step) */
+export function drillOn(SF: any, B: QuestBook, ch: any, p: Practice) { return currentStep(SF, B, ch, p.q) === p.step; }
