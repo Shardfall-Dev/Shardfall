@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
+
+Online, the dungeon chests' traps can now be found and disarmed as offline (`docs/server/DUNGEON_DEVICES.md`):
+
+- **Detect Hidden** (Abilities, Skills or a hotbar slot): 0.8 s standing still, 10 s apart. On a success it finds the chest traps and mimics around you that your skill beats; what you find is yours alone.
+- **Remove Trap** on a trap you found: 50 real Lockpicking and Detecting Hidden, 2 s standing still. A success clears the trap; a failure sets it off three times in ten.
+- A mimic you found warns you once before it wakes, and cannot be disarmed. The Lockpicking button now works on the chest beside you.
+
+Not online yet: treasure maps, Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives, hidden creatures and snares.
+
 ## v0.184 — Online: creature venom, the cinder flask and the hotbar (MP-05-03b)
 
 Online, three more things work as offline (`docs/server/USE.md`):
