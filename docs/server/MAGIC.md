@@ -184,8 +184,66 @@ chestSpell and springRuneTrap with game.js liftLid. They work on the world's che
   undone locks are the realm's live chest state, not saved (like the traps rolled since the start). Tests
   `tests/server/unit/chest-spells.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Mass Banishment (with the
-summons), fields and walls (Venom Field too), summons, Conjure Rations, Night Sight,
+## Fields (MP-05-06b)
+
+`server/src/world/fields.ts` (`fieldPlan`, `touch`) and `World.fieldCast` / `World.fieldStep`, as `src/magic.js` placeField, fieldTick
+and dispelField. Wall of Stone, Wall of Flame, Wall of Venom, Wall of Paralysis, Wall of Aether and Dispel Field.
+
+- `release { x, y }`: a point within 9 m (+0.5 m for lag) and in the caster's sight. A wall is `MG.fieldTiles`: the spell's segments
+  in a line across the cast direction, centred on the point's tile. Off-map, blocking, water and stair tiles are unusable; a solid wall
+  (stone, aether) also needs its tiles free of anyone living and at least 2 tiles from a shrine. The wall keeps the unbroken run
+  through the centre tile; an unusable centre is refused and the spell stays held. A wall lasts `MG.fieldLife(id, M)` seconds.
+- Walls are the realm's, like a gate: everyone in the realm hears `combat { k: 'field', id, sid, kind, segs: [[x, y, i], …], ttl, by }`
+  and `combat { k: 'unfield', id, x, y, by }` when a segment is dispelled; the welcome and a resync carry `fields` (the same records).
+  Live state, not saved: after a restart no wall stands.
+- **Wall of Stone** and **Wall of Aether** block walking: they go into the realm's walkable view (`shared/collision.js` `setFields`,
+  a body is refused when its centre's tile holds one, as game.js canStand), so characters, the page's prediction and creatures are
+  blocked alike. Stone also blocks sight (`Population.los`: spells, arrows, creature sight); aether does not.
+- **Wall of Flame**: one pulse a second at most per walker per cast, 2 damage, halved when resisted (`half_only` at the fourth circle).
+  **Wall of Venom**: a poison attempt on entering (`MG.poisonTier`, one tier lower when resisted at the fifth circle) and one retry
+  after 2 s on the wall when it did not take. **Wall of Paralysis**: bound on entering for `MG.bindDuration` (bosses immune), once
+  per entry. What happened is told as `combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }` (fire on a creature
+  is the usual `wound` with `why: 'fire'`).
+- Until the PvP contract (MP-07-00) walls touch creatures (not pets) and their own caster only, never other characters, the same
+  rule as a rune trap.
+- **Dispel Field** (`field_removal`): the point names a gate mouth within 1.2 m (it closes to new arrivals: `combat { k: 'gateshut',
+  id, m: 'a' | 'b', by }`, the gate's payload carries `shut`, and `gate { id }` from that mouth is refused) or else a wall segment
+  (one segment unravels, the rest holds). Neither: refused, still held.
+- Tests `tests/server/unit/fields.test.ts`.
+
+## Summons (MP-05-06b)
+
+`server/src/world/conjure.ts` (pure) and `World.conjureCast` / `conjuredStep` / `conjuredPick` / `conjuredHits`, with the population's
+`conjure` / `summonAct` (`server/src/world/creatures.ts`); offline: `src/magic.js` summonAt, summonTarget, summonTick, summonMelee,
+summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishChance`.
+
+- A summon is called at a point (`cast { op: 'release', x, y }`): **Spirit Blades** and **Aether Vortex** (wild) on free ground
+  within 9 m and in sight; **Call Creature** (a conjured boar or hound) and **Call Air / Earth / Fire / Water Elemental** and **Call
+  Abyssal Daemon** (controlled) on free ground within 2 m (the `adjacent` target). Free ground: standable (pet ground), no stair,
+  nobody living within 0.55 m. Each takes its spell's control slots; every pet takes slots too (a tamed pet 1), 2 in all
+  (`SF.TAME.slots`). A refusal leaves the spell held.
+- It is a live pet with `c.summon` (spell, wild, banish difficulty, how it picks, the caster's Magery, the spell's circle, slots, its
+  bolt, when it fades): everyone in view sees `combat { k: 'conjure', a, t, id, x, y, wild?, ttl }`, then a creature whose
+  `actor.enter` carries `owner`, `ownerName`, `summon: id`, `wild?` and `ttl`. Its type is Call Creature's boar or hound, else
+  `conj:<spell id>`; its numbers are the spell's (`speciesOf`: attack 60, defence 30, the melee range, no armour).
+- A **controlled** summon obeys `pet { op: follow | stay | attack | release }` at once (no control roll), walks into its reach and
+  strikes at its melee pace (`beastBlow` against the other's defence and armour), and the elementals and the daemon that have a
+  bolt stop where it reaches and they can see: the same hit roll, then the bolt as spell damage at the spell's circle, halved
+  when resisted (`combat { k: 'bolt' }` then the usual `hit` / `miss` with `spell`). It lasts `4 × Magery` s.
+- A **wild** summon ignores orders and picks its own victim every 2 s: within 6 m, the highest Tactics (Spirit Blades; a creature's
+  attack) or Intelligence (Aether Vortex), then the nearest. Online it picks creatures and **its own caster only**, never another
+  character or anyone's pet, until the PvP contract (MP-07-00); against its caster it strikes like a creature (armour, parry,
+  Rebounding Armor). The vortex's wounding blows poison (tier 2) one time in four. It lasts 90 s.
+- What a summon strikes turns on it, as on a pet; what it kills leaves remains credited to its caster. No character's blow, shot or
+  spell reaches a summon (as pets). A summon at 0 is gone (`combat { k: 'pet', ph: 'died' }` to the owner).
+- **Banish Summon** (`dispel`, names a summon by nid) and **Mass Banishment** (`area_dispel`, an anchor nid or a point; every summon
+  within 3 m): `MG.banishChance(M, difficulty, mass)` each (+0.10 for the mass spell). Everyone in view sees `combat { k: 'spell',
+  …, banished: [nid…], held: [nid…] }` and `combat { k: 'banished', t, why: 'banished' }` as each goes; a time-out is `why: 'faded'`.
+  Until MP-07-00 they reach only **your own** summons ("Only your own summons can be banished for now").
+- Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
+- Tests `tests/server/unit/summons-spells.test.ts`.
+
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Conjure Rations, Night Sight,
 concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.

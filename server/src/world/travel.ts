@@ -67,7 +67,7 @@ export const markOf = (x: number, y: number, name: unknown) => ({ x, y, name: ma
 export const validMark = (m: any) => !!m && Number.isFinite(m.x) && Number.isFinite(m.y);
 
 /* Rune Gate: a pair of mouths in one realm, open until 'until' (world seconds) */
-export interface Gate { id: number; a: { x: number; y: number }; b: { x: number; y: number }; until: number; by: number }
+export interface Gate { id: number; a: { x: number; y: number }; b: { x: number; y: number }; until: number; by: number; closed?: { a?: boolean; b?: boolean } }   // closed: Dispel Field shut that mouth to new arrivals (fields.ts)
 export const GATE = { REACH: .8, LAND_RINGS: [.7, 1, 1.4, 1.8, 2.2], LAND_DIRS: [[1, 1], [1, 0], [0, 1], [1, -1], [-1, 1], [0, -1], [-1, 0], [-1, -1]] as [number, number][] };
 const pocketOf = (pockets: Pocket[], x: number, y: number) => pockets.findIndex(L => x >= L[0] && x < L[0] + L[2] && y >= L[1] && y < L[1] + L[2]);
 /* the mouth a traveller stands in (within REACH), and the far one; null when none */

@@ -67,7 +67,7 @@ export const prepItems = (sp: any, scroll: boolean): string[] => scroll ? [sp.sc
 export function refusePrep(SF: any, ch: any, sp: any, scroll: boolean, mana: number, c: Casting, now: number, ghost: boolean): string | null {
   const MG = SF.MAGERY, M = SF.SK.value(ch, 'magery');
   if (ghost) return 'Ghosts cannot cast.';
-  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, the area spells, Blink Step, Mark Rune, Rune Recall and Rune Gate.`;
+  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, the area spells, Blink Step, Mark Rune, Rune Recall, Rune Gate, the chest spells, the walls with Dispel Field and the summons with the banishings.`;
   if (c.prep) return 'You are already preparing a spell.';
   if (now < c.readyAt) return 'Your hands are still recovering.';
   if (!scroll && !MG.bookSpells(ch.pack).has(sp.id)) return SF.count(ch.pack, 'spellbook') ? `${sp.n} is not in your spellbook.` : `You need your spellbook to cast ${sp.n}.`;

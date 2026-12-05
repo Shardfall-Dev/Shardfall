@@ -183,6 +183,34 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the summon spells (MP-05-06b summons)
+
+The summon spells now work online. **Call Creature**, **Call Air / Earth / Fire / Water Elemental** and **Call Abyssal Daemon**
+bring a helper onto free ground beside you that follows, stays or attacks what you tell it (the same Follow, Stay, Pets attack and
+Dismiss as tamed pets), and the elementals and the daemon also throw bolts from range. **Spirit Blades** and **Aether Vortex** pick
+their own victims among the creatures near them, and can turn on you if you are the toughest (or cleverest) thing around. Summons
+share your two control slots with your pets, fade with time and are never saved. **Banish Summon** and **Mass Banishment** send
+your summons away. For now wild summons never pick other players, and you can only banish your own, until the PvP rules come.
+Nothing changes offline. Docs `docs/server/MAGIC.md` "Summons"; tests `tests/server/unit/summons-spells.test.ts`.
+
+## vNEXT — Online: the walls and Dispel Field (MP-05-06b fields)
+
+The six field spells now work online. **Wall of Stone** and **Wall of Aether** raise a short wall across where you aim that
+nobody can walk through (stone also blocks sight, spells and arrows), for everyone in the realm and for creatures too; **Wall of
+Flame** burns, **Wall of Venom** poisons and **Wall of Paralysis** holds creatures that walk into it. For now these three only touch
+creatures and the mage who cast them, never other players, until the PvP rules come. **Dispel Field** unravels one segment of a
+wall or closes one mouth of a Rune Gate. Aim them by tapping the ground within 9 m. Nothing changes offline. Docs
+`docs/server/MAGIC.md` "Fields"; tests `tests/server/unit/fields.test.ts`.
+
+## v0.195 — Online: taming and pets (MP-05-07)
+
+Online, Animal Taming and pets are now the server's, on the offline game's rules (`docs/server/PETS.md`):
+
+- **Taming:** select a creature that can be tamed and press Tame (or use Animal Taming). Stand still for 4 seconds while it holds still; the skill check can teach Animal Taming. A failure can anger the beast. Up to five pets.
+- **Pets** follow you (through stairs and recalls), stay, or attack the creature you select ("Pets attack"). They fight with their own numbers, the creature turns on them, and a pet can die. Dismiss lets one go.
+- **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
+- Not online yet: feeding and loyalty, Veterinary, Animal Lore, Herding.
+
 ## v0.194 — Online: the chest spells (MP-05-06b containers)
 
 Four chest spells now work online on the world's chests, as offline. **Rune Trap** puts a spark on a chest's latch that bursts when

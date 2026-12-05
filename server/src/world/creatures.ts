@@ -31,6 +31,8 @@ import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 import type { SimApi, SimClock, SimFactions, SimRng } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
+import { PET, type PetState } from './pets';
+import { CONJURE, type SummonState } from './conjure';
 
 export interface Species {
   n: string; size: number; hp: number; speed: number; aggro: number; leash: number; reach?: number;
@@ -82,6 +84,14 @@ export interface CreatureHost {
      dmg: another damage range than the species' own (a boss's bolt, MP-05-09); magic: the bolt is a spell of that circle (MP-05-06) */
   creatureStrikes(c: Creature, playerNid: number, dmg?: number[], magic?: number): void;
   event(realmId: string, x: number, y: number, payload: object): void;
+  /* MP-05-07: a pet's owner (null: not in the world, or a ghost), and a pet's blow at a creature (resolved by the world) */
+  petOwner?(c: Creature): PlayerView | null;
+  petStrikes?(c: Creature, t: Creature): void;
+  /* MP-05-06b, the summons (conjure.ts): a wild summon's next victim (a creature's or its caster's nid, 0: none), whether that victim
+     still counts, and a summon's blow ('melee') or bolt ('ranged') at a creature or at its caster (resolved by the world) */
+  conjuredPick?(c: Creature): number;
+  conjuredVictim?(c: Creature, nid: number): { x: number; y: number } | null;
+  conjuredStrikes?(c: Creature, nid: number, how: 'melee' | 'ranged'): void;
 }
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
@@ -105,6 +115,11 @@ export interface Creature {
   poison?: { tier: number; ticks: number; next: number; src: number };
   /* MP-05-06b: boons, hexes and Ward of Protection on it (server/src/world/magic.ts Statuses, population clock). Not saved. */
   mg?: { mods?: any; armor?: { v: number; until: number } | null };
+  /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
+     when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
+  pet?: PetState; held?: number;
+  /* MP-05-06b (server/src/world/conjure.ts): a summon is a pet that carries its spell's numbers; never saved */
+  summon?: SummonState;
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
@@ -132,6 +147,8 @@ export function worldClock(SIM: SimApi, now: () => number = Date.now): Clock {
   const t = () => (now() - CLOCK_EPOCH_MS) / 1000;
   return { hour: () => c.hourAt(t()), period: () => c.periodAt(t()), dark: () => SIM.lightAt(c.hourAt(t())).dark, dayMinutes: c.dayMinutes };
 }
+/* a pet's own spawner: never filled, never counted, never saved (a pet is saved with its owner) */
+const petSpawner = (type: string): Spawner => ({ key: 'pet:' + type, type, x: 0, y: 0, r: 0, max: 0, n: 0, next: 0 });
 const isNight = (period: string) => period === 'night' || period === 'deepnight' || period === 'sunset';
 
 export class Population {
@@ -160,16 +177,19 @@ export class Population {
   }
   prot(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx >= 0 && fy >= 0 && fx < this.data.W && fy < this.data.H && (this.data.ground[fy * this.data.W + fx] & 1) === 1; }
   private noSpawn(x: number, y: number) { const fx = Math.floor(x), fy = Math.floor(y); return fx < 0 || fy < 0 || fx >= this.data.W || fy >= this.data.H || (this.data.ground[fy * this.data.W + fx] & 3) !== 0; }
-  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile */
+  /* game.js los: no sight-blocking tile on the line, sampled every quarter tile (MP-05-06b: nor a Wall of Stone, fieldBlocksSight) */
   los(ax: number, ay: number, bx: number, by: number) {
-    const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / .25), w = this.terrain.world;
-    for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (this.data.sightBlock[COL.tileAt(w, Math.floor(x), Math.floor(y))]) return false; }
+    const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d / .25), w = this.terrain.world, fld = !!(w.fld && w.fld.size);
+    for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (this.data.sightBlock[COL.tileAt(w, Math.floor(x), Math.floor(y))]) return false; if (fld && COL.fieldAt(w, x, y) === 2) return false; }
     return true;
   }
+  /* a pet walks where its owner walks: protected (town) ground keeps out only the wild (game.js canStand: kind 'mon') */
+  petStand(x: number, y: number) { return COL.canStand(this.terrain.world, x, y); }
+  private foot(c: Creature, x: number, y: number) { return c.pet ? this.petStand(x, y) : this.stand(x, y); }
   private moveBy(c: Creature, dx: number, dy: number) {
     let moved = 0;
-    if (dx && this.stand(c.s.x + dx, c.s.y)) { c.s.x += dx; moved += Math.abs(dx); }
-    if (dy && this.stand(c.s.x, c.s.y + dy)) { c.s.y += dy; moved += Math.abs(dy); }
+    if (dx && this.foot(c, c.s.x + dx, c.s.y)) { c.s.x += dx; moved += Math.abs(dx); }
+    if (dy && this.foot(c, c.s.x, c.s.y + dy)) { c.s.y += dy; moved += Math.abs(dy); }
     return moved;
   }
   /* aiMon's step: toward (or away from) a point at a fraction of the species' speed, sidestepping when blocked */
@@ -206,8 +226,8 @@ export class Population {
     }
     return null;
   }
-  private born(s: Spawner, x: number, y: number, sect: number, hx: number, hy: number, leader: Creature | null, id?: string): Creature {
-    const d = this.data.species[s.type];
+  private born(s: Spawner, x: number, y: number, sect: number, hx: number, hy: number, leader: Creature | null, id?: string, own?: Species): Creature {
+    const d = own || this.data.species[s.type];
     const c: Creature = { kind: 'creature', nid: this.host.nextNid(), id: id || this.host.actorId(this.realmId, 'mon:' + s.type), realmId: this.realmId, type: s.type, sp: s, d,
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
@@ -275,8 +295,12 @@ export class Population {
     let active = 0;
     this.host.activeCreatures(this.realmId, ACTIVE_RADIUS, c => {
       active++; c.liveTick = this.ticks; c.lone = 0; const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
-      if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
-      this.act(c, period);
+      if (c.pet) this.petAct(c);   // MP-05-07: a pet does as its owner says
+      else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
+      else {
+        if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
+        this.act(c, period);
+      }
       this.separate(c);
       c.changed = c.s.x !== x0 || c.s.y !== y0 || c.s.sect !== sect0 || (c.speed === 0) !== (sp0 === 0);
       if (c.s.x !== x0 || c.s.y !== y0) { c.movedAt = this.t; this.host.place(c); }
@@ -443,12 +467,86 @@ export class Population {
   }
   rand() { return this.rng(); }
 
+  /* ---------- MP-05-07: pets (server/src/world/pets.ts) ---------- */
+  /* a tamed creature leaves the wild (TASKS.tame): its spawner gets the vacancy, its pack lets it go, whoever fought it gives up;
+     it stays in the world as a pet. Taken out of everyone's view and put back, so every client meets it again as a pet. */
+  adopt(c: Creature, pet: PetState) {
+    if (!this.creatures.has(c) || c.pet) return false;
+    c.sp.n--; c.sp = petSpawner(c.type); c.sp.n = 1;
+    for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.target === c.nid && !o.pet) { o.state = 'return'; o.target = 0; } }
+    c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
+    this.host.unplace(c); this.host.place(c); return true;
+  }
+  /* a pet put back into the world (its owner came in): its saved id when free, else a new one; null when it cannot stand there */
+  petAt(type: string, x: number, y: number, hp: number, pet: PetState, id?: string): Creature | null {
+    if (!this.data.species[type] || !this.petStand(x, y)) return null;
+    const keep = !!id && this.host.claimId(this.realmId, id);
+    const c = this.born(petSpawner(type), x, y, 0, x, y, null, keep ? id : this.host.actorId(this.realmId, 'mon:' + type));
+    c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; return c;
+  }
+  /* MP-05-06b: a summon called into the world (conjure.ts): its own species (the spell's numbers), its caster as owner */
+  conjure(type: string, d: Species, x: number, y: number, pet: PetState, summon: SummonState): Creature | null {
+    if (!this.petStand(x, y)) return null;
+    const sp: Spawner = { key: 'conj:' + type, type, x: 0, y: 0, r: 0, max: 0, n: 0, next: 0 };
+    const c = this.born(sp, x, y, 0, x, y, null, this.host.actorId(this.realmId, 'conj:' + type.replace(/^conj:/, '')), d);
+    c.pet = pet; c.summon = summon; c.act = summon.wild ? 'waiting' : 'following'; return c;
+  }
+  /* petTick: follow a step behind the owner (catching up at once from far away), stay, or go for the creature named and strike it
+     at the species' pace. Root and slow hold it as any creature (stepTo). Heals slowly once it has not been hurt for a while. */
+  private petAct(c: Creature) {
+    if (c.summon) return this.summonAct(c);
+    const pt = c.pet!, d = c.d, o = this.host.petOwner ? this.host.petOwner(c) : null;
+    let t = pt.order === 'attack' ? this.byNid.get(pt.tgt) : undefined;
+    if (t && (t.dead || t.pet)) t = undefined;
+    if (pt.order === 'attack' && !t) { pt.order = 'follow'; pt.tgt = 0; }
+    const goal = t ? t.s : pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    if (goal) {
+      const dd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
+      if (!t && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
+        const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; c.act = 'following';
+      } else if (dd > (t ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.stepTo(c, goal.x, goal.y, d.speed); c.act = t ? 'attacking' : 'following'; }
+      else { if (t) this.face(c, t.s.x, t.s.y); c.act = t ? 'attacking' : 'following'; }
+    } else c.act = pt.order === 'stay' ? 'staying' : 'waiting';
+    c.state = t ? 'stalk' : 'idle'; c.target = 0;
+    if (t && this.t >= pt.ready && Math.hypot(t.s.x - c.s.x, t.s.y - c.s.y) <= (d.reach || 1.2) + .2 && this.los(c.s.x, c.s.y, t.s.x, t.s.y)) {
+      pt.ready = this.t + (d.rec || 1.2) + .4; this.stats.strikes++; if (this.host.petStrikes) this.host.petStrikes(c, t);
+    }
+    if (c.hp < c.max && this.t - c.lastHurt > PET.calm && !c.poison) c.hp = Math.min(c.max, c.hp + PET.regen * STEP);
+  }
+  /* summonTick: a wild summon hunts what it picked (looking again every 2 s) and never follows; a controlled one does as its owner
+     says, like a pet. It walks into its reach, or stops where its bolt reaches and it can see; then a blow at its melee pace or a
+     bolt at its bolt's pace. A summon never heals. */
+  private summonAct(c: Creature) {
+    const pt = c.pet!, sm = c.summon!, o = this.host.petOwner ? this.host.petOwner(c) : null, look = this.host.conjuredVictim;
+    let tn = 0, tp: { x: number; y: number } | null = null;
+    if (sm.wild) {
+      if (this.t >= sm.retarget || !sm.tgt || !look || !look(c, sm.tgt)) { sm.tgt = this.host.conjuredPick ? this.host.conjuredPick(c) : 0; sm.retarget = this.t + CONJURE.retarget; }
+      if (sm.tgt && look) { tp = look(c, sm.tgt); if (tp) tn = sm.tgt; else sm.tgt = 0; }
+    } else if (pt.order === 'attack') {
+      const t = this.byNid.get(pt.tgt);
+      if (t && !t.dead && !t.pet) { tn = t.nid; tp = t.s; } else { pt.order = 'follow'; pt.tgt = 0; }
+    }
+    const reach = c.d.reach || CONJURE.reach, rng = sm.ranged ? sm.ranged[3] : 0, dd = tp ? Math.hypot(tp.x - c.s.x, tp.y - c.s.y) : 0;
+    const sees = !!tp && this.los(c.s.x, c.s.y, tp.x, tp.y);
+    const goal = tp ? (dd <= reach || (rng && dd <= rng && sees) ? null : tp) : sm.wild || pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    if (goal) {
+      const gd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
+      if (!tp && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) { const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; }
+      else if (gd > (tp ? reach * .9 : PET.follow.near)) this.stepTo(c, goal.x, goal.y, c.d.speed);
+    } else if (tp) this.face(c, tp.x, tp.y);
+    c.act = tp ? 'attacking' : sm.wild ? 'waiting' : pt.order === 'stay' ? 'staying' : 'following';
+    c.state = tp ? 'stalk' : 'idle'; c.target = 0;
+    if (!tp || this.t < pt.ready || !sees) return;
+    if (dd <= reach + .2) { pt.ready = this.t + (c.d.rec || 1.8); this.stats.strikes++; if (this.host.conjuredStrikes) this.host.conjuredStrikes(c, tn, 'melee'); }
+    else if (sm.ranged && dd <= rng) { pt.ready = this.t + sm.ranged[2]; this.stats.strikes++; if (this.host.conjuredStrikes) this.host.conjuredStrikes(c, tn, 'ranged'); }
+  }
+
   /* ---------- Server Living World step 1: the population through a restart, and creatures nobody is near ---------- */
   /* the population as the offline save's creature rows, each spawner's seconds to its next spawn, and the dice */
   pack(): PopulationSave {
     const packNo = new Map<Creature, number>(); let n = 0;
-    for (const c of this.creatures) if (c.leader && this.creatures.has(c.leader) && !packNo.has(c.leader)) packNo.set(c.leader, ++n);
-    const list = [...this.creatures].map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
+    for (const c of this.creatures) if (!c.pet && c.leader && this.creatures.has(c.leader) && !packNo.has(c.leader)) packNo.set(c.leader, ++n);
+    const list = [...this.creatures].filter(c => !c.pet).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
       pack: packNo.get(c.leader && this.creatures.has(c.leader) ? c.leader : c) || 0, lead: packNo.has(c) }));
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
@@ -499,7 +597,7 @@ export class Population {
   settle(dt: number, after = SETTLE_AFTER): number {
     let n = 0;
     for (const c of this.creatures) {
-      if (c.liveTick === this.ticks) continue;   // stepped this tick: someone is near
+      if (c.liveTick === this.ticks || c.pet) continue;   // stepped this tick: someone is near (a pet waits where it was left)
       if (c.state === 'idle' && c.hp >= c.max) { c.lone = 0; continue; }
       c.lone += dt; if (c.lone < after) continue;
       let seen = false; this.host.playersNear(this.realmId, c.home.x, c.home.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
