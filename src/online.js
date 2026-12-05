@@ -391,7 +391,36 @@ function onResourceSource() {
   const chests = [...CHESTS.values()].filter(c => !c.treasure).map(c => [c.x, c.y, c.tier, c.trapMin || 0, c.mimic ? 1 : 0]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls } };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource() };
+}
+/* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
+   piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives' cages and offering bowls ([kind, x, y, zone]); what each
+   level's fixtures pay and wake (GM_LEVEL, SR_LEVEL, WH_LEVEL), and the grave goods and the captives' thanks */
+function onFixtureObjs() {
+  const out = [], add = (kind, list) => { for (const o of list || []) out.push([kind, o]); };
+  if (typeof GMW !== 'undefined') add('hoard', GMW.hoards);
+  if (typeof SRS !== 'undefined') { add('tomb', SRS.tombs); add('shrine', SRS.shrines); }
+  if (typeof WHS !== 'undefined') { add('cage', WHS.captives); add('bowl', WHS.bowls); }
+  return out;
+}
+const onFxPt = v => +(+v).toFixed(3);
+function onFixtureSource() {
+  const list = onFixtureObjs().map(([k, o]) => [k, onFxPt(o.x), onFxPt(o.y), o.zone]), levels = {};
+  if (typeof GM_LEVEL !== 'undefined') for (const z of Object.keys(GM_LEVEL)) levels[z] = { gold: GM_LEVEL[z].gold, wake: GM_LEVEL[z].wake };
+  if (typeof SR_LEVEL !== 'undefined') for (const z of Object.keys(SR_LEVEL)) levels[z] = { gold: SR_LEVEL[z].gold, wake: SR_LEVEL[z].wake };
+  if (typeof WH_LEVEL !== 'undefined') for (const z of Object.keys(WH_LEVEL)) levels[z] = { gold: WH_LEVEL[z].gold, alarm: WH_LEVEL[z].alarm };
+  return { list, levels, goods: typeof SR_GOODS !== 'undefined' ? SR_GOODS : [], rare: typeof SR_RARE !== 'undefined' ? SR_RARE.filter(([id]) => SF.ITEMS[id]) : [],
+    thanks: typeof WH_THANKS !== 'undefined' ? WH_THANKS.filter(([id]) => SF.ITEMS[id]) : [] };
+}
+/* the creatures a fixture can call (one spawner each that never fills by itself, like a mimic's): what wakes in a hoard or a tomb,
+   a tomb's mourning wraith, the Tithe that answers a cage, the bound daemon that collects a bowl */
+function onFixtureSpawners() {
+  const src = onFixtureSource(), out = [];
+  for (const [k, x, y, z] of src.list) {
+    const L = src.levels[z] || {}, types = k === 'hoard' ? [L.wake] : k === 'tomb' ? [L.wake, 'pale_wraith'] : k === 'cage' ? [L.alarm && L.alarm[0]] : k === 'bowl' ? ['bound_daemon'] : [];
+    for (const t of types) if (t && MON[t]) out.push({ key: `fx:${x},${y}:${t}`, type: t, x, y, r: 1, max: 0 });
+  }
+  return out;
 }
 /* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
    temperament (MON + the ecosystem profiles, src/ecology.js), every spawner the offline game builds (Anniabreen, the stretch,
@@ -411,6 +440,7 @@ function onPopulationSource() {
   /* MP-05-09b: each mimic chest wakes as one mimic (src/liarskeep.js lkSpring): a spawner that never fills by itself (max 0), so a
      sprung mimic has its species and a place in the saved population */
   if (typeof LK !== 'undefined' && MON.mimic) for (const M of LK.mimics) { spawners.push({ key: `mimic:${M.c.x},${M.c.y}`, type: 'mimic', x: M.c.x + .5, y: M.c.y + .5, r: 1, max: 0 }); types.add('mimic'); }
+  for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -463,7 +493,7 @@ function owEnter(L, w) {
   for (const it of ch.items || []) { const o = Object.assign(SF.newItem(it.itemDef, it.qty), it.props || {}, { sid: it.id }); if (it.container === 'equip' && it.slot) P.equip[it.slot] = o; else if (it.container === 'bank') P.bank.items.push(o); else P.pack.items.push(o); }
   P.hp = ch.vitals.hp; P.mana = ch.vitals.mana; P.stam = you.stam; P.x = you.x; P.y = you.y; P.sect = you.sect || 0;
   P.charId = ch.id; P.online = true; P.created = { v: SF.CREATION.VERSION, template: ch.template, town: ch.startingTown }; P.bound = ch.boundShrine;
-  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
+  P.cx = { survey: {}, pins: [], track: null, mark: false, doors: {} }; P.batch = null; owDoors(world, w.doors); owTiles(world, w.tiles); owFixtures(w.fixtures); if (Array.isArray(ch.hotbar)) P.hotbar = ch.hotbar.slice(0, 9).map(owSlotNorm); while (P.hotbar.length < 9) P.hotbar.push(null);   // MP-05-03b: the server's hotbar
   WS = SIM.create({ clock: () => GT, onError: e => console.error(e) }); simAdopt(P);
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
@@ -495,13 +525,14 @@ function owResume(w) {   // a reconnect: the server's position replaces the pred
   if (y.hp !== undefined) owVitals(y);   // health, ghost and stance as the server holds them
   owDoors(W.world, w.doors);   // the doors as they stand now (they may have moved while we were away)
   owTiles(W.world, w.tiles);   // MP-05-09b: and what the dungeon devices changed
+  owFixtures(w.fixtures);   // MP-05-09d: and which fixtures stand used
   owBar();
 }
 function owResync(w) {   // a resync on the same connection (SF-QA-022): the server's live self replaces ours; the live inventory ('inv') and every actor in view (actor.enter) follow
   const W = ONW; for (const e of W.remotes.values()) { if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); } W.remotes.clear(); W.creatures = 0;
   if (P.lootOpen || P.talkTo) { closePanel(); P.lootOpen = null; P.talkTo = null; W.counter = null; } if (P.sel && P.sel !== P) P.sel = null;
   if (Array.isArray(w.doors)) owDoors(W.world, w.doors);
-  owTiles(W.world, w.tiles);
+  owTiles(W.world, w.tiles); owFixtures(w.fixtures);
   const y = w.you; W.acked = y.ack; W.pending = W.pending.filter(i => i.s > y.ack);   // intents the server has not applied yet are replayed on its position
   const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect || 0, t: y.t || 0, lastDrain: y.ld ?? -99, sc: y.sc || 0 };
   for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
@@ -607,6 +638,7 @@ function owMessage(m) {
   else if (m.type === 'door') owDoor(p);
   else if (m.type === 'tiles') owTiles(W.world, p.set);
   else if (m.type === 'chest') owChestMsg(p);
+  else if (m.type === 'fixture') owFixtureMsg(p);
   else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon') W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
@@ -624,6 +656,8 @@ function owCombat(p) {
   if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = CHESTS.get(p.y * W + p.x); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
     if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
+  if (p.k === 'fixture') { owFixtureSeen(p); return; }   // MP-05-09d
+  if (p.k === 'banished') { if (t) floater(t.x, t.y, 'banished', '#ff8a6a'); return; }
   if (p.k === 'lever') { if (owEnt(p.by) === P) log('You throw the lever. Somewhere close, stone grinds aside: that wall was a lie.', '#e8d8b0'); const l = typeof LK !== 'undefined' && LK.levers[p.i]; if (l) try { sndAt('door.iron.open', l, { key: 'lklever' }); } catch (e) { } return; }   // MP-05-04: a node in view emptied (a stump, a spent face) or back
   /* MP-02-03: item and counter commands are confirmed once the server's database holds them; a failed write is told at once
      and confirmed late when the retry is in */
@@ -933,6 +967,7 @@ function owOpenRemains(e) {
    The server keeps them: the client asks with chest { op: 'open', x, y } and lever { i }, shows the pick's progress, opens the
    loot window when the server shows what lies in the chest, and walks on the tiles the server says a device changed. */
 function owDevice() {
+  if (owFixtureUse()) return true;   // MP-05-09d: a hoard, tomb, shrine, cage or bowl first (they wrap the chest rules offline)
   const levers = typeof LK !== 'undefined' ? LK.levers : [];
   const li = levers.findIndex(l => Math.hypot(l.x - P.x, l.y - P.y) <= 1.8);
   if (li >= 0) { if (LK.open[levers[li].zone]) log('The lever is thrown. The false wall stands open.', '#e8d8b0'); else owSend('lever', { i: li }); return true; }
@@ -941,6 +976,64 @@ function owDevice() {
   if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick') && c.trapSeen && c.trap) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }   // MP-05-09c
   if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
   owSend('chest', { op: 'open', x: c.x, y: c.y }); return true;
+}
+/* ---------- dungeon fixtures online (MP-05-09d): Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's cages and bowls ----------
+   The server keeps which stand used and pays what they hold; the page asks with fixture { i } (an index into the same list the
+   export made, onFixtureObjs), draws each one's state with the dungeon's own art and writes the dungeon's own log lines. */
+const OW_FX_REACH = { shrine: 1.9, cage: 1.9, hoard: 1.8, tomb: 2.0, bowl: 1.7 };   // srInteract and whInteract try the shrine and the cage first
+function owFxList() { if (!ONW) return onFixtureObjs(); if (!ONW.fx) ONW.fx = onFixtureObjs(); return ONW.fx; }
+function owFxSet(i, used) {
+  const e = owFxList()[i]; if (!e) return; const [k, o] = e; o.back = used ? Infinity : 0;   // the offline refills never run on it: the server says when it is back
+  if (k === 'hoard') { o.taken = used ? 1 : 0; o.p.taken = o.taken; gmHoardArt(o.p); }
+  else if (k === 'tomb') { o.open = used ? 1 : 0; srTombArt(o); }
+  else if (k === 'shrine') { o.lit = used ? 0 : 1; srShrineArt(o); }
+  else if (k === 'cage') { o.freed = used ? 1 : 0; whCageArt(o); }
+  else if (k === 'bowl') { o.taken = used ? 1 : 0; whBowlArt(o); }
+}
+function owFixtures(used) { if (!Array.isArray(used)) return; const u = new Set(used); owFxList().forEach((e, i) => owFxSet(i, u.has(i))); }
+function owFixtureUse() {
+  if (P.ghost) return false; const list = owFxList(); let best = -1;
+  for (const k of Object.keys(OW_FX_REACH)) { let bd = OW_FX_REACH[k]; list.forEach(([kk, o], i) => { if (kk !== k) return; const d = Math.hypot(o.x - P.x, o.y - P.y); if (d <= bd) { bd = d; best = i; } }); if (best >= 0) break; }
+  if (best < 0) return false;
+  if (GT < (ONW.fxAsk || 0)) return true; ONW.fxAsk = GT + .5;
+  owSend('fixture', { i: best }); return true;
+}
+const OW_FX_NAME = id => SF.ITEMS[id] ? SF.ITEMS[id].n.toLowerCase() : id;
+function owFixtureMsg(p) {
+  const e = owFxList()[p.i];
+  if (p.k === 'state') { owFxSet(p.i, !!p.used); return; }
+  if (p.k === 'empty') { owFxSet(p.i, true); log(p.msg || 'There is nothing left here.', '#c8c0b0'); return; }
+  if (!e) return; const [k, o] = e;
+  if (p.k === 'prayed') { try { snd('magic.heal'); } catch (x) { } floater(P.x, P.y, 'consoled', '#ffe8b0');
+    log(p.was ? 'You light a candle for the dead you disturbed. The grief lifts, and with it your shame.' : 'You light a candle for the dead. Warmth returns to your limbs.', '#ffe8b0'); return; }
+  if (p.k !== 'took') return;
+  const goods = Array.isArray(p.goods) ? p.goods : [], gold = +p.gold || 0;
+  if (gold) floater(o.x, o.y, '+' + gold + ' gold', '#ffe08a');
+  try { snd(k === 'cage' ? 'door.open' : 'loot.coin'); } catch (x) { }
+  if (k === 'hoard') log(`You scoop ${gold} gold from the hoard.`, '#ffe08a');
+  else if (k === 'tomb') { const [g, r] = goods; log(`You push the lid aside and take the grave goods: ${gold} gold${g ? ` and ${g[1]} ${OW_FX_NAME(g[0])}` : ''}${r ? ', ' + OW_FX_NAME(r[0]) : ''}.`, '#e8e0c8'); }
+  else if (k === 'cage') { const g = goods[0]; log(`You wrench the cage open. "Bless you, bless you. Take this, I hid it from them." (${gold} gold${g ? ` and ${g[1]} ${OW_FX_NAME(g[0])}` : ''}) The captive runs for the stairs.`, '#e8e0c8'); }
+  else if (k === 'bowl') log(`You tip the offering bowl into your pack: ${gold} gold. The air goes hot and red.`, '#e8e0c8');
+  if (p.left) log('Your pack is full. What it could not hold is left on the ground.', '#ffb070');
+  if (k === 'hoard' && p.curse) { floater(P.x, P.y, 'cursed', '#b8e04a'); log('The Maw remembers every coin you take. Your blood burns with its venom.', '#b8e04a'); }
+  else if (k === 'hoard' && p.warn) log('A cold weight settles on you: the Maw has noticed. Take no more from this level.', '#e8d8b0');
+  if (k === 'tomb' && p.mourn) log('A pale shape gathers out of the cold air, keening for the dead you robbed.', '#d8ecff');
+  else if (k === 'tomb' && p.warn) log('Shame settles on you like grave dust. The dead here will not forgive another theft.', '#c8d0d8');
+}
+/* what everyone in view sees: the creatures a fixture called ([nid, type], their first words the dungeon's own; a creature
+   just made arrives with the next actor.enter, so the words wait a moment for it) */
+function owFixtureSeen(p) {
+  const e = owFxList()[p.i]; if (!e) return; const [k] = e, me = owEnt(p.by) === P, woke = (Array.isArray(p.woke) ? p.woke : []).filter(w => Array.isArray(w));
+  const SAY = { hoard: '*the coins heave*', tomb: '*the dead stir*', cage: '*An offering escapes!*', bowl: '*WHO STEALS THE TITHE*' };
+  woke.forEach(([nid, type], j) => { const line = k === 'tomb' && type === 'pale_wraith' ? '*a long, low wail*' : k === 'cage' && j ? '' : SAY[k];
+    if (line) TIMERS.push({ t: GT + .3, fn: () => { const m = owEnt(nid); if (m) say(m, line); } }); });
+  if (!me || !woke.length) return;
+  try { snd('combat.warn'); } catch (x) { }
+  const type = woke[0][1], n = MON[type] ? MON[type].n : 'creature';
+  if (k === 'hoard') log(`Something under the gold uncoils: a ${n}!`, '#ff8a6a');
+  else if (k === 'tomb' && type !== 'pale_wraith') log(`Its sleeper rises: a ${n}!`, '#ff8a6a');
+  else if (k === 'cage') log('Somewhere a bell clangs. The Tithe is coming.', '#ff8a6a');
+  else if (k === 'bowl') log('A bound daemon tears out of the air to collect the debt!', '#ff6a4a');
 }
 /* MP-05-09c: Detect Hidden, Remove Trap and Lockpicking from the Abilities page, the Skills page or a hotbar slot (game.js ABIL
    detect / untrap / picklock): the server times the work and rolls the skill; online they work on the world's chests only */
@@ -1188,6 +1281,6 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (b && !OW_ACTIONS.has(b.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); if (GT - (ONW.heldMsg || -99) > 3) { ONW.heldMsg = GT; log(ONW.economy ? 'Not available online yet: walking, fighting, items, banks, shops and lessons are live on the server.' : ONW.combat ? 'Not available online yet: walking and fighting are live on the server.' : 'Not available online yet: only walking is live on the server.', '#ffb070'); } }
 }, true);
 
-const ONLINE = { worldSource: onWorldSource, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
+const ONLINE = { worldSource: onWorldSource, fixtures: { list: owFxList, set: owFixtures, msg: owFixtureMsg, seen: owFixtureSeen }, tap: owTap, useDoor: owUseDoor, interact: owInteract, gather: owGather, craft: owCraft, craftAct: owCraftAct, arm: owToggleArm, itemAct: owItemAct, openRemains: owOpenRemains, openCounter: owOpenCounter, counterAct: owCounterAct, open: onOpen, html: onHtml, click: onClick, submit: onSubmit, bootFromUrl: onBootFromUrl, create: onCreateFromWizard, leaveWizard: onLeaveWizard, paintLobby: onLobbyPaint, drawPortraits: onDrawPortraits,
   realm: id => { ON.realm = id; onLoadRoster(); }, get state() { return ON; }, get world() { return ONW; }, get player() { return ONW ? P : null; } };
 window.__ONLINE = ONLINE;   // test hook (the browser flow suite); not a security boundary — the server checks everything

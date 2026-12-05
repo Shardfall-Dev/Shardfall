@@ -89,11 +89,49 @@ What a device changed in a realm's ground is the realm's own: `shared/collision.
 welcome and a resync snapshot carry `tiles: [[x, y, t], …]`; the client applies the same list to its prediction world and its
 own map (`src/online.js owTiles`).
 
-## Not online yet (MP-05-09c)
+## Fixtures (MP-05-09d)
+
+Gilt Maw's hoard piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives' cages and offering bowls. The offline
+rules are `src/giltmaw.js` (`gmInteract`, `gmTake`, `gmTick`), `src/sorrowstone.js` (`srInteract`, `srRob`, `srPray`, `srTick`)
+and `src/wyrmhold.js` (`whInteract`, `whFree`, `whTake`, `whTick`). Server code: `server/src/world/fixtures.ts` (the pure rules)
+and the fixture section of `world.ts`.
+
+**Data.** `resources.json` `fixtures`: `list` is every fixture as `[kind, x, y, zone]` (kind `hoard`, `tomb`, `shrine`, `cage`,
+`bowl`), in the order GMW.hoards, SRS.tombs, SRS.shrines, WHS.captives, WHS.bowls (the page builds the same list, so an index means
+the same fixture on both sides); `levels` is each level's gold range and what wakes (`wake`) or answers the alarm (`alarm: [type,
+n]`); `goods` and `rare` are the grave goods (SR_GOODS, SR_RARE), `thanks` the captives' gifts (WH_THANKS). `population.json`
+gets one spawner per creature a fixture can call (`fx:x,y:type`, `max: 0`, like a mimic's), and the `bound_daemon` species.
+
+**Use.** `fixture { i }` within the kind's reach (hoard 1.8 m, tomb 2, shrine and cage 1.9, bowl 1.7, a little more for lag).
+
+1. A pile, a tomb, a cage or a bowl pays as one command (MP-01-04): gold, and a tomb's or a cage's goods, go into the backpack,
+   journaled on the character as a `loot` source (`fixture.<kind>`) and saved at once. Goods the pack cannot hold lie in a pile
+   at the fixture (a `loot` source on the ground), as offline `give` drops them. The user gets `fixture { k: 'took', i, gold,
+   goods, left, warn?, curse?, mourn? }`.
+2. Gold: a pile and a tomb pay the level's range, a cage too, a bowl 120-260 + 40 per level below the first. A tomb adds one of
+   the grave goods and at most one rare piece; a cage one of the thanks.
+3. What it calls, on the user (state `stalk`, everyone in view sees `combat { k: 'fixture', i, kind, by, woke: [[nid, type]] }`):
+   a pile wakes the level's creature 35 % of the time on the first level, else 45 %, 1.4 m away; a tomb raises its sleeper as
+   often; a cage's alarm brings the level's Tithe (one or two); a bowl brings a bound daemon that is pulled back after 45 s
+   (`combat { k: 'banished', t }`).
+4. Greed and shame are each character's own, per level, and live (not saved). The third pile on a level warns, every pile after
+   it poisons the taker (the Maw's venom, 2 on the first level, else 3); greed on a level is forgiven when all its piles are back.
+   The second tomb warns, every tomb after it brings a pale wraith.
+5. A lit shrine fills health, mana and stamina, cures poison and forgives the level's shame (`fixture { k: 'prayed', i, was }`).
+6. A used fixture is used for the realm (`fixture { k: 'state', i, used }` to everyone in it; the welcome and a resync carry
+   `fixtures: [i, …]`); using it again answers `fixture { k: 'empty', i, msg }` with the offline line. It comes back after the
+   offline time (pile and bowl 20 min, tomb and cage 25 min, shrine 15 min) once nobody is within 10 m.
+
+Like doors and levers this is live state: after a restart every fixture stands as the world makes it. A bound daemon that a restart
+restores with the population is not pulled back again (it stays until killed). Counters in `/api/ready`:
+world `fixturesUsed`, `fixturesBack`, `fixturesWoke`.
+
+## Not online yet (MP-05-09d)
 
 - Treasure maps from third-tier chests and bosses (and digging).
-- The other dungeon devices: Gilt Maw's hoards, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives and Tithe
-  casters.
+- Wyrmhold's Tithe casters calling bound daemons, its blood channels and the Archdaemon's flood; the Gilded Wyrm's brood and the
+  Lich's risen knights.
 - Spell resistance for creatures' magic bolts (with MP-05-06).
 
-Tests: `tests/server/unit/chests.test.ts`, `tests/server/unit/chest-traps.test.ts` (MP-05-09c).
+Tests: `tests/server/unit/chests.test.ts`, `tests/server/unit/chest-traps.test.ts` (MP-05-09c), `tests/server/unit/fixtures.test.ts`
+(MP-05-09d).
