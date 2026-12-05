@@ -49,6 +49,7 @@ import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder } from './pets';
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
+import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -224,6 +225,8 @@ export class World {
   private doorCd = new Map<string, number>();
   private gates = new Map<string, Gate[]>();   // MP-05-06b: the realm's open Rune Gates (travel.ts), live state, not saved
   private gateSeq = 0;
+  private fields = new Map<string, Field[]>();   // MP-05-06b: the realm's standing magic fields (fields.ts), live state, not saved
+  private fieldSeq = 0;
   /* MP-05-09b: each realm's chests by tile (server/src/world/chests.ts), the mimics that are awake, the levers thrown */
   private chestsBy = new Map<string, Map<string, ChestState>>();
   private mimics = new Map<Creature, { realm: string; key: string }>();
@@ -243,7 +246,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
@@ -427,7 +430,7 @@ export class World {
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
@@ -813,6 +816,7 @@ export class World {
     const sp = MG.SPELL[g.held.id], nid = cmd.nid;
     if (TRAVEL_EFFECTS.has(sp.effect)) return this.travel(a, sp, cmd);   // MP-05-06b: Blink Step, Mark Rune, Rune Recall (a rune or a point, no nid)
     if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
+    if (FIELD_EFFECTS.has(sp.effect)) return this.fieldCast(a, sp, cmd);   // MP-05-06b: the walls and Dispel Field (a point on the ground, no nid)
     if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
@@ -1164,6 +1168,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !this.terrain) return 'Not available.';
     const gt = this.gatesOf(a.realmId).find(x => x.id === id); if (!gt) return 'The gate is no longer there.';
     const m = mouthOf(gt, a.s.x, a.s.y); if (!m) return 'The gate is no longer there.';
+    if (gt.closed && gt.closed[m.from]) return 'That gate mouth is closed.';   // MP-05-06b: Dispel Field closed it to new arrivals
     const w = this.worldOf(a.realmId), SF = this.SF;
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, m.to) : null; if (why) return why;
     const pop = this.populations.get(a.realmId), pockets = this.res?.pockets || [];
@@ -1181,8 +1186,113 @@ export class World {
     for (let i = l.length - 1; i >= 0; i--) if (l[i].until <= this.now) l.splice(i, 1);
     return l;
   }
-  private gatePayload(gt: Gate) { const r = (v: number) => Math.round(v * 100) / 100; return { k: 'gate', id: gt.id, a: [r(gt.a.x), r(gt.a.y)], b: [r(gt.b.x), r(gt.b.y)], ttl: Math.round((gt.until - this.now) * 10) / 10, by: gt.by }; }
-  gatesOpen(realmId: string) { return this.gatesOf(realmId).map(gt => { const p = this.gatePayload(gt); return { id: p.id, a: p.a, b: p.b, ttl: p.ttl }; }); }
+  private gatePayload(gt: Gate) { const r = (v: number) => Math.round(v * 100) / 100; return Object.assign({ k: 'gate', id: gt.id, a: [r(gt.a.x), r(gt.a.y)], b: [r(gt.b.x), r(gt.b.y)], ttl: Math.round((gt.until - this.now) * 10) / 10, by: gt.by }, gt.closed ? { shut: (['a', 'b'] as const).filter(k => gt.closed![k]) } : {}); }
+  gatesOpen(realmId: string) { return this.gatesOf(realmId).map(gt => { const p = this.gatePayload(gt); return Object.assign({ id: p.id, a: p.a, b: p.b, ttl: p.ttl }, p.shut ? { shut: p.shut } : {}); }); }
+  /* ---------- MP-05-06b, the fields (fields.ts; magic.js placeField / fieldTick / dispelField) ----------
+     fieldCast(): a wall rises across the cast direction at the point, or Dispel Field closes a gate mouth or unravels one segment.
+     A refusal leaves the spell held. Everyone in the realm hears a wall rise (combat { k: 'field', id, sid, kind, segs, ttl, by })
+     and a segment go (combat { k: 'unfield', id, x, y }), as a gate, so every client predicts against the same stone. */
+  private fieldCast(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, held = ' The spell is still held.', x = cmd.x, y = cmd.y;
+    if (!this.terrain) return `${sp.n} cannot be cast here.` + held;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs ${sp.effect === 'field_removal' ? 'a field segment or a gate mouth' : 'a point on the ground'}.` + held;
+    const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x! - a.s.x, y! - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x!, y!)) return 'No line of sight.' + held;
+    const M = SF.SK.value(a.ch, 'magery'), E = SF.SK.value(a.ch, 'evaluatingintelligence'), list = this.fieldsOf(a.realmId);
+    const spend = () => { g.held = null; g.readyAt = this.now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id }); };
+    const realm = (ev: any) => { for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev); };
+    if (sp.effect === 'field_removal') {
+      for (const gt of this.gatesOf(a.realmId)) for (const k of ['a', 'b'] as const) {
+        if ((gt.closed && gt.closed[k]) || Math.hypot(gt[k].x - x!, gt[k].y - y!) >= FIELDS.MOUTH) continue;
+        spend(); gt.closed = Object.assign(gt.closed || {}, { [k]: true }); this.stats.fieldsDispelled++;
+        realm({ k: 'gateshut', id: gt.id, m: k, by: a.nid }); return null;
+      }
+      for (const f of list) { const i = segAt(f, x!, y!); if (i < 0) continue;
+        spend(); const s = f.segs.splice(i, 1)[0]; this.stats.fieldsDispelled++;
+        if (!f.segs.length) list.splice(list.indexOf(f), 1);
+        if (solidKind(f.kind)) this.refield(a.realmId);
+        realm({ k: 'unfield', id: f.id, x: s.x, y: s.y, by: a.nid }); return null;
+      }
+      return 'Dispel Field needs a field segment or a gate mouth.' + held;
+    }
+    const occupied = (tx: number, ty: number) => { let n = false; this.near(a.realmId, tx + .5, ty + .5, 1, b => {
+      const live = b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead);
+      if (live && ((Math.floor(b.s.x) === tx && Math.floor(b.s.y) === ty) || Math.hypot(b.s.x - tx - .5, b.s.y - ty - .5) < FIELDS.OCCUPIED)) n = true; }); return n; };
+    const plan = fieldPlan(SF, this.worldOf(a.realmId), sp, a.s, { x: x!, y: y! }, occupied, this.terrain.shrines || []);
+    if ('why' in plan) return plan.why + held;
+    spend();
+    const dx = x! - a.s.x, dy = y! - a.s.y, l = Math.hypot(dx, dy); if (l > .05) { a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
+    const f: Field = { id: ++this.fieldSeq, sid: sp.id, kind: plan.kind, segs: plan.segs, until: this.now + MG.fieldLife(sp.id, M), M, E, by: a.nid, owner: a.characterId, occ: new Map() };
+    list.push(f); this.stats.fieldsRaised++;
+    if (solidKind(f.kind)) this.refield(a.realmId);
+    realm(Object.assign({ k: 'field' }, fieldPayload(f, this.now)));
+    return null;
+  }
+  /* the standing fields of a realm (expired ones dropped, the walkable view told when a solid one went) */
+  private fieldsOf(realmId: string): Field[] {
+    let l = this.fields.get(realmId); if (!l) this.fields.set(realmId, l = []);
+    let solid = false; for (let i = l.length - 1; i >= 0; i--) if (l[i].until <= this.now) { if (solidKind(l[i].kind)) solid = true; l.splice(i, 1); }
+    if (solid) this.refield(realmId);
+    return l;
+  }
+  private refield(realmId: string) { if (this.terrain) COL.setFields(this.worldOf(realmId), solidList(this.fields.get(realmId) || [], this.now)); }
+  /* what the welcome and a resync carry: every standing field of the realm */
+  fieldsStanding(realmId: string) { if (!this.fields.has(realmId)) return []; return this.fieldsOf(realmId).map(f => fieldPayload(f, this.now)); }
+  /* magic.js fieldTick: per cast and per walker; fire pulses at most once a second, venom tries on entering and once more after
+     VENOM_RETRY s, a bind holds on entering. Walkers: the creatures (not pets) and the field's own caster (fields.ts: MP-07-00). */
+  private fieldStep() {
+    const SF = this.SF, MG = SF.MAGERY, now = this.now;
+    for (const [realmId, l0] of this.fields) {
+      const l = this.fieldsOf(realmId); if (!l.length) { this.fields.delete(realmId); continue; }
+      const p = this.populations.get(realmId);
+      for (const f of l) {
+        if (solidKind(f.kind) || !f.segs.length) continue;
+        const owner = this.actors.get(f.owner); const src = owner && owner.realmId === realmId && owner.ch ? owner : null;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of f.segs) { x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x + 1); y1 = Math.max(y1, s.y + 1); }
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.hypot(x1 - x0, y1 - y0) / 2 + .5;
+        const cs: Creature[] = []; if (p) this.host.creaturesNear(realmId, cx, cy, r, b => { const c = b as Creature; if (!c.dead && !(c as any).pet) cs.push(c); });
+        const seen = new Set<string>();
+        for (const c of cs) {
+          const key = 'c' + c.nid; seen.add(key);
+          const t = touch(f, key, segAt(f, c.s.x, c.s.y) >= 0, now, !!c.poison); if (!t) continue;
+          if ('fire' in t) {
+            const res = MG.resolveHit({ mode: 'half_only', base: FIELDS.FIRE_BASE, circle: FIELDS.FIRE_CIRCLE, M: f.M, E: f.E, R: creatureResist(c.d) }, this.crng);
+            if (res.applied > 0) this.woundCreature(src, p!, c, res.applied, 'fire'); else if (src) p!.hurt(c, 0, src);
+          } else if ('venom' in t) {
+            const resisted = this.crng() < MG.resistChance(FIELDS.VENOM_CIRCLE, f.M, creatureResist(c.d)), tier = resisted ? MG.poisonOnResist(MG.poisonTier(f.M)) : MG.poisonTier(f.M);
+            if (tier) { const np = SF.poisonOnto(c.poison, tier, p!.now); if (np) { c.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: f.by }; this.venomed.add(c); } }
+            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
+            if (src) p!.hurt(c, 0, src);
+          } else {
+            const boss = !!c.d.boss, dur = boss ? 0 : MG.ceilTick(MG.bindDuration(false, f.M, creatureResist(c.d)));
+            if (dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, now + dur); c.speed = 0; }
+            this.event(realmId, c.s.x, c.s.y, { k: 'fieldhit', f: f.id, t: c.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+            if (src) p!.hurt(c, 0, src);
+          }
+        }
+        if (src) {
+          const key = 'p' + src.nid; seen.add(key);
+          const t = touch(f, key, !src.ghost && segAt(f, src.s.x, src.s.y) >= 0, now, !!(this.uses.get(src.characterId) || {} as any).poison);
+          if (t && 'fire' in t) {
+            const res = spellHit(SF, MG.SPELL[f.sid], FIELDS.FIRE_BASE, { M: f.M, E: f.E, R: SF.SK.value(src.ch, 'resistingspells'), mode: 'half_only', circle: FIELDS.FIRE_CIRCLE }, this.crng, src.ch, now);
+            this.learned(src, res.learned);
+            this.event(realmId, src.s.x, src.s.y, { k: 'fieldhit', f: f.id, t: src.nid, kind: f.kind, dmg: res.applied, resisted: res.resisted || undefined });
+            this.damagePlayer(src, res.applied, MG.SPELL[f.sid].n);
+          } else if (t && 'venom' in t) {
+            const resisted = this.crng() < MG.resistChance(FIELDS.VENOM_CIRCLE, f.M, SF.SK.value(src.ch, 'resistingspells')), tier = resisted ? MG.poisonOnResist(MG.poisonTier(f.M)) : MG.poisonTier(f.M);
+            this.event(realmId, src.s.x, src.s.y, { k: 'fieldhit', f: f.id, t: src.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
+            if (tier) this.poisonOn(src, tier);
+          } else if (t) {
+            const dur = MG.ceilTick(MG.bindDuration(true, f.M, SF.SK.value(src.ch, 'resistingspells')));
+            src.rootUntil = Math.max(src.rootUntil || 0, now + dur);
+            this.event(realmId, src.s.x, src.s.y, { k: 'fieldhit', f: f.id, t: src.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+          }
+        }
+        for (const k of f.occ.keys()) if (!seen.has(k)) f.occ.delete(k);   // gone from near the wall: a fresh entry next time
+      }
+    }
+  }
+
   /* the doors that stand closed in a realm (for the welcome and a resync) */
   doorsShut(realmId: string): number[] { if (!this.terrain) return []; const w = this.worldOf(realmId), out: number[] = []; for (let i = 0; i < w.shut.length; i++) if (w.shut[i]) out.push(i); return out; }
   /* every body of a realm within r of a point, in the grid */
