@@ -439,6 +439,13 @@ function onSummonSpawners() {
   for (const s of SPAWNS) { const t = ON_SUMMONED[s.type]; if (!t || seen.has(t) || !MON[t] || s.quest) continue; seen.add(t); out.push({ key: `sm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
   return out;
 }
+/* MP-05-09f: the guardians a dug treasure chest raises (SK.TMAP_GUARDS): one spawner of each kind that never fills by itself (max 0,
+   like a summoned kind's), standing at the first post of that kind; the server places each guardian beside its chest */
+function onTreasureSpawners() {
+  const out = [], seen = new Set();
+  for (const t of [].concat(...SF.SK.TMAP_GUARDS.filter(Boolean))) { if (seen.has(t) || !MON[t]) continue; seen.add(t); const s = SPAWNS.find(o => o.type === t && !o.quest); if (s) out.push({ key: `tm:${t}`, type: t, x: +s.x.toFixed(3), y: +s.y.toFixed(3), r: 1, max: 0 }); }
+  return out;
+}
 /* the creature population for the server (Server Creatures v1), exported by tools/export-world.py: the species' movement and
    temperament (MON + the ecosystem profiles, src/ecology.js), every spawner the offline game builds (Anniabreen, the stretch,
    frontier camps, the ecosystem's habitat regions, and since MP-05-09 the six dungeons' levels with their bosses: the LEVELS
@@ -459,6 +466,7 @@ function onPopulationSource() {
   if (typeof LK !== 'undefined' && MON.mimic) for (const M of LK.mimics) { spawners.push({ key: `mimic:${M.c.x},${M.c.y}`, type: 'mimic', x: M.c.x + .5, y: M.c.y + .5, r: 1, max: 0 }); types.add('mimic'); }
   for (const o of onFixtureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09d
   for (const o of onSummonSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09e
+  for (const o of onTreasureSpawners()) { spawners.push(o); types.add(o.type); }   // MP-05-09f
   const species = {};
   for (const t of [...types].sort()) {
     const d = MON[t], pr = ecoP(t), o = {};
@@ -697,6 +705,7 @@ function owCombat(p) {
     if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
   if (p.k === 'fixture') { owFixtureSeen(p); return; }   // MP-05-09d
+  if (p.k === 'treasure') { try { sndAt('gather.mine', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } if (owEnt(p.by) !== P) floater(p.x + .5, p.y + .5, 'treasure!', '#ffe08a'); return; }   // MP-05-09f: someone dug up a chest
   if (p.k === 'banished') { if (t) floater(t.x, t.y, 'banished', '#ff8a6a'); return; }
   if (p.k === 'summon' || p.k === 'flood' || p.k === 'burn') { owSummonNews(p, a, t, me); return; }   // MP-05-09e
   if (p.k === 'lever') { if (owEnt(p.by) === P) log('You throw the lever. Somewhere close, stone grinds aside: that wall was a lie.', '#e8d8b0'); const l = typeof LK !== 'undefined' && LK.levers[p.i]; if (l) try { sndAt('door.iron.open', l, { key: 'lklever' }); } catch (e) { } return; }   // MP-05-04: a node in view emptied (a stump, a spent face) or back
@@ -1048,6 +1057,7 @@ function owUseSlot(i) {
   if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
   if (s.k === 'act' && s.id === 'bandother') return owBandOther();
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
+  if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
   if (s.k === 'spell' && ONW.magic) return castSlot(s.id);   // MP-05-06: the server prepares it (magic.js castSlot -> owCast)
   log('Not available online yet: that slot.', '#ffb070');
 }
@@ -1153,14 +1163,30 @@ function owDeviceAbil(id) {
   if (c.open) return log('That chest is already open.', '#ffb070');
   owDevice();
 }
+/* MP-05-09f: treasure maps. Decode asks the server (Cartography is checked there); a decoded map only shows where it points.
+   Dig: the server finds the decoded map whose spot is in reach and digs for 3 s standing still. */
+function owDecode(u) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  const it = P.pack.items.find(i => i.uid === +u && i.id === 'tmap'); if (!it || !it.sid) return log('That map is gone.', '#ffb070');
+  if (it.decoded) return log(`The map shows a spot near ${it.tx}, ${it.ty}. It is pinned on your map.`);
+  owItemCmd('decode', { item: it.sid });
+}
+function owDig() {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  const it = P.pack.items.find(i => i.id === 'tmap' && i.decoded && !i.dug && Number.isFinite(i.tx) && Math.hypot(i.tx + .5 - P.x, i.ty + .5 - P.y) <= 3);
+  owItemCmd('dig', it && it.sid ? { item: it.sid } : {});
+}
 function owChestMsg(p) {
-  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: p.job === 'search' ? 'Searching' : p.job === 'disarm' ? 'Disarming' : 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; if (!p.job) try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
+  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: p.job === 'search' ? 'Searching' : p.job === 'disarm' ? 'Disarming' : p.job === 'dig' ? 'Digging' : 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; if (!p.job) try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
   if (p.k === 'found') {   // MP-05-09c (game.js TASKS.search)
     if (P.task && P.task.kind === 'owpick') P.task = null; const list = Array.isArray(p.list) ? p.list : [];
     for (const f of list) { const c = Array.isArray(f) && CHESTS.get(f[1] * W + f[0]); if (!c) continue; c.trapSeen = true; if (!c.mimic) c.trap = f[2]; floater(c.x + .5, c.y + .5, 'trapped!', '#ffe08a'); }
     const n = list.length; log(n ? `You uncover ${n} hidden thing${n > 1 ? 's' : ''}.` : p.ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', n ? '#ffe08a' : undefined);
     FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r: +p.r || 4 }); return; }
   if (p.k === 'disarmed') { if (P.task && P.task.kind === 'owpick') P.task = null; const c = CHESTS.get(p.y * W + p.x); if (c) { c.trap = 0; c.trapSeen = false; } log('You successfully render the trap harmless.', '#7ee08a'); return; }
+  /* MP-05-09f: a treasure map decoded (game.js ITEM_SKILL.decode pins it) and dug up (game.js treasureUp) */
+  if (p.k === 'decoded') { if (!p.fail) { P.cx.pins = P.cx.pins || []; const u = (P.pack.items.find(i => i.sid === p.item) || {}).uid, pk = 'tmap:' + (u || p.item); if (!P.cx.pins.some(q => q.k === pk)) P.cx.pins.push({ k: pk, n: `Treasure (level ${p.lvl})`, x: p.x, y: p.y }); } log(p.msg, p.fail ? '#a8a8a8' : '#ffe08a'); return; }
+  if (p.k === 'dug') { if (P.task && P.task.kind === 'owpick') P.task = null; log('You dig up a treasure chest! Its guardians rise to defend it.', '#ffe08a'); return; }
   if (p.k === 'breathes') { floater(p.x + .5, p.y + .5, 'it breathes', '#ffe08a'); log('Something under that lid breathes. This chest is a mimic. (Interact again to wake it.)', '#ffb070'); return; }
   if (p.k === 'picked') { if (P.task && P.task.kind === 'owpick') P.task = null; log('The lock quickly yields to your skill.', '#ffe08a'); try { sndAt('door.unlock', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
   if (p.k === 'stop') { if (P.task && P.task.kind === 'owpick') P.task = null; if (p.reason) log(p.reason, '#ffb070'); }
@@ -1180,8 +1206,9 @@ function owTiles(world, set) {
     if (!Array.isArray(r) || r.length < 3) continue; const [x, y, t] = r; if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(t)) continue;
     SF_COLLISION.setTile(world, x, y, t); const k = y * W + x, was = tAt(x, y); if (was === t) continue;
     tSet(x, y, t); if (t !== T.WL) VOID[k] = 0;
-    if (was === T.CH && t !== T.CH) { const c = CHESTS.get(k); if (c) { ONW.hidden = ONW.hidden || new Map(); ONW.hidden.set(k, c); CHESTS.delete(k); } }   // a mimic woke: its chest is gone
+    if (was === T.CH && t !== T.CH) { const c = CHESTS.get(k); if (c && c.treasure) CHESTS.delete(k); else if (c) { ONW.hidden = ONW.hidden || new Map(); ONW.hidden.set(k, c); CHESTS.delete(k); } }   // a mimic woke: its chest is gone; a dug treasure chest is gone for good (MP-05-09f)
     if (t === T.CH && ONW.hidden && ONW.hidden.has(k)) { CHESTS.set(k, Object.assign(ONW.hidden.get(k), { open: false, owCont: null })); ONW.hidden.delete(k); }   // and back
+    else if (t === T.CH && !CHESTS.has(k)) CHESTS.set(k, { x, y, tier: 1, open: false, refill: 0, treasure: 1, under: was, trap: 0, trapSeen: false });   // MP-05-09f: a dug treasure chest (the server keeps its level and trap)
     if (typeof LK !== 'undefined') for (const z of Object.keys(LK.falseWalls)) if (LK.falseWalls[z].some(([fx, fy]) => fx === x && fy === y) && !LK.open[z]) { LK.open[z] = 1; for (const l of LK.levers) if (l.zone === z) lkLeverArt(l.p, 1); }
   }
 }
@@ -1376,6 +1403,7 @@ document.addEventListener('click', e => {
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
+  if (fb && ONW.chests && ((fb.dataset.a === 'abil' && fb.dataset.id === 'dig') || (fb.dataset.a === 'skitem' && fb.dataset.k === 'decode'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owDig(); else owDecode(fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-09f: treasure maps
   if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
   if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }

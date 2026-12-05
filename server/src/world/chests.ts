@@ -4,7 +4,7 @@
    this file holds the pure parts, World (world.ts) applies them.
      · The chests are the world's (server/data/resources.json `chests`, exported by tools/export-world.py from game.js CHESTS as
        the world makes them): [x, y, tier, trapMin, mimic]; trapMin is a dungeon's floor for its chests' traps (Gilt Maw, Sorrowstone,
-       Wyrmhold), kept through every relock. The traps themselves are rolled by the server when the realm opens and at each relock. A dug treasure chest is not one of them (treasure maps are not online).
+       Wyrmhold), kept through every relock. The traps themselves are rolled by the server when the realm opens and at each relock. A dug treasure chest (MP-05-09f, treasure.ts) is one of them while it stands: c.treasure is its map's level, its trap is the level's, it never relocks.
      · A locked chest needs a lockpick in the backpack; picking takes SF.LOCK_TIME standing still, then Lockpicking is checked in
        SK.lockWindow(SF.CHEST_DIFF[tier]). A failed pick breaks the lockpick three times in ten. A picked lock lifts the lid: an
        armed trap fires first (half the time an explosion of trap / 4 damage, else a poison needle: poison 3 from a trap of 70 up,
@@ -28,7 +28,9 @@ export interface ChestState {
   gone: boolean;       // a woken mimic: no chest stands here
   back: number;        // world time from which a woken mimic's chest may come back
   mon: number;         // the nid of the woken mimic
-  seen?: Map<string, number>;   // MP-05-09c: characters who found its trap (or that it is a mimic) → world time until which a found mimic's warning holds (0: not warned)
+  seen?: Map<string, number>;
+  treasure?: number;   // MP-05-09f: a dug treasure chest, its map's level (treasure.ts); spent: restored opened, waiting for its loot
+  spent?: boolean;   // MP-05-09c: characters who found its trap (or that it is a mimic) → world time until which a found mimic's warning holds (0: not warned)
 }
 /* MP-05-09c: what Detecting Hidden and Remove Trap measure a chest by: its trap, or a mimic's 45 (src/liarskeep.js); 0 = nothing to find */
 export function trapPower(c: ChestState) { return c.open || c.gone ? 0 : c.mimic ? CHEST.mimicPower : c.trap; }
@@ -37,8 +39,8 @@ export const chestKey = (x: number, y: number) => x + ',' + y;
 /* game.js chestTrapRoll: half of the second and third tier's chests are trapped (40, 70); never below the dungeon's floor */
 export function trapRoll(tier: number, rng: () => number, min = 0) { return Math.max(min, tier >= 1 && rng() < .5 ? [0, 40, 70][tier] : 0); }
 
-/* game.js chestLoot (without the treasure map a third-tier chest can hold: treasure maps are not online) */
-export function chestLoot(SF: any, tier: number, rng: () => number): any[] {
+/* game.js chestLoot; map (MP-05-09f): makes the treasure map a third-tier chest holds 20 times in 100 */
+export function chestLoot(SF: any, tier: number, rng: () => number, map?: (lvl: number) => any): any[] {
   const items: any[] = [], rnd = (a: number, b: number) => a + Math.floor(rng() * (b - a + 1)), pick = <T>(l: T[]) => l[Math.floor(rng() * l.length)];
   const lootItem = (id: string, q: number, pct: number) => {
     if (SF.EQ.isGear(id)) { const it = SF.EQ.make(id, { origin: 'loot' }); if (it.omax) it.cond = Math.max(1, Math.round(it.omax * pct / 100)); return it; }
@@ -52,6 +54,7 @@ export function chestLoot(SF: any, tier: number, rng: () => number): any[] {
     add('gold', 100, 200); add('bellshard', 1, 2); add('draught', 1, 2);
     if (rng() < .35) add(pick(['chain_tunic', 'glaive', 'crossbow', 'studded_tunic', 'kryss', 'battleaxe', 'spear', 'norse_helm', 'kite_shield', 'ringmail_leggings']), 1, 1);
     for (const it of items) { if (rng() >= .5) continue; const m = SF.SK.rollMagic(it.id, 3, rng); if (m) { it.magic = m; it.unid = true; } }   // game.js magicLoot(it, 3, .5)
+    if (map && rng() < .2) items.push(map(1 + Math.floor(rng() * 2)));   // game.js: newTreasureMap(1 + floor(R() * 2)), 20 in 100
   }
   return items;
 }

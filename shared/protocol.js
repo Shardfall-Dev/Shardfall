@@ -154,7 +154,7 @@
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison'];   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig'];   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -181,6 +181,9 @@
       /* MP-05-02c: the work takes 2 s; the worker hears combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'charge' | 'spent', msg?, dur?, success?, target?, charges? }
          and everyone in view sees combat { k: 'venom', a, t, tier } when a loaded blade poisons a creature */
       if (p.op === 'poison') return !has(p, 'item') ? 'poison needs item' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'poison takes item and into only' : null;
+      /* MP-05-09f: the decoder hears chest { k: 'decoded', item, x?, y?, lvl?, fail?, msg }; a dig is chest { k: 'pick', job: 'dig', dur }
+         then { k: 'dug', item, x, y, lvl } or { k: 'stop', reason }, and everyone near sees combat { k: 'treasure', x, y, lvl, by, woke } */
+      if (p.op === 'decode' || p.op === 'dig') return p.op === 'decode' && !has(p, 'item') ? 'decode needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
