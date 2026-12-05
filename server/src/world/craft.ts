@@ -50,16 +50,17 @@ function validMat(SF: any, prim: string, m: string) {
   if (prim === 'metal') return own(SF.METAL); if (prim === 'wood') return own(SF.WOOD); if (prim === 'hide') return own(SF.EQ && SF.EQ.HIDES);
   return own(SF.MAT);
 }
-/* game.js toolState (without the S1 tutorial's loaned tongs: quests are not online) */
-export function toolOf(SF: any, ch: any, r: any): { ok: boolean; it?: any; why?: string } {
+/* game.js toolState; loan (MP-05-10b, game.js tongsLoan): Mara lends her tongs at her anvil while Holdfast is active (your own are
+   used first; hers wear nothing of yours) */
+export function toolOf(SF: any, ch: any, r: any, loan = false): { ok: boolean; it?: any; why?: string } {
   if (!r.tool) return { ok: true }; const it = findTool(SF, ch, r.tool);
-  return it ? { ok: true, it } : { ok: false, why: `Needs ${String(SF.ITEMS[r.tool].n).toLowerCase()}.` };
+  return it ? { ok: true, it } : loan && r.tool === 'tongs' ? { ok: true } : { ok: false, why: `Needs ${String(SF.ITEMS[r.tool].n).toLowerCase()}.` };
 }
 const cap1 = (s: string) => s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.');
 /* why this attempt cannot run here and now, or null (game.js startCraft / finishCraft checks) */
-export function refuseCraft(SF: any, ch: any, p: Plan, stn: { st: Station | null; why?: string }, mana: number): string | null {
+export function refuseCraft(SF: any, ch: any, p: Plan, stn: { st: Station | null; why?: string }, mana: number, loan = false): string | null {
   if (!stn.st) return stn.why!;
-  const t = toolOf(SF, ch, p.r); if (!t.ok) return t.why!;
+  const t = toolOf(SF, ch, p.r, loan); if (!t.ok) return t.why!;
   if (p.r.insc) { const sp = SF.MAGERY.SPELL[p.r.insc]; if (!SF.MAGERY.bookSpells(ch.pack).has(p.r.insc)) return 'That spell is not in your spellbook.'; if (mana < sp.mp) return `You need ${sp.mp} mana to scribe ${sp.n}.`; }
   if (!p.plan.ok) return cap1(p.plan.reason);
   return null;
@@ -70,9 +71,9 @@ export interface Attempt {
   used: { def: string; qty: number }[]; learned: Learned[]; broke?: { sid: string; def: string } | null; lookChanged?: boolean; mana: number;
 }
 /* one attempt (game.js finishCraft): checks already passed. Precondition failures (no room) cost nothing */
-export function attempt(SF: any, ch: any, p: Plan, rng: () => number, now: number, mark: boolean): Attempt {
+export function attempt(SF: any, ch: any, p: Plan, rng: () => number, now: number, mark: boolean, loan = false): Attempt {
   const r = p.r, out: Attempt = { ok: false, used: [], learned: [], mana: 0 };
-  const tool = toolOf(SF, ch, r).it, wasHeld = !!tool && ch.equip && ch.equip.weapon === tool;
+  const tool = toolOf(SF, ch, r, loan).it, wasHeld = !!tool && ch.equip && ch.equip.weapon === tool;
   const res = SF.craftAttempt(ch, ch.pack, p.plan, rng, SF.EQ.capFor(ch), { mark });
   if (!res.ok) return Object.assign(out, { why: cap1(String(res.reason || 'not possible')) });
   out.ok = true; out.success = !!res.success; out.exceptional = !!res.exceptional;
