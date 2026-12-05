@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.197 — Online: taming and pets (MP-05-07)
+## v0.198 — Online: taming and pets (MP-05-07)
 
 Online, Animal Taming and pets are now the server's, on the offline game's rules (`docs/server/PETS.md`):
 
@@ -191,6 +191,13 @@ Online, Animal Taming and pets are now the server's, on the offline game's rules
 - **Pets** follow you (through stairs and recalls), stay, or attack the creature you select ("Pets attack"). They fight with their own numbers, the creature turns on them, and a pet can die. Dismiss lets one go.
 - **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
 - Not online yet: feeding and loyalty, Veterinary, Animal Lore, Herding.
+
+## v0.197 — Online: Wyrmhold's blood channels slow waders (MP-05-09g)
+
+**Blood channels** in Wyrmhold now slow you online as they do offline: wading through one of the gutters on the Slaughter Pits or
+the level below cuts your pace by a quarter until you step out. The server and your own screen slow you on exactly the same
+steps, so there is no rubber-banding at the edge of a channel. Creatures are not slowed. Nothing changes offline. Docs
+`docs/server/DUNGEON_DEVICES.md` "Blood channels"; test `tests/server/unit/wades.test.ts`.
 
 ## v0.196 — Online: treasure maps (MP-05-09f)
 

@@ -37,6 +37,7 @@ export interface ResourceData {
   fixtures: FixtureData;   // MP-05-09d: hoards, tombs, shrines, cages, bowls (server/src/world/fixtures.ts)
   pockets: [number, number, number, string][];   // MP-05-06b: every dungeon level (LEVELS), where no rune takes a mark (travel.ts)
   summons: SummonData;     // MP-05-09e: where the bosses' summons appear (server/src/world/summons.ts)
+  wades: [number, number, number, number][];   // MP-05-09g: Wyrmhold's blood channels, [x0, y0, x1, y1]: they slow a wader (shared/movement.js)
 }
 export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -46,7 +47,7 @@ export function loadResources(repoRoot: string, worldHash?: string): ResourceDat
   if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
   return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [],
     chests: m.chests || [], devices: m.devices || { CH: -1, CF: -1, levers: [], walls: [] }, fixtures: m.fixtures || { list: [], levels: {}, goods: [], rare: [], thanks: [] }, pockets: m.pockets || [],
-    summons: m.summons || { risen: [], altar: null, pools: [] } };
+    summons: m.summons || { risen: [], altar: null, pools: [] }, wades: m.wades || [] };
 }
 
 /* game.js hash(x, y): the forage stock of a tile */

@@ -191,11 +191,28 @@ The offline rules (`src/game.js` `newTreasureMap`, `ITEM_SKILL.decode`, `digUse`
 
 Counters in `/api/ready`: world `mapsDropped`, `mapsDecoded`, `treasuresDug`.
 
-## Not online yet (MP-05-09f)
+## Blood channels (MP-05-09g)
 
-- Wyrmhold's blood channels slowing a wader (needs the slow inside `shared/movement.js`, so prediction agrees).
-- Spell resistance for creatures' magic bolts (with MP-05-06).
+Wyrmhold's blood channels (src/wyrmhold.js `WHS.channels`: six on the Slaughter Pits, wh3, and four on wh4) slow anyone wading
+through them, as offline: the pace drops by `SF.TRAP.slow` (a quarter) while the character stands in one.
+
+- Exported by `tools/export-world.py` as `server/data/resources.json` `wades`, boxes `[x0, y0, x1, y1]` (src/online.js
+  `onWadeSource`); the export fails if they are missing or malformed.
+- The server sets them on the ground (`shared/collision.js setWades`, shared by every realm's view) and sends them in the welcome
+  (`world.wades`); the client sets the same list on its prediction world. The slow lives inside `shared/movement.js step`
+  (`MV.WADE`, `COL.wadeAt`), so the server, the prediction and its replay slow on exactly the same steps.
+- Not in the world's hash: wades never block anything.
+- Offline the slow lingers 0.3 s after you step out (`P.slowUntil`); online it ends on the step you leave the channel, so the
+  movement step needs no extra state.
+- Creatures are not slowed, as offline (whTick slows only the player).
+
+Spell resistance for creatures' magic bolts (a boss's `ranged2.magic` bolt, a lich's) came with MP-05-06: Resisting Spells halves
+them and learns from them (`server/src/world/magic.ts creatureSpell`, tests in `tests/server/unit/magic.test.ts`).
+
+## Not online yet (MP-05-09g)
+
 - Hiding being revealed by decoding a map (offline `useAbilityReveal`): Hiding is not online.
 
 Tests: `tests/server/unit/chests.test.ts`, `tests/server/unit/chest-traps.test.ts` (MP-05-09c), `tests/server/unit/fixtures.test.ts`
-(MP-05-09d), `tests/server/unit/summons.test.ts` (MP-05-09e), `tests/server/unit/treasure.test.ts` (MP-05-09f).
+(MP-05-09d), `tests/server/unit/summons.test.ts` (MP-05-09e), `tests/server/unit/treasure.test.ts` (MP-05-09f),
+`tests/server/unit/wades.test.ts` (MP-05-09g).

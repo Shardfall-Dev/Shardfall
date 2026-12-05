@@ -1,7 +1,7 @@
 /* Shardfall movement step — what one 50 ms step of a walking player does, as a pure function shared by the game server
    (authoritative) and the online client (prediction). It is src/game.js playerMove for the online subset: walk and sprint
    speeds from the rules (SF.WALK, SF.SPRINT × the game's MOVE_SCALE), the slower pace below a quarter stick, armour speed
-   and encumbrance (SF.EQ), shallows slowing to 80 %, the axis-separated slide on shared/collision.js, sprint stamina drain and
+   and encumbrance (SF.EQ), shallows slowing to 80 %, Wyrmhold's blood channels slowing by a quarter, the axis-separated slide on shared/collision.js, sprint stamina drain and
    regeneration, and the game's 8-way facing with its hysteresis. UMD: CommonJS in node, SF_MOVEMENT in the browser.
    What the client may send is only an intent — a direction, how far the stick is pushed, sprint on or off. Where the character
    ends up, how fast it went and what it cost is computed here, on the server, from the server's own state. */
@@ -14,6 +14,7 @@
   M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
   M.MOVE_SCALE = 1.0;         // = SF.MOVE_SCALE (src/rules.js), the one world speed constant: rules speeds (m/s) onto the tile scale (1.5 before v0.82)
   M.SHALLOWS = 9;             // T.SH
+  M.WADE = .25;               // = SF.TRAP.slow: wading a blood channel (shared/collision.js wadeAt, MP-05-09g) as src/wyrmhold.js whTick's trap slow
   M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
   const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 
@@ -48,6 +49,7 @@
     let sp = (sprint ? ctx.sprint : ctx.walk) * (i.want > .25 ? 1 : .6) * M.MOVE_SCALE;
     sp *= (1 - (ctx.armourSpd || 0)) * ctx.enc.speed;
     if (COL.tileAt(world, Math.floor(s.x), Math.floor(s.y)) === M.SHALLOWS) sp *= .8;
+    if (COL.wadeAt && COL.wadeAt(world, s.x, s.y)) sp *= 1 - M.WADE;   // MP-05-09g: a blood channel slows the wader while it stands in one
     const dx = i.x * sp * dt, dy = i.y * sp * dt;
     const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
