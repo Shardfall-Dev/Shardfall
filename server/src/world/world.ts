@@ -33,10 +33,11 @@ import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
-import { playerSwing, creatureBlow, weaponOf, note, type Learned } from './combat';
+import { playerSwing, creatureBlow, weaponOf, note, BOSS_WARD_SHARE, type Learned } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
+import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, type Casting } from './magic';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, type UseState } from './use';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -52,7 +53,13 @@ export interface Actor {
   /* war mode (v0.81): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
   war: boolean;
   movedAt: number; invDirty: boolean;
+  /* MP-05-06: the spell being prepared or held, and when the hands are ready again (server/src/world/magic.ts) */
+  mg: Casting;
 }
+/* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
+   is still alive and in the same place (a stair cancels it, as a level change does offline) */
+export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number }
+export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number }
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: ReturnType<typeof playerSwing> }
 export interface CombatOpts { SF: any; seed?: number }
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
@@ -126,6 +133,7 @@ export class World {
   readonly populations = new Map<string, Population>();
   readonly remains = new Map<number, Remains>();
   private shots: Shot[] = [];
+  private impacts: Impact[] = [];   // MP-05-06: spells on their way
   /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
   private uses = new Map<string, UseState>();
   /* the counters (Server Economy v1): keepers by nid, and which realms have theirs */
@@ -291,9 +299,9 @@ export class World {
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: '',
-      ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false };
+      ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
     if (a.ch) stamp(this.SF, allItems(a.ch));
-    if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } }
+    if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
@@ -328,7 +336,8 @@ export class World {
   creaturePayload(c: Creature) { return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max }; }
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
-    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war }; }
+    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0 }; }   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -351,7 +360,7 @@ export class World {
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -382,7 +391,7 @@ export class World {
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
-        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war}`;
+        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
       });
     }
@@ -474,8 +483,17 @@ export class World {
     this.shots = keep;
   }
   /* a creature's blow lands (or misses) on a character */
-  private creatureHits(c: Creature, nid: number, dmg?: number[]) {
+  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number) {
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
+    /* MP-05-06 (game.js magicStrike): a creature's spell (a lich's or a boss's magic bolt, the ash wisp's fire) always lands; it is
+       half the roll, halved again if the character's Resisting Spells resists it */
+    const circle = magic || (!dmg && c.d.ranged && c.d.magic ? c.d.magic : 0);
+    if (circle) {
+      const m = creatureSpell(this.SF, c.d, dmg || c.d.dmg || [1, 1], circle, a.ch, this.crng, this.now);
+      a.lastCombat = this.now; const hpAfter = Math.max(0, Math.ceil(a.hp - m.dmg));
+      this.event(a.realmId, a.s.x, a.s.y, { k: 'hit', a: c.nid, t: a.nid, dmg: m.dmg, hp: hpAfter, spell: circle, resisted: m.resisted || undefined });
+      this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n); return;
+    }
     const r = creatureBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid);   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
@@ -485,11 +503,12 @@ export class World {
   }
   private damagePlayer(a: Actor, dmg: number, by: string) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
+    if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.hp <= 0) this.die(a, by);
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string) {
-    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.armed = 0; a.war = false; a.dirty = true;
+    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
@@ -502,6 +521,141 @@ export class World {
         items: itemMoves(body.cont.items, a.characterId, body.id), detail: { body: body.id, by } }); }   // written with the death itself (rule 7)
       this.inventoryChanged(a, true, true, true);   // the worn pieces went to the body: others must see the stripped look; the body and what the character still holds are one transaction (rule 7)
     }
+  }
+  /* ---------- magic (MP-05-06, server/src/world/magic.ts) ----------
+     cast(): prep (castSlot), release (releaseHeld) or cancel (cancelCast). The caster hears its own progress as combat
+     { k: 'spell', ph: 'prep' | 'held' | 'fizzle' | 'faded' | 'interrupted' | 'letgo' | 'released' }; everyone in view sees the
+     chant (k 'cast'), a fizzle, a missile on its way and where it lands (k 'spell' on the target, k 'mend' for a heal).
+     Returns a refusal reason or null (a refused release leaves the spell held). */
+  get magicOn() { return !!this.SF; }
+  cast(characterId: string, cmd: CastCmd): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Magic is not available.';
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
+    if (cmd.op === 'cancel') {
+      if (g.prep) { this.interrupt(a, 'You stop preparing ' + MG.SPELL[g.prep.id].n + '.'); return null; }
+      if (g.held) { const n = MG.SPELL[g.held.id].n; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: n }); return null; }
+      return 'You are not casting.';
+    }
+    if (cmd.op === 'prep') {
+      const sp = spellOf(SF, cmd.spell || ''); if (!sp) return 'That spell is not in any book.';
+      const scroll = cmd.scroll === true;
+      const why = refusePrep(SF, a.ch, sp, scroll, a.mana, g, now, a.ghost); if (why) return why;
+      if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }   // castSlot: a new preparation lets the held spell go
+      a.mana -= sp.mp; a.dirty = true;
+      g.prep = { id: sp.id, scroll, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: sp.mp }; g.rid++;
+      this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, scroll: scroll || undefined });
+      this.event(a.realmId, a.s.x, a.s.y, { k: 'cast', a: a.nid, id: sp.id, dur: sp.prep });   // the chant overhead and the sign, for everyone in view
+      return null;
+    }
+    if (cmd.op !== 'release') return 'Unknown cast command.';
+    if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
+    if (a.ghost) return 'Ghosts cannot cast.';
+    const sp = MG.SPELL[g.held.id], nid = cmd.nid;
+    if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
+    /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
+    let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
+    if (nid === a.nid) tp = a;
+    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch) tp = o; else tc = this.creatureOf(a, nid!); }
+    if (!tp && !tc) return `${sp.n} needs a living target. The spell is still held.`;
+    if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
+    if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
+    const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
+    if (tp !== a) {
+      const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
+      const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, tx, ty)) return 'No line of sight. The spell is still held.';
+    }
+    /* released: the hands recover; the effect goes out */
+    g.held = null; g.readyAt = now + MG.RECOVERY;
+    const M = SF.SK.value(a.ch, 'magery'), E = SF.SK.value(a.ch, 'evaluatingintelligence');
+    const to = tp ? { kind: 'player' as const, nid: tp.nid } : { kind: 'creature' as const, nid: tc!.c.nid };
+    if (tp !== a) { const dx = tx - a.s.x, dy = ty - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: nid });
+    if (sp.effect === 'heal') {
+      const amt = MG.rollBase(sp.id, M, this.crng);
+      if (tp) { const mx = SF.maxHp(tp.ch), b = tp.hp; tp.hp = Math.min(mx, tp.hp + amt); tp.dirty = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: tp.nid, id: sp.id, amt: Math.round(tp.hp - b), hp: Math.ceil(tp.hp) }); }
+      else { const c = tc!.c, b = c.hp; c.hp = Math.min(c.max, c.hp + amt); c.changed = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: c.nid, id: sp.id, amt: Math.round(c.hp - b), hp: c.hp, max: c.max }); }
+      return null;
+    }
+    if (tc) a.lastCombat = now;
+    if (sp.effect === 'conditional_hit') {   // Mindburst: the weaker mind takes a quarter of the difference (magic.js; it may be the caster)
+      const ti = tp ? tp.ch.int : creatureInt(tc!.c.d), mb = MG.mindburst(a.ch.int, ti);
+      this.learned(a, evalCheck(SF, a.ch, this.crng, now));
+      this.launch(a, sp, to, tx, ty, { M, E, base: mb.amount, mode: 'half_only', back: mb.victim === 'caster', none: mb.victim === 'none' || !mb.amount });
+      return null;
+    }
+    this.launch(a, sp, to, tx, ty, { M, E });
+    return null;
+  }
+  private launch(a: Actor, sp: any, to: Impact['to'], tx: number, ty: number, o: { M: number; E: number; base?: number; mode?: string; back?: boolean; none?: boolean }) {
+    if (o.none) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: to.nid, id: sp.id, none: true }); return; }
+    const imp: Impact = { a, sp, to, at: this.now + (sp.delay || 0), M: o.M, E: o.E, base: o.base, mode: o.mode, back: o.back, lx: tx, ly: ty };
+    if (sp.delay) { this.event(a.realmId, a.s.x, a.s.y, { k: 'missile', a: a.nid, t: to.nid, id: sp.id, flight: sp.delay }); this.impacts.push(imp); }
+    else this.land(imp);
+  }
+  private impactsStep() {
+    const now = this.now, due = this.impacts.filter(i => i.at <= now); if (!due.length) return;
+    this.impacts = this.impacts.filter(i => i.at > now);
+    for (const i of due) this.land(i);
+  }
+  /* one impact (magic.js spellHit): on a creature its ward soaks first (a boss ward at most half), then its hit points; on a
+     character (yourself, or a Mindburst's backfire) the damage is a spell's. A target that died, left, or took a stair is missed. */
+  private land(i: Impact) {
+    const a = i.a, SF = this.SF, MG = SF.MAGERY, sp = i.sp, now = this.now;
+    const victim: { kind: 'creature' | 'player'; nid: number } = i.back ? { kind: 'player', nid: a.nid } : i.to;
+    if (!this.actors.has(a.characterId) || a.ghost && !i.back) return;
+    if (victim.kind === 'player') {
+      const v = this.byNid.get(victim.nid); if (!v || !v.ch || v.ghost || v.realmId !== a.realmId) return;
+      if (!i.back && Math.hypot(v.s.x - i.lx, v.s.y - i.ly) > 20) return;   // took a stair meanwhile
+      const base = i.base ?? MG.rollBase(sp.id, i.M, this.crng);
+      const r = spellHit(SF, sp, base, { M: i.M, E: i.E, R: SF.SK.value(v.ch, 'resistingspells'), mode: i.mode }, this.crng, v.ch, now);
+      this.learned(v, r.learned);
+      this.event(v.realmId, v.s.x, v.s.y, { k: 'spell', a: a.nid, t: v.nid, id: sp.id, dmg: r.applied, resisted: r.resisted || undefined, hp: Math.max(0, Math.ceil(v.hp - r.applied)), back: i.back || undefined });
+      if (r.applied > 0) this.damagePlayer(v, r.applied, i.back ? 'own spell' : a.info.name);
+      return;
+    }
+    const t = this.creatureOf(a, victim.nid); if (!t) return;
+    const { p, c } = t; if (Math.hypot(c.s.x - i.lx, c.s.y - i.ly) > 20) return;
+    const base = i.base ?? MG.rollBase(sp.id, i.M, this.crng);
+    const r = spellHit(SF, sp, base, { M: i.M, E: i.E, R: creatureResist(c.d), mode: i.mode }, this.crng, null, now);
+    let v = r.applied, ward = 0;
+    if (c.ward > 0 && v > 0) { ward = Math.min(c.ward, c.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; c.ward -= ward; if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }   // game.js damageMon: a spell meets the ward too
+    const hpAfter = Math.max(0, c.hp - v);
+    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, dmg: v, ward: ward || undefined, resisted: r.resisted || undefined, hp: hpAfter, max: c.max });
+    if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
+    const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
+    const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
+  }
+  /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
+  private interrupt(a: Actor, why: string) {
+    const g = a.mg, pr = g.prep; if (!pr) return; const MG = this.SF.MAGERY, c = MG.interruptCost(pr.mp);
+    g.prep = null; g.readyAt = this.now + MG.RECOVERY;
+    a.mana = Math.min(this.SF.maxMana(a.ch), a.mana + pr.mp - c); a.dirty = true;
+    this.sink(a, 'combat', { k: 'spell', ph: 'interrupted', id: pr.id, reason: why, cost: c });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'fizzle', a: a.nid });
+  }
+  /* one tick of a character's magic: mana comes back (once a second), a preparation drifts, ends, or a held spell fades */
+  private magicStep(a: Actor) {
+    if (!a.ch) return; const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
+    if (a.ghost) { g.prep = null; g.held = null; return; }
+    if (this.tick % MAGIC.regenEvery === 0) { const mx = SF.maxMana(a.ch); if (a.mana < mx) { const b = Math.floor(a.mana); a.mana = Math.min(mx, a.mana + manaRegen(SF, a.ch, MAGIC.regenEvery * MV.STEP)); if (Math.floor(a.mana) !== b) a.dirty = true; } else if (a.mana > mx) a.mana = mx; }
+    if (g.held && now >= g.held.until) { const id = g.held.id; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'faded', id }); }
+    const pr = g.prep; if (!pr) return;
+    const sp = MG.SPELL[pr.id];
+    if (!sp.walk && Math.hypot(a.s.x - pr.x0, a.s.y - pr.y0) > SF.PREP_DRIFT) { this.interrupt(a, 'You moved and lost your spell preparation.'); return; }
+    if (now < pr.t1) return;
+    /* the preparation ends: the reagents (or the scroll) are taken now, fizzle or not */
+    const items = prepItems(sp, pr.scroll), miss = items.filter((r: string) => !SF.count(a.ch.pack, r));
+    if (miss.length) { this.interrupt(a, 'Your reagents are gone: ' + miss.map((r: string) => SF.ITEMS[r].n).join(', ') + '.'); return; }
+    g.prep = null;
+    for (const r of items) SF.removeQty(a.ch.pack, r, 1);
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.cast', items: items.map((r: string) => ({ def: r, qty: 1, from: a.characterId })), detail: { spell: sp.id } });
+    this.inventoryChanged(a, true);
+    const r = prepEnds(SF, a.ch, sp, pr.scroll, this.crng, now);
+    this.learned(a, r.learned);
+    if (!r.ok) { g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'fizzle', id: sp.id, scroll: pr.scroll || undefined }); this.event(a.realmId, a.s.x, a.s.y, { k: 'fizzle', a: a.nid }); return; }
+    g.held = { id: sp.id, scroll: pr.scroll, until: now + MG.HOLD };
+    this.sink(a, 'combat', { k: 'spell', ph: 'held', id: sp.id, hold: MG.HOLD });
   }
   /* MP-05-01: a character took a stair (shared/movement.js did the move). A dungeon stair, like game.js worldTick, lowers the
      weapon and drops the target: nobody fights across a stair. Counted for /api/ready; the character's position is saved with

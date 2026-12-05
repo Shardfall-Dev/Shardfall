@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## v0.177 — Online: bandages, potions and food
+## vNEXT — Online: bandages, potions and food
 
 Online, bandages, potions and food work (MP-05-03, `docs/server/USE.md`). The bag's **Use**, **Eat**, **Bandage self** and **Bandage other** buttons and the hotbar (1-3) send `item { op: 'use' }`; the server checks it with the game's own rules, spends the item and saves it with the character's health in one transaction.
 
@@ -193,6 +193,16 @@ Online, bandages, potions and food work (MP-05-03, `docs/server/USE.md`). The ba
 - Each use is a row in the economy journal (`item.use`, no gold). Cooldowns, poison and being fed survive a reconnect, not a server restart.
 - Not online yet (MP-05-03b): creature and weapon venom, pets as patients, the cinder flask, the hotbar saved online.
 - Tests: `tests/server/unit/use.test.ts`; the browser flow eats online (`tests/e2e/online_flow.py`).
+
+## v0.176 — Online: magic, first group (MP-05-06)
+
+Online, spells are cast on the server (`docs/server/MAGIC.md`). **Spells** on the online bar opens your spellbook; Cast (or Read for a scroll) prepares, the server holds the spell for 30 s, and a tap on a creature, a person or yourself releases it. Esc or the Cancel button lets it go.
+
+- New client message `cast { op: prep | release | cancel }` (no longer reserved). The server checks the book or scroll, the Magery gate, the reagents, the mana, range and line of sight, and rolls the success, the resistance and the damage with the game's own rules (`server/src/world/magic.ts`, `World.cast`). Mana is the server's: spent at preparation, regenerated once a second at the Meditation rate, in the self state (`mana`, `manaMax`) and saved with the character. Reagents are taken when the preparation ends and journaled (`spell.cast`).
+- A blow or a step interrupts a preparation (half the mana is lost, as offline); a held spell is never broken by blows.
+- Online in this first group: Arcane Arrow, Inflict Harm, Cinderball, Forked Lightning, Aether Bolt, Delayed Explosion, Flame Pillar, Mindburst, Lesser Mend and Greater Mend. The other spells are refused before anything is spent (MP-05-06b).
+- A creature's magic bolt (the liches, the Sorrow Lich, the Tithe priests, the Archdaemon, the ash wisp) is now a spell online as offline (`game.js magicStrike`): it always lands for half its roll, halved again when Resisting Spells resists, and Resisting Spells learns from it. The species export `magic`, `resist` and `int`.
+- Tests: `tests/server/unit/magic.test.ts` (protocol, castSlot's checks, a full Arcane Arrow cast, range, sight and no spells on other people, interruptions, the 30 s hold, the mends, mana regeneration, the bolt and Resisting Spells, Mindburst).
 
 ## v0.175 — Online: the dungeons come alive, bosses included
 
