@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the summon spells (MP-05-06b summons)
+
+The summon spells now work online. **Call Creature**, **Call Air / Earth / Fire / Water Elemental** and **Call Abyssal Daemon**
+bring a helper onto free ground beside you that follows, stays or attacks what you tell it (the same Follow, Stay, Pets attack and
+Dismiss as tamed pets), and the elementals and the daemon also throw bolts from range. **Spirit Blades** and **Aether Vortex** pick
+their own victims among the creatures near them, and can turn on you if you are the toughest (or cleverest) thing around. Summons
+share your two control slots with your pets, fade with time and are never saved. **Banish Summon** and **Mass Banishment** send
+your summons away. For now wild summons never pick other players, and you can only banish your own, until the PvP rules come.
+Nothing changes offline. Docs `docs/server/MAGIC.md` "Summons"; tests `tests/server/unit/summons-spells.test.ts`.
+
 ## vNEXT — Online: the walls and Dispel Field (MP-05-06b fields)
 
 The six field spells now work online. **Wall of Stone** and **Wall of Aether** raise a short wall across where you aim that

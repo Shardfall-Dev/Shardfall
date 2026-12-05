@@ -142,7 +142,12 @@
    away (combat { k: 'unfield', id, x, y, by }) or closes a gate mouth (combat { k: 'gateshut', id, m, by }; a gate's record carries
    shut: ['a' | 'b']). The welcome and a resync carry fields: [{ id, sid, kind, segs, ttl, by }]. What a wall does to someone in it
    is combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }. Solid walls (stone, aether) block walking in the
-   prediction too (SF_COLLISION.setFields). */
+   prediction too (SF_COLLISION.setFields).
+   Since build vNEXT (MP-05-06b, the summons; no version change): a summon is called at a point (cast { op: 'release', x, y }; the
+   controlled ones within 2 m, the 'adjacent' target) and seen as combat { k: 'conjure', a, t, id, x, y, wild?, ttl }; it is a
+   creature whose actor.enter carries owner, ownerName, summon (the spell id), wild? and ttl, commanded with pet { … } like a pet
+   (a wild one hears nobody). Banish Summon names a summon (nid), Mass Banishment an anchor (nid) or a point; everyone in view sees
+   combat { k: 'spell', …, banished: [nid, …], held: [nid, …] } and combat { k: 'banished', t, why: 'banished' | 'faded', name }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

@@ -55,5 +55,5 @@ selected creature.
   together.
 - Veterinary (bandaging a pet), Animal Lore's study, Herding, healing spells on a pet.
 - Pets defending you unasked (offline they only attack on order too).
-- Summoned creatures (Magery) as pets: MP-05-06b summons, which can build on this.
+- Summoned creatures (Magery) are pets that carry their spell's numbers (`c.summon`): see `docs/server/MAGIC.md` "Summons" (MP-05-06b).
 - PvP: a character cannot attack a pet, a pet cannot attack a character.
