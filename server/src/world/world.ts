@@ -44,7 +44,7 @@ import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, type Gate } from './travel';
-import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
@@ -890,6 +890,8 @@ export class World {
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
     if (sp.effect === 'poison') { this.poisonSpell(a, sp, M, tp, tc); return null; }
+    if (sp.effect === 'mana_attack' || sp.effect === 'mana_transfer') { this.manaSpell(a, sp, M, tp, tc); return null; }   // MP-05-06b
+    if (sp.effect === 'control') { this.bindSpell(a, sp, M, tp, tc); return null; }   // MP-05-06b: Paralyzing Bind
     if (sp.effect === 'conditional_hit') {   // Mindburst: the weaker mind takes a quarter of the difference (magic.js; it may be the caster)
       const ti = tp ? tp.ch.int : creatureInt(tc!.c.d), mb = MG.mindburst(a.ch.int, ti);
       this.learned(a, evalCheck(SF, a.ch, this.crng, now));
@@ -1056,6 +1058,34 @@ export class World {
     if (r.tier) { const np = SF.poisonOnto(c.poison, r.tier, p.now); if (np) { c.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: a.nid }; this.venomed.add(c); } }
     this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, poison: r.tier, resisted: r.resisted || undefined });
     p.hurt(c, 0, a);   // it turns on the caster, as any spell does (magic.js aggro)
+  }
+  /* MP-05-06b, Drain Mana and Mana Siphon (magic.ts manaCast): on a creature (none has mana today) the roll is made, the creature
+     turns on the caster and nothing moves; on yourself Drain Mana spends your own mana and Mana Siphon moves it nowhere. Other
+     characters wait for the law (MP-07-00). Everyone in view hears spell { a, t, id, mana: n, resisted?, none? }. */
+  private manaSpell(a: Actor, sp: any, M: number, tp: Actor | null, tc: { p: Population; c: Creature } | null) {
+    const SF = this.SF, R = tp ? SF.SK.value(tp.ch, 'resistingspells') : creatureResist(tc!.c.d);
+    const room = Math.max(0, SF.maxMana(a.ch) - a.mana);
+    const r = manaCast(SF, sp, M, R, this.crng, tp ? Math.floor(tp.mana) : undefined, room);
+    if (tp && r.n > 0) { tp.mana = Math.max(0, tp.mana - r.n); if (sp.effect === 'mana_transfer') a.mana = Math.min(SF.maxMana(a.ch), a.mana + r.n); tp.dirty = true; a.dirty = true; }
+    const s = tp ? tp.s : tc!.c.s;
+    this.event(a.realmId, s.x, s.y, { k: 'spell', a: a.nid, t: tp ? tp.nid : tc!.c.nid, id: sp.id, mana: r.n, resisted: r.resisted, none: r.none });
+    if (tc) tc.p.hurt(tc.c, 0, a);   // it turns on the caster (magic.js aggro)
+  }
+  /* MP-05-06b, Paralyzing Bind (magic.ts bindCast): holds a creature where it stands (rootUntil on its population's clock, as a
+     Paralyzing Blow or a Wall of Paralysis), or yourself; bosses and the freshly freed are immune. Everyone in view hears
+     spell { a, t, id, bound: s, immune? }. */
+  private bindSpell(a: Actor, sp: any, M: number, tp: Actor | null, tc: { p: Population; c: Creature } | null) {
+    const SF = this.SF;
+    if (tp) {
+      const r = bindCast(SF, M, SF.SK.value(tp.ch, 'resistingspells'), true, false, tp.mg, this.now);
+      if (r.dur > 0) tp.rootUntil = Math.max(tp.rootUntil || 0, this.now + r.dur);
+      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+      return;
+    }
+    const { p, c } = tc!, r = bindCast(SF, M, creatureResist(c.d), false, !!c.d.boss, this.creatureMg(c), p.now);
+    if (r.dur > 0) { c.rootUntil = Math.max(c.rootUntil || 0, p.now + r.dur); c.speed = 0; }
+    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, bound: Math.round(r.dur * 100) / 100, immune: r.immune });
+    p.hurt(c, 0, a);   // it turns on the caster (magic.js aggro)
   }
   /* poison ticks on creatures (game.js: SF.POISON[tier] every SF.POISON_GAP s, SF.POISON_TICKS times), credited to the caster
      while the caster is still in the realm; told as combat { k: 'wound', why: 'poison' } */

@@ -243,8 +243,8 @@ summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishC
 - Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
 - Tests `tests/server/unit/summons-spells.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Conjure Rations, Night Sight,
-concealment, Restore Life; learning a scroll into the book;
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): concealment, Unveil, Veiled Identity,
+Borrowed Form; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
 
@@ -266,5 +266,25 @@ drawn adds no stow delay online yet.
   stamina and mana (as a bandage or a shrine restores); everyone in view sees `combat { k: 'spell', a, t, id, res: 1 }` and the
   usual `res { t, name, by }`. Offline the spell offers an ally its return; online the ghost being there is its asking, as with a
   bandage.
-- Still offline: Drain Mana, Mana Siphon, Paralyzing Bind, Veil of Invisibility, Unveil, Veiled Identity and Borrowed Form.
+- Tests `tests/server/unit/provisions.test.ts`.
+
+## Mana spells and Paralyzing Bind (MP-05-06b)
+
+`server/src/world/magic.ts` `manaCast` / `bindCast` (pure) and `World.manaSpell` / `bindSpell`; offline: `src/magic.js`
+`manaSpell` and `bindActor`.
+
+- **Drain Mana** (`mana_attack`) and **Mana Siphon** (`mana_transfer`), on yourself or a creature: one resist roll
+  (`MG.resistChance` at the spell's circle; a creature with its species' resist, a character with Resisting Spells) negates it.
+  Otherwise Drain Mana removes the lesser of the target's mana and `MG.drainAmount(M)` (M/2) and the caster gets none; Mana Siphon
+  moves the smallest of the target's mana, the caster's empty room and `MG.vampAmount(M)` (M). No creature has mana today, so on a
+  creature the roll is made, the creature turns on the caster, and nothing moves (`none`). Everyone in view sees
+  `combat { k: 'spell', a, t, id, mana: n, resisted?, none? }`.
+- **Paralyzing Bind** (`control`, yourself or a creature): `MG.bindDuration` (2 s on a character, 4 + 0.08 M on a creature, both
+  shortened by 0.3 % per point of resist), rounded up to the tick, held as `rootUntil` (the same hold as a Paralyzing Blow or a Wall
+  of Paralysis: the creature stands still, your own steps stop). Bosses are immune, and so is anyone for `MG.CONTROL_IMMUNE` (6 s)
+  after a spell bind ends; a bind still running is refreshed. The creature turns on the caster. Everyone in view sees
+  `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline, a blow does not break the bind.
+- Against other characters all three wait for the PvP contract (MP-07-00): "Spells against other people are not online yet".
+- Tests `tests/server/unit/mana-bind.test.ts`.
+- Still offline: Veil of Invisibility, Unveil, Veiled Identity and Borrowed Form.
 
