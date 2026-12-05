@@ -247,6 +247,8 @@ export class Population {
     return null;
   }
   clear() { for (const c of [...this.creatures]) this.remove(c); }
+  /* MP-05-09d: a called creature pulled back (a bowl's bound daemon after its time): gone like a creature that sank */
+  banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
   private remove(c: Creature) { this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.host.unplace(c); this.host.releaseId(this.realmId, c.id); for (const o of this.creatures) if (o.leader === c) o.leader = null; }

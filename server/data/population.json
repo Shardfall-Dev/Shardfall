@@ -424,6 +424,50 @@
    "nv": 0.3,
    "cls": "animal"
   },
+  "bound_daemon": {
+   "n": "bound daemon",
+   "size": 1.7,
+   "hp": 170,
+   "speed": 3.6,
+   "aggro": 8,
+   "leash": 18,
+   "reach": 1.4,
+   "atk": 78,
+   "def": 78,
+   "dmg": [
+    36,
+    52
+   ],
+   "tele": 0.75,
+   "rec": 1.6,
+   "armor": 58,
+   "diff": 84,
+   "ranged2": {
+    "dmg": [
+     26,
+     38
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 6
+   },
+   "loot": {},
+   "resist": 63,
+   "f": "daemons",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 10,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0
+  },
   "captain": {
    "n": "drowned captain",
    "size": 1.1,
@@ -18361,6 +18405,390 @@
    "type": "mimic",
    "x": 558.5,
    "y": 1459.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2385.5,1442.5:alligator",
+   "type": "alligator",
+   "x": 2385.5,
+   "y": 1442.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2367.5,1472.5:alligator",
+   "type": "alligator",
+   "x": 2367.5,
+   "y": 1472.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2382.5,1487.5:alligator",
+   "type": "alligator",
+   "x": 2382.5,
+   "y": 1487.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2472.5,1433.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2472.5,
+   "y": 1433.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2445.5,1494.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2445.5,
+   "y": 1494.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2480.5,1480.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2480.5,
+   "y": 1480.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2449.5,1462.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2449.5,
+   "y": 1462.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2587.5,1488.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2587.5,
+   "y": 1488.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2597.5,1488.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2597.5,
+   "y": 1488.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2586.5,1495.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2586.5,
+   "y": 1495.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2598.5,1495.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2598.5,
+   "y": 1495.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2592.5,1499.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2592.5,
+   "y": 1499.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2590.5,1485.5:giant_serpent",
+   "type": "giant_serpent",
+   "x": 2590.5,
+   "y": 1485.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2385.5,1359.5:mummy",
+   "type": "mummy",
+   "x": 2385.5,
+   "y": 1359.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2385.5,1359.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2385.5,
+   "y": 1359.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2352.5,1389.5:mummy",
+   "type": "mummy",
+   "x": 2352.5,
+   "y": 1389.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2352.5,1389.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2352.5,
+   "y": 1389.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2376.5,1324.5:mummy",
+   "type": "mummy",
+   "x": 2376.5,
+   "y": 1324.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2376.5,1324.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2376.5,
+   "y": 1324.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2478.5,1384.5:mummy",
+   "type": "mummy",
+   "x": 2478.5,
+   "y": 1384.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2478.5,1384.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2478.5,
+   "y": 1384.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2483.5,1353.5:mummy",
+   "type": "mummy",
+   "x": 2483.5,
+   "y": 1353.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2483.5,1353.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2483.5,
+   "y": 1353.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2501.5,1390.5:mummy",
+   "type": "mummy",
+   "x": 2501.5,
+   "y": 1390.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2501.5,1390.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2501.5,
+   "y": 1390.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2447.5,1351.5:mummy",
+   "type": "mummy",
+   "x": 2447.5,
+   "y": 1351.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2447.5,1351.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2447.5,
+   "y": 1351.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2559.5,1382.5:skeletal_knight",
+   "type": "skeletal_knight",
+   "x": 2559.5,
+   "y": 1382.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2559.5,1382.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2559.5,
+   "y": 1382.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2553.5,1346.5:skeletal_knight",
+   "type": "skeletal_knight",
+   "x": 2553.5,
+   "y": 1346.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2553.5,1346.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2553.5,
+   "y": 1346.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2577.5,1359.5:skeletal_knight",
+   "type": "skeletal_knight",
+   "x": 2577.5,
+   "y": 1359.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2577.5,1359.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2577.5,
+   "y": 1359.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2590.5,1384.5:skeletal_knight",
+   "type": "skeletal_knight",
+   "x": 2590.5,
+   "y": 1384.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2590.5,1384.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2590.5,
+   "y": 1384.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2555.5,1295.5:grave_knight",
+   "type": "grave_knight",
+   "x": 2555.5,
+   "y": 1295.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2555.5,1295.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2555.5,
+   "y": 1295.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2556.5,1276.5:grave_knight",
+   "type": "grave_knight",
+   "x": 2556.5,
+   "y": 1276.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2556.5,1276.5:pale_wraith",
+   "type": "pale_wraith",
+   "x": 2556.5,
+   "y": 1276.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2445.5,1271.5:tithe_acolyte",
+   "type": "tithe_acolyte",
+   "x": 2445.5,
+   "y": 1271.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2346.5,1294.5:tithe_flayer",
+   "type": "tithe_flayer",
+   "x": 2346.5,
+   "y": 1294.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2388.5,1293.5:tithe_flayer",
+   "type": "tithe_flayer",
+   "x": 2388.5,
+   "y": 1293.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2383.5,1132.5:tithe_flayer",
+   "type": "tithe_flayer",
+   "x": 2383.5,
+   "y": 1132.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2349.5,1199.5:tithe_flayer",
+   "type": "tithe_flayer",
+   "x": 2349.5,
+   "y": 1199.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2438.5,1197.5:tithe_priest",
+   "type": "tithe_priest",
+   "x": 2438.5,
+   "y": 1197.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2397.5,1250.5:bound_daemon",
+   "type": "bound_daemon",
+   "x": 2397.5,
+   "y": 1250.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2363.5,1194.5:bound_daemon",
+   "type": "bound_daemon",
+   "x": 2363.5,
+   "y": 1194.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "fx:2494.5,1140.5:bound_daemon",
+   "type": "bound_daemon",
+   "x": 2494.5,
+   "y": 1140.5,
    "r": 1,
    "max": 0
   }

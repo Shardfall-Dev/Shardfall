@@ -183,6 +183,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives and bowls (MP-05-09d)
+
+Online, the dungeons' fixtures now work as offline, kept by the server (`docs/server/DUNGEON_DEVICES.md` "Fixtures"):
+
+- **Hoard piles** (Gilt Maw) pay gold and may wake what sleeps under them; the third pile on a level warns you, the fourth curses you with the Maw's venom.
+- **Tombs** (Sorrowstone) pay gold and grave goods and may raise their sleeper; past two on a level a pale wraith comes to mourn. **Mourning shrines** heal, cure and forgive the level's shame.
+- **Cages** (Wyrmhold) free a captive who pays you, and the Tithe answers the alarm; **offering bowls** pay well, and a bound daemon comes to collect for 45 s.
+- A used fixture is used for everyone in the realm and comes back out of sight, as offline. What your pack cannot hold is left in a pile there. Greed and shame are your own.
+
+Not online yet: treasure maps, Tithe casters' summons, the bosses' brood and risen knights, hidden creatures and snares.
+
 ## v0.186 — Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
 
 Online, the dungeon chests' traps can now be found and disarmed as offline (`docs/server/DUNGEON_DEVICES.md`):
