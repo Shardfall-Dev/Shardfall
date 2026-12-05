@@ -183,6 +183,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.207 — Online: active meditation and learning scrolls (MP-05-06b)
+
+Online, two last pieces of magic now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Meditation and learning scrolls"):
+
+- **Meditate** (Abilities, the Skills page or a hotbar slot): with empty hands and nothing hitting you, your Meditation is checked against how empty your mana is; 5 s between tries. In the trance your mana comes back about twice as fast; a step, a blow, preparing a spell, hiding, Escape or full mana ends it. Heavy armour still stops it.
+- **Learn** on a spell scroll in your backpack writes the spell into your spellbook and uses up the scroll, as offline.
+
 ## v0.206 — Online: Hiding and Stealth (MP-05-08a)
 
 Online, Hiding and Stealth now work on the offline game's rules, kept by the server (`docs/server/STEALTH.md`):

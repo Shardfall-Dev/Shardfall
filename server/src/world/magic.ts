@@ -163,11 +163,11 @@ export function evalCheck(SF: any, ch: any, rng: () => number, now: number): Lea
   const out: Learned[] = [], b = stats(ch); note(SF, ch, b, 'evaluatingintelligence', SF.SK.check(ch, 'evaluatingintelligence', 0, 100, { rng, now, target: 'spell', locks: ch.statLocks }).learn, out); return out;
 }
 
-/* the mana a character regains in dt seconds (game.js: SK.manaRegen with Meditation and the armour's interference; active
-   meditation is not online yet) */
-export function manaRegen(SF: any, ch: any, dt: number): number {
+/* the mana a character regains in dt seconds (game.js: SK.manaRegen with Meditation and the armour's interference; active: a
+   settled meditative trance, MP-05-06b, server/src/world/meditation.ts) */
+export function manaRegen(SF: any, ch: any, dt: number, active = false): number {
   let med = 0; try { med = SF.EQ.effective(ch).med || 0; } catch { med = 0; }
-  return SF.SK.manaRegen(ch.int, SF.SK.value(ch, 'meditation'), med, false) * dt;
+  return SF.SK.manaRegen(ch.int, SF.SK.value(ch, 'meditation'), med, active) * dt;
 }
 export const maxMana = (SF: any, ch: any) => SF.maxMana(ch);
 export { cap1 };
