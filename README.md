@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online: area spells (MP-05-06b areas)
+## v0.188 — Online: area spells (MP-05-06b areas)
 
 Chain Lightning, Meteor Shower and Earthshaker now work online, as offline. Chain Lightning and Meteor Shower are released on a
 creature, another person or yourself as the centre: everyone in view sees the warning ring, and a second later one 6d8 pool is
@@ -191,6 +191,26 @@ shared among the creatures within 2 m of that spot and in its sight (whole share
 resisted and soaked by wards like any spell. Earthshaker is centred on the caster and takes half of each creature's current hit
 points within 8 m. A pool over empty ground is lost. Other characters inside an area are left out until the PvP rules exist
 (MP-07-00). Nothing changes offline. Docs `docs/server/MAGIC.md`; tests `tests/server/unit/areas.test.ts`.
+
+## v0.187 — Online: boons and hexes (MP-05-06b)
+
+Online, the stat spells and the armour spells now work as offline (`docs/server/MAGIC.md`):
+
+- **Boons** (Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing) on yourself, another character or a creature: +Magery/10 to the stat for 20 + Magery seconds. Your health, mana and stamina caps follow at once; the pools never fill from a boon, and clamp down when it ends.
+- **Hexes** (Stumble, Cloud Mind, Sap Strength, Threefold Curse, Mass Malison) on creatures and on yourself: −Magery/10, shortened by the recipient's Resisting Spells. A hexed creature turns on the caster; a strength hex weakens its blows, a dexterity hex its aim. Hexes on other characters wait for the law (MP-07-00); Mass Malison leaves other characters out.
+- **Ward of Protection** and **Circle of Protection**: +Magery/5 armour rating against creatures' blows for the boon's time.
+- One strongest boon and one strongest hex per stat, as offline. Death ends them all. They are not saved: a save always keeps your natural stats, and a stat point you gain meanwhile lands on the natural value.
+- Tests: `tests/server/unit/boons.test.ts`.
+
+## v0.186 — Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
+
+Online, the dungeon chests' traps can now be found and disarmed as offline (`docs/server/DUNGEON_DEVICES.md`):
+
+- **Detect Hidden** (Abilities, Skills or a hotbar slot): 0.8 s standing still, 10 s apart. On a success it finds the chest traps and mimics around you that your skill beats; what you find is yours alone.
+- **Remove Trap** on a trap you found: 50 real Lockpicking and Detecting Hidden, 2 s standing still. A success clears the trap; a failure sets it off three times in ten.
+- A mimic you found warns you once before it wakes, and cannot be disarmed. The Lockpicking button now works on the chest beside you.
+
+Not online yet: treasure maps, Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives, hidden creatures and snares.
 
 ## v0.185 — Online: venom on blades (MP-05-02c)
 

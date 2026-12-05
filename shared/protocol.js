@@ -113,7 +113,12 @@
    lever { i } throws Liar's Keep's reveal lever i (resources.json devices.levers). What the realm's ground looks like where a
    device changed it is tiles { set: [[x, y, t], …] } to the whole realm (a mimic's chest gone and back, a false wall opened),
    and the welcome carries tiles: the same list; the client's prediction walks on it as the server does. Refusals are
-   combat { k: 'refused', what: 'chest' | 'lever', reason }. */
+   combat { k: 'refused', what: 'chest' | 'lever', reason }.
+   Since build vNEXT (MP-05-09c, no version change): chest { op: 'search' } is Detecting Hidden (chest { k: 'pick', job:
+   'search', dur }, then chest { k: 'found', ok, r, list: [[x, y, power, mimic?], …] }: the chest traps and mimics this character
+   found); chest { op: 'untrap', x, y } is Remove Trap on a trap the character found (chest { k: 'pick', job: 'disarm', x, y,
+   dur }, then chest { k: 'disarmed', x, y }, a sprung trap, or chest { k: 'stop', reason }); trying a mimic the character
+   found answers chest { k: 'breathes', x, y } once before it wakes. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -132,7 +137,7 @@
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar'];
-  P.CHEST_OPS = ['open', 'stop'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking
+  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
@@ -188,7 +193,7 @@
     },
     gather: p => {
       if (!onlyKeys(p, ['op', 'x', 'y']) || !P.GATHER_OPS.includes(p.op)) return 'op must be one of ' + P.GATHER_OPS.join(', ');
-      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
@@ -206,7 +211,7 @@
     },
     chest: p => {
       if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
-      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },

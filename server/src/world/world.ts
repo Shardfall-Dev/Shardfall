@@ -41,8 +41,8 @@ import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { areaBases } from './magic';   // MP-05-06b, the areas
-import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, type Casting } from './magic';
-import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, type ChestState } from './chests';
+import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -75,7 +75,7 @@ export interface Actor {
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
   hotbar?: ({ k: string; id: string } | null)[];
 }
-export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number }
+export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
@@ -217,11 +217,12 @@ export class World {
   /* MP-05-09b: each realm's chests by tile (server/src/world/chests.ts), the mimics that are awake, the levers thrown */
   private chestsBy = new Map<string, Map<string, ChestState>>();
   private mimics = new Map<Creature, { realm: string; key: string }>();
-  private leversOpen = new Map<string, Set<string>>();   // realm + door → world time before which it cannot be used again (game.js d.cd)
+  private leversOpen = new Map<string, Set<string>>();
+  private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -508,7 +509,7 @@ export class World {
     const dx = c.s.x - a.s.x, dy = c.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
     // MP-05-02b: what the weapon's innate numbers read from this swing (game.js swingAt / applyBlow)
     const ix = { dist: dd, moving: c.speed > .5 || p.now - (c.movedAt ?? -99) < 1, hpFrac: c.hp / Math.max(1, c.max), beast: c.d.cls === 'animal', opening: () => SF.PROC.openingHit(a, c, now) };
-    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval, fx: c, fxNow: p.now }, ix);
+    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval, fx: c, fxNow: p.now }, Object.assign(ix, { ar: wardOf(c.mg, p.now) }));
     if (!r.hit && w.inn && w.inn.missRecover) a.sw.t -= interval * w.inn.missRecover;   // the katana recovers faster from a miss
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (w.ammo) {   // the arrow lands a second later (SF.ARCHERY.flight)
@@ -704,7 +705,7 @@ export class World {
       this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n); return;
     }
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
-    const r = creatureBlow(SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana });   // a boss's bolt: its own damage range (MP-05-09)
+    const r = creatureBlow(SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana }, this.blowMods(c, a));   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined });
@@ -805,7 +806,11 @@ export class World {
       const r = this.cureOn(tp, tc, M, 0); this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: nid, id: sp.id, cure: r }); return null;
     }
     if (sp.effect === 'area_cleanse') { this.cureArea(a, sp, M, tx, ty, nid!); return null; }
+    if (sp.effect === 'stat_bonus' || sp.effect === 'armor_boon') { this.boon(a, sp, M, tp, tc, tx, ty); return null; }   // MP-05-06b
+    if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (tc) a.lastCombat = now;
+    if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
+    if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
     if (sp.effect === 'poison') { this.poisonSpell(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'conditional_hit') {   // Mindburst: the weaker mind takes a quarter of the difference (magic.js; it may be the caster)
       const ti = tp ? tp.ch.int : creatureInt(tc!.c.d), mb = MG.mindburst(a.ch.int, ti);
@@ -939,6 +944,55 @@ export class World {
       if (c.dead || --v.ticks <= 0) { c.poison = undefined; this.venomed.delete(c); }
     }
   }
+  /* ---------- MP-05-06b: boons and hexes (magic.ts applyStats / armorBoon / effectiveStats) ----------
+     A character's statuses live on its casting state (a.mg, world clock), a creature's on c.mg (its population's clock). Everyone in
+     view hears spell { a, t, id, stat: [stats], amt: ±A, dur } (none: nothing stronger took), spell { a, t, id, armor, dur } for a
+     ward, and for the areas spell { a, t: anchor, id, x, y, r, hexed | warded: [nid], amt | armor, dur }. The character whose stats
+     changed hears combat { k: 'status', ... } (magic.ts statusOf). */
+  private creatureMg(c: Creature) { return c.mg || (c.mg = {}); }
+  private blowMods(c: Creature, a: Actor) {
+    const p = this.populations.get(c.realmId), pn = p ? p.now : 0, SF = this.SF;
+    return { acc: monAcc(SF, c.mg, pn), mul: monRawMul(SF, c.mg, pn), ar: wardOf(a.mg, this.now) };
+  }
+  private boon(a: Actor, sp: any, M: number, tp: Actor | null, tc: { p: Population; c: Creature } | null, x: number, y: number) {
+    const SF = this.SF, MG = SF.MAGERY, g = tp ? tp.mg : this.creatureMg(tc!.c), now = tp ? this.now : tc!.p.now, t = tp ? tp.nid : tc!.c.nid;
+    const dur = boonSecs(SF, M);
+    if (sp.effect === 'armor_boon') this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t, id: sp.id, armor: armorBoon(SF, g, M, now), dur });
+    else { const A = MG.A(M), took = applyStats(SF, g, sp.stats, A, now + dur); this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t, id: sp.id, stat: [...sp.stats], amt: A, dur, none: took ? undefined : true }); }
+    if (tp) this.restat(tp, true);
+  }
+  private hex(a: Actor, sp: any, M: number, tp: Actor | null, tc: { p: Population; c: Creature } | null) {
+    const SF = this.SF, A = SF.MAGERY.A(M), R = tp ? SF.SK.value(tp.ch, 'resistingspells') : creatureResist(tc!.c.d), dur = hexSecs(SF, M, R);
+    const g = tp ? tp.mg : this.creatureMg(tc!.c), now = tp ? this.now : tc!.p.now, s = tp ? tp.s : tc!.c.s;
+    const took = applyStats(SF, g, sp.stats, -A, now + dur);
+    this.event(a.realmId, s.x, s.y, { k: 'spell', a: a.nid, t: tp ? tp.nid : tc!.c.nid, id: sp.id, stat: [...sp.stats], amt: -A, dur, none: took ? undefined : true });
+    if (tp) this.restat(tp, true); else tc!.p.hurt(tc!.c, 0, a);   // a hexed creature turns on the caster (magic.js aggro)
+  }
+  /* Mass Malison (magic.js stat_penalty_area): every creature within the radius of the anchor and in its sight, each with its own
+     duration by its resist; other characters are left out until the PvP contract (MP-07-00), and so is the caster, as offline */
+  private hexArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
+    const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 2, A = SF.MAGERY.A(M), hexed: number[] = [], cs: Creature[] = [];
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) cs.push(c); });
+    for (const c of cs) { applyStats(SF, this.creatureMg(c), sp.stats, -A, p!.now + hexSecs(SF, M, creatureResist(c.d))); hexed.push(c.nid); }
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, hexed, amt: -A });
+    for (const c of cs) if (!c.dead) p!.hurt(c, 0, a);
+  }
+  /* Circle of Protection (magic.js area_armor_boon): every living character within the radius of the anchor and in its sight */
+  private protectArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
+    const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 3, warded: Actor[] = [];
+    this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && (!p || p.los(x, y, o.s.x, o.s.y))) warded.push(o); });
+    let v = 0; for (const o of warded) { v = armorBoon(SF, o.mg, M, this.now); this.restat(o, true); }
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: warded.map(o => o.nid), armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
+  }
+  /* magic.js recomputeStats: the effective stats from the natural ones and the live channels; pools never fill on a higher cap and
+     clamp down on a lower one (a living character keeps at least 1 HP); the movement context follows the stats */
+  private restat(a: Actor, tell = false) {
+    const SF = this.SF, r = effectiveStats(SF, a.ch, a.mg, this.now); if (!r.changed && !tell) return;
+    a.hp = Math.min(a.hp, SF.maxHp(a.ch)); if (!a.ghost) a.hp = Math.max(1, a.hp);
+    a.s.stam = Math.min(a.s.stam, SF.maxStam(a.ch)); a.mana = Math.min(a.mana, SF.maxMana(a.ch));
+    const gh = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(SF, a.ch), { ghost: gh }); a.dirty = true; a.changed = true;
+    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), { rose: r.rose || undefined }));
+  }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
     const g = a.mg, pr = g.prep; if (!pr) return; const MG = this.SF.MAGERY, c = MG.interruptCost(pr.mp);
@@ -950,7 +1004,8 @@ export class World {
   /* one tick of a character's magic: mana comes back (once a second), a preparation drifts, ends, or a held spell fades */
   private magicStep(a: Actor) {
     if (!a.ch) return; const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
-    if (a.ghost) { g.prep = null; g.held = null; return; }
+    if (a.ghost) { g.prep = null; g.held = null; if (g.mods || g.armor) { g.mods = undefined; g.armor = null; this.restat(a); } return; }   // death ends every boon and hex (magic.js magicTick)
+    if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
     if (this.tick % MAGIC.regenEvery === 0) { const mx = SF.maxMana(a.ch); if (a.mana < mx) { const b = Math.floor(a.mana); a.mana = Math.min(mx, a.mana + manaRegen(SF, a.ch, MAGIC.regenEvery * MV.STEP)); if (Math.floor(a.mana) !== b) a.dirty = true; } else if (a.mana > mx) a.mana = mx; }
     if (g.held && now >= g.held.until) { const id = g.held.id; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'faded', id }); }
     const pr = g.prep; if (!pr) return;
@@ -1073,7 +1128,7 @@ export class World {
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
-    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); } }   // game.js chestRelock: shut again, a new trap roll
+    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); ch.seen = undefined; } }   // game.js chestRelock: shut again, a new trap roll
     for (const it of r.cont.items) this.settling.delete(it.sid);   // decayed with it: nothing of it is in transit any more
   }
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
@@ -1612,10 +1667,16 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.chestsOn) return 'Chests are not online on this server.';
     if (cmd.op === 'stop') { if (a.pick) this.endPick(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot handle items.';
+    if (cmd.op === 'search') return this.search(a);   // MP-05-09c
+    if (cmd.op === 'untrap') return this.untrap(a, cmd.x as number, cmd.y as number);
     const key = chestKey(cmd.x as number, cmd.y as number), c = this.chestsOf(a.realmId).get(key);
-    const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y); if (why) return why;
+    const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y, characterId); if (why) return why;
     if (c!.open) { const r = this.remains.get(c!.open); if (r && !a.known.has(r)) { r.watch.add(characterId); this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true }); return null; } return this.openRemains(characterId, c!.open); }
-    if (c!.mimic) return this.wakeMimic(a, c!);
+    if (c!.mimic) {   // src/liarskeep.js lkInteract: a mimic its waker found warns once first (MP-05-09c)
+      const w = c!.seen && c!.seen.get(characterId);
+      if (w !== undefined && !(w > this.now)) { c!.seen!.set(characterId, this.now + CHEST.mimicWarn); this.sink(a, 'chest', { k: 'breathes', x: c!.x, y: c!.y }); return null; }
+      return this.wakeMimic(a, c!);
+    }
     if (a.pick && a.pick.key === key) return null;   // already at it
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null);   // one task at a time (game.js P.task)
     const dur = this.SF.LOCK_TIME;
@@ -1628,6 +1689,8 @@ export class World {
     const t = a.pick!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endPick(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > CHEST.still) return this.endPick(a, null);   // still: moving ends it
     if (this.now < t.t1) return;
+    try { if (t.job === 'search') return this.searchStep(a); if (t.job === 'disarm') return this.disarmStep(a, t); }   // MP-05-09c
+    catch (e) { if (!(e instanceof UndoFailed)) throw e; a.pick = null; this.onUndoFailed(a.characterId, e); return; }
     a.pick = null; const c = this.chestsOf(a.realmId).get(t.key);
     /* SF-QA-013: the pick lands only on the same chest, still locked, still in reach, with a pick still in the pack */
     if (!c || c.gone || Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) > 2.5) return this.endPick(a, 'You are no longer at that lock.');
@@ -1664,13 +1727,85 @@ export class World {
     this.stats.chestsOpened++;
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, chest: r.chest, tier: c.tier } }); }   // a source, written with the ground row that first holds it
     if (c.trap) {
-      const p = c.trap, s = springTrap(p, this.rng); c.trap = 0; this.stats.trapsSprung++;
-      this.event(a.realmId, c.x + .5, c.y + .5, Object.assign({ k: 'trap', x: c.x, y: c.y, t: a.nid, how: s.how }, s.how === 'boom' ? { dmg: s.dmg } : {}));
-      if (s.how === 'boom') this.damagePlayer(a, s.dmg, 'trap'); else this.poisonOn(a, s.tier);
+      this.springChest(a, c);
     }
     if (a.ghost) return;   // a trap that killed the opener shows the ghost nothing; the contents stay in the chest
     r.watch.add(a.characterId);
     this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true });
+  }
+  /* game.js springChestTrap: the trap is spent on whoever set it off (the opener, or a failed disarmer) */
+  private springChest(a: Actor, c: ChestState) {
+    const p = c.trap, s = springTrap(p, this.rng); c.trap = 0; c.seen = undefined; this.stats.trapsSprung++;
+    this.event(a.realmId, c.x + .5, c.y + .5, Object.assign({ k: 'trap', x: c.x, y: c.y, t: a.nid, how: s.how }, s.how === 'boom' ? { dmg: s.dmg } : {}));
+    if (s.how === 'boom') this.damagePlayer(a, s.dmg, 'trap'); else this.poisonOn(a, s.tier);
+  }
+  /* MP-05-09c: Detecting Hidden (game.js ABIL detect → TASKS.search) and Remove Trap (game.js untrapUse → TASKS.disarm) on chests */
+  private devCd(id: string) { let c = this.devCds.get(id); if (!c) this.devCds.set(id, c = { search: 0, untrap: 0 }); return c; }
+  private startJob(a: Actor, job: 'search' | 'disarm', key: string, dur: number, x: number, y: number) {
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null);   // one task at a time (game.js P.task)
+    a.pick = { key, realm: a.realmId, t1: this.now + dur, x0: a.s.x, y0: a.s.y, job };
+    this.sink(a, 'chest', { k: 'pick', job, x, y, dur });
+  }
+  private search(a: Actor): string | null {
+    const cd = this.devCd(a.characterId); if (this.now < cd.search) return `Detect Hidden is not ready (${Math.ceil(cd.search - this.now)} s).`;
+    if (a.pick && a.pick.job === 'search') return null;
+    cd.search = this.now + CHEST.searchCd;
+    this.startJob(a, 'search', '', this.SF.SEARCH.wind, Math.floor(a.s.x), Math.floor(a.s.y));
+    return null;
+  }
+  private untrap(a: Actor, x: number, y: number): string | null {
+    const SF = this.SF, ch = a.ch;
+    if (SF.SK.base(ch, 'lockpicking') < CHEST.untrapNeed || SF.SK.base(ch, 'detectinghidden') < CHEST.untrapNeed) return `Remove Trap needs ${CHEST.untrapNeed} real Lockpicking and ${CHEST.untrapNeed} real Detecting Hidden.`;
+    const key = chestKey(x, y), c = this.chestsOf(a.realmId).get(key);
+    if (!c || c.gone) return 'There is no known trap here.';
+    if (Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) > CHEST.reach + CHEST.slack) return 'Walk up to the chest.';
+    if (!trapPower(c)) return 'There is no known trap here.';   // game.js: the cooldown is given back
+    const cd = this.devCd(a.characterId); if (this.now < cd.untrap) return `Remove Trap is not ready (${Math.ceil(cd.untrap - this.now)} s).`;
+    if (a.pick && a.pick.job === 'disarm' && a.pick.key === key) return null;
+    cd.untrap = this.now + CHEST.untrapCd;
+    if (!c.seen || !c.seen.has(a.characterId)) return 'You see no trap on this chest. (Detecting Hidden may find one.)';
+    if (c.mimic) return 'That is no trap you can disarm. Something under that lid breathes.';   // offline a mimic's 45 could be "disarmed" and it still woke: online it is refused
+    this.startJob(a, 'disarm', key, CHEST.untrapTime, c.x, c.y);
+    return null;
+  }
+  /* game.js TASKS.search: Detecting Hidden checked in 0-100 and learned; on a success every chest trap and mimic within
+     SK.detectRadius that the searcher's skill beats is found, for this character only */
+  private searchStep(a: Actor) {
+    const SF = this.SF, found: number[][] = []; let ok = false;
+    const why = this.command(a.characterId, () => {
+      const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+      const r = SF.SK.check(ch, 'detectinghidden', 0, 100, { rng: this.rng, now: this.now, target: 'search', locks: ch.statLocks }); note(SF, ch, before, 'detectinghidden', r.learn, learned);
+      if (learned.length) this.learned(a, learned);
+      this.stats.searches++; ok = !!r.success; if (!ok) return null;
+      const det = SF.SK.value(ch, 'detectinghidden'), rad = SF.SK.detectRadius(det);
+      for (const c of this.chestsOf(a.realmId).values()) {
+        const pw = trapPower(c); if (!pw || (c.seen && c.seen.has(a.characterId)) || Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) > rad) continue;
+        if (!SF.SK.detectBeats(det, pw, this.rng)) continue;
+        (c.seen || (c.seen = new Map())).set(a.characterId, 0); found.push(c.mimic ? [c.x, c.y, pw, 1] : [c.x, c.y, pw]); this.stats.trapsFound++;
+      }
+      return null;
+    });
+    if (why) return this.endPick(a, why);
+    a.pick = null;
+    const det = SF.SK.value(a.ch, 'detectinghidden');
+    this.sink(a, 'chest', { k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found });
+  }
+  /* game.js TASKS.disarm: the same chest, still trapped, shut and in reach (SF-QA-027), or nothing happens; Remove Trap checked in
+     SK.trapWindow(power) and learned; a success clears the trap, a failure springs it three times in ten */
+  private disarmStep(a: Actor, t: PickTask) {
+    a.pick = null; const c = this.chestsOf(a.realmId).get(t.key);
+    if (!c || !trapPower(c) || c.mimic || Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) > 2.5) return this.endPick(a, 'That trap is no longer there to disarm.');
+    let ok = false;
+    const pw = c.trap, why = this.command(a.characterId, () => {
+      const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], [lo, hi] = SF.SK.trapWindow(pw);
+      const r = SF.SK.check(ch, 'removetrap', lo, hi, { rng: this.rng, now: this.now, target: 'trap', locks: ch.statLocks }); note(SF, ch, before, 'removetrap', r.learn, learned);
+      if (learned.length) this.learned(a, learned);
+      ok = !!r.success; return null;
+    });
+    if (why) return this.endPick(a, why);
+    if (ok) { c.trap = 0; c.seen = undefined; this.stats.trapsDisarmed++; this.sink(a, 'chest', { k: 'disarmed', x: c.x, y: c.y }); return; }
+    if (this.rng() < CHEST.springOnFail) { this.sink(a, 'chest', { k: 'stop' }); this.springChest(a, c); return; }
+    this.endPick(a, 'You fail to safely remove the trap.');
   }
   /* src/liarskeep.js lkSpring: the chest is gone and a mimic stands where it stood, on whoever woke it */
   private wakeMimic(a: Actor, c: ChestState): string | null {
@@ -1691,7 +1826,7 @@ export class World {
       if ((p && p.creatures.has(m)) || this.now < c.back) continue;
       let near = false; for (const v of this.actors.values()) if (v.realmId === o.realm && Math.hypot(v.s.x - c.x - .5, v.s.y - c.y - .5) < CHEST.mimicClear) { near = true; break; }
       if (near) continue;
-      this.mimics.delete(m); c.gone = false; c.mon = 0; c.back = 0; c.trap = 45;
+      this.mimics.delete(m); c.gone = false; c.mon = 0; c.back = 0; c.trap = 45; c.seen = undefined;
       this.setTiles(o.realm, [[c.x, c.y, null]]);
     }
   }
