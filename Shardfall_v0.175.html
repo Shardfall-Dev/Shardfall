@@ -21449,7 +21449,15 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    remains { nid, full } tells everyone in view when that flips. A client looks inside with item { op: 'open', from } within
    3 tiles, with the same right as taking (its own body, loot, piles); the answer is remains { nid, full, items, open: true },
    and while it stays within reach (and after any take) it gets remains { nid, full, items } on every change. Opening changes
-   nothing and is never confirmed with 'saved'; a refusal is combat { k: 'refused', what: 'item', reason }. */
+   nothing and is never confirmed with 'saved'; a refusal is combat { k: 'refused', what: 'item', reason }.
+
+   Since build vNEXT (MP-05-03, bandages, potions and food; no version change): using an item is an item op (a message of
+   type 'use' stays reserved and refused): item { op: 'use', item, on? } (item: a backpack item's server id; on: the nid of another character, for a bandage;
+   without it a bandage treats yourself). It is confirmed with 'saved' like any item change. The user hears
+   combat { k: 'use', id, ph: 'begin' | 'slip' | 'done' | 'poisoned' | 'poisonfades', msg?, kind?, dur?, t?, amt? } (id: the item kind;
+   msg: the line to show), a patient someone else bandages hears ph 'tended' / 'done'; everyone in view sees
+   combat { k: 'heal', a, t, amt, hp } (health given), { k: 'cured', a, t } and { k: 'poison', t, dmg, hp } (a poison tick), and a
+   ghost brought back by a bandage as { k: 'res', t, name, by }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -21469,7 +21477,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door'];
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
 
@@ -21489,12 +21497,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
-      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'] }[p.op];
+      if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -21787,7 +21796,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.175","protocol":8,"rules":"d2be50b7d4552069c3501821a945b3feea4d218dbf04730fc23e0308620ec3b1"};
+const SF_RELEASE = {"build":"0.175","protocol":8,"rules":"e0d961e7f0b19b0e521e245f679661c7570521b1ff8e622b3a5eb6e5da98f7ac"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22206,8 +22215,8 @@ const OW_OPTIONS = new Set(['optgore', 'names', 'zoom', 'mute', 'music', 'mirror
 const OW_KEYS_FIGHT = new Set([' ', 'Escape', 'Tab']);   // Tab: war / peace (v0.67)
 const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper doll, B / I the backpack
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
-const OW_UI = new Set(['bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart']);
-const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge']);
+const OW_UI = new Set(['bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot']);   // page, assign, setslot: the hotbar on this page (MP-05-03; not saved online yet)
+const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
 const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train']);   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
@@ -22374,6 +22383,11 @@ function owCombat(p) {
   if (p.k === 'blast' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); FX.push({ k: 'boom', x: a.x, y: a.y, r: p.r || 2, t0: GT, dur: .5 }); try { sndAt('combat.blast', a); } catch (e) { } return; }
   if (p.k === 'bolt' && a) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); EFX.push({ k: 'proj', x: a.x, y: a.y, tx: p.x, ty: p.y, t0: GT, t1: GT + (p.flight || .5), col: MON[a.type] && MON[a.type].boss ? '#ffd070' : '#ff8a30', big: 1, at: GT + 99, fn: () => { } }); return; }
   if (p.k === 'dodged') { floater(p.x, p.y, 'dodged', '#c8c8c8'); return; }
+  /* MP-05-03: bandages, potions, food and poison */
+  if (p.k === 'use') return owUseNews(p, a, t);
+  if (p.k === 'heal' && t) { if (me && Number.isFinite(p.hp)) P.hp = p.hp; floater(t.x, t.y, '+' + p.amt, '#7ee08a'); FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); refreshHud(); return; }
+  if (p.k === 'cured' && t) { if (me) { P.poison = null; refreshHud(); } floater(t.x, t.y, 'cured', '#7ee08a'); return; }
+  if (p.k === 'poison' && t) { if (me) { P.hp = p.hp; refreshHud(); } floater(t.x, t.y, '-' + p.dmg, '#7be07b'); return; }
   if (p.k === 'ward' && a) { a.ward = p.ward; say(a, '*ward*'); try { sndAt('magic.ward', a, { gain: .6 }); } catch (e) { } return; }
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && a.kind === 'mon') { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
@@ -22386,7 +22400,7 @@ function owCombat(p) {
     return;
   }
   if (p.k === 'death') {
-    if (me) { P.hp = 0; P.ghost = true; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. ${p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. ${p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (p.name || t.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; log(`${p.name || t.name} has died${p.by ? ' to a ' + p.by : ''}.`, '#ffb070'); }
     return;
@@ -22395,7 +22409,7 @@ function owCombat(p) {
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
-  if (p.k === 'res' && t && t !== P) { if (t.kind === 'remote') t.ghost = false; log(`${p.name || t.name} is restored to life.`, '#ffe08a'); }
+  if (p.k === 'res' && t && t !== P) { if (t.kind === 'remote') t.ghost = false; log(`${p.name || t.name} is restored to life${p.by ? ' by ' + p.by : ''}.`, '#ffe08a'); }
 }
 function owGain(p) {
   const k = p.skill;
@@ -22451,9 +22465,45 @@ function owItemAct(a, d) {
   if (a === 'drop') { const sid = owSidOf(d.u); if (sid) { owItemCmd('drop', d.q ? { item: sid, qty: +d.q } : { item: sid }); try { snd('loot.rummage'); } catch (e) { } } return; }
   if (a === 'split') { const sid = owSidOf(d.u); if (sid && +d.q >= 1) owItemCmd('split', { item: sid, qty: Math.floor(+d.q) }); return; }
   if (a === 'mergekind' || a === 'bagmerge') return owItemCmd('mergeall', {});
+  if (a === 'useitem') return owUse(d.id, d.u);
+  if (a === 'bandother') return owBandOther();
+  if (a === 'slot') return owUseSlot(+d.i + (P.hbPage || 0) * 3);
   const c = P.lootOpen; if (!c || !c.online) return;
   if (a === 'takeall') { owItemCmd('takeall', { from: c.nid }); try { snd('loot.rummage'); } catch (e) { } return; }
   if (a === 'take') { const it = c.cont.items.find(i => i.uid === +d.u); if (!it) return; owItemCmd('take', d.half ? { from: c.nid, item: it.sid, qty: Math.ceil(it.qty / 2) } : { from: c.nid, item: it.sid }); try { snd(it.id === 'gold' ? 'loot.coin' : 'loot.rummage'); } catch (e) { } }
+}
+/* MP-05-03: using a bandage, a potion or food: the server checks it, spends it and says what happened (owCombat k 'use').
+   u: the backpack stack chosen (a click in the bag); without it (the hotbar) the first stack of that kind, clean food first */
+function owUse(id, u, on) {
+  if (P.ghost) { log('Ghosts cannot handle items.', '#ffb070'); return; }
+  const d = SF.ITEMS[id]; if (!d) return;
+  const it = (u && P.pack.items.find(i => i.uid === +u && i.id === id)) || P.pack.items.find(i => i.id === id && !i.poison) || P.pack.items.find(i => i.id === id);
+  if (!it || !it.sid) { log('You have no ' + d.n.toLowerCase() + '.', '#ffb070'); return; }
+  owItemCmd('use', on ? { item: it.sid, on } : { item: it.sid });
+}
+/* Bandage other: the selected character, else the nearest one within 2 m (game.js firstAidOther) */
+function owBandOther() {
+  const s = P.sel; let t = s && s.kind === 'remote' && s.nid ? s : null;
+  if (!t) t = [...ONW.remotes.values()].filter(e => e.kind === 'remote' && dist(e, P) <= SF.FIRST_AID.range).sort((a, b) => dist(a, P) - dist(b, P))[0] || null;
+  if (!t) { log('Tap another player or a player ghost, then press Bandage other.', '#ffb070'); return; }
+  P.sel = t; owUse('bandage', null, t.nid);
+}
+function owUseSlot(i) {
+  const s = P.hotbar[i]; if (!s) { try { uiOpen('bag'); } catch (e) { } return; }
+  if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
+  if (s.k === 'act' && s.id === 'bandother') return owBandOther();
+  log('Not available online yet: that slot.', '#ffb070');
+}
+/* what the server says about a use: the line to show, numbers over heads, a potion's cooldown, being fed or poisoned */
+function owUseNews(p, a, t) {
+  if (p.ph === 'begin') { try { snd(p.id === 'bandage' ? 'item.bandage' : 'item.drink', { key: 'P' }); } catch (e) { } }
+  if (p.ph === 'done' && p.id !== 'bandage' && p.id !== 'poison') { const c = SF.CONSUMABLES[p.id]; if (c) { P.cd = P.cd || {}; P.cd[c.fam] = GT + (p.cd || c.cd); P.consumeGap = GT + SF.CONSUME_GAP; } try { snd(SF.ITEMS[p.id] && SF.ITEMS[p.id].use === 'eat' ? 'item.eat' : 'item.drink', { key: 'P' }); } catch (e) { } }
+  if (p.fed) P.fed = GT + p.fed;
+  if (p.ph === 'poisoned') P.poison = { tier: p.tier || 1 };
+  if (p.ph === 'poisonfades') P.poison = null;
+  if (p.ph === 'slip') floater(P.x, P.y, 'fingers slip', '#ffcf7a');
+  if (p.msg) log(p.msg, /fail|wasted|needs|gone|no longer|died|slip|strange|before you/.test(p.msg) ? '#ffb070' : '#9fe0a8');
+  refreshHud();
 }
 /* tapping remains beside you opens them (the server checks the distance and ownership when you look inside, and again when you take) */
 function owOpenRemains(e) {
@@ -22536,6 +22586,7 @@ function owLeave() { const L = ONW && ONW.L; if (L) { L.stop = true; try { if (L
 addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,textarea')) return; if (ONW.items && OW_KEYS_ITEMS.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === 'c' || e.key === 'C') { try { toggleEqWin(); } catch (x) { } } else uiOpen('bag'); refreshHud(); return; }
   const ik = typeof kbKeyOf === 'function' ? kbKeyOf('act:interact', 'e') : 'e';
   if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const dr = nearDoor(); if (dr) owUseDoor(dr); } return; }   // the interact key (E) opens and closes the door beside you (MP-05-01b); nothing else it does is online yet
+  if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
   if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); return; }

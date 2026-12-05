@@ -183,6 +183,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: bandages, potions and food
+
+Online, bandages, potions and food work (MP-05-03, `docs/server/USE.md`). The bag's **Use**, **Eat**, **Bandage self** and **Bandage other** buttons and the hotbar (1-3) send `item { op: 'use' }`; the server checks it with the game's own rules, spends the item and saves it with the character's health in one transaction.
+
+- Bandages as offline: 15 s on yourself, 5 s on another character within 2 m; heal, cure poison (60 Healing / 60 Anatomy) or bring another character's ghost back (80 / 80); a blow while working is a slip; each treatment teaches Healing and Anatomy.
+- The healing draught, stamina tonic, antidote and mana tonic, each with its cooldown and the gap between any two. The cinder flask is not online yet.
+- Food: one bite, fed for 5 minutes (health back at 1 HP/s out of combat); poisoned food poisons, and poison ticks on the server.
+- Each use is a row in the economy journal (`item.use`, no gold). Cooldowns, poison and being fed survive a reconnect, not a server restart.
+- Not online yet (MP-05-03b): creature and weapon venom, pets as patients, the cinder flask, the hotbar saved online.
+- Tests: `tests/server/unit/use.test.ts`; the browser flow eats online (`tests/e2e/online_flow.py`).
+
 ## v0.175 — Online: the dungeons come alive, bosses included
 
 Online, the six dungeons are no longer empty (MP-05-09). The stairs have led into them since MP-05-01, but the server left every creature inside the `LEVELS` pockets out of its population. Now the Sunken Bell, Hollowdeep, Liar's Keep, Gilt Maw, Sorrowstone and Wyrmhold are filled as offline, level by level, with the Crimson Tithe in Wyrmhold, and each boss waits in its lair: the Bellkeeper, the Hollow Mother, the False King, the Gilded Wyrm, the Sorrow Lich and the Archdaemon.

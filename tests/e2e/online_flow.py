@@ -196,6 +196,13 @@ async def main():
             await pa.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
             await pb.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
             check(True, 'A takes the coin back; the emptied pile goes for both')
+            # MP-05-03: A eats a piece of the starter food from the backpack; the server spends it and A is fed
+            MEAT = "__ONLINE.player.pack.items.filter(i => i.id === 'cookedmeat').reduce((n, i) => n + i.qty, 0)"
+            m0 = await pa.evaluate(MEAT); meat_uid = await pa.evaluate("(__ONLINE.player.pack.items.find(i => i.id === 'cookedmeat') || {}).uid")
+            check(m0 > 0 and meat_uid is not None, f'A carries food ({m0})')
+            await pa.evaluate(f"__ONLINE.itemAct('useitem', {{ id: 'cookedmeat', u: {meat_uid} }})")
+            await pa.wait_for_function(f"{MEAT} === {m0 - 1} && __SF.P.fed > __SF.GT", timeout=8000)
+            check(True, 'A eats online: one bite gone from the server inventory, fed for 5 minutes')
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
             # B leaves the world: A sees B go

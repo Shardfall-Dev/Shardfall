@@ -60,7 +60,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Creature loot (rolled on the server dice) | `rollLoot` → remains | PARTIAL | Rolled server-side; remains are memory only |
 | Bosses (scaled, tinted, flag) | — | OFFLINE_ONLY | Dungeons are not reachable online |
 | Two players on one creature: one reward | `resolveSwing` → `p.hurt` once | UNKNOWN | No test with two attackers |
-| Healing (bandages, potions) | — | OFFLINE_ONLY | `item` ops have no `use` |
+| Healing (bandages, potions, food) | `World.useItem` (`use.ts`) | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; venom and pets: MP-05-03b |
 | Death → ghost, body with tradeable gear outside protected ground | `die` (`world.ts:374-385`) | PARTIAL | Works; body is memory only: **lost at restart** |
 | Resurrect at a shrine / return to bound shrine | `resurrect` | VERIFIED | `combat.test.ts` |
 | Disconnect during a fight | grace 10 s, actor stays and can be hit | PARTIAL | Then removed: a logout policy decision is needed before PvP |
@@ -73,7 +73,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Drop (stack or part) | own item | — | **ground not saved** | before commit | PARTIAL | probe `ground.test.ts`: dropped gold lost on restart |
 | Take / take all from remains | own body only, 2.2 m | yes | queued tx | before commit | PARTIAL | `items.test.ts`; no looting others' bodies (PvP n/a) |
 | Split / merge / merge all | own pack | — | queued tx | before commit | VERIFIED (logic) | `unit/items.test.ts` |
-| Use / consume / open containers | — | — | — | — | OFFLINE_ONLY | `use` is a reserved, refused type |
+| Use / consume (bandage, potion, food) | own pack item; bandage on another character | 2 m (+0.5 lag) for a bandage | queued tx | before commit | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; containers: not online |
 | Bank deposit / deposit gold / deposit worn / withdraw (capacity) | own item | 4.5 tiles of a banker | queued tx | before commit | VERIFIED (logic) | `economy.test.ts` |
 | Shop buy (stock list, price, gear one at a time, capacity) | — | 4.5 tiles | queued tx | before commit | VERIFIED (logic) | `economy.test.ts`; unlimited stock |
 | Shop sell (40 %, starter gear refused) | own item | 4.5 tiles | queued tx | before commit | PARTIAL | Unlimited purse (faucet); no `SF.GEAR_SELL` premium; gold added without a capacity check (not a defect in normal play: gold 0.001 kg) |
