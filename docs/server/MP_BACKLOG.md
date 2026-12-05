@@ -141,7 +141,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
   `tests/server/items.test.ts`.
 
 ### MP-03-04 Mobile and bad-network tests
-- **Priority** P1 · **Model** Sonnet medium · **Status** READY after #271
+- **Priority** P1 · **Model** Sonnet medium · **Status** DONE (`tests/e2e/network_flow.py`; it found a phone left stuck "Connected" after a network switch, fixed in `src/online.js`)
 - **Description** WebKit iPhone profile, latency 100/200/400 ms, offline/online toggles, page hidden/visible, network switch; assert no duplicate effects, correct resume. Uses the browser flow suite.
 
 ## Stage 04 — living world online (align with `docs/server/LIVING_WORLD.md` steps)
@@ -160,15 +160,15 @@ conservation check.
 
 | ID | Slice | Model | Notes |
 | --- | --- | --- | --- |
-| MP-05-01 | Travel: stairs and `LEVELS` pockets, storeys (`STOREY_SEA`), doors (collision currently treats all doors as open) | Opus medium | **Stairs DONE (vNEXT)**: the game's 60 stair links are in the exported world and its hash; taken inside `shared/movement.js step` (server, prediction and replay alike), 1.5 s / 0.8 s rest (`MV.STAIR_CD`, sent as `you.sc`), a dungeon stair disarms. Tests `tests/server/unit/travel.test.ts`, `online_flow.py`. **Open: doors** (shared door state per realm, closed doors in collision and prediction): MP-05-01b. Dungeon creatures are still left out of the online population (MP-05-09) |
+| MP-05-01 | Travel: stairs and `LEVELS` pockets, storeys (`STOREY_SEA`), doors (collision currently treats all doors as open) | Opus medium | **Stairs DONE (vNEXT)**: the game's 60 stair links are in the exported world and its hash; taken inside `shared/movement.js step` (server, prediction and replay alike), 1.5 s / 0.8 s rest (`MV.STAIR_CD`, sent as `you.sc`), a dungeon stair disarms. Tests `tests/server/unit/travel.test.ts`, `online_flow.py`. **Doors DONE (vNEXT, MP-05-01b)**: 156 doorways in the exported world and hash; shut state per realm (`COL.view`), `door { i, open }` / `door { i, open, by }` to the whole realm, shut doors block characters, prediction and creatures; not saved across restarts. Tests `tests/server/unit/doors.test.ts`. Dungeon creatures are still left out of the online population (MP-05-09) |
 | MP-05-02 | Weapon procs (49 weapons, one automatic proc each) | Sonnet medium | Shared rules already exist offline |
 | MP-05-03 | Use and consumables: bandages, potions, food | Sonnet medium | `use` is reserved today |
-| MP-05-04 | Gathering: mining, lumberjacking, fishing with node contention, tool wear, capacity | Opus medium | **DONE (vNEXT)**: [GATHERING.md](GATHERING.md), `gather` command, foraging too, survey; dungeon ore online once MP-05-09 opens the levels' creatures (the ore already works there). Not online: quest hooks, carving |
+| MP-05-04 | Gathering: mining, lumberjacking, fishing with node contention, tool wear, capacity | Opus medium | **DONE (vNEXT)**: [GATHERING.md](GATHERING.md), `gather` command, foraging too, survey; dungeon ore (SF.DUNGEON_ORE) works online with the levels opened by MP-05-09. Not online: quest hooks, carving |
 | MP-05-05 | Crafting: every registry recipe, quality, maker mark, failure consumption, repairs | Opus medium | |
 | MP-05-06 | Magery: 64 spells by target type, mana and regeneration, reagents, 30 s precast hold, LOS, resist, fields, summons, travel | Opus medium (+ Sonnet per group) | |
 | MP-05-07 | Taming and pets | Opus medium | ownership + persistence |
 | MP-05-08 | Thief and bard skills | Opus medium | need law (MP-04-03) |
-| MP-05-09 | Dungeons and bosses (six), Reduced gore option online | Opus medium | needs MP-05-01 |
+| MP-05-09 | Dungeons and bosses (six), Reduced gore option online | Opus medium | **DONE (vNEXT)**: every dungeon spawner and boss in the exported population; boss slam (`aoe`), bolt (`ranged2`, dodgeable), boss ward share and re-forming, rare drops with magic; Options (Reduced gore) on the online bar. Tests `tests/server/unit/dungeons.test.ts`. **Open (MP-05-09b)**: dungeon devices online (chests and traps, levers, mimics, hoards, tombs, shrines, captives, Tithe casters), boss treasure maps, spell resistance for magic bolts (with MP-05-06); dungeon ore comes with MP-05-04 |
 | MP-05-10 | Optional quests (Abeerdoom tutorials, Hale) with unique reward claims | Sonnet medium | needs MP-02-04 |
 
 ## Stages 06-11 (outline; detailed when their dependencies land)

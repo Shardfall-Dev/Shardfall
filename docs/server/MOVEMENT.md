@@ -12,8 +12,8 @@ bar and the welcome message say so.
 2. The server adds the character to the world at its saved position. A new character starts at its town's spawn. If the
    saved spot is no longer standable, the nearest standable point is used.
 3. The `welcome` carries the authoritative snapshot, your position (`you`) and the world's hash.
-4. The client generates the game's world (`genWorld`), opens every door (doors are open online for now) and builds the
-   collision world with `shared/collision.js`. If its hash differs from the server's, the page is out of date and says so.
+4. The client generates the game's world (`genWorld`), opens every door, builds the
+   collision world with `shared/collision.js` and shuts the doors the welcome lists as closed (MP-05-01b). If its hash differs from the server's, the page is out of date and says so.
 5. Otherwise the game starts in **online mode** (`ONW`):
    - the offline `update()` is replaced by `onlineStep()` (src/online.js);
    - the local save is disabled (`save()` returns at once while online);
@@ -126,7 +126,7 @@ A v1 client is refused with `protocol_mismatch` (close 4005), and the page reloa
 
 - **One server process.** Presence and the world live in memory.
 - **No world interaction online yet:**
-  - doors are always open online, and fields and traps are absent;
+  - fields and traps are absent online (doors arrived with MP-05-01b, below);
   - the walking animation for others is the tinted body sheet (or the layered gear art when that setting is on). Weapons
     drawn and combat poses come with combat.
 - **Next:** server-owned creatures and NPCs in the world loop (with the same interest management), then combat, then items
@@ -139,4 +139,20 @@ floors of `src/storeys.js`) as `[x, y, toX, toY, kind]` (kind 0 dungeon, 1 house
 `shared/movement.js step` takes a stair when the body stands on its tile and the stair has rested (`s.t > s.sc`): the body moves to
 the other end and `s.sc = s.t + MV.STAIR_CD[kind]` (1.5 s dungeon, 0.8 s house, as `game.js worldTick`). Because it is part of the
 step, the server, the client's prediction and its replay agree without a message of their own; `state.you.sc` carries the rest.
-A dungeon stair lowers the weapon (`armed` 0) on the server; the page also drops its target and fades in. Doors are still open online.
+A dungeon stair lowers the weapon (`armed` 0) on the server; the page also drops its target and fades in.
+
+## Doors (MP-05-01b)
+
+The exported world carries every kit doorway of the game in `DOORS` order as `[x, y, axis, x0, y0, x1, y1]` (axis 0 an X-wall
+door, 1 a Z-wall door; `x0..y1` the collider its closed leaf adds, `game.js regDoor`), in the world file and in its hash. Whether a
+door is shut is live state, `world.shut` (one byte per door), outside the hash; a fresh world has every door open. `canStand`
+blocks on a shut leaf exactly as `game.js colBlocked` does, so a shut door stops characters (server and prediction) and creatures.
+`COL.view(world)` is the same ground with its own doors: the server keeps one per realm (`World.worldOf`), for movement, creature
+footing and entry positions.
+
+A page sends `door { i, open }` with the state it wants (the interact key beside a door, or a tap on a door within 2.2 tiles) and
+changes nothing until the server answers. `World.door` refuses a ghost, a door more than `DOOR_REACH` (2.6) tiles from you, and
+closing on any body in the leaf (radius 0.3, as `game.js useDoor`); a second use of the same door within `DOOR_CD` (0.45 s) and a
+wish that is already true are swallowed. A change goes to every viewing character of the realm as `door { i, open, by }`, near or
+far, so every prediction blocks on the same doors; `welcome` and a live resync `snapshot` carry `doors` (the shut indices). Door
+state is not saved: after a restart every door is open.

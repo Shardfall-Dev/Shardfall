@@ -18,6 +18,8 @@ export interface Learned { skill: string; value: number; stat?: string }
 export interface SwingResult { hit: boolean; chance: number; dmg: number; ward: number; learned: Learned[]; worn: boolean; broke: any[] }
 export interface BlowResult { hit: boolean; chance: number; dmg: number; parried: boolean; region: string | null; learned: Learned[]; worn: boolean; broke: any[] }
 
+/* game.js SF.BOSS_WARD_SHARE: a boss ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow */
+export const BOSS_WARD_SHARE = .5;
 const clamp = (lo: number, hi: number, v: number) => Math.max(lo, Math.min(hi, v));
 /* creature numbers the T2A rules need: natural armour rating, strength and dexterity (game.js monT2A) */
 export function monT2A(d: Species) { return { ar: d.ar !== undefined ? d.ar : Math.round((d.armor || 0) * .4), str: d.str || clamp(10, 100, d.hp), dex: d.dex || clamp(10, 100, Math.round((d.speed || 3) * 20)) }; }
@@ -49,7 +51,7 @@ export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () 
   if (!hit) return { hit, chance, dmg: 0, ward: 0, learned, worn: false, broke: [] };
   const raw = SF.rawDamage({ dice: A.w.dice, bonus: SF.SK.magicDmg(A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
   let v = raw.value, soaked = 0;
-  if (ward > 0) { soaked = Math.min(ward, v); v -= soaked; }
+  if (ward > 0) { soaked = Math.min(ward, d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= soaked; }   // a boss ward takes at most half of each blow (game.js damageMon, MP-05-09)
   const m = SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(d).ar, player: false, mace: !!A.w.mace }, rng);
   for (const k of ['tactics', 'anatomy']) { b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, k, SF.SK.check(ch, k, 0, 100, ctx).learn, learned); }
   const wr = A.it && A.w.hp ? wear(SF, A.it, 25 / A.w.hp) : { worn: false, broke: false };
