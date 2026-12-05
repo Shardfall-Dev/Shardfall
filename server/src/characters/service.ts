@@ -11,12 +11,12 @@ import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledg
 import { quarantined } from '../world/integrity';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
-  hp, stam, mana, position, hotbar, pets, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
+  hp, stam, mana, position, hotbar, pets, quests, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
-    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], rulesVersion: r.rules_version, stateVersion: r.state_version,
+    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
     title: rules.title({ skills: r.skills }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
@@ -161,7 +161,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return tx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -173,6 +173,9 @@ export class Characters {
             unnest($6::smallint[]) as str, unnest($7::smallint[]) as dex, unnest($8::smallint[]) as int) v where c.id = v.id and c.deleted_at is null and ($9::text is null or c.realm_id = $9)`,
           [fought.map(a => a.id), fought.map(a => Math.max(0, a.combat!.hp)), fought.map(a => Math.max(0, a.combat!.mana)), fought.map(a => a.combat!.ghost), fought.map(a => JSON.stringify(a.combat!.skills)),
             fought.map(a => a.combat!.str), fought.map(a => a.combat!.dex), fought.map(a => a.combat!.int), realm]);
+        const qs = fought.filter(a => a.combat!.quests && typeof a.combat!.quests === 'object');
+        if (qs.length) await c.query(`update game.characters c set quests = v.quests from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as quests) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [qs.map(a => a.id), qs.map(a => JSON.stringify(a.combat!.quests)), realm]);   // MP-05-10: a practice kill's count
       }
       const hb = list.filter(a => Array.isArray(a.hotbar));
       if (hb.length) {   // MP-05-03b: the hotbar the page last sent (one statement for the batch)
@@ -200,7 +203,7 @@ export class Characters {
      also (MP-02-02, LIVING_WORLD rule 7): more to write in the same transaction after the owner check, the realm's ground
      that an item came from or went to. If it throws, nothing is written. */
   async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
-    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
+    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
     await tx(this.db, async c => {
       if (fence) {
         await assertOwner(c, fence);
@@ -210,6 +213,7 @@ export class Characters {
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
         [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
+      if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
       await c.query('delete from game.items where character_id = $1', [characterId]);
       if (!rows.length) return;

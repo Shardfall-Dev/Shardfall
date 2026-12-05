@@ -35,6 +35,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `starter` | source | a new character's starting purse, in the creation transaction |
 | `loot` | source | a creature's remains with gold, written with the ground row that first holds them |
 | `shop_sell` | source | a shop buys an item. Online shops pay without limit for now (owner decision D-03 is open), so this is the main faucet to watch |
+| `quest` | source | an optional quest's purse, once per character (MP-05-10, [QUESTS.md](QUESTS.md)) |
 | `shop_buy` | sink | a purchase |
 | `training` | sink | a lesson |
 | `decay` | sink | remains or a pile rot away with gold still in them |
