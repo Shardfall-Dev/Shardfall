@@ -53,7 +53,6 @@ sounds follow what the server says.
 ## Not done here
 
 - Quest hooks: the Quay tutorial's loaned tongs (Mara's anvil) and the smelt / make quest steps; quests are not online.
-- Mana does not regenerate online until magery is (MP-05-06), so Inscription online is limited to the mana a character has.
 - Campfires as cooking stations (Camping is not online).
 - An attempt is told to the page before its write commits (it is not a client request, so MP-02-03's confirmation does not
   apply); a crash in that moment loses at most that attempt, never anything else.

@@ -154,7 +154,7 @@ test('a tinker’s lockbox is as hard as its maker; Inscription needs the spell 
   give(a, 'spellbook', 1, { spells: [ins.insc] });
   a.mana = 0; assert.match(w.craft('Mara', { op: 'make', rid: ins.id })!, /mana/);
   a.mana = sp.mp + 1; assert.equal(w.craft('Mara', { op: 'make', rid: ins.id }), null); ticks(w, SF.craftTime(ins) + .1);
-  assert.equal(a.mana, 1); assert.ok(count(a, ins.out) >= 1); assert.equal(msgs(out, a, 'craft').filter(m => m.k === 'made').at(-1).mana, 1);
+  assert.ok(a.mana >= 1 && a.mana < 2, 'the spell’s mana is spent (it regenerates online since MP-05-06): ' + a.mana); assert.ok(count(a, ins.out) >= 1); assert.ok(msgs(out, a, 'craft').filter(m => m.k === 'made').at(-1).mana <= 2);
 });
 
 test('repairs: a worn piece is mended at its station with a kit, the kit is used up either way, one journal row', () => {

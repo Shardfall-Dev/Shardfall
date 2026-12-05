@@ -45,6 +45,10 @@ EXPORT_JS = """async () => {
   const cmp = (x, y) => { n++; if (s.gameStand(x, y) !== C.canStand(w, x, y)) { diff++; if (ex.length < 10) ex.push([x, y]); } };
   for (let i = 0; i < 300000; i++) cmp(rnd() * s.W, rnd() * s.H);
   for (const r of s.rects) for (let k = 0; k < 8; k++) cmp(r[0] - .5 + rnd() * (r[2] - r[0] + 1), r[1] - .5 + rnd() * (r[3] - r[1] + 1));
+  // MP-05-01b: with every door shut, a closed leaf blocks exactly as the game's colBlocked does; then all open again for the export
+  s.setDoors(false); w.doors.forEach((d, i) => C.setDoor(w, i, false));
+  for (const d of w.doors) for (let k = 0; k < 24; k++) cmp(d[3] - .6 + rnd() * (d[5] - d[3] + 1.2), d[4] - .6 + rnd() * (d[6] - d[4] + 1.2));
+  s.setDoors(true); w.doors.forEach((d, i) => C.setDoor(w, i, true));
   let soft = 0; for (let i = 0; i < s.tiles.length && soft < 40000; i += 97) if (w.soft[s.tiles[i]]) { soft++; const x = i % s.W, y = (i - x) / s.W; for (let k = 0; k < 4; k++) cmp(x - .3 + rnd() * 1.6, y - .3 + rnd() * 1.6); }
   const pop = s.population(); const gr = Uint8Array.from(atob(pop.ground.mask), c => c.charCodeAt(0));
   let mn = 0, mdiff = 0; const mex = [];
@@ -54,7 +58,7 @@ EXPORT_JS = """async () => {
   const economy = s.economy(); const resources = s.resources();
   const spawns = s.townSpawns(); const bin = C.encode(w);
   let b64 = ''; for (let i = 0; i < bin.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
-  return { W: s.W, H: s.H, rects: s.rects.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources };
+  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources };
 }"""
 
 async def load(browser, url):
@@ -79,7 +83,7 @@ async def main():
         a = await load(b, url); c = await load(b, url); await b.close()
     if a['hash'] != c['hash'] or a['bin'] != c['bin']: raise SystemExit('FAIL the world differs between two loads: world generation is not deterministic')
     if a['spawners'] != c['spawners'] or a['species'] != c['species'] or a['ground'] != c['ground']: raise SystemExit('FAIL the creature population differs between two loads: not deterministic')
-    print(f"ok   deterministic world {a['W']}x{a['H']}, {a['rects']} colliders, hash {a['hash']}")
+    print(f"ok   deterministic world {a['W']}x{a['H']}, {a['rects']} colliders, {a['doors']} doors, hash {a['hash']}")
     if a['diff']: raise SystemExit(f"FAIL shared/collision.js disagrees with the game's canStand on {a['diff']} of {a['compared']} points, e.g. {a['ex'][:3]}")
     print(f"ok   shared/collision.js matches the game's canStand on all {a['compared']} sampled points")
     if a['mdiff']: raise SystemExit(f"FAIL creature footing disagrees with the game's canStand(mon) on {a['mdiff']} of {a['mcompared']} points, e.g. {a['mex'][:3]}")

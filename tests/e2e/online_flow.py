@@ -207,6 +207,32 @@ async def main():
             await pa.keyboard.down('a'); await pa.wait_for_timeout(600); await pa.keyboard.up('a'); await pa.wait_for_timeout(800)
             a2 = await pa.evaluate("({ p: [__ONLINE.world.ps.x, __ONLINE.world.ps.y], pending: __ONLINE.world.pending.length, corrections: __ONLINE.world.corrections, resyncs: __ONLINE.state.lobby.resyncs })")
             check(a2['pending'] == 0 and a2['corrections'] == 0 and a2['resyncs'] == 1 and abs(a2['p'][0] - r['p'][0]) > 1, f'walking after the resync: acknowledged, no corrections, no further resync ({a2})')
+            # MP-05-06: magic is the server's: the welcome says so, the bar offers Spells, mana comes in the self state, and a cast
+            # goes to the server and comes back (prepared, or refused when the character has no book or reagents for it)
+            m = await pa.evaluate("({ magic: __ONLINE.world.magic, bar: !!document.querySelector('#owbar [data-ow=spells]'), mana: __SF.P.mana, max: __SF.SF.maxMana(__SF.P), n: __SF.LOG.length })")
+            check(m['magic'] and m['bar'] and isinstance(m['mana'], (int, float)) and 0 <= m['mana'] <= m['max'], f'magic online: Spells on the bar, mana from the server ({m})')
+            await pa.click('#owbar [data-ow=spells]'); await pa.wait_for_function("__SF.PANEL === 'spells'", timeout=5000)
+            check(await pa.locator('#panel', has_text='Spellbook').count() == 1, 'Spells opens the spellbook panel online')
+            await pa.evaluate("__SF.closePanel()")
+            await pa.evaluate("__SF.castSlot('magery.05')")
+            await pa.wait_for_function(f"!!__SF.P.prep || !!__SF.P.held || __SF.LOG.slice({m['n']}).some(l => /spellbook|reagents|mana|Magery/.test(l.t))", timeout=8000)
+            c = await pa.evaluate(f"({{ prep: !!__SF.P.prep, held: !!__SF.P.held, said: __SF.LOG.slice({m['n']}).map(l => l.t).slice(-2) }})")
+            if c['prep'] or c['held']:
+                await pa.wait_for_function("!__SF.P.prep", timeout=8000); await pa.keyboard.press('Escape')
+                await pa.wait_for_function("!__SF.P.prep && !__SF.P.held", timeout=8000)
+            check(True, f'a cast went to the server and its answer came back ({c})')
+            # the page shows what the server says of a spell (the same handlers a mage's real cast drives): prepared, held with the
+            # Cancel button showing, released, a missile and its impact on B, a mend on A
+            v = await pa.evaluate("""(() => { const P = __SF.P, me = __ONLINE.world.nid, b = [...__ONLINE.world.remotes.values()].find(e => e.kind === 'remote');
+              owCombat({ k: 'spell', ph: 'prep', id: 'magery.05', dur: .5 }); const prep = !!P.prep && P.prep.sp.id === 'magery.05';
+              owCombat({ k: 'cast', a: me, id: 'magery.05', dur: .5 });
+              owCombat({ k: 'spell', ph: 'held', id: 'magery.05', hold: 30 }); refreshHud(); const held = !!P.held && !P.prep && Math.abs(P.held.until - __SF.GT - 30) < .1;
+              const btn = !document.querySelector('#b-mcancel').hidden;
+              owCombat({ k: 'spell', ph: 'released', id: 'magery.05', t: b.nid }); const gone = !P.held;
+              owCombat({ k: 'missile', a: me, t: b.nid, id: 'magery.05', flight: 1 }); owCombat({ k: 'spell', a: me, t: b.nid, id: 'magery.05', dmg: 3 });
+              const hp = P.hp; owCombat({ k: 'mend', a: me, t: me, id: 'magery.04', amt: 0, hp });
+              return { prep, held, btn, gone, said: __SF.LOG.slice(-3).map(l => l.t) }; })()""")
+            check(v['prep'] and v['held'] and v['btn'] and v['gone'] and any('B' in t or '3' in t for t in v['said']), f'the page shows a spell prepared, held (Cancel shown), released and landing ({v})')
             # MP-03-03: A drops a coin; B sees a pile with something in it, but not what; A opens it beside it and sees the coin
             PILE = "[...__ONLINE.world.remotes.values()].find(e => e.kind === 'corpse' && e.pile && Math.hypot(e.x - __SF.P.x, e.y - __SF.P.y) < 1.5)"
             gold_uid = await pa.evaluate("(__ONLINE.player.pack.items.find(i => i.id === 'gold') || {}).uid")
@@ -225,6 +251,13 @@ async def main():
             await pa.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
             await pb.wait_for_function(f"!__ONLINE.world.remotes.has({nid})", timeout=8000)
             check(True, 'A takes the coin back; the emptied pile goes for both')
+            # MP-05-03: A eats a piece of the starter food from the backpack; the server spends it and A is fed
+            MEAT = "__ONLINE.player.pack.items.filter(i => i.id === 'cookedmeat').reduce((n, i) => n + i.qty, 0)"
+            m0 = await pa.evaluate(MEAT); meat_uid = await pa.evaluate("(__ONLINE.player.pack.items.find(i => i.id === 'cookedmeat') || {}).uid")
+            check(m0 > 0 and meat_uid is not None, f'A carries food ({m0})')
+            await pa.evaluate(f"__ONLINE.itemAct('useitem', {{ id: 'cookedmeat', u: {meat_uid} }})")
+            await pa.wait_for_function(f"{MEAT} === {m0 - 1} && __SF.P.fed > __SF.GT", timeout=8000)
+            check(True, 'A eats online: one bite gone from the server inventory, fed for 5 minutes')
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
             # B leaves the world: A sees B go
@@ -258,4 +291,5 @@ async def main():
     print(('ALL PASS' if not fails else f'{fails} FAILED') + f' — screenshots in {SHOTS}')
     sys.exit(1 if fails else 0)
 
-asyncio.run(main())
+if __name__ == '__main__':   # tests/e2e/network_flow.py imports the helpers above
+    asyncio.run(main())

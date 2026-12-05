@@ -10,14 +10,28 @@
      · learning: the weapon skill from the hit chance (SF.SK.use), Tactics and Anatomy on a hit (SF.SK.check 0–100), Parrying
        from the parry chance — the same calls the offline game makes, with the server's random stream; stats rise with them.
    Wear (Server Items v1, game.js applyBlow → wear): a weapon that hits loses 25 / its durability, the armour piece that took a
-   blow 0.2, a shield that parried 0.3; at 0 a piece is broken. Not online yet: venom and magic effects. Pure: no I/O, no timers; the caller owns time and randomness. */
+   blow 0.2, a shield that parried 0.3; at 0 a piece is broken. Not online yet: venom and magic effects. Pure: no I/O, no timers; the caller owns time and randomness.
+   Weapon procs (MP-05-02, Weapon System V1.1, src/procs.js SF.PROC): given a ProcCtx, a landed swing rolls the weapon's one
+   automatic proc on the server's stream (speed-normalised chance, per-character cooldown, the swap lock); a 'pre' proc changes this
+   very hit (Precision Hit rolls the top of the range, Crushing Blow +50 %, Armour Pierce ignores 30 % of the armour), and Armour
+   Dent on the target weakens its armour. A creature that fights with a weapon (SF.MON_WPN) rolls that weapon's proc on its blow.
+   What a fired proc does next (bleeds, Double Strike, Cleave, crowd control, drains) is World's (world.ts procHit / procOnCharacter).
+   A character's weapon parries without a shield at half the chance (wParry) and a shield-friendly blade parries better
+   (parryShield), as game.js applyBlow, so a Riposte weapon can answer a parried blow. */
 import type { Species } from './creatures';
 import { wear } from './items';
 
 export interface Learned { skill: string; value: number; stat?: string }
-export interface SwingResult { hit: boolean; chance: number; dmg: number; ward: number; learned: Learned[]; worn: boolean; broke: any[] }
-export interface BlowResult { hit: boolean; chance: number; dmg: number; parried: boolean; region: string | null; learned: Learned[]; worn: boolean; broke: any[] }
+/* proc: the fired proc's id (null: none); procPrev: the cooldown it replaced (an arrow that goes wide gives it back); pv: the blow's
+   value before armour (Cleave's share); w: the weapon that swung */
+export interface SwingResult { hit: boolean; chance: number; dmg: number; ward: number; learned: Learned[]; worn: boolean; broke: any[]; proc: string | null; procPrev?: number; pv: number; w: any }
+export interface BlowResult { hit: boolean; chance: number; dmg: number; parried: boolean; parryChance: number; region: string | null; learned: Learned[]; worn: boolean; broke: any[]; proc: string | null; pv: number; cw: any }
+/* MP-05-02: what a proc roll needs. cd: the attacker's cooldowns (SF.PROC.newCd, kept by World per character); interval: the swing
+   delay this swing scheduled; fx: the struck side's status holder (wfx: Armour Dent, Shield Disruption) and fxNow its clock */
+export interface ProcCtx { cd: any; interval?: number; fx?: any; fxNow?: number; mana?: number }
 
+/* game.js SF.BOSS_WARD_SHARE: a boss ward (the Bellkeeper's bell hum, the Hollow Mother's stone skin) absorbs at most half of each blow */
+export const BOSS_WARD_SHARE = .5;
 const clamp = (lo: number, hi: number, v: number) => Math.max(lo, Math.min(hi, v));
 /* creature numbers the T2A rules need: natural armour rating, strength and dexterity (game.js monT2A) */
 export function monT2A(d: Species) { return { ar: d.ar !== undefined ? d.ar : Math.round((d.armor || 0) * .4), str: d.str || clamp(10, 100, d.hp), dex: d.dex || clamp(10, 100, Math.round((d.speed || 3) * 20)) }; }
@@ -36,38 +50,66 @@ export function playerFighter(SF: any, ch: any) {
 /* the swing timer's delay for a character now (SF.swingDelay at its stamina with the weapon in hand) */
 export const swingDelay = (SF: any, ch: any, stam: number) => SF.swingDelay(stam, weaponOf(SF, ch).w.speed);
 
-function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
+export function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
   if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
   for (const s of ['str', 'dex', 'int'] as const) if (ch[s] !== before[s] && !out.some(l => l.stat === s)) out.push({ skill: key, value: ch.skills[key] ? ch.skills[key].v : 0, stat: s });
 }
 
 /* a character swings at a creature. ch is mutated only by learning (skills and stats). */
-export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () => number, now: number, target: string): SwingResult {
+export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () => number, now: number, target: string, pc?: ProcCtx): SwingResult {
   const A = playerFighter(SF, ch), learned: Learned[] = [], ctx = { rng, now, target, locks: ch.statLocks };
   const chance = SF.hitChance(A.atk, d.def || 30), hit = rng() < chance;
   let b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, A.w.skill, SF.SK.use(ch, A.w.skill, chance, hit, ctx), learned);
-  if (!hit) return { hit, chance, dmg: 0, ward: 0, learned, worn: false, broke: [] };
-  const raw = SF.rawDamage({ dice: A.w.dice, bonus: SF.SK.magicDmg(A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
-  let v = raw.value, soaked = 0;
-  if (ward > 0) { soaked = Math.min(ward, v); v -= soaked; }
-  const m = SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(d).ar, player: false, mace: !!A.w.mace }, rng);
+  if (!hit) return { hit, chance, dmg: 0, ward: 0, learned, worn: false, broke: [], proc: null, pv: 0, w: A.w };
+  // MP-05-02 (game.js applyBlow): only a landed primary blow rolls the weapon's proc; a creature has no mana (Concussion never fires on one)
+  let p: any = null, procPrev: number | undefined;
+  if (pc && A.w.proc) { const def = SF.PROC.DEFS[A.w.proc]; procPrev = def && pc.cd[def.id]; p = SF.PROC.roll({ w: A.w, event: 'hit', interval: pc.interval || 2.5, skill: SF.SK.value(ch, A.w.skill), now, cd: pc.cd, target: { boss: !!d.boss, mana: false } }, rng); }
+  const pre = SF.PROC.pre(p, A.w, false);
+  const raw = SF.rawDamage({ ...(pre.precision ? { range: A.w.dmg, precision: true } : { dice: A.w.dice }), bonus: SF.SK.magicDmg(A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
+  let v = raw.value * pre.dmgMul, soaked = 0;
+  if (ward > 0) { soaked = Math.min(ward, d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= soaked; }   // a boss ward takes at most half of each blow (game.js damageMon, MP-05-09)
+  const arMul = SF.PROC.arMul({}, { procPen: pre.arPen, dent: pc && pc.fx ? SF.PROC.armorMul(pc.fx, pc.fxNow ?? now) : 1 });
+  const m = SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(d).ar, arMul, player: false, mace: !!A.w.mace }, rng);
   for (const k of ['tactics', 'anatomy']) { b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, k, SF.SK.check(ch, k, 0, 100, ctx).learn, learned); }
   const wr = A.it && A.w.hp ? wear(SF, A.it, 25 / A.w.hp) : { worn: false, broke: false };
-  return { hit, chance, dmg: v <= 0 ? 0 : m.final, ward: Math.round(soaked), learned, worn: wr.worn, broke: wr.broke ? [A.it] : [] };
+  return { hit, chance, dmg: v <= 0 ? 0 : m.final, ward: Math.round(soaked), learned, worn: wr.worn, broke: wr.broke ? [A.it] : [], proc: p ? p.id : null, procPrev, pv: Math.max(0, v), w: A.w };
 }
 
 /* a creature's blow at a character (game.js strikeOne → applyBlow). ch is mutated only by learning (Parrying). */
-export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, now: number, target: string): BlowResult {
-  const D = playerFighter(SF, ch), learned: Learned[] = [];
+/* cw: the weapon the creature fights with (SF.MON_WPN), whose proc its blow rolls when pc is given (pc.fx: the struck character's statuses) */
+export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, now: number, target: string, cw?: any, pc?: ProcCtx): BlowResult {
+  const D = playerFighter(SF, ch), learned: Learned[] = [], ti = (D.w && D.w.inn) || {}, ci = (cw && cw.inn) || {};
   const chance = SF.hitChance(d.atk || 40, D.def), hit = rng() < chance;
-  if (!hit) return { hit, chance, dmg: 0, parried: false, region: null, learned, worn: false, broke: [] };
-  const raw = SF.rawDamage({ range: d.dmg || [4, 7], scale: 1 }, rng);
+  if (!hit) return { hit, chance, dmg: 0, parried: false, parryChance: 0, region: null, learned, worn: false, broke: [], proc: null, pv: 0, cw: cw || null };
+  // MP-05-02 (game.js applyBlow): a creature's weapon proc, skill = its attack rating, on the creature's usual 2.5 s rhythm
+  let p: any = null;
+  if (pc && cw && cw.proc) p = SF.PROC.roll({ w: cw, event: 'hit', interval: pc.interval || 2.5, skill: Math.min(100, d.atk || 40), now, cd: pc.cd, target: { boss: false, mana: (pc.mana || 0) > 0 } }, rng);
+  const pre = SF.PROC.pre(p, cw, false), fx = pc && pc.fx, fnow = pc && pc.fxNow !== undefined ? pc.fxNow : now;
+  const raw = SF.rawDamage({ range: d.dmg || [4, 7], scale: 1, precision: pre.precision }, rng);
+  const v = raw.value * pre.dmgMul;
   const rg = SF.EQ.regionArmor(ch, SF.EQ.pickRegion(rng));
-  const m = SF.mitigate(raw.value, { parry: D.parry, braced: false, shieldAR: D.shieldAR, armorAR: rg.ar, player: true, mace: false }, rng);
-  if (D.shieldAR > 0) { const b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, 'parrying', SF.SK.use(ch, 'parrying', m.parryChance, m.parried, { rng, now, target, locks: ch.statLocks }), learned); }
+  const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - (ci.shieldPress || 0),
+    shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar, arMul: SF.PROC.arMul({}, { procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), player: true, mace: !!(cw && cw.mace) }, rng);
+  if (m.parried && fx && fx.wfx && fx.wfx.shield) fx.wfx.shield.until = 0;   // Shield Disruption spends itself on the next block
+  if (m.parryChance !== undefined) { const b = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, b, 'parrying', SF.SK.use(ch, 'parrying', m.parryChance, m.parried, { rng, now, target, locks: ch.statLocks }), learned); }
   let worn = false; const broke: any[] = [];
   const W = (it: any, amt: number) => { const r = wear(SF, it, amt); if (r.worn) worn = true; if (r.broke) broke.push(it); };
   if (D.shieldAR > 0 && m.parried) W(ch.equip.shield, .3);
   if (rg.item) W(rg.item, .2);
-  return { hit, chance, dmg: m.final, parried: !!m.parried, region: rg.region || null, learned, worn, broke };
+  return { hit, chance, dmg: m.final, parried: !!m.parried, parryChance: m.parryChance || 0, region: rg.region || null, learned, worn, broke, proc: p ? p.id : null, pv: v, cw: cw || null };
+}
+
+/* secondary damage on a creature (game.js secondaryBlow: Double Strike's share is already resolved, but Cleave and Riposte meet the
+   struck creature's own armour, weakened by Armour Dent): never a proc, poison, gain or wear */
+export function secondaryOnCreature(SF: any, d: Species, value: number, fx: any, fxNow: number, rng: () => number): number {
+  if (!(value > 0)) return 0;
+  return SF.mitigate(value, { armorAR: monT2A(d).ar, arMul: SF.PROC.armorMul(fx, fxNow), player: false }, rng).final;
+}
+/* Riposte (game.js applyBlow riposte, SF-QA-031): after a parried blow has resolved, the character's Riposte weapon rolls its parry
+   proc; when it fires it counterattacks for half a roll of its own damage. Returns the value before the creature's armour, or 0. */
+export function riposteRoll(SF: any, ch: any, parryChance: number, cd: any, now: number, rng: () => number): number {
+  const D = playerFighter(SF, ch), tw = D.w; if (!tw || tw.proc !== 'riposte') return 0;
+  const rp = SF.PROC.roll({ w: tw, event: 'parry', parrySkill: D.parry, parryChance, now, cd }, rng); if (!rp) return 0;
+  const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str }, rng);
+  return rr.value * ((tw.inn && tw.inn.riposteMul) || rp.def.mag);
 }

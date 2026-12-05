@@ -58,6 +58,11 @@ The creature data the rules need (atk, def, dmg, tele, rec, armour, ward, reach,
 | `combat { k: 'tele', a, t, dur }` | a creature winds up |
 | `combat { k: 'hit' \| 'miss' \| 'parry', a, t, dmg, hp, max?, region?, w? }` | a swing or a blow and the target's health after it |
 | `combat { k: 'whiff', a, t }` | a creature's blow that found nobody in reach |
+| `combat { k: 'tele', a, t, dur, mode: 'aoe', r }` / `mode: 'r2'` (MP-05-09) | a boss winds up its area slam (radius `r`) / its bolt |
+| `combat { k: 'blast', a, r }` | the slam lands: every living character within `r` gets its own `hit` / `miss` / `parry` |
+| `combat { k: 'bolt', a, t, x, y, flight }` / `combat { k: 'dodged', a, t, x, y }` | a bolt flies to (x, y) for `flight` s; it strikes a target still within 1.1 tiles of that point (a `hit` / `miss` / `parry`), else it is dodged |
+| `combat { k: 'proc', a, t, id, n, … }` / `combat { k: 'wound', a?, t, dmg, hp, max, why }` (MP-05-02) | a weapon proc fired / secondary damage it dealt (`docs/server/WEAPON_PROCS.md`) |
+| `combat { k: 'ward', a, ward }` | a boss's broken ward re-forms; a `hit` carries `ward` when a ward soaked part of it |
 | `combat { k: 'death', t, by, name }` / `combat { k: 'res', t, name }` | a death (creature or character) / a character restored |
 | `gain { skill, value }` / `gain { skill, value, stat, statValue }` | what you learned (only to you) |
 | `state.you { …, hp, hpMax, ghost, armed, war }` | your health, ghost, target and stance (`war` since v8) |
@@ -86,3 +91,8 @@ statement. One migration: `supabase/migrations/20261128000002_server_combat_v1.s
 
 Items arrived in v0.50 ([ITEMS.md](ITEMS.md)): loot, bodies, wear and arrows are online. Before that, the plan was items and loot on the server: corpses (creatures' loot tables and the player's death transaction), picking up, the backpack and
 equipment as server-owned state, item wear, ammunition — then magic.
+
+Magic bolts (MP-05-06): a creature's bolt that is a spell (`ranged2.magic`, and the ash wisp's `magic`) does not use the
+hit chance or armour: as `game.js magicStrike` it always lands for half its roll, halved again when the character's
+Resisting Spells resists it, and teaches Resisting Spells. The blow event carries `spell` (the circle) and `resisted`.
+Player spells: `docs/server/MAGIC.md`.

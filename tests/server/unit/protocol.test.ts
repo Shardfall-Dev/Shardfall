@@ -14,7 +14,7 @@ test('valid client messages parse', () => {
 });
 
 test('every gameplay message a client could forge is refused as not authoritative', () => {
-  for (const type of ['teleport', 'position', 'attack', 'cast', 'equip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot']) {
+  for (const type of ['teleport', 'position', 'attack', 'equip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot']) {
     const r = P.parseClient(env({ type, p: { gold: 1e9, x: 1, y: 2 } }));
     assert.equal(r.ok, false); assert.equal((r as any).code, 'not_authoritative', type);
   }

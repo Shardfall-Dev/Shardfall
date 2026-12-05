@@ -61,6 +61,12 @@
    outcome and never applied twice while this server process runs (across a restart: MP-02-04). A takeall that stops part-way
    answers { k: 'refused', partial: true, reason } and is then confirmed like any change.
 
+   Since build vNEXT (MP-05-01b, doors; no version change: client and server always share a build, MP-01-02): doors are the
+   realm's. The world (shared/collision.js) carries every doorway by index; a client asks door { i, open } (open: the state it
+   wants) and the server answers everyone in the realm with door { i, open, by } (by: the nid of who used it). A refusal comes
+   back as combat { k: 'refused', what: 'door', reason }. welcome and a live resync snapshot carry doors: the indices of the
+   doors that stand closed. Closed doors block walking on the server and in the client's prediction alike.
+
    Since build vNEXT (MP-03-03, private contents; no version change, the release rules hash keeps old pages out): remains are
    announced without their items (actor.enter kind 'remains' carries full: true | false, whether anything lies in them), and
    remains { nid, full } tells everyone in view when that flips. A client looks inside with item { op: 'open', from } within
@@ -81,7 +87,15 @@
    made, wait, dur } when an attempt begins, craft { k: 'made', rid, success, exceptional, item, lost, broke, left, made, mana? }
    when it resolves (item { itemDef, qty, props } on success; lost [{ itemDef, mat, qty }] on a failed roll), craft { k: 'repaired',
    item, itemDef, success, maxc, lost } and craft { k: 'stop', reason? } when the work ends; refusals are combat { k: 'refused',
-   what: 'craft', reason }. The station, the inputs, the odds and the result are the server's: never an item or an amount made. */
+   what: 'craft', reason }. The station, the inputs, the odds and the result are the server's: never an item or an amount made.
+
+   Since build vNEXT (MP-05-03, bandages, potions and food; no version change): using an item is an item op (a message of
+   type 'use' stays reserved and refused): item { op: 'use', item, on? } (item: a backpack item's server id; on: the nid of another character, for a bandage;
+   without it a bandage treats yourself). It is confirmed with 'saved' like any item change. The user hears
+   combat { k: 'use', id, ph: 'begin' | 'slip' | 'done' | 'poisoned' | 'poisonfades', msg?, kind?, dur?, t?, amt? } (id: the item kind;
+   msg: the line to show), a patient someone else bandages hears ph 'tended' / 'done'; everyone in view sees
+   combat { k: 'heal', a, t, amt, hp } (health given), { k: 'cured', a, t } and { k: 'poison', t, dmg, hp } (a poison tick), and a
+   ghost brought back by a bandage as { k: 'res', t, name, by }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -99,13 +113,14 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'gather', 'craft'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft'];
+  P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'gather', 'craft'];   // notice: a Game Master message to everyone online (v0.44)
-  P.RESERVED = ['teleport', 'position', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft'];   // notice: a Game Master message to everyone online (v0.44)
+  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -123,12 +138,13 @@
     resync: p => !onlyKeys(p, []) ? 'unexpected field' : null,
     target: p => !onlyKeys(p, ['nid']) || !has(p, 'nid') ? 'nid required' : p.nid === null || (Number.isSafeInteger(p.nid) && p.nid > 0) ? null : 'nid must be a positive whole number or null',
     item: p => {
-      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'item', 'into', 'slot', 'qty', 'from', 'on']) || !P.ITEM_OPS.includes(p.op)) return 'op must be one of ' + P.ITEM_OPS.join(', ');
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
-      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'] }[p.op];
+      if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -164,6 +180,16 @@
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
+    door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
+    cast: p => {
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (has(p, 'spell') && !(typeof p.spell === 'string' && /^[a-z0-9_.]{1,24}$/.test(p.spell))) return 'spell must be a spell id';
+      if (has(p, 'scroll') && typeof p.scroll !== 'boolean') return 'scroll must be true or false';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (p.op === 'prep' && !has(p, 'spell')) return 'prep needs spell';
+      if (p.op === 'release' && !has(p, 'nid')) return 'release needs nid';
+      return null;
+    },
     resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound') ? "at must be 'shrine' or 'bound'" : null,
     move: p => {
       if (!onlyKeys(p, ['inputs']) || !Array.isArray(p.inputs)) return 'inputs must be an array';

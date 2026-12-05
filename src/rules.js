@@ -194,6 +194,10 @@ SF.WEAPONS.unarmed = { id: 'unarmed', n: 'Fists', skill: 'wrestling', hands: 0, 
 /* compatibility for code that still reads the T2A fields (the server stack, PRs #57–#72, until it rebases): dice is the uniform range
    as one die, speed the UOSA speed number that gives the same delay at full stamina and DEX 100 under the old formula */
 for (const k in SF.WEAPONS) { const w = SF.WEAPONS[k]; w.dice = [1, w.dmg[1] - w.dmg[0] + 1, w.dmg[0] - 1]; w.speed = Math.round(15000 / (200 * w.int * .9) * 10) / 10; if (w.ammo) w.proj = w.reach / SF.ARCHERY.flight; }
+/* creatures that fight with a weapon (game.js MON_WPN): their blows roll that weapon's automatic proc, offline and on the server
+   (MP-05-02). Orcs club, smugglers and the drowned captain cut, lizardmen thrust, trolls maul, ettins club; Wyrmhold's Tithe
+   blades (src/wyrmhold.js) cut too. A creature never parries, so a cutlass's Riposte never fires from one. */
+SF.MON_WPN = { orc: 'club', smuggler: 'cutlass', captain: 'cutlass', lizardman: 'spear', troll: 'maul', ettin: 'club', tithe_acolyte: 'cutlass', tithe_flayer: 'cutlass' };
 SF.WEAPON_SKILLS = ['swordsmanship', 'macefighting', 'fencing', 'archery', 'wrestling'];
 SF.POINT_BLANK = { melee: .9, ranged: 2, mul: .85 };   // long melee weapons closer than 0.9 m, bows closer than 2 m: hit chance × 0.85 (Shardfall choice)
 /* relative damage before armour mitigation by damage type and the struck armour (spec table; none = 100 %) */

@@ -40,7 +40,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Interest management (grid, enter/leave) | `world.ts:263-279` | PARTIAL | Works at 150 bots; crowd of 200 in one spot fails (021) |
 | Stairs, `LEVELS`, dungeon pockets, two-storey upper floors | — | OFFLINE_ONLY | No stair handling in `server/src` (grep); Sunken Bell spawners/keepers excluded from export |
 | Boats, ferries, packet boat | — | OFFLINE_ONLY | |
-| Doors, locks, keys | — | OFFLINE_ONLY | `collision.js:6` "with every door open" |
+| Doors, locks, keys | Doors: MP-05-01b (shut state per realm, `door` messages) | DOORS ONLINE, locks and keys OFFLINE_ONLY | `World.door`, `shared/collision.js` doors |
 | World clock (day/night) | `creatures` clock, `welcome.clock` | VERIFIED | `creatures.test.ts` |
 | Minimap / world map | client only | VERIFIED (client) | e2e shows world |
 
@@ -53,14 +53,14 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | War mode stance (peace default, never saved) | `war` → `world.setWar` | VERIFIED | `combat.test.ts` |
 | Arm on a creature, melee swing (reach, LOS, timer) | `target` → `fightStep` (`world.ts:310-335`) | VERIFIED | `combat.test.ts` |
 | Archery (aim, arrows used, flight, drift) | `world.ts:321-358` | VERIFIED | `unit/combat.test.ts` |
-| Weapon procs (49 weapons, one each) | — | OFFLINE_ONLY | No proc call in `server/src` |
+| Weapon procs (49 weapons, one each) | — | ONLINE (PvE, MP-05-02) | `docs/server/WEAPON_PROCS.md`; innate weapon numbers MP-05-02b |
 | Creature blows, parry, armour regions | `creatureHits` | VERIFIED | `unit/combat.test.ts` |
 | Skill and stat gain from combat | `combat.ts` `note` | PARTIAL | Gains happen; saved only with the 30 s position save or the next item save (`gateway.ts:90`) |
 | Wear and breakage | `wornOut` | PARTIAL | Saved within 30 s (declared loss window needed) |
 | Creature loot (rolled on the server dice) | `rollLoot` → remains | PARTIAL | Rolled server-side; remains are memory only |
 | Bosses (scaled, tinted, flag) | — | OFFLINE_ONLY | Dungeons are not reachable online |
 | Two players on one creature: one reward | `resolveSwing` → `p.hurt` once | UNKNOWN | No test with two attackers |
-| Healing (bandages, potions) | — | OFFLINE_ONLY | `item` ops have no `use` |
+| Healing (bandages, potions, food) | `World.useItem` (`use.ts`) | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; venom and pets: MP-05-03b |
 | Death → ghost, body with tradeable gear outside protected ground | `die` (`world.ts:374-385`) | PARTIAL | Works; body is memory only: **lost at restart** |
 | Resurrect at a shrine / return to bound shrine | `resurrect` | VERIFIED | `combat.test.ts` |
 | Disconnect during a fight | grace 10 s, actor stays and can be hit | PARTIAL | Then removed: a logout policy decision is needed before PvP |
@@ -73,7 +73,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Drop (stack or part) | own item | — | **ground not saved** | before commit | PARTIAL | probe `ground.test.ts`: dropped gold lost on restart |
 | Take / take all from remains | own body only, 2.2 m | yes | queued tx | before commit | PARTIAL | `items.test.ts`; no looting others' bodies (PvP n/a) |
 | Split / merge / merge all | own pack | — | queued tx | before commit | VERIFIED (logic) | `unit/items.test.ts` |
-| Use / consume / open containers | — | — | — | — | OFFLINE_ONLY | `use` is a reserved, refused type |
+| Use / consume (bandage, potion, food) | own pack item; bandage on another character | 2 m (+0.5 lag) for a bandage | queued tx | before commit | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; containers: not online |
 | Bank deposit / deposit gold / deposit worn / withdraw (capacity) | own item | 4.5 tiles of a banker | queued tx | before commit | VERIFIED (logic) | `economy.test.ts` |
 | Shop buy (stock list, price, gear one at a time, capacity) | — | 4.5 tiles | queued tx | before commit | VERIFIED (logic) | `economy.test.ts`; unlimited stock |
 | Shop sell (40 %, starter gear refused) | own item | 4.5 tiles | queued tx | before commit | PARTIAL | Unlimited purse (faucet); no `SF.GEAR_SELL` premium; gold added without a capacity check (not a defect in normal play: gold 0.001 kg) |
@@ -86,10 +86,10 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 
 | Group | Skills | Online |
 | --- | --- | --- |
-| Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; no procs |
+| Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; weapon procs online (MP-05-02) |
 | Trainer-raisable | any skill in `SK.TRAINERS` for posted keepers | PARTIAL: value raised; most then have no use online |
 | Healing | healing, veterinary | OFFLINE_ONLY |
-| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | OFFLINE_ONLY (no `cast`; mana does not regenerate on the server) |
+| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; active meditation and inscription not yet) |
 | Gathering | mining, lumberjacking, fishing | ONLINE (vNEXT, MP-05-04): server-resolved strokes, shared nodes, tool wear, skill gain ([GATHERING.md](GATHERING.md)) |
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography, inscription, smelting, repairs | ONLINE (vNEXT, MP-05-05): server-resolved attempts at exported stations, quality and maker's mark, failure losses, tool wear, repairs ([CRAFTING.md](CRAFTING.md)) |
 | Wild | animallore, animaltaming, herding, camping, tracking | OFFLINE_ONLY |
@@ -102,9 +102,10 @@ online.
 
 ## 6. Spells (64, eight circles of eight, `SF.SPELLS` magery.01-64)
 
-All 64: **OFFLINE_ONLY**. No `cast` message (reserved and refused), no mana regeneration, reagent use, precast hold
-(`SF.MAGERY.HOLD` ~30 s), fields, summons, recall/gate travel or resist on the server. Per-spell rows belong in the Stage 05E
-ticket, grouped by target type (self, targeted, area, field, summon, travel) from `SF.SPELLS[].tgt/target/effect`.
+**PARTIAL** since MP-05-06 (`docs/server/MAGIC.md`): the `cast` message prepares, holds (30 s) and releases on the server
+with mana, reagents, range, line of sight and resistance. Online: the direct and delayed hits (magery.05, .12, .18, .30, .42,
+.43, .51), Mindburst (.37) and the mends (.04, .29). The other 54 are refused at preparation (nothing spent) until their
+group comes online: boons and hexes, wards, poison and cures, areas, fields, summons, travel, containers and the rest.
 
 ## 7. Living world (server side)
 
