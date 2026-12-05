@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.184</title>
+<title>Shardfall v0.187</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -21521,7 +21521,12 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    lever { i } throws Liar's Keep's reveal lever i (resources.json devices.levers). What the realm's ground looks like where a
    device changed it is tiles { set: [[x, y, t], …] } to the whole realm (a mimic's chest gone and back, a false wall opened),
    and the welcome carries tiles: the same list; the client's prediction walks on it as the server does. Refusals are
-   combat { k: 'refused', what: 'chest' | 'lever', reason }. */
+   combat { k: 'refused', what: 'chest' | 'lever', reason }.
+   Since build vNEXT (MP-05-09c, no version change): chest { op: 'search' } is Detecting Hidden (chest { k: 'pick', job:
+   'search', dur }, then chest { k: 'found', ok, r, list: [[x, y, power, mimic?], …] }: the chest traps and mimics this character
+   found); chest { op: 'untrap', x, y } is Remove Trap on a trap the character found (chest { k: 'pick', job: 'disarm', x, y,
+   dur }, then chest { k: 'disarmed', x, y }, a sprung trap, or chest { k: 'stop', reason }); trying a mimic the character
+   found answers chest { k: 'breathes', x, y } once before it wakes. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -21540,13 +21545,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar'];
-  P.CHEST_OPS = ['open', 'stop'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking
+  P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison'];   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -21570,6 +21575,9 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       for (const k of ['item', 'into']) if (has(p, k) && !P.isUuid(p[k])) return k + ' must be an item id';
       if (has(p, 'slot') && !(typeof p.slot === 'string' && /^[a-z_]{1,20}$/.test(p.slot))) return 'slot must be a slot name';
       if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      /* MP-05-02c: the work takes 2 s; the worker hears combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'charge' | 'spent', msg?, dur?, success?, target?, charges? }
+         and everyone in view sees combat { k: 'venom', a, t, tier } when a loaded blade poisons a creature */
+      if (p.op === 'poison') return !has(p, 'item') ? 'poison needs item' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'poison takes item and into only' : null;
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
@@ -21593,7 +21601,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     gather: p => {
       if (!onlyKeys(p, ['op', 'x', 'y']) || !P.GATHER_OPS.includes(p.op)) return 'op must be one of ' + P.GATHER_OPS.join(', ');
-      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
@@ -21611,7 +21619,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     chest: p => {
       if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
-      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
@@ -21914,7 +21922,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.184","protocol":8,"rules":"e36bd8212f890f329826220f0d45416c7f1757f58035cfb4632b97076deef22a"};
+const SF_RELEASE = {"build":"0.187","protocol":8,"rules":"95a29b3756413288de580ee62f81dd51e7d14ab70869565b0af9358edb892e37"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22538,7 +22546,7 @@ function owCombat(p) {
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
-  if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }; try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
+  if (p.k === 'trap') { const at = { x: p.x + .5, y: p.y + .5 }, tc = CHESTS.get(p.y * W + p.x); if (tc) { tc.trap = 0; tc.trapSeen = false; }   // MP-05-09c: a found trap is spent try { sndAt('trap.spring', at); } catch (e) { } if (p.how === 'boom') { FX.push({ k: 'boom', x: at.x, y: at.y, r: .8, t0: GT, dur: .5 }); if (t && p.dmg) floater(t.x, t.y, '-' + p.dmg, '#ff8a6a'); }
     if (me) log(p.how === 'boom' ? 'The chest explodes in your face!' : 'A poison needle pricks your finger!', p.how === 'boom' ? '#ff8a6a' : '#7be07b'); return; }
   if (p.k === 'mimic') { if (t) try { say(t, '*the lid snaps open*'); } catch (e) { } if (owEnt(p.by) === P) { log('The chest grins at you. It is a mimic!', '#ff8a6a'); try { snd('combat.warn'); } catch (e) { } } return; }
   if (p.k === 'lever') { if (owEnt(p.by) === P) log('You throw the lever. Somewhere close, stone grinds aside: that wall was a lie.', '#e8d8b0'); const l = typeof LK !== 'undefined' && LK.levers[p.i]; if (l) try { sndAt('door.iron.open', l, { key: 'lklever' }); } catch (e) { } return; }   // MP-05-04: a node in view emptied (a stump, a spent face) or back
@@ -22556,6 +22564,9 @@ function owCombat(p) {
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
   if (p.k === 'status') { owStatus(p); return; }   // MP-05-06b: your stats under a boon or hex, and your ward
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
+  /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
+  if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
   if (p.k === 'heal' && t) { if (me && Number.isFinite(p.hp)) P.hp = p.hp; floater(t.x, t.y, '+' + p.amt, '#7ee08a'); FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); refreshHud(); return; }
@@ -22811,6 +22822,7 @@ function owUseSlot(i) {
   const s = P.hotbar[i]; if (!s) { try { uiOpen('bag'); } catch (e) { } return; }
   if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
   if (s.k === 'act' && s.id === 'bandother') return owBandOther();
+  if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'spell' && ONW.magic) return castSlot(s.id);   // MP-05-06: the server prepares it (magic.js castSlot -> owCast)
   log('Not available online yet: that slot.', '#ffb070');
 }
@@ -22841,11 +22853,31 @@ function owDevice() {
   if (li >= 0) { if (LK.open[levers[li].zone]) log('The lever is thrown. The false wall stands open.', '#e8d8b0'); else owSend('lever', { i: li }); return true; }
   let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
   if (!c) return false;
+  if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick') && c.trapSeen && c.trap) { log(`A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`, '#ffb070'); return true; }   // MP-05-09c
   if (!c.open && !c.mimic && !SF.count(P.pack, 'lockpick')) { log(`A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`, '#ffb070'); return true; }
   owSend('chest', { op: 'open', x: c.x, y: c.y }); return true;
 }
+/* MP-05-09c: Detect Hidden, Remove Trap and Lockpicking from the Abilities page, the Skills page or a hotbar slot (game.js ABIL
+   detect / untrap / picklock): the server times the work and rolls the skill; online they work on the world's chests only */
+const OW_DEVICE_ABIL = new Set(['detect', 'untrap', 'picklock']);
+function owDeviceAbil(id) {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  if (id === 'detect') return owSend('chest', { op: 'search' });
+  let c = null, bd = 2; for (const o of CHESTS.values()) { const d = Math.hypot(o.x + .5 - P.x, o.y + .5 - P.y); if (d <= bd) { bd = d; c = o; } }
+  if (id === 'untrap') { if (!c || c.open) return log('There is no known trap here.', '#ffb070'); return owSend('chest', { op: 'untrap', x: c.x, y: c.y }); }
+  if (!c) return log('Stand at a locked chest. (Tinker\'s lockboxes are not online yet.)', '#ffb070');
+  if (c.open) return log('That chest is already open.', '#ffb070');
+  owDevice();
+}
 function owChestMsg(p) {
-  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
+  if (p.k === 'pick') { P.task = { kind: 'owpick', online: true, label: p.job === 'search' ? 'Searching' : p.job === 'disarm' ? 'Disarming' : 'Picking lock', t0: GT, t1: GT + (p.dur || SF.LOCK_TIME), still: true, x0: P.x, y0: P.y }; if (!p.job) try { sndAt('lock.pick', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
+  if (p.k === 'found') {   // MP-05-09c (game.js TASKS.search)
+    if (P.task && P.task.kind === 'owpick') P.task = null; const list = Array.isArray(p.list) ? p.list : [];
+    for (const f of list) { const c = Array.isArray(f) && CHESTS.get(f[1] * W + f[0]); if (!c) continue; c.trapSeen = true; if (!c.mimic) c.trap = f[2]; floater(c.x + .5, c.y + .5, 'trapped!', '#ffe08a'); }
+    const n = list.length; log(n ? `You uncover ${n} hidden thing${n > 1 ? 's' : ''}.` : p.ok ? 'You can see nothing hidden there.' : 'You fail to see anything hidden.', n ? '#ffe08a' : undefined);
+    FX.push({ k: 'ring', x: P.x, y: P.y, c: '#ffe08a', t0: GT, dur: .8, r: +p.r || 4 }); return; }
+  if (p.k === 'disarmed') { if (P.task && P.task.kind === 'owpick') P.task = null; const c = CHESTS.get(p.y * W + p.x); if (c) { c.trap = 0; c.trapSeen = false; } log('You successfully render the trap harmless.', '#7ee08a'); return; }
+  if (p.k === 'breathes') { floater(p.x + .5, p.y + .5, 'it breathes', '#ffe08a'); log('Something under that lid breathes. This chest is a mimic. (Interact again to wake it.)', '#ffb070'); return; }
   if (p.k === 'picked') { if (P.task && P.task.kind === 'owpick') P.task = null; log('The lock quickly yields to your skill.', '#ffe08a'); try { sndAt('door.unlock', { x: p.x + .5, y: p.y + .5 }); } catch (e) { } return; }
   if (p.k === 'stop') { if (P.task && P.task.kind === 'owpick') P.task = null; if (p.reason) log(p.reason, '#ffb070'); }
 }
@@ -22856,7 +22888,7 @@ function owChestEnter(p) {
   O.remotes.set(p.nid, e); if (c) { c.open = true; c.owCont = e; }
   if (O.chestOpen && O.chestOpen.nid === p.nid) { const q = O.chestOpen; O.chestOpen = null; owRemainsItems(q); try { sndAt('chest.open', e, { delay: .1 }); } catch (x2) { } }
 }
-function owChestShut(e) { const c = CHESTS.get(e.chestKey); if (c && c.owCont === e) { c.open = false; c.owCont = null; } }
+function owChestShut(e) { const c = CHESTS.get(e.chestKey); if (c && c.owCont === e) { c.open = false; c.owCont = null; c.trap = 0; c.trapSeen = false; } }   // relocked: a new trap nobody has found
 /* what the server says a device changed in the realm's ground (welcome, resync, tiles): the prediction's world and the game's own map */
 function owTiles(world, set) {
   if (!Array.isArray(set)) return;
@@ -22979,6 +23011,23 @@ function owGather(p) {
   if (p.broke) log(p.broke === 'rod' ? 'Your fishing rod snaps.' : 'Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' breaks.', '#ff6a5a');
   if (p.exhausted) log('The ' + nm() + ' is exhausted.');
 }
+/* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the
+   2 s of work, rolls the skill and loads the blade or the food (combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'spent' }) ---------- */
+function owPoisonApply(d) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  const pot = P.pack.items.find(i => i.uid === +d.u); if (!pot || !pot.sid) return log('That poison is gone.', '#ffb070');
+  if (d.t === 'weapon') owItemCmd('poison', { item: pot.sid });
+  else { const f = P.pack.items.find(i => i.uid === +d.t); if (!f || !f.sid) return log('That food is gone.', '#ffb070'); owItemCmd('poison', { item: pot.sid, into: f.sid }); }
+  try { closePanel(); } catch (e) { }
+}
+function owCoatNews(p) {
+  if (p.ph === 'begin') P.task = { kind: 'poison', online: true, label: 'Applying poison', t0: GT, t1: GT + (p.dur || 2), still: true, x0: P.x, y0: P.y };
+  if (p.ph === 'charge') { const w = P.equip.weapon; if (w && w.venom) w.venom.charges = p.charges; return; }   // the name's venom count
+  if (p.ph === 'spent') { const w = P.equip.weapon; if (w) delete w.venom; }
+  if (p.ph === 'stop') { const had = P.task && P.task.kind === 'poison'; P.task = null; if (had && p.msg) log(p.msg, '#ffb070'); return; }   // the page may have said it already (moving)
+  if (p.ph === 'done') P.task = null;
+  if (p.msg && p.ph !== 'begin') log(p.msg, p.ph === 'spent' ? '#a8a8a8' : p.success ? '#7be07b' : '#ffb070');
+}
 /* ---------- crafting online (MP-05-05): the game's own crafting panel and repair button; the server checks, rolls and keeps
    everything (craft { k: 'start' | 'made' | 'repaired' | 'stop' }), the page shows the task bar, the log lines and the sounds ---------- */
 const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'cn', 'cmark']);
@@ -23042,7 +23091,9 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
-  if (fb && ONW.craft && OW_CRAFT_UI.has(fb.dataset.a)) return;   // the crafting panel's own tabs and choices: drawing only
+  if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
+  if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
+  if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast

@@ -45,6 +45,5 @@ the gateway's `hotbar` message, `Characters.savePositions`; tests `tests/server/
 
 ## Not online yet
 
-- Weapon venom (Poisoning, blade venom: MP-05-02c).
 - Pets and allies as patients (Veterinary), with taming (MP-05-07).
 - The bandaging animation for others in view.
