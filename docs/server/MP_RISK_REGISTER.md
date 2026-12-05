@@ -43,7 +43,7 @@ first hosted test.
 | --- | --- | --- | --- | --- |
 | R-19 | Remains payloads send every item of every body in view to everyone in view (`world.ts:231`) | FIXED (vNEXT) | contents only to who opens them within 3 tiles (`openRemains`); others learn only full/empty | MP-03-03 |
 | R-20 | Online sale price ignores `SF.GEAR_SELL` (owner decision 2026-12-03) | CODE | `economy.ts:47-51` | MP-06-01 |
-| R-21 | Weapon procs absent online (standing decision: one proc per weapon) | CODE | grep | MP-05-02 |
+| R-21 | Weapon procs absent online (standing decision: one proc per weapon) | CODE | grep | MP-05-02 (closed for PvE: `tests/server/unit/procs.test.ts`) |
 | R-22 | Stale comments and `serverAuthoritative: false` mislead the next builder | CODE | `gateway.ts:13,229`, `world.ts:140` | MP-01-02 |
 | R-23 | Load test generator shares the server process; timings mix both | CODE | `bots.ts` | MP-03-02 |
 | R-24 | Integration test for Google OAuth needs outbound network from GoTrue | CONFIRMED (here) | `auth.test.ts:154` | note in LOCAL_DEVELOPMENT |

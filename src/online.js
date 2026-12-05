@@ -498,7 +498,7 @@ function onlineStep(dt) {
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
   if (!P || !ONW) return; const W = ONW;
   const live = W.L && W.L.ws && W.L.ws.readyState === 1 && W.L.status === 'connected';
-  const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING;
+  const mi = moveIntent(); let moving = live && mi.want > 0 && (mi.vx || mi.vy) && W.pending.length < OW_MAX_PENDING && !(P.rooted > GT);   // MP-05-02: a Paralyzing Blow holds you (the server stands you still too)
   if (P.stam <= 0 && P.sprintOn) { P.sprintOn = false; log('Out of stamina. Sprint off.', '#ffb070'); }
   let r;
   if (moving || (live && W.wasMoving)) {
@@ -611,6 +611,10 @@ function owCombat(p) {
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   if (p.k === 'ward' && a) { a.ward = p.ward; say(a, '*ward*'); try { sndAt('magic.ward', a, { gain: .6 }); } catch (e) { } return; }
+  /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
+     secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
+  if (p.k === 'proc') { owProc(p, a, t, me); return; }
+  if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } return; }
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && a.kind === 'mon') { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
     else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }
@@ -632,6 +636,16 @@ function owCombat(p) {
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
   if (p.k === 'res' && t && t !== P) { if (t.kind === 'remote') t.ghost = false; log(`${p.name || t.name} is restored to life.`, '#ffe08a'); }
+}
+function owProc(p, a, t, me) {
+  const def = SF.PROC.DEFS[p.id]; if (!def || !t) return; let extra = '';
+  if (p.resisted || p.immune) floater(t.x, t.y - .3, p.immune ? 'immune' : 'resisted', '#c8c8c8');
+  if (p.dur > 0 && p.id === 'paralyzing') { t.rooted = GT + p.dur; t.pinHold = GT + p.dur; }   // drawn held in place; your own steps stop (onlineStep)
+  if (p.dur > 0 && p.id === 'hamstring') t.slowUntil = GT + p.dur;
+  if (p.dmg > 0) extra = p.id === 'staminadrain' ? p.dmg + ' stamina' : p.id === 'riposte' ? p.dmg + ' damage' : p.dmg + ' more';
+  if (p.foes) extra = p.foes + (p.foes > 1 ? ' more foes' : ' more foe');
+  try { procFeedback(a || t, t, def, extra); } catch (e) { }
+  if (me && p.id === 'paralyzing' && p.dur > 0) log('You are held in place!', '#ffb07a', 'combat');
 }
 function owGain(p) {
   const k = p.skill;
