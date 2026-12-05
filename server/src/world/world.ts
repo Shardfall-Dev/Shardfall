@@ -39,7 +39,7 @@ import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offers
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
-import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, type Casting } from './magic';
+import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, type Casting } from './magic';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, type UseState } from './use';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -144,6 +144,7 @@ export class World {
      as offline (not a restart: the longest is 15 s). And the creatures that bleed from a weapon proc, ticked by procStep. */
   private procCds = new Map<string, any>();
   private bleeding = new Set<Creature>();
+  private venomed = new Set<Creature>();   // MP-05-06b: creatures under Inflict Poison, ticked by venomStep
   private grid = new Map<number, Set<Body>>();
   readonly populations = new Map<string, Population>();
   readonly remains = new Map<number, Remains>();
@@ -383,7 +384,7 @@ export class World {
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
@@ -718,7 +719,12 @@ export class World {
       else { const c = tc!.c, b = c.hp; c.hp = Math.min(c.max, c.hp + amt); c.changed = true; this.event(a.realmId, tx, ty, { k: 'mend', a: a.nid, t: c.nid, id: sp.id, amt: Math.round(c.hp - b), hp: c.hp, max: c.max }); }
       return null;
     }
+    if (sp.effect === 'cleanse') {   // Cure Venom (magic.js cureActor): one roll against the poison's tier
+      const r = this.cureOn(tp, tc, M, 0); this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: nid, id: sp.id, cure: r }); return null;
+    }
+    if (sp.effect === 'area_cleanse') { this.cureArea(a, sp, M, tx, ty, nid!); return null; }
     if (tc) a.lastCombat = now;
+    if (sp.effect === 'poison') { this.poisonSpell(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'conditional_hit') {   // Mindburst: the weaker mind takes a quarter of the difference (magic.js; it may be the caster)
       const ti = tp ? tp.ch.int : creatureInt(tc!.c.d), mb = MG.mindburst(a.ch.int, ti);
       this.learned(a, evalCheck(SF, a.ch, this.crng, now));
@@ -767,6 +773,60 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
+  }
+  /* ---------- MP-05-06b: poison and cures ----------
+     a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
+     on a creature it clears Inflict Poison. 'none': nothing to cure. */
+  private cureOn(tp: Actor | null, tc: { p: Population; c: Creature } | null, M: number, bonus: number): 'ok' | 'fail' | 'none' {
+    if (tp) {
+      const u = this.uses.get(tp.characterId); if (!u || !u.poison) return 'none';
+      if (!cureRoll(this.SF, M, u.poison.tier, bonus, this.crng)) return 'fail';
+      u.poison = null; u.immune = this.now + 1; return 'ok';
+    }
+    const c = tc!.c; if (!c.poison) return 'none';
+    if (!cureRoll(this.SF, M, c.poison.tier, bonus, this.crng)) return 'fail';
+    c.poison = undefined; this.venomed.delete(c); return 'ok';
+  }
+  /* Circle of Cure (magic.js area_cleanse): everyone living within the spell's radius of the anchor and in sight of it, each with
+     its own roll at +0.20; one event names the cured and the failed (the healthy are left out, as offline's quiet cure) */
+  private cureArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
+    const p = this.populations.get(a.realmId), r = sp.radius || 2, cured: number[] = [], failed: number[] = [];
+    const seen = (bx: number, by: number) => !p || p.los(x, y, bx, by);
+    const tally = (nid: number, res: 'ok' | 'fail' | 'none') => { if (res === 'ok') cured.push(nid); else if (res === 'fail') failed.push(nid); };
+    const ps: Actor[] = [], cs: Creature[] = [];
+    this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && seen(o.s.x, o.s.y)) ps.push(o); });
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r && seen(c.s.x, c.s.y)) cs.push(c); });
+    for (const o of ps) tally(o.nid, this.cureOn(o, null, M, .2));
+    for (const c of cs) tally(c.nid, this.cureOn(null, { p: p!, c }, M, .2));
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, cured, failed });
+  }
+  /* Inflict Poison (magic.js poisonHit): the tier by Magery, one lower when resisted (a character resists with Resisting Spells, a
+     creature with its species' resist). On yourself it is the poison bandages and potions cure (MP-05-03); on a creature it ticks
+     on the population's clock (venomStep) and turns the creature on the caster. Spells on other characters wait for the law. */
+  private poisonSpell(a: Actor, sp: any, M: number, tp: Actor | null, tc: { p: Population; c: Creature } | null) {
+    const SF = this.SF, R = tp ? SF.SK.value(tp.ch, 'resistingspells') : creatureResist(tc!.c.d);
+    const r = poisonCast(SF, sp, M, R, this.crng);
+    if (tp) {
+      this.event(a.realmId, tp.s.x, tp.s.y, { k: 'spell', a: a.nid, t: tp.nid, id: sp.id, poison: r.tier, resisted: r.resisted || undefined });
+      if (r.tier) this.poisonOn(tp, r.tier);
+      return;
+    }
+    const { p, c } = tc!;
+    if (r.tier) { const np = SF.poisonOnto(c.poison, r.tier, p.now); if (np) { c.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: a.nid }; this.venomed.add(c); } }
+    this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, poison: r.tier, resisted: r.resisted || undefined });
+    p.hurt(c, 0, a);   // it turns on the caster, as any spell does (magic.js aggro)
+  }
+  /* poison ticks on creatures (game.js: SF.POISON[tier] every SF.POISON_GAP s, SF.POISON_TICKS times), credited to the caster
+     while the caster is still in the realm; told as combat { k: 'wound', why: 'poison' } */
+  private venomStep() {
+    const SF = this.SF;
+    for (const c of this.venomed) {
+      const p = this.populations.get(c.realmId), v = c.poison; if (c.dead || !p || !v) { c.poison = undefined; this.venomed.delete(c); continue; }
+      if (p.now < v.next) continue;
+      v.next = p.now + SF.POISON_GAP; const src = this.byNid.get(v.src);
+      this.woundCreature(src && src.kind === 'player' && src.realmId === c.realmId ? src : null, p, c, SF.POISON[v.tier] || 0, 'poison');
+      if (c.dead || --v.ticks <= 0) { c.poison = undefined; this.venomed.delete(c); }
+    }
   }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
@@ -1104,7 +1164,8 @@ export class World {
     pack.ver = (pack.ver || 0) + 1;
   }
   private poisonOn(a: Actor, tier: number) {
-    const u = this.useOf(a.characterId), p = this.SF.poisonOnto(u.poison, tier, this.now); if (!p) return;
+    const u = this.useOf(a.characterId); if (u.immune > this.now) return;   // game.js applyPoison: a second's immunity after a cure
+    const p = this.SF.poisonOnto(u.poison, tier, this.now); if (!p) return;
     u.poison = p; this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisoned', tier });
   }
   /* item { op: 'use' }: game.js firstAid / useConsumable / eat on the server's own item. Returns a refusal reason or null. */

@@ -184,3 +184,70 @@ test('Mindburst: the weaker mind takes a quarter of the difference, and a caster
   const back = out.find(m => m[2].k === 'spell' && !m[2].ph && m[2].t === a.nid); assert.ok(back && back[2].back, 'it backfires on the caster');
   assert.ok(a.hp <= me0);
 });
+
+/* ---------- MP-05-06b: poison and cures (magic.js cureActor / poisonHit, Cure Venom, Circle of Cure, Inflict Poison) ---------- */
+const uses = (w: World) => (w as any).uses as Map<string, any>;
+const poisonOf = (w: World, a: Actor) => { const u = uses(w).get(a.characterId); return u ? u.poison : null; };
+const holdNow = (w: World, a: Actor, id: string) => { a.mg.held = { id, scroll: false, until: w.now + 30 }; a.mg.readyAt = 0; };
+
+test('the poison group is online: Cure Venom, Circle of Cure and Inflict Poison prepare like any other spell', () => {
+  for (const id of ['magery.11', 'magery.25', 'magery.20']) assert.ok(ONLINE_EFFECTS.has(MG.SPELL[id].effect), id);
+  const { w, out } = world(); const o = openPatch(6); const a = join(w, 'Ilse', o.x, o.y, mage(['magery.11', 'magery.25', 'magery.20'])); pop(w).clear();
+  assert.equal(w.cast('Ilse', { op: 'prep', spell: 'magery.20' }), null); steps(w, Math.ceil(MG.SPELL['magery.20'].prep / MV.STEP) + 1);
+  assert.ok(phase(out, a, 'held'), 'Inflict Poison is held');
+});
+
+test('Cure Venom: on yourself it clears the poison (MG.cureChance against its tier) and gives the second of immunity; on the healthy it does nothing', () => {
+  const { w, out } = world(); const o = openPatch(6); const a = join(w, 'Ilse', o.x, o.y); pop(w).clear();
+  (w as any).poisonOn(a, 2); assert.equal(poisonOf(w, a).tier, 2);
+  assert.equal(MG.cureChance(100, 2, 0), 1, 'GM Magery cures a regular poison for sure');
+  holdNow(w, a, 'magery.11'); assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
+  const ev = out.find(m => m[2].k === 'spell' && m[2].id === 'magery.11' && !m[2].ph); assert.ok(ev); assert.equal(ev![2].cure, 'ok');
+  assert.equal(poisonOf(w, a), null, 'cured');
+  (w as any).poisonOn(a, 3); assert.equal(poisonOf(w, a), null, 'a second of immunity after a cure (game.js applyPoison)');
+  steps(w, 25); holdNow(w, a, 'magery.11'); out.length = 0;
+  assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
+  assert.equal(out.find(m => m[2].k === 'spell' && m[2].id === 'magery.11' && !m[2].ph)![2].cure, 'none');
+  /* a low mage against a deadly poison: the roll can fail, and a failure leaves the poison and its schedule */
+  const low = mage(['magery.11'], 70); const b = join(w, 'Brann', o.x + 1, o.y, low); let fails = 0, oks = 0;
+  for (let i = 0; i < 60; i++) { uses(w).delete('Brann'); (w as any).poisonOn(b, 4); const next = poisonOf(w, b).next; holdNow(w, b, 'magery.11'); out.length = 0; w.cast('Brann', { op: 'release', nid: b.nid }); const r = out.find(m => m[2].k === 'spell' && !m[2].ph)![2].cure; if (r === 'fail') { fails++; assert.equal(poisonOf(w, b).next, next); } else oks++; }
+  assert.ok(fails > 20 && oks > 0, `M 7 against tier 4 is ~${Math.round(MG.cureChance(7, 4, 0) * 100)}%: ${oks} cured, ${fails} failed`);
+});
+
+test('Cure Venom on another character, and Circle of Cure on everyone in its radius and in sight of the anchor', () => {
+  const { w, out } = world(); const o = openPatch(8); const a = join(w, 'Ilse', o.x, o.y); const b = join(w, 'Brann', o.x + 1.5, o.y, mage()); const c = join(w, 'Cato', o.x + 5, o.y, mage()); pop(w).clear();
+  (w as any).poisonOn(b, 2); holdNow(w, a, 'magery.11');
+  assert.equal(w.cast('Ilse', { op: 'release', nid: b.nid }), null, 'a cure is not a hostile spell: another character may be the target');
+  assert.equal(poisonOf(w, b), null);
+  steps(w, 25); for (const x of [a, b, c]) (w as any).poisonOn(x, 3);
+  holdNow(w, a, 'magery.25'); out.length = 0;
+  assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
+  const ev = out.find(m => m[2].k === 'spell' && m[2].id === 'magery.25' && !m[2].ph)![2];
+  assert.deepEqual(new Set(ev.cured), new Set([a.nid, b.nid]), 'the caster and Brann (1.5 m) are in the 2 m ring'); assert.deepEqual(ev.failed, []);
+  assert.equal(poisonOf(w, a), null); assert.equal(poisonOf(w, b), null); assert.equal(poisonOf(w, c).tier, 3, 'Cato at 5 m is outside');
+  assert.equal(ev.r, MG.SPELL['magery.25'].radius);
+});
+
+test('Inflict Poison on a creature: the tier by Magery, ticks of SF.POISON every SF.POISON_GAP s, four times, and the creature turns on the caster', () => {
+  const { w, out } = world(); const o = openPatch(10); const a = join(w, 'Ilse', o.x, o.y, mage(['magery.20'])); const p = pop(w); p.clear();
+  const c = p.spawnAt(keyOf('grizzly_bear'), o.x + 4, o.y)!; assert.ok(c); c.hp = c.max = 500;
+  holdNow(w, a, 'magery.20'); assert.equal(w.cast('Ilse', { op: 'release', nid: c.nid }), null);
+  const ev = out.find(m => m[2].k === 'spell' && m[2].id === 'magery.20' && !m[2].ph)![2];
+  const want = MG.poisonTier(100); assert.equal(ev.poison, ev.resisted ? MG.poisonOnResist(want) : want);
+  assert.equal(c.poison!.tier, ev.poison); assert.equal(c.poison!.src, a.nid); assert.ok(c.target === a.nid, 'it turns on the caster');
+  const tier = ev.poison, hp0 = c.hp; out.length = 0;
+  c.s.x = c.home.x = o.x + 4; steps(w, Math.ceil((SF.POISON_GAP * SF.POISON_TICKS + 1) / MV.STEP));
+  const ticks = out.filter(m => m[2].k === 'wound' && m[2].why === 'poison' && m[2].t === c.nid).map(m => m[2]);
+  assert.equal(ticks.length, SF.POISON_TICKS, 'four ticks'); assert.ok(ticks.every(e => e.dmg === SF.POISON[tier] && e.a === a.nid));
+  assert.ok(c.hp <= hp0 - SF.POISON_TICKS * SF.POISON[tier] + 1e-9); assert.equal(c.poison, undefined, 'it wears off');
+});
+
+test('Cure Venom clears a creature’s poison; Inflict Poison on another character is refused (the law comes first), on yourself it poisons you', () => {
+  const { w, out } = world(); const o = openPatch(10); const a = join(w, 'Ilse', o.x, o.y, mage(['magery.20', 'magery.11'])); const b = join(w, 'Brann', o.x + 2, o.y, mage()); const p = pop(w); p.clear();
+  const c = p.spawnAt(keyOf('grizzly_bear'), o.x + 4, o.y)!; c.poison = { tier: 2, ticks: 4, next: p.now + 2, src: a.nid }; (w as any).venomed.add(c);
+  holdNow(w, a, 'magery.11'); assert.equal(w.cast('Ilse', { op: 'release', nid: c.nid }), null); assert.equal(c.poison, undefined); assert.equal((w as any).venomed.size, 0);
+  holdNow(w, a, 'magery.20'); assert.match(w.cast('Ilse', { op: 'release', nid: b.nid })!, /other people/); assert.ok(a.mg.held, 'still held');
+  assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
+  const ev = out.find(m => m[2].k === 'spell' && m[2].id === 'magery.20' && !m[2].ph && m[2].t === a.nid)![2];
+  if (ev.poison) assert.equal(poisonOf(w, a).tier, ev.poison); else assert.equal(poisonOf(w, a), null);
+});

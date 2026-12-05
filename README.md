@@ -193,6 +193,16 @@ server. The online swing timer is now Weapon System V1.1's (each weapon's own in
 the weapon's stamina. The exported creature list marks animals for the skinning knife. Nothing changes offline. Docs
 `docs/server/WEAPON_PROCS.md`; tests `tests/server/unit/innate.test.ts`.
 
+## v0.181 — Online: poison and cures (MP-05-06b)
+
+Online, the poison spells now work as offline (`docs/server/MAGIC.md`):
+
+- **Cure Venom** on yourself, another character or a creature: one roll (`MG.cureChance`, Magery against the poison's tier). Success clears the poison and its pending ticks and gives the second of immunity a cure gives offline; a failure leaves the poison as it was.
+- **Circle of Cure** anchored on yourself, another character or a creature: everyone living within its 2 m ring and in sight of the anchor gets their own roll at +0.20. Everyone in view sees the ring and who was cured.
+- **Inflict Poison** on a creature: tier 1, 2 or 3 by Magery, one tier lower when the creature resists; it ticks `SF.POISON[tier]` every 2 s, four times, credited to the caster, and the creature turns on you. On yourself it poisons you (bandages, potions and Cure Venom clear it). On other characters it stays refused until the law (MP-07-00).
+- Any poison that reaches a character now honours the second of immunity after a cure, as offline (`game.js applyPoison`).
+- Tests: `tests/server/unit/magic.test.ts`.
+
 ## v0.180 — Online: smelting, crafting and repairs
 
 Online characters can now smelt, craft and repair (MP-05-05). The server knows every forge, anvil, workbench, alchemy still and cooking fire of the game (exported from the build into `server/data/resources.json` by `tools/export-world.py`) and resolves every attempt by the game's own rules: the station, tool, skill, material gate and inputs are checked, a success makes the piece with its quality, material and maker (exceptional work carries your mark at 100 if you ask), a failure loses a quarter of each input, the tool wears and breaks, the skill rises, and every attempt is saved at once and journaled. All recipes of the registry work, Inscription's included (it spends the spell's mana). Batches of up to 20 stop when you move, are hit or run short. Worn weapons and armour are mended at the anvil or a workbench with a repair kit. Interact (E) at a station opens the game's own crafting panel online. Nothing changes offline. Docs `docs/server/CRAFTING.md`; tests `tests/server/unit/craft.test.ts`.
