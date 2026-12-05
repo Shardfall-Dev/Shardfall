@@ -90,7 +90,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Trainer-raisable | any skill in `SK.TRAINERS` for posted keepers | PARTIAL: value raised; most then have no use online |
 | Healing | healing, veterinary | OFFLINE_ONLY |
 | Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; active meditation and inscription not yet) |
-| Gathering | mining, lumberjacking, fishing | OFFLINE_ONLY |
+| Gathering | mining, lumberjacking, fishing | ONLINE (vNEXT, MP-05-04): server-resolved strokes, shared nodes, tool wear, skill gain ([GATHERING.md](GATHERING.md)) |
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography | OFFLINE_ONLY |
 | Wild | animallore, animaltaming, herding, camping, tracking | OFFLINE_ONLY |
 | Bard | musicianship, peacemaking, provocation, enticement | OFFLINE_ONLY |

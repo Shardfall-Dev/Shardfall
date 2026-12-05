@@ -72,7 +72,14 @@
    remains { nid, full } tells everyone in view when that flips. A client looks inside with item { op: 'open', from } within
    3 tiles, with the same right as taking (its own body, loot, piles); the answer is remains { nid, full, items, open: true },
    and while it stays within reach (and after any take) it gets remains { nid, full, items } on every change. Opening changes
-   nothing and is never confirmed with 'saved'; a refusal is combat { k: 'refused', what: 'item', reason }. */
+   nothing and is never confirmed with 'saved'; a refusal is combat { k: 'refused', what: 'item', reason }.
+   MP-05-04 (gathering online; the welcome's authoritative.gathering says the server does it): a client names a tile with
+   gather { op: 'start' | 'survey', x, y } (a tree, a rock face, a forage ground, or water to fish in) or ends what it is doing with
+   gather { op: 'stop' }. The server answers gather { k: 'start', op, skill, x, y, tier, wait, dur, node? } when the task begins,
+   gather { k: 'stroke', skill, x, y, hit, item, qty, mat, rare, q, shards, shardsLost, broke, full, node, exhausted } when a
+   stroke resolves (the next one starts by itself while you stand still), gather { k: 'survey', x, y, gen, id, n, max } and
+   gather { k: 'stop', reason? } when it ends; refusals are combat { k: 'refused', what: 'gather', reason }. Everyone in view is told
+   when a node is emptied or comes back: combat { k: 'node', x, y, empty }. Never an item, an amount or a skill value from the client. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -90,11 +97,12 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'cast'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast'];
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
+  P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door'];   // notice: a Game Master message to everyone online (v0.44)
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -133,6 +141,12 @@
       if (has(p, 'upTo') && !(p.op === 'train' && Number.isSafeInteger(p.upTo) && p.upTo >= 1 && p.upTo <= 1000)) return 'upTo must be a skill value in tenths, for train';
       const need = { open: [], buy: ['itemDef'], sell: ['item'], deposit: ['item'], depositgold: [], depositworn: ['slot'], withdraw: ['item'], train: ['skill'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      return null;
+    },
+    gather: p => {
+      if (!onlyKeys(p, ['op', 'x', 'y']) || !P.GATHER_OPS.includes(p.op)) return 'op must be one of ' + P.GATHER_OPS.join(', ');
+      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,

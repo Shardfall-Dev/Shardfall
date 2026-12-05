@@ -37,6 +37,7 @@ import { playerSwing, creatureBlow, weaponOf, swingDelay, secondaryOnCreature, r
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
+import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, type Casting } from './magic';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
@@ -52,12 +53,15 @@ export interface Actor {
   /* war mode (v0.81): the combat stance. Peace is the default and is never saved; no swing is made from peace (CLAUDE.md) */
   war: boolean;
   movedAt: number; invDirty: boolean;
+  /* MP-05-04: a gathering stroke or a survey under way (game.js P.task, still: moving ends it) */
+  task?: GatherTask | null;
   /* MP-05-06: the spell being prepared or held, and when the hands are ready again (server/src/world/magic.ts) */
   mg: Casting;
   /* MP-05-02 (weapon procs): timed statuses and crowd-control diminishing returns a creature's weapon left on this character
      (SF.PROC wfx / ccr), how long a Paralyzing Blow holds it, and the weapon object last in hand (a change locks procs) */
   wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
 }
+export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number }
@@ -144,7 +148,12 @@ export class World {
   readonly keepers = new Map<number, Keeper>();
   private keeperRealms = new Set<string>();
   private eco: EconomyData | null = null;
+  /* MP-04-05 / MP-05-04: where the resource nodes are (server/data/resources.*), and each realm's nodes (game.js RES) */
+  private res: ResourceData | null = null;
+  readonly nodes = new Map<string, Nodes>();
   onTrade: (t: Trade) => void = () => {};
+  /* a command the world tick ran itself (a gathering stroke) could not be undone: the gateway stops serving, as for a client's */
+  onUndoFailed: (characterId: string, e: Error) => void = () => {};
   /* called when a character's items changed and must be saved now (the gateway writes them). ground: something passed between
      the character and the ground, so the ground is written in the same transaction (MP-02-02, rule 7) */
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
@@ -188,11 +197,12 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0 };
 
-  constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
+  constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
     if (opts.economy && opts.combat) this.eco = opts.economy;
+    if (opts.resources && opts.combat) this.res = opts.resources;
     if (opts.combat && opts.creatures) { this.SF = opts.combat.SF; this.crng = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'combat'); }
     const each = (realmId: string, x: number, y: number, r: number, fn: (b: Body) => void) => {
       const span = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), r2 = r * r;
@@ -314,7 +324,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); } }
+  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -366,6 +376,8 @@ export class World {
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
+      if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -415,6 +427,7 @@ export class World {
   get now() { return this.tick * MV.STEP; }
   get combatOn() { return !!this.SF; }
   get economyOn() { return !!(this.SF && this.eco); }
+  get gatherOn() { return !!(this.SF && this.res && this.terrain); }
   /* a 'combat' event for everyone viewing within the view radius of a point */
   event(realmId: string, x: number, y: number, payload: object) {
     const r2 = this.viewRadius * this.viewRadius;
@@ -1051,6 +1064,85 @@ export class World {
       case 'mergeall': { const n = EQ.mergeAll(ch.pack); if (n) this.inventoryChanged(a, true); return n ? null : 'Nothing to merge.'; }
       default: return 'Unknown item command.';
     }
+  }
+  /* ---------- gathering (MP-04-05 resource nodes, MP-05-04 mining, lumberjacking, foraging, fishing) ----------
+     A client names a tile (gather { op: 'start' | 'survey' | 'stop', x, y }); the server checks it as game.js startGather /
+     startSurvey does (a node or water there, within reach, the tool, the grade's skill minimum, stock left, not overweight) and
+     starts the task. The character must stand still: moving ends it. When its time is up the stroke is resolved on the shared
+     rules (server/src/world/gather.ts resolve) as one command (all or nothing, MP-01-04): the yield goes into the backpack within
+     the carrying capacity, the tool wears, the skill may rise, the node loses a stroke, and the items are saved at once with one
+     journal row (op 'gather.<skill>'). Then, like the offline game, the next stroke starts by itself while the character stays,
+     the node lasts and nothing stops it. Everyone in view is told when a node is emptied or comes back (combat { k: 'node' }). */
+  nodesOf(realmId: string): Nodes | null {
+    if (!this.res || !this.SF) return null;
+    let n = this.nodes.get(realmId); if (!n) this.nodes.set(realmId, n = new Nodes(this.res, this.SF)); return n;
+  }
+  private spot(x: unknown, y: unknown): Spot | null {
+    const w = this.terrain!.world; return spotAt(this.res!, (tx, ty) => COL.tileAt(w, tx, ty), x as number, y as number, true);
+  }
+  gather(characterId: string, cmd: { op: string; x?: number; y?: number }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.gatherOn) return 'Gathering is not available.';
+    if (cmd.op === 'stop') { if (a.task) this.endTask(a, null); return null; }
+    if (a.ghost) return 'Ghosts cannot gather.';
+    const s = this.spot(cmd.x, cmd.y); if (!s) return 'There is nothing to gather there.';
+    if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
+    if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
+    const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.stock(s, this.now, this.rng);
+    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st);
+    if (why) { if (a.task) this.endTask(a, null); return why; }
+    this.startTask(a, cmd.op === 'survey' ? 'survey' : 'gather', s, 0);
+    return null;
+  }
+  private get rng(): () => number { return this.crng; }
+  private startTask(a: Actor, op: 'gather' | 'survey', s: Spot, wait: number) {
+    const dur = op === 'survey' ? GATHER.surveyTime : this.SF.GATHER_TIME[s.skill];
+    a.task = { op, spot: s, realm: a.realmId, t1: this.now + wait + dur, x0: a.s.x, y0: a.s.y };
+    const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.peek(s.x, s.y);
+    this.sink(a, 'gather', Object.assign({ k: 'start', op, skill: s.skill, x: s.x, y: s.y, tier: s.tier, wait, dur }, st ? { node: { gen: st.gen, n: st.n, max: st.max } } : {}));
+  }
+  private endTask(a: Actor, why: string | null) { a.task = null; this.sink(a, 'gather', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  private gatherStep(a: Actor) {
+    const t = a.task!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endTask(a, null);
+    if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > GATHER.still) return this.endTask(a, null);   // still: walking half a tile away ends it (game.js task.still)
+    if (this.now < t.t1) return;
+    a.task = null; const s = t.spot, nodes = this.nodesOf(a.realmId)!;
+    if (t.op === 'survey') {
+      const st = nodes.stock(s, this.now, this.rng), why = refuseSurvey(this.SF, a.ch, s, st);
+      if (why) return this.endTask(a, why);
+      this.sink(a, 'gather', Object.assign({ k: 'survey', skill: s.skill, x: s.x, y: s.y, tier: s.tier }, survey(this.SF, a.ch, s, st)));
+      return;
+    }
+    let o: Outcome | null = null, why: string | null;
+    try { why = this.command(a.characterId, () => { o = this.stroke(a, s); return o.ok ? null : o.why || null; }); }
+    catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    if (!o) return this.endTask(a, why);   // undone (COMMAND_UNDONE)
+    const r: Outcome = o; this.stats.strokes++;
+    if (!r.ok) return this.endTask(a, r.why || null);
+    this.sink(a, 'gather', { k: 'stroke', skill: r.skill, x: r.x, y: r.y, tier: s.tier, hit: r.hit ?? true, item: r.item ?? null, qty: r.qty ?? 0, mat: r.mat ?? null, rare: !!r.rare, q: r.q ?? 0,
+      shards: r.shards ?? 0, shardsLost: !!r.shardsLost, broke: r.broke ? r.broke.def : null, full: r.full ? r.why : null, node: r.node ?? null, exhausted: !!r.exhausted });
+    /* the next stroke by itself (game.js finishStroke / finishGather: again) while the character stays, the node lasts and the rest allows */
+    if (r.exhausted) return this.endTask(a, null);
+    if (a.ghost || Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return this.endTask(a, null);
+    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st);
+    if (no) return this.endTask(a, no);
+    this.startTask(a, 'gather', s, GATHER.again);
+  }
+  /* one stroke as a command: the character's items and skills change together, journaled and saved, or not at all */
+  private stroke(a: Actor, s: Spot): Outcome {
+    const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now);
+    if (!o.ok) return o;
+    if (o.learned.length) this.learned(a, o.learned);
+    if (o.added.length || o.broke) {
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'gather.' + s.skill, items: o.added.map(i => ({ def: i.def, qty: i.qty, to: a.characterId })).concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId } as any] : []),
+        detail: Object.assign({ x: s.x, y: s.y }, o.broke ? { broke: o.broke.def } : {}) });
+      this.inventoryChanged(a, true, !!o.lookChanged);
+    } else if (o.worn) { a.invDirty = true; this.sink(a, 'inv', inventoryOf(a.ch)); }   // a tool's use: saved with the next save, like wear
+    if (o.exhausted) this.event(a.realmId, s.x + .5, s.y + .5, { k: 'node', x: s.x, y: s.y, empty: true });
+    return o;
+  }
+  private refillStep() {
+    for (const [realm, n] of this.nodes) for (const [x, y] of n.refilled(this.now)) { this.stats.nodesRefilled++; this.event(realm, x + .5, y + .5, { k: 'node', x, y, empty: false }); }
   }
   /* ---------- counters (Server Economy v1) ---------- */
   placeKeepers(realmId: string) {

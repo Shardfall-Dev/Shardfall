@@ -22,6 +22,7 @@ import type { World, WorldRows, SnapCtx } from './world';
 import type { WorldStore, SaveRow, Fence } from './store';
 import { isFenced } from './store';
 import { groundSystem } from './ground';
+import { resourcesSystem } from './gather';
 import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
 
@@ -64,7 +65,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
     snapshot: () => p.pack() };
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
-  [coreSystem(world, realmId), populationSystem(world, realmId, note), groundSystem(world, realmId, now, note)];
+  [coreSystem(world, realmId), populationSystem(world, realmId, note), groundSystem(world, realmId, now, note)].concat(world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : []);
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();
