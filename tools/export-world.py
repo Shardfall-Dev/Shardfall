@@ -12,7 +12,8 @@
 # tile: kind | grade << 2, src/online.js onResourceSource) and server/data/resources.json (its hash, the crafting stations (MP-05-05), the dungeon levels with their
 # own ore table, what each forage ground gives, the fishing grades). Since MP-05-09d also the dungeons' fixtures (hoards, tombs,
 # shrines, cages, bowls) with what each level's pay and wake, and a spawner for each creature a fixture can call; since MP-05-09e
-# where the bosses' summons appear (resources.json summons) and a spawner for each summoned kind (sm:<type>).
+# where the bosses' summons appear (resources.json summons) and a spawner for each summoned kind (sm:<type>); since MP-05-09f a
+# spawner for each kind of treasure guardian (tm:<type>).
 # Checks every time: the world is identical on two separate loads (determinism) and shared/collision.js canStand answers
 # exactly like the game's canStand on 300 000 random points, around every collider and around every tree / rock / reed.
 # Needs Python Playwright and Google Chrome (CHROME=path to override).

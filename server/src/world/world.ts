@@ -47,6 +47,7 @@ import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, 
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
+import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -81,7 +82,7 @@ export interface Actor {
   /* MP-05-03b: the hotbar the page last sent (hotbar { slots }); written with the position save, given back in the welcome */
   hotbar?: ({ k: string; id: string } | null)[];
 }
-export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); none: a lock
+export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
@@ -227,6 +228,7 @@ export class World {
   /* MP-05-09b: each realm's chests by tile (server/src/world/chests.ts), the mimics that are awake, the levers thrown */
   private chestsBy = new Map<string, Map<string, ChestState>>();
   private mimics = new Map<Creature, { realm: string; key: string }>();
+  private spentTreasure = 0;   // MP-05-09f: dug chests restored opened whose loot did not come back with the ground (treasureStep removes them)
   private leversOpen = new Map<string, Set<string>>();
   /* MP-05-09d: each realm's fixtures (server/src/world/fixtures.ts), each character's greed and shame per level, the called creatures that fade */
   private fixturesBy = new Map<string, FixtureState[]>();
@@ -240,7 +242,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -425,7 +427,7 @@ export class World {
       // 1a''. crafting attempts and repairs finish (MP-05-05)
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
       // 1a'''. chest locks picked, woken mimics' chests come back (MP-05-09b)
-      if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); }
+      if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); if (this.spentTreasure && this.tick % 20 === 0) this.guard('treasure', () => this.treasureStep()); }
       // 1a'''. used dungeon fixtures come back out of sight, a bowl's daemon is pulled back (MP-05-09d)
       if (this.fixturesOn && this.tick % 20 === 0 && (this.fixturesBy.size || this.fxFading.size)) this.guard('fixtures', () => this.fixtureStep());
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
@@ -1348,12 +1350,13 @@ export class World {
   }
   private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string) {
     const items = rollLoot(this.SF, d, this.crng);
+    const lvl = this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, mon: type, killer } }); }   // a source, written with the ground row that first holds it
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
-    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); ch.seen = undefined; ch.unsealed = 0; } }   // game.js chestRelock: shut again, a new trap roll
+    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { if (ch.treasure) this.dropTreasure(r.realmId, ch); else { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); ch.seen = undefined; ch.unsealed = 0; } } }   // game.js chestRelock: shut again, a new trap roll; a dug treasure chest is gone (MP-05-09f)
     for (const it of r.cont.items) this.settling.delete(it.sid);   // decayed with it: nothing of it is in transit any more
   }
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
@@ -1475,6 +1478,8 @@ export class World {
     };
     switch (cmd.op) {
       case 'poison': return this.beginCoat(a, cmd.item, cmd.into);   // MP-05-02c: a poison potion on the weapon in hand or on food
+      case 'decode': return this.decodeMap(a, cmd.item);   // MP-05-09f: a treasure map read with Cartography
+      case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
       case 'equip': {
         const it = own(cmd.item); if (!it) return 'That item is gone.';
         const r = EQ.equipItem(ch, { uid: it.uid, slot: cmd.slot }); if (!r.ok) return cap1(r);
@@ -1894,7 +1899,7 @@ export class World {
     if (a.ghost) return 'Ghosts cannot handle items.';
     if (cmd.op === 'search') return this.search(a);   // MP-05-09c
     if (cmd.op === 'untrap') return this.untrap(a, cmd.x as number, cmd.y as number);
-    const key = chestKey(cmd.x as number, cmd.y as number), c = this.chestsOf(a.realmId).get(key);
+    const key = chestKey(cmd.x as number, cmd.y as number), c0 = this.chestsOf(a.realmId).get(key), c = c0 && c0.spent && !c0.open ? undefined : c0;   // MP-05-09f: a spent treasure chest is about to go
     const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y, characterId, this.now); if (why) return why;
     if (c!.open && c!.rtrap) { this.springRune(a.realmId, c!, a); if (a.ghost) return null; }   // MP-05-06b: magic.js openChest: a rune trap fires as the chest is looked into
     if (c!.open) { const r = this.remains.get(c!.open); if (r && !a.known.has(r)) { r.watch.add(characterId); this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true }); return null; } return this.openRemains(characterId, c!.open); }
@@ -1916,7 +1921,7 @@ export class World {
     const t = a.pick!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endPick(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > CHEST.still) return this.endPick(a, null);   // still: moving ends it
     if (this.now < t.t1) return;
-    try { if (t.job === 'search') return this.searchStep(a); if (t.job === 'disarm') return this.disarmStep(a, t); }   // MP-05-09c
+    try { if (t.job === 'search') return this.searchStep(a); if (t.job === 'disarm') return this.disarmStep(a, t); if (t.job === 'dig') return this.digStep(a, t); }   // MP-05-09c, MP-05-09f
     catch (e) { if (!(e instanceof UndoFailed)) throw e; a.pick = null; this.onUndoFailed(a.characterId, e); return; }
     a.pick = null; const c = this.chestsOf(a.realmId).get(t.key);
     /* SF-QA-013: the pick lands only on the same chest, still locked, still in reach, with a pick still in the pack */
@@ -1948,11 +1953,12 @@ export class World {
   }
   /* game.js liftLid: the loot is rolled once, an armed trap fires, the picker sees what lies inside */
   private liftLid(a: Actor, c: ChestState) {
-    const items = chestLoot(this.SF, c.tier, this.rng);
-    const r = this.addRemains(a.realmId, { name: 'chest', items, x: c.x + .5, y: c.y + .5, sect: 0, life: CHEST.life, chest: chestKey(c.x, c.y) });
+    const map = this.mapMaker(a.realmId, this.rng);
+    const items = c.treasure ? treasureLoot(this.SF, c.treasure, this.rng, map) : chestLoot(this.SF, c.tier, this.rng, map);   // MP-05-09f: game.js treasureLoot, and the maps chests hold
+    const r = this.addRemains(a.realmId, { name: c.treasure ? 'treasure chest' : 'chest', items, x: c.x + .5, y: c.y + .5, sect: 0, life: CHEST.life, chest: chestKey(c.x, c.y) });
     if (!r.chest) { this.removeRemains(r); return; }   // never: the chest was checked shut a moment ago
-    this.stats.chestsOpened++;
-    if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, chest: r.chest, tier: c.tier } }); }   // a source, written with the ground row that first holds it
+    this.stats.chestsOpened++; this.stats.mapsDropped += items.filter((i: any) => i.id === 'tmap').length;
+    if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: Object.assign({ remains: r.id, chest: r.chest, tier: c.tier }, c.treasure ? { treasure: c.treasure } : {}) }); }   // a source, written with the ground row that first holds it
     c.unsealed = 0;
     if (c.trap) {
       this.springChest(a, c);
@@ -2090,6 +2096,104 @@ export class World {
       this.mimics.delete(m); c.gone = false; c.mon = 0; c.back = 0; c.trap = 45; c.seen = undefined;
       this.setTiles(o.realm, [[c.x, c.y, null]]);
     }
+  }
+  /* ---------- treasure maps (MP-05-09f, server/src/world/treasure.ts) ----------
+     Maps drop from strong creatures, bosses, third-tier chests and dug treasure; item { op: 'decode' } reads one with Cartography,
+     item { op: 'dig' } digs at its spot (a.pick with job 'dig', DIG.time standing still). A dug chest is an ordinary chest of the
+     realm's (chestsOf, picked and trapped as any) with c.treasure set; its loot is treasureLoot and it is gone when that decays. The
+     'treasure' world system keeps the dug chests through a restart (treasureRows / restoreTreasure). */
+  private mapMaker(realmId: string, rng: () => number): MapMaker {
+    const w = this.terrain!.world, pockets = this.res?.pockets || [], pop = this.populations.get(realmId);
+    const prot = (x: number, y: number) => !!pop && pop.prot(x, y);
+    return lvl => newMap(this.SF, lvl, rng, seed => mapSpot(seed, w, pockets, prot));
+  }
+  /* game.js ITEM_SKILL.decode: a pen, the level's floor, then Cartography checked and learned; a success marks the map decoded.
+     One command (MP-01-04): the decoded map and the skill are written together. */
+  private decodeMap(a: Actor, sid: string | undefined): string | null {
+    if (!this.terrain || !this.res) return 'Treasure maps are not online on this server.';
+    const SF = this.SF, ch = a.ch, it = sid ? findSid(ch.pack.items, sid) : null;
+    const why = decodeRefusal(SF, ch, it); if (why) return why;
+    const lvl = levelOf(it), win = SF.SK.tmapWindow(lvl), w = this.terrain.world;
+    let ok = false;
+    try {
+      const bad = this.command(a.characterId, () => {
+        const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        const r = SF.SK.check(ch, 'cartography', win[0], win[1], { rng: this.rng, now: this.now, target: 'tmap', locks: ch.statLocks }); note(SF, ch, before, 'cartography', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success;
+        if (ok) {
+          if (!validSpot(it, w.W, w.H)) { const seed = Number.isSafeInteger(it.seed) ? it.seed : Math.floor(this.rng() * 1e9), pop = this.populations.get(a.realmId), at = mapSpot(seed, w, this.res!.pockets || [], (x, y) => !!pop && pop.prot(x, y)); it.seed = seed; it.tx = at.x; it.ty = at.y; }   // a map made without a spot (a game master's) gets one now
+          it.level = lvl; it.decoded = true; ch.pack.ver = (ch.pack.ver || 0) + 1; this.stats.mapsDecoded++;
+        }
+        if (ok || learned.length) this.inventoryChanged(a, true);
+        return null;
+      });
+      if (bad) return bad;
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return null; }
+    this.sink(a, 'chest', ok ? { k: 'decoded', item: it.sid, x: it.tx, y: it.ty, lvl, msg: `You decode the map: treasure lies near ${it.tx}, ${it.ty}. It is pinned on your map.` }
+      : { k: 'decoded', item: it.sid, fail: true, msg: 'You fail to make anything of the map.' });
+    return null;
+  }
+  /* game.js digUse: a decoded map's spot within reach and a pickaxe; the digging is DIG.time standing still (pickStep → digStep) */
+  private beginDig(a: Actor, sid: string | undefined): string | null {
+    if (!this.chestsOn) return 'Treasure maps are not online on this server.';
+    const m = digMap(a.ch, sid, a.s.x, a.s.y); if ('why' in m) return m.why;
+    if (a.pick && a.pick.job === 'dig') return null;   // already at it
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.coat) this.endCoat(a, null); if (a.pick) a.pick = null;   // one task at a time (game.js P.task)
+    a.pick = { key: m.it.sid, realm: a.realmId, t1: this.now + DIG.time, x0: a.s.x, y0: a.s.y, job: 'dig' };
+    this.sink(a, 'chest', { k: 'pick', job: 'dig', x: m.it.tx, y: m.it.ty, dur: DIG.time });
+    return null;
+  }
+  /* game.js treasureUp: the map is dug (saved at once), a locked chest stands on the spot with the level's trap, and its guardians
+     rise and go for the digger. Everyone near sees combat { k: 'treasure', x, y, lvl, by, woke }; the chest tile reaches the whole
+     realm as a device's tile does (tiles). */
+  private digStep(a: Actor, t: PickTask) {
+    a.pick = null;
+    const m = digStill(a.ch, t.key, a.s.x, a.s.y); if ('why' in m) return this.endPick(a, m.why);
+    const it = m.it, lvl = levelOf(it), x = it.tx, y = it.ty, key = chestKey(x, y), chests = this.chestsOf(a.realmId);
+    if (chests.has(key)) return this.endPick(a, 'A chest already stands on that spot.');
+    const why = this.command(a.characterId, () => { it.dug = true; a.ch.pack.ver = (a.ch.pack.ver || 0) + 1; this.inventoryChanged(a, true); return null; });
+    if (why) return this.endPick(a, why);
+    const c: ChestState = { i: -1, x, y, tier: chestTier(lvl), trap: TMAP_TRAP[lvl], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: lvl };
+    chests.set(key, c); this.setTiles(a.realmId, [[x, y, this.res!.devices.CH]]); this.stats.treasuresDug++;
+    const p = this.populations.get(a.realmId), woke: [number, string][] = [];
+    if (p) for (const g of this.SF.SK.TMAP_GUARDS[lvl] || []) {
+      let mon: Creature | null = null;
+      for (const [gx, gy] of [[x + .5 + (this.rng() - .5) * 4, y + .5 + (this.rng() - .5) * 4], [x + .5, y + 1.5], [a.s.x, a.s.y]]) if ((mon = p.spawnAt(tmapSpawner(g), gx, gy))) break;
+      if (!mon) continue;
+      mon.state = 'stalk'; mon.target = a.nid; mon.why = 'guards its treasure'; woke.push([mon.nid, g]);
+    }
+    this.sink(a, 'chest', { k: 'dug', item: it.sid, x, y, lvl });
+    this.event(a.realmId, x + .5, y + .5, { k: 'treasure', x, y, lvl, by: a.nid, woke });
+  }
+  /* a dug chest whose loot decayed (or that came back opened without it): gone, its tile the ground's own again */
+  private dropTreasure(realmId: string, c: ChestState) {
+    const m = this.chestsOf(realmId), key = chestKey(c.x, c.y); if (m.get(key) !== c) return;
+    m.delete(key); this.setTiles(realmId, [[c.x, c.y, null]]);
+  }
+  private treasureStep() {
+    this.spentTreasure = 0;
+    for (const [realm, m] of this.chestsBy) for (const c of [...m.values()]) if (c.treasure && c.spent && !c.open) this.dropTreasure(realm, c);
+  }
+  /* the 'treasure' world system (treasure.ts treasureSystem): the realm's dug chests, [x, y, level, trap, opened] */
+  treasureRows(realmId: string): TreasureRow[] {
+    const out: TreasureRow[] = []; if (!this.chestsBy.has(realmId)) return out;
+    for (const c of this.chestsOf(realmId).values()) if (c.treasure) out.push([c.x, c.y, c.treasure, c.trap, c.open || c.spent ? 1 : 0]);
+    return out;
+  }
+  /* before the ground (an opened chest's loot, ground.ts kind 'h', finds its chest shut and opens it again) */
+  restoreTreasure(realmId: string, rows: TreasureRow[]): { restored: number; dropped: number } {
+    const out = { restored: 0, dropped: 0 };
+    if (!this.chestsOn) { out.dropped = rows.length; return out; }
+    const m = this.chestsOf(realmId), w = this.terrain!.world;
+    for (const r of rows) {
+      const ok = Array.isArray(r) && r.slice(0, 3).every(Number.isInteger) && r[0] >= 0 && r[1] >= 0 && r[0] < w.W && r[1] < w.H && r[2] >= 1 && r[2] <= 5 && Number.isFinite(r[3]) && r[3] >= 0 && r[3] <= 200;
+      if (!ok || m.has(chestKey(r[0], r[1]))) { out.dropped++; continue; }
+      const c: ChestState = { i: -1, x: r[0], y: r[1], tier: chestTier(r[2]), trap: r[3], trapMin: 0, mimic: false, open: 0, gone: false, back: 0, mon: 0, treasure: r[2] };
+      if (r[4]) { c.spent = true; this.spentTreasure++; }
+      m.set(chestKey(c.x, c.y), c); this.setTiles(realmId, [[c.x, c.y, this.res!.devices.CH]]); out.restored++;
+    }
+    return out;
   }
   /* ---------- dungeon fixtures (MP-05-09d: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's cages and bowls) ----------
      server/src/world/fixtures.ts holds the rules. A character beside one sends fixture { i } (an index into resources.json
