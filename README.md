@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
+## v0.186 — Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
 
 Online, the dungeon chests' traps can now be found and disarmed as offline (`docs/server/DUNGEON_DEVICES.md`):
 
@@ -192,6 +192,15 @@ Online, the dungeon chests' traps can now be found and disarmed as offline (`doc
 - A mimic you found warns you once before it wakes, and cannot be disarmed. The Lockpicking button now works on the chest beside you.
 
 Not online yet: treasure maps, Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives, hidden creatures and snares.
+
+## v0.185 — Online: venom on blades (MP-05-02c)
+
+Poisoning now works online, as offline. The Poisoning panel applies a poison potion to the blade or point in hand, or to a piece of
+food, in two seconds standing still; the server checks the potion and the target, rolls Poisoning in the potion's window, uses the
+potion (the vial comes back) and loads the weapon with 18 / 16 / 14 / 12 charges by strength (the dagger and the butcher knife two
+more). Every blow that wounds a creature spends a charge and poisons it, ticking like Inflict Poison and credited to you; the charges
+are saved with the weapon. Poisoned food splits off one piece and poisons whoever eats it. Nothing changes offline. Docs
+`docs/server/WEAPON_PROCS.md`; tests `tests/server/unit/venom.test.ts`.
 
 ## v0.184 — Online: creature venom, the cinder flask and the hotbar (MP-05-03b)
 

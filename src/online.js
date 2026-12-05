@@ -638,6 +638,9 @@ function owCombat(p) {
   if (p.k === 'dodged') { floater(p.x, p.y, 'dodged', '#c8c8c8'); return; }
   if (p.k === 'spell' && p.ph) { owSpell(p); return; }   // MP-05-06: your own spell's progress
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
+  /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
+  if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
   if (p.k === 'heal' && t) { if (me && Number.isFinite(p.hp)) P.hp = p.hp; floater(t.x, t.y, '+' + p.amt, '#7ee08a'); FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); refreshHud(); return; }
@@ -1052,6 +1055,23 @@ function owGather(p) {
   if (p.broke) log(p.broke === 'rod' ? 'Your fishing rod snaps.' : 'Your ' + SF.ITEMS[p.broke].n.toLowerCase() + ' breaks.', '#ff6a5a');
   if (p.exhausted) log('The ' + nm() + ' is exhausted.');
 }
+/* ---------- Poisoning online (MP-05-02c): the game's own Poisoning panel; the server checks the potion and the target, times the
+   2 s of work, rolls the skill and loads the blade or the food (combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'spent' }) ---------- */
+function owPoisonApply(d) {
+  if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
+  const pot = P.pack.items.find(i => i.uid === +d.u); if (!pot || !pot.sid) return log('That poison is gone.', '#ffb070');
+  if (d.t === 'weapon') owItemCmd('poison', { item: pot.sid });
+  else { const f = P.pack.items.find(i => i.uid === +d.t); if (!f || !f.sid) return log('That food is gone.', '#ffb070'); owItemCmd('poison', { item: pot.sid, into: f.sid }); }
+  try { closePanel(); } catch (e) { }
+}
+function owCoatNews(p) {
+  if (p.ph === 'begin') P.task = { kind: 'poison', online: true, label: 'Applying poison', t0: GT, t1: GT + (p.dur || 2), still: true, x0: P.x, y0: P.y };
+  if (p.ph === 'charge') { const w = P.equip.weapon; if (w && w.venom) w.venom.charges = p.charges; return; }   // the name's venom count
+  if (p.ph === 'spent') { const w = P.equip.weapon; if (w) delete w.venom; }
+  if (p.ph === 'stop') { const had = P.task && P.task.kind === 'poison'; P.task = null; if (had && p.msg) log(p.msg, '#ffb070'); return; }   // the page may have said it already (moving)
+  if (p.ph === 'done') P.task = null;
+  if (p.msg && p.ph !== 'begin') log(p.msg, p.ph === 'spent' ? '#a8a8a8' : p.success ? '#7be07b' : '#ffb070');
+}
 /* ---------- crafting online (MP-05-05): the game's own crafting panel and repair button; the server checks, rolls and keeps
    everything (craft { k: 'start' | 'made' | 'repaired' | 'stop' }), the page shows the task bar, the log lines and the sounds ---------- */
 const OW_CRAFT_UI = new Set(['ccat', 'crec', 'cback', 'cmat', 'cn', 'cmark']);
@@ -1115,8 +1135,9 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
-  if (fb && ONW.craft && OW_CRAFT_UI.has(fb.dataset.a)) return;
   if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
+  if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
+  if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast

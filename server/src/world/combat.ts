@@ -10,7 +10,7 @@
      · learning: the weapon skill from the hit chance (SF.SK.use), Tactics and Anatomy on a hit (SF.SK.check 0–100), Parrying
        from the parry chance — the same calls the offline game makes, with the server's random stream; stats rise with them.
    Wear (Server Items v1, game.js applyBlow → wear): a weapon that hits loses 25 / its durability, the armour piece that took a
-   blow 0.2, a shield that parried 0.3; at 0 a piece is broken. Not online yet: blade venom (MP-05-02c). Pure: no I/O, no timers; the caller owns time and randomness.
+   blow 0.2, a shield that parried 0.3; at 0 a piece is broken. Blade venom (MP-05-02c) is World's (world.ts venomHit, venom.ts). Pure: no I/O, no timers; the caller owns time and randomness.
    Weapon procs (MP-05-02, Weapon System V1.1, src/procs.js SF.PROC): given a ProcCtx, a landed swing rolls the weapon's one
    automatic proc on the server's stream (speed-normalised chance, per-character cooldown, the swap lock); a 'pre' proc changes this
    very hit (Precision Hit rolls the top of the range, Crushing Blow +50 %, Armour Pierce ignores 30 % of the armour), and Armour
