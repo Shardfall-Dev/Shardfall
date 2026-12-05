@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.174",
+ "build": "0.175",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -50,6 +50,106 @@
    "cour": 0.85,
    "nv": 0.5,
    "flee": 0.15
+  },
+  "archdaemon": {
+   "n": "the Archdaemon",
+   "size": 2.7,
+   "hp": 1600,
+   "speed": 3,
+   "aggro": 13,
+   "leash": 16,
+   "reach": 2.4,
+   "atk": 98,
+   "def": 92,
+   "dmg": [
+    52,
+    72
+   ],
+   "tele": 1.1,
+   "rec": 1.5,
+   "armor": 52,
+   "diff": 99,
+   "ranged2": {
+    "dmg": [
+     46,
+     62
+    ],
+    "range": 10,
+    "tele": 1,
+    "magic": 7
+   },
+   "aoe": 3.2,
+   "loot": {
+    "gold": [
+     1400,
+     2200
+    ],
+    "blood_moss": [
+     6,
+     12
+    ],
+    "black_pearl": [
+     6,
+     12
+    ],
+    "sulfurous_ash": [
+     6,
+     12
+    ],
+    "ore_valorite": [
+     1,
+     3
+    ]
+   },
+   "rare": [
+    [
+     "dragon_helm",
+     0.25
+    ],
+    [
+     "plate_helm",
+     0.4
+    ],
+    [
+     "ring",
+     0.6
+    ],
+    [
+     "necklace",
+     0.5
+    ],
+    [
+     "bracelet",
+     0.5
+    ],
+    [
+     "spellbook",
+     0.4
+    ],
+    [
+     "ore_valorite",
+     0.4
+    ],
+    [
+     "boneharvester",
+     0.2
+    ]
+   ],
+   "f": "daemons",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 1200,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0,
+   "boss": true
   },
   "bandit": {
    "n": "road bandit",
@@ -154,6 +254,87 @@
    "nv": 0.5,
    "flee": 0.15
   },
+  "bellkeeper": {
+   "n": "the Bellkeeper",
+   "size": 2.2,
+   "hp": 450,
+   "speed": 2.6,
+   "aggro": 12,
+   "leash": 14,
+   "reach": 2.6,
+   "atk": 90,
+   "def": 80,
+   "dmg": [
+    52,
+    72
+   ],
+   "tele": 1.2,
+   "rec": 1.3,
+   "armor": 35,
+   "diff": 95,
+   "ward": 40,
+   "wardEvery": 20,
+   "ranged2": {
+    "dmg": [
+     32,
+     48
+    ],
+    "range": 9,
+    "tele": 1
+   },
+   "aoe": 2.6,
+   "loot": {
+    "gold": [
+     300,
+     500
+    ],
+    "bellshard": [
+     3,
+     6
+    ],
+    "blacksalt": [
+     4,
+     8
+    ],
+    "scroll.51": [
+     1,
+     1
+    ],
+    "__mg": 0
+   },
+   "rare": [
+    [
+     "plate_chest",
+     0.5
+    ],
+    [
+     "plate_leggings",
+     0.35
+    ],
+    [
+     "great_helm",
+     0.2
+    ],
+    [
+     "glaive",
+     0.3
+    ]
+   ],
+   "f": "constructs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 600,
+   "cour": 1,
+   "nv": 1,
+   "boss": true
+  },
   "black_bear": {
    "n": "black bear",
    "size": 1.35,
@@ -235,6 +416,79 @@
    "resp": 60,
    "cour": 0.75,
    "nv": 0.3
+  },
+  "captain": {
+   "n": "drowned captain",
+   "size": 1.1,
+   "hp": 160,
+   "speed": 4,
+   "aggro": 8,
+   "leash": 20,
+   "reach": 1.6,
+   "atk": 75,
+   "def": 75,
+   "dmg": [
+    28,
+    40
+   ],
+   "tele": 0.6,
+   "rec": 1.3,
+   "armor": 25,
+   "diff": 85,
+   "loot": {
+    "gold": [
+     60,
+     120
+    ],
+    "bellshard": [
+     1,
+     2
+    ],
+    "draught": [
+     0,
+     2
+    ],
+    "black_pearl": [
+     2,
+     4
+    ],
+    "blood_moss": [
+     1,
+     3
+    ],
+    "__mg": 0
+   },
+   "rare": [
+    [
+     "chain_tunic",
+     0.25
+    ],
+    [
+     "glaive",
+     0.2
+    ],
+    [
+     "crossbow",
+     0.15
+    ],
+    [
+     "heavycrossbow",
+     0.1
+    ]
+   ],
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 12,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 180,
+   "cour": 1,
+   "nv": 1
   },
   "cougar": {
    "n": "cougar",
@@ -347,6 +601,58 @@
    "cour": 0.95,
    "nv": 0.6
   },
+  "daemon": {
+   "n": "daemon",
+   "size": 1.7,
+   "hp": 336,
+   "speed": 3.6,
+   "aggro": 8,
+   "leash": 18,
+   "reach": 1.4,
+   "atk": 78,
+   "def": 78,
+   "dmg": [
+    36,
+    52
+   ],
+   "tele": 0.75,
+   "rec": 1.6,
+   "armor": 58,
+   "diff": 92,
+   "ranged2": {
+    "dmg": [
+     26,
+     38
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 6
+   },
+   "loot": {
+    "gold": [
+     80,
+     200
+    ],
+    "ironbar": [
+     0,
+     2
+    ]
+   },
+   "f": "daemons",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 8,
+   "terr": 10,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 600,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0
+  },
   "deer": {
    "n": "red deer",
    "size": 1.1,
@@ -438,6 +744,15 @@
    "rec": 1.2,
    "armor": 24,
    "diff": 75,
+   "ranged2": {
+    "dmg": [
+     22,
+     32
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 5
+   },
    "loot": {
     "silk": [
      3,
@@ -500,6 +815,79 @@
    "cour": 1,
    "nv": 1
   },
+  "elder_lich": {
+   "n": "elder lich",
+   "size": 1.15,
+   "hp": 380,
+   "speed": 3,
+   "aggro": 12,
+   "leash": 16,
+   "reach": 1.8,
+   "atk": 82,
+   "def": 76,
+   "dmg": [
+    34,
+    48
+   ],
+   "tele": 1,
+   "rec": 1.7,
+   "armor": 40,
+   "diff": 96,
+   "ranged2": {
+    "dmg": [
+     34,
+     48
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 6
+   },
+   "loot": {
+    "gold": [
+     250,
+     420
+    ],
+    "bone": [
+     3,
+     6
+    ],
+    "black_pearl": [
+     1,
+     4
+    ],
+    "sulfurous_ash": [
+     1,
+     4
+    ]
+   },
+   "rare": [
+    [
+     "robe",
+     0.15
+    ],
+    [
+     "spellbook",
+     0.1
+    ],
+    [
+     "ring",
+     0.1
+    ]
+   ],
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 12,
+   "terr": 10,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 600,
+   "cour": 1,
+   "nv": 1
+  },
   "ettin": {
    "n": "ettin",
    "size": 2,
@@ -537,6 +925,89 @@
    "resp": 360,
    "cour": 0.95,
    "nv": 0.6
+  },
+  "false_king": {
+   "n": "the False King",
+   "size": 1.7,
+   "hp": 560,
+   "speed": 2.7,
+   "aggro": 12,
+   "leash": 16,
+   "reach": 2,
+   "atk": 84,
+   "def": 76,
+   "dmg": [
+    42,
+    58
+   ],
+   "tele": 1,
+   "rec": 1.6,
+   "armor": 40,
+   "diff": 92,
+   "ranged2": {
+    "dmg": [
+     24,
+     34
+    ],
+    "range": 8,
+    "tele": 1,
+    "magic": 5
+   },
+   "aoe": 2.4,
+   "loot": {
+    "gold": [
+     250,
+     450
+    ],
+    "bandage": [
+     3,
+     8
+    ],
+    "cloth": [
+     4,
+     10
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.5
+    ],
+    [
+     "necklace",
+     0.4
+    ],
+    [
+     "bracelet",
+     0.35
+    ],
+    [
+     "robe",
+     0.3
+    ],
+    [
+     "cloak",
+     0.3
+    ],
+    [
+     "kryss",
+     0.25
+    ]
+   ],
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 900,
+   "cour": 0.9,
+   "nv": 0.6,
+   "boss": true
   },
   "gargoyle": {
    "n": "gargoyle",
@@ -702,6 +1173,149 @@
    "resp": 150,
    "cour": 0.7,
    "nv": 1
+  },
+  "gilded_wyrm": {
+   "n": "the Gilded Wyrm",
+   "size": 2.6,
+   "hp": 900,
+   "speed": 2.8,
+   "aggro": 12,
+   "leash": 16,
+   "reach": 2.6,
+   "atk": 92,
+   "def": 84,
+   "dmg": [
+    44,
+    60
+   ],
+   "tele": 1.1,
+   "rec": 1.7,
+   "armor": 48,
+   "diff": 97,
+   "ranged2": {
+    "dmg": [
+     22,
+     32
+    ],
+    "range": 7,
+    "tele": 1
+   },
+   "aoe": 2.8,
+   "loot": {
+    "gold": [
+     700,
+     1100
+    ],
+    "hide_spined": [
+     4,
+     8
+    ],
+    "ore_golden": [
+     2,
+     5
+    ],
+    "ore_agapite": [
+     1,
+     3
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.6
+    ],
+    [
+     "necklace",
+     0.5
+    ],
+    [
+     "bracelet",
+     0.45
+    ],
+    [
+     "ore_verite",
+     0.3
+    ],
+    [
+     "ore_valorite",
+     0.08
+    ]
+   ],
+   "f": "predators",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 900,
+   "cour": 0.9,
+   "nv": 0.6,
+   "boss": true
+  },
+  "grave_knight": {
+   "n": "grave knight",
+   "size": 1.1,
+   "hp": 300,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 96,
+   "def": 90,
+   "dmg": [
+    46,
+    66
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 36,
+   "diff": 94,
+   "loot": {
+    "gold": [
+     120,
+     240
+    ],
+    "bone": [
+     3,
+     7
+    ]
+   },
+   "rare": [
+    [
+     "bone_helm",
+     0.08
+    ],
+    [
+     "bone_chest",
+     0.06
+    ],
+    [
+     "bone_arms",
+     0.06
+    ],
+    [
+     "bone_legs",
+     0.06
+    ]
+   ],
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 240,
+   "cour": 1,
+   "nv": 1,
+   "night": true
   },
   "great_hart": {
    "n": "great hart",
@@ -934,6 +1548,90 @@
    "nv": 1,
    "night": true
   },
+  "hollow_mother": {
+   "n": "the Hollow Mother",
+   "size": 2.6,
+   "hp": 700,
+   "speed": 2.4,
+   "aggro": 12,
+   "leash": 16,
+   "reach": 2.4,
+   "atk": 86,
+   "def": 82,
+   "dmg": [
+    40,
+    56
+   ],
+   "tele": 1.3,
+   "rec": 2,
+   "armor": 50,
+   "diff": 96,
+   "ward": 30,
+   "wardEvery": 24,
+   "ranged2": {
+    "dmg": [
+     26,
+     36
+    ],
+    "range": 8,
+    "tele": 1.1
+   },
+   "aoe": 2.8,
+   "loot": {
+    "gold": [
+     350,
+     600
+    ],
+    "ironbar": [
+     6,
+     12
+    ],
+    "ore_verite": [
+     2,
+     5
+    ],
+    "ore_valorite": [
+     0,
+     3
+    ]
+   },
+   "rare": [
+    [
+     "plate_chest",
+     0.45
+    ],
+    [
+     "plate_leggings",
+     0.35
+    ],
+    [
+     "great_helm",
+     0.25
+    ],
+    [
+     "hammer",
+     0.3
+    ],
+    [
+     "pickaxe",
+     0.5
+    ]
+   ],
+   "f": "elementals",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 900,
+   "cour": 1,
+   "nv": 1,
+   "boss": true
+  },
   "horse": {
    "n": "horse",
    "size": 1.5,
@@ -1029,6 +1727,15 @@
    "rec": 1.7,
    "armor": 33,
    "diff": 65,
+   "ranged2": {
+    "dmg": [
+     22,
+     32
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 5
+   },
    "loot": {
     "gold": [
      150,
@@ -1241,6 +1948,12 @@
      2
     ]
    },
+   "rare": [
+    [
+     "waraxe",
+     0.08
+    ]
+   ],
    "f": "orcs",
    "hours": "always",
    "temper": "hostile",
@@ -1315,6 +2028,15 @@
    "rec": 1.3,
    "armor": 24,
    "diff": 45,
+   "ranged2": {
+    "dmg": [
+     18,
+     26
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 4
+   },
    "loot": {
     "gold": [
      20,
@@ -1350,6 +2072,68 @@
    "resp": 150,
    "cour": 0.75,
    "nv": 0.6
+  },
+  "pale_wraith": {
+   "n": "pale wraith",
+   "size": 1,
+   "hp": 150,
+   "speed": 3.6,
+   "aggro": 7,
+   "leash": 18,
+   "reach": 1.3,
+   "atk": 76,
+   "def": 66,
+   "dmg": [
+    34,
+    50
+   ],
+   "tele": 0.5,
+   "rec": 1.1,
+   "armor": 26,
+   "diff": 82,
+   "ranged2": {
+    "dmg": [
+     26,
+     36
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 5
+   },
+   "loot": {
+    "gold": [
+     80,
+     160
+    ],
+    "bone": [
+     2,
+     5
+    ],
+    "nightshade": [
+     0,
+     3
+    ]
+   },
+   "rare": [
+    [
+     "robe",
+     0.06
+    ]
+   ],
+   "f": "undead",
+   "hours": "night",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 14,
+   "social": "swarm",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 300,
+   "cour": 1,
+   "nv": 1,
+   "night": true
   },
   "rat": {
    "n": "dock rat",
@@ -1430,6 +2214,63 @@
    "resp": 150,
    "cour": 0.75,
    "nv": 0.6
+  },
+  "sentinel": {
+   "n": "bell sentinel",
+   "size": 1.3,
+   "hp": 120,
+   "speed": 3.2,
+   "aggro": 6,
+   "leash": 16,
+   "reach": 1.6,
+   "atk": 65,
+   "def": 70,
+   "dmg": [
+    24,
+    36
+   ],
+   "tele": 1.1,
+   "rec": 2.2,
+   "armor": 40,
+   "diff": 75,
+   "ward": 20,
+   "loot": {
+    "ironbar": [
+     1,
+     3
+    ],
+    "bellshard": [
+     0,
+     1
+    ],
+    "gold": [
+     10,
+     30
+    ]
+   },
+   "rare": [
+    [
+     "mace",
+     0.2
+    ],
+    [
+     "waraxe",
+     0.1
+    ]
+   ],
+   "f": "constructs",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 10,
+   "social": "solo",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 120,
+   "cour": 1,
+   "nv": 1
   },
   "sheep": {
    "n": "sheep",
@@ -1530,6 +2371,15 @@
    "rec": 1.1,
    "armor": 24,
    "diff": 55,
+   "ranged2": {
+    "dmg": [
+     18,
+     26
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 4
+   },
    "loot": {
     "gold": [
      16,
@@ -1757,6 +2607,105 @@
    "cour": 0.8,
    "nv": 0.5
   },
+  "sorrow_lich": {
+   "n": "the Lich of Sorrowstone",
+   "size": 2.4,
+   "hp": 1150,
+   "speed": 2.9,
+   "aggro": 13,
+   "leash": 16,
+   "reach": 2,
+   "atk": 96,
+   "def": 88,
+   "dmg": [
+    46,
+    64
+   ],
+   "tele": 1,
+   "rec": 1.5,
+   "armor": 44,
+   "diff": 99,
+   "ranged2": {
+    "dmg": [
+     40,
+     56
+    ],
+    "range": 10,
+    "tele": 1,
+    "magic": 7
+   },
+   "aoe": 3,
+   "loot": {
+    "gold": [
+     900,
+     1400
+    ],
+    "bone": [
+     8,
+     14
+    ],
+    "black_pearl": [
+     4,
+     10
+    ],
+    "nightshade": [
+     4,
+     10
+    ],
+    "sulfurous_ash": [
+     4,
+     10
+    ]
+   },
+   "rare": [
+    [
+     "robe",
+     0.6
+    ],
+    [
+     "cloak",
+     0.5
+    ],
+    [
+     "spellbook",
+     0.4
+    ],
+    [
+     "ring",
+     0.5
+    ],
+    [
+     "necklace",
+     0.4
+    ],
+    [
+     "bone_helm",
+     0.3
+    ],
+    [
+     "ore_verite",
+     0.3
+    ],
+    [
+     "ore_valorite",
+     0.1
+    ]
+   ],
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 8,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 900,
+   "cour": 1,
+   "nv": 1,
+   "boss": true
+  },
   "spider": {
    "n": "mire spider",
    "size": 0.95,
@@ -1923,6 +2872,276 @@
    "nv": 0.9,
    "flee": 0.2
   },
+  "tithe_acolyte": {
+   "n": "Tithe acolyte",
+   "size": 1,
+   "hp": 170,
+   "speed": 4,
+   "aggro": 9,
+   "leash": 20,
+   "reach": 1.4,
+   "atk": 80,
+   "def": 72,
+   "dmg": [
+    32,
+    46
+   ],
+   "tele": 0.5,
+   "rec": 1,
+   "armor": 24,
+   "diff": 80,
+   "loot": {
+    "gold": [
+     60,
+     120
+    ],
+    "bandage": [
+     0,
+     3
+    ]
+   },
+   "purse": [
+    20,
+    60
+   ],
+   "rare": [
+    [
+     "cleaver",
+     0.06
+    ]
+   ],
+   "f": "tithe",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 12,
+   "social": "camp",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 300,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0
+  },
+  "tithe_flayer": {
+   "n": "Tithe flayer",
+   "size": 1,
+   "hp": 150,
+   "speed": 4.6,
+   "aggro": 9,
+   "leash": 20,
+   "reach": 1.4,
+   "atk": 88,
+   "def": 80,
+   "dmg": [
+    28,
+    40
+   ],
+   "tele": 0.4,
+   "rec": 0.8,
+   "armor": 20,
+   "diff": 86,
+   "loot": {
+    "gold": [
+     70,
+     140
+    ],
+    "bandage": [
+     0,
+     2
+    ]
+   },
+   "purse": [
+    20,
+    60
+   ],
+   "rare": [
+    [
+     "butcherknife",
+     0.08
+    ]
+   ],
+   "f": "tithe",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 12,
+   "social": "camp",
+   "grp": [
+    1,
+    2
+   ],
+   "resp": 300,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0
+  },
+  "tithe_high_priest": {
+   "n": "High Priest of the Tithe",
+   "size": 1,
+   "hp": 520,
+   "speed": 3.8,
+   "aggro": 11,
+   "leash": 20,
+   "reach": 1.4,
+   "atk": 92,
+   "def": 86,
+   "dmg": [
+    40,
+    58
+   ],
+   "tele": 0.5,
+   "rec": 1,
+   "armor": 36,
+   "diff": 97,
+   "ranged2": {
+    "dmg": [
+     42,
+     58
+    ],
+    "range": 10,
+    "tele": 1,
+    "magic": 7
+   },
+   "loot": {
+    "gold": [
+     400,
+     700
+    ],
+    "blood_moss": [
+     3,
+     8
+    ],
+    "black_pearl": [
+     3,
+     8
+    ],
+    "nightshade": [
+     3,
+     8
+    ]
+   },
+   "purse": [
+    60,
+    140
+   ],
+   "rare": [
+    [
+     "robe",
+     0.4
+    ],
+    [
+     "closed_helm",
+     0.15
+    ],
+    [
+     "spellbook",
+     0.2
+    ],
+    [
+     "ring",
+     0.25
+    ],
+    [
+     "boneharvester",
+     0.08
+    ]
+   ],
+   "f": "tithe",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 12,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 900,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0
+  },
+  "tithe_priest": {
+   "n": "Tithe-priest",
+   "size": 1,
+   "hp": 210,
+   "speed": 3.8,
+   "aggro": 9,
+   "leash": 20,
+   "reach": 1.4,
+   "atk": 70,
+   "def": 74,
+   "dmg": [
+    20,
+    30
+   ],
+   "tele": 0.5,
+   "rec": 1,
+   "armor": 22,
+   "diff": 90,
+   "ranged2": {
+    "dmg": [
+     36,
+     50
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 6
+   },
+   "loot": {
+    "gold": [
+     110,
+     200
+    ],
+    "blood_moss": [
+     1,
+     4
+    ],
+    "nightshade": [
+     1,
+     4
+    ],
+    "black_pearl": [
+     0,
+     3
+    ]
+   },
+   "purse": [
+    30,
+    80
+   ],
+   "rare": [
+    [
+     "robe",
+     0.1
+    ],
+    [
+     "spellbook",
+     0.05
+    ],
+    [
+     "gnarledstaff",
+     0.04
+    ]
+   ],
+   "f": "tithe",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 10,
+   "terr": 12,
+   "social": "camp",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 420,
+   "cour": 1,
+   "nv": 1,
+   "flee": 0
+  },
   "troll": {
    "n": "troll",
    "size": 1.8,
@@ -2028,6 +3247,15 @@
    "rec": 1.1,
    "armor": 19,
    "diff": 55,
+   "ranged2": {
+    "dmg": [
+     18,
+     26
+    ],
+    "range": 9,
+    "tele": 1,
+    "magic": 4
+   },
    "loot": {
     "gold": [
      16,
@@ -2253,6 +3481,224 @@
    "max": 3,
    "nightMax": 5,
    "region": "graves:540,330"
+  },
+  {
+   "key": "skeleton@46,30",
+   "type": "skeleton",
+   "x": 45.5,
+   "y": 29.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "spider@33,59",
+   "type": "spider",
+   "x": 32.5,
+   "y": 58.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "smuggler@72,22",
+   "type": "smuggler",
+   "x": 71.5,
+   "y": 21.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "skeleton@73,36",
+   "type": "skeleton",
+   "x": 72.5,
+   "y": 35.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "skeleton@60,59",
+   "type": "skeleton",
+   "x": 59.5,
+   "y": 58.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "skeleton@85,39",
+   "type": "skeleton",
+   "x": 84.5,
+   "y": 38.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "spider@55,85",
+   "type": "spider",
+   "x": 54.5,
+   "y": 84.5,
+   "r": 5.5,
+   "max": 2,
+   "region": "dungeon:bell1"
+  },
+  {
+   "key": "skeleton@562,18",
+   "type": "skeleton",
+   "x": 561.5,
+   "y": 17.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "skeleton@550,39",
+   "type": "skeleton",
+   "x": 549.5,
+   "y": 38.5,
+   "r": 2.5,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "sentinel@530,62",
+   "type": "sentinel",
+   "x": 529.5,
+   "y": 61.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "wisp@575,31",
+   "type": "wisp",
+   "x": 574.5,
+   "y": 30.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "sentinel@536,87",
+   "type": "sentinel",
+   "x": 535.5,
+   "y": 86.5,
+   "r": 2.5,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "wisp@554,73",
+   "type": "wisp",
+   "x": 553.5,
+   "y": 72.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "sentinel@558,88",
+   "type": "sentinel",
+   "x": 557.5,
+   "y": 87.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "sentinel@586,66",
+   "type": "sentinel",
+   "x": 585.5,
+   "y": 65.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:bell2"
+  },
+  {
+   "key": "wisp@50,548",
+   "type": "wisp",
+   "x": 49.5,
+   "y": 547.5,
+   "r": 5.5,
+   "max": 2,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "sentinel@73,525",
+   "type": "sentinel",
+   "x": 72.5,
+   "y": 524.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "captain@27,588",
+   "type": "captain",
+   "x": 26.5,
+   "y": 587.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "captain@46,570",
+   "type": "captain",
+   "x": 45.5,
+   "y": 569.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "wisp@81,543",
+   "type": "wisp",
+   "x": 80.5,
+   "y": 542.5,
+   "r": 5,
+   "max": 2,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "sentinel@61,566",
+   "type": "sentinel",
+   "x": 60.5,
+   "y": 565.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "bellkeeper@67,566",
+   "type": "bellkeeper",
+   "x": 66.5,
+   "y": 565.5,
+   "r": 1,
+   "max": 1,
+   "region": "dungeon:bell3",
+   "boss": true,
+   "delay": 600
+  },
+  {
+   "key": "sentinel@80,559",
+   "type": "sentinel",
+   "x": 79.5,
+   "y": 558.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:bell3"
+  },
+  {
+   "key": "wisp@82,576",
+   "type": "wisp",
+   "x": 81.5,
+   "y": 575.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:bell3"
   },
   {
    "key": "boar@1127,826",
@@ -2516,6 +3962,1227 @@
    "nightMax": 1,
    "region": "graves:abeerdoom",
    "delay": 1800
+  },
+  {
+   "key": "ratman@54,1444",
+   "type": "ratman",
+   "x": 53.5,
+   "y": 1443.5,
+   "r": 3.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "ratman@38,1462",
+   "type": "ratman",
+   "x": 37.5,
+   "y": 1461.5,
+   "r": 3.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "lizardman@76,1443",
+   "type": "lizardman",
+   "x": 75.5,
+   "y": 1442.5,
+   "r": 5,
+   "max": 2,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "lizardman@47,1476",
+   "type": "lizardman",
+   "x": 46.5,
+   "y": 1475.5,
+   "r": 2.5,
+   "max": 1,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "earth_elemental@37,1487",
+   "type": "earth_elemental",
+   "x": 36.5,
+   "y": 1486.5,
+   "r": 2.5,
+   "max": 1,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "ratman@75,1457",
+   "type": "ratman",
+   "x": 74.5,
+   "y": 1456.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "lizardman@64,1492",
+   "type": "lizardman",
+   "x": 63.5,
+   "y": 1491.5,
+   "r": 5.5,
+   "max": 2,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "lizardman@82,1482",
+   "type": "lizardman",
+   "x": 81.5,
+   "y": 1481.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "ratman@83,1497",
+   "type": "ratman",
+   "x": 82.5,
+   "y": 1496.5,
+   "r": 4.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd1"
+  },
+  {
+   "key": "ogre@126,1459",
+   "type": "ogre",
+   "x": 125.5,
+   "y": 1458.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "troll@148,1439",
+   "type": "troll",
+   "x": 147.5,
+   "y": 1438.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "earth_elemental@153,1458",
+   "type": "earth_elemental",
+   "x": 152.5,
+   "y": 1457.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "lizardman@172,1441",
+   "type": "lizardman",
+   "x": 171.5,
+   "y": 1440.5,
+   "r": 5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "ogre@139,1480",
+   "type": "ogre",
+   "x": 138.5,
+   "y": 1479.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "troll@165,1479",
+   "type": "troll",
+   "x": 164.5,
+   "y": 1478.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "earth_elemental@153,1496",
+   "type": "earth_elemental",
+   "x": 152.5,
+   "y": 1495.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "lizardman@189,1463",
+   "type": "lizardman",
+   "x": 188.5,
+   "y": 1462.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "ogre@173,1494",
+   "type": "ogre",
+   "x": 172.5,
+   "y": 1493.5,
+   "r": 4.5,
+   "max": 1,
+   "region": "dungeon:hd2"
+  },
+  {
+   "key": "earth_elemental@231,1453",
+   "type": "earth_elemental",
+   "x": 230.5,
+   "y": 1452.5,
+   "r": 2.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "earth_elemental@225,1471",
+   "type": "earth_elemental",
+   "x": 224.5,
+   "y": 1470.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "troll@253,1449",
+   "type": "troll",
+   "x": 252.5,
+   "y": 1448.5,
+   "r": 4.5,
+   "max": 1,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "ogre@273,1442",
+   "type": "ogre",
+   "x": 272.5,
+   "y": 1441.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "earth_elemental@259,1470",
+   "type": "earth_elemental",
+   "x": 258.5,
+   "y": 1469.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "earth_elemental@250,1485",
+   "type": "earth_elemental",
+   "x": 249.5,
+   "y": 1484.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "troll@261,1499",
+   "type": "troll",
+   "x": 260.5,
+   "y": 1498.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:hd3"
+  },
+  {
+   "key": "hollow_mother@283,1492",
+   "type": "hollow_mother",
+   "x": 282.5,
+   "y": 1491.5,
+   "r": 1,
+   "max": 1,
+   "region": "dungeon:hd3",
+   "boss": true,
+   "delay": 600
+  },
+  {
+   "key": "skeleton@335,1448",
+   "type": "skeleton",
+   "x": 334.5,
+   "y": 1447.5,
+   "r": 3.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "ratman@325,1467",
+   "type": "ratman",
+   "x": 324.5,
+   "y": 1466.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "zombie@359,1443",
+   "type": "zombie",
+   "x": 358.5,
+   "y": 1442.5,
+   "r": 4.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "skeleton@344,1463",
+   "type": "skeleton",
+   "x": 343.5,
+   "y": 1462.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "zombie@321,1489",
+   "type": "zombie",
+   "x": 320.5,
+   "y": 1488.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "skeleton@342,1486",
+   "type": "skeleton",
+   "x": 341.5,
+   "y": 1485.5,
+   "r": 2.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "ratman@376,1452",
+   "type": "ratman",
+   "x": 375.5,
+   "y": 1451.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "zombie@376,1484",
+   "type": "zombie",
+   "x": 375.5,
+   "y": 1483.5,
+   "r": 5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:lk1"
+  },
+  {
+   "key": "mummy@422,1451",
+   "type": "mummy",
+   "x": 421.5,
+   "y": 1450.5,
+   "r": 4,
+   "max": 1,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "ghoul@451,1436",
+   "type": "ghoul",
+   "x": 450.5,
+   "y": 1435.5,
+   "r": 5,
+   "max": 2,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "skeletal_mage@427,1468",
+   "type": "skeletal_mage",
+   "x": 426.5,
+   "y": 1467.5,
+   "r": 4.5,
+   "max": 1,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "mummy@476,1431",
+   "type": "mummy",
+   "x": 475.5,
+   "y": 1430.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "ratman@446,1482",
+   "type": "ratman",
+   "x": 445.5,
+   "y": 1481.5,
+   "r": 4.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "mummy@467,1465",
+   "type": "mummy",
+   "x": 466.5,
+   "y": 1464.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "ghoul@459,1485",
+   "type": "ghoul",
+   "x": 458.5,
+   "y": 1484.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "skeletal_mage@485,1478",
+   "type": "skeletal_mage",
+   "x": 484.5,
+   "y": 1477.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "mummy@480,1500",
+   "type": "mummy",
+   "x": 479.5,
+   "y": 1499.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:lk2"
+  },
+  {
+   "key": "wraith@544,1461",
+   "type": "wraith",
+   "x": 543.5,
+   "y": 1460.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:lk3"
+  },
+  {
+   "key": "skeletal_knight@563,1458",
+   "type": "skeletal_knight",
+   "x": 562.5,
+   "y": 1457.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:lk3"
+  },
+  {
+   "key": "mummy@524,1498",
+   "type": "mummy",
+   "x": 523.5,
+   "y": 1497.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:lk3"
+  },
+  {
+   "key": "wraith@551,1481",
+   "type": "wraith",
+   "x": 550.5,
+   "y": 1480.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:lk3"
+  },
+  {
+   "key": "skeletal_knight@579,1455",
+   "type": "skeletal_knight",
+   "x": 578.5,
+   "y": 1454.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:lk3"
+  },
+  {
+   "key": "wraith@545,1496",
+   "type": "wraith",
+   "x": 544.5,
+   "y": 1495.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:lk3"
+  },
+  {
+   "key": "false_king@584,1487",
+   "type": "false_king",
+   "x": 583.5,
+   "y": 1486.5,
+   "r": 1,
+   "max": 1,
+   "region": "dungeon:lk3",
+   "boss": true,
+   "delay": 600
+  },
+  {
+   "key": "alligator@2352,1450",
+   "type": "alligator",
+   "x": 2351.5,
+   "y": 1449.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "lizardman@2382,1439",
+   "type": "lizardman",
+   "x": 2381.5,
+   "y": 1438.5,
+   "r": 5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "giant_serpent@2350,1472",
+   "type": "giant_serpent",
+   "x": 2349.5,
+   "y": 1471.5,
+   "r": 4,
+   "max": 1,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "alligator@2402,1440",
+   "type": "alligator",
+   "x": 2401.5,
+   "y": 1439.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "lizardman@2372,1471",
+   "type": "lizardman",
+   "x": 2371.5,
+   "y": 1470.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "alligator@2407,1456",
+   "type": "alligator",
+   "x": 2406.5,
+   "y": 1455.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "lizardman@2400,1473",
+   "type": "lizardman",
+   "x": 2399.5,
+   "y": 1472.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "giant_serpent@2388,1490",
+   "type": "giant_serpent",
+   "x": 2387.5,
+   "y": 1489.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:gm1"
+  },
+  {
+   "key": "giant_serpent@2452,1447",
+   "type": "giant_serpent",
+   "x": 2451.5,
+   "y": 1446.5,
+   "r": 5,
+   "max": 2,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "ogre@2471,1436",
+   "type": "ogre",
+   "x": 2470.5,
+   "y": 1435.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "giant_serpent@2448,1465",
+   "type": "giant_serpent",
+   "x": 2447.5,
+   "y": 1464.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "alligator@2499,1441",
+   "type": "alligator",
+   "x": 2498.5,
+   "y": 1440.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "ogre@2450,1493",
+   "type": "ogre",
+   "x": 2449.5,
+   "y": 1492.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "giant_serpent@2484,1461",
+   "type": "giant_serpent",
+   "x": 2483.5,
+   "y": 1460.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "ogre@2497,1464",
+   "type": "ogre",
+   "x": 2496.5,
+   "y": 1463.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "giant_serpent@2477,1485",
+   "type": "giant_serpent",
+   "x": 2476.5,
+   "y": 1484.5,
+   "r": 4.5,
+   "max": 1,
+   "region": "dungeon:gm2"
+  },
+  {
+   "key": "giant_serpent@2575,1430",
+   "type": "giant_serpent",
+   "x": 2574.5,
+   "y": 1429.5,
+   "r": 3.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:gm3"
+  },
+  {
+   "key": "ogre@2535,1488",
+   "type": "ogre",
+   "x": 2534.5,
+   "y": 1487.5,
+   "r": 2.5,
+   "max": 1,
+   "region": "dungeon:gm3"
+  },
+  {
+   "key": "giant_serpent@2529,1502",
+   "type": "giant_serpent",
+   "x": 2528.5,
+   "y": 1501.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:gm3"
+  },
+  {
+   "key": "ogre@2549,1482",
+   "type": "ogre",
+   "x": 2548.5,
+   "y": 1481.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:gm3"
+  },
+  {
+   "key": "giant_serpent@2574,1469",
+   "type": "giant_serpent",
+   "x": 2573.5,
+   "y": 1468.5,
+   "r": 2.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:gm3"
+  },
+  {
+   "key": "giant_serpent@2573,1482",
+   "type": "giant_serpent",
+   "x": 2572.5,
+   "y": 1481.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:gm3"
+  },
+  {
+   "key": "gilded_wyrm@2593,1493",
+   "type": "gilded_wyrm",
+   "x": 2592.5,
+   "y": 1492.5,
+   "r": 1,
+   "max": 1,
+   "region": "dungeon:gm3",
+   "boss": true,
+   "delay": 600
+  },
+  {
+   "key": "skeletal_knight@2380,1327",
+   "type": "skeletal_knight",
+   "x": 2379.5,
+   "y": 1326.5,
+   "r": 4,
+   "max": 1,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "mummy@2374,1346",
+   "type": "mummy",
+   "x": 2373.5,
+   "y": 1345.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "ghoul@2356,1375",
+   "type": "ghoul",
+   "x": 2355.5,
+   "y": 1374.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "skeletal_knight@2401,1334",
+   "type": "skeletal_knight",
+   "x": 2400.5,
+   "y": 1333.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "lich@2355,1392",
+   "type": "lich",
+   "x": 2354.5,
+   "y": 1391.5,
+   "r": 4,
+   "max": 1,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "mummy@2390,1362",
+   "type": "mummy",
+   "x": 2389.5,
+   "y": 1361.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "skeletal_knight@2383,1387",
+   "type": "skeletal_knight",
+   "x": 2382.5,
+   "y": 1386.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "mummy@2409,1380",
+   "type": "mummy",
+   "x": 2408.5,
+   "y": 1379.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:sr1"
+  },
+  {
+   "key": "pale_wraith@2446,1350",
+   "type": "pale_wraith",
+   "x": 2445.5,
+   "y": 1349.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "mummy@2471,1338",
+   "type": "mummy",
+   "x": 2470.5,
+   "y": 1337.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "skeletal_knight@2503,1326",
+   "type": "skeletal_knight",
+   "x": 2502.5,
+   "y": 1325.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "lich@2461,1375",
+   "type": "lich",
+   "x": 2460.5,
+   "y": 1374.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "pale_wraith@2488,1356",
+   "type": "pale_wraith",
+   "x": 2487.5,
+   "y": 1355.5,
+   "r": 5,
+   "max": 1,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "skeletal_knight@2477,1387",
+   "type": "skeletal_knight",
+   "x": 2476.5,
+   "y": 1386.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "pale_wraith@2498,1372",
+   "type": "pale_wraith",
+   "x": 2497.5,
+   "y": 1371.5,
+   "r": 5,
+   "max": 2,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "mummy@2504,1393",
+   "type": "mummy",
+   "x": 2503.5,
+   "y": 1392.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:sr2"
+  },
+  {
+   "key": "grave_knight@2556,1345",
+   "type": "grave_knight",
+   "x": 2555.5,
+   "y": 1344.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "skeletal_knight@2558,1359",
+   "type": "skeletal_knight",
+   "x": 2557.5,
+   "y": 1358.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "pale_wraith@2589,1341",
+   "type": "pale_wraith",
+   "x": 2588.5,
+   "y": 1340.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "lich@2581,1357",
+   "type": "lich",
+   "x": 2580.5,
+   "y": 1356.5,
+   "r": 5.5,
+   "max": 2,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "grave_knight@2557,1385",
+   "type": "grave_knight",
+   "x": 2556.5,
+   "y": 1384.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "pale_wraith@2597,1373",
+   "type": "pale_wraith",
+   "x": 2596.5,
+   "y": 1372.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "grave_knight@2593,1387",
+   "type": "grave_knight",
+   "x": 2592.5,
+   "y": 1386.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:sr3"
+  },
+  {
+   "key": "grave_knight@2569,1231",
+   "type": "grave_knight",
+   "x": 2568.5,
+   "y": 1230.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:sr4"
+  },
+  {
+   "key": "elder_lich@2545,1257",
+   "type": "elder_lich",
+   "x": 2544.5,
+   "y": 1256.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:sr4"
+  },
+  {
+   "key": "pale_wraith@2566,1266",
+   "type": "pale_wraith",
+   "x": 2565.5,
+   "y": 1265.5,
+   "r": 3.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sr4"
+  },
+  {
+   "key": "grave_knight@2559,1279",
+   "type": "grave_knight",
+   "x": 2558.5,
+   "y": 1278.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:sr4"
+  },
+  {
+   "key": "elder_lich@2560,1298",
+   "type": "elder_lich",
+   "x": 2559.5,
+   "y": 1297.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:sr4"
+  },
+  {
+   "key": "sorrow_lich@2592,1297",
+   "type": "sorrow_lich",
+   "x": 2591.5,
+   "y": 1296.5,
+   "r": 1,
+   "max": 1,
+   "region": "dungeon:sr4",
+   "boss": true,
+   "delay": 600
+  },
+  {
+   "key": "tithe_acolyte@2472,1232",
+   "type": "tithe_acolyte",
+   "x": 2471.5,
+   "y": 1231.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "gargoyle@2443,1275",
+   "type": "gargoyle",
+   "x": 2442.5,
+   "y": 1274.5,
+   "r": 5,
+   "max": 2,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "tithe_acolyte@2490,1234",
+   "type": "tithe_acolyte",
+   "x": 2489.5,
+   "y": 1233.5,
+   "r": 2.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "stone_gargoyle@2500,1251",
+   "type": "stone_gargoyle",
+   "x": 2499.5,
+   "y": 1250.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "tithe_flayer@2479,1275",
+   "type": "tithe_flayer",
+   "x": 2478.5,
+   "y": 1274.5,
+   "r": 2.5,
+   "max": 1,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "tithe_priest@2471,1291",
+   "type": "tithe_priest",
+   "x": 2470.5,
+   "y": 1290.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "tithe_acolyte@2498,1281",
+   "type": "tithe_acolyte",
+   "x": 2497.5,
+   "y": 1280.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "gargoyle@2496,1295",
+   "type": "gargoyle",
+   "x": 2495.5,
+   "y": 1294.5,
+   "r": 4,
+   "max": 2,
+   "region": "dungeon:wh1"
+  },
+  {
+   "key": "tithe_flayer@2349,1252",
+   "type": "tithe_flayer",
+   "x": 2348.5,
+   "y": 1251.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "tithe_priest@2386,1234",
+   "type": "tithe_priest",
+   "x": 2385.5,
+   "y": 1233.5,
+   "r": 2.5,
+   "max": 1,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "tithe_acolyte@2360,1267",
+   "type": "tithe_acolyte",
+   "x": 2359.5,
+   "y": 1266.5,
+   "r": 5.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "stone_gargoyle@2356,1280",
+   "type": "stone_gargoyle",
+   "x": 2355.5,
+   "y": 1279.5,
+   "r": 2.5,
+   "max": 1,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "tithe_flayer@2344,1297",
+   "type": "tithe_flayer",
+   "x": 2343.5,
+   "y": 1296.5,
+   "r": 3.5,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "dread_spider@2396,1248",
+   "type": "dread_spider",
+   "x": 2395.5,
+   "y": 1247.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "tithe_flayer@2410,1247",
+   "type": "tithe_flayer",
+   "x": 2409.5,
+   "y": 1246.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "tithe_priest@2391,1290",
+   "type": "tithe_priest",
+   "x": 2390.5,
+   "y": 1289.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:wh2"
+  },
+  {
+   "key": "cyclops@2347,1166",
+   "type": "cyclops",
+   "x": 2346.5,
+   "y": 1165.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "tithe_flayer@2386,1135",
+   "type": "tithe_flayer",
+   "x": 2385.5,
+   "y": 1134.5,
+   "r": 3,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "giant_serpent@2342,1188",
+   "type": "giant_serpent",
+   "x": 2341.5,
+   "y": 1187.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "tithe_priest@2353,1202",
+   "type": "tithe_priest",
+   "x": 2352.5,
+   "y": 1201.5,
+   "r": 3,
+   "max": 2,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "ogre@2391,1164",
+   "type": "ogre",
+   "x": 2390.5,
+   "y": 1163.5,
+   "r": 2.5,
+   "max": 2,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "tithe_acolyte@2367,1191",
+   "type": "tithe_acolyte",
+   "x": 2366.5,
+   "y": 1190.5,
+   "r": 4,
+   "max": 2,
+   "pack": 2,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "cyclops@2389,1200",
+   "type": "cyclops",
+   "x": 2388.5,
+   "y": 1199.5,
+   "r": 3.5,
+   "max": 1,
+   "region": "dungeon:wh3"
+  },
+  {
+   "key": "daemon@2462,1172",
+   "type": "daemon",
+   "x": 2461.5,
+   "y": 1171.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:wh4"
+  },
+  {
+   "key": "tithe_high_priest@2437,1200",
+   "type": "tithe_high_priest",
+   "x": 2436.5,
+   "y": 1199.5,
+   "r": 3,
+   "max": 1,
+   "region": "dungeon:wh4"
+  },
+  {
+   "key": "daemon@2498,1139",
+   "type": "daemon",
+   "x": 2497.5,
+   "y": 1138.5,
+   "r": 4.5,
+   "max": 2,
+   "region": "dungeon:wh4"
+  },
+  {
+   "key": "tithe_priest@2501,1160",
+   "type": "tithe_priest",
+   "x": 2500.5,
+   "y": 1159.5,
+   "r": 3.5,
+   "max": 2,
+   "region": "dungeon:wh4"
+  },
+  {
+   "key": "cyclops@2468,1193",
+   "type": "cyclops",
+   "x": 2467.5,
+   "y": 1192.5,
+   "r": 4,
+   "max": 1,
+   "region": "dungeon:wh4"
+  },
+  {
+   "key": "archdaemon@2497,1202",
+   "type": "archdaemon",
+   "x": 2496.5,
+   "y": 1201.5,
+   "r": 1,
+   "max": 1,
+   "region": "dungeon:wh4",
+   "boss": true,
+   "delay": 600
   },
   {
    "key": "deer@242,134",

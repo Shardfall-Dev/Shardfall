@@ -58,6 +58,10 @@ The creature data the rules need (atk, def, dmg, tele, rec, armour, ward, reach,
 | `combat { k: 'tele', a, t, dur }` | a creature winds up |
 | `combat { k: 'hit' \| 'miss' \| 'parry', a, t, dmg, hp, max?, region?, w? }` | a swing or a blow and the target's health after it |
 | `combat { k: 'whiff', a, t }` | a creature's blow that found nobody in reach |
+| `combat { k: 'tele', a, t, dur, mode: 'aoe', r }` / `mode: 'r2'` (MP-05-09) | a boss winds up its area slam (radius `r`) / its bolt |
+| `combat { k: 'blast', a, r }` | the slam lands: every living character within `r` gets its own `hit` / `miss` / `parry` |
+| `combat { k: 'bolt', a, t, x, y, flight }` / `combat { k: 'dodged', a, t, x, y }` | a bolt flies to (x, y) for `flight` s; it strikes a target still within 1.1 tiles of that point (a `hit` / `miss` / `parry`), else it is dodged |
+| `combat { k: 'ward', a, ward }` | a boss's broken ward re-forms; a `hit` carries `ward` when a ward soaked part of it |
 | `combat { k: 'death', t, by, name }` / `combat { k: 'res', t, name }` | a death (creature or character) / a character restored |
 | `gain { skill, value }` / `gain { skill, value, stat, statValue }` | what you learned (only to you) |
 | `state.you { …, hp, hpMax, ghost, armed, war }` | your health, ghost, target and stance (`war` since v8) |
