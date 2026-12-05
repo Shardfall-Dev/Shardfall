@@ -101,7 +101,19 @@
    combat { k: 'boom', a, x, y, r } when it bursts (each creature it burns: combat { k: 'wound', why: 'flask' }). A creature's venom
    reaches the bitten character as combat { k: 'use', id: 'poison', ph: 'poisoned', tier, msg }. The hotbar is kept by the server:
    hotbar { slots } (at most P.HOTBAR_SLOTS entries, each null or { k: 'item' | 'spell' | 'act', id }) replaces it; it is saved
-   with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }. */
+   with the character and comes back as character.hotbar in the welcome. Refusals: combat { k: 'refused', what: 'hotbar', reason }.
+   Since build vNEXT (MP-05-09b, dungeon chests, traps, mimics and levers; no version change; the welcome's
+   authoritative.chests says the server does it): the world's chests (server/data/resources.json chests) are the realm's. A
+   client beside one sends chest { op: 'open', x, y } (the chest's tile): a locked chest needs a lockpick and starts the pick
+   (chest { k: 'pick', x, y, dur }, ended by moving, chest { op: 'stop' } or chest { k: 'stop', reason? }); a picked lock lifts
+   the lid: a trap on it fires (everyone in view: combat { k: 'trap', x, y, t, how: 'boom' | 'needle', dmg? }) and the loot lies
+   in remains at the chest (actor.enter kind 'remains' with chest: true), opened for the picker at once (remains { nid, full,
+   items, open: true, chest: true }); an open chest is reopened the same way and looted with item take / takeall like any
+   remains. It relocks, with a new trap roll, when its remains decay (10 minutes). A mimic chest wakes as a mimic instead.
+   lever { i } throws Liar's Keep's reveal lever i (resources.json devices.levers). What the realm's ground looks like where a
+   device changed it is tiles { set: [[x, y, t], …] } to the whole realm (a mimic's chest gone and back, a false wall opened),
+   and the welcome carries tiles: the same list; the client's prediction walks on it as the server does. Refusals are
+   combat { k: 'refused', what: 'chest' | 'lever', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -119,14 +131,15 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'hotbar'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar'];
+  P.CHEST_OPS = ['open', 'stop'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft'];   // notice: a Game Master message to everyone online (v0.44)
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -188,6 +201,13 @@
       if (has(p, 'mark') && typeof p.mark !== 'boolean') return 'mark must be true or false';
       return null;
     },
+    chest: p => {
+      if (!onlyKeys(p, ['op', 'x', 'y']) || !P.CHEST_OPS.includes(p.op)) return 'op must be one of ' + P.CHEST_OPS.join(', ');
+      if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
+      for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
+      return null;
+    },
+    lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character
       if (!onlyKeys(p, ['slots']) || !Array.isArray(p.slots) || p.slots.length > P.HOTBAR_SLOTS) return 'slots must be a list of at most ' + P.HOTBAR_SLOTS;
       for (const s of p.slots) if (s !== null && !(isObj(s) && onlyKeys(s, ['k', 'id']) && ['item', 'spell', 'act'].includes(s.k) && typeof s.id === 'string' && /^[a-z0-9_.]{1,40}$/.test(s.id))) return "each slot is null or { k: 'item' | 'spell' | 'act', id }";

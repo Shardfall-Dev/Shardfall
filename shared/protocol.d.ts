@@ -15,8 +15,9 @@ export declare const HOTBAR_SLOTS: number;
 export declare const ITEM_OPS: string[];
 export declare const COUNTER_OPS: string[];
 export declare const CAST_OPS: string[];
+export declare const CHEST_OPS: string[];
 export declare const RESERVED: string[];
-export interface ClientMessage { type: 'hello' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'hotbar'; id?: string; p: Record<string, any> }
+export interface ClientMessage { type: 'hello' | 'ping' | 'resync' | 'move' | 'target' | 'war' | 'resurrect' | 'item' | 'counter' | 'say' | 'door' | 'gather' | 'cast' | 'craft' | 'chest' | 'lever' | 'hotbar'; id?: string; p: Record<string, any> }
 export declare function isUuid(s: unknown): s is string;
 export declare function parseClient(text: unknown): { ok: true; msg: ClientMessage } | { ok: false; code: string; message: string; id?: string };
 export declare function parseServer(text: string): { ok: true; msg: any } | { ok: false; code: string };

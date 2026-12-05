@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.181",
+ "build": "0.183",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -50,7 +50,8 @@
    "resp": 240,
    "cour": 0.85,
    "nv": 0.5,
-   "flee": 0.15
+   "flee": 0.15,
+   "cls": "animal"
   },
   "archdaemon": {
    "n": "the Archdaemon",
@@ -254,7 +255,8 @@
    "resp": 300,
    "cour": 0.85,
    "nv": 0.5,
-   "flee": 0.15
+   "flee": 0.15,
+   "cls": "animal"
   },
   "bellkeeper": {
    "n": "the Bellkeeper",
@@ -375,7 +377,8 @@
    "resp": 300,
    "cour": 0.85,
    "nv": 0.5,
-   "flee": 0.15
+   "flee": 0.15,
+   "cls": "animal"
   },
   "boar": {
    "n": "reed boar",
@@ -418,7 +421,8 @@
    ],
    "resp": 60,
    "cour": 0.75,
-   "nv": 0.3
+   "nv": 0.3,
+   "cls": "animal"
   },
   "captain": {
    "n": "drowned captain",
@@ -531,7 +535,8 @@
    "resp": 240,
    "cour": 0.65,
    "nv": 0.9,
-   "flee": 0.2
+   "flee": 0.2,
+   "cls": "animal"
   },
   "cow": {
    "n": "cow",
@@ -566,7 +571,8 @@
    ],
    "resp": 180,
    "cour": 0.08,
-   "nv": 0.4
+   "nv": 0.4,
+   "cls": "animal"
   },
   "cyclops": {
    "n": "cyclops",
@@ -692,7 +698,8 @@
    ],
    "resp": 90,
    "cour": 0.08,
-   "nv": 0.4
+   "nv": 0.4,
+   "cls": "animal"
   },
   "dire_wolf": {
    "n": "dire wolf",
@@ -731,7 +738,8 @@
    "resp": 180,
    "cour": 0.65,
    "nv": 0.9,
-   "flee": 0.2
+   "flee": 0.2,
+   "cls": "animal"
   },
   "dread_spider": {
    "n": "dread spider",
@@ -783,7 +791,8 @@
    ],
    "resp": 420,
    "cour": 0.7,
-   "nv": 1
+   "nv": 1,
+   "cls": "animal"
   },
   "earth_elemental": {
    "n": "earth elemental",
@@ -1196,7 +1205,8 @@
    ],
    "resp": 150,
    "cour": 0.7,
-   "nv": 1
+   "nv": 1,
+   "cls": "animal"
   },
   "gilded_wyrm": {
    "n": "the Gilded Wyrm",
@@ -1380,7 +1390,8 @@
    ],
    "resp": 90,
    "cour": 0.08,
-   "nv": 0.4
+   "nv": 0.4,
+   "cls": "animal"
   },
   "grey_wolf": {
    "n": "grey wolf",
@@ -1420,7 +1431,8 @@
    "resp": 120,
    "cour": 0.65,
    "nv": 0.9,
-   "flee": 0.2
+   "flee": 0.2,
+   "cls": "animal"
   },
   "grizzly_bear": {
    "n": "grizzly bear",
@@ -1460,7 +1472,8 @@
    "resp": 420,
    "cour": 0.85,
    "nv": 0.5,
-   "flee": 0.15
+   "flee": 0.15,
+   "cls": "animal"
   },
   "hare": {
    "n": "brown hare",
@@ -1494,7 +1507,8 @@
    ],
    "resp": 50,
    "cour": 0.02,
-   "nv": 0.3
+   "nv": 0.3,
+   "cls": "animal"
   },
   "harpy": {
    "n": "harpy",
@@ -1699,7 +1713,8 @@
    ],
    "resp": 180,
    "cour": 0.08,
-   "nv": 0.4
+   "nv": 0.4,
+   "cls": "animal"
   },
   "hound": {
    "n": "marsh hound",
@@ -1742,7 +1757,8 @@
    "resp": 70,
    "cour": 0.6,
    "nv": 0.85,
-   "flee": 0.2
+   "flee": 0.2,
+   "cls": "animal"
   },
   "lich": {
    "n": "lich",
@@ -1837,6 +1853,63 @@
    "resp": 150,
    "cour": 0.7,
    "nv": 0.7
+  },
+  "mimic": {
+   "n": "mimic",
+   "size": 1,
+   "hp": 110,
+   "speed": 3,
+   "aggro": 8,
+   "leash": 14,
+   "reach": 1.4,
+   "atk": 66,
+   "def": 62,
+   "dmg": [
+    22,
+    32
+   ],
+   "tele": 0.55,
+   "rec": 1.3,
+   "armor": 24,
+   "diff": 66,
+   "loot": {
+    "gold": [
+     60,
+     160
+    ],
+    "lockpick": [
+     0,
+     2
+    ]
+   },
+   "rare": [
+    [
+     "ring",
+     0.2
+    ],
+    [
+     "necklace",
+     0.12
+    ],
+    [
+     "bracelet",
+     0.12
+    ]
+   ],
+   "f": "undead",
+   "hours": "always",
+   "temper": "hostile",
+   "hear": 6,
+   "terr": 6,
+   "social": "solo",
+   "grp": [
+    1,
+    1
+   ],
+   "resp": 0,
+   "cour": 1,
+   "nv": 1,
+   "night": true
   },
   "mummy": {
    "n": "mummy",
@@ -2213,7 +2286,8 @@
    ],
    "resp": 40,
    "cour": 0.3,
-   "nv": 0.8
+   "nv": 0.8,
+   "cls": "animal"
   },
   "ratman": {
    "n": "ratman",
@@ -2348,7 +2422,8 @@
    ],
    "resp": 150,
    "cour": 0.08,
-   "nv": 0.4
+   "nv": 0.4,
+   "cls": "animal"
   },
   "skeletal_knight": {
    "n": "skeletal knight",
@@ -2655,7 +2730,8 @@
    ],
    "resp": 70,
    "cour": 0.8,
-   "nv": 0.5
+   "nv": 0.5,
+   "cls": "animal"
   },
   "sorrow_lich": {
    "n": "the Lich of Sorrowstone",
@@ -2806,7 +2882,8 @@
    ],
    "resp": 70,
    "cour": 0.6,
-   "nv": 1
+   "nv": 1,
+   "cls": "animal"
   },
   "stone_gargoyle": {
    "n": "stone gargoyle",
@@ -2928,7 +3005,8 @@
    "resp": 120,
    "cour": 0.65,
    "nv": 0.9,
-   "flee": 0.2
+   "flee": 0.2,
+   "cls": "animal"
   },
   "tithe_acolyte": {
    "n": "Tithe acolyte",
@@ -18253,6 +18331,38 @@
    "r": 14,
    "max": 2,
    "region": "wild:crown2,4"
+  },
+  {
+   "key": "mimic:441,1485",
+   "type": "mimic",
+   "x": 441.5,
+   "y": 1485.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "mimic:416,1452",
+   "type": "mimic",
+   "x": 416.5,
+   "y": 1452.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "mimic:574,1455",
+   "type": "mimic",
+   "x": 574.5,
+   "y": 1455.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "mimic:558,1459",
+   "type": "mimic",
+   "x": 558.5,
+   "y": 1459.5,
+   "r": 1,
+   "max": 0
   }
  ],
  "note": "Generated by tools/export-world.py from the game build. Do not edit by hand."

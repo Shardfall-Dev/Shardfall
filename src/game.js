@@ -1381,7 +1381,7 @@ const RES = new Map();
 /* ---- Sunken Bell: three levels with two surface exits ---- */
 const STAIRS = [], CHESTS = new Map(), VOID = new Uint8Array(W * H);
 /* dungeon chests of the second and third tier are trapped half the time (power 40 / 70): Detecting Hidden finds it, Remove Trap clears it */
-function chestTrapRoll(c) { c.trap = c.tier >= 1 && R() < .5 ? [0, 40, 70][c.tier] : 0; c.trapSeen = false; return c; }
+function chestTrapRoll(c) { c.trap = Math.max(c.trapMin || 0, c.tier >= 1 && R() < .5 ? [0, 40, 70][c.tier] : 0); c.trapSeen = false; return c; }   // MP-05-09b: a dungeon chest's floor (trapMin) holds when it relocks
 function placeChest(x, y, tier) { for (let k = 0; k < 8; k++) { const xx = x + (k % 3) - 1, yy = y + Math.floor(k / 3) - 1; const t = tAt(xx, yy); if (!BLK[t] && t !== T.WA && t !== T.SD && t !== T.SU) { tSet(xx, yy, T.CH); CHESTS.set(yy * W + xx, chestTrapRoll({ x: xx, y: yy, tier, open: false, refill: 0 })); return; } } }
 function genDungeon(r, carve) {
   const rooms = {};
