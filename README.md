@@ -193,13 +193,20 @@ Online, caring for pets is now the server's, on the offline game's rules (`docs/
 - **Herding:** with a shepherd's crook, Herd on a wild animal, then tap where it should go.
 - The pet panel shows your pet's mood. Lore and Herd are on a tameable creature's panel. Healing spells on pets are not online yet.
 
-## v0.197 — Online: taming and pets (MP-05-07)
+## vNEXT — Online: taming and pets (MP-05-07)
 
 Online, Animal Taming and pets are now the server's, on the offline game's rules (`docs/server/PETS.md`):
 
 - **Taming:** select a creature that can be tamed and press Tame (or use Animal Taming). Stand still for 4 seconds while it holds still; the skill check can teach Animal Taming. A failure can anger the beast. Up to five pets.
 - **Pets** follow you (through stairs and recalls), stay, or attack the creature you select ("Pets attack"). They fight with their own numbers, the creature turns on them, and a pet can die. Dismiss lets one go.
 - **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
+
+## v0.197 — Online: Wyrmhold's blood channels slow waders (MP-05-09g)
+
+**Blood channels** in Wyrmhold now slow you online as they do offline: wading through one of the gutters on the Slaughter Pits or
+the level below cuts your pace by a quarter until you step out. The server and your own screen slow you on exactly the same
+steps, so there is no rubber-banding at the edge of a channel. Creatures are not slowed. Nothing changes offline. Docs
+`docs/server/DUNGEON_DEVICES.md` "Blood channels"; test `tests/server/unit/wades.test.ts`.
 
 ## v0.196 — Online: treasure maps (MP-05-09f)
 

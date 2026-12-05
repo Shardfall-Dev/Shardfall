@@ -17,7 +17,10 @@
    door blocks canStand exactly as game.js colBlocked does, for characters and creatures alike.
    Fields (MP-05-06b): the solid magic fields standing in a realm (Wall of Stone, Wall of Aether) are live state too (world.fld:
    tile key → 1 blocks walking, 2 blocks walking and sight), set by setFields; as game.js canStand (fieldBlocks), a body is
-   refused when its centre's tile holds one. Never in the hash. */
+   refused when its centre's tile holds one. Never in the hash.
+   Wades (MP-05-09g): ground that slows whoever walks through it (Wyrmhold's blood channels, src/wyrmhold.js WHS.channels) as
+   half-open boxes [x0, y0, x1, y1], set by setWades from server/data/resources.json `wades`; shared/movement.js reads wadeAt.
+   They never block anything and are not in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -67,6 +70,13 @@
     const m = new Map(); for (const f of list || []) { if (!Array.isArray(f) || !Number.isInteger(f[0]) || !Number.isInteger(f[1])) continue; const k = f[1] * w.W + f[0]; m.set(k, Math.max(m.get(k) || 0, f[2] ? 2 : 1)); }
     w.fld = m; return m.size;
   };
+  /* setWades(world, list) — MP-05-09g: the boxes [[x0, y0, x1, y1], …] that slow a wader; replaces the last list. Set on the
+     ground before realm views are made (view shares it). wadeAt(world, x, y): does (x, y) stand in one? */
+  C.setWades = function (w, list) {
+    const out = []; for (const r of list || []) { if (!Array.isArray(r) || r.length < 4) continue; const b = r.slice(0, 4).map(Number); if (b.every(Number.isFinite) && b[2] > b[0] && b[3] > b[1]) out.push(b); }
+    w.wade = out; return out.length;
+  };
+  C.wadeAt = function (w, x, y) { const l = w.wade; if (!l || !l.length) return false; for (const r of l) if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return true; return false; };
   C.fieldAt = (w, x, y) => w.fld && w.fld.size ? w.fld.get(Math.floor(y) * w.W + Math.floor(x)) || 0 : 0;
   /* setTile(world, x, y, t) — MP-05-09b: this world (a realm's view, or the client's prediction) stands on tile t at (x, y) in
      place of the ground's own: a sprung mimic leaves floor where its chest stood, a lever opens a false wall. t null puts the

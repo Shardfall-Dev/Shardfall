@@ -21765,7 +21765,10 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    door blocks canStand exactly as game.js colBlocked does, for characters and creatures alike.
    Fields (MP-05-06b): the solid magic fields standing in a realm (Wall of Stone, Wall of Aether) are live state too (world.fld:
    tile key → 1 blocks walking, 2 blocks walking and sight), set by setFields; as game.js canStand (fieldBlocks), a body is
-   refused when its centre's tile holds one. Never in the hash. */
+   refused when its centre's tile holds one. Never in the hash.
+   Wades (MP-05-09g): ground that slows whoever walks through it (Wyrmhold's blood channels, src/wyrmhold.js WHS.channels) as
+   half-open boxes [x0, y0, x1, y1], set by setWades from server/data/resources.json `wades`; shared/movement.js reads wadeAt.
+   They never block anything and are not in the hash. */
 (function (root, factory) {
   const C = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = C; else root.SF_COLLISION = C;
@@ -21815,6 +21818,13 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     const m = new Map(); for (const f of list || []) { if (!Array.isArray(f) || !Number.isInteger(f[0]) || !Number.isInteger(f[1])) continue; const k = f[1] * w.W + f[0]; m.set(k, Math.max(m.get(k) || 0, f[2] ? 2 : 1)); }
     w.fld = m; return m.size;
   };
+  /* setWades(world, list) — MP-05-09g: the boxes [[x0, y0, x1, y1], …] that slow a wader; replaces the last list. Set on the
+     ground before realm views are made (view shares it). wadeAt(world, x, y): does (x, y) stand in one? */
+  C.setWades = function (w, list) {
+    const out = []; for (const r of list || []) { if (!Array.isArray(r) || r.length < 4) continue; const b = r.slice(0, 4).map(Number); if (b.every(Number.isFinite) && b[2] > b[0] && b[3] > b[1]) out.push(b); }
+    w.wade = out; return out.length;
+  };
+  C.wadeAt = function (w, x, y) { const l = w.wade; if (!l || !l.length) return false; for (const r of l) if (x >= r[0] && x < r[2] && y >= r[1] && y < r[3]) return true; return false; };
   C.fieldAt = (w, x, y) => w.fld && w.fld.size ? w.fld.get(Math.floor(y) * w.W + Math.floor(x)) || 0 : 0;
   /* setTile(world, x, y, t) — MP-05-09b: this world (a realm's view, or the client's prediction) stands on tile t at (x, y) in
      place of the ground's own: a sprung mimic leaves floor where its chest stood, a lever opens a false wall. t null puts the
@@ -21909,7 +21919,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
 /* Shardfall movement step — what one 50 ms step of a walking player does, as a pure function shared by the game server
    (authoritative) and the online client (prediction). It is src/game.js playerMove for the online subset: walk and sprint
    speeds from the rules (SF.WALK, SF.SPRINT × the game's MOVE_SCALE), the slower pace below a quarter stick, armour speed
-   and encumbrance (SF.EQ), shallows slowing to 80 %, the axis-separated slide on shared/collision.js, sprint stamina drain and
+   and encumbrance (SF.EQ), shallows slowing to 80 %, Wyrmhold's blood channels slowing by a quarter, the axis-separated slide on shared/collision.js, sprint stamina drain and
    regeneration, and the game's 8-way facing with its hysteresis. UMD: CommonJS in node, SF_MOVEMENT in the browser.
    What the client may send is only an intent — a direction, how far the stick is pushed, sprint on or off. Where the character
    ends up, how fast it went and what it cost is computed here, on the server, from the server's own state. */
@@ -21922,6 +21932,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
   M.MOVE_SCALE = 1.0;         // = SF.MOVE_SCALE (src/rules.js), the one world speed constant: rules speeds (m/s) onto the tile scale (1.5 before v0.82)
   M.SHALLOWS = 9;             // T.SH
+  M.WADE = .25;               // = SF.TRAP.slow: wading a blood channel (shared/collision.js wadeAt, MP-05-09g) as src/wyrmhold.js whTick's trap slow
   M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
   const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 
@@ -21956,6 +21967,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     let sp = (sprint ? ctx.sprint : ctx.walk) * (i.want > .25 ? 1 : .6) * M.MOVE_SCALE;
     sp *= (1 - (ctx.armourSpd || 0)) * ctx.enc.speed;
     if (COL.tileAt(world, Math.floor(s.x), Math.floor(s.y)) === M.SHALLOWS) sp *= .8;
+    if (COL.wadeAt && COL.wadeAt(world, s.x, s.y)) sp *= 1 - M.WADE;   // MP-05-09g: a blood channel slows the wader while it stands in one
     const dx = i.x * sp * dt, dy = i.y * sp * dt;
     const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
@@ -21985,7 +21997,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.197","protocol":8,"rules":"47b92a0c2845ec1f5dd0ce3625ce773c63752c47a53fff35a6cf2217b8202ea1"};
+const SF_RELEASE = {"build":"0.197","protocol":8,"rules":"995c21585f0890cb002fa64234895106d7418efdceef5d05ce68dc89175e1e78"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22380,8 +22392,10 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource() };
 }
+/* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
+function onWadeSource() { const r = v => Math.round(v * 100) / 100; return typeof WHS !== 'undefined' ? WHS.channels.map(c => [r(c.x0), r(c.y0), r(c.x1), r(c.y1)]) : []; }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
    piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives' cages and offering bowls ([kind, x, y, zone]); what each
    level's fixtures pay and wake (GM_LEVEL, SR_LEVEL, WH_LEVEL), and the grave goods and the captives' thanks */
@@ -22499,6 +22513,7 @@ function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
   genWorld(); buildTiles(); buildMini(); resize();
   const world = SF_COLLISION.makeWorld(onWorldSource());
+  SF_COLLISION.setWades(world, w.world.wades);   // MP-05-09g: the blood channels the server slows waders in (none from a server without them)
   if (SF_COLLISION.hash(world) !== w.world.hash) { L.note = 'This copy of the game is out of date for the server (the world differs). Reload the page to update.'; return false; }
   const ch = w.character, you = w.you;
   P = newChar({ name: ch.name, str: ch.stats.str, dex: ch.stats.dex, int: ch.stats.int, skills: {}, look: ch.appearance });
