@@ -12,14 +12,22 @@
        PLAIN_NAME. The mark is an item property, saved with the rune like any other (game.items.props).
      · Rune Recall (magery.32): the release names a marked rune; the caster is moved to the mark (and keeps the rune). travelCheck:
        not a ghost, not over the carrying limit, not held by a Paralyzing Blow, and the mark must still be ground to stand on.
-   A refused release leaves the spell held, as every other release. Pure helpers here; World (world.ts travel) owns the move. */
+     · Rune Gate (magery.52): the release names a marked rune; travelCheck as Recall, then a pair of gate mouths opens for
+       MG.GATE_LIFE (30 s): one where the caster stands, one at the mark. The gate is the realm's, not the caster's: anyone living
+       (the caster too, any other character) standing in a mouth is asked "Step through?" by the page and answers gate { id };
+       the server checks again (the gate still open, the traveller within GATE.REACH of a mouth, travelCheck for the far mouth)
+       and lands the traveller on the nearest free legal point beside the far mouth (magic.js landingSpot: the rings LAND_RINGS
+       in LAND_DIRS, standable ground on the same level, in sight of the mouth, nobody standing there), the mouth itself as the
+       last resort. Everyone in the realm hears the gate open (combat { k: 'gate', id, a, b, ttl, by }), like a door, and the
+       welcome and a resync carry the open ones (gates). Gates are live state and are not saved. Dispel Field closing a mouth
+       comes with the fields.
+   A refused release leaves the spell held, as every other release. Pure helpers here; World (world.ts travel, gate) owns the move. */
 import COL = require('../../../shared/collision');
-import { ONLINE_EFFECTS, OFFLINE_SPELLS } from './magic';
+import { ONLINE_EFFECTS } from './magic';
 
 export const TRAVEL_EFFECTS = new Set(['movement', 'travel', 'travel_preparation']);
 export const GATE_SPELL = 'magery.52';
 for (const e of TRAVEL_EFFECTS) ONLINE_EFFECTS.add(e);
-OFFLINE_SPELLS.add(GATE_SPELL);
 export const TRAVEL = { OCCUPIED: .55, NAME_MAX: 48, PLAIN_NAME: 'a marked place' };
 export type Pocket = [number, number, number, string];
 
@@ -57,3 +65,26 @@ export function runeOf(ch: any, sid: unknown): { it: any } | { why: string } {
 /* a mark as stored on the rune: the caster's exact point (ground it stood on, so Recall lands there) */
 export const markOf = (x: number, y: number, name: unknown) => ({ x, y, name: markName(name) });
 export const validMark = (m: any) => !!m && Number.isFinite(m.x) && Number.isFinite(m.y);
+
+/* Rune Gate: a pair of mouths in one realm, open until 'until' (world seconds) */
+export interface Gate { id: number; a: { x: number; y: number }; b: { x: number; y: number }; until: number; by: number }
+export const GATE = { REACH: .8, LAND_RINGS: [.7, 1, 1.4, 1.8, 2.2], LAND_DIRS: [[1, 1], [1, 0], [0, 1], [1, -1], [-1, 1], [0, -1], [-1, 0], [-1, -1]] as [number, number][] };
+const pocketOf = (pockets: Pocket[], x: number, y: number) => pockets.findIndex(L => x >= L[0] && x < L[0] + L[2] && y >= L[1] && y < L[1] + L[2]);
+/* the mouth a traveller stands in (within REACH), and the far one; null when none */
+export function mouthOf(g: Gate, x: number, y: number): { from: 'a' | 'b'; to: { x: number; y: number } } | null {
+  const da = Math.hypot(g.a.x - x, g.a.y - y), db = Math.hypot(g.b.x - x, g.b.y - y);
+  if (Math.min(da, db) > GATE.REACH) return null;
+  return da <= db ? { from: 'a', to: g.b } : { from: 'b', to: g.a };
+}
+/* magic.js landingSpot: the nearest free legal point beside the mouth (same level, in sight of it, nobody there); the mouth itself
+   (ground travelRefusal checked) when every ring point is taken. los and occupied are the world's. */
+export function landingSpot(w: COL.World, pockets: Pocket[], m: { x: number; y: number }, los: (x: number, y: number) => boolean, occupied: (x: number, y: number) => boolean): { x: number; y: number } {
+  const lv = pocketOf(pockets, Math.floor(m.x), Math.floor(m.y));
+  for (const r of GATE.LAND_RINGS) for (const [dx, dy] of GATE.LAND_DIRS) {
+    const k = r / Math.hypot(dx, dy), x = m.x + dx * k, y = m.y + dy * k;
+    if (!(x >= 0 && y >= 0 && x < w.W && y < w.H) || !COL.canStand(w, x, y) || onStair(w, x, y)) continue;
+    if (pocketOf(pockets, Math.floor(x), Math.floor(y)) !== lv || !los(x, y) || occupied(x, y)) continue;
+    return { x, y };
+  }
+  return { x: m.x, y: m.y };
+}
