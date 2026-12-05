@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.182 — Online: the weapons' own numbers
+
+Online fights now use every weapon's innate property, as offline (MP-05-02b). The broadsword's and scepter's skill bonuses, the
+pike's and bows' point-blank penalty, the scimitar's cut on the move, the mace's reliable roll, the metal's extra damage (also on a
+Riposte), the cleaver, executioner's axe, halberd and skinning-knife bonuses, the hammers' and crossbow's armour penetration, the
+katana's quick recovery after a miss, the short bow's faster aim and the crescent blade's and scythe's wide arc all count on the
+server. The online swing timer is now Weapon System V1.1's (each weapon's own interval, Dexterity and stamina), and each swing costs
+the weapon's stamina. The exported creature list marks animals for the skinning knife. Nothing changes offline. Docs
+`docs/server/WEAPON_PROCS.md`; tests `tests/server/unit/innate.test.ts`.
+
 ## v0.181 — Online: poison and cures (MP-05-06b)
 
 Online, the poison spells now work as offline (`docs/server/MAGIC.md`):
