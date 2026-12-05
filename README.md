@@ -192,7 +192,7 @@ Online, the two guild quests at Saltmarsh Quay now work too, on the offline game
 - While the work is open Dena lends a pick at the marked faces and Mara lends her tongs at her own anvil, as offline; nothing of yours wears out with them.
 - Each reward is paid once, saved together with the items. The beacon quest (A Light for the Quay) is not online yet.
 
-## vNEXT — Online: Abeerdoom's tutorial quests (MP-05-10)
+## v0.200 — Online: Abeerdoom's tutorial quests (MP-05-10)
 
 Online, the optional quests of Abeerdoom are the server's, on the offline game's rules (`docs/server/QUESTS.md`):
 
