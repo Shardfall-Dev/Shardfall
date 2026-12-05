@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.183",
+ "build": "0.184",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -768,6 +768,10 @@
     "tele": 1,
     "magic": 5
    },
+   "poison": [
+    4,
+    0.4
+   ],
    "loot": {
     "silk": [
      3,
@@ -1136,6 +1140,10 @@
    "rec": 1.8,
    "armor": 20,
    "diff": 88,
+   "poison": [
+    3,
+    0.35
+   ],
    "loot": {
     "gold": [
      18,
@@ -1175,6 +1183,10 @@
    "rec": 1.2,
    "armor": 12,
    "diff": 65,
+   "poison": [
+    2,
+    0.35
+   ],
    "loot": {
     "silk": [
      3,
@@ -1222,6 +1234,10 @@
     "range": 7,
     "tele": 1
    },
+   "poison": [
+    4,
+    0.4
+   ],
    "aoe": 2.8,
    "loot": {
     "gold": [
@@ -2587,6 +2603,10 @@
    "rec": 1.4,
    "armor": 2,
    "diff": 30,
+   "poison": [
+    1,
+    0.25
+   ],
    "loot": {
     "gold": [
      0,
@@ -2831,6 +2851,10 @@
    "rec": 1.1,
    "armor": 8,
    "diff": 55,
+   "poison": [
+    1,
+    0.35
+   ],
    "loot": {
     "silk": [
      2,

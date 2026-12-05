@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.184 — Online: creature venom, the cinder flask and the hotbar (MP-05-03b)
+
+Online, three more things work as offline (`docs/server/USE.md`):
+
+- **Creature venom**: a mire spider, giant spider, dread spider, bog slime or giant serpent poisons you by its own chance when one of its blows wounds you (`MON[type].poison`, now in the exported species). The poison ticks, and bandages, antidotes and Cure Venom clear it, as before.
+- **Cinder flask**: tap the ground within 9 m (and in sight) to throw it. It is spent when thrown, shares the potion gap and has its own 14 s cooldown; 1.3 s later it bursts and burns every creature within 2.4 m for 15 + 5 × Alchemy / 100 (the thrower takes half when standing in it). Everyone in view sees it fly and burst. It never hurts another character (PvP waits for the law).
+- **The hotbar is kept by the server**: a change on the page is sent (`hotbar { slots }`, checked once a second), saved with the character's position and given back on the next visit, also after a quick reconnect.
+
+Not online yet: venom on weapons (Poisoning, MP-05-02c) and pets as patients (Veterinary, with taming).
+
 ## v0.183 — Online: chests, traps, mimics and levers
 
 Online characters can now open the world's chests (MP-05-09b, first group of the dungeon devices; `docs/server/DUNGEON_DEVICES.md`). The 112 chests of the world (every dungeon's and the overworld's) are exported with the resource layer into `server/data/resources.json` by `tools/export-world.py`, with Liar's Keep's four mimics, its reveal levers and false walls.

@@ -115,7 +115,7 @@ test('potions: a draught heals, tonics restore stamina and mana, each family has
   assert.equal(w.item('Brew', { op: 'use', item: s.sid }), null); assert.equal(a.s.stam, Math.min(a.ctx.stamMax, 1 + SF.CONSUMABLES.stamtonic.stam));
   steps(w, SF.CONSUME_GAP + .1);
   assert.equal(w.item('Brew', { op: 'use', item: m.sid }), null); assert.equal(a.mana, Math.min(SF.maxMana(a.ch), SF.CONSUMABLES.manatonic.mana));
-  assert.equal(w.item('Brew', { op: 'use', item: c.sid }), 'Thrown flasks are not online yet.');
+  assert.match(w.item('Brew', { op: 'use', item: c.sid })!, /Choose the ground/);   // MP-05-03b: a flask needs a point
   steps(w, SF.CONSUMABLES.draught.cd); assert.equal(w.item('Brew', { op: 'use', item: d.sid }), null);
   /* a reconnect (a new actor for the same character) keeps the cooldown */
   w.remove('Brew'); const a2 = join(w, 'Brew', o.x, o.y, a.ch);
