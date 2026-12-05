@@ -5399,24 +5399,38 @@ function onRunning() {
 for (const t of ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click']) document.addEventListener(t, ensure, true);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { cancelPending(); stopCat('amb'); if (ctx && ctx.state === 'running' && ctx.suspend) ctx.suspend().catch(() => { }); }
-  else if (ctx && ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => { });   // iOS may refuse until the next gesture; ensure() retries then
+  else { if (ctx && ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => { }); pfResume(); }   // iOS may refuse until the next gesture; ensure() retries then
 });
 
 function b64bytes(s) { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
 /* web build: after the first gesture, quietly download every small take (about 2 MB in all) a few at a time,
-   so a sound heard for the first time is ready for its moment; decoding still waits until it is played */
+   so a sound heard for the first time is ready for its moment; decoding still waits until it is played.
+   The queue waits while the page is hidden or the device offline (no phone data spent in the background, no load
+   started into a dead network) and its fetches are aborted when the page is left: a fetch the browser cuts off by a
+   navigation fails noisily (Safari/WebKit logs "… due to access control checks" for each), an aborted one quietly. */
 const takeBytes = new Map();     // web path -> Promise of bytes
-function webBytes(url) { let p = takeBytes.get(url); if (!p) { p = fetchBytes(url); takeBytes.set(url, p); p.catch(() => takeBytes.delete(url)); } return p; }
-let prefetched = false;
+function webBytes(url, signal) { let p = takeBytes.get(url); if (!p) { p = fetchBytes(url, signal); takeBytes.set(url, p); p.catch(() => takeBytes.delete(url)); } return p; }
+let prefetched = false, pfQueue = [], pfStop = null, pfIdle = 0;
+const pfPaused = () => document.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false);
+function pfNext() {
+  if (!pfStop || pfStop.signal.aborted) return;
+  if (pfPaused()) { pfIdle++; return; }   // this chain rests until the page is back and online (pfResume)
+  const u = pfQueue.shift(); if (u) webBytes(u, pfStop.signal).then(pfNext, pfNext);
+}
+function pfResume() { if (pfPaused()) return; const n = pfIdle; pfIdle = 0; for (let i = 0; i < n; i++) pfNext(); }
 function prefetchTakes() {
-  if (prefetched || !WEB || !AAC || !CAN_FETCH || typeof fetch === 'undefined') return; prefetched = true;
-  const q = Object.keys(MAN.dur || {}).map(rel => WEB + rel.replace(/\.wav$/, '.m4a'));
-  const next = () => { const u = q.shift(); if (u) webBytes(u).then(next, next); };
-  setTimeout(() => { for (let i = 0; i < 4; i++) next(); }, 1500);
+  if (prefetched || !WEB || !AAC || !CAN_FETCH || typeof fetch === 'undefined' || typeof AbortController === 'undefined') return; prefetched = true;
+  pfQueue = Object.keys(MAN.dur || {}).map(rel => WEB + rel.replace(/\.wav$/, '.m4a')).filter(u => !takeBytes.has(u));
+  pfStop = new AbortController(); pfIdle = 0; const stop = pfStop;
+  setTimeout(() => { if (stop === pfStop) for (let i = 0; i < 4; i++) pfNext(); }, 1500);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { if (pfStop) pfStop.abort(); pfStop = null; prefetched = false; pfQueue = []; pfIdle = 0; });   // left: abort quietly; a page restored from the back-forward cache starts again at its next gesture
+  window.addEventListener('online', pfResume);
 }
 /* opened straight from disk (file://) the browser refuses every fetch and logs an error for each, so don't try */
 const CAN_FETCH = typeof location === 'undefined' || location.protocol !== 'file:';
-async function fetchBytes(url) { if (!CAN_FETCH) throw new Error('no network from file://: ' + url); const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); }
+async function fetchBytes(url, signal) { if (!CAN_FETCH) throw new Error('no network from file://: ' + url); const r = await fetch(url, signal ? { signal } : undefined); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); }
 function decodeBytes(ab) { return new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, no); }); }
 function load(rel) {
   const have = bufs.get(rel); if (have) return have;
