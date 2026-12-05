@@ -33,6 +33,15 @@ export interface SimApi {
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];
   unpackCreatures(rows: unknown, o: { validType(t: unknown): boolean; capOf(spawnerKey: unknown): number; maxHp(t: string): number }): { list: SimCreatureRow[]; dropped: number; why: Record<string, number> };
+  /* MP-04-04a: a camp's clearance record (src/world.js SIM.newCamp), times in the caller's seconds */
+  newCamp(def: { id: string; cap: number; recover?: number; trickle?: number }, saved?: SimCampSave): SimCamp;
+}
+export interface SimCampSave { ever?: boolean; cleared?: boolean; clearedAt?: number | null; nextAt?: number; clears?: number }
+export interface SimCamp {
+  readonly id: string; readonly cap: number; readonly recover: number; readonly trickle: number;
+  alive: number; ever: boolean; cleared: boolean; clearedAt: number | null; nextAt: number; clears: number;
+  recovering(t: number): boolean; canSpawn(t: number): boolean;
+  spawned(t: number): 'recovering' | 'recovered' | null; died(t: number): 'cleared' | null; removed(): void; save(): SimCampSave;
 }
 export interface SimRng { (): number; state(): number; setState(s: number): void }
 export interface SimIds { named(prefix: string, name: string): string; seq(prefix: string): string; claim(id: string): boolean; release(id: string): void; has(id: string): boolean; save(): { next: number }; readonly size: number }

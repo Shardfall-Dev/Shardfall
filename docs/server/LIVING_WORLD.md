@@ -80,7 +80,7 @@ world time pass, check that the system moved by its rules, restart, check that t
 | 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Done (MP-02-02): system `ground`, `server/src/world/ground.ts` |
 | 4 | Townsfolk | The build's named NPCs with homes and schedules: abstract by the hour, walking when live. Needs the navigation graph, homes and schedules exported by `tools/export-world.py` | 1 | Planned |
 | 5 | Guards and law | Guards patrol and answer fights; notoriety and criminal flags online | 4 | Planned |
-| 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Planned |
+| 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Camp strength and clearance done (MP-04-04a); the rest planned |
 | 7 | Adventurers and events | NPC adventurers, healers, the travelling merchant and ambushes, dungeon expeditions with their timers and deliveries to the market | 2, 4, 6 | Planned |
 | 8 | Always-on hosting | One always-on machine and database for the realm, a metrics endpoint, a staging realm. **Hosting is the owner's decision** (`DEPLOYMENT.md`); until then the world lives only while a server process runs | owner | Waiting for the owner |
 
@@ -110,3 +110,25 @@ Steps 2, 3, 4 and 6 do not depend on each other and can run in separate threads,
 
 Townsfolk, the market, bodies, camps and everything else in the table above. Creatures far from everyone still do not roam
 (the offline game holds them too): they keep their place, their spawners and their graveyards keep their hours.
+
+## Step 6, part 1 — camps (MP-04-04a)
+
+The game's camps (`src/ecology.js` `ecoGenerate`: Kragmaw Camp, Greywolf Den, Brigand's Rest, Cutpurse Hollow, the Ashen
+Barrows, Silkwood, Trollgate, Scalemire, Harpy Roost and the Hollowdeep and Wyrmhold mouths) keep their clearance online,
+by the offline rules (`SIM.newCamp`, shared through `shared/game-rules-adapter.js`).
+
+- **Data.** `tools/export-world.py` writes each camp into `server/data/population.json` `camps`: id, name, centre, `cap`
+  (members when full), `recover` (seconds a cleared camp stays silent: 1500, dungeon mouths 900) and `trickle` (seconds between
+  returns after that: 75). Every spawner with a `camp` must name one; the export and `loadPopulation` refuse otherwise.
+- **Rules** (`server/src/world/creatures.ts`). A camp's spawners do not spawn while `canSpawn` says no. A member's death goes
+  to `died`: the last one clears the camp (`campsCleared` in the world's stats; everyone viewing the camp's centre gets
+  `combat { k: 'camp', ph: 'cleared', camp, name, clears }` and the game's line "… falls silent"). A member that leaves
+  without dying (tamed, sunk at dawn, banished) goes to `removed` and never clears it. Each return after a clearance is a
+  replenishment; the camp is whole again once it is full.
+- **Through a restart.** The population row gains `camps`: per camp `ever`, `cleared`, `clears`, and the seconds left until
+  recovery begins (`rec`) and until the next return (`next`), both moved on by the time the server was down (clamped to the
+  camp's own times). Catch-up gives a cleared camp only the members it would have had while away (none before its recovery
+  is out, then one per trickle); a camp never cleared refills as before. A row saved before camps were kept restores with
+  fresh records counted from the members it holds. No migration, no protocol version change.
+- **Not yet online.** Camp sorties and road patrols (`src/patrols.js`), creature-versus-creature hunting and the distant
+  fights settled by `SIM.resolveEncounter` (MP-04-04b); ambushes, adventurers and expeditions wait on steps 2 and 4.
