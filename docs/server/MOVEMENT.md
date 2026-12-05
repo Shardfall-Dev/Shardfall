@@ -31,7 +31,7 @@ Every 50 ms step (the game's fixed step, and the server tick):
   - Each character consumes queued intents against an **input credit**. The credit refills by one per tick and is capped at 3,
     so a short network stall can catch up but nobody moves faster than real time.
   - Each intent is applied with the same `shared/movement.js` on the same collision: walk 4.1 m/s and sprint 5.3 m/s
-    (× MOVE_SCALE, `SF.MOVE_SCALE` in `src/rules.js`: 1.0 since v0.82, 1.5 before), 60 % below a quarter push, armour speed and encumbrance from the shared rules, shallows at 80 %.
+    (× MOVE_SCALE, `SF.MOVE_SCALE` in `src/rules.js`: 1.0 since v0.82, 1.5 before), 60 % below a quarter push, armour speed and encumbrance from the shared rules, shallows at 80 %, Wyrmhold's blood channels at 75 % (`wades`, sent in the welcome; MP-05-09g).
     The character slides along walls, sprinting costs stamina, and facing has the game's hysteresis.
   - A queue holds at most 10 intents; older and repeated sequence numbers are ignored.
   - A client cannot send a position, a speed, a stamina value or a teleport: those messages do not exist (`teleport` and
@@ -92,7 +92,7 @@ A reconnect within the grace period finds the character exactly where it was, be
 
 | Server → client | |
 | --- | --- |
-| `welcome { …, world: { hash, W, H, step, viewRadius }, you, authoritative: { movement: true, combat: false, items: false } }` | |
+| `welcome { …, world: { hash, W, H, step, viewRadius, wades }, you, authoritative: { movement: true, combat: false, items: false } }` | |
 | `state { tick, you: { nid, x, y, sect, stam, stamMax, ack, t, ld, sc }, moves: [[nid, x, y, sect, speed]] }` | |
 | `actor.enter { nid, characterId, name, body, appearance, title, town, equip, x, y, sect, speed }` | |
 | `actor.leave { nid }` | |

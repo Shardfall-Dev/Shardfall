@@ -248,6 +248,9 @@ export class World {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
     if (opts.economy && opts.combat) this.eco = opts.economy;
     if (opts.resources && opts.combat) this.res = opts.resources;
+    /* MP-05-09g: Wyrmhold's blood channels slow a wader (shared/movement.js); set on the ground before any realm view is made, so
+       every realm shares them, and sent in the welcome (wades) so the client's prediction slows on the same steps */
+    if (terrain && this.res) COL.setWades(terrain.world, this.res.wades);
     if (opts.combat && opts.creatures) { this.SF = opts.combat.SF; this.crng = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'combat'); }
     if (this.SF && this.SF.SK.addInscription) this.SF.SK.addInscription();   // MP-05-05: the Inscription recipes, as the game adds them once the spellbook is loaded
     const each = (realmId: string, x: number, y: number, r: number, fn: (b: Body) => void) => {
@@ -332,6 +335,7 @@ export class World {
   clockInfo() { const c = this.creatureOpts && this.creatureOpts.clock; return c ? { hour: Math.round(c.hour() * 1000) / 1000, dayMinutes: c.dayMinutes, period: c.period() } : null; }
 
   /* the realm's walkable world: the shared terrain with the realm's own door state (MP-05-01b) */
+  get wades(): number[][] { return this.terrain && this.terrain.world.wade || []; }
   worldOf(realmId: string): COL.World {
     let w = this.realmWorlds.get(realmId); if (!w) { w = COL.view(this.terrain!.world); this.realmWorlds.set(realmId, w); }
     return w;
