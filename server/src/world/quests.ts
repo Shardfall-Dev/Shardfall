@@ -1,5 +1,6 @@
-/* MP-05-10 — the optional quests online (docs/server/QUESTS.md): Abeerdoom's skill tutorials, by the offline game's own rules
-   (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, stepDone, tutTick). The quests themselves (givers, minimums, what is
+/* MP-05-10 — the optional quests online (docs/server/QUESTS.md): Abeerdoom's skill tutorials and (MP-05-10b) the Quay's guild
+   quests (Dena's A Vein by the Water, Mara's Holdfast, with the pick and tongs they lend), by the offline game's own rules
+   (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, stepDone, tutTick, pickLoan, tongsLoan). The quests themselves (givers, minimums, what is
    handed over on Accept, rewards, the steps and how many each needs) are data from the build (server/data/resources.json
    `quests`, exported by tools/export-world.py from src/online.js onQuestSource); what each counting step counts is here, keyed by
    quest and step (STEP_RULES), because the game writes those as functions. A test fails if the build has a step this file
@@ -20,7 +21,10 @@ export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean;
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
 export interface QuestDef { id: string; n: string; npc: string; town: string; giver: string | null; skill: string; min: number; after: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
 export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number }
-export interface QuestData { quests: QuestDef[]; mine: { rect: [number, number, number, number]; mask: string } | null; anvils: [number, number][]; practice: Practice[]; melee: string[]; more: Record<string, Grant[]> }
+/* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
+   (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
+export interface QuayData { faces: [number, number][]; anvil: [number, number] | null; pick: string[]; tongs: string[] }
+export interface QuestData { quests: QuestDef[]; mine: { rect: [number, number, number, number]; mask: string } | null; anvils: [number, number][]; practice: Practice[]; melee: string[]; more: Record<string, Grant[]>; quay?: QuayData | null }
 /* one quest's state on the character (the offline Q().guild entry): s, the count of each counting step (p), when it was
    accepted (at, seconds since the epoch), the pieces made for it (own: server item ids), the top-up taken (more) */
 export interface QState { s: 'active' | 'done'; p: number[]; at?: number; own?: string[]; more?: 1 }
@@ -33,11 +37,11 @@ export type QEvent =
 export const QUESTS = { maxOwn: 20 };
 
 /* the compiled data: quests by id, the mine mask decoded */
-export interface QuestBook { D: QuestData; byId: Map<string, QuestDef>; mine: Uint8Array | null; anvil: Set<string> }
+export interface QuestBook { D: QuestData; byId: Map<string, QuestDef>; mine: Uint8Array | null; anvil: Set<string>; quay: Set<string> }
 export function questBook(D: QuestData | null | undefined): QuestBook | null {
   if (!D || !Array.isArray(D.quests) || !D.quests.length) return null;
   const mine = D.mine ? Uint8Array.from(Buffer.from(D.mine.mask, 'base64')) : null;
-  return { D, byId: new Map(D.quests.map(q => [q.id, q])), mine, anvil: new Set(D.anvils.map(([x, y]) => x + ',' + y)) };
+  return { D, byId: new Map(D.quests.map(q => [q.id, q])), mine, anvil: new Set(D.anvils.map(([x, y]) => x + ',' + y)), quay: new Set(((D.quay && D.quay.faces) || []).map(([x, y]) => x + ',' + y)) };
 }
 /* game.js abMineAt(x, y) > 0: a tile of the King's Mine (its mountain face or floor) */
 export function inMine(B: QuestBook, x: number, y: number) {
@@ -45,6 +49,15 @@ export function inMine(B: QuestBook, x: number, y: number) {
   return x >= x0 && y >= y0 && x <= x1 && y <= y1 && B.mine[(y - y0) * (x1 - x0 + 1) + (x - x0)] === 1;
 }
 export const isAnvil = (B: QuestBook, x: number, y: number) => B.anvil.has(x + ',' + y);
+/* game.js isQuayNode: one of the Quay's marked training faces */
+export const isQuayFace = (B: QuestBook, x: number, y: number) => B.quay.has(x + ',' + y);
+const anyActive = (ch: any, ids: string[] | undefined) => !!ids && ids.some(id => { const q = ch.quests && ch.quests[id]; return !!q && q.s === 'active'; });
+/* game.js pickLoan: Dena lends a pick at a marked Quay face while A Vein by the Water or Holdfast is active (no wear: it is hers) */
+export const pickLoan = (B: QuestBook | null, ch: any, x: number, y: number) => !!B && !!B.D.quay && isQuayFace(B, x, y) && anyActive(ch, B.D.quay.pick);
+/* game.js tongsLoan: Mara lends her tongs at her own anvil (the station the attempt is made at) while Holdfast is active */
+export const tongsLoan = (B: QuestBook | null, ch: any, st: [string, number, number] | null) => {
+  const Q = B && B.D.quay; return !!Q && !!Q.anvil && !!st && st[0] === 'anvil' && st[1] === Q.anvil[0] && st[2] === Q.anvil[1] && anyActive(ch, Q.tongs);
+};
 
 /* game.js tutMelee: a melee weapon of a family Hale drills (never a bow, never bare hands) */
 export const meleeOk = (B: QuestBook, w: any) => !!w && B.D.melee.includes(w.skill) && !w.ammo && w.fam !== 'Unarmed';
@@ -54,6 +67,9 @@ type Rule = (e: QEvent, B: QuestBook) => number;
 export const STEP_RULES: Record<string, Rule> = {
   'FI1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && inMine(B, e.x, e.y) ? e.qty : 0,
   'FI1.1': e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0,
+  'M1.0': (e, B) => e.type === 'harvest' && e.skill === 'mining' && e.mat === 'iron' && isQuayFace(B, e.x, e.y) ? e.qty : 0,   // MP-05-10b: A Vein by the Water
+  'M1.1': e => e.type === 'smelt' && e.mat === 'iron' ? e.qty : 0,
+  'S1.1': e => e.type === 'make' && e.out === 'rivet' && e.mat === 'iron' ? e.qty : 0,   // MP-05-10b: Holdfast (any anvil)
   'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
@@ -64,6 +80,8 @@ const OWN_STEPS = new Set(['ED1.0']);
 export const STATE_RULES: Record<string, (SF: any, ch: any, B: QuestBook) => boolean> = {
   'BW1.0': (SF, ch, B) => meleeOk(B, weaponOf(SF, ch).w),
   'FI1.2': (SF, ch) => SF.count(ch.pack, 'ironbar') >= 1,
+  'M1.2': (SF, ch) => SF.count(ch.pack, 'ironbar') >= 1,
+  'S1.0': (SF, ch) => SF.count(ch.pack, 'ironbar') >= 1,
 };
 /* every step of the build's quests has a rule here (a test checks it, so a new quest in the game cannot go online half-known) */
 export function unknownSteps(B: QuestBook): string[] {

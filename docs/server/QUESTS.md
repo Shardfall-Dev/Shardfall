@@ -1,7 +1,8 @@
 # Optional quests online (MP-05-10)
 
-Online, Abeerdoom's skill tutorials are the server's, on the offline game's own rules: `src/game.js` (`GQD`, `gqAccept`,
-`gqClaim`, `gqMore`, `questEvent`, `stepDone`, `tutTick` / `tutSpawn`, `killMon`). Code: `server/src/world/quests.ts` (the pure
+Online, Abeerdoom's skill tutorials and (MP-05-10b) the Quay's guild quests are the server's, on the offline game's own rules:
+`src/game.js` (`GQD`, `gqAccept`, `gqClaim`, `gqMore`, `questEvent`, `stepDone`, `tutTick` / `tutSpawn`, `killMon`, `gatherTool`,
+`pickLoan`, `tongsLoan`). Code: `server/src/world/quests.ts` (the pure
 rules), `World.questCounter`, `questHappened` and `drillStep` (`server/src/world/world.ts`), `Population.practiceAt`
 (`server/src/world/creatures.ts`). Data: `server/data/resources.json` `quests`, exported by `tools/export-world.py` from the
 build (`src/online.js` `onQuestSource`). Tests: `tests/server/unit/quests.test.ts`, `tests/server/quests.test.ts` (over the
@@ -15,8 +16,19 @@ gateway and PostgreSQL).
 | BW1 A Blade for the Watch | Sergeant-at-arms Roderic Hale | Swordsmanship 0 | a melee weapon in hand (Hale lends a practice sword to a recruit with none); 2 barracks rats in the yard by your own blade | 15 gold and 5 bandages |
 | CG1 The Cemetery Gate | Hale, after BW1 | Swordsmanship 0 | the restless skeleton at the cemetery gate, by your own blade | 10 gold |
 | ED1 An Edge for Hammer & Mail | Tobias Ironhand | Blacksmithy 10 | forge an iron dagger at an Abeerdoom anvil (3 bars, 3 straps and tongs if you have none are handed over); give Tobias that dagger | 20 gold and tongs |
+| M1 A Vein by the Water | Dena, assaymaster (Saltmarsh Quay) | Mining 0 | 3 iron ore from a marked Quay face; smelt 1 iron bar; show a bar (you keep it) | 12 gold |
+| S1 Holdfast | Mara, quay smith (Saltmarsh Quay) | Blacksmithy 0 | an iron bar in the pack; forge 8 iron rivets; give Mara 4 iron rivets | 15 gold and the supply ledger |
 
-The Quay's guild quests (Dena's A Vein by the Water, Mara's Holdfast) are not online: their givers keep no post online yet.
+Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from
+`src/online.js` `onGiver`), and their counter view is the game's guild panel (`kind: 'quest'`, the character's `quests`, the
+purse). The supply ledger is a page of who sells what, drawn by the page once Holdfast is done (`P.cx.ledger`); nothing to save.
+
+### Loans (MP-05-10b)
+
+While A Vein by the Water or Holdfast is active, Dena lends a pick at the four marked Quay faces (`quests.quay.faces`, game.js
+`QUAY_ROCKS`): a mining stroke there needs no pickaxe of yours, and nothing of yours wears. While Holdfast is active, Mara lends her
+tongs at her own anvil (`quests.quay.anvil`, game.js `QUAY_ANVIL`): an attempt at that anvil needs no tongs of yours (your own are
+used first). Anywhere else, or with the work done or not taken, your own tool is needed (`pickLoan`, `tongsLoan` in `quests.ts`).
 The giver, minimum, materials, rewards and the number each step needs come from the build; what each step counts is
 `STEP_RULES` / `STATE_RULES` in `quests.ts`, and a test fails if the build has a step the server does not know.
 
@@ -61,5 +73,5 @@ quests and the known shape only (`cleanQuests`).
 
 ## Not online yet
 
-The Quay's guild quests; the beacon quest (A Light for the Quay); the creator's quest suggestions, the journal panel and map
+The beacon quest (A Light for the Quay); the creator's quest suggestions, the journal panel and map
 pins beyond what the claim adds on the page.

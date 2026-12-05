@@ -1,5 +1,6 @@
 /* MP-05-10 — the optional quests online (server/src/world/quests.ts, docs/server/QUESTS.md), on the offline game's rules
-   (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, tutTick / tutSpawn, killMon): Abeerdoom's skill tutorials. */
+   (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, tutTick / tutSpawn, killMon): Abeerdoom's skill tutorials, and
+   (MP-05-10b) the Quay's guild quests with Dena's pick and Mara's tongs (gatherTool, pickLoan, tongsLoan). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
@@ -12,7 +13,7 @@ import { loadPopulation, worldClock, CLOCK_EPOCH_MS, type Creature } from '../..
 import { loadEconomy } from '../../../server/src/world/economy';
 import { loadResources } from '../../../server/src/world/gather';
 import { Ledger } from '../../../server/src/world/ledger';
-import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
+import { questBook, unknownSteps, cleanQuests, inMine, isAnvil, isQuayFace, pickLoan, tongsLoan, questEvent, currentStep, questsAt, accept, claim } from '../../../server/src/world/quests';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -48,7 +49,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BW1', 'CG1', 'ED1', 'FI1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BW1', 'CG1', 'ED1', 'FI1', 'M1', 'S1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1']);
@@ -176,4 +177,82 @@ test('a drill’s creatures go when their character leaves the world', () => {
   ticks(w, 1.2); assert.ok([...p.creatures].some(c => c.practice));
   w.remove('Wren'); ticks(w, 1.2); assert.equal([...p.creatures].filter(c => c.practice).length, 0);
   void k; void claim;
+});
+
+/* ---------- MP-05-10b: the Quay's guild quests ---------- */
+const Q = B.D.quay!;
+const noTool = (a: Actor, id: string) => { a.ch.pack.items = a.ch.pack.items.filter((i: any) => i.id !== id); if (a.ch.equip.weapon && a.ch.equip.weapon.id === id) a.ch.equip.weapon = null; };
+function near(w: World, name: string, x: number, y: number, ch = recruit()) { const p = COL.nearestStand(T.world, x + .5, y + 1.5, 3)!; assert.ok(p, 'room beside ' + x + ',' + y); return join(w, name, p.x, p.y, ch); }
+
+test('the Quay’s givers keep quest posts; their counter is the guild panel and carries the quests', () => {
+  const dena = ECO.posts.find(p => p.name.startsWith('Dena'))!, mara = ECO.posts.find(p => p.name.startsWith('Mara'))!;
+  assert.equal(dena.kind, 'quest'); assert.equal(mara.kind, 'quest'); assert.equal(dena.town, null);
+  assert.deepEqual(questsAt(B, dena), ['M1']); assert.deepEqual(questsAt(B, mara), ['S1']);
+  assert.deepEqual(Q.faces.length, 4); assert.ok(isQuayFace(B, Q.faces[0][0], Q.faces[0][1])); assert.equal(isQuayFace(B, 592, 816), false);
+  for (const [x, y] of Q.faces) assert.ok(RES.layer[y * RES.W + x] & 3, 'a marked face is a mining node');
+  assert.ok(RES.stations.some(s => s[0] === 'anvil' && s[1] === Q.anvil![0] && s[2] === Q.anvil![1]), 'Mara\'s anvil is a station');
+  const { w, out } = world(); const { a, k } = beside(w, 'Wren', 'Dena');
+  assert.equal(w.counter('Wren', { op: 'open', at: k.nid }), null);
+  const view = [...out].reverse().find(m => m[0] === a && m[1] === 'counter')![2]; assert.equal(view.kind, 'quest'); assert.deepEqual(view.quests, {}); assert.equal(view.stock, undefined);
+  assert.match(w.counter('Wren', { op: 'buy', at: k.nid, itemDef: 'pickaxe' })!, /does not trade/);
+  assert.match(ask(w, a, k, 'FI1', 'accept')!, /no such work/, 'Greta\'s work is not Dena\'s to give');
+});
+
+test('A Vein by the Water: Dena lends a pick at the marked faces only; their iron counts, a bar, show it, 12 gold once', () => {
+  const { w, ledger } = world(); const { a, k } = beside(w, 'Wren', 'Dena'); noTool(a, 'pickaxe');
+  const [fx, fy] = Q.faces[0], face = { skill: 'mining' as const, tier: 0, x: fx, y: fy, tile: 0 };
+  assert.equal(pickLoan(B, a.ch, fx, fy), false, 'no loan before the work is taken');
+  assert.equal(ask(w, a, k, 'M1', 'accept'), null); assert.equal(q(a, 'M1').s, 'active');
+  assert.equal(pickLoan(B, a.ch, fx, fy), true); assert.equal(pickLoan(B, a.ch, 592, 816), false, 'only at the marked faces');
+  /* through the world: a stroke at the face with Dena's pick, nothing of yours worn; elsewhere you need your own */
+  const m = near(w, 'Miner', fx, fy, recruit([['mining', 50], ['blacksmithy', 30], ['swordsmanship', 20]])); noTool(m, 'pickaxe'); m.ch.quests = {};
+  assert.match(w.gather('Miner', { op: 'start', x: fx, y: fy })!, /need a pickaxe/, 'no loan without the work');
+  m.ch.quests = { M1: { s: 'active', p: [] } };
+  (w as any).crng = () => .01;
+  assert.equal(w.gather('Miner', { op: 'start', x: fx, y: fy }), null);
+  ticks(w, SF.GATHER_TIME.mining + .2);
+  assert.ok(SF.countMat(m.ch.pack, 'ore', 'iron') >= 1, 'ore from the face'); assert.ok((q(m, 'M1').p[0] || 0) >= 1, 'counted for the quest');
+  assert.ok(!m.ch.pack.items.some((i: any) => i.id === 'pickaxe'), 'the pick stays Dena\'s');
+  w.gather('Miner', { op: 'stop' });
+  /* the steps: iron from the King's Mine is not the Quay's; a bar smelted; the bar shown and kept */
+  assert.deepEqual(questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 2, x: 592, y: 816 }), []);
+  questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 2, x: fx, y: fy }); questEvent(SF, B, a.ch, { type: 'harvest', skill: 'mining', mat: 'iron', qty: 2, x: Q.faces[1][0], y: Q.faces[1][1] });
+  assert.equal(q(a, 'M1').p[0], 3);
+  questEvent(SF, B, a.ch, { type: 'smelt', out: 'ironbar', mat: 'iron', qty: 1, anvil: false });
+  SF.removeQty(a.ch.pack, 'ironbar', SF.count(a.ch.pack, 'ironbar')); assert.equal(currentStep(SF, B, a.ch, 'M1'), 2, 'show Dena a bar');
+  assert.match(ask(w, a, k, 'M1', 'claim')!, /not finished/);
+  SF.addItem(a.ch.pack, SF.newItem('ironbar', 1)); const g0 = SF.count(a.ch.pack, 'gold'); ledger.takeCharacter('Wren');
+  assert.equal(ask(w, a, k, 'M1', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 12); assert.equal(SF.count(a.ch.pack, 'ironbar'), 1, 'you keep it');
+  assert.equal(pickLoan(B, a.ch, fx, fy), false, 'the loan ends with the work');
+  assert.match(ask(w, a, k, 'M1', 'claim')!, /done and paid/);
+  const [e] = ledger.takeCharacter('Wren'); assert.equal(e.category, 'quest'); assert.equal(e.gold, 12); assert.equal(e.detail.quest, 'M1');
+  void face;
+});
+
+test('Holdfast: Mara lends tongs at her anvil only; a bar, 8 iron rivets, 4 handed over, 15 gold; the ledger is the page’s', () => {
+  const { w } = world(); const { a, k } = beside(w, 'Wren', 'Mara', recruit([['blacksmithy', 50], ['mining', 30], ['swordsmanship', 20]])); noTool(a, 'tongs');
+  const anvil: [string, number, number] = ['anvil', Q.anvil![0], Q.anvil![1]];
+  assert.equal(tongsLoan(B, a.ch, anvil), false);
+  assert.equal(ask(w, a, k, 'S1', 'accept'), null);
+  assert.equal(tongsLoan(B, a.ch, anvil), true); assert.equal(tongsLoan(B, a.ch, ['anvil', 567, 853]), false, 'not at another anvil'); assert.equal(tongsLoan(B, a.ch, ['forge', Q.anvil![0] - 2, Q.anvil![1]]), false);
+  SF.removeQty(a.ch.pack, 'ironbar', SF.count(a.ch.pack, 'ironbar')); assert.equal(currentStep(SF, B, a.ch, 'S1'), 0, 'get a bar first');
+  /* through the world: rivets at Mara's anvil with her tongs; at Abeerdoom's you need your own */
+  const at = COL.nearestStand(T.world, Q.anvil![0] + .5, Q.anvil![1] + 1.5, 3)!; a.s.x = at.x; a.s.y = at.y;
+  SF.addItem(a.ch.pack, SF.newItem('ironbar', 2)); w.inventoryChanged(a, false); (w as any).crng = () => .01;
+  assert.equal(currentStep(SF, B, a.ch, 'S1'), 1);
+  assert.equal(w.craft('Wren', { op: 'make', rid: 'rivets' }), null, 'Mara\'s tongs');
+  ticks(w, SF.craftTime(SF.RECIPE.rivets) + .2);
+  const made = SF.countMat(a.ch.pack, 'rivet', 'iron'); assert.ok(made >= 1, 'rivets made'); assert.equal(q(a, 'S1').p[1], Math.min(8, made));
+  assert.ok(!a.ch.pack.items.some((i: any) => i.id === 'tongs'));
+  const other = join(w, 'Far', a.s.x, a.s.y, recruit([['blacksmithy', 50], ['mining', 30], ['swordsmanship', 20]])); noTool(other, 'tongs'); other.ch.quests = {};
+  SF.addItem(other.ch.pack, SF.newItem('ironbar', 2)); assert.equal(w.craft('Far', { op: 'make', rid: 'rivets' }), 'Needs smith tongs.', 'no loan without the work');
+  /* the rest of the count, then the hand-over: only 4 iron rivets leave the pack */
+  questEvent(SF, B, a.ch, { type: 'make', out: 'rivet', mat: 'copper', qty: 8, anvil: false }); assert.equal(q(a, 'S1').p[1], Math.min(8, made), 'iron only');
+  questEvent(SF, B, a.ch, { type: 'make', out: 'rivet', mat: 'iron', qty: 8, anvil: false }); assert.equal(q(a, 'S1').p[1], 8);
+  const top = 8 - SF.countMat(a.ch.pack, 'rivet', 'iron'); if (top > 0) { const r = SF.newItem('rivet', top); r.mat = 'iron'; SF.addItem(a.ch.pack, r); }
+  assert.equal(currentStep(SF, B, a.ch, 'S1'), 3);
+  const g0 = SF.count(a.ch.pack, 'gold'), r0 = SF.countMat(a.ch.pack, 'rivet', 'iron');
+  assert.equal(ask(w, a, k, 'S1', 'claim'), null);
+  assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15); assert.equal(SF.countMat(a.ch.pack, 'rivet', 'iron'), r0 - 4, 'keep the other four');
+  assert.equal(q(a, 'S1').s, 'done'); assert.equal(tongsLoan(B, a.ch, anvil), false);
 });

@@ -52,7 +52,7 @@ import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimi
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
-import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -2147,7 +2147,7 @@ export class World {
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
     const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.stock(s, this.now, this.rng);
-    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st);
+    const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
     if (why) { if (a.task) this.endTask(a, null); return why; }
     if (a.craft) this.endCraft(a, null);   // MP-05-05: one task at a time (game.js P.task): a stroke replaces a batch
     if (a.coat) this.endCoat(a, null);   // MP-05-02c: so does applying poison
@@ -2184,14 +2184,14 @@ export class World {
     /* the next stroke by itself (game.js finishStroke / finishGather: again) while the character stays, the node lasts and the rest allows */
     if (r.exhausted) return this.endTask(a, null);
     if (a.ghost || Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return this.endTask(a, null);
-    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st);
+    const st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng), no = refuseStart(this.SF, a.ch, s, st, this.pickLent(a, s));
     if (no) return this.endTask(a, no);
     this.startTask(a, 'gather', s, GATHER.again);
   }
   /* one stroke as a command: the character's items and skills change together, journaled and saved, or not at all */
   private stroke(a: Actor, s: Spot): Outcome {
     const nodes = this.nodesOf(a.realmId)!, st = s.skill === 'fishing' ? null : nodes.stock(s, this.now, this.rng);
-    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now);
+    const o = resolve(this.SF, a.ch, s, st, st ? nodes.refillOf(s) : 0, this.res!, this.rng, this.now, this.pickLent(a, s));
     if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
     if (o.added.length || o.broke) {
@@ -2203,6 +2203,9 @@ export class World {
     if (o.exhausted) this.event(a.realmId, s.x + .5, s.y + .5, { k: 'node', x: s.x, y: s.y, empty: true });
     return o;
   }
+  /* MP-05-10b (game.js gatherTool / tongsLoan): Dena's pick at a marked Quay face, Mara's tongs at her anvil, while their quests are active */
+  private pickLent(a: Actor, s: Spot) { return s.skill === 'mining' && pickLoan(this.quests, a.ch, s.x, s.y); }
+  private tongsLent(a: Actor, stn: { st: [string, number, number] | null }) { return tongsLoan(this.quests, a.ch, stn.st); }
   private refillStep() {
     for (const [realm, n] of this.nodes) for (const [x, y] of n.refilled(this.now)) { this.stats.nodesRefilled++; this.event(realm, x + .5, y + .5, { k: 'node', x, y, empty: false }); }
   }
@@ -2228,7 +2231,7 @@ export class World {
     }
     if (cmd.op !== 'make') return 'Unknown craft command.';
     const p = planFor(SF, a.ch, cmd); if (typeof p === 'string') return p;
-    const why = refuseCraft(SF, a.ch, p, stationFor(st, p.r, a.s.x, a.s.y), a.mana); if (why) return why;
+    const sn = stationFor(st, p.r, a.s.x, a.s.y), why = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (why) return why;
     const n = Math.max(1, Math.min(CRAFT.maxBatch, Math.floor(cmd.n ?? 1)));
     this.beginCraft(a, { op: 'make', rid: p.r.id, mat: p.mat, sec: p.sec, mark: !!cmd.mark, left: n, made: 0 }, SF.craftTime(p.r), 0);
     return null;
@@ -2258,9 +2261,9 @@ export class World {
     }
     const p = planFor(SF, a.ch, { op: 'make', rid: b.rid, mat: b.mat ?? undefined, sec: b.sec ?? undefined });
     if (typeof p === 'string') return this.endCraft(a, p);
-    const no = refuseCraft(SF, a.ch, p, stationFor(st, p.r, a.s.x, a.s.y), a.mana); if (no) return this.endCraft(a, 'Stopped: ' + no);
+    const sn = stationFor(st, p.r, a.s.x, a.s.y), no = refuseCraft(SF, a.ch, p, sn, a.mana, this.tongsLent(a, sn)); if (no) return this.endCraft(a, 'Stopped: ' + no);
     let o: Attempt | null = null, why: string | null;
-    try { why = this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark); return o.ok ? null : o.why || null; }); }
+    try { why = this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark, this.tongsLent(a, sn)); return o.ok ? null : o.why || null; }); }
     catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
     const r = o as Attempt | null; if (!r || !r.ok) return this.endCraft(a, why ? 'Stopped: ' + why : null);
     if (r.mana) { a.mana = Math.max(0, a.mana - r.mana); a.dirty = true; }   // v0.68.1: once per real attempt, after every check passed
@@ -2270,13 +2273,13 @@ export class World {
       lost: (r.lost || []).map(l => ({ itemDef: l.id, mat: l.mat, qty: l.n })), broke: r.broke ? r.broke.def : null, left: b.left, made: b.made, mana: r.mana ? Math.round(a.mana) : undefined });
     if (b.left <= 0) return this.endCraft(a, null);
     const p2 = planFor(SF, a.ch, { op: 'make', rid: b.rid, mat: b.mat ?? undefined, sec: b.sec ?? undefined });
-    const no2 = typeof p2 === 'string' ? p2 : refuseCraft(SF, a.ch, p2, stationFor(st, p2.r, a.s.x, a.s.y), a.mana);
+    const sn2 = typeof p2 === 'string' ? null : stationFor(st, p2.r, a.s.x, a.s.y), no2 = typeof p2 === 'string' ? p2 : refuseCraft(SF, a.ch, p2, sn2!, a.mana, this.tongsLent(a, sn2!));
     if (no2) return this.endCraft(a, 'Batch stopped: ' + no2);
     this.beginCraft(a, b, SF.craftTime(p.r), CRAFT.again);
   }
   /* one attempt as a command: inputs, piece, tool and skill change together, journaled and saved, or not at all */
-  private craftCommand(a: Actor, pl: Plan, mark: boolean): Attempt {
-    const o = attempt(this.SF, a.ch, pl, this.rng, this.now, mark); if (!o.ok) return o;
+  private craftCommand(a: Actor, pl: Plan, mark: boolean, loan = false): Attempt {
+    const o = attempt(this.SF, a.ch, pl, this.rng, this.now, mark, loan); if (!o.ok) return o;
     if (o.learned.length) this.learned(a, o.learned);
     if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'craft.' + pl.r.skill,
       items: o.used.map(u => ({ def: u.def, qty: u.qty, from: a.characterId } as ItemMove)).concat((o.items || []).map((i: any) => ({ def: i.id, qty: i.qty, to: a.characterId } as ItemMove)))
@@ -2787,7 +2790,7 @@ export class World {
     if (k.post.kind === 'bank') return Object.assign(base, { bank: a.ch.bank.items.map(publicItem), gold: SF.count(a.ch.bank, 'gold') });
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
-    if (k.post.kind === 'trainer') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);
+    if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);   // MP-05-10b: a 'quest' post gives work only
     return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post), offers: offersFor(SF, this.eco!, a.ch), gold: SF.count(a.ch.pack, 'gold') }, teach, work);
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.

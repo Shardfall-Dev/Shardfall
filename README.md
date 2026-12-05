@@ -183,6 +183,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.201 — Online: the Quay's guild quests (MP-05-10b)
+
+Online, the two guild quests at Saltmarsh Quay now work too, on the offline game's rules (`docs/server/QUESTS.md`):
+
+- **Dena's A Vein by the Water** (Mining 0: three iron ore from a marked Quay face, a bar smelted, the bar shown and kept, 12 gold) and **Mara's Holdfast** (Blacksmithy 0: an iron bar, eight iron rivets forged, four handed over, 15 gold and her supply ledger).
+- Dena and Mara keep their posts online: tap one beside you to read the work, accept and claim.
+- While the work is open Dena lends a pick at the marked faces and Mara lends her tongs at her own anvil, as offline; nothing of yours wears out with them.
+- Each reward is paid once, saved together with the items. The beacon quest (A Light for the Quay) is not online yet.
+
 ## v0.200 — Online: Abeerdoom's tutorial quests (MP-05-10)
 
 Online, the optional quests of Abeerdoom are the server's, on the offline game's rules (`docs/server/QUESTS.md`):
