@@ -183,6 +183,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Rebounding Armor and Mirror Ward (MP-05-06b)
+
+Online, the two wards now work as offline (`docs/server/MAGIC.md`, "Wards"):
+
+- **Rebounding Armor**: a shell of 5 + Magery/5 points for 120 seconds. Each landed melee blow from a creature is soaked before your armour and your parry, up to what is left; a fifth of what it soaked goes back to the striker. Arrows, bolts and creatures' spells pass it. The HUD chip shows what is left; a spent shell is gone.
+- **Mirror Ward**: one charge that turns the next reflectable hostile spell cast at you back on its caster, kept until used or death. Creatures' spells are not reflectable (as offline), and characters cannot cast hostile spells at each other online until the law comes (MP-07-00), so for now the charge is held and shown.
+- The two are exclusive, go only on yourself and go off as soon as they are prepared, as offline. Death ends both; they are not saved.
+- Tests: `tests/server/unit/wards.test.ts`.
+
 ## v0.187 — Online: boons and hexes (MP-05-06b)
 
 Online, the stat spells and the armour spells now work as offline (`docs/server/MAGIC.md`):
