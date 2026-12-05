@@ -49,6 +49,7 @@ import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
 import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
+import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -246,6 +247,8 @@ export class World {
   private petLive = new Map<number, Creature>();
   private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number }>();
   private tameCd = new Map<string, number>();
+  /* MP-05-06b: the summons of characters in the world (each also a live pet) */
+  private conjured = new Set<Creature>();
   /* MP-05-07b: a Veterinary treatment under way, and when Animal Lore and Herding may be used again (by character id) */
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
   private careCd = new Map<string, { lore: number; herd: number }>();
@@ -253,7 +256,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -290,6 +293,9 @@ export class World {
       creatureStrikes: (c, nid, dmg, magic) => { const pc = this.petLive.get(nid); if (pc) this.creatureHitsPet(c, pc, dmg); else this.creatureHits(c, nid, dmg, magic); },
       petOwner: c => { const a = c.pet && this.actors.get(c.pet.owner); return a && a.realmId === c.realmId && !a.ghost ? a : null; },
       petStrikes: (c, t) => this.petHits(c, t),
+      conjuredPick: c => this.conjuredPick(c),
+      conjuredVictim: (c, nid) => this.conjuredVictim(c, nid),
+      conjuredStrikes: (c, nid, how) => this.conjuredHits(c, nid, how),
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
 
@@ -412,7 +418,7 @@ export class World {
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}) }; }   // MP-03-03: never the items
-  creaturePayload(c: Creature) { const pt = c.pet; return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}) }; }   // MP-05-07: a pet says whose
+  creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
@@ -451,6 +457,8 @@ export class World {
       if (this.fixturesOn && this.tick % 20 === 0 && (this.fixturesBy.size || this.fxFading.size)) this.guard('fixtures', () => this.fixtureStep());
       // 1a'''. bosses and Tithe-priests call their summons, the Archdaemon's flood burns (MP-05-09e)
       if (this.summonsOn && this.tick % 20 === 10) this.guard('summons', () => this.summonStep());
+      // 1a''. the summons of characters fade (MP-05-06b)
+      if (this.conjuredLive && this.tick % 20 === 5) this.guard('conjured', () => this.conjuredStep());
       // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. taming attempts finish (MP-05-07)
@@ -833,6 +841,7 @@ export class World {
     if (TRAVEL_EFFECTS.has(sp.effect)) return this.travel(a, sp, cmd);   // MP-05-06b: Blink Step, Mark Rune, Rune Recall (a rune or a point, no nid)
     if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
     if (FIELD_EFFECTS.has(sp.effect)) return this.fieldCast(a, sp, cmd);   // MP-05-06b: the walls and Dispel Field (a point on the ground, no nid)
+    if (CONJURE_EFFECTS.has(sp.effect)) return this.conjureCast(a, sp, cmd);   // MP-05-06b: the summons (a point) and the banishings (a summon, or an anchor)
     if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
@@ -1434,7 +1443,7 @@ export class World {
     this.sink(a, 'combat', { k: 'pet', ph: 'tamed', t: c.nid, type: c.type });
   }
   private petCommand(a: Actor, op: PetOrder, nid: number | undefined, at: number | undefined): string | null {
-    const mine = this.livePets(a); if (!mine.length) return 'You have no pets here.';
+    const mine = this.livePets(a).filter(c => !(c.summon && c.summon.wild)); if (!mine.length) return 'You have no pets here.';   // MP-05-06b: a wild summon hears nobody
     const list = nid === undefined ? mine : mine.filter(c => c.nid === nid); if (!list.length) return 'That is not your pet.';
     let tgt: Creature | null = null;
     if (op === 'attack') {
@@ -1445,7 +1454,7 @@ export class World {
     const SF = this.SF, p = this.populations.get(a.realmId)!, taming = SF.SK.value(a.ch, 'animaltaming'), lore = SF.SK.value(a.ch, 'animallore');
     for (const c of list) {   // petCommand: a pet that cannot see you does not hear you; a harder one obeys by the control chance
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > PET.cmdRange || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.sink(a, 'combat', { k: 'pet', ph: 'unseen', t: c.nid }); continue; }
-      if (this.crng() > SF.SK.controlChance(taming, lore, tameMin(SF, c.type) ?? 0, c.pet!.loyal)) { this.sink(a, 'combat', { k: 'pet', ph: 'balked', t: c.nid }); continue; }
+      if (!c.summon && this.crng() > SF.SK.controlChance(taming, lore, tameMin(SF, c.type) ?? 0, c.pet!.loyal)) { this.sink(a, 'combat', { k: 'pet', ph: 'balked', t: c.nid }); continue; }   // a summon obeys at once
       c.pet!.order = op; c.pet!.tgt = tgt ? tgt.nid : 0;
       this.sink(a, 'combat', { k: 'pet', ph: 'order', t: c.nid, order: op, at: tgt ? tgt.nid : undefined });
     }
@@ -1456,8 +1465,8 @@ export class World {
     this.dropPet(a, c); this.sink(a, 'combat', { k: 'pet', ph: 'released', t: nid, type: c.type }); return null;
   }
   private dropPet(a: Actor | undefined, c: Creature) {
-    this.petLive.delete(c.nid); c.dead = true; const p = this.populations.get(c.realmId); if (p) p.banish(c);
-    if (a && a.pets) { a.pets = a.pets.filter(r => r.id !== c.pet!.row); a.dirty = true; }
+    this.petLive.delete(c.nid); this.conjured.delete(c); c.dead = true; const p = this.populations.get(c.realmId); if (p) p.banish(c);
+    if (a && a.pets && !c.summon) { a.pets = a.pets.filter(r => r.id !== c.pet!.row); a.dirty = true; }   // a summon was never saved
   }
   /* ---------- MP-05-07b: feeding and loyalty, Veterinary, Animal Lore, Herding (server/src/world/pets.ts CARE) ----------
      pet { op: 'feed', nid } feeds a pet of yours; pet { op: 'vet', nid } bandages one (3 s; pet { op: 'stop' } ends it); pet {
@@ -1604,16 +1613,118 @@ export class World {
       this.dropPet(o, pc);
     }
   }
-  /* a pet's blow at the creature it was set on: as a character's would land (ward, provocation, death, remains), credited to its owner */
-  private petHits(pc: Creature, t: Creature) {
-    const p = this.populations.get(t.realmId); if (!p || t.dead) return;
-    const r = beastBlow(this.SF, pc.d, t.d, this.crng, { ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
+  /* a pet's blow at the creature it was set on: as a character's would land (ward, provocation, death, remains), credited to its owner.
+     roll: a blow or bolt already rolled (a summon's, MP-05-06b); spell: it was a bolt of that circle. Returns what landed. */
+  private petHits(pc: Creature, t: Creature, roll?: { hit: boolean; dmg: number; spell?: number; resisted?: boolean }): number {
+    const p = this.populations.get(t.realmId); if (!p || t.dead) return 0;
+    const r: { hit: boolean; dmg: number; spell?: number; resisted?: boolean } = roll || beastBlow(this.SF, pc.d, t.d, this.crng, { ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
     if (r.hit && t.ward > 0) { ward = Math.min(t.ward, t.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; t.ward -= ward; if (t.ward <= 0 && t.d.wardEvery) t.wardAt = p.now + t.d.wardEvery; }
     const hpAfter = Math.max(0, t.hp - v);
-    this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max });
+    this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
     if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName); }
+    return r.hit ? v : 0;
+  }
+  /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
+     A summon is a live pet with c.summon: it is called at a point (cast { op: 'release', x, y }), everyone in view sees
+     combat { k: 'conjure', a, t, id, x, y, wild?, ttl } and then a creature with summon: id. Banish Summon names one of your summons
+     (nid), Mass Banishment an anchor (nid) or a point; everyone in view sees combat { k: 'spell', …, banished: [nid…], held: [nid…] }
+     and combat { k: 'banished', t, why: 'banished' | 'faded' } as each one goes. A refusal leaves the spell held. */
+  private conjureCast(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, held = ' The spell is still held.', p = this.populations.get(a.realmId);
+    if (!p || !this.petsOn) return `${sp.n} cannot be cast here.` + held;
+    const M = SF.SK.value(a.ch, 'magery'), rng = sp.range || SF.SPELL_RANGE;
+    const reach = (x: number, y: number) => Math.hypot(x - a.s.x, y - a.s.y) > rng + .5 ? `Out of range (${rng} m).` + held : !p.los(a.s.x, a.s.y, x, y) ? 'No line of sight.' + held : null;
+    const spend = (x: number, y: number, t?: number) => {
+      g.held = null; g.readyAt = this.now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t });
+      const dx = x - a.s.x, dy = y - a.s.y, l = Math.hypot(dx, dy); if (l > .05) { a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
+    };
+    const mine = (c: Creature | undefined): c is Creature => !!c && !!c.summon && !c.dead && c.realmId === a.realmId && c.pet!.owner === a.characterId;
+    if (sp.effect === 'summon') {
+      const x = cmd.x, y = cmd.y;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs ${sp.tgt === 'adjacent' ? 'free ground next to you' : 'a point on the ground'}.` + held;
+      const far = reach(x!, y!); if (far) return far;
+      let taken = false; this.near(a.realmId, x!, y!, 1, b => {
+        const live = b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead);
+        if (live && Math.hypot(b.s.x - x!, b.s.y - y!) < CONJURE.free) taken = true; });
+      const free = !taken && p.petStand(x!, y!) && !COL.stairAt(this.worldOf(a.realmId), x!, y!);
+      const why = summonRefusal(SF, sp, slotsUsed(this.livePets(a)), free); if (why) return why + held;
+      const type = conjType(sp, this.crng), d = conjSpecies(sp, type, this.creatureOpts!.data.species[type]), st = conjState(SF, sp, M, this.now);
+      const c = p.conjure(type, d, x!, y!, { owner: a.characterId, ownerName: a.info.name, row: '', order: 'follow', tgt: 0, ready: 0, loyal: SF.SK.LOYALTY.max }, st);
+      if (!c) return 'Choose free ground to summon on.' + held;
+      c.pet!.row = c.id; spend(x!, y!); this.petLive.set(c.nid, c); this.conjured.add(c); this.stats.conjured++; a.lastCombat = this.now;
+      this.event(a.realmId, x!, y!, { k: 'conjure', a: a.nid, t: c.nid, id: sp.id, x: rnd2(x!), y: rnd2(y!), wild: st.wild || undefined, ttl: Math.round(st.until - this.now) });
+      return null;
+    }
+    if (sp.effect === 'dispel') {   // Banish Summon: one summon
+      const c = Number.isSafeInteger(cmd.nid) ? this.petLive.get(cmd.nid!) : undefined;
+      if (!c || !c.summon || c.dead || c.realmId !== a.realmId) return 'Only a summoned creature can be banished.' + held;
+      if (!mine(c)) return 'Only your own summons can be banished for now (the law comes first).' + held;
+      const far = reach(c.s.x, c.s.y); if (far) return far;
+      spend(c.s.x, c.s.y, c.nid);
+      const ok = this.crng() < banishChance(SF, M, c.summon, false);
+      this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, banished: ok ? [c.nid] : [], held: ok ? [] : [c.nid] });
+      if (ok) this.banishConjured(c, 'banished');
+      return null;
+    }
+    /* Mass Banishment: every summon of yours within the radius of the anchor (yourself, a creature, a summon) or of a point */
+    let x = cmd.x, y = cmd.y, anchor = 0;
+    if (Number.isSafeInteger(cmd.nid)) {
+      const b = this.byNid.get(cmd.nid!), c = p.byNid.get(cmd.nid!);
+      if (b && b.kind === 'player' && b.realmId === a.realmId && !(b as Actor).ghost) { x = b.s.x; y = b.s.y; anchor = b.nid; }
+      else if (c && !c.dead) { x = c.s.x; y = c.s.y; anchor = c.nid; }
+      else return `${sp.n} needs ground or a creature.` + held;
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs ground or a creature.` + held;
+    if (anchor !== a.nid) { const far = reach(x!, y!); if (far) return far; }
+    spend(x!, y!, anchor || undefined);
+    const r = sp.radius || 3, gone: Creature[] = [], kept: number[] = [];
+    for (const c of this.conjured) if (mine(c) && Math.hypot(c.s.x - x!, c.s.y - y!) <= r + 1e-6) { if (this.crng() < banishChance(SF, M, c.summon!, true)) gone.push(c); else kept.push(c.nid); }
+    this.event(a.realmId, x!, y!, { k: 'spell', a: a.nid, t: anchor || undefined, id: sp.id, x: rnd2(x!), y: rnd2(y!), r, banished: gone.map(c => c.nid), held: kept });
+    for (const c of gone) this.banishConjured(c, 'banished');
+    return null;
+  }
+  private banishConjured(c: Creature, why: 'banished' | 'faded') {
+    if (c.dead) return; this.event(c.realmId, c.s.x, c.s.y, { k: 'banished', t: c.nid, why, name: c.d.n });
+    if (why === 'faded') this.stats.conjuredFaded++; else this.stats.banished++;
+    this.dropPet(this.actors.get(c.pet!.owner), c);
+  }
+  /* once a second: a summon whose time is up fades (summonTick: p.until) */
+  private conjuredStep() { for (const c of [...this.conjured]) { if (c.dead) this.conjured.delete(c); else if (this.now >= c.summon!.until) this.banishConjured(c, 'faded'); } }
+  private get conjuredLive() { return this.conjured.size > 0; }
+  /* summonTarget: within 6 m, by Tactics (the blades) or Intelligence (the vortex), then the nearest. Online the wild ones pick the
+     creatures and their own caster only, never another character or anyone's pet (MP-07-00) */
+  private conjuredPick(c: Creature): number {
+    const SF = this.SF, sm = c.summon!, out: Victim[] = [], R = CONJURE.hunt, mind = sm.prio === 'intellect';
+    this.host.creaturesNear(c.realmId, c.s.x, c.s.y, R, b => {
+      const o = b as Creature; if (o === c || o.dead || o.pet) return;
+      const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? creatureInt(o.d) : (o.d.atk || 40), dist: dd });
+    });
+    const o = this.actors.get(c.pet!.owner);
+    if (o && o.ch && !o.ghost && o.realmId === c.realmId) { const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? o.ch.int : SF.SK.value(o.ch, 'tactics'), dist: dd }); }
+    return pickVictim(out);
+  }
+  private conjuredVictim(c: Creature, nid: number): { x: number; y: number } | null {
+    const p = this.populations.get(c.realmId), t = p && p.byNid.get(nid);
+    if (t) return t.dead || t.pet || t === c ? null : t.s;
+    const o = this.byNid.get(nid);
+    return o && o.kind === 'player' && o.characterId === c.pet!.owner && o.realmId === c.realmId && !o.ghost ? o.s : null;
+  }
+  /* summonMelee / summonRanged: at a creature as a pet's blow lands (credited to the caster); at its own caster as a creature's */
+  private conjuredHits(c: Creature, nid: number, how: 'melee' | 'ranged') {
+    const SF = this.SF, sm = c.summon!, p = this.populations.get(c.realmId); if (!p || c.dead) return;
+    const t = p.byNid.get(nid);
+    if (how === 'ranged') this.event(c.realmId, c.s.x, c.s.y, { k: 'bolt', a: c.nid, x: rnd2((t || this.byNid.get(nid) || c).s.x), y: rnd2((t || this.byNid.get(nid) || c).s.y), flight: .3 });
+    if (t) {
+      if (t.dead || t.pet) return;
+      if (how === 'ranged') { const b = boltOf(SF, sm, t.d.def || 30, creatureResist(t.d), this.crng); this.petHits(c, t, { hit: b.hit, dmg: b.dmg, spell: sm.circle, resisted: b.resisted }); return; }
+      const v = this.petHits(c, t), vn = c.d.poison;
+      if (v > 0 && vn && !t.dead && this.crng() < vn[1]) { const np = SF.poisonOnto(t.poison, vn[0], p.now); if (np) { const o = this.actors.get(c.pet!.owner); t.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: o ? o.nid : c.nid }; this.venomed.add(t); } }
+      return;
+    }
+    const o = this.byNid.get(nid); if (!o || o.kind !== 'player' || o.characterId !== c.pet!.owner) return;   // a wild summon at its own caster
+    if (how === 'ranged' && sm.ranged) this.creatureHits(c, nid, [sm.ranged[0], sm.ranged[1]], sm.circle); else this.creatureHits(c, nid);
   }
   /* ---------- items in transit (MP-02-03) ---------- */
   setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) { this.settling.clear(); this.taken.clear(); } }

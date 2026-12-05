@@ -193,6 +193,16 @@ Online, the friendly spells now work on pets as they do offline (`docs/server/PE
 - A warded pet takes softer blows from creatures; a hexed wild creature hits a pet as weakly as it hits you.
 - Hostile spells still never touch a pet. Nothing changes offline. Test `tests/server/unit/pet-spells.test.ts`.
 
+## v0.199 — Online: the summon spells (MP-05-06b summons)
+
+The summon spells now work online. **Call Creature**, **Call Air / Earth / Fire / Water Elemental** and **Call Abyssal Daemon**
+bring a helper onto free ground beside you that follows, stays or attacks what you tell it (the same Follow, Stay, Pets attack and
+Dismiss as tamed pets), and the elementals and the daemon also throw bolts from range. **Spirit Blades** and **Aether Vortex** pick
+their own victims among the creatures near them, and can turn on you if you are the toughest (or cleverest) thing around. Summons
+share your two control slots with your pets, fade with time and are never saved. **Banish Summon** and **Mass Banishment** send
+your summons away. For now wild summons never pick other players, and you can only banish your own, until the PvP rules come.
+Nothing changes offline. Docs `docs/server/MAGIC.md` "Summons"; tests `tests/server/unit/summons-spells.test.ts`.
+
 ## v0.198 — Online: feeding pets, Veterinary, Animal Lore and Herding (MP-05-07b)
 
 Online, caring for pets is now the server's, on the offline game's rules (`docs/server/PETS.md`):

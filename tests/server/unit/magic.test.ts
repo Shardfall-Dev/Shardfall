@@ -61,9 +61,9 @@ test('the protocol takes cast { op: prep | release | cancel } and nothing else u
 
 test('every spell online today is one of the supported effects; the rest are refused at preparation, and nothing is spent', () => {
   for (const sp of MG.SPELLS) if (['magery.05', 'magery.12', 'magery.18', 'magery.30', 'magery.42', 'magery.43', 'magery.51', 'magery.37', 'magery.04', 'magery.29'].includes(sp.id)) assert.ok(ONLINE_EFFECTS.has(sp.effect), sp.id);
-  const { w } = world(); const o = openPatch(6); const ch = mage(['magery.33', 'magery.05']); const a = join(w, 'Ilse', o.x, o.y, ch); pop(w).clear();
+  const { w } = world(); const o = openPatch(6); const ch = mage(['magery.02', 'magery.05']); const a = join(w, 'Ilse', o.x, o.y, ch); pop(w).clear();
   const m0 = a.mana, pearls = count(a, 'black_pearl');
-  assert.match(w.cast('Ilse', { op: 'prep', spell: 'magery.33' })!, /not online yet/);
+  assert.match(w.cast('Ilse', { op: 'prep', spell: 'magery.02' })!, /not online yet/);
   assert.equal(a.mana, m0); assert.equal(count(a, 'black_pearl'), pearls); assert.equal(a.mg.prep, null);
 });
 
