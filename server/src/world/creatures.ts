@@ -48,6 +48,7 @@ export interface Species {
   /* MP-05-03b: venom (game.js MON poison: [tier, chance]), rolled on a blow of its own that wounds a character */
   poison?: [number, number];
   loot?: Record<string, number[]>; purse?: number[]; rare?: [string, number][];
+  skin?: Record<string, [number, number]>;   // MP-05-04b: what carving its remains gives (game.js MON skin), camping.ts
   f?: string; hours?: string; temper?: string; hear?: number; terr?: number; pur?: number; flight?: number; social?: string; grp?: number[];
   resp?: number; cour?: number; nv?: number; night?: boolean; flee?: number; boss?: boolean;
 }

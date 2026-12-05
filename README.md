@@ -190,6 +190,13 @@ Online, the camps of the wilds now keep the offline game's rules for clearance, 
 - Kill the last member of a camp (Kragmaw Camp, Greywolf Den, Brigand's Rest, Cutpurse Hollow, the Ashen Barrows, Silkwood, Trollgate, Scalemire, Harpy Roost, the Hollowdeep and Wyrmhold mouths) and it **falls silent**: nothing comes back for 25 minutes (15 at a dungeon mouth), then one member every 75 seconds until it is full again. Players near the camp see the message.
 - A member that leaves without dying (tamed, sunk at dawn, banished) does not clear the camp.
 - The clearance is saved with the world and keeps running while the server is down: after a restart a cleared camp gets back only the members it would have had by then.
+## v0.209 — Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)
+
+Online, two things the offline game has and the server did not now work too, on the offline game's rules (`docs/server/CAMPING.md`):
+
+- **Carve** a creature's remains with any blade (a skinning knife, a knife or dagger in the pack, or an edged weapon in hand): 1.4 s standing still, then hides, meat, sinew or bone as the creature gives go into your pack, saved at once. Each remains carves once, by anyone, also after a server restart; what your pack cannot hold is left at your feet.
+- **Camping**: with a blade by a tree, cut kindling; with kindling, light a campfire beside you (a Camping check). The fire is seen by everyone, is a cooking fire for anyone for two minutes, and becomes secure if you stay by it for 30 s; then a bedroll makes camp. Never inside a dungeon.
+- Server data re-exported (`tools/export-world.py`): the species now carry what carving gives, and the resource layer the fire-pit and tree tiles. Tests `tests/server/unit/camping.test.ts`. Nothing changes offline; no save change.
 
 ## v0.208 — Online: Veiled Identity and Borrowed Form (MP-05-06b)
 

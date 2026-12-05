@@ -11,7 +11,7 @@ Online, the server keeps the crafting stations and resolves every attempt. The r
 `tools/export-world.py` exports them from the game build into `server/data/resources.json` `stations` (`src/online.js
 onResourceSource`): every forge, anvil, workbench, alchemy still and cooking fire of `game.js STATIONS` as `[kind, x, y]`
 (20 today).
-A campfire a player lights (Camping) is not online. `--check` fails when the build's stations differ from the committed file.
+A campfire a player lights (Camping) is a cooking fire for anyone while it burns (MP-05-05b, [CAMPING.md](CAMPING.md): `World.stationsOf`). `--check` fails when the build's stations differ from the committed file.
 
 A recipe needs its station within 2.2 tiles (0.35 more for latency); an anvil works only with a forge within 2 tiles of it;
 Cartography and Inscription (station `any`) are made where the character stands.
