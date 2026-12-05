@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.175",
+ "build": "0.176",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -36,6 +36,7 @@
      5
     ]
    },
+   "resist": 54,
    "f": "predators",
    "hours": "always",
    "temper": "territorial",
@@ -135,6 +136,7 @@
      0.2
     ]
    ],
+   "resist": 78,
    "f": "daemons",
    "hours": "always",
    "temper": "hostile",
@@ -359,6 +361,7 @@
      4
     ]
    },
+   "resist": 53,
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -514,6 +517,7 @@
      3
     ]
    },
+   "resist": 28,
    "f": "predators",
    "hours": "dusk",
    "temper": "hostile",
@@ -548,6 +552,7 @@
    "armor": 6,
    "diff": 10,
    "loot": {},
+   "resist": 10,
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -587,6 +592,7 @@
      105
     ]
    },
+   "resist": 83,
    "f": "giants",
    "hours": "always",
    "temper": "territorial",
@@ -638,6 +644,7 @@
      2
     ]
    },
+   "resist": 63,
    "f": "daemons",
    "hours": "always",
    "temper": "hostile",
@@ -759,6 +766,7 @@
      6
     ]
    },
+   "resist": 60,
    "f": "arachnids",
    "hours": "night",
    "temper": "hostile",
@@ -874,6 +882,7 @@
      0.1
     ]
    ],
+   "resist": 66,
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -994,6 +1003,7 @@
      0.25
     ]
    ],
+   "resist": 51,
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -1083,6 +1093,7 @@
      5
     ]
    },
+   "resist": 28,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
@@ -1122,6 +1133,7 @@
      43
     ]
    },
+   "resist": 53,
    "f": "predators",
    "hours": "always",
    "temper": "hostile",
@@ -1241,6 +1253,7 @@
      0.08
     ]
    ],
+   "resist": 53,
    "f": "predators",
    "hours": "always",
    "temper": "hostile",
@@ -1302,6 +1315,7 @@
      0.06
     ]
    ],
+   "resist": 58,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
@@ -1336,6 +1350,7 @@
    "armor": 12,
    "diff": 43,
    "loot": {},
+   "resist": 25,
    "f": "wildlife",
    "hours": "day",
    "temper": "timid",
@@ -1375,6 +1390,7 @@
      3
     ]
    },
+   "resist": 31,
    "f": "predators",
    "hours": "dusk",
    "temper": "passive",
@@ -1414,6 +1430,7 @@
      9
     ]
    },
+   "resist": 54,
    "f": "wildlife",
    "hours": "day",
    "temper": "territorial",
@@ -1533,6 +1550,7 @@
      5
     ]
    },
+   "resist": 23,
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -1651,6 +1669,7 @@
    "armor": 11,
    "diff": 41,
    "loot": {},
+   "resist": 21,
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -1750,6 +1769,7 @@
      2
     ]
    },
+   "resist": 37,
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -1826,6 +1846,7 @@
      69
     ]
    },
+   "resist": 51,
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -1864,6 +1885,7 @@
      51
     ]
    },
+   "resist": 68,
    "f": "giants",
    "hours": "always",
    "temper": "territorial",
@@ -1954,6 +1976,7 @@
      0.08
     ]
    ],
+   "resist": 53,
    "f": "orcs",
    "hours": "always",
    "temper": "hostile",
@@ -1996,6 +2019,7 @@
      2
     ]
    },
+   "resist": 53,
    "f": "orcs",
    "hours": "always",
    "temper": "hostile",
@@ -2059,6 +2083,7 @@
      2
     ]
    },
+   "resist": 48,
    "f": "orcs",
    "hours": "always",
    "temper": "hostile",
@@ -2120,6 +2145,7 @@
      0.06
     ]
    ],
+   "resist": 62,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
@@ -2201,6 +2227,7 @@
      2
     ]
    },
+   "resist": 38,
    "f": "vermin",
    "hours": "always",
    "temper": "hostile",
@@ -2291,6 +2318,7 @@
    "armor": 5,
    "diff": 10,
    "loot": {},
+   "resist": 10,
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -2338,6 +2366,7 @@
      5
     ]
    },
+   "resist": 50,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
@@ -2402,6 +2431,7 @@
      2
     ]
    },
+   "resist": 45,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
@@ -2691,6 +2721,7 @@
      0.1
     ]
    ],
+   "resist": 70,
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -2781,6 +2812,7 @@
      2
     ]
    },
+   "resist": 65,
    "f": "constructs",
    "hours": "always",
    "temper": "hostile",
@@ -2819,6 +2851,7 @@
      36
     ]
    },
+   "resist": 45,
    "f": "harpies",
    "hours": "day",
    "temper": "hostile",
@@ -2857,6 +2890,7 @@
      3
     ]
    },
+   "resist": 35,
    "f": "predators",
    "hours": "dusk",
    "temper": "passive",
@@ -2910,6 +2944,7 @@
      0.06
     ]
    ],
+   "resist": 40,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -2963,6 +2998,7 @@
      0.08
     ]
    ],
+   "resist": 45,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -3049,6 +3085,7 @@
      0.08
     ]
    ],
+   "resist": 72,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -3127,6 +3164,7 @@
      0.04
     ]
    ],
+   "resist": 60,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -3215,6 +3253,7 @@
     ],
     "__mg": 0
    },
+   "magic": 4,
    "f": "elementals",
    "hours": "night",
    "temper": "hostile",
@@ -3270,6 +3309,7 @@
      5
     ]
    },
+   "resist": 45,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
@@ -3317,6 +3357,7 @@
      5
     ]
    },
+   "resist": 28,
    "f": "undead",
    "hours": "night",
    "temper": "hostile",
