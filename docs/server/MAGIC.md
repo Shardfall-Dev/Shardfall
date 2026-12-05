@@ -247,3 +247,24 @@ Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md
 concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
+
+## Provisions, Night Sight, Restore Life (MP-05-06b)
+
+`server/src/world/provisions.ts` (pure) and `World.conjureRations` / `nightSight` / `restoreLife`; offline: `src/magic.js` effectOn
+`provision`, `vision`, `resurrection` and `src/magery.js` `MG.nightSight`.
+
+- **Conjure Rations** (`provision`, `cast { op: 'release', nid: yourself }`): one travel loaf, cooked fish or soft cheese with equal
+  odds into the backpack within the carrying capacity (`SF.EQ.capFor`). A pack that cannot take it refuses the release ("waits for
+  room") and the spell stays held. The ration comes from nothing: one journal row `op 'spell.provision'` (the item to the
+  character), saved at once with the items; everyone in view sees `combat { k: 'spell', a, t, id, food }`.
+- **Night Sight** (`vision`, yourself, another character or a creature): `MG.nightSight(M)` = 120 + 3M seconds for that character;
+  a newer cast replaces the time left. The character's `combat { k: 'status' }` carries `night` (seconds left); the page lifts its
+  darkness while it runs (`living.js` nightSight). On a creature nothing happens (offline: a floater). Everyone in view sees
+  `combat { k: 'spell', a, t, id, night }` (0 on a creature). Not saved; death ends it; its end is told with a status.
+- **Restore Life** (`resurrection`, names another character's ghost by nid): within the spell's 2 m (+0.5) and in sight, or the
+  release is refused and the spell stays held. The ghost comes back where it stands at a quarter of its health and a fifth of its
+  stamina and mana (as a bandage or a shrine restores); everyone in view sees `combat { k: 'spell', a, t, id, res: 1 }` and the
+  usual `res { t, name, by }`. Offline the spell offers an ally its return; online the ghost being there is its asking, as with a
+  bandage.
+- Still offline: Drain Mana, Mana Siphon, Paralyzing Bind, Veil of Invisibility, Unveil, Veiled Identity and Borrowed Form.
+

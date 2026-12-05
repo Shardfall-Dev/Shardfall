@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.203 — Online: Conjure Rations, Night Sight and Restore Life (MP-05-06b)
+
+Online, three more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Provisions, Night Sight, Restore Life"):
+
+- **Conjure Rations** puts a travel loaf, cooked fish or soft cheese in your pack; a pack that cannot take it keeps the spell held until there is room.
+- **Night Sight** lifts the darkness for 120 + 3 × Magery seconds, on yourself or on another player; the server keeps the time, death ends it.
+- **Restore Life** brings back another player's ghost within 2 m, where it stands, at a quarter of its health (tap the ghost while the spell is held).
+
 ## v0.202 — Online: healing and blessing your pets with magic (MP-05-07c)
 
 Online, the friendly spells now work on pets as they do offline (`docs/server/PETS.md` "Spells on pets"):

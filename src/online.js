@@ -926,14 +926,17 @@ function owRelease(t) {
   owSend('cast', { op: 'release', nid }); return true;
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
-  const sp = P.held.sp, s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor')) || (P.sel.kind === 'pet' && P.sel.online && OW_PET_TGT.has(sp.tgt))) && !P.sel.ghost ? P.sel : null;   // MP-05-07c: your pet takes the friendly spells
+  const sp = P.held.sp; if (sp.tgt === 'ghost') { const gs = P.sel && P.sel.kind === 'remote' && P.sel.ghost ? P.sel : null; if (gs) return owRelease(gs); return log(`Select a ghost within 2 m for ${sp.n}.`, '#ffb070'); }   // MP-05-06b: Restore Life
+  const s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor')) || (P.sel.kind === 'pet' && P.sel.online && OW_PET_TGT.has(sp.tgt))) && !P.sel.ghost ? P.sel : null;   // MP-05-07c: your pet takes the friendly spells
   if (s && sp.tgt !== 'rune' && !OW_POINT_TGT.has(sp.tgt) && !OW_CHEST_TGT.has(sp.tgt)) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || OW_POINT_TGT.has(sp.tgt) || OW_CHEST_TGT.has(sp.tgt)) return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
 /* a tap while a spell is held: the creature or person under the finger, or yourself */
 function owHeldTap(hits, w) {
   if (!P.held) return false; if (P.held.sp.tgt === 'rune' || OW_POINT_TGT.has(P.held.sp.tgt) || OW_CHEST_TGT.has(P.held.sp.tgt)) { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
-  const tg = P.held.sp.tgt, t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && OW_PET_TGT.has(tg)));   // MP-05-06b: the banishings name a summon
+  const tg = P.held.sp.tgt;
+  if (tg === 'ghost') { const gh = hits.find(e => e.kind === 'remote' && e.ghost); if (gh) owRelease(gh); else log(`${P.held.sp.n} needs a ghost within 2 m. The spell is still held.`, '#ffb070'); return true; }   // MP-05-06b: Restore Life
+  const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && OW_PET_TGT.has(tg)));   // MP-05-06b: the banishings name a summon
   if (t) { owRelease(t); return true; }
   if (tg === 'summon') { log('Only a summoned creature can be banished. The spell is still held.', '#ffb070'); return true; }
   if (Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }
@@ -944,7 +947,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owTravelPhase(p, sp)) return;   // MP-05-06b: a held rune spell opens the rune panel, a held Blink Step aims at the ground
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -963,6 +966,8 @@ function owStatus(p) {
   /* the wards: Rebounding Armor's pool and Mirror Ward's charge (magicChips shows 'rebound N' and 'mirror') */
   const wasR = g.reactive; g.reactive = p.rebound ? { pool: p.rebound.pool, until: GT + p.rebound.left } : null; g.mirror = !!p.mirror;
   if (wasR && !g.reactive && !p.mirror && wasR.until > GT + 1) log('Your rebounding armor is spent.');
+  /* MP-05-06b: Night Sight's time left (living.js lifts the darkness while P.mg.night > GT) */
+  const hadNight = g.night > GT; g.night = p.night ? GT + p.night : 0; if (hadNight && !g.night) log('Your night sight fades.', '#a8a8a8');
   if (p.rose) log(`Your ${STAT_NAME[p.rose]} rises to ${(P.base || P)[p.rose]}.`, '#ffe08a', 'skill');
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud();
 }
@@ -1014,6 +1019,10 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     if (a === P) log(`${sp ? sp.n : 'Poison'} → ${t === P ? 'you' : t.name}: tier ${p.poison}${p.resisted ? ' (resisted)' : ''}`, '#7be07b', 'combat');
     return;
   }
+  /* MP-05-06b: Conjure Rations, Night Sight, Restore Life */
+  if (p.k === 'spell' && p.food) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'rations', '#7ee08a'); if (a === P) log('You conjure ' + ((SF.ITEMS[p.food] || {}).n || 'a ration').toLowerCase() + '.', '#7ee08a'); return; }
+  if (p.k === 'spell' && p.night !== undefined) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'night sight', '#fff0a0'); if (t === P && a !== P && a) log((a.name || 'Someone') + ' gives you night sight.', '#fff0a0'); return; }
+  if (p.k === 'spell' && p.res) { if (t) { FX.push({ k: 'ring', x: t.x, y: t.y, c: '#fff0c0', t0: GT, dur: 1 }); try { if (sp) spellSnd(sp, t); } catch (e) { } } return; }
   /* MP-05-06b: the wards on yourself (Rebounding Armor's pool, Mirror Ward) */
   if (p.k === 'spell' && (p.rebound !== undefined || p.mirror)) {
     if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
