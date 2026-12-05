@@ -34,7 +34,7 @@ export interface ResourceData {
   levels: [number, number, number, string][]; forage: Record<string, string>; water: number; fishing: { x: number; y: number; r: number };
   stations: [string, number, number][];   // MP-05-05: the crafting stations (server/src/world/craft.ts)
   chests: [number, number, number, number, number][];   // MP-05-09b: [x, y, tier, trapMin, mimic] (server/src/world/chests.ts)
-  devices: { CH: number; CF: number; levers: [number, number, string][]; walls: [string, number, number][] };
+  devices: { CH: number; CF: number; FP?: number; TR?: number; levers: [number, number, string][]; walls: [string, number, number][] };
   fixtures: FixtureData;   // MP-05-09d: hoards, tombs, shrines, cages, bowls (server/src/world/fixtures.ts)
   pockets: [number, number, number, string][];   // MP-05-06b: every dungeon level (LEVELS), where no rune takes a mark (travel.ts)
   summons: SummonData;     // MP-05-09e: where the bosses' summons appear (server/src/world/summons.ts)
