@@ -66,11 +66,14 @@ with sync_playwright() as p:
   pf = pg.evaluate("""() => { const S = __SF, P = S.P, g = S.AB_PLAN.anchors.gate_east, x = g[0] + 30.5, y = g[1] + .5; P.x = x; P.y = y; S.WS.clock.setHour(S.GT, 10);
     for (const e of S.ents) if (e.kind === 'mon' && Math.hypot(e.x - x, e.y - y) < 40) S.rmEnt(e);
     const d = S.MON.hare, h = S.addEnt({ kind: 'mon', type: 'hare', name: d.n, x: x + 4, y, hp: d.hp, max: d.hp, state: 'flee', threat: P, fleeUntil: S.GT + 30, home: { x: x + 4, y }, sect: 0 });
-    const run = (sec, f) => { const out = []; for (let t = 0; t < sec; t += .05) { const x0 = h.x, y0 = h.y; h.fleeUntil = S.GT + 30; h.state = 'flee'; h.threat = P; S.update(.05); if (f) out.push(Math.hypot(h.x - x0, h.y - y0) / .05); } return out; };
+    /* only frames in which the hare still flees from you count: the living world may hand it another threat mid-frame (an NPC or a
+       traveller on the east road, ecology.js ecoThink / ecoCall), and prey bolting from those may run at full speed (game.js flee) */
+    let other = 0; const run = (sec, f) => { const out = []; for (let t = 0; t < sec; t += .05) { const x0 = h.x, y0 = h.y; h.fleeUntil = S.GT + 30; h.state = 'flee'; h.threat = P; S.update(.05); if (h.threat !== P) { other++; continue; } if (f) out.push(Math.hypot(h.x - x0, h.y - y0) / .05); } return out; };
     const burst = run(1.8, 1), tired = run(3, 1).slice(10), max = a => Math.max(...a);
     const fx = () => { P.x = h.x - 3; P.y = h.y; }; fx(); const tired2 = run(1, 1); fx(); h.fleeT0 = 0; const again = run(1.5, 1); const moved = again.some(v => v > .5);
     const mean = a => a.reduce((x, y) => x + y, 0) / a.length;   // mean speed: a creature that sidesteps a tree takes two short steps in one frame
-    return { burst: max(burst), tired: Math.max(mean(tired), mean(tired2)), again: mean(again), moved, walk: SF.WALK * SF.MOVE_SCALE, sprint: SF.SPRINT * SF.MOVE_SCALE, hare: d.speed } }""")
+    return { burst: max(burst), tired: Math.max(mean(tired), mean(tired2)), again: mean(again), moved, walk: SF.WALK * SF.MOVE_SCALE, sprint: SF.SPRINT * SF.MOVE_SCALE, hare: d.speed, other, frames: burst.length } }""")
+  check(pf['frames'] >= 20, 'the hare flees from you for most of its burst (%d frames; %d frames it fled something else)' % (pf['frames'], pf['other']), pf)
   check(pf['burst'] > pf['walk'] * .95 and pf['burst'] < pf['sprint'], 'a startled hare bolts at %.1f m/s: faster than a walk, slower than a run (%.1f)' % (pf['burst'], pf['sprint']), pf)
   check(pf['tired'] < pf['walk'], 'then tires to %.1f m/s, under a walk (%.1f): a fleeing critter can be chased down' % (pf['tired'], pf['walk']), pf)
   check(pf['moved'] and pf['again'] < pf['walk'], 'scared again at once it has no second burst (%.1f m/s)' % pf['again'], pf)
