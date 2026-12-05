@@ -211,7 +211,7 @@ them and learns from them (`server/src/world/magic.ts creatureSpell`, tests in `
 
 ## Not online yet (MP-05-09g)
 
-- Hiding being revealed by decoding a map (offline `useAbilityReveal`): Hiding is not online.
+- Hiding being revealed by decoding a map (offline `useAbilityReveal`): done with MP-05-08a ([STEALTH.md](STEALTH.md)).
 
 Tests: `tests/server/unit/chests.test.ts`, `tests/server/unit/chest-traps.test.ts` (MP-05-09c), `tests/server/unit/fixtures.test.ts`
 (MP-05-09d), `tests/server/unit/summons.test.ts` (MP-05-09e), `tests/server/unit/treasure.test.ts` (MP-05-09f),
