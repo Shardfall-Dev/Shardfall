@@ -27,6 +27,7 @@ function occupied(x, y, except) { return ents.some(e => e !== except && !e.gone 
 
 /* ---------- prepare ---------- */
 function castSlot(id, opt) {
+  if (ONW) return owCast(id, opt);   // online the server prepares, holds and releases (src/online.js, MP-05-06)
   id = MG.translate(id); const sp = SF.SPELL[id]; if (!sp) return log('That spell is not in any book.', '#ffb070');
   if (P.ghost) return log('Ghosts cannot cast.');
   if (P.held && P.held.sp.id === id) return releaseSelected();
@@ -79,6 +80,7 @@ function armHeld() {
 // the dedicated Cancel-cast button (and Esc): during prep it is an interruption (half mana, reagents back);
 // a held spell is let go unused — its charge was spent at a successful prep — with the normal recovery
 function cancelCast() {
+  if (ONW) return owCancelCast();
   if (P.prep) return interruptPrep('You stop preparing ' + P.prep.sp.n + '.');
   if (!P.held) return; const sp = P.held.sp; P.held = null; AIM = null; P.spellReadyAt = GT + MG.RECOVERY; closeMagicPanel(); snd('magic.fizzle', { key: 'P' });
   log('You let ' + sp.n + ' go unreleased.', '#a8a8a8');
@@ -91,6 +93,7 @@ function castCancelButton() {
 function closeMagicPanel() { if (['mrunes', 'mform', 'mmark'].includes(PANEL)) closePanel(); }
 // second tap on the slot: release at the explicit selection (never an automatic pick)
 function releaseSelected() {
+  if (ONW) return owReleaseSel();
   const sp = P.held.sp; if (AIM) return log(`Tap ${TGT_TEXT[sp.tgt]} for ${sp.n}.`, '#ffb070');
   if (sp.tgt === 'friend' || sp.tgt === 'self') return releaseHeld(P.sel && isLiving(P.sel) ? P.sel : P);
   if (P.sel && isLiving(P.sel)) return releaseHeld(P.sel);
@@ -570,6 +573,10 @@ function mageryBoot(saved) {
   if (!SHOPS.apothecary.includes('black_pearl')) { SHOPS.apothecary.push(...Object.keys(MG.REAGENTS), 'spellbook', 'rune', ...MG.SPELLS.filter(s => s.circle <= 3).map(s => s.scroll)); SHOPS.outlaw.push('nightshade', 'black_pearl', ...MG.SPELLS.filter(s => s.circle === 4 || s.circle === 5).map(s => s.scroll)); }
   const L = (k, o) => { if (MON[k] && !MON[k].loot.__mg) Object.assign(MON[k].loot, o, { __mg: 0 }); };
   L('spider', { spider_silk: [1, 3] }); L('wisp', { sulfurous_ash: [1, 3] }); L('smuggler', { black_pearl: [0, 2], nightshade: [0, 2] }); L('boar', { mandrake_root: [0, 1] }); L('captain', { black_pearl: [2, 4], blood_moss: [1, 3] }); L('bellkeeper', { [MG.SPELLS[50].scroll]: [1, 1] });
+  mageryUi();
+}
+/* the spellbook panels, their actions and the Cancel button (offline at boot; online from owEnter, MP-05-06) */
+function mageryUi() {
   Object.assign(PANELS, { spells: spellbookPanel, mrunes: runePanel, mmark: markPanel, mform: formPanel, mgate: gatePanel });
   Object.assign(ACT, {
     mtab: d => { PTAB = d.c; MDET = null; renderPanel(true); }, mdet: d => { MDET = MDET === d.s ? null : d.s; renderPanel(); },

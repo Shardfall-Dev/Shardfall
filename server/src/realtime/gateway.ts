@@ -533,6 +533,11 @@ export class Gateway {
       if (why) { this.world.metrics.reject('refused:door'); this.send(c, 'combat', { k: 'refused', what: 'door', reason: why }, m.id, true); }
       return;
     }
+    if (m.type === 'cast') {   // MP-05-06: the caster hears its progress from the world; only a refusal is answered here
+      const why = this.world.cast(c.characterId, m.p as any);
+      if (why) { this.world.metrics.reject('refused:cast'); this.send(c, 'combat', { k: 'refused', what: 'cast', reason: why }, m.id, true); }
+      return;
+    }
     if (m.type === 'target' || m.type === 'war' || m.type === 'resurrect') {
       const why = m.type === 'target' ? this.world.target(c.characterId, m.p.nid as number | null) : m.type === 'war' ? this.world.setWar(c.characterId, m.p.on === true) : this.world.resurrect(c.characterId, m.p.at as 'shrine' | 'bound');
       if (why) { this.world.metrics.reject('refused:' + m.type); this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true); }
@@ -604,7 +609,7 @@ export class Gateway {
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, gathering: this.world.gatherOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)

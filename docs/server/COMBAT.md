@@ -90,3 +90,8 @@ statement. One migration: `supabase/migrations/20261128000002_server_combat_v1.s
 
 Items arrived in v0.50 ([ITEMS.md](ITEMS.md)): loot, bodies, wear and arrows are online. Before that, the plan was items and loot on the server: corpses (creatures' loot tables and the player's death transaction), picking up, the backpack and
 equipment as server-owned state, item wear, ammunition — then magic.
+
+Magic bolts (MP-05-06): a creature's bolt that is a spell (`ranged2.magic`, and the ash wisp's `magic`) does not use the
+hit chance or armour: as `game.js magicStrike` it always lands for half its roll, halved again when the character's
+Resisting Spells resists it, and teaches Resisting Spells. The blow event carries `spell` (the circle) and `resisted`.
+Player spells: `docs/server/MAGIC.md`.

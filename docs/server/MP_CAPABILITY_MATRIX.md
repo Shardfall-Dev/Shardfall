@@ -89,7 +89,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; no procs |
 | Trainer-raisable | any skill in `SK.TRAINERS` for posted keepers | PARTIAL: value raised; most then have no use online |
 | Healing | healing, veterinary | OFFLINE_ONLY |
-| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | OFFLINE_ONLY (no `cast`; mana does not regenerate on the server) |
+| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; active meditation and inscription not yet) |
 | Gathering | mining, lumberjacking, fishing | ONLINE (vNEXT, MP-05-04): server-resolved strokes, shared nodes, tool wear, skill gain ([GATHERING.md](GATHERING.md)) |
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography | OFFLINE_ONLY |
 | Wild | animallore, animaltaming, herding, camping, tracking | OFFLINE_ONLY |
@@ -102,9 +102,10 @@ online.
 
 ## 6. Spells (64, eight circles of eight, `SF.SPELLS` magery.01-64)
 
-All 64: **OFFLINE_ONLY**. No `cast` message (reserved and refused), no mana regeneration, reagent use, precast hold
-(`SF.MAGERY.HOLD` ~30 s), fields, summons, recall/gate travel or resist on the server. Per-spell rows belong in the Stage 05E
-ticket, grouped by target type (self, targeted, area, field, summon, travel) from `SF.SPELLS[].tgt/target/effect`.
+**PARTIAL** since MP-05-06 (`docs/server/MAGIC.md`): the `cast` message prepares, holds (30 s) and releases on the server
+with mana, reagents, range, line of sight and resistance. Online: the direct and delayed hits (magery.05, .12, .18, .30, .42,
+.43, .51), Mindburst (.37) and the mends (.04, .29). The other 54 are refused at preparation (nothing spent) until their
+group comes online: boons and hexes, wards, poison and cures, areas, fields, summons, travel, containers and the rest.
 
 ## 7. Living world (server side)
 
