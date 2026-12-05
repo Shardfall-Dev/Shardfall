@@ -745,7 +745,8 @@ function owCast(id, opt) {
 }
 function owCancelCast() { if (P.prep || P.held) owSend('cast', { op: 'cancel' }); }
 function owRelease(t) {
-  if (!P.held) return false; const sp = P.held.sp, nid = t === P ? ONW.nid : t && t.nid;
+  if (!P.held) return false; const sp = P.held.sp; if (sp.tgt === 'self') t = P;   // Earthshaker: centred on the caster, whatever was tapped
+  const nid = t === P ? ONW.nid : t && t.nid;
   if (!nid) { log(`${sp.n} needs a living target. The spell is still held.`, '#ffb070'); return false; }
   if (t !== P && dist(t, P) > (sp.range || SF.SPELL_RANGE) + .5) { log(`Out of range (${sp.range || SF.SPELL_RANGE} m). The spell is still held.`, '#ffb070'); return false; }
   owSend('cast', { op: 'release', nid }); return true;
@@ -765,7 +766,7 @@ function owHeldTap(hits, w) {
 function owSpell(p) {   // what the caster hears about its own spell
   const sp = SF.SPELL[p.id], n = sp ? sp.n : 'The spell';
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -788,8 +789,16 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   const sp = SF.SPELL[p.id];
   if (p.k === 'cast') { if (a && sp) { say(a, sp.chant); FX.push({ k: 'msign', e: a, id: sp.id, t0: GT, dur: (p.dur || sp.prep) + .2 }); } return; }
   if (p.k === 'fizzle') { if (a) FX.push({ k: 'puff', x: a.x, y: a.y, t0: GT, dur: .6 }); return; }
+  if (p.k === 'missile' && p.r) { if (Number.isFinite(p.x)) EFX.push({ k: 'groundwarn', x: p.x, y: p.y, r: p.r, t0: GT, at: GT + (p.flight || 1) }); return; }   // MP-05-06b: an area spell's warning ring
   if (p.k === 'missile') { if (a && t && sp) EFX.push({ k: 'mproj', from: a, e: t, x: a.x, y: a.y, t0: GT, t1: GT + (p.flight || 1), col: OW_MCOL[sp.id] || '#c8a0ff', until: GT + (p.flight || 1) + .05 }); return; }
   if (p.k === 'mend') { if (!t) return; if (t === P) P.hp = p.hp; else if (t.kind === 'mon') t.hp = p.hp; FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); floater(t.x, t.y, '+' + (p.amt || 0), '#7ee08a'); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) refreshHud(); return; }
+  /* MP-05-06b: an area spell lands (the blast; each creature's share follows as its own impact) */
+  if (p.k === 'spell' && p.area !== undefined) {
+    if (Number.isFinite(p.x)) { FX.push({ k: 'boom', x: p.x, y: p.y, r: sp && sp.effect === 'area_percent_hit' ? 3 : 1.2, t0: GT, dur: .7 }); try { if (sp && sp.effect === 'area_percent_hit') sndAt('combat.blast', { x: p.x, y: p.y }); else if (sp) spellSnd(sp, { x: p.x, y: p.y }); } catch (e) { } }
+    if (a === P && !p.area) log((sp ? sp.n : 'The spell') + ' strikes empty ground.', '#a8a8a8');
+    else if (a === P && p.pool) log(`${sp ? sp.n : 'The spell'}: ${p.pool} shared by ${p.area}.`, '#c8a0ff', 'combat');
+    return;
+  }
   /* MP-05-06b: Circle of Cure (a ring at the anchor, the cured and the failed), Cure Venom, Inflict Poison */
   if (p.k === 'spell' && p.cured) {
     if (Number.isFinite(p.x)) FX.push({ k: 'ring', x: p.x, y: p.y, c: '#7be07b', t0: GT, dur: .9 });
@@ -837,6 +846,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
     if (p.none) { floater(t.x, t.y, 'no effect', '#c8c8c8'); if (a === P) log((sp ? sp.n : 'The spell') + ': equal minds, no effect.', '#c8a0ff'); return; }
     if (sp && sp.id === 'magery.30') FX.push({ k: 'bolt', x: t.x, y: t.y, t0: GT, dur: .3 }); if (sp && sp.id === 'magery.51') FX.push({ k: 'boom', x: t.x, y: t.y, r: .9, t0: GT, dur: .6 });
+    if (sp && sp.id === 'magery.49') FX.push({ k: 'bolt', x: t.x, y: t.y, t0: GT, dur: .3 }); else if (sp && sp.effect === 'shared_damage') FX.push({ k: 'boom', x: t.x, y: t.y, r: .7, t0: GT, dur: .5 });
     if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); if (a === P) t.nameUntil = GT + 3; }
     if (t === P) { P.hp = p.hp; P.lastCombat = GT; refreshHud(); }
     floater(t.x, t.y, p.dmg > 0 ? (t === P ? '-' : '') + p.dmg : '0', t === P ? '#ff6a5a' : '#c8a0ff');

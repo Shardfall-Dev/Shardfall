@@ -43,7 +43,7 @@ The self state carries `mana` and `manaMax`; the welcome says `authoritative.mag
 
 Online: Arcane Arrow, Inflict Harm, Cinderball, Forked Lightning, Aether Bolt, Delayed Explosion, Flame Pillar (direct and
 delayed hits, at creatures or yourself), Mindburst, Lesser Mend and Greater Mend (yourself, another character or a
-creature). Poison and cures (MP-05-06b): Cure Venom, Circle of Cure and Inflict Poison (below). Every other spell is refused
+creature). Poison and cures (MP-05-06b): Cure Venom, Circle of Cure and Inflict Poison (below). The areas (MP-05-06b): Chain Lightning, Meteor Shower and Earthshaker (below). Every other spell is refused
 at `prep` with nothing spent.
 
 ## Poison and cures (MP-05-06b)
@@ -62,6 +62,26 @@ at `prep` with nothing spent.
   the caster is in the realm; the creature turns on the caster. On yourself it is a character's poison. On other characters it
   is refused (MP-07-00). Event `spell { a, t, id, poison: tier, resisted }` (`poison: 0`: resisted to nothing). Not saved: a
   creature's poison lasts 8 s, and a creature settled home with nobody near loses it.
+
+## The areas (MP-05-06b)
+
+- **Chain Lightning** and **Meteor Shower** (`shared_damage`; released on a creature, a character or yourself as the anchor, as
+  Circle of Cure: a bare ground point is not online). The centre is the anchor's place at release; everyone in view hears
+  `missile { a, t, id, flight, x, y, r }` (the warning ring, `r` = `sp.radius`, 2 m). After the impact delay (1 s) the creatures
+  within the radius and in sight of the centre share one `MG.rollBase` pool (6d8) by `MG.splitPool` (whole shares, the remainder
+  to the nearest, ties by nid); each share is a spell's impact (resist, the caster's Evaluating Intelligence, the creature's ward,
+  `spell { a, t, id, dmg, ... }`) and turns the creature on the caster. One event names the blast first:
+  `spell { a, t: anchor, id, x, y, r, area: victims, pool }`. Nobody inside: `area: 0`, the pool is lost. Evaluating Intelligence
+  learns from the cast.
+- **Earthshaker** (`area_percent_hit`, `sp.tgt` `self`: a release must name yourself, anything else is refused and the spell stays
+  held): centred on the caster at release, 8 m; after 1 s every creature inside and in sight loses `MG.earthshaker(hp)` = half its
+  current hit points (no resist; a ward soaks it first), so it never kills.
+- The caster and other characters are never victims (hostile spells on characters wait for MP-07-00). Code: `magic.ts areaBases`,
+  `World.areaSpell` / `landArea`; tests `tests/server/unit/areas.test.ts`.
+
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): boons and hexes (stat modifiers on
+the server), wards (Rebounding Armor, Mirror Ward, Ward of Protection), Mass Banishment (with the
+summons), fields and walls (Venom Field too), summons, travel (runes, recall, gate, Blink
 
 ## Boons and hexes (MP-05-06b)
 
