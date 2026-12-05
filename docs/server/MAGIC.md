@@ -7,12 +7,12 @@ panel, the held sign and the Cancel button are the offline ones (`src/magic.js`)
 
 ## Protocol
 
-Client `cast { op, spell?, scroll?, nid? }` (no longer reserved):
+Client `cast { op, spell?, scroll?, nid?, rune?, x?, y?, name? }` (no longer reserved; `rune`, `x`/`y` and `name` are the travel spells', below):
 
 | op | payload | what the server does |
 |---|---|---|
 | `prep` | `spell` (a spell id), `scroll` (read from a scroll) | castSlot's checks: book (or scroll), Magery gate, reagents, mana, not preparing, hands recovered. Mana is spent at once. |
-| `release` | `nid`: yourself, a character or a creature | the held spell's target kind, range (+0.5 m for lag) and line of sight; a refusal keeps the spell held |
+| `release` | `nid`: yourself, a character or a creature; or `rune` (a rune's item id, with `name` for Mark Rune) or `x`, `y` (Blink Step) | the held spell's target kind, range (+0.5 m for lag) and line of sight; a refusal keeps the spell held |
 | `cancel` | — | a preparation is interrupted (half the mana, rounded up, is lost); a held spell is let go |
 
 The caster hears `combat { k: 'spell', ph }` with `ph` = `prep` (`dur`), `held` (`hold`, always `SF.MAGERY.HOLD` = 30 s),
@@ -79,10 +79,6 @@ at `prep` with nothing spent.
 - The caster and other characters are never victims (hostile spells on characters wait for MP-07-00). Code: `magic.ts areaBases`,
   `World.areaSpell` / `landArea`; tests `tests/server/unit/areas.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): boons and hexes (stat modifiers on
-the server), wards (Rebounding Armor, Mirror Ward, Ward of Protection), Mass Banishment (with the
-summons), fields and walls (Venom Field too), summons, travel (runes, recall, gate, Blink
-
 ## Boons and hexes (MP-05-06b)
 
 As `src/magic.js` applyStats / armorBoon / recomputeStats (`server/src/world/magic.ts`, `World.boon` / `hex` / `hexArea` /
@@ -112,8 +108,49 @@ As `src/magic.js` applyStats / armorBoon / recomputeStats (`server/src/world/mag
 - Not saved, as offline. Not online yet: a strength drop does not yet move gear the character can no longer carry to the pack
   (`SF.EQ.overStrength`, offline SF-QA-030).
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): wards (Rebounding Armor, Mirror Ward), areas
-(Chain Lightning, Meteor Shower, Earthshaker, the circles), fields and walls (Venom Field too), summons, travel (runes, recall, gate, Blink
-Step), containers (traps, locks), Conjure Rations, Night Sight, concealment, Restore Life; learning a scroll into the book;
+## Wards (MP-05-06b)
+
+`server/src/world/wards.ts` (`castWard`, `reboundHit`, `reflectFor`), `World.ward` / `rebound`, the `ward` hook of `creatureBlow`:
+
+- Both go only on yourself (a release naming anyone else is refused and the spell stays held) and go off as they are held
+  (magic.js prepTick: the server releases them itself). Casting one ends the other.
+- **Rebounding Armor** (`melee_ward`): a pool of `MG.reactivePool(M)` (5 + M/5) for `MG.REACTIVE_LIFE` (120 s). A creature's own
+  landed melee blow meets it before the armour and the parry (game.js applyBlow `meleeWard`, `MG.reactiveHit`): it soaks up to the
+  pool, a fifth of the soaked amount (rounded down) wounds the striker (`wound { why: 'rebound' }`, never bounced again); a blow
+  soaked whole stops there (no parry roll, its proc unapplied). A boss's bolt, a ranged creature's shot and creatures' spells pass it.
+  The hit carries `absorbed`. A spent or expired pool is gone.
+- **Mirror Ward** (`spell_ward`): one charge, kept until used or death (`reflectFor`: a reflectable single-target spell turns back
+  on its caster and spends it). Creatures' spells are not reflectable (game.js magicStrike) and hostile spells between characters
+  wait for MP-07-00, so online the charge is held and shown only.
+- Events: `spell { a, t: a, id, rebound: pool, dur }` and `spell { a, t: a, id, mirror: true }`; the caster's `combat { k: 'status' }`
+  carries `rebound: { pool, left }` and `mirror` (the offline chips). Not saved; death ends both.
+
+## Travel (MP-05-06b)
+
+`server/src/world/travel.ts` (`markRefusal`, `travelRefusal`, `blinkRefusal`, `runeOf`, `markName`) and `World.travel`, as `src/magic.js`
+effectOn `movement`, runeSpell and travelCheck. Rune Gate (a realm-shared pair of gate mouths with a step-in prompt) is still refused
+at `prep` (`OFFLINE_SPELLS`); it is the next travel PR.
+
+- **Blink Step** (`movement`): `release { x, y }`, a point within the spell's 9 m (+0.5 m for lag) and in the caster's sight. It must
+  be ground a character may stand on in the realm's view (`COL.canStand`: a shut door blocks it), not a stair tile, and nobody (a
+  living character, a creature or a keeper) may stand within 0.55 m of it. The page aims it like a ground spell offline (the range
+  ring and the pointer ring).
+- **Mark Rune** (`travel_preparation`): `release { rune, name }` names a rune in the pack; it now holds `{ x, y, name }`, the caster's
+  exact point. Refused inside a dungeon level (every `LEVELS` pocket, exported in `server/data/resources.json` `pockets`) and on a
+  stair tile. The page asks before a marked rune is overwritten (the offline "Overwrite mark?" panel). `name` is the page's own
+  label of the place (game.js `ZONE_NAME` of `zoneAt`, which the server does not have): a label only, like a renamed rune, kept
+  if it is plain text of at most 48 characters, else "a marked place". The mark is an item property, saved with the rune
+  (`game.items.props`), shown in its name (`SF.itemName`: "Recall rune · …").
+- **Rune Recall** (`travel`): `release { rune }` names a marked rune; the caster lands on the mark and keeps the rune. travelCheck:
+  not a ghost, not over the carrying limit, not held by a Paralyzing Blow, and the mark must still be ground to stand on. The move
+  is the shrine return's: the queued steps are dropped, the weapon is lowered, and the next state moves the page there like any
+  correction. Counted in `/api/ready` as world `travels`.
+- A refusal keeps the spell held. Events: `spell { a, t: a, id, from: [x, y], to: [x, y], end: 0 | 1 }` to everyone in view of
+  each end (a ring for a rune, a puff for Blink Step); Mark Rune is told to the caster alone (`spell { a, t: a, id, mark: name }`)
+  with the new inventory. No combat travel lock (it was never set offline either); no pets travel along (pets are not online yet).
+
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Mass Banishment (with the
+summons), fields and walls (Venom Field too), summons, Rune Gate, containers (traps, locks), Conjure Rations, Night Sight,
+concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
