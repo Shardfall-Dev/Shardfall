@@ -193,7 +193,41 @@ share your two control slots with your pets, fade with time and are never saved.
 your summons away. For now wild summons never pick other players, and you can only banish your own, until the PvP rules come.
 Nothing changes offline. Docs `docs/server/MAGIC.md` "Summons"; tests `tests/server/unit/summons-spells.test.ts`.
 
-## vNEXT — Online: the walls and Dispel Field (MP-05-06b fields)
+## v0.198 — Online: feeding pets, Veterinary, Animal Lore and Herding (MP-05-07b)
+
+Online, caring for pets is now the server's, on the offline game's rules (`docs/server/PETS.md`):
+
+- **Feeding and loyalty:** a pet grows less happy every 10 minutes it spends in the world unfed; at "unhappy" you hear it is hungry, and one left unfed long enough goes wild. Feed it (the Feed button on your pet, or the Feed a pet ability) with the food its kind eats: meat for hounds, wolves and spiders, fish for snappers and crabs, greens or bread for deer, hares and boars; rats and bears eat anything. Time while you are logged out does not count.
+- **Veterinary:** Treat (a bandage, 3 seconds beside your pet) heals a hurt pet, or cures a poisoned one with 60 Veterinary and 60 Animal Lore.
+- **Animal Lore:** Lore on any creature tells its health, strength, dexterity, armour, diet, taming minimum and, for a pet, its mood.
+- **Herding:** with a shepherd's crook, Herd on a wild animal, then tap where it should go.
+- The pet panel shows your pet's mood. Lore and Herd are on a tameable creature's panel. Healing spells on pets are not online yet.
+
+## v0.198 — Online: taming and pets (MP-05-07)
+
+Online, Animal Taming and pets are now the server's, on the offline game's rules (`docs/server/PETS.md`):
+
+- **Taming:** select a creature that can be tamed and press Tame (or use Animal Taming). Stand still for 4 seconds while it holds still; the skill check can teach Animal Taming. A failure can anger the beast. Up to five pets.
+- **Pets** follow you (through stairs and recalls), stay, or attack the creature you select ("Pets attack"). They fight with their own numbers, the creature turns on them, and a pet can die. Dismiss lets one go.
+- **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
+
+## v0.197 — Online: Wyrmhold's blood channels slow waders (MP-05-09g)
+
+**Blood channels** in Wyrmhold now slow you online as they do offline: wading through one of the gutters on the Slaughter Pits or
+the level below cuts your pace by a quarter until you step out. The server and your own screen slow you on exactly the same
+steps, so there is no rubber-banding at the edge of a channel. Creatures are not slowed. Nothing changes offline. Docs
+`docs/server/DUNGEON_DEVICES.md` "Blood channels"; test `tests/server/unit/wades.test.ts`.
+
+## v0.196 — Online: treasure maps (MP-05-09f)
+
+**Treasure maps** now work online. Strong creatures sometimes leave one in their remains, bosses always do, and the deepest chests
+hold one now and then. With a mapmaker's pen and enough Cartography, press Decode on the map: the spot is pinned on your map. Go
+there with a pickaxe and press Dig: after three seconds a locked, trapped chest comes out of the ground and its guardians rise to
+defend it. Pick the lock (Detecting Hidden and Remove Trap work on it too) for gold, good gear, magic and sometimes a better map.
+A dug chest stays put through a server restart. Nothing changes offline. Docs `docs/server/DUNGEON_DEVICES.md` "Treasure maps";
+tests `tests/server/unit/treasure.test.ts`.
+
+## v0.195 — Online: the walls and Dispel Field (MP-05-06b fields)
 
 The six field spells now work online. **Wall of Stone** and **Wall of Aether** raise a short wall across where you aim that
 nobody can walk through (stone also blocks sight, spells and arrows), for everyone in the realm and for creatures too; **Wall of
@@ -201,15 +235,6 @@ Flame** burns, **Wall of Venom** poisons and **Wall of Paralysis** holds creatur
 creatures and the mage who cast them, never other players, until the PvP rules come. **Dispel Field** unravels one segment of a
 wall or closes one mouth of a Rune Gate. Aim them by tapping the ground within 9 m. Nothing changes offline. Docs
 `docs/server/MAGIC.md` "Fields"; tests `tests/server/unit/fields.test.ts`.
-
-## v0.195 — Online: taming and pets (MP-05-07)
-
-Online, Animal Taming and pets are now the server's, on the offline game's rules (`docs/server/PETS.md`):
-
-- **Taming:** select a creature that can be tamed and press Tame (or use Animal Taming). Stand still for 4 seconds while it holds still; the skill check can teach Animal Taming. A failure can anger the beast. Up to five pets.
-- **Pets** follow you (through stairs and recalls), stay, or attack the creature you select ("Pets attack"). They fight with their own numbers, the creature turns on them, and a pet can die. Dismiss lets one go.
-- **Saved with your character:** your pets leave the world with you and come back beside you; one told to stay waits where you left it. Everyone else sees them as your pets, and nobody can attack them.
-- Not online yet: feeding and loyalty, Veterinary, Animal Lore, Herding.
 
 ## v0.194 — Online: the chest spells (MP-05-06b containers)
 

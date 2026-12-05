@@ -49,11 +49,39 @@ Your pets are the game's own pets (`kind 'pet'`: the blue ring, Follow / Stay / 
 you try on it is refused. Taming is the Tame button on a creature's panel, the Animal Taming ability or a hotbar slot, on the
 selected creature.
 
+## Care (MP-05-07b)
+
+The offline rules again: `src/game.js` (`petLoyaltyTick`, `feedPet`, `vetStart` / `TASKS.vet`, `loreUse`, `herdPick` /
+`herdUse`) and `src/skills.js` (`LOYALTY`, `DIET`, `FOOD`, `vetRange`, `vetChance`, `vetCureChance`, `HERD`). Code: `CARE` and
+the helpers in `server/src/world/pets.ts`, `World.feedPet / vetStart / vetStep / loreUse / herdUse / loyaltyStep`,
+`Population.unadopt / herd`. Tests: `tests/server/unit/pet-care.test.ts`.
+
+- **Loyalty.** A pet loses a step (`SK.LOYALTY.step`, 10 minutes) for every 10 minutes it spends in the world since its last
+  meal, from wonderfully happy (10). Only time in the world counts (a pet is in the world only with its owner, as offline only
+  while you play): the rows carry `fedAgo`, the seconds since the meal, and a pet comes back with it. The owner hears
+  combat { k: 'pet', ph: 'mood', loyal, hungry } at each step, `hungry` at 3. At 0 the pet goes wild where it stands
+  (ph 'wild'): it leaves the character's rows and is a creature again, on its own pet spawner, so a restart does not bring it
+  back; one standing where the wild cannot (town ground) simply runs off. Summoned creatures have no loyalty. Lower loyalty
+  already lowers the control chance (MP-05-07).
+- **Feeding.** `pet { op: 'feed', nid }` on a pet of yours within 2.5 m: one piece of the food its kind eats (`SK.DIET`, the
+  first of `SK.FOOD` you carry, a clean piece before a poisoned one) and it is wonderfully happy again. Refused: "will not eat",
+  "wants meat" (fish, greens or bread). The piece leaves the economy (journal `pet.feed`).
+- **Veterinary.** `pet { op: 'vet', nid }` on a hurt or poisoned pet of yours within 1.5 m (`SF.VET`) with a bandage: 3 s (ph
+  'treating'); `pet { op: 'stop' }` ends it. When it lands, the pet must still be yours, alive and within reach, and a bandage
+  is used then (journal `pet.vet`; offline it was taken at the start and given back when the patient was gone). Veterinary and
+  Animal Lore are checked (0-120, both can teach). A poisoned pet is cured by `vetCureChance` (from 60 real Veterinary and 60
+  real Animal Lore), else healed by `vetRange` at `vetChance`. The owner hears ph 'treated' with the game's words; everyone in
+  view sees the heal or the cure.
+- **Animal Lore.** `pet { op: 'lore', nid }` on any creature within 8 m, once a second: Animal Lore 0-110. Success tells
+  ph 'lore' with health, strength, dexterity (to the nearest ten, ±5, below 76 skill), armour, diet, taming minimum and, for a
+  pet, its loyalty.
+- **Herding.** `pet { op: 'herd', nid, x, y }` with a shepherd's crook in hand or in the pack, on a wild animal (species
+  `cls` 'animal') within 8 m, to a spot within 12 m of you, once a second. Herding is checked on the animal's taming minimum
+  (else its difficulty) ± 25. It walks there at 0.7 of its pace and lingers up to 5 s, at most 25 s in all; being hurt ends it.
+
 ## Not online yet
 
-- Loyalty does not fall online: feeding (`SK.DIET`) is not online, so a pet stays wonderfully happy. Feeding and loyalty come
-  together.
-- Veterinary (bandaging a pet), Animal Lore's study, Herding, healing spells on a pet.
+- Healing spells on a pet (Mend Wounds and the like) and Restore Life: MP-05-07c.
 - Pets defending you unasked (offline they only attack on order too).
 - Summoned creatures (Magery) are pets that carry their spell's numbers (`c.summon`): see `docs/server/MAGIC.md` "Summons" (MP-05-06b).
 - PvP: a character cannot attack a pet, a pet cannot attack a character.

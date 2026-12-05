@@ -6,6 +6,7 @@ export declare const STEP: number;
 export declare const STAIR_CD: number[];
 export declare const MOVE_SCALE: number;
 export declare const SHALLOWS: number;
+export declare const WADE: number;
 export declare function cleanInput(i: unknown): { x: number; y: number; want: number; sprint: boolean };
 export declare function facing(sect: number | undefined, vx: number, vy: number): number | undefined;
 export declare function step(world: World, s: MoveState, input: MoveInput, ctx: MoveCtx, COL: any): { moved: number; speed: number; sprinting: boolean; stair: [number, number, number, number, number] | null };

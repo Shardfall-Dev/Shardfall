@@ -130,6 +130,12 @@
    combat { k: 'gate', id, a: [x, y], b: [x, y], ttl, by } (ttl: seconds left); the welcome and a resync carry gates: [{ id, a, b,
    ttl }]. A character standing in a mouth sends gate { id } to step through; the move is seen as spell { …, from, to, end, gate }.
    Refusals: combat { k: 'refused', what: 'gate', reason }.
+   Since build vNEXT (MP-05-06b, the fields; no version change): a wall cast at a point (cast { op: 'release', x, y }) is the realm's,
+   told to everyone in it as combat { k: 'field', id, sid, kind, segs: [[x, y, i], …], ttl, by }; Dispel Field takes one segment
+   away (combat { k: 'unfield', id, x, y, by }) or closes a gate mouth (combat { k: 'gateshut', id, m, by }; a gate's record carries
+   shut: ['a' | 'b']). The welcome and a resync carry fields: [{ id, sid, kind, segs, ttl, by }]. What a wall does to someone in it
+   is combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }. Solid walls (stone, aether) block walking in the
+   prediction too (SF_COLLISION.setFields).
    Since build vNEXT (MP-05-07, taming and pets; no version change; the welcome's authoritative.pets says the server does it):
    pet { op: 'tame', nid } starts Animal Taming on a creature (pet { op: 'stop' } or moving ends it); pet { op: 'follow' | 'stay',
    nid? } and pet { op: 'attack', nid?, at } command one of your pets (nid) or all of them (at: the creature to attack);
@@ -137,12 +143,11 @@
    | 'unseen' | 'balked' | 'released' | 'died', t?, dur?, type?, order?, at?, angry?, msg? }. A pet is a creature (actor.enter kind
    'creature' with owner, ownerName, order, loyal); its blows and death reach everyone in view as any creature's. The welcome's
    character.pets lists the saved pets. Refusals: combat { k: 'refused', what: 'pet', reason }.
-   Since build vNEXT (MP-05-06b, the fields; no version change): a wall cast at a point (cast { op: 'release', x, y }) is the realm's,
-   told to everyone in it as combat { k: 'field', id, sid, kind, segs: [[x, y, i], …], ttl, by }; Dispel Field takes one segment
-   away (combat { k: 'unfield', id, x, y, by }) or closes a gate mouth (combat { k: 'gateshut', id, m, by }; a gate's record carries
-   shut: ['a' | 'b']). The welcome and a resync carry fields: [{ id, sid, kind, segs, ttl, by }]. What a wall does to someone in it
-   is combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }. Solid walls (stone, aether) block walking in the
-   prediction too (SF_COLLISION.setFields).
+   Since build vNEXT (MP-05-07b, pet care; no version change): pet { op: 'feed', nid } feeds a pet of yours from the pack, pet { op:
+   'vet', nid } bandages one (3 s; pet { op: 'stop' } ends it), pet { op: 'lore', nid } studies any creature, pet { op: 'herd', nid,
+   x, y } sends a wild animal to a spot (a crook needed). The owner hears combat { k: 'pet', ph: 'fed' | 'treating' | 'treated' |
+   'lore' | 'herd' | 'mood' | 'wild', t?, food?, loyal?, dur?, cure?, cured?, amt?, ok?, hungry?, msg?, and for lore: type, name,
+   hp, max, str, dex, armor, exact, diet, min }. The pet rows carry fedAgo (seconds in the world since its last meal).
    Since build vNEXT (MP-05-06b, the summons; no version change): a summon is called at a point (cast { op: 'release', x, y }; the
    controlled ones within 2 m, the 'adjacent' target) and seen as combat { k: 'conjure', a, t, id, x, y, wild?, ttl }; it is a
    creature whose actor.enter carries owner, ownerName, summon (the spell id), wild? and ttl, commanded with pet { … } like a pet
@@ -166,14 +171,14 @@
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
   P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet'];
-  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release'];   // MP-05-07: taming and pet commands
+  P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison'];   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig'];   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -200,6 +205,9 @@
       /* MP-05-02c: the work takes 2 s; the worker hears combat { k: 'coat', ph: 'begin' | 'stop' | 'done' | 'charge' | 'spent', msg?, dur?, success?, target?, charges? }
          and everyone in view sees combat { k: 'venom', a, t, tier } when a loaded blade poisons a creature */
       if (p.op === 'poison') return !has(p, 'item') ? 'poison needs item' : ['slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'poison takes item and into only' : null;
+      /* MP-05-09f: the decoder hears chest { k: 'decoded', item, x?, y?, lvl?, fail?, msg }; a dig is chest { k: 'pick', job: 'dig', dur }
+         then { k: 'dug', item, x, y, lvl } or { k: 'stop', reason }, and everyone near sees combat { k: 'treasure', x, y, lvl, by, woke } */
+      if (p.op === 'decode' || p.op === 'dig') return p.op === 'decode' && !has(p, 'item') ? 'decode needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
@@ -246,9 +254,11 @@
       return null;
     },
     pet: p => {   // MP-05-07: tame { nid } (a creature), stop, follow / stay { nid? } (one pet or all), attack { nid?, at } (the creature), release { nid }
-      if (!onlyKeys(p, ['op', 'nid', 'at']) || !P.PET_OPS.includes(p.op)) return 'op must be one of ' + P.PET_OPS.join(', ');
+      if (!onlyKeys(p, ['op', 'nid', 'at', 'x', 'y']) || !P.PET_OPS.includes(p.op)) return 'op must be one of ' + P.PET_OPS.join(', ');
       for (const k of ['nid', 'at']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
-      if ((p.op === 'tame' || p.op === 'release') && !has(p, 'nid')) return p.op + ' needs nid';
+      if (['tame', 'release', 'feed', 'vet', 'lore', 'herd'].includes(p.op) && !has(p, 'nid')) return p.op + ' needs nid';
+      for (const k of ['x', 'y']) if (has(p, k) && !(typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] <= 100000)) return k + ' must be a map coordinate';   // MP-05-07b: herd { nid, x, y }
+      if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
       return null;
