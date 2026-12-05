@@ -34,6 +34,7 @@ import type { Terrain } from './terrain';
 
 export interface Species {
   n: string; size: number; hp: number; speed: number; aggro: number; leash: number; reach?: number;
+  cls?: string;   // MP-05-02b: 'animal' for the game's animals (game.js SPECIES_CLASS, isAnimal: the skinning knife's beast bonus)
   atk?: number; def?: number; dmg?: number[]; tele?: number; rec?: number; armor?: number; ar?: number; str?: number; dex?: number; diff?: number;
   ward?: number; ranged?: number; keep?: number; aoe?: number;
   /* MP-05-09, the dungeon bosses (game.js aiMon / monStrike): a broken ward re-forms wardEvery seconds later; a second, ranged
@@ -97,6 +98,7 @@ export interface Creature {
      diminishing returns (ccr), until when a Paralyzing Blow holds it and a Hamstring slows it (on this population's clock), and
      the cooldowns of the weapon it fights with (SF.MON_WPN). Not saved: all of it lasts seconds. */
   wfx?: any; ccr?: any; rootUntil?: number; slowUntil?: number; pcd?: any;
+  movedAt?: number;   // MP-05-02b: when it last moved (population clock): the scimitar's moving cut (game.js t.movedAt)
   /* MP-05-06b: Inflict Poison (SF.poisonOnto on the population's clock; src: the caster's nid). Not saved: it lasts seconds. */
   poison?: { tier: number; ticks: number; next: number; src: number };
 }
@@ -271,7 +273,7 @@ export class Population {
       this.act(c, period);
       this.separate(c);
       c.changed = c.s.x !== x0 || c.s.y !== y0 || c.s.sect !== sect0 || (c.speed === 0) !== (sp0 === 0);
-      if (c.s.x !== x0 || c.s.y !== y0) this.host.place(c);
+      if (c.s.x !== x0 || c.s.y !== y0) { c.movedAt = this.t; this.host.place(c); }
     });
     this.stats.active = active;
     if (this.bolts.length) this.boltsLand();

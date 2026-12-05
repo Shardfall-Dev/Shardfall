@@ -33,7 +33,7 @@ import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
-import { playerSwing, creatureBlow, weaponOf, swingDelay, secondaryOnCreature, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
+import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
@@ -477,7 +477,7 @@ export class World {
     if (this.uses.size) this.useStep(a);   // MP-05-03: a bandage at work, poison
     if (a.ghost) return;
     if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch), rate = regenPerSec(this.uses.get(a.characterId), now, COMBAT.regenPerSec); if (a.hp < mx && rate > 0) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + rate * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
-    const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w);
+    const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w, dexOf(a.ch), a.ctx.stamMax);   // V1.1 timer, as game.js swingDelayOf (MP-05-02b)
     const wi = (a.ch.equip && a.ch.equip.weapon) || null;   // MP-05-02 (game.js weaponChanged): a weapon change never resets proc cooldowns, and locks procs for SF.PROC.SWAP_LOCK s
     if (a.wRef !== undefined && a.wRef !== wi) SF.PROC.swapped(this.procCd(a), now);
     a.wRef = wi;
@@ -488,13 +488,18 @@ export class World {
     const { p, c } = t, dd = Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y);
     if (!a.sw.ready || dd > w.reach + .05 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) return;   // out of reach or sight: stays armed, the swing waits
     if (w.ammo) {   // game.js swingAt for a bow: stand still to aim, one projectile per release, hit or miss
-      if (this.now - a.movedAt < SF.ARCHERY.aim) return;
+      if (this.now - a.movedAt < ((w.inn && w.inn.aim) || SF.ARCHERY.aim)) return;   // the short bow aims faster (its innate aim time, MP-05-02b)
       if (!SF.count(a.ch.pack, w.ammo)) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'shot', reason: 'You have no ' + w.ammo + 's.' }); return; }
     }
+    const interval = swingDelay(SF, a.ch, a.s.stam, a.ctx.stamMax);   // the delay this swing schedules (the proc normalisation and the katana use it)
     SF.swingSpend(a.sw, now); a.lastCombat = now;   // spent before anything that can fail, so a repeating fault can't fire (or drain arrows) every tick
+    if (w.stam) { a.s.stam = Math.max(0, a.s.stam - w.stam); a.changed = true; }   // V1.1 stamina per swing (SF.WEAPONS[id].stam; lighter for the low-stamina weapons)
     if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
     const dx = c.s.x - a.s.x, dy = c.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
-    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval: swingDelay(SF, a.ch, a.s.stam), fx: c, fxNow: p.now });
+    // MP-05-02b: what the weapon's innate numbers read from this swing (game.js swingAt / applyBlow)
+    const ix = { dist: dd, moving: c.speed > .5 || p.now - (c.movedAt ?? -99) < 1, hpFrac: c.hp / Math.max(1, c.max), beast: c.d.cls === 'animal', opening: () => SF.PROC.openingHit(a, c, now) };
+    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval, fx: c, fxNow: p.now }, ix);
+    if (!r.hit && w.inn && w.inn.missRecover) a.sw.t -= interval * w.inn.missRecover;   // the katana recovers faster from a miss
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (w.ammo) {   // the arrow lands a second later (SF.ARCHERY.flight)
       this.event(a.realmId, a.s.x, a.s.y, { k: 'shot', a: a.nid, t: c.nid, w: w.fam || 'Bow', flight: SF.ARCHERY.flight });
@@ -511,6 +516,13 @@ export class World {
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
     if (r.proc) this.procHit(a, p, c, r);
+    /* MP-05-02b, the wide arc (crescent blade, scythe; game.js applyBlow): a melee blow that drew blood also strikes one more foe
+       already fighting this character for a share of the blow, as secondary damage through that foe's own armour */
+    const arc = r.w && r.w.inn && r.w.inn.arc;
+    if (arc && r.hit && r.dmg > 0 && !r.w.ammo && !a.ghost) {
+      const f = this.cleaveFoes(a, p, c, r.w.reach, 1)[0];
+      if (f) { const n = secondaryOnCreature(this.SF, f.d, (r.av ?? r.pv) * arc, f, p.now, this.crng); this.woundCreature(a, p, f, n, 'arc'); }
+    }
   }
   /* ---------- weapon procs (MP-05-02, Weapon System V1.1, src/procs.js SF.PROC; game.js applyProcEffects / procCC / procTick) ----------
      The roll and the 'pre' procs are combat.ts's; here a fired proc does the rest, through the same descriptors (SF.PROC.post) the
@@ -589,7 +601,7 @@ export class World {
         if (!(got > 0)) { ev.resisted = true; continue; }
         ev.dur = Math.round(got * 100) / 100;
         if (e.cc === 'root') a.rootUntil = Math.max(a.rootUntil || 0, now + got);
-        else if (e.cc === 'stagger') SF.swingDelayBy(a.sw, now, a.s.stam, weaponOf(SF, a.ch).w.speed, undefined, undefined, got);   // the legacy delay the server's swing timer runs on
+        else if (e.cc === 'stagger') SF.swingDelayBy(a.sw, now, a.s.stam, weaponOf(SF, a.ch).w, dexOf(a.ch), a.ctx.stamMax, got);   // the V1.1 delay the server's swing timer runs on
       }
       /* no creature weapon bleeds, slows or cleaves (SF.MON_WPN: club, cutlass, spear, maul): those descriptors do not reach a character */
     }
