@@ -102,7 +102,7 @@ SK.learn = (ch, key, chance, success, ctx) => {
     }
     if (amt > 0) { s.v += amt; out.gained = true; out.amount = amt; out.value = s.v; }
   } else out.reason = 'skill is at 100';
-  const st = SK.statGain(ctx.stats || ch, key, rng, ctx.locks || ch.statLocks); if (st) out.stat = st;   // ctx.stats: the unbuffed stats when temporary effects are active
+  const st = SK.statGain(ctx.stats || ch.base || ch, key, rng, ctx.locks || ch.statLocks); if (st) out.stat = st;   // ctx.stats (or ch.base, the server's): the unbuffed stats when temporary effects are active
   return out;
 };
 /* a check against a window: rolls success, then learns if the use was a challenge. Returns { success, chance, learn } */
