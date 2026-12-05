@@ -194,6 +194,16 @@ Online, the dungeons' fixtures now work as offline, kept by the server (`docs/se
 
 Not online yet: treasure maps, Tithe casters' summons, the bosses' brood and risen knights, hidden creatures and snares.
 
+## v0.187 — Online: boons and hexes (MP-05-06b)
+
+Online, the stat spells and the armour spells now work as offline (`docs/server/MAGIC.md`):
+
+- **Boons** (Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing) on yourself, another character or a creature: +Magery/10 to the stat for 20 + Magery seconds. Your health, mana and stamina caps follow at once; the pools never fill from a boon, and clamp down when it ends.
+- **Hexes** (Stumble, Cloud Mind, Sap Strength, Threefold Curse, Mass Malison) on creatures and on yourself: −Magery/10, shortened by the recipient's Resisting Spells. A hexed creature turns on the caster; a strength hex weakens its blows, a dexterity hex its aim. Hexes on other characters wait for the law (MP-07-00); Mass Malison leaves other characters out.
+- **Ward of Protection** and **Circle of Protection**: +Magery/5 armour rating against creatures' blows for the boon's time.
+- One strongest boon and one strongest hex per stat, as offline. Death ends them all. They are not saved: a save always keeps your natural stats, and a stat point you gain meanwhile lands on the natural value.
+- Tests: `tests/server/unit/boons.test.ts`.
+
 ## v0.186 — Online: Detecting Hidden and Remove Trap on dungeon chests (MP-05-09c)
 
 Online, the dungeon chests' traps can now be found and disarmed as offline (`docs/server/DUNGEON_DEVICES.md`):

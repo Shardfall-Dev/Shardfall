@@ -103,6 +103,8 @@ export interface Creature {
   movedAt?: number;   // MP-05-02b: when it last moved (population clock): the scimitar's moving cut (game.js t.movedAt)
   /* MP-05-06b: Inflict Poison (SF.poisonOnto on the population's clock; src: the caster's nid). Not saved: it lasts seconds. */
   poison?: { tier: number; ticks: number; next: number; src: number };
+  /* MP-05-06b: boons, hexes and Ward of Protection on it (server/src/world/magic.ts Statuses, population clock). Not saved. */
+  mg?: { mods?: any; armor?: { v: number; until: number } | null };
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
@@ -502,7 +504,7 @@ export class Population {
       c.lone += dt; if (c.lone < after) continue;
       let seen = false; this.host.playersNear(this.realmId, c.home.x, c.home.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
       if (this.stand(c.home.x, c.home.y)) { c.s.x = c.home.x; c.s.y = c.home.y; this.host.place(c); }
-      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0; c.poison = undefined;
+      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0; c.poison = undefined; c.mg = undefined;
       n++; this.stats.settled++;
     }
     return n;

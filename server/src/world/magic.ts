@@ -20,17 +20,27 @@
    MP-05-06b, poison and cures: Cure Venom (magic.js cureActor: MG.cureChance against the poison's tier), Circle of Cure (the same
    roll +0.20 for everyone living within its radius of the anchor and in sight of it) and Inflict Poison (magic.js poisonHit: tier
    MG.poisonTier(M), one tier lower when resisted, MG.resistChance at circle 3). Every other spell is refused at preparation
-   (nothing is spent) until its group comes online (docs/server/MAGIC.md). */
+   (nothing is spent) until its group comes online (docs/server/MAGIC.md).
+   MP-05-06b, boons and hexes: the stat boons (Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing), the stat hexes (Stumble,
+   Cloud Mind, Sap Strength, Threefold Curse, Mass Malison) and the armour boons (Ward of Protection, Circle of Protection), as
+   magic.js applyStats / armorBoon: amount MG.A(M), a boon lasts MG.boonDuration(M), a hex MG.hexDuration(M, R) (the recipient's
+   Resisting Spells shortens it), one strongest positive and one strongest negative contribution per stat (MG.applyStatMod). On a
+   character the natural stats move to ch.base and ch.str / dex / int become the effective ones (src/magic.js recomputeStats: what
+   maxHp, maxMana, carrying, combat and casting read); saves write ch.base (STATS.values). On a creature (c.mg) a strength boon or
+   hex scales its blows, a dexterity one its aim (magic.js monRaw / monAcc), and a ward adds to its armour. Not saved. */
 import type { Species } from './creatures';
 import type { Learned } from './combat';
 
 /* the effect kinds online today, and the target kinds a release may name */
-export const ONLINE_EFFECTS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'heal', 'cleanse', 'area_cleanse', 'poison']);
+export const ONLINE_EFFECTS = new Set(['direct', 'delayed_hit', 'conditional_hit', 'heal', 'cleanse', 'area_cleanse', 'poison',
+  'stat_bonus', 'stat_penalty', 'stat_penalty_area', 'armor_boon', 'area_armor_boon']);
 export const MAGIC = { regenEvery: 20 };   // mana regeneration is applied once a second (20 ticks), a second's worth at a time
 
 export interface Prep { id: string; scroll: boolean; t0: number; t1: number; x0: number; y0: number; mp: number }
 export interface Held { id: string; scroll: boolean; until: number }
-export interface Casting { prep: Prep | null; held: Held | null; readyAt: number; rid: number }
+/* mods: MG.applyStatMod's channels (until on the world clock); armor: Ward of Protection; nat: the natural stats last told */
+export interface Statuses { mods?: any; armor?: { v: number; until: number } | null; nat?: { str: number; dex: number; int: number } }
+export interface Casting extends Statuses { prep: Prep | null; held: Held | null; readyAt: number; rid: number }
 export const newCasting = (): Casting => ({ prep: null, held: null, readyAt: -1e9, rid: 0 });
 
 const clamp = (lo: number, hi: number, v: number) => Math.max(lo, Math.min(hi, v));
@@ -52,7 +62,7 @@ export const prepItems = (sp: any, scroll: boolean): string[] => scroll ? [sp.sc
 export function refusePrep(SF: any, ch: any, sp: any, scroll: boolean, mana: number, c: Casting, now: number, ghost: boolean): string | null {
   const MG = SF.MAGERY, M = SF.SK.value(ch, 'magery');
   if (ghost) return 'Ghosts cannot cast.';
-  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures and Inflict Poison.`;
+  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes.`;
   if (c.prep) return 'You are already preparing a spell.';
   if (now < c.readyAt) return 'Your hands are still recovering.';
   if (!scroll && !MG.bookSpells(ch.pack).has(sp.id)) return SF.count(ch.pack, 'spellbook') ? `${sp.n} is not in your spellbook.` : `You need your spellbook to cast ${sp.n}.`;
@@ -77,6 +87,45 @@ export const cureRoll = (SF: any, M: number, tier: number, bonus: number, rng: (
 export function poisonCast(SF: any, sp: any, M: number, R: number, rng: () => number): { tier: number; resisted: boolean } {
   const MG = SF.MAGERY, tier = MG.poisonTier(M), resisted = rng() < MG.resistChance(sp.circle, M, R);
   return { tier: resisted ? MG.poisonOnResist(tier) : tier, resisted };
+}
+
+/* ---------- boons and hexes (MP-05-06b) ---------- */
+const STATS3 = ['str', 'dex', 'int'] as const;
+/* magic.js applyStats: amount ±A on each of the spell's stats until `until`. false: nothing stronger (the floater 'no stronger') */
+export function applyStats(SF: any, g: Statuses, stats: string[], amount: number, until: number): boolean {
+  g.mods = g.mods || {}; let any = false;
+  for (const s of stats) any = SF.MAGERY.applyStatMod(g.mods, s, amount, until) || any;
+  return any;
+}
+/* how long a boon or a hex lasts (seconds). R: the recipient's Resisting Spells (a hex only) */
+export const boonSecs = (SF: any, M: number) => SF.MAGERY.boonDuration(M);
+export const hexSecs = (SF: any, M: number, R: number) => SF.MAGERY.ceilTick(SF.MAGERY.hexDuration(M, R));
+/* magic.js armorBoon: +floor(M/5) armour rating for the boon's duration (a newer cast replaces it) */
+export function armorBoon(SF: any, g: Statuses, M: number, now: number) { g.armor = { v: SF.MAGERY.armorBonus(M), until: now + SF.MAGERY.boonDuration(M) }; return g.armor.v; }
+export const wardOf = (g: Statuses | undefined, now: number) => g && g.armor && g.armor.until > now ? g.armor.v : 0;
+/* a creature's blows and aim under a strength or dexterity boon or hex (magic.js monRaw / monAcc) */
+export const monRawMul = (SF: any, g: Statuses | undefined, now: number) => 1 + SF.MAGERY.statDelta(g && g.mods, 'str', now) / 100;
+export const monAcc = (SF: any, g: Statuses | undefined, now: number) => SF.MAGERY.statDelta(g && g.mods, 'dex', now);
+/* magic.js recomputeStats for a character: expired channels are dropped; while any is active the natural stats sit in ch.base and
+   ch.str / dex / int are MG.effectiveStat; with none, ch.base goes and the natural values are back. changed: the effective stats or
+   the ward changed (tell the character, re-clamp its pools); rose: a natural stat rose meanwhile (a gain during a boon). */
+export function effectiveStats(SF: any, ch: any, g: Statuses, now: number): { changed: boolean; rose: string | null } {
+  const MG = SF.MAGERY; let changed = false;
+  if (g.mods) { let left = false; for (const s in g.mods) for (const k of ['pos', 'neg']) { const c = g.mods[s][k]; if (c && c.until <= now) { g.mods[s][k] = null; changed = true; } else if (c) left = true; } if (!left) g.mods = undefined; }
+  if (g.armor && g.armor.until <= now) { g.armor = null; changed = true; }
+  const nat = ch.base ? { str: ch.base.str, dex: ch.base.dex, int: ch.base.int } : { str: ch.str, dex: ch.dex, int: ch.int };
+  let rose: string | null = null; if (g.nat && ch.base) for (const s of STATS3) if (nat[s] > g.nat[s]) rose = s;
+  if (g.mods) { ch.base = nat; for (const s of STATS3) { const v = MG.effectiveStat(nat[s], g.mods, s, now); if (ch[s] !== v) { ch[s] = v; changed = true; } } }
+  else if (ch.base) { for (const s of STATS3) ch[s] = nat[s]; delete ch.base; changed = true; }
+  g.nat = g.mods ? { ...nat } : undefined; if (rose) changed = true;
+  return { changed, rose };
+}
+/* what the character is told about its own statuses: effective and natural stats, each live channel with its seconds left, the ward */
+export function statusOf(SF: any, ch: any, g: Statuses, now: number) {
+  const mods: { s: string; v: number; left: number }[] = [];
+  if (g.mods) for (const s of STATS3) for (const k of ['pos', 'neg']) { const c = g.mods[s] && g.mods[s][k]; if (c && c.until > now) mods.push({ s, v: c.v, left: Math.round((c.until - now) * 10) / 10 }); }
+  const b = SF.STATS ? SF.STATS.values(ch) : { str: ch.str, dex: ch.dex, int: ch.int };
+  return { k: 'status', str: ch.str, dex: ch.dex, int: ch.int, base: b, mods, armor: g.armor && g.armor.until > now ? { v: g.armor.v, left: Math.round((g.armor.until - now) * 10) / 10 } : undefined };
 }
 
 /* a creature's Resisting Spells (game.js MON_R) and its mind (magic.js intOf) */
