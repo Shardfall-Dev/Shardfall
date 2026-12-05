@@ -43,11 +43,29 @@ The self state carries `mana` and `manaMax`; the welcome says `authoritative.mag
 
 Online: Arcane Arrow, Inflict Harm, Cinderball, Forked Lightning, Aether Bolt, Delayed Explosion, Flame Pillar (direct and
 delayed hits, at creatures or yourself), Mindburst, Lesser Mend and Greater Mend (yourself, another character or a
-creature). Every other spell is refused at `prep` with nothing spent.
+creature). Poison and cures (MP-05-06b): Cure Venom, Circle of Cure and Inflict Poison (below). Every other spell is refused
+at `prep` with nothing spent.
+
+## Poison and cures (MP-05-06b)
+
+- **Cure Venom** (`cleanse`; yourself, another character or a creature): `MG.cureChance(M, tier, 0)`. A character's poison is
+  the use state's (`docs/server/USE.md`); a cure clears it and its pending ticks and gives one second of immunity
+  (`game.js applyPoison` refuses new poison meanwhile, food included). Event `spell { a, t, id, cure: 'ok' | 'fail' | 'none' }`.
+- **Circle of Cure** (`area_cleanse`; anchored on a character, yourself or a creature: a release names `nid`, a bare ground
+  point is not online): everyone living within `sp.radius` (2 m) of the anchor and in its line of sight rolls
+  `MG.cureChance(M, tier, 0.20)`. Event `spell { a, t, id, x, y, r, cured: [nid], failed: [nid] }`; the healthy are left out.
+- **Inflict Poison** (`poison`): tier `MG.poisonTier(M)` (1 below 55, 2 to 79.9, 3 from 80), one lower
+  (`MG.poisonOnResist`) when the recipient resists (`MG.resistChance` at circle 3; a creature's `resist`, a character's
+  Resisting Spells). On a creature it is kept on the creature (`c.poison`, `SF.poisonOnto`: a stronger poison replaces, an
+  equal or weaker one does nothing) and ticks `SF.POISON[tier]` every `SF.POISON_GAP` (2 s), `SF.POISON_TICKS` (4) times on the
+  population's clock (`World.venomStep`, guarded as `venom`), told as `wound { why: 'poison' }` and credited to the caster while
+  the caster is in the realm; the creature turns on the caster. On yourself it is a character's poison. On other characters it
+  is refused (MP-07-00). Event `spell { a, t, id, poison: tier, resisted }` (`poison: 0`: resisted to nothing). Not saved: a
+  creature's poison lasts 8 s, and a creature settled home with nobody near loses it.
 
 Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): boons and hexes (stat modifiers on
-the server), wards (Rebounding Armor, Mirror Ward, Ward of Protection), poison and cures (needs poison online), areas
-(Chain Lightning, Meteor Shower, Earthshaker, the circles), fields and walls, summons, travel (runes, recall, gate, Blink
+the server), wards (Rebounding Armor, Mirror Ward, Ward of Protection), areas
+(Chain Lightning, Meteor Shower, Earthshaker, the circles), fields and walls (Venom Field too), summons, travel (runes, recall, gate, Blink
 Step), containers (traps, locks), Conjure Rations, Night Sight, concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.

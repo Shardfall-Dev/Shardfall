@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: poison and cures (MP-05-06b)
+
+Online, the poison spells now work as offline (`docs/server/MAGIC.md`):
+
+- **Cure Venom** on yourself, another character or a creature: one roll (`MG.cureChance`, Magery against the poison's tier). Success clears the poison and its pending ticks and gives the second of immunity a cure gives offline; a failure leaves the poison as it was.
+- **Circle of Cure** anchored on yourself, another character or a creature: everyone living within its 2 m ring and in sight of the anchor gets their own roll at +0.20. Everyone in view sees the ring and who was cured.
+- **Inflict Poison** on a creature: tier 1, 2 or 3 by Magery, one tier lower when the creature resists; it ticks `SF.POISON[tier]` every 2 s, four times, credited to the caster, and the creature turns on you. On yourself it poisons you (bandages, potions and Cure Venom clear it). On other characters it stays refused until the law (MP-07-00).
+- Any poison that reaches a character now honours the second of immunity after a cure, as offline (`game.js applyPoison`).
+- Tests: `tests/server/unit/magic.test.ts`.
+
 ## v0.179 — Online: bandages, potions and food
 
 Online, bandages, potions and food work (MP-05-03, `docs/server/USE.md`). The bag's **Use**, **Eat**, **Bandage self** and **Bandage other** buttons and the hotbar (1-3) send `item { op: 'use' }`; the server checks it with the game's own rules, spends the item and saves it with the character's health in one transaction.
