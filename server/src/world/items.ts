@@ -29,6 +29,8 @@ export interface Remains {
   /* MP-02-02: the stable id ('corpse:12', 'pile:40', LIVING_WORLD rule 8), and the world-clock second it decays at, worked
      out once for the tick time in untilOf so an unchanged remains is saved as the same row every time */
   id: string; until: number; untilOf: number;
+  /* MP-05-09b: the tile key ('x,y') of the chest whose loot this is (an open chest), absent for anything else */
+  chest?: string;
   /* MP-03-03: who may see the contents. actor.enter and later updates tell everyone in view only whether something lies in it
      (full); the items go to the characters in watch, who opened it (item op 'open') or took from it within openReach.
      Never saved: after a restart a looter opens it again. fullSent: the last 'full' everyone in view was told. */

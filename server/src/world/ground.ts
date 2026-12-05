@@ -21,6 +21,7 @@
    ground any item a character also holds: the character's copy is the property.
    No rule is re-implemented here: items are checked by the shared rules (the adapter's checkStoredItem), and decay times are
    the ones the world already uses. */
+import { CHEST } from './chests';
 import adapter = require('../../../shared/game-rules-adapter');
 import type { World, SnapCtx, Taken } from './world';
 import type { WorldSystem } from './living';
@@ -33,8 +34,9 @@ export const GROUND = {
   maxItems: 1000,      // items read back for one remains: above anything a pile (ITEMS.pileCap) or a body can hold
 };
 export type GroundItem = [sid: string, itemDef: string, qty: number, props?: Record<string, unknown>];
-/* k: 'c' a creature's remains, 'b' a character's body, 'p' a pile. u: the world-clock second it decays at */
-export interface GroundRow { id: string; k: 'c' | 'b' | 'p'; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; it: GroundItem[] }
+/* k: 'c' a creature's remains, 'b' a character's body, 'p' a pile, 'h' an open chest's loot (MP-05-09b; ch: the chest's
+   tile 'x,y'). u: the world-clock second it decays at */
+export interface GroundRow { id: string; k: 'c' | 'b' | 'p' | 'h'; ch?: string; x: number; y: number; s: number; u: number; n: string; m?: string; o?: string; on?: string; by?: string; it: GroundItem[] }
 export interface GroundSave { v: 1; rows: GroundRow[] }
 export interface GroundRestore { restored: number; items: number; decayed: number; dropped: number; why: Record<string, number> }
 
@@ -76,14 +78,14 @@ export function packGround(world: World, realmId: string, wt: number, ctx: SnapC
     if (r.pile && !list.length) continue;   // nothing of it is the ground's yet
     /* the decay second is worked out once per expiry, so an unchanged remains is saved as the same row every time */
     if (r.untilOf !== r.expires) { r.until = wt + Math.round(r.expires - world.now); r.untilOf = r.expires; }
-    const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: list.map(packItem) };
-    if (r.mon) row.m = r.mon; if (r.owner) row.o = r.owner; if (r.ownerName) row.on = r.ownerName; if (r.killer) row.by = r.killer;
+    const row: GroundRow = { id: r.id, k: r.pile ? 'p' : r.owner ? 'b' : r.chest ? 'h' : 'c', x: r3(r.s.x), y: r3(r.s.y), s: r.s.sect, u: r.until, n: r.name, it: list.map(packItem) };
+    if (r.chest) row.ch = r.chest; if (r.mon) row.m = r.mon; if (r.owner) row.o = r.owner; if (r.ownerName) row.on = r.ownerName; if (r.killer) row.by = r.killer;
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
   for (const [rid, taken] of back) {   // remains no longer in memory: the database still has them, with what was taken
     const h = taken[0].head;
     const row: GroundRow = { id: rid, k: h.k, x: r3(h.x), y: r3(h.y), s: h.s, u: wt + Math.round(h.expires - world.now), n: h.n, it: putBack([], taken).map(packItem) };
-    if (h.m) row.m = h.m; if (h.o) row.o = h.o; if (h.on) row.on = h.on; if (h.by) row.by = h.by;
+    if (h.ch) row.ch = h.ch; if (h.m) row.m = h.m; if (h.o) row.o = h.o; if (h.on) row.on = h.on; if (h.by) row.by = h.by;
     items += row.it.length; (row.k === 'c' ? creature : rows).push(row);
   }
   /* the row has a size limit. What characters own or dropped always goes in (drops are bounded by ITEMS.maxPileItems);
@@ -104,13 +106,14 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
   const str = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max;
   const seen = new Set<string>();   // an item id is on the ground once
   for (const row of data.rows as GroundRow[]) {
-    if (!row || typeof row !== 'object' || !str(row.id, 24) || !ID.test(row.id) || !['c', 'b', 'p'].includes(row.k) || (row.k === 'p') !== row.id.startsWith('pile:')) { drop('not a remains'); continue; }
+    if (!row || typeof row !== 'object' || !str(row.id, 24) || !ID.test(row.id) || !['c', 'b', 'p', 'h'].includes(row.k) || (row.k === 'p') !== row.id.startsWith('pile:')) { drop('not a remains'); continue; }
     if (!Number.isFinite(row.x) || !Number.isFinite(row.y) || row.x < 0 || row.y < 0 || row.x >= T.W || row.y >= T.H) { drop('off the map'); continue; }
     if (!str(row.n, 80) || !Number.isFinite(row.u) || !Array.isArray(row.it)) { drop('not a remains'); continue; }
     if (row.k === 'b' && !str(row.o, 64)) { drop('a body without an owner'); continue; }
     if (row.k === 'c' && !(str(row.m, 40) && world.knownSpecies(row.m!))) { drop('unknown creature'); continue; }
+    if (row.k === 'h' && !(str(row.ch, 16) && world.knownChest(realmId, row.ch!))) { drop('unknown chest'); continue; }   // MP-05-09b: a chest of this world, shut
     /* decay resumes where it stopped (bounded by the longest life of its kind); a character's body waits for its owner */
-    const most = row.k === 'b' ? SF.CORPSE_LIFE : row.k === 'p' ? ITEMS.pileLife : ITEMS.bossCorpseLife;
+    const most = row.k === 'b' ? SF.CORPSE_LIFE : row.k === 'p' ? ITEMS.pileLife : row.k === 'h' ? CHEST.life : ITEMS.bossCorpseLife;
     const left = Math.min(most, Math.max(row.u - savedAt, row.k === 'b' ? GROUND.bodyGrace : 0));
     if (!(left > 0)) { out.decayed++; continue; }
     const items: any[] = [];
@@ -128,7 +131,7 @@ export function unpackGround(world: World, realmId: string, data: any, savedAt: 
     if (row.it.length > GROUND.maxItems) drop('too many items');
     if (row.k === 'p' && !items.length) { drop('empty pile'); continue; }
     const r = world.putRemains(realmId, { id: row.id, name: row.n, items, x: row.x, y: row.y, sect: Number.isInteger(row.s) && row.s >= 0 && row.s < 8 ? row.s : 0, life: left,
-      mon: row.k === 'c' ? row.m : null, owner: row.k === 'b' ? row.o : null, ownerName: row.k === 'b' && str(row.on, 64) ? row.on : null, pile: row.k === 'p', killer: str(row.by, 64) ? row.by : null });
+      mon: row.k === 'c' ? row.m : null, owner: row.k === 'b' ? row.o : null, ownerName: row.k === 'b' && str(row.on, 64) ? row.on : null, pile: row.k === 'p', killer: str(row.by, 64) ? row.by : null, chest: row.k === 'h' ? row.ch : undefined });
     if (!r) { drop('id used twice'); continue; }
     out.restored++; out.items += items.length;
   }

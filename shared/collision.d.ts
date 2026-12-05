@@ -1,4 +1,4 @@
-export interface World { W: number; H: number; tiles: Uint8Array; blk: Uint8Array; soft: Float32Array; rects: number[][]; ecol: Map<number, number[][]>; stairs: Stair[]; stairK: Map<number, Stair>; doors: Door[]; doorK: Map<number, number[]>; shut: Uint8Array; meta: Record<string, unknown> }
+export interface World { W: number; H: number; tiles: Uint8Array; blk: Uint8Array; soft: Float32Array; rects: number[][]; ecol: Map<number, number[][]>; stairs: Stair[]; stairK: Map<number, Stair>; doors: Door[]; doorK: Map<number, number[]>; shut: Uint8Array; over: Map<number, number>; meta: Record<string, unknown> }
 /** [x, y, toX, toY, kind]: kind 0 a dungeon stair, 1 a house stair */
 export type Stair = [number, number, number, number, number];
 /** [x, y, axis, x0, y0, x1, y1]: axis 0 an X-wall door, 1 a Z-wall door; x0..y1 the closed leaf's collider */
@@ -15,6 +15,8 @@ export declare function hash(w: World): string;
 export declare function encode(w: World): Uint8Array;
 export declare function decode(buf: Uint8Array | ArrayBuffer): World;
 export declare function view(w: World): World;
+/** MP-05-09b: a realm's (or the prediction's) own tile at (x, y) in place of the ground's; null puts the ground's back */
+export declare function setTile(w: World, x: number, y: number, t: number | null): boolean;
 export declare function setDoor(w: World, i: number, open: boolean): boolean;
 export declare function doorOpen(w: World, i: number): boolean;
 export declare function doorMid(d: Door): [number, number];

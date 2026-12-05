@@ -183,6 +183,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.183 — Online: chests, traps, mimics and levers
+
+Online characters can now open the world's chests (MP-05-09b, first group of the dungeon devices; `docs/server/DUNGEON_DEVICES.md`). The 112 chests of the world (every dungeon's and the overworld's) are exported with the resource layer into `server/data/resources.json` by `tools/export-world.py`, with Liar's Keep's four mimics, its reveal levers and false walls.
+
+- Interact (E) beside a chest: a locked chest needs lockpicks; the server picks the lock (2 s standing still, Lockpicking checked and learned; a failed pick breaks the lockpick three times in ten, saved and journaled at once). A picked lock lifts the lid: an armed trap fires (an explosion or a poison needle), then the loot lies in the chest for anyone beside it, looted like remains, for 10 minutes; then the chest relocks with a new trap roll. The loot is a `loot` source in the economy journal, and an open chest goes through a server restart with the ground.
+- Gilt Maw, Sorrowstone and Wyrmhold chests keep their trap floor when they relock, online and offline (`trapMin`; offline the floor was lost at the first relock).
+- A mimic chest wakes as a mimic; its chest is gone for everyone in the realm and comes back 15 minutes later, with the mimic dead and nobody near.
+- Liar's Keep's levers open their false wall for the whole realm (until a restart, like doors); the client's prediction walks on the same ground (`tiles` message, `shared/collision.js setTile`).
+- Not online yet (MP-05-09c): Detecting Hidden and Remove Trap on chests (online every trap fires), treasure maps from chests, the other devices (hoards, tombs, shrines, captives, Tithe casters).
+- Tests: `tests/server/unit/chests.test.ts`.
+
 ## v0.182 — Online: the weapons' own numbers
 
 Online fights now use every weapon's innate property, as offline (MP-05-02b). The broadsword's and scepter's skill bonuses, the

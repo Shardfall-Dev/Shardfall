@@ -53,11 +53,19 @@
         const k = y * W + x; let l = doorK.get(k); if (!l) doorK.set(k, l = []); l.push(i);
       }
     }
-    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), meta: o.meta || {} };
+    return { W: o.W, H: o.H, tiles: o.tiles, blk, soft, rects: o.rects, ecol, stairs, stairK, doors, doorK, shut: new Uint8Array(doors.length), over: new Map(), meta: o.meta || {} };
   };
   /* view(world) — the same ground with its own door state (all open): one per realm on the server, so a door shut in one realm
      is open in another. Everything but shut is shared. */
-  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0) }); };
+  C.view = function (w) { return Object.assign({}, w, { shut: new Uint8Array(w.doors ? w.doors.length : 0), over: new Map() }); };
+  /* setTile(world, x, y, t) — MP-05-09b: this world (a realm's view, or the client's prediction) stands on tile t at (x, y) in
+     place of the ground's own: a sprung mimic leaves floor where its chest stood, a lever opens a false wall. t null puts the
+     ground's own tile back. The ground itself (tiles) and its hash never change. */
+  C.setTile = function (w, x, y, t) {
+    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= w.W || y >= w.H) return false;
+    if (!w.over) w.over = new Map(); const k = y * w.W + x;
+    if (t === null || t === undefined || t === w.tiles[k]) w.over.delete(k); else w.over.set(k, t); return true;
+  };
   /* setDoor(world, i, open) — open or close door i; false if there is no such door */
   C.setDoor = function (w, i, open) { if (!w.doors || !Number.isInteger(i) || i < 0 || i >= w.doors.length) return false; w.shut[i] = open ? 0 : 1; return true; };
   C.doorOpen = (w, i) => !w.shut[i];
@@ -68,7 +76,7 @@
   /* stairAt(world, x, y) — the stair link on the tile under (x, y), or null */
   C.stairAt = function (w, x, y) { return w.stairK && w.stairK.size ? w.stairK.get(Math.floor(y) * w.W + Math.floor(x)) || null : null; };
 
-  C.tileAt = (w, x, y) => (x < 0 || y < 0 || x >= w.W || y >= w.H) ? C.WATER : w.tiles[y * w.W + x];
+  C.tileAt = (w, x, y) => { if (x < 0 || y < 0 || x >= w.W || y >= w.H) return C.WATER; const k = y * w.W + x; if (w.over && w.over.size) { const t = w.over.get(k); if (t !== undefined) return t; } return w.tiles[k]; };
 
   function colBlocked(w, x, y, r) {
     const a = w.ecol.get(Math.floor(y) * w.W + Math.floor(x));
