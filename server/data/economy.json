@@ -490,6 +490,15 @@
    "town": null
   },
   {
+   "key": "quaywarden|Quaywarden Brann",
+   "role": "quaywarden",
+   "kind": "quest",
+   "name": "Quaywarden Brann",
+   "x": 98.5,
+   "y": 305.5,
+   "town": null
+  },
+  {
    "key": "ranger|Ranger-captain Hale",
    "role": "ranger",
    "kind": "shop",

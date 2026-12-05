@@ -1,6 +1,7 @@
 /* MP-05-10 — the optional quests online (server/src/world/quests.ts, docs/server/QUESTS.md), on the offline game's rules
    (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, tutTick / tutSpawn, killMon): Abeerdoom's skill tutorials, and
-   (MP-05-10b) the Quay's guild quests with Dena's pick and Mara's tongs (gatherTool, pickLoan, tongsLoan). */
+   (MP-05-10b) the Quay's guild quests with Dena's pick and Mara's tongs (gatherTool, pickLoan, tongsLoan), and (MP-05-10c)
+   Quaywarden Brann's A Light for the Quay (qaccept, qwick, questCrabKilled, useBeacon, qturn). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
@@ -49,7 +50,7 @@ const q = (a: Actor, id: string) => a.ch.quests[id];
 const ask = (w: World, a: Actor, k: any, quest: string, act: string) => w.counter(a.characterId, { op: 'quest', at: k.nid, quest, act });
 
 test('the build’s quests are all known here: every step has its rule, every giver keeps a post, the places are in the world', () => {
-  assert.deepEqual(B.D.quests.map(d => d.id), ['BW1', 'CG1', 'ED1', 'FI1', 'M1', 'S1']);
+  assert.deepEqual(B.D.quests.map(d => d.id), ['BW1', 'CG1', 'ED1', 'FI1', 'M1', 'S1', 'LQ1']);
   assert.deepEqual(unknownSteps(B), [], 'a step the server does not know');
   for (const d of B.D.quests) assert.ok(ECO.posts.some(p => p.role === d.npc && p.town === d.town && (!d.giver || p.name.startsWith(d.giver))), d.id + ': its giver keeps a post online');
   assert.deepEqual(questsAt(B, ECO.posts.find(p => p.name.startsWith('Sergeant-at-arms Roderic Hale'))!), ['BW1', 'CG1']);
@@ -255,4 +256,58 @@ test('Holdfast: Mara lends tongs at her anvil only; a bar, 8 iron rivets, 4 hand
   assert.equal(ask(w, a, k, 'S1', 'claim'), null);
   assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 15); assert.equal(SF.countMat(a.ch.pack, 'rivet', 'iron'), r0 - 4, 'keep the other four');
   assert.equal(q(a, 'S1').s, 'done'); assert.equal(tongsLoan(B, a.ch, anvil), false);
+});
+
+/* ---------- MP-05-10c: A Light for the Quay ---------- */
+test('A Light for the Quay: Brann gives a wick (and spares), your own crab at the beacon, the wick lights it, 40 gold and 5 bandages once', () => {
+  const brann = ECO.posts.find(p => p.role === 'quaywarden')!; assert.equal(brann.kind, 'quest'); assert.deepEqual(questsAt(B, brann), ['LQ1']);
+  const bc = B.D.beacon!, crab = B.D.practice.find(x => x.key === 'crab')!; assert.ok(bc && crab);
+  assert.equal(crab.q, 'LQ1'); assert.equal(crab.type, 'wreckcrab'); assert.equal(SF.ITEMS.wick.n, 'Dry wick', 'the server knows the wick');
+  const { w, out, p, ledger } = world(); const { a, k } = beside(w, 'Wren', 'Quaywarden Brann');
+  assert.match(ask(w, a, k, 'LQ1', 'claim')!, /not taken that work/);
+  assert.match(ask(w, a, k, 'LQ1', 'more')!, /nothing more/);
+  assert.equal(ask(w, a, k, 'LQ1', 'accept'), null); assert.equal(SF.count(a.ch.pack, 'wick'), 1, 'a dry wick');
+  assert.ok(quests(out, a).some(m => m.ph === 'accepted' && m.id === 'LQ1'));
+  assert.match(ask(w, a, k, 'LQ1', 'more')!, /nothing more/, 'no spare while you hold one');
+  const wick = () => a.ch.pack.items.find((i: any) => i.id === 'wick');
+  /* a lost wick is replaced, as often as needed */
+  for (let i = 0; i < 2; i++) { a.ch.pack.items.splice(a.ch.pack.items.indexOf(wick()), 1); assert.equal(ask(w, a, k, 'LQ1', 'more'), null); assert.equal(SF.count(a.ch.pack, 'wick'), 1); }
+  /* away from the beacon the wick does nothing */
+  assert.match(w.item('Wren', { op: 'use', item: wick().sid })!, /Take it there/);
+  /* near the crab's spot it rises for you, on the headland's protected ground; at the beacon the crab must go first */
+  const at = COL.nearestStand(T.world, bc.x + 1.2, bc.y, 3)!; a.s.x = at.x; a.s.y = at.y;
+  assert.match(w.item('Wren', { op: 'use', item: wick().sid })!, /Defeat it first/);
+  ticks(w, 1.2); const crabs = [...p.creatures].filter(c => c.practice && c.practice.key === 'crab'); assert.equal(crabs.length, 1, 'your wreck crab');
+  assert.equal(crabs[0].practice!.owner, 'Wren'); assert.equal(crabs[0].max, crab.hp); assert.equal(w.enterPayload(crabs[0]).name, 'wreck crab');
+  (w as any).crng = () => .01; a.war = true;
+  const c = crabs[0]; for (let i = 0; i < 600 && !c.dead; i++) { a.armed = c.nid; a.sw.ready = true; a.sw.t = -1e9; c.s.x = a.s.x + .6; c.s.y = a.s.y; w.step(); }
+  assert.ok(c.dead, 'the crab is down'); assert.equal(q(a, 'LQ1').p[0], 1);
+  assert.ok(quests(out, a).some(m => m.ph === 'step' && m.id === 'LQ1' && m.i === 0 && m.done));
+  ticks(w, crab.every + 1.2); assert.equal([...p.creatures].filter(c2 => c2.practice && !c2.dead).length, 0, 'no second crab');
+  /* the wick lights the beacon, used up, in one journaled write */
+  a.s.x = at.x; a.s.y = at.y; const sid = wick().sid;
+  assert.equal(w.item('Wren', { op: 'use', item: sid }), null); assert.equal(SF.count(a.ch.pack, 'wick'), 0); assert.equal(q(a, 'LQ1').p[1], 1);
+  assert.ok(quests(out, a).some(m => m.ph === 'step' && m.id === 'LQ1' && m.i === 1 && m.ready));
+  assert.ok(ledger.takeCharacter('Wren').some((r: any) => r.op === 'item.use' && r.items.some((m: any) => m.def === 'wick' && m.sid === sid)), 'the wick is journaled');
+  /* the reward, once */
+  a.s.x = k.s.x; a.s.y = k.s.y + 1.2; assert.match(ask(w, a, k, 'LQ1', 'more')!, /nothing more/, 'no wick once it burns');
+  const g0 = SF.count(a.ch.pack, 'gold'), b0 = SF.count(a.ch.pack, 'bandage');
+  assert.equal(ask(w, a, k, 'LQ1', 'claim'), null); assert.equal(SF.count(a.ch.pack, 'gold'), g0 + 40); assert.equal(SF.count(a.ch.pack, 'bandage'), b0 + 5);
+  assert.equal(q(a, 'LQ1').s, 'done'); assert.match(quests(out, a).find(m => m.ph === 'done')!.msg, /40 gold and 5 bandages/);
+  assert.match(ask(w, a, k, 'LQ1', 'claim')!, /done and paid/);
+  a.ch.pack.items.push(Object.assign(SF.newItem('wick', 1), { sid: '00000000-0000-4000-8000-00000000beac' })); a.s.x = at.x; a.s.y = at.y;
+  assert.match(w.item('Wren', { op: 'use', item: '00000000-0000-4000-8000-00000000beac' })!, /burns bright/);
+});
+
+test('A Light for the Quay: a spell on your own crab counts; another character’s crab is not yours', () => {
+  const { w, p } = world(); const { a, k } = beside(w, 'Wren', 'Quaywarden Brann'); const o = beside(w, 'Other', 'Quaywarden Brann').a;
+  assert.equal(ask(w, a, k, 'LQ1', 'accept'), null);
+  const bc = B.D.beacon!, at = COL.nearestStand(T.world, bc.x + 1.2, bc.y, 3)!; a.s.x = at.x; a.s.y = at.y; o.s.x = at.x; o.s.y = at.y + .4;
+  ticks(w, 1.2); assert.equal([...p.creatures].filter(c => c.practice).length, 1, 'only the one on the errand gets a crab');
+  const c = [...p.creatures].find(c2 => c2.practice)!;
+  (w as any).spellOnCreature(o, SF.MAGERY.SPELL['magery.05'], p, c, 999, 100, 0); assert.ok(c.dead);
+  assert.equal(q(a, 'LQ1').p[0] || 0, 0, 'not by another hand');
+  ticks(w, 12); const c2 = [...p.creatures].find(x => x.practice && !x.dead)!; assert.ok(c2, 'it comes back');
+  (w as any).spellOnCreature(a, SF.MAGERY.SPELL['magery.05'], p, c2, 999, 100, 0); assert.ok(c2.dead);
+  assert.equal(q(a, 'LQ1').p[0], 1, 'your spell counts');
 });

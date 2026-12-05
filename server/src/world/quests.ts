@@ -1,5 +1,6 @@
-/* MP-05-10 — the optional quests online (docs/server/QUESTS.md): Abeerdoom's skill tutorials and (MP-05-10b) the Quay's guild
-   quests (Dena's A Vein by the Water, Mara's Holdfast, with the pick and tongs they lend), by the offline game's own rules
+/* MP-05-10 — the optional quests online (docs/server/QUESTS.md): Abeerdoom's skill tutorials, (MP-05-10b) the Quay's guild
+   quests (Dena's A Vein by the Water, Mara's Holdfast, with the pick and tongs they lend) and (MP-05-10c) Quaywarden Brann's
+   A Light for the Quay (game.js qaccept, qwick, useBeacon, qturn: quest LQ1), by the offline game's own rules
    (src/game.js GQD, gqAccept, gqClaim, gqMore, questEvent, stepDone, tutTick, pickLoan, tongsLoan). The quests themselves (givers, minimums, what is
    handed over on Accept, rewards, the steps and how many each needs) are data from the build (server/data/resources.json
    `quests`, exported by tools/export-world.py from src/online.js onQuestSource); what each counting step counts is here, keyed by
@@ -19,12 +20,14 @@ import { weaponOf } from './combat';
 export interface Grant { id: string; qty: number; starter?: boolean; ifNone?: boolean }
 export interface Deliver { id: string; mat?: string; n: number; fresh?: boolean; own?: string }
 export interface StepDef { need?: number; deliver?: Deliver; have?: true; show?: true }
-export interface QuestDef { id: string; n: string; npc: string; town: string; giver: string | null; skill: string; min: number; after: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
+export interface QuestDef { id: string; n: string; npc: string; town: string | null; giver: string | null; skill: string | null; min: number; after: string | null; grant: Grant[]; reward: { gold: number; items: Grant[] }; steps: StepDef[] }
 export interface Practice { key: string; q: string; step: number; type: string; n: number; name: string; hp: number; soft: [number, number]; near: number; every: number; x: number; y: number }
 /* MP-05-10b: the Quay's marked faces (game.js QUAY_ROCKS: Dena lends a pick there while pick's quests are active) and Mara's anvil
    (game.js QUAY_ANVIL: she lends tongs there while tongs' quests are active) */
 export interface QuayData { faces: [number, number][]; anvil: [number, number] | null; pick: string[]; tongs: string[] }
-export interface QuestData { quests: QuestDef[]; mine: { rect: [number, number, number, number]; mask: string } | null; anvils: [number, number][]; practice: Practice[]; melee: string[]; more: Record<string, Grant[]>; quay?: QuayData | null }
+/* MP-05-10c: the Shore Beacon (game.js nearBeacon: its centre and the reach to light it) */
+export interface BeaconData { x: number; y: number; r: number }
+export interface QuestData { quests: QuestDef[]; mine: { rect: [number, number, number, number]; mask: string } | null; anvils: [number, number][]; practice: Practice[]; melee: string[]; more: Record<string, Grant[]>; quay?: QuayData | null; beacon?: BeaconData | null }
 /* one quest's state on the character (the offline Q().guild entry): s, the count of each counting step (p), when it was
    accepted (at, seconds since the epoch), the pieces made for it (own: server item ids), the top-up taken (more) */
 export interface QState { s: 'active' | 'done'; p: number[]; at?: number; own?: string[]; more?: 1 }
@@ -32,7 +35,8 @@ export type Quests = Record<string, QState>;
 export type QEvent =
   | { type: 'harvest'; skill: string; mat: string | null; qty: number; x: number; y: number }
   | { type: 'smelt' | 'make'; out: string; mat: string | null; qty: number; anvil: boolean; sid?: string }
-  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean };
+  | { type: 'kill'; mon: string; practice: string | null; wskill: string; ranged: boolean }
+  | { type: 'beacon' };   // MP-05-10c: the Shore Beacon lit with a wick
 
 export const QUESTS = { maxOwn: 20 };
 
@@ -73,6 +77,10 @@ export const STEP_RULES: Record<string, Rule> = {
   'BW1.1': (e, B) => e.type === 'kill' && e.mon === 'rat' && e.practice === 'yard' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'CG1.0': (e, B) => e.type === 'kill' && e.mon === 'skeleton' && e.practice === 'grave' && B.D.melee.includes(e.wskill) && !e.ranged ? 1 : 0,
   'ED1.0': e => e.type === 'make' && e.out === 'dagger' && e.mat === 'iron' && e.anvil ? e.qty : 0,
+  /* MP-05-10c: A Light for the Quay (game.js questCrabKilled: the beacon's crab down by any blow or spell of the character's own;
+     useBeacon: the beacon lit) */
+  'LQ1.0': e => e.type === 'kill' && e.mon === 'wreckcrab' && e.practice === 'crab' ? 1 : 0,
+  'LQ1.1': e => e.type === 'beacon' ? 1 : 0,
 };
 /* steps that keep the piece they counted (game.js steps[].own): only that piece can be delivered */
 const OWN_STEPS = new Set(['ED1.0']);
@@ -156,7 +164,7 @@ export type QResult = { ok: true; msg: string; given: Grant[]; taken: { def: str
 export function accept(SF: any, B: QuestBook, ch: any, id: string, now: number): QResult {
   const d = B.byId.get(id); if (!d) return { ok: false, reason: 'There is no such work here.' };
   if (stateOf(ch, id).s !== 'none') return { ok: false, reason: 'You have already taken that work.' };
-  if (SF.SK.value(ch, d.skill) < d.min) return { ok: false, reason: `Needs ${SF.SKILL[d.skill].n} ${d.min}.` };
+  if (d.skill && SF.SK.value(ch, d.skill) < d.min) return { ok: false, reason: `Needs ${SF.SKILL[d.skill].n} ${d.min}.` };
   if (d.after && stateOf(ch, d.after).s !== 'done') return { ok: false, reason: `Finish ${B.byId.get(d.after)!.n} first.` };
   const L = grantList(SF, B, ch, d), g = grantAll(SF, ch, L);
   if (!g.ok) return { ok: false, reason: 'Your pack is too full to take the practice materials. Make room first.' };
@@ -183,18 +191,33 @@ export function claim(SF: any, B: QuestBook, ch: any, id: string): QResult {
   const g = grantAll(SF, ch, L);
   if (!g.ok) { put(); return { ok: false, reason: 'Your pack is too full for the reward. Make room, then claim it.' }; }
   q.s = 'done'; q.p = q.p.slice(); delete q.own; delete q.more;
-  const what = d.reward.items.map(i => ' and ' + (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase());
+  const what = d.reward.items.map(i => ' and ' + (i.qty > 1 ? i.qty + ' ' + SF.ITEMS[i.id].n.toLowerCase() + 's' : (/^[aeiou]/i.test(SF.ITEMS[i.id].n) ? 'an ' : 'a ') + SF.ITEMS[i.id].n.toLowerCase()));
   return { ok: true, msg: `Quest complete: ${d.n}. +${d.reward.gold} gold${what.join('')}.`, given: L, taken, gold: d.reward.gold };
 }
-/* game.js gqMoreOk / gqMore: one top-up of practice iron, when every bar or strap is spent and no dagger came of it */
+/* game.js gqMoreOk / gqMore: one top-up of practice iron, when every bar or strap is spent and no dagger came of it.
+   MP-05-10c: Brann's spare wick (game.js qwick), as often as one is lost, while the beacon is still to be lit */
 export function moreOk(SF: any, B: QuestBook, ch: any, id: string) {
-  const q = questsOf(ch)[id]; return !!B.D.more[id] && !!q && q.s === 'active' && currentStep(SF, B, ch, id) === 0 && !q.more && (SF.count(ch.pack, 'ironbar') < 1 || SF.count(ch.pack, 'strap') < 1);
+  const q = questsOf(ch)[id]; if (!B.D.more[id] || !q || q.s !== 'active') return false;
+  if (id === 'LQ1') return currentStep(SF, B, ch, id) <= 1 && SF.count(ch.pack, 'wick') < 1;
+  return currentStep(SF, B, ch, id) === 0 && !q.more && (SF.count(ch.pack, 'ironbar') < 1 || SF.count(ch.pack, 'strap') < 1);
 }
 export function more(SF: any, B: QuestBook, ch: any, id: string): QResult {
   if (!moreOk(SF, B, ch, id)) return { ok: false, reason: 'There is nothing more to give you now.' };
-  const L = B.D.more[id], g = grantAll(SF, ch, L); if (!g.ok) return { ok: false, reason: 'Make room in your pack first.' };
+  const L = B.D.more[id], g = grantAll(SF, ch, L); if (!g.ok) return { ok: false, reason: id === 'LQ1' ? 'You have no room for the wick.' : 'Make room in your pack first.' };
+  if (id === 'LQ1') return { ok: true, msg: 'The Quaywarden hands you another wick.', given: L, taken: [], gold: 0 };
   questsOf(ch)[id].more = 1;
   return { ok: true, msg: 'Two more. Steady hands this time.', given: L, taken: [], gold: 0 };
+}
+/* MP-05-10c, game.js useBeacon: may this character light the Shore Beacon now, standing at (x, y) with a wick? null: yes (the
+   caller uses the wick up and counts the step), else why not, in the game's words */
+export function beaconRefusal(SF: any, B: QuestBook | null, ch: any, x: number, y: number, lag = .5): string | null {
+  const b = B && B.D.beacon, d = B && B.byId.get('LQ1'); if (!B || !b || !d) return 'You cannot use that.';
+  if (Math.hypot(x - b.x, y - b.y) > b.r + lag) return 'A wick lights the Shore Beacon. Take it there.';
+  const q = questsOf(ch).LQ1;
+  if (q && (q.s === 'done' || (q.p[1] || 0) >= 1)) return 'The Shore Beacon burns bright over the water.';
+  if (!q) return 'A cold beacon, its wick drowned by the storm. The Quaywarden may want it lit.';
+  if ((q.p[0] || 0) < 1) return 'The wreck crab will not let you near. Defeat it first.';
+  return null;
 }
 
 /* game.js questEvent: what the event adds to every active quest's counting steps. Returns the steps that moved. */

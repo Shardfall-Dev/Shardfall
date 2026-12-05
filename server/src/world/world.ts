@@ -52,7 +52,7 @@ import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimi
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
-import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -1010,6 +1010,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice); }
+    const dr = c.practice; if (killed && dr && dr.owner === a.characterId) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -1987,6 +1988,7 @@ export class World {
   private useItem(a: Actor, sid: string | undefined, on: number | undefined, at?: { x: number; y: number }): string | null {
     const SF = this.SF, ch = a.ch, now = this.now;
     const it = sid ? findSid(ch.pack.items, sid) : null; if (!it) return 'That item is not in your backpack.';
+    if (it.id === 'wick' && !at && on === undefined) return this.lightBeacon(a, it);   // MP-05-10c
     const kind = useKind(SF, it.id); if (!kind) return 'You cannot use that.';
     const had = this.uses.get(a.characterId), u = this.useOf(a.characterId);
     const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u), flasks: this.flasks.length };   // MP-01-04: the command undo restores the items; this, the rest
@@ -2035,6 +2037,14 @@ export class World {
       this.inventoryChanged(a, true);
       return null;
     } catch (e) { a.hp = keep.hp; a.mana = keep.mana; a.s.stam = keep.stam; this.flasks.length = keep.flasks; if (had) this.uses.set(a.characterId, keep.u); else this.uses.delete(a.characterId); throw e; }
+  }
+  /* MP-05-10c (game.js useBeacon): a dry wick used at the Shore Beacon lights it for this character's A Light for the Quay —
+     the wick used up and the step counted in one write */
+  private lightBeacon(a: Actor, it: any): string | null {
+    const why = beaconRefusal(this.SF, this.quests, a.ch, a.s.x, a.s.y); if (why) return why;
+    this.useUp(a, it); this.questHappened(a, { type: 'beacon' }, true);
+    this.inventoryChanged(a, true);
+    return null;
   }
   /* MP-05-03b: a cinder flask bursts (game.js throwFlask): every creature within its radius takes the burst (credited to the
      thrower while it is still in the realm), the thrower half when standing in it; never another character */

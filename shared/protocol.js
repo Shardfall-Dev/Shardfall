@@ -160,7 +160,9 @@
    welcome's character.quests is the same. Practice creatures of a drill are creatures (actor.enter kind 'creature' with the drill's
    name). Refusals: combat { k: 'refused', what: 'counter', reason }. Since MP-05-10b (no version change) a keeper may be a quest
    giver only (actor.enter counter: 'quest'; Dena and Mara at the Quay): counter { op: 'open' } answers with kind 'quest', the
-   purse and quests; every op but open and quest is refused there. */
+   purse and quests; every op but open and quest is refused there. Since MP-05-10c (no version change) Quaywarden Brann is one too
+   (quest LQ1, the beacon errand), and item { op: 'use', item } on a dry wick at the Shore Beacon lights it (the step heard as
+   combat { k: 'quest', ph: 'step', id: 'LQ1', i: 1 }). */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
