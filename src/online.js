@@ -735,7 +735,7 @@ function owCombat(p) {
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
-  if (p.k === 'heal' && t) { if (me && Number.isFinite(p.hp)) P.hp = p.hp; floater(t.x, t.y, '+' + p.amt, '#7ee08a'); FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); refreshHud(); return; }
+  if (p.k === 'heal' && t) { if (me && Number.isFinite(p.hp)) P.hp = p.hp; else if ((t.kind === 'pet' || t.kind === 'mon') && Number.isFinite(p.hp)) t.hp = p.hp;   /* MP-05-07b: a pet treated */ floater(t.x, t.y, '+' + p.amt, '#7ee08a'); FX.push({ k: 'heal', x: t.x, y: t.y, t0: GT, dur: .8 }); refreshHud(); return; }
   if (p.k === 'flask' && a) { EFX.push({ k: 'flask', sx: a.x, sy: a.y, x: p.x, y: p.y, r: p.r || 2.4, t0: GT, until: GT + (p.fuse || 1.3) + .5 }); return; }   // MP-05-03b: a cinder flask in the air (game.js throwFlask)
   if (p.k === 'boom') { FX.push({ k: 'boom', x: p.x, y: p.y, r: p.r || 2.4, t0: GT, dur: .5 }); try { sndAt('combat.blast', { x: p.x, y: p.y }); } catch (e) { } return; }
   if (p.k === 'cured' && t) { if (me) { P.poison = null; refreshHud(); } floater(t.x, t.y, 'cured', '#7ee08a'); return; }
@@ -1101,6 +1101,7 @@ function owUseSlot(i) {
   if (s.k === 'item' && (s.id === 'bandage' || SF.CONSUMABLES[s.id] || (SF.ITEMS[s.id] && SF.ITEMS[s.id].use === 'eat'))) return owUse(s.id);
   if (s.k === 'act' && s.id === 'bandother') return owBandOther();
   if (s.k === 'act' && s.id === 'tame' && ONW.pets) return owTame();   // MP-05-07
+  if (s.k === 'act' && ONW.pets && OW_PET_CARE.has(s.id)) return owPetCare(s.id);   // MP-05-07b
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
   if (s.k === 'spell' && ONW.magic) return castSlot(s.id);   // MP-05-06: the server prepares it (magic.js castSlot -> owCast)
@@ -1240,7 +1241,38 @@ function owPetNews(p, t) {
   if (p.ph === 'unseen') { log(cap1(nm) + ' cannot see you.'); return; }
   if (p.ph === 'balked') { log(cap1(nm) + ' looks at you and winces.'); return; }
   if (p.ph === 'released') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' is released into the wild.'); return; }
-  if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' has died.', '#ff6a5a'); }
+  if (p.ph === 'died') { if (P.sel === t) P.sel = null; log(cap1(nm) + ' has died.', '#ff6a5a'); return; }
+  /* MP-05-07b: feeding, loyalty, Veterinary, Animal Lore, Herding (the offline lines: feedPet, petLoyaltyTick, TASKS.vet, loreUse, herdUse) */
+  if (p.loyal !== undefined && t) t.loyal = p.loyal;
+  if (p.ph === 'fed') { if (t) floater(t.x, t.y, 'munch', '#7ee08a'); log(`${cap1(nm)} eats the ${(SF.ITEMS[p.food] ? SF.ITEMS[p.food].n : 'food').toLowerCase()} and looks ${loyaltyWord({ loyal: p.loyal })}.`, '#7ee08a'); return; }
+  if (p.ph === 'mood') { if (p.hungry) log(`${cap1(nm)} looks hungry. (Feed pet)`, '#ffb070'); return; }
+  if (p.ph === 'wild') { if (P.sel === t) P.sel = null; log(`${cap1(nm)} seems to have decided that it is better off without a master!`, '#ff8a6a'); return; }
+  if (p.ph === 'treating') { P.task = { kind: 'vet', online: true, label: (p.cure ? 'Curing ' : 'Treating ') + nm, t0: GT, t1: GT + (p.dur || 3) }; return; }
+  if (p.ph === 'treated') { P.task = null; if (p.cured && t) floater(t.x, t.y, 'cured', '#7ee08a'); if (p.msg) log(p.msg, p.amt || p.cured ? '#7ee08a' : undefined); return; }
+  if (p.ph === 'lore') { if (!p.ok) return log('You can\'t think of anything you know offhand.', '#a8a8a8');
+    const r = v => p.exact ? v : v + '±5', diet = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' }[p.diet] || 'cannot be fed';
+    log(`${cap1(p.name || nm)}: health ${p.hp}/${p.max}, STR ${r(p.str)}, DEX ${r(p.dex)}, armor ${p.armor}; ${diet}; ${p.min === null || p.min === undefined ? 'cannot be tamed' : 'tamable from ' + Number(p.min).toFixed(1)}${p.loyal !== undefined ? '; seems ' + loyaltyWord({ loyal: p.loyal }) : ''}.`, '#e8d8b0'); return; }
+  if (p.ph === 'herd') { if (!p.ok) return log('You don\'t seem to be able to persuade that to move.', '#a8a8a8'); if (t) floater(t.x, t.y, 'herded', '#c8e0ff'); log(`The ${MON[p.type] ? MON[p.type].n : 'animal'} is herded toward the spot.`, '#c8e0ff'); }
+}
+/* MP-05-07b: Treat, Feed, Animal Lore and Herding on the selected creature (the offline abilities pick by tap; online the selection
+   is the target, as for Tame). Treat and Feed take your selected pet, else your only one. */
+const OW_PET_CARE = new Set(['vet', 'feed', 'lore', 'herd']);
+function owPetCare(id) {
+  if (P.ghost) return log('Ghosts cannot do that.', '#ffb070');
+  const t = P.sel;
+  if (id === 'vet' || id === 'feed') {
+    const mine = ents.filter(e => e.kind === 'pet' && e.online && !e.gone && e.hp > 0), p = t && t.kind === 'pet' ? t : mine.length === 1 ? mine[0] : null;
+    if (!p) return log(id === 'vet' ? 'Select the pet to treat.' : 'Select the pet to feed.', '#9fd0ff');
+    if (id === 'vet' && !SF.count(P.pack, 'bandage')) return log('You need a bandage.', '#ffb070');
+    return owSend('pet', { op: id, nid: p.nid });
+  }
+  if (!t || (t.kind !== 'mon' && t.kind !== 'pet') || !t.online || !alive(t)) return log(id === 'lore' ? 'Select a creature to study.' : 'Select the animal to herd.', '#9fd0ff');
+  if (id === 'lore') return owSend('pet', { op: 'lore', nid: t.nid });
+  if (!SF.count(P.pack, 'crook') && !(P.equip.weapon && P.equip.weapon.id === 'crook')) return log('You need a shepherd\'s crook (Carpentry makes them).', '#ffb070');
+  if (t.kind !== 'mon' || t.ownedBy) return log('You can only herd animals.', '#ffb070');   // which kinds are animals: the server's species
+  const nid = t.nid;
+  AIM = { kind: 'herd', range: SF.SK.HERD.dest, r: .6, ok: true, pt: null, herd: true, fn: pt => { AIM = null; owSend('pet', { op: 'herd', nid, x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
+  log('Tap where the animal should go.', '#9fd0ff');
 }
 /* MP-05-09f: treasure maps. Decode asks the server (Cartography is checked there); a decoded map only shows where it points.
    Dig: the server finds the decoded map whose spot is in reach and digs for 3 s standing still. */
@@ -1477,7 +1509,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && e.keeper)); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && e.keeper)); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }
@@ -1512,6 +1544,7 @@ document.addEventListener('click', e => {
   if (fb && (fb.dataset.a === 'interact' || fb.dataset.a === 'survey')) { e.preventDefault(); e.stopImmediatePropagation(); try { owInteract(fb.dataset.a === 'survey'); } catch (x) { console.error(x); } return; }   // MP-05-04: the target panel's Gather / Open / Talk and Survey
   if (fb && ONW.craft && (fb.dataset.a === 'cmake' || fb.dataset.a === 'repair' || (fb.dataset.a === 'abil' && (fb.dataset.id === 'draw' || fb.dataset.id === 'scribe')))) { e.preventDefault(); e.stopImmediatePropagation(); try { owCraftAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-05
   if (fb && ONW.pets && (fb.dataset.a === 'petcmd' || (fb.dataset.a === 'abil' && fb.dataset.id === 'tame'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owTame(); else owPetCmd(fb.dataset.c); } catch (x) { console.error(x); } return; }   // MP-05-07
+  if (fb && ONW.pets && fb.dataset.a === 'abil' && OW_PET_CARE.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owPetCare(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-07b
   if (fb && ONW.chests && fb.dataset.a === 'abil' && OW_DEVICE_ABIL.has(fb.dataset.id)) { e.preventDefault(); e.stopImmediatePropagation(); try { owDeviceAbil(fb.dataset.id); } catch (x) { console.error(x); } return; }   // MP-05-09c   // the crafting panel's own tabs and choices: drawing only
   if (fb && ONW.chests && ((fb.dataset.a === 'abil' && fb.dataset.id === 'dig') || (fb.dataset.a === 'skitem' && fb.dataset.k === 'decode'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'abil') owDig(); else owDecode(fb.dataset.u); } catch (x) { console.error(x); } return; }   // MP-05-09f: treasure maps
   if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)

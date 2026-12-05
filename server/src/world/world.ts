@@ -48,7 +48,7 @@ import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Cal
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { DIG, TRAP as TMAP_TRAP, tmapSpawner, mapSpot, newMap, creatureMap, decodeRefusal, digMap, digStill, levelOf, chestTier, treasureLoot, validSpot, type MapMaker, type TreasureRow } from './treasure';
-import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder } from './pets';
+import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimit, type PetRow, type PetOrder, CARE, loyaltyAt, petFood, HUNGRY_FOR, loreReport, herdDiff, hasCrook } from './pets';
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -245,11 +245,14 @@ export class World {
   private petLive = new Map<number, Creature>();
   private tames = new Map<string, { nid: number; realm: string; t1: number; x0: number; y0: number }>();
   private tameCd = new Map<string, number>();
+  /* MP-05-07b: a Veterinary treatment under way, and when Animal Lore and Herding may be used again (by character id) */
+  private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
+  private careCd = new Map<string, { lore: number; herd: number }>();
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -380,12 +383,12 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; this.tames.delete(characterId); } }
+  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
-    this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId);
+    this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
     this.unplace(a);
     this.stats.actors = this.actors.size;
     return a;
@@ -447,6 +450,9 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
+      // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
+      if (this.vets.size) for (const a of this.actors.values()) if (this.vets.has(a.characterId)) this.guard('vet', () => this.vetStep(a), () => { this.vets.delete(a.characterId); });
+      if (this.petLive.size && this.tick % 20 === 15) this.guard('loyalty', () => this.loyaltyStep());
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -1334,11 +1340,15 @@ export class World {
      nid? } and pet { op: 'attack', nid?, at } command one pet (nid) or all of them; pet { op: 'release', nid } lets one go. The owner
      hears combat { k: 'pet', ph, ... }; everyone in view sees a pet's blows and its death like a creature's. Returns a refusal. */
   get petsOn() { return !!(this.SF && this.creatureOpts && this.terrain); }
-  pet(characterId: string, cmd: { op: string; nid?: number; at?: number }): string | null {
+  pet(characterId: string, cmd: { op: string; nid?: number; at?: number; x?: number; y?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.petsOn) return 'Pets are not online on this server.';
-    if (cmd.op === 'stop') { if (this.tames.has(characterId)) this.endTame(a, null); return null; }
+    if (cmd.op === 'stop') { if (this.tames.has(characterId)) this.endTame(a, null); if (this.vets.has(characterId)) this.endVet(a, null); return null; }
     if (a.ghost) return 'You cannot do that now.';
     if (cmd.op === 'tame') return this.tameStart(a, cmd.nid as number);
+    if (cmd.op === 'feed') return this.feedPet(a, cmd.nid as number);   // MP-05-07b
+    if (cmd.op === 'vet') return this.vetStart(a, cmd.nid as number);
+    if (cmd.op === 'lore') return this.loreUse(a, cmd.nid as number);
+    if (cmd.op === 'herd') return this.herdUse(a, cmd.nid as number, cmd.x, cmd.y);
     if (cmd.op === 'release') return this.releasePet(a, cmd.nid as number);
     return this.petCommand(a, cmd.op as PetOrder, cmd.nid, cmd.at);
   }
@@ -1346,7 +1356,7 @@ export class World {
   livePets(a: Actor): Creature[] { const out: Creature[] = []; for (const c of this.petLive.values()) if (c.pet!.owner === a.characterId) out.push(c); return out; }
   petRows(a: Actor): PetRow[] | undefined {
     if (!a.pets) return undefined;
-    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; } }
+    for (const c of this.livePets(a)) { const r = a.pets.find(o => o.id === c.pet!.row); if (r) { r.hp = Math.max(1, Math.ceil(c.hp)); r.x = rnd2(c.s.x); r.y = rnd2(c.s.y); r.order = c.pet!.order === 'stay' ? 'stay' : 'follow'; r.loyal = c.pet!.loyal; r.fedAgo = Math.max(0, Math.round(this.now - (c.pet!.fedAt ?? this.now))); } }
     return a.pets;
   }
   private petsIn(a: Actor, raw: unknown) {
@@ -1355,7 +1365,7 @@ export class World {
     const taken = (x: number, y: number) => { for (const o of this.petLive.values()) if (o.realmId === a.realmId && Math.hypot(o.s.x - x, o.s.y - y) < .45) return true; return false; };
     for (const r of rows) {
       const at = petSpot(r, a.s.x, a.s.y, (x, y) => p.petStand(x, y), taken);
-      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal }, r.id);
+      const c = p.petAt(r.type, at.x, at.y, r.hp, { owner: a.characterId, ownerName: a.info.name, row: r.id, order: r.order, tgt: 0, ready: 0, loyal: r.loyal, fedAt: this.now - (r.fedAgo || 0) }, r.id);
       if (c) { r.id = c.id; c.pet!.row = c.id; this.petLive.set(c.nid, c); }
       a.pets.push(r);   // one that cannot stand anywhere near stays on the character and comes back next time
     }
@@ -1371,7 +1381,7 @@ export class World {
     const why = tameRefusal(SF, { type: c.type, d: c.d, owned: !!c.pet, called, dist: Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y), los: p.los(a.s.x, a.s.y, c.s.x, c.s.y),
       skill: SF.SK.value(a.ch, 'animaltaming'), angry: c.target === a.nid && c.state !== 'idle' && c.state !== 'return', pets: (a.pets || []).length, cdLeft: (this.tameCd.get(a.characterId) ?? -1e9) - this.now });
     if (why) return why;
-    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null);   // one task at a time (game.js P.task)
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (this.vets.has(a.characterId)) this.endVet(a, null);   // one task at a time (game.js P.task)
     this.tameCd.set(a.characterId, this.now + PET.tameCd);
     c.held = p.now + SF.TAME.time + .5;   // game.js m.taming: it holds still for the attempt
     this.tames.set(a.characterId, { nid, realm: a.realmId, t1: this.now + SF.TAME.time, x0: a.s.x, y0: a.s.y });
@@ -1407,8 +1417,8 @@ export class World {
       const bit = this.crng() < (BITE[c.type] || 0); if (bit) { c.state = 'stalk'; c.target = a.nid; c.why = 'angered by a tamer'; }
       this.sink(a, 'combat', { k: 'pet', ph: 'failed', t: c.nid, angry: bit || undefined }); return;
     }
-    const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max };
-    p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal });
+    const row: PetRow = { id: c.id, type: c.type, hp: Math.ceil(c.hp), order: 'follow', x: rnd2(c.s.x), y: rnd2(c.s.y), loyal: SF.SK.LOYALTY.max, fedAgo: 0 };
+    p.adopt(c, { owner: a.characterId, ownerName: a.info.name, row: c.id, order: 'follow', tgt: 0, ready: 0, loyal: row.loyal, fedAt: this.now });
     (a.pets || (a.pets = [])).push(row); this.petLive.set(c.nid, c); a.dirty = true; this.stats.tamed++;
     this.sink(a, 'combat', { k: 'pet', ph: 'tamed', t: c.nid, type: c.type });
   }
@@ -1437,6 +1447,137 @@ export class World {
   private dropPet(a: Actor | undefined, c: Creature) {
     this.petLive.delete(c.nid); c.dead = true; const p = this.populations.get(c.realmId); if (p) p.banish(c);
     if (a && a.pets) { a.pets = a.pets.filter(r => r.id !== c.pet!.row); a.dirty = true; }
+  }
+  /* ---------- MP-05-07b: feeding and loyalty, Veterinary, Animal Lore, Herding (server/src/world/pets.ts CARE) ----------
+     pet { op: 'feed', nid } feeds a pet of yours; pet { op: 'vet', nid } bandages one (3 s; pet { op: 'stop' } ends it); pet {
+     op: 'lore', nid } studies any creature; pet { op: 'herd', nid, x, y } sends a wild animal to a spot. The owner hears combat
+     { k: 'pet', ph: 'fed' | 'treating' | 'treated' | 'lore' | 'herd' | 'mood' | 'wild', ... }. */
+  private careCdOf(a: Actor) { let c = this.careCd.get(a.characterId); if (!c) { c = { lore: -1e9, herd: -1e9 }; this.careCd.set(a.characterId, c); } return c; }
+  private nearPet(a: Actor, nid: number) { const c = this.livePets(a).find(o => o.nid === nid); return c && !c.dead ? c : null; }
+  private skillLook(a: Actor, keys: [string, number, number][], target: string): boolean[] | string {   // the checks of one use, learned as offline (skillCheck)
+    const SF = this.SF, ch = a.ch, out: boolean[] = [];
+    const why = this.command(a.characterId, () => {
+      const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+      for (const [k, lo, hi] of keys) { const r = SF.SK.check(ch, k, lo, hi, { rng: this.rng, now: this.now, target, locks: ch.statLocks }); note(SF, ch, before, k, r.learn, learned); out.push(!!r.success); }
+      if (learned.length) this.learned(a, learned);
+      return null;
+    });
+    return why || out;
+  }
+  /* feedPet: one piece of the food its kind eats, from the pack; loyalty back to the top */
+  private feedPet(a: Actor, nid: number): string | null {
+    const c = this.nearPet(a, nid); if (!c) return 'That is not your pet.';
+    if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > CARE.feedRange + CARE.reachLag) return 'Move closer to feed it.';
+    const SF = this.SF, f = petFood(SF, c.type, a.ch.pack.items), nm = 'Your ' + c.d.n.toLowerCase();
+    if (!f.diet) return nm + ' will not eat.';
+    if (!f.item) return `${nm} ${HUNGRY_FOR[f.diet]}.`;
+    const food = f.item.id;
+    const why = this.command(a.characterId, () => {
+      this.moved = []; this.useUp(a, f.item);
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'pet.feed', moves: {}, items: this.moved, detail: { pet: c.id } });   // what it ate leaves the economy
+      this.moved = []; this.inventoryChanged(a, true);
+      return null;
+    });
+    if (why) return why;
+    c.pet!.loyal = SF.SK.LOYALTY.max; c.pet!.fedAt = this.now; a.dirty = true; this.stats.petsFed++;
+    this.sink(a, 'combat', { k: 'pet', ph: 'fed', t: c.nid, food, loyal: c.pet!.loyal });
+    return null;
+  }
+  /* vetStart: a bandage on a hurt or poisoned pet of yours, 3 s. The bandage is used when the treatment lands. */
+  private vetStart(a: Actor, nid: number): string | null {
+    const c = this.nearPet(a, nid); if (!c) return 'That is not your pet.';
+    if (this.vets.has(a.characterId)) return 'You are already treating a pet.';
+    const SF = this.SF;
+    if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > SF.VET.range + .3 + CARE.reachLag) return `Move within ${SF.VET.range} m of your pet.`;
+    if (!SF.count(a.ch.pack, 'bandage')) return 'You need a bandage.';
+    const cure = !!c.poison; if (!cure && c.hp >= c.max) return 'That pet is not hurt.';
+    if (this.tames.has(a.characterId)) this.endTame(a, null);
+    this.vets.set(a.characterId, { nid, realm: a.realmId, t1: this.now + SF.VET.time, cure });
+    this.sink(a, 'combat', { k: 'pet', ph: 'treating', t: nid, dur: SF.VET.time, cure: cure || undefined });
+    return null;
+  }
+  private endVet(a: Actor, why: string | null) { this.vets.delete(a.characterId); this.sink(a, 'combat', why ? { k: 'pet', ph: 'treated', msg: why } : { k: 'pet', ph: 'treated' }); }
+  /* TASKS.vet: still a living pet of yours, still close; Veterinary and Animal Lore checked; cure (60 / 60 real) or heal */
+  private vetStep(a: Actor) {
+    const v = this.vets.get(a.characterId)!; if (a.ghost || !a.ch || a.realmId !== v.realm) return this.endVet(a, null);
+    if (this.now < v.t1) return;
+    this.vets.delete(a.characterId);
+    const SF = this.SF, c = this.nearPet(a, v.nid), done = (msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'pet', ph: 'treated', t: v.nid, msg }, x));
+    if (!c || !(c.hp > 0)) return done('Your patient is beyond help.');
+    if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > SF.VET.range + .3 + CARE.reachLag) return done('You did not stay close enough to your patient.');
+    const band = a.ch.pack.items.find((i: any) => i && i.id === 'bandage'); if (!band) return done('You have no bandage left.');
+    const name = 'your ' + c.d.n.toLowerCase();
+    let res: { kind: 'cure' | 'curefail' | 'unskilled' | 'fail' | 'heal'; amt?: number } = { kind: 'fail' };
+    try {
+      const why = this.command(a.characterId, () => {
+        const ch = a.ch, vet = SF.SK.value(ch, 'veterinary'), lore = SF.SK.value(ch, 'animallore'), before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        this.moved = []; this.useUp(a, band);
+        for (const k of ['veterinary', 'animallore']) { const r = SF.SK.check(ch, k, 0, 120, { rng: this.rng, now: this.now, target: 'vet', locks: ch.statLocks }); note(SF, ch, before, k, r.learn, learned); }
+        if (learned.length) this.learned(a, learned);
+        if (v.cure && c.poison) { const chn = SF.SK.vetCureChance(SF.SK.base(ch, 'veterinary'), SF.SK.base(ch, 'animallore')); res = !chn ? { kind: 'unskilled' } : this.crng() < chn ? { kind: 'cure' } : { kind: 'curefail' }; }
+        else if (this.crng() >= SF.SK.vetChance(vet)) res = { kind: 'fail' };
+        else { const [lo, hi] = SF.SK.vetRange(vet, lore); res = { kind: 'heal', amt: lo + Math.floor(this.crng() * (hi - lo + 1)) }; }
+        if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'pet.vet', moves: {}, items: this.moved, detail: { pet: c.id } });
+        this.moved = []; this.inventoryChanged(a, true);
+        return null;
+      });
+      if (why) return done(why);
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    this.stats.vetTreated++;
+    if (res.kind === 'unskilled') return done('Curing a pet needs 60 Veterinary and 60 Animal Lore.');
+    if (res.kind === 'curefail') return done('You fail to cure the poison.');
+    if (res.kind === 'cure') { c.poison = undefined; this.event(c.realmId, c.s.x, c.s.y, { k: 'cured', a: a.nid, t: c.nid }); return done(`You cure ${name}.`, { cured: true }); }
+    if (res.kind === 'fail') return done('You fail to stop the bleeding.');
+    const b = c.hp; c.hp = Math.min(c.max, c.hp + (res.amt || 0)); const amt = Math.round(c.hp - b);
+    this.event(c.realmId, c.s.x, c.s.y, { k: 'heal', a: a.nid, t: c.nid, amt, hp: Math.ceil(c.hp) });
+    return done(`You treat ${name} for ${amt}.`, { amt });
+  }
+  /* loreUse: any creature within 8 m, once a second; Animal Lore 0-110 */
+  private loreUse(a: Actor, nid: number): string | null {
+    const p = this.populations.get(a.realmId), c = p && p.byNid.get(nid); if (!p || !c || c.dead) return 'No valid target.';
+    const cd = this.careCdOf(a); if (cd.lore > this.now) return 'Animal Lore is not ready.';
+    if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > CARE.loreRange + CARE.reachLag) return `Move within ${CARE.loreRange} m.`;
+    cd.lore = this.now + CARE.loreCd; this.stats.lores++;
+    const r = this.skillLook(a, [['animallore', 0, 110]], 'lore'); if (typeof r === 'string') return r;
+    if (!r[0]) { this.sink(a, 'combat', { k: 'pet', ph: 'lore', t: nid, ok: false }); return null; }
+    const pt = c.pet, mine = !!pt && pt.owner === a.characterId;
+    const name = pt ? (mine ? 'your ' : (pt.ownerName || 'someone') + "'s ") + c.d.n.toLowerCase() : c.d.n;
+    this.sink(a, 'combat', Object.assign({ k: 'pet', ph: 'lore', t: nid, ok: true, type: c.type, name }, loreReport(this.SF, c.type, c.d, c.hp, c.max, this.SF.SK.value(a.ch, 'animallore'), pt ? pt.loyal : null)));
+    return null;
+  }
+  /* herdPick / herdUse: a crook, a wild animal within 8 m, a spot within 12 m of you; Herding on its window */
+  private herdUse(a: Actor, nid: number, x: number | undefined, y: number | undefined): string | null {
+    const SF = this.SF, H = SF.SK.HERD;
+    if (!hasCrook(a.ch)) return "You need a shepherd's crook (Carpentry makes them).";
+    const p = this.populations.get(a.realmId), c = p && p.byNid.get(nid); if (!p || !c || c.dead) return 'No valid target.';
+    if (c.pet || c.d.cls !== 'animal') return 'You can only herd animals.';
+    if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > H.range + CARE.reachLag) return `Move within ${H.range} m.`;
+    if (x === undefined || y === undefined) return 'Choose where the animal should go.';
+    if (Math.hypot(x - a.s.x, y - a.s.y) > H.dest + CARE.reachLag) return 'That is too far away.';
+    const cd = this.careCdOf(a); if (cd.herd > this.now) return 'Herding is not ready.';
+    cd.herd = this.now + CARE.herdCd;
+    const [lo, hi] = SF.SK.herdWindow(herdDiff(SF, c.type, c.d)), r = this.skillLook(a, [['herding', lo, hi]], 'herd'); if (typeof r === 'string') return r;
+    if (!r[0]) { this.sink(a, 'combat', { k: 'pet', ph: 'herd', t: nid, ok: false }); return null; }
+    p.herd(c, x, y, H.walk); this.stats.herded++;
+    this.sink(a, 'combat', { k: 'pet', ph: 'herd', t: nid, ok: true, type: c.type, x: rnd2(x), y: rnd2(y) });
+    return null;
+  }
+  /* petLoyaltyTick, once a second: a tamed pet of a character in the world loses a step per 10 minutes since its last meal; at 3
+     its owner hears it is hungry, at 0 it goes wild (summons and pets nobody keeps are left alone) */
+  private loyaltyStep() {
+    const SF = this.SF;
+    for (const c of [...this.petLive.values()]) {
+      const pt = c.pet!, a = this.actors.get(pt.owner); if (!a || !a.pets || !a.pets.some(r => r.id === pt.row)) continue;
+      if (pt.fedAt === undefined) pt.fedAt = this.now;
+      const l = loyaltyAt(SF, pt.loyal, pt.fedAt, this.now); if (l >= pt.loyal) continue;
+      pt.loyal = l; a.dirty = true;
+      this.sink(a, 'combat', { k: 'pet', ph: 'mood', t: c.nid, loyal: l, hungry: l === CARE.hungry || undefined });
+      if (l > 0) continue;
+      const p = this.populations.get(c.realmId), nid = c.nid, type = c.type;
+      this.petLive.delete(nid); a.pets = a.pets.filter(r => r.id !== pt.row); this.stats.petsWild++;
+      if (!p || !p.unadopt(c)) c.dead = true;
+      this.sink(a, 'combat', { k: 'pet', ph: 'wild', t: nid, type });
+    }
   }
   /* a creature's blow at a pet (game.js strikeOne on a pet): the species against the species; a pet at 0 is gone (killMon: no remains) */
   private creatureHitsPet(c: Creature, pc: Creature, dmg?: number[]) {

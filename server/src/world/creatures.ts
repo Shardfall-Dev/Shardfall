@@ -112,6 +112,8 @@ export interface Creature {
   /* MP-05-07 (server/src/world/pets.ts): a tamed creature's master and orders (a pet never thinks like the wild: petAct), and until
      when a creature being tamed holds still (game.js m.taming). Pets are saved with their owner, never with the population. */
   pet?: PetState; held?: number;
+  /* MP-05-07b: Herding (game.js m.lured): walking to a spot on the population's clock, until it is hurt or the time is up. Not saved. */
+  lured?: { x: number; y: number; t0: number; until: number; arrived?: boolean };
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
@@ -289,6 +291,7 @@ export class Population {
       active++; c.liveTick = this.ticks; c.lone = 0; const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
       if (c.pet) this.petAct(c);   // MP-05-07: a pet does as its owner says
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
+      else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
         if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
@@ -476,6 +479,28 @@ export class Population {
     const c = this.born(petSpawner(type), x, y, 0, x, y, null, keep ? id : this.host.actorId(this.realmId, 'mon:' + type));
     c.hp = Math.max(1, Math.min(c.max, hp)); c.pet = pet; c.act = 'following'; return c;
   }
+  /* MP-05-07b: a pet at no loyalty goes wild where it stands (petLoyaltyTick): a creature again, home here, on its own pet
+     spawner (never refilled, unknown to a restart: it is gone after one). One that cannot stand on wild ground (a town) runs off. */
+  unadopt(c: Creature): boolean {
+    if (!this.creatures.has(c) || !c.pet) return false;
+    c.pet = undefined; c.held = 0; c.lured = undefined; c.state = 'return'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y };
+    if (!this.stand(c.s.x, c.s.y)) { this.banish(c); return false; }
+    this.host.unplace(c); this.host.place(c); return true;
+  }
+  /* herdUse: sent to a spot (game.js m.lured = { until: GT + HERD.walk }); it forgets whom it was after */
+  herd(c: Creature, x: number, y: number, walk: number) {
+    c.lured = { x, y, t0: this.t, until: this.t + walk }; c.target = 0; c.threat = 0; c.state = 'idle'; c.why = 'herded';
+  }
+  /* aiMon's lure: hurt since it was sent or out of time, it is itself again; else it walks there (at 0.7 of its pace) and lingers
+     up to 5 s once arrived. true while it is herded. */
+  private lureAct(c: Creature): boolean {
+    const l = c.lured!; if (this.t > l.until || c.lastHurt > l.t0 || c.dead) { c.lured = undefined; return false; }
+    c.target = 0; c.state = 'idle';
+    const dl = Math.hypot(l.x - c.s.x, l.y - c.s.y);
+    if (dl > 1.6) { this.stepTo(c, l.x, l.y, c.d.speed * .7); c.act = 'herded'; }
+    else { if (!l.arrived) { l.arrived = true; l.until = Math.min(l.until, this.t + 5); } c.act = 'idle'; }
+    return true;
+  }
   /* petTick: follow a step behind the owner (catching up at once from far away), stay, or go for the creature named and strike it
      at the species' pace. Root and slow hold it as any creature (stepTo). Heals slowly once it has not been hurt for a while. */
   private petAct(c: Creature) {
@@ -559,7 +584,7 @@ export class Population {
       c.lone += dt; if (c.lone < after) continue;
       let seen = false; this.host.playersNear(this.realmId, c.home.x, c.home.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
       if (this.stand(c.home.x, c.home.y)) { c.s.x = c.home.x; c.s.y = c.home.y; this.host.place(c); }
-      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0; c.poison = undefined; c.mg = undefined;
+      c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0; c.poison = undefined; c.mg = undefined; c.lured = undefined;
       n++; this.stats.settled++;
     }
     return n;

@@ -73,7 +73,7 @@ test('the rules are the game’s: minimums, the window, the limit, the bite, the
   let hits = 0; const rng = SIM.stream(3, 't'); for (let i = 0; i < 400; i++) { const r = beastBlow(SF, bear, rat, rng); if (r.hit) { hits++; assert.ok(r.dmg >= 0 && r.dmg <= bear.dmg![1]); } }
   assert.ok(hits > 300, 'a bear lands most blows on a rat (' + hits + ')');
   assert.deepEqual(cleanRows(SF, DATA.species, [{ id: 'mon:rat:1', type: 'rat', hp: 9, order: 'stay', x: 10, y: 11, loyal: 10 }, { id: 'mon:rat:1', type: 'rat', hp: 9 }, { id: 'x', type: 'orc', hp: 9 }, { id: 'y', type: 'rat', hp: 0 }, null, 'z']),
-    [{ id: 'mon:rat:1', type: 'rat', hp: 9, order: 'stay', x: 10, y: 11, loyal: 10 }]);
+    [{ id: 'mon:rat:1', type: 'rat', hp: 9, order: 'stay', x: 10, y: 11, loyal: 10, fedAgo: 0 }]);
   assert.equal(cleanRows(SF, DATA.species, Array.from({ length: 9 }, (_, i) => ({ id: 'r' + i, type: 'rat', hp: 3 }))).length, 5);
   assert.deepEqual(petSpot({ id: 'a', type: 'rat', hp: 1, order: 'stay', x: 5, y: 5, loyal: 10 }, 7, 7, () => true, () => false), { x: 5, y: 5 });
   const f = petSpot({ id: 'a', type: 'rat', hp: 1, order: 'follow', x: 5, y: 5, loyal: 10 }, 7, 7, () => true, () => false); assert.ok(Math.hypot(f.x - 7, f.y - 7) < 1);
@@ -85,7 +85,7 @@ test('the protocol: pet { op } checked', () => {
   assert.equal(V({ op: 'follow' }).ok, true); assert.equal(V({ op: 'stay', nid: 3 }).ok, true);
   assert.equal(V({ op: 'attack', at: 9 }).ok, true); assert.equal(V({ op: 'attack' }).ok, false); assert.equal(V({ op: 'follow', at: 9 }).ok, false);
   assert.equal(V({ op: 'release', nid: 2 }).ok, true); assert.equal(V({ op: 'release' }).ok, false);
-  assert.equal(V({ op: 'stop' }).ok, true); assert.equal(V({ op: 'stop', nid: 1 }).ok, false); assert.equal(V({ op: 'feed', nid: 1 }).ok, false); assert.equal(V({ op: 'tame', nid: -1 }).ok, false);
+  assert.equal(V({ op: 'stop' }).ok, true); assert.equal(V({ op: 'stop', nid: 1 }).ok, false); assert.equal(V({ op: 'pat', nid: 1 }).ok, false); assert.equal(V({ op: 'tame', nid: -1 }).ok, false);
 });
 
 test('taming a rat: 4 s still, it holds still too, the skill teaches, it accepts you and comes back to everyone as your pet', () => {

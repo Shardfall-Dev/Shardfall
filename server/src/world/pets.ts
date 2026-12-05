@@ -23,9 +23,9 @@ export const PET = {
   max: 5,                                                // SF.SK.PET_LIMIT (read from the rules when they have it)
 };
 export type PetOrder = 'follow' | 'stay' | 'attack';
-export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number }
+export interface PetState { owner: string; ownerName: string; row: string; order: PetOrder; tgt: number; ready: number; loyal: number; fedAt?: number }   // MP-05-07b: fedAt, world time of its last meal (unset: now)
 /* the saved row (the offline save's pets[] entry, by actor id): kept on the character, at most PET.max */
-export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number }
+export interface PetRow { id: string; type: string; hp: number; order: 'follow' | 'stay'; x: number; y: number; loyal: number; fedAgo?: number }   // MP-05-07b: fedAgo, seconds in the world since its last meal (the offline save's fedAgo)
 
 /* the chance a failed attempt angers the beast (MON.bite: src/game.js for the rat, boar, hound, snapper and spider, src/ecology.js for
    the bear; the others never turn on a tamer). Not in the exported species, so kept here. */
@@ -64,10 +64,11 @@ export function cleanRows(SF: any, species: Record<string, Species>, rows: unkno
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || r.id.length > 64 || seen.has(r.id)) continue;
     const d = species[r.type]; if (!d || tameMin(SF, r.type) === null) continue;
     const hp = Number(r.hp); if (!(hp > 0)) continue;
-    const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal);
+    const x = Number(r.x), y = Number(r.y), loyal = Number(r.loyal), ago = Number(r.fedAgo);
     seen.add(r.id);
     out.push({ id: r.id, type: r.type, hp: Math.min(d.hp, Math.ceil(hp)), order: r.order === 'stay' ? 'stay' : 'follow', x: Number.isFinite(x) ? x : -1, y: Number.isFinite(y) ? y : -1,
-      loyal: Number.isFinite(loyal) ? Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal))) : SF.SK.LOYALTY.max });
+      loyal: Number.isFinite(loyal) ? Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal))) : SF.SK.LOYALTY.max,
+      fedAgo: Number.isFinite(ago) && ago > 0 ? Math.min(Math.round(ago), SF.SK.LOYALTY.max * SF.SK.LOYALTY.step) : 0 });
     if (out.length >= petLimit(SF)) break;
   }
   return out;
@@ -83,3 +84,41 @@ export function petSpot(row: PetRow, ox: number, oy: number, stand: (x: number, 
   }
   return { x: ox, y: oy };   // never lose a pet: worst case it stands on its owner
 }
+
+/* ---------- MP-05-07b: feeding and loyalty, Veterinary, Animal Lore, Herding (game.js petLoyaltyTick, feedPet, vetStart /
+   TASKS.vet, loreUse, herdPick / herdUse; src/skills.js LOYALTY, DIET, FOOD, vetRange, vetChance, vetCureChance, HERD) ----------
+     · Loyalty falls a step for every SK.LOYALTY.step seconds (10 minutes) the pet spends in the world since its last meal, from
+       wonderfully happy (10). At 3 its owner hears it is hungry; a pet at 0 decides it is better off without a master and goes
+       wild where it stands. It only counts while the pet is in the world (with its owner), as offline only while you play.
+     · Feeding: a pet of yours within 2.5 m eats one piece of the food its kind eats (SK.DIET / SK.FOOD, the first in that list
+       you carry) and is wonderfully happy again.
+     · Veterinary: a bandage on a pet of yours within 1.5 m (SF.VET), 3 s; Veterinary and Animal Lore are checked (0-120); a
+       poisoned pet is cured (from 60 real Veterinary and 60 real Animal Lore), else healed by vetRange at vetChance.
+     · Animal Lore (0-110, every second, within 8 m): health, strength, dexterity, armour, diet, taming minimum and, for a pet,
+       its mood; figures to the nearest ten (±5) below 76 skill.
+     · Herding: a shepherd's crook in hand or in the pack, an animal within 8 m, a spot within 12 m of you; the check window is
+       its taming minimum (else its difficulty) ± 25; it walks there and lingers up to 25 s, until it is hurt. */
+export const CARE = { feedRange: 2.5, loreRange: 8, loreCd: 1, herdCd: 1, hungry: 3, reachLag: .5 };
+/* the loyalty a pet fed at fedAt has now (never above what it has: only a meal raises it) */
+export function loyaltyAt(SF: any, loyal: number, fedAt: number, now: number): number {
+  const L = SF.SK.LOYALTY, want = L.max - Math.floor(Math.max(0, now - fedAt) / L.step);
+  return Math.max(0, Math.min(loyal, want));
+}
+export const loyaltyWord = (SF: any, loyal: number) => SF.SK.LOYALTY.labels[Math.max(0, Math.min(SF.SK.LOYALTY.max, Math.round(loyal)))];
+/* the food a kind eats that the pack holds (feedPet: the first of SK.FOOD[diet]); null diet: it will not eat */
+export function petFood(SF: any, type: string, items: any[]): { diet: string | null; item: any | null } {
+  const diet: string | undefined = SF.SK.DIET[type]; if (!diet) return { diet: null, item: null };
+  for (const clean of [true, false]) for (const id of SF.SK.FOOD[diet] || []) { const it = items.find(i => i && i.id === id && (!clean || !i.poison)); if (it) return { diet, item: it }; }   // a clean piece before a poisoned one
+  return { diet, item: null };
+}
+export const HUNGRY_FOR: Record<string, string> = { meat: 'wants meat', fish: 'wants fish', veg: 'wants greens or bread', any: 'is hungry' };
+export const DIET_WORD: Record<string, string> = { meat: 'eats meat', fish: 'eats fish', veg: 'grazes on plants', any: 'eats anything' };
+/* what Animal Lore tells (loreUse): exact figures from SK.readExact, else to the nearest ten */
+export function loreReport(SF: any, type: string, d: Species, hp: number, max: number, lore: number, loyal: number | null) {
+  const x = monT2A(d), exact = !!SF.SK.readExact(lore), r = (v: number) => exact ? Math.round(v) : Math.round(v / 10) * 10;
+  const min = tameMin(SF, type);
+  return { hp: Math.round(hp), max, str: r(x.str), dex: r(x.dex), armor: d.armor || 0, exact, diet: SF.SK.DIET[type] || null, min: d.boss ? null : min, loyal: loyal === null ? undefined : loyal };
+}
+/* herdUse's window: the taming minimum when it has one, else its difficulty */
+export const herdDiff = (SF: any, type: string, d: Species) => { const m = tameMin(SF, type); return m !== null ? m : (d.diff || 30); };   // game.js monDiff
+export const hasCrook = (ch: any) => !!((ch.equip && ch.equip.weapon && ch.equip.weapon.id === 'crook') || (ch.pack && ch.pack.items || []).some((i: any) => i && i.id === 'crook'));

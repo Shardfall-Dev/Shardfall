@@ -92,8 +92,8 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; active meditation and inscription not yet) |
 | Gathering | mining, lumberjacking, fishing | ONLINE (vNEXT, MP-05-04): server-resolved strokes, shared nodes, tool wear, skill gain ([GATHERING.md](GATHERING.md)) |
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography, inscription, smelting, repairs | ONLINE (vNEXT, MP-05-05): server-resolved attempts at exported stations, quality and maker's mark, failure losses, tool wear, repairs ([CRAFTING.md](CRAFTING.md)) |
-| Wild | animaltaming (pets follow, stay, attack; saved with the character: MP-05-07, `unit/pets.test.ts`) | VERIFIED (logic) |
-| Wild | animallore, herding, camping, tracking | OFFLINE_ONLY |
+| Wild | animaltaming (pets follow, stay, attack; saved with the character: MP-05-07, `unit/pets.test.ts`), veterinary, animallore, herding (feeding and loyalty too: MP-05-07b, `unit/pet-care.test.ts`) | VERIFIED (logic) |
+| Wild | camping, tracking | OFFLINE_ONLY |
 | Bard | musicianship, peacemaking, provocation, enticement | OFFLINE_ONLY |
 | Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c) |
 | Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging | OFFLINE_ONLY |

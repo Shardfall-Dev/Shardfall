@@ -565,7 +565,9 @@ export class Gateway {
       return;
     }
     if (m.type === 'pet') {   // MP-05-07: taming and pet commands (a tamed pet is written with the next position save)
-      const why = this.world.pet(c.characterId, m.p as { op: string; nid?: number; at?: number });
+      let why: string | null;   // MP-05-07b: feeding, Animal Lore and Herding run as commands (World.command): an undo that fails stops this process
+      try { why = this.world.pet(c.characterId, m.p as { op: string; nid?: number; at?: number; x?: number; y?: number }); }
+      catch (e) { if (!(e instanceof UndoFailed)) throw e; why = this.undone(c.characterId, e); }
       if (why) { this.world.metrics.reject('refused:pet'); this.send(c, 'combat', { k: 'refused', what: 'pet', reason: why }, m.id, true); }
       return;
     }
