@@ -18,6 +18,7 @@ import fs = require('node:fs');
 import path = require('node:path');
 import zlib = require('node:zlib');
 import crypto = require('node:crypto');
+import type { FixtureData } from './fixtures';
 import type { WorldSystem } from './living';
 
 export const GATHER = { reach: 2, fishReach: 8, slack: .35, again: .15, still: .5, surveyTime: 2 };
@@ -32,6 +33,7 @@ export interface ResourceData {
   stations: [string, number, number][];   // MP-05-05: the crafting stations (server/src/world/craft.ts)
   chests: [number, number, number, number, number][];   // MP-05-09b: [x, y, tier, trapMin, mimic] (server/src/world/chests.ts)
   devices: { CH: number; CF: number; levers: [number, number, string][]; walls: [string, number, number][] };
+  fixtures: FixtureData;   // MP-05-09d: hoards, tombs, shrines, cages, bowls (server/src/world/fixtures.ts)
   pockets: [number, number, number, string][];   // MP-05-06b: every dungeon level (LEVELS), where no rune takes a mark (travel.ts)
 }
 export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
@@ -41,7 +43,7 @@ export function loadResources(repoRoot: string, worldHash?: string): ResourceDat
   const layer = new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'resources.bin.gz'))));
   if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
   return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [],
-    chests: m.chests || [], devices: m.devices || { CH: -1, CF: -1, levers: [], walls: [] }, pockets: m.pockets || [] };
+    chests: m.chests || [], devices: m.devices || { CH: -1, CF: -1, levers: [], walls: [] }, fixtures: m.fixtures || { list: [], levels: {}, goods: [], rare: [], thanks: [] }, pockets: m.pockets || [] };
 }
 
 /* game.js hash(x, y): the forage stock of a tile */

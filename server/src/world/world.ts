@@ -43,6 +43,7 @@ import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairO
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { TRAVEL, TRAVEL_EFFECTS, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
+import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
@@ -219,11 +220,15 @@ export class World {
   private chestsBy = new Map<string, Map<string, ChestState>>();
   private mimics = new Map<Creature, { realm: string; key: string }>();
   private leversOpen = new Map<string, Set<string>>();
+  /* MP-05-09d: each realm's fixtures (server/src/world/fixtures.ts), each character's greed and shame per level, the called creatures that fade */
+  private fixturesBy = new Map<string, FixtureState[]>();
+  private fxCount = new Map<string, Record<string, number>>();
+  private fxFading = new Map<Creature, { realm: string; until: number }>();
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -409,6 +414,8 @@ export class World {
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
       // 1a'''. chest locks picked, woken mimics' chests come back (MP-05-09b)
       if (this.chestsOn) { for (const a of this.actors.values()) if (a.pick) this.guard('chests', () => this.pickStep(a), () => { a.pick = null; }); if (this.mimics.size && this.tick % 20 === 0) this.guard('mimics', () => this.mimicStep()); }
+      // 1a'''. used dungeon fixtures come back out of sight, a bowl's daemon is pulled back (MP-05-09d)
+      if (this.fixturesOn && this.tick % 20 === 0 && (this.fixturesBy.size || this.fxFading.size)) this.guard('fixtures', () => this.fixtureStep());
       // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1b. creatures
@@ -1869,6 +1876,83 @@ export class World {
       if (near) continue;
       this.mimics.delete(m); c.gone = false; c.mon = 0; c.back = 0; c.trap = 45; c.seen = undefined;
       this.setTiles(o.realm, [[c.x, c.y, null]]);
+    }
+  }
+  /* ---------- dungeon fixtures (MP-05-09d: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's cages and bowls) ----------
+     server/src/world/fixtures.ts holds the rules. A character beside one sends fixture { i } (an index into resources.json
+     fixtures.list). A pile, a tomb, a cage or a bowl pays as one command (MP-01-04): gold and goods into the backpack, journaled as
+     a 'loot' source on the character and saved at once; what the pack cannot hold lies in a pile at the fixture (a ground source).
+     A shrine heals, cures and forgives the level's shame. The fixture is then used for the realm (fixture { k: 'state', i, used }
+     to everyone in it) and calls what it calls. Live state, not saved: after a restart every fixture stands as the world makes it. */
+  get fixturesOn() { return !!(this.SF && this.res && this.res.fixtures && this.res.fixtures.list.length); }
+  private fixturesOf(realmId: string): FixtureState[] {
+    let l = this.fixturesBy.get(realmId);
+    if (!l) { l = this.res!.fixtures.list.map(([kind, x, y, zone], i) => ({ i, kind, x, y, zone, used: false, back: 0 })); this.fixturesBy.set(realmId, l); }
+    return l;
+  }
+  /* the fixtures used in a realm now (welcome, resync) */
+  fixturesUsed(realmId: string): number[] { const l = this.fixturesBy.get(realmId); return l ? l.filter(f => f.used).map(f => f.i) : []; }
+  private fxState(realmId: string, f: FixtureState) { for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'fixture', { k: 'state', i: f.i, used: f.used }); }
+  fixture(characterId: string, i: number): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.fixturesOn) return 'That is not online on this server.';
+    if (a.ghost) return 'You cannot do that as a ghost.';
+    const f = this.fixturesOf(a.realmId)[i], why = fixtureRefusal(f, a.s.x, a.s.y); if (why) return why;
+    if (f.used) { this.sink(a, 'fixture', { k: 'empty', i, msg: FX_EMPTY[f.kind] }); return null; }
+    const cnt = this.fxCount.get(characterId) || {}; this.fxCount.set(characterId, cnt);
+    if (f.kind === 'shrine') {   // srPray: health, mana and stamina full, poison gone, the level's shame forgiven
+      const SF = this.SF, was = cnt[f.zone] || 0; cnt[f.zone] = 0;
+      a.hp = Math.max(a.hp, SF.maxHp(a.ch)); a.mana = Math.max(a.mana, SF.maxMana(a.ch)); a.s.stam = Math.max(a.s.stam, SF.maxStam(a.ch)); a.dirty = true;
+      const u = this.uses.get(characterId); if (u && u.poison) { u.poison = null; u.immune = this.now + 1; }
+      this.useFixture(a.realmId, f); this.sink(a, 'fixture', { k: 'prayed', i, was });
+      this.event(a.realmId, f.x, f.y, { k: 'fixture', i, kind: f.kind, by: a.nid, woke: [] });
+      return null;
+    }
+    const F = this.res!.fixtures, pay = fixtureReward(F, f, this.rng), left: any[] = [];
+    const no = this.command(characterId, () => {
+      const SF = this.SF, ch = a.ch, moved: ItemMove[] = [];
+      if (pay.gold) { SF.addItem(ch.pack, SF.newItem('gold', pay.gold)); moved.push({ def: 'gold', qty: pay.gold, to: characterId }); }   // gold always fits (game.js give)
+      for (const [id, q] of pay.goods) { const it = SF.newItem(id, q); if (SF.addItem(ch.pack, it, SF.EQ.capFor(ch)).ok) moved.push({ def: id, qty: q, to: characterId }); else left.push(SF.newItem(id, q)); }
+      if (this.ledger) this.ledger.character(characterId, { realm: a.realmId, op: 'fixture.' + f.kind, category: 'loot', gold: pay.gold, moves: { [characterId]: pay.gold }, items: moved, detail: { i, zone: f.zone } });
+      this.inventoryChanged(a, true);
+      return null;
+    });
+    if (no) return no;
+    if (left.length) {   // game.js give: what the pack cannot hold is left on the ground
+      const r = this.addRemains(a.realmId, { name: 'pile', items: left, x: f.x, y: f.y, sect: 0, life: ITEMS.pileLife, pile: true });
+      if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: { remains: r.id, fixture: i } });
+    }
+    const count = (f.kind === 'hoard' || f.kind === 'tomb') ? (cnt[f.zone] = (cnt[f.zone] || 0) + 1) : 0;
+    this.useFixture(a.realmId, f);
+    const woke: [number, string][] = [], p = this.population(a.realmId);
+    for (const [type, dx, dy, fade] of fixtureWakes(F, f, count, this.rng)) {
+      if (!p) break;
+      let m: Creature | null = null; for (const [x, y] of [[f.x + dx, f.y + dy], [f.x, f.y + 1], [f.x, f.y]]) if ((m = p.spawnAt(fxSpawner(f, type), x, y))) break;
+      if (!m) continue;
+      m.state = 'stalk'; m.target = a.nid; m.why = 'woken'; woke.push([m.nid, type]); this.stats.fixturesWoke++;
+      if (fade) this.fxFading.set(m, { realm: a.realmId, until: this.now + fade });
+    }
+    const omen = fixtureOmen(f, count);
+    if (omen.curse) this.poisonOn(a, omen.curse);
+    this.sink(a, 'fixture', Object.assign({ k: 'took', i, gold: pay.gold, goods: pay.goods, left: left.length > 0 }, omen.warn ? { warn: true } : {}, omen.curse ? { curse: omen.curse } : {}, omen.mourn ? { mourn: true } : {}));
+    this.event(a.realmId, f.x, f.y, { k: 'fixture', i, kind: f.kind, by: a.nid, woke });
+    return null;
+  }
+  private useFixture(realmId: string, f: FixtureState) { f.used = true; f.back = this.now + FIX.back[f.kind]; this.stats.fixturesUsed++; this.fxState(realmId, f); }
+  /* gmTick / srTick / whTick: a used fixture comes back once its time is up and nobody is within FIX.clear m; a level's greed is
+     forgiven when all its piles are back; a bowl's bound daemon is pulled back after its time */
+  private fixtureStep() {
+    for (const [m, o] of [...this.fxFading]) {
+      const p = this.populations.get(o.realm);
+      if (!p || !p.creatures.has(m)) { this.fxFading.delete(m); continue; }
+      if (this.now < o.until) continue;
+      this.fxFading.delete(m); this.event(o.realm, m.s.x, m.s.y, { k: 'banished', t: m.nid }); p.banish(m);
+    }
+    for (const [realm, list] of this.fixturesBy) for (const f of list) {
+      if (!f.used || this.now < f.back) continue;
+      let near = false; for (const v of this.actors.values()) if (v.realmId === realm && Math.hypot(v.s.x - f.x, v.s.y - f.y) < FIX.clear) { near = true; break; }
+      if (near) continue;
+      f.used = false; f.back = 0; this.stats.fixturesBack++; this.fxState(realm, f);
+      if (f.kind === 'hoard' && !list.some(q => q.kind === 'hoard' && q.zone === f.zone && q.used)) for (const c of this.fxCount.values()) if (c[f.zone]) c[f.zone] = 0;
     }
   }
   /* src/liarskeep.js lkInteract: a reveal lever opens its zone's false wall, for the whole realm */

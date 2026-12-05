@@ -192,6 +192,17 @@ asks first. **Rune Recall** takes you to a marked rune's place (not while overlo
 spell held. Rune Gate stays offline for now. Nothing changes offline. Docs `docs/server/MAGIC.md` "Travel"; tests
 `tests/server/unit/travel-spells.test.ts`.
 
+## v0.189 — Online: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives and bowls (MP-05-09d)
+
+Online, the dungeons' fixtures now work as offline, kept by the server (`docs/server/DUNGEON_DEVICES.md` "Fixtures"):
+
+- **Hoard piles** (Gilt Maw) pay gold and may wake what sleeps under them; the third pile on a level warns you, the fourth curses you with the Maw's venom.
+- **Tombs** (Sorrowstone) pay gold and grave goods and may raise their sleeper; past two on a level a pale wraith comes to mourn. **Mourning shrines** heal, cure and forgive the level's shame.
+- **Cages** (Wyrmhold) free a captive who pays you, and the Tithe answers the alarm; **offering bowls** pay well, and a bound daemon comes to collect for 45 s.
+- A used fixture is used for everyone in the realm and comes back out of sight, as offline. What your pack cannot hold is left in a pile there. Greed and shame are your own.
+
+Not online yet: treasure maps, Tithe casters' summons, the bosses' brood and risen knights, hidden creatures and snares.
+
 ## v0.188 — Online: area spells (MP-05-06b areas)
 
 Chain Lightning, Meteor Shower and Earthshaker now work online, as offline. Chain Lightning and Meteor Shower are released on a
