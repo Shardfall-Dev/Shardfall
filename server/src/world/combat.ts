@@ -31,7 +31,9 @@ export interface Learned { skill: string; value: number; stat?: string }
    value before armour (Cleave's share); w: the weapon that swung */
 /* av: the blow's value before the ward and armour (the wide arc's share, game.js applyBlow v) */
 export interface SwingResult { hit: boolean; chance: number; dmg: number; ward: number; learned: Learned[]; worn: boolean; broke: any[]; proc: string | null; procPrev?: number; pv: number; av?: number; w: any }
-export interface BlowResult { hit: boolean; chance: number; dmg: number; parried: boolean; parryChance: number; region: string | null; learned: Learned[]; worn: boolean; broke: any[]; proc: string | null; pv: number; cw: any }
+export interface BlowResult { hit: boolean; chance: number; dmg: number; parried: boolean; parryChance: number; region: string | null; learned: Learned[]; worn: boolean; broke: any[]; proc: string | null; pv: number; cw: any;
+  /* MP-05-06b: Rebounding Armor soaked this blow (wards.ts reboundHit) */
+  rebound?: { absorbed: number; through: number; recoil: number; spent: boolean } }
 /* MP-05-02: what a proc roll needs. cd: the attacker's cooldowns (SF.PROC.newCd, kept by World per character); interval: the swing
    delay this swing scheduled; fx: the struck side's status holder (wfx: Armour Dent, Shield Disruption) and fxNow its clock */
 export interface ProcCtx { cd: any; interval?: number; fx?: any; fxNow?: number; mana?: number }
@@ -101,8 +103,9 @@ export function playerSwing(SF: any, ch: any, d: Species, ward: number, rng: () 
 /* a creature's blow at a character (game.js strikeOne → applyBlow). ch is mutated only by learning (Parrying). */
 /* cw: the weapon the creature fights with (SF.MON_WPN), whose proc its blow rolls when pc is given (pc.fx: the struck character's statuses) */
 /* mx (MP-05-06b, magic.js monAcc / monRaw / magicArmor): the creature's aim and blows under a dexterity or strength boon or hex, and
-   the character's Ward of Protection */
-export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, now: number, target: string, cw?: any, pc?: ProcCtx, mx?: { acc?: number; mul?: number; ar?: number }): BlowResult {
+   the character's Ward of Protection; ward: the character's Rebounding Armor, which soaks a landed melee blow before the armour and the
+   parry (game.js applyBlow meleeWard; a blow it soaks whole stops there, its proc unapplied) */
+export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, now: number, target: string, cw?: any, pc?: ProcCtx, mx?: { acc?: number; mul?: number; ar?: number; ward?: (v: number) => BlowResult['rebound'] | null }): BlowResult {
   const D = playerFighter(SF, ch), learned: Learned[] = [], ti = (D.w && D.w.inn) || {}, ci = (cw && cw.inn) || {}, X = mx || {};
   const chance = SF.hitChance((d.atk || 40) + (X.acc || 0), D.def), hit = rng() < chance;
   if (!hit) return { hit, chance, dmg: 0, parried: false, parryChance: 0, region: null, learned, worn: false, broke: [], proc: null, pv: 0, cw: cw || null };
@@ -111,7 +114,9 @@ export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, no
   if (pc && cw && cw.proc) p = SF.PROC.roll({ w: cw, event: 'hit', interval: pc.interval || 2.5, skill: Math.min(100, d.atk || 40), now, cd: pc.cd, target: { boss: false, mana: (pc.mana || 0) > 0 } }, rng);
   const pre = SF.PROC.pre(p, cw, false), fx = pc && pc.fx, fnow = pc && pc.fxNow !== undefined ? pc.fxNow : now;
   const raw = SF.rawDamage({ range: d.dmg || [4, 7], scale: 1, precision: pre.precision }, rng);
-  const v = raw.value * pre.dmgMul * (X.mul ?? 1);
+  let v0 = raw.value * (X.mul ?? 1); const rb = X.ward ? X.ward(v0) : null;
+  if (rb) { v0 = rb.through; if (v0 <= 0) return { hit, chance, dmg: 0, parried: false, parryChance: 0, region: null, learned, worn: false, broke: [], proc: null, pv: 0, cw: cw || null, rebound: rb }; }
+  const v = v0 * pre.dmgMul;
   const rg = SF.EQ.regionArmor(ch, SF.EQ.pickRegion(rng));
   const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - (ci.shieldPress || 0),
     shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (X.ar || 0), arMul: SF.PROC.arMul({}, { procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), player: true, mace: !!(cw && cw.mace) }, rng);
@@ -121,7 +126,7 @@ export function creatureBlow(SF: any, d: Species, ch: any, rng: () => number, no
   const W = (it: any, amt: number) => { const r = wear(SF, it, amt); if (r.worn) worn = true; if (r.broke) broke.push(it); };
   if (D.shieldAR > 0 && m.parried) W(ch.equip.shield, .3);
   if (rg.item) W(rg.item, .2);
-  return { hit, chance, dmg: m.final, parried: !!m.parried, parryChance: m.parryChance || 0, region: rg.region || null, learned, worn, broke, proc: p ? p.id : null, pv: v, cw: cw || null };
+  return { hit, chance, dmg: m.final, parried: !!m.parried, parryChance: m.parryChance || 0, region: rg.region || null, learned, worn, broke, proc: p ? p.id : null, pv: v, cw: cw || null, rebound: rb || undefined };
 }
 
 /* secondary damage on a creature (game.js secondaryBlow: Double Strike's share is already resolved, but Cleave and Riposte meet the

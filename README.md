@@ -192,6 +192,15 @@ asks first. **Rune Recall** takes you to a marked rune's place (not while overlo
 spell held. Rune Gate stays offline for now. Nothing changes offline. Docs `docs/server/MAGIC.md` "Travel"; tests
 `tests/server/unit/travel-spells.test.ts`.
 
+## v0.190 — Online: Rebounding Armor and Mirror Ward (MP-05-06b)
+
+Online, the two wards now work as offline (`docs/server/MAGIC.md`, "Wards"):
+
+- **Rebounding Armor**: a shell of 5 + Magery/5 points for 120 seconds. Each landed melee blow from a creature is soaked before your armour and your parry, up to what is left; a fifth of what it soaked goes back to the striker. Arrows, bolts and creatures' spells pass it. The HUD chip shows what is left; a spent shell is gone.
+- **Mirror Ward**: one charge that turns the next reflectable hostile spell cast at you back on its caster, kept until used or death. Creatures' spells are not reflectable (as offline), and characters cannot cast hostile spells at each other online until the law comes (MP-07-00), so for now the charge is held and shown.
+- The two are exclusive, go only on yourself and go off as soon as they are prepared, as offline. Death ends both; they are not saved.
+- Tests: `tests/server/unit/wards.test.ts`.
+
 ## v0.189 — Online: Gilt Maw's hoards, Sorrowstone's tombs and shrines, Wyrmhold's captives and bowls (MP-05-09d)
 
 Online, the dungeons' fixtures now work as offline, kept by the server (`docs/server/DUNGEON_DEVICES.md` "Fixtures"):
