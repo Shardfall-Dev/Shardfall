@@ -184,8 +184,35 @@ chestSpell and springRuneTrap with game.js liftLid. They work on the world's che
   undone locks are the realm's live chest state, not saved (like the traps rolled since the start). Tests
   `tests/server/unit/chest-spells.test.ts`.
 
+## Fields (MP-05-06b)
+
+`server/src/world/fields.ts` (`fieldPlan`, `touch`) and `World.fieldCast` / `World.fieldStep`, as `src/magic.js` placeField, fieldTick
+and dispelField. Wall of Stone, Wall of Flame, Wall of Venom, Wall of Paralysis, Wall of Aether and Dispel Field.
+
+- `release { x, y }`: a point within 9 m (+0.5 m for lag) and in the caster's sight. A wall is `MG.fieldTiles`: the spell's segments
+  in a line across the cast direction, centred on the point's tile. Off-map, blocking, water and stair tiles are unusable; a solid wall
+  (stone, aether) also needs its tiles free of anyone living and at least 2 tiles from a shrine. The wall keeps the unbroken run
+  through the centre tile; an unusable centre is refused and the spell stays held. A wall lasts `MG.fieldLife(id, M)` seconds.
+- Walls are the realm's, like a gate: everyone in the realm hears `combat { k: 'field', id, sid, kind, segs: [[x, y, i], …], ttl, by }`
+  and `combat { k: 'unfield', id, x, y, by }` when a segment is dispelled; the welcome and a resync carry `fields` (the same records).
+  Live state, not saved: after a restart no wall stands.
+- **Wall of Stone** and **Wall of Aether** block walking: they go into the realm's walkable view (`shared/collision.js` `setFields`,
+  a body is refused when its centre's tile holds one, as game.js canStand), so characters, the page's prediction and creatures are
+  blocked alike. Stone also blocks sight (`Population.los`: spells, arrows, creature sight); aether does not.
+- **Wall of Flame**: one pulse a second at most per walker per cast, 2 damage, halved when resisted (`half_only` at the fourth circle).
+  **Wall of Venom**: a poison attempt on entering (`MG.poisonTier`, one tier lower when resisted at the fifth circle) and one retry
+  after 2 s on the wall when it did not take. **Wall of Paralysis**: bound on entering for `MG.bindDuration` (bosses immune), once
+  per entry. What happened is told as `combat { k: 'fieldhit', f, t, kind, dmg?, poison?, bound?, resisted? }` (fire on a creature
+  is the usual `wound` with `why: 'fire'`).
+- Until the PvP contract (MP-07-00) walls touch creatures (not pets) and their own caster only, never other characters, the same
+  rule as a rune trap.
+- **Dispel Field** (`field_removal`): the point names a gate mouth within 1.2 m (it closes to new arrivals: `combat { k: 'gateshut',
+  id, m: 'a' | 'b', by }`, the gate's payload carries `shut`, and `gate { id }` from that mouth is refused) or else a wall segment
+  (one segment unravels, the rest holds). Neither: refused, still held.
+- Tests `tests/server/unit/fields.test.ts`.
+
 Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Mass Banishment (with the
-summons), fields and walls (Venom Field too), summons, Conjure Rations, Night Sight,
+summons), summons, Conjure Rations, Night Sight,
 concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
