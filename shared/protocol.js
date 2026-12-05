@@ -158,7 +158,9 @@
    confirmed after commit like any counter command. The character hears combat { k: 'quest', ph: 'accepted' | 'done' | 'more' |
    'step', id, msg?, i?, n?, need?, done?, ready?, quests } (quests: the whole state, { [id]: { s, p, at?, own?, more? } }); the
    welcome's character.quests is the same. Practice creatures of a drill are creatures (actor.enter kind 'creature' with the drill's
-   name). Refusals: combat { k: 'refused', what: 'counter', reason }. */
+   name). Refusals: combat { k: 'refused', what: 'counter', reason }. Since MP-05-10b (no version change) a keeper may be a quest
+   giver only (actor.enter counter: 'quest'; Dena and Mara at the Quay): counter { op: 'open' } answers with kind 'quest', the
+   purse and quests; every op but open and quest is refused there. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

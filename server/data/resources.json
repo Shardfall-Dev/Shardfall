@@ -1836,6 +1836,62 @@
       "show": true
      }
     ]
+   },
+   {
+    "id": "M1",
+    "n": "A Vein by the Water",
+    "npc": "assay",
+    "town": null,
+    "giver": null,
+    "skill": "mining",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 12,
+     "items": []
+    },
+    "steps": [
+     {
+      "need": 3
+     },
+     {
+      "need": 1
+     },
+     {
+      "show": true
+     }
+    ]
+   },
+   {
+    "id": "S1",
+    "n": "Holdfast",
+    "npc": "qsmith",
+    "town": null,
+    "giver": null,
+    "skill": "blacksmithy",
+    "min": 0,
+    "after": null,
+    "grant": [],
+    "reward": {
+     "gold": 15,
+     "items": []
+    },
+    "steps": [
+     {
+      "have": true
+     },
+     {
+      "need": 8
+     },
+     {
+      "deliver": {
+       "id": "rivet",
+       "mat": "iron",
+       "n": 4
+      }
+     }
+    ]
    }
   ],
   "mine": {
@@ -1908,6 +1964,37 @@
      "id": "strap",
      "qty": 2
     }
+   ]
+  },
+  "quay": {
+   "faces": [
+    [
+     74,
+     281
+    ],
+    [
+     77,
+     281
+    ],
+    [
+     74,
+     284
+    ],
+    [
+     77,
+     284
+    ]
+   ],
+   "anvil": [
+    80,
+    272
+   ],
+   "pick": [
+    "M1",
+    "S1"
+   ],
+   "tongs": [
+    "S1"
    ]
   }
  },

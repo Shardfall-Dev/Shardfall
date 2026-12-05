@@ -40,6 +40,15 @@
    "town": "abeerdoom"
   },
   {
+   "key": "assay|Dena, assaymaster",
+   "role": "assay",
+   "kind": "quest",
+   "name": "Dena, assaymaster",
+   "x": 81.5,
+   "y": 283.5,
+   "town": null
+  },
+  {
    "key": "banker|Aldous Penwright, West Bank banker",
    "role": "banker",
    "kind": "bank",
@@ -470,6 +479,15 @@
    "x": 443,
    "y": 1099.6,
    "town": "abeerdoom"
+  },
+  {
+   "key": "qsmith|Mara, quay smith",
+   "role": "qsmith",
+   "kind": "quest",
+   "name": "Mara, quay smith",
+   "x": 82.6,
+   "y": 272.6,
+   "town": null
   },
   {
    "key": "ranger|Ranger-captain Hale",

@@ -22,7 +22,8 @@
 import fs = require('node:fs');
 import path = require('node:path');
 
-export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer'; name: string; x: number; y: number; town: string | null }
+/* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
+export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest'; name: string; x: number; y: number; town: string | null }
 export interface EconomyData { world: string; posts: Post[]; shops: Record<string, string[]>; prices: Record<string, number>; trainers: Record<string, string[]>; reach: number }
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 

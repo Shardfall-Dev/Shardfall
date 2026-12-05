@@ -145,9 +145,10 @@ export function learn(SF: any, ch: any, key: string, chance: number, hit: boolea
 const lower = (SF: any, id: string) => String(SF.ITEMS[id].n).toLowerCase();
 const nodeView = (st: NodeState, now: number) => ({ gen: st.gen, n: st.n, max: st.max, left: st.n > 0 ? 0 : Math.max(0, Math.ceil(st.t - now)) });
 
-/* why gathering cannot start or go on here (game.js startGather), or null */
-export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null): string | null {
-  const tid = toolFor(s.skill); if (tid && !findTool(SF, ch, tid)) return 'You need a ' + lower(SF, tid) + '.';
+/* why gathering cannot start or go on here (game.js startGather), or null. loan (MP-05-10b, game.js gatherTool): Dena lends a pick
+   at this face, so none of your own is needed */
+export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null, loan = false): string | null {
+  const tid = toolFor(s.skill); if (tid && !findTool(SF, ch, tid) && !(loan && s.skill === 'mining')) return 'You need a ' + lower(SF, tid) + '.';
   if (s.skill !== 'fishing') {
     if (s.skill !== 'forage' && SF.SK.value(ch, s.skill) < SF.NODE_TIER_MIN[s.tier]) return `This is grade ${s.tier + 1}; it needs ${SF.SKILL[s.skill].n} ${SF.NODE_TIER_MIN[s.tier]}.`;
     if (st && st.n <= 0) return 'This is exhausted for now.';
@@ -156,15 +157,16 @@ export function refuseStart(SF: any, ch: any, s: Spot, st: NodeState | null): st
   return null;
 }
 
-/* the stroke itself. st is the node (null for fishing); refill: its refill time in seconds */
-export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number): Outcome {
+/* the stroke itself. st is the node (null for fishing); refill: its refill time in seconds; loan (MP-05-10b): a borrowed pick when you
+   have none (game.js gatherTool: it wears nothing of yours) */
+export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill: number, R: ResourceData, rng: () => number, now: number, loan = false): Outcome {
   const out: Outcome = { ok: true, skill: s.skill, x: s.x, y: s.y, added: [], learned: [] }, cap = () => SF.EQ.capFor(ch);
   const fail = (why: string): Outcome => Object.assign(out, { ok: false, why });
   const diff = SF.NODE_TIER_DIFF[s.tier];
   if (s.skill === 'mining' || s.skill === 'lumberjacking') {
     const sk = s.skill;
     if (!st || st.n <= 0) return fail('This is exhausted for now.');
-    const tool = findTool(SF, ch, toolFor(sk)!); if (!tool) return fail('You need a ' + lower(SF, toolFor(sk)!) + '.');
+    const tool = findTool(SF, ch, toolFor(sk)!); if (!tool && !(loan && sk === 'mining')) return fail('You need a ' + lower(SF, toolFor(sk)!) + '.');
     const v = SF.SK.value(ch, sk), hch = SF.opposed(v, diff), hit = rng() < hch; let win = SF.SK.HARVEST.common;
     out.hit = hit;
     if (hit) {
@@ -177,8 +179,8 @@ export function resolve(SF: any, ch: any, s: Spot, st: NodeState | null, refill:
       if (sk === 'mining' && rng() < .12) { const r2 = SF.addItem(ch.pack, SF.newItem('ironshard', 2), cap()); if (r2.ok) { out.shards = 2; out.added.push({ def: 'ironshard', qty: 2 }); } else out.shardsLost = true; }
     }
     learn(SF, ch, sk, hch, hit, win, rng, now, out.learned);
-    const wasHeld = ch.equip && ch.equip.weapon === tool;
-    out.worn = true; if (spendTool(SF, ch, tool)) { out.broke = { sid: tool.sid, def: tool.id }; out.lookChanged = wasHeld; }
+    if (tool) { const wasHeld = ch.equip && ch.equip.weapon === tool;
+      out.worn = true; if (spendTool(SF, ch, tool)) { out.broke = { sid: tool.sid, def: tool.id }; out.lookChanged = wasHeld; } }
     out.node = nodeView(st, now); return out;
   }
   if (s.skill === 'fishing') {
