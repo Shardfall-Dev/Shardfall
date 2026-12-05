@@ -21,6 +21,9 @@
    roll +0.20 for everyone living within its radius of the anchor and in sight of it) and Inflict Poison (magic.js poisonHit: tier
    MG.poisonTier(M), one tier lower when resisted, MG.resistChance at circle 3). Every other spell is refused at preparation
    (nothing is spent) until its group comes online (docs/server/MAGIC.md).
+   MP-05-06b, the areas: Chain Lightning and Meteor Shower (magic.js areaPool: one roll of the pool after the impact delay, split
+   among the creatures within the radius of the anchor and in its sight, MG.splitPool) and Earthshaker (area_percent_hit: half of
+   each creature's current hit points, within 8 m of the caster). Other characters are left out until the PvP contract (MP-07-00).
    MP-05-06b, boons and hexes: the stat boons (Fleet Agility, Fox Cunning, Giant Strength, Threefold Blessing), the stat hexes (Stumble,
    Cloud Mind, Sap Strength, Threefold Curse, Mass Malison) and the armour boons (Ward of Protection, Circle of Protection), as
    magic.js applyStats / armorBoon: amount MG.A(M), a boon lasts MG.boonDuration(M), a hex MG.hexDuration(M, R) (the recipient's
@@ -62,7 +65,7 @@ export const prepItems = (sp: any, scroll: boolean): string[] => scroll ? [sp.sc
 export function refusePrep(SF: any, ch: any, sp: any, scroll: boolean, mana: number, c: Casting, now: number, ghost: boolean): string | null {
   const MG = SF.MAGERY, M = SF.SK.value(ch, 'magery');
   if (ghost) return 'Ghosts cannot cast.';
-  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes.`;
+  if (!onlineSpell(sp)) return `${sp.n} is not online yet. Online today: the direct hits, Mindburst, the mends, the cures, Inflict Poison, the boons and the hexes, and the area spells.`;
   if (c.prep) return 'You are already preparing a spell.';
   if (now < c.readyAt) return 'Your hands are still recovering.';
   if (!scroll && !MG.bookSpells(ch.pack).has(sp.id)) return SF.count(ch.pack, 'spellbook') ? `${sp.n} is not in your spellbook.` : `You need your spellbook to cast ${sp.n}.`;
@@ -166,3 +169,18 @@ export function manaRegen(SF: any, ch: any, dt: number): number {
 }
 export const maxMana = (SF: any, ch: any) => SF.maxMana(ch);
 export { cap1 };
+
+/* ---------- MP-05-06b: the areas (magic.js areaPool, area_percent_hit) ---------- */
+export const AREA_EFFECTS = ['shared_damage', 'area_percent_hit'];
+for (const e of AREA_EFFECTS) ONLINE_EFFECTS.add(e);
+/* the impact of an area spell: the pool (Chain Lightning, Meteor Shower: MG.rollBase, rolled only when someone is there to share it)
+   or each victim's own amount (Earthshaker: MG.earthshaker of its current hit points), as nid → base damage before resistance.
+   victims: the creatures inside the radius, with their distance from the centre (splitPool gives the remainder to the nearest). */
+export function areaBases(SF: any, sp: any, M: number, victims: { nid: number; dist: number; hp: number }[], rng: () => number): { pool: number; base: Map<number, number> } {
+  const MG = SF.MAGERY, base = new Map<number, number>();
+  if (!victims.length) return { pool: 0, base };
+  if (sp.effect === 'area_percent_hit') { for (const v of victims) base.set(v.nid, MG.earthshaker(v.hp)); return { pool: 0, base }; }
+  const pool = MG.rollBase(sp.id, M, rng);
+  for (const s of MG.splitPool(pool, victims.map(v => ({ id: v.nid, dist: v.dist })))) base.set(s.id, s.share);
+  return { pool, base };
+}

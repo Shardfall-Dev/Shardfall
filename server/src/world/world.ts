@@ -40,6 +40,7 @@ import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Cat
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
+import { areaBases } from './magic';   // MP-05-06b, the areas
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
@@ -79,7 +80,7 @@ export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | 
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
-export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number }
+export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number }
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult }
 export interface CombatOpts { SF: any; seed?: number }
@@ -783,6 +784,7 @@ export class World {
     if (!tp && !tc) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
+    if (sp.tgt === 'self' && tp !== a) return `${sp.n} is centred on yourself. The spell is still held.`;   // Earthshaker
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -816,8 +818,33 @@ export class World {
       this.launch(a, sp, to, tx, ty, { M, E, base: mb.amount, mode: 'half_only', back: mb.victim === 'caster', none: mb.victim === 'none' || !mb.amount });
       return null;
     }
+    if (sp.effect === 'shared_damage' || sp.effect === 'area_percent_hit') { this.areaSpell(a, sp, to, tx, ty, M, E); return null; }   // MP-05-06b
     this.launch(a, sp, to, tx, ty, { M, E });
     return null;
+  }
+  /* MP-05-06b, the areas (magic.js shared_damage / area_percent_hit): the centre is fixed at release (the anchor's place then; for
+     Earthshaker the caster's), everyone in view sees the warning ring (missile { x, y, r, flight }), and the spell lands after its
+     impact delay on the creatures inside the radius and in sight of the centre (landArea). */
+  private areaSpell(a: Actor, sp: any, to: Impact['to'], x: number, y: number, M: number, E: number) {
+    const r = sp.radius || 2, rx = Math.round(x * 100) / 100, ry = Math.round(y * 100) / 100;
+    if (sp.effect === 'shared_damage') this.learned(a, evalCheck(this.SF, a.ch, this.crng, this.now));   // magic.js: Evaluating Intelligence learns from the cast
+    const imp: Impact = { a, sp, to, at: this.now + (sp.delay || 0), M, E, lx: x, ly: y, area: { x, y, r } };
+    this.event(a.realmId, x, y, { k: 'missile', a: a.nid, t: to.nid, id: sp.id, flight: sp.delay || 0, x: rx, y: ry, r });
+    if (sp.delay) this.impacts.push(imp); else this.land(imp);
+  }
+  /* the area lands: one event for the blast (spell { a, t: anchor, id, x, y, r, area: victims, pool }), then each creature's share as
+     a spell's impact (spellOnCreature: its resist, the caster's focus, its ward). A pool with nobody inside is lost, as offline. Other
+     characters inside are left out until the PvP contract (MP-07-00), and so is the caster. */
+  private landArea(i: Impact) {
+    const a = i.a, sp = i.sp, ar = i.area!, p = this.populations.get(a.realmId);
+    if (!this.actors.has(a.characterId) || a.ghost) return;
+    const cs: Creature[] = [];
+    if (p) this.host.creaturesNear(a.realmId, ar.x, ar.y, ar.r, b => { const c = b as Creature; if (!c.dead && Math.hypot(c.s.x - ar.x, c.s.y - ar.y) <= ar.r + 1e-6 && p.los(ar.x, ar.y, c.s.x, c.s.y)) cs.push(c); });
+    const { pool, base } = areaBases(this.SF, sp, i.M, cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), this.crng);
+    this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length, pool: pool || undefined });
+    if (!cs.length) return;
+    a.lastCombat = this.now;
+    for (const c of cs) if (!c.dead) this.spellOnCreature(a, sp, p!, c, base.get(c.nid) ?? 0, i.M, i.E);
   }
   private launch(a: Actor, sp: any, to: Impact['to'], tx: number, ty: number, o: { M: number; E: number; base?: number; mode?: string; back?: boolean; none?: boolean }) {
     if (o.none) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: to.nid, id: sp.id, none: true }); return; }
@@ -834,6 +861,7 @@ export class World {
      character (yourself, or a Mindburst's backfire) the damage is a spell's. A target that died, left, or took a stair is missed. */
   private land(i: Impact) {
     const a = i.a, SF = this.SF, MG = SF.MAGERY, sp = i.sp, now = this.now;
+    if (i.area) { this.landArea(i); return; }
     const victim: { kind: 'creature' | 'player'; nid: number } = i.back ? { kind: 'player', nid: a.nid } : i.to;
     if (!this.actors.has(a.characterId) || a.ghost && !i.back) return;
     if (victim.kind === 'player') {
@@ -848,8 +876,11 @@ export class World {
     }
     const t = this.creatureOf(a, victim.nid); if (!t) return;
     const { p, c } = t; if (Math.hypot(c.s.x - i.lx, c.s.y - i.ly) > 20) return;
-    const base = i.base ?? MG.rollBase(sp.id, i.M, this.crng);
-    const r = spellHit(SF, sp, base, { M: i.M, E: i.E, R: creatureResist(c.d), mode: i.mode }, this.crng, null, now);
+    this.spellOnCreature(a, sp, p, c, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode);
+  }
+  /* a spell's impact on a creature (magic.js spellHit): its resist and the caster's focus, its ward first (a boss ward at most half) */
+  private spellOnCreature(a: Actor, sp: any, p: Population, c: Creature, base: number, M: number, E: number, mode?: string) {
+    const r = spellHit(this.SF, sp, base, { M, E, R: creatureResist(c.d), mode }, this.crng, null, this.now);
     let v = r.applied, ward = 0;
     if (c.ward > 0 && v > 0) { ward = Math.min(c.ward, c.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; c.ward -= ward; if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }   // game.js damageMon: a spell meets the ward too
     const hpAfter = Math.max(0, c.hp - v);
