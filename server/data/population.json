@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.203",
+ "build": "0.204",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -37,6 +37,24 @@
     ]
    },
    "resist": 54,
+   "skin": {
+    "hide": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "hide_spined": [
+     1,
+     2
+    ]
+   },
    "f": "predators",
    "hours": "always",
    "temper": "territorial",
@@ -138,6 +156,12 @@
     ]
    ],
    "resist": 78,
+   "skin": {
+    "hide_barbed": [
+     1,
+     3
+    ]
+   },
    "f": "daemons",
    "hours": "always",
    "temper": "hostile",
@@ -240,6 +264,20 @@
     "gold": [
      0,
      4
+    ]
+   },
+   "skin": {
+    "hide": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "sinew": [
+     2,
+     2
     ]
    },
    "f": "wildlife",
@@ -364,6 +402,20 @@
     ]
    },
    "resist": 53,
+   "skin": {
+    "hide": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "sinew": [
+     2,
+     2
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -409,6 +461,20 @@
     ],
     "__mg": 0
    },
+   "skin": {
+    "hide_thick": [
+     3,
+     3
+    ],
+    "sinew": [
+     1,
+     2
+    ],
+    "meat": [
+     2,
+     2
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "territorial",
@@ -453,6 +519,12 @@
    },
    "loot": {},
    "resist": 63,
+   "skin": {
+    "hide_barbed": [
+     1,
+     3
+    ]
+   },
    "f": "daemons",
    "hours": "always",
    "temper": "hostile",
@@ -566,6 +638,24 @@
     ]
    },
    "resist": 28,
+   "skin": {
+    "hide_wolf": [
+     3,
+     4
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "bone": [
+     1,
+     2
+    ]
+   },
    "f": "predators",
    "hours": "dusk",
    "temper": "hostile",
@@ -602,6 +692,20 @@
    "diff": 10,
    "loot": {},
    "resist": 10,
+   "skin": {
+    "hide": [
+     3,
+     5
+    ],
+    "meat": [
+     5,
+     6
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -643,6 +747,16 @@
     ]
    },
    "resist": 83,
+   "skin": {
+    "hide_horned": [
+     2,
+     4
+    ],
+    "bone": [
+     2,
+     4
+    ]
+   },
    "f": "giants",
    "hours": "always",
    "temper": "territorial",
@@ -695,6 +809,12 @@
     ]
    },
    "resist": 63,
+   "skin": {
+    "hide_barbed": [
+     1,
+     3
+    ]
+   },
    "f": "daemons",
    "hours": "always",
    "temper": "hostile",
@@ -729,6 +849,20 @@
    "armor": 6,
    "diff": 30,
    "loot": {},
+   "skin": {
+    "hide": [
+     2,
+     3
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "timid",
@@ -767,6 +901,24 @@
     "gold": [
      0,
      6
+    ]
+   },
+   "skin": {
+    "hide_wolf": [
+     2,
+     3
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "bone": [
+     1,
+     2
     ]
    },
    "f": "predators",
@@ -823,6 +975,12 @@
     ]
    },
    "resist": 60,
+   "skin": {
+    "sinew": [
+     1,
+     2
+    ]
+   },
    "f": "arachnids",
    "hours": "night",
    "temper": "hostile",
@@ -978,6 +1136,16 @@
      70
     ]
    },
+   "skin": {
+    "hide_horned": [
+     2,
+     4
+    ],
+    "bone": [
+     2,
+     4
+    ]
+   },
    "f": "giants",
    "hours": "always",
    "temper": "territorial",
@@ -1061,6 +1229,20 @@
     ]
    ],
    "resist": 51,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -1102,6 +1284,12 @@
     "ironbar": [
      0,
      2
+    ]
+   },
+   "skin": {
+    "hide_barbed": [
+     1,
+     3
     ]
    },
    "f": "constructs",
@@ -1195,6 +1383,24 @@
     ]
    },
    "resist": 53,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     6,
+     8
+    ],
+    "bone": [
+     2,
+     3
+    ],
+    "hide_spined": [
+     1,
+     3
+    ]
+   },
    "f": "predators",
    "hours": "always",
    "temper": "hostile",
@@ -1235,6 +1441,12 @@
     "silk": [
      3,
      6
+    ]
+   },
+   "skin": {
+    "sinew": [
+     1,
+     2
     ]
    },
    "f": "arachnids",
@@ -1324,6 +1536,24 @@
     ]
    ],
    "resist": 53,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     6,
+     8
+    ],
+    "bone": [
+     2,
+     3
+    ],
+    "hide_spined": [
+     1,
+     3
+    ]
+   },
    "f": "predators",
    "hours": "always",
    "temper": "hostile",
@@ -1421,6 +1651,20 @@
    "diff": 43,
    "loot": {},
    "resist": 25,
+   "skin": {
+    "hide": [
+     4,
+     6
+    ],
+    "meat": [
+     4,
+     5
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "timid",
@@ -1462,6 +1706,24 @@
     ]
    },
    "resist": 31,
+   "skin": {
+    "hide_wolf": [
+     2,
+     3
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "bone": [
+     1,
+     2
+    ]
+   },
    "f": "predators",
    "hours": "dusk",
    "temper": "passive",
@@ -1503,6 +1765,20 @@
     ]
    },
    "resist": 54,
+   "skin": {
+    "hide": [
+     5,
+     7
+    ],
+    "meat": [
+     6,
+     8
+    ],
+    "sinew": [
+     2,
+     2
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "territorial",
@@ -1538,6 +1814,16 @@
    "armor": 0,
    "diff": 15,
    "loot": {},
+   "skin": {
+    "hide": [
+     1,
+     1
+    ],
+    "meat": [
+     1,
+     1
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "timid",
@@ -1576,6 +1862,12 @@
     "gold": [
      5,
      20
+    ]
+   },
+   "skin": {
+    "meat": [
+     1,
+     2
     ]
    },
    "f": "harpies",
@@ -1744,6 +2036,20 @@
    "diff": 41,
    "loot": {},
    "resist": 21,
+   "skin": {
+    "hide": [
+     3,
+     4
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -1786,6 +2092,20 @@
     "reedash": [
      0,
      2
+    ]
+   },
+   "skin": {
+    "hide": [
+     2,
+     2
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "meat": [
+     1,
+     1
     ]
    },
    "f": "predators",
@@ -1884,6 +2204,12 @@
      24
     ]
    },
+   "skin": {
+    "hide_spined": [
+     2,
+     3
+    ]
+   },
    "f": "lizardfolk",
    "hours": "always",
    "temper": "hostile",
@@ -1980,6 +2306,20 @@
     ]
    },
    "resist": 51,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
    "f": "undead",
    "hours": "always",
    "temper": "hostile",
@@ -2019,6 +2359,20 @@
     ]
    },
    "resist": 68,
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
+    ]
+   },
    "f": "giants",
    "hours": "always",
    "temper": "territorial",
@@ -2318,6 +2672,12 @@
      9
     ]
    },
+   "skin": {
+    "hide": [
+     1,
+     1
+    ]
+   },
    "f": "vermin",
    "hours": "night",
    "temper": "hostile",
@@ -2362,6 +2722,12 @@
     ]
    },
    "resist": 38,
+   "skin": {
+    "hide_spined": [
+     1,
+     2
+    ]
+   },
    "f": "vermin",
    "hours": "always",
    "temper": "hostile",
@@ -2488,6 +2854,20 @@
    "diff": 10,
    "loot": {},
    "resist": 10,
+   "skin": {
+    "hide": [
+     2,
+     3
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "sinew": [
+     1,
+     1
+    ]
+   },
    "f": "wildlife",
    "hours": "day",
    "temper": "passive",
@@ -2797,6 +3177,16 @@
      3
     ]
    },
+   "skin": {
+    "hide_thick": [
+     2,
+     2
+    ],
+    "meat": [
+     2,
+     3
+    ]
+   },
    "f": "wildlife",
    "hours": "always",
    "temper": "territorial",
@@ -2949,6 +3339,12 @@
     ],
     "__mg": 0
    },
+   "skin": {
+    "sinew": [
+     1,
+     2
+    ]
+   },
    "f": "arachnids",
    "hours": "night",
    "temper": "hostile",
@@ -2993,6 +3389,12 @@
     ]
    },
    "resist": 65,
+   "skin": {
+    "hide_barbed": [
+     1,
+     3
+    ]
+   },
    "f": "constructs",
    "hours": "always",
    "temper": "hostile",
@@ -3032,6 +3434,12 @@
     ]
    },
    "resist": 45,
+   "skin": {
+    "meat": [
+     1,
+     1
+    ]
+   },
    "f": "harpies",
    "hours": "day",
    "temper": "hostile",
@@ -3071,6 +3479,24 @@
     ]
    },
    "resist": 35,
+   "skin": {
+    "hide_wolf": [
+     1,
+     2
+    ],
+    "sinew": [
+     2,
+     2
+    ],
+    "meat": [
+     2,
+     2
+    ],
+    "bone": [
+     1,
+     2
+    ]
+   },
    "f": "predators",
    "hours": "dusk",
    "temper": "passive",
@@ -3383,6 +3809,20 @@
     "gold": [
      25,
      60
+    ]
+   },
+   "skin": {
+    "hide_troll": [
+     4,
+     5
+    ],
+    "meat": [
+     3,
+     4
+    ],
+    "bone": [
+     2,
+     3
     ]
    },
    "f": "giants",

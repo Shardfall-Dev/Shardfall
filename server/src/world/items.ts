@@ -35,6 +35,8 @@ export interface Remains {
      (full); the items go to the characters in watch, who opened it (item op 'open') or took from it within openReach.
      Never saved: after a restart a looter opens it again. fullSent: the last 'full' everyone in view was told. */
   watch: Set<string>; fullSent: boolean;
+  /* MP-05-04b: a creature's remains already carved (game.js c.skinned): saved with the ground (row sk) */
+  carved?: boolean;
 }
 
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */

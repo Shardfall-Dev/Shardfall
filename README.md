@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)
+
+Online, two things the offline game has and the server did not now work too, on the offline game's rules (`docs/server/CAMPING.md`):
+
+- **Carve** a creature's remains with any blade (a skinning knife, a knife or dagger in the pack, or an edged weapon in hand): 1.4 s standing still, then hides, meat, sinew or bone as the creature gives go into your pack, saved at once. Each remains carves once, by anyone, also after a server restart; what your pack cannot hold is left at your feet.
+- **Camping**: with a blade by a tree, cut kindling; with kindling, light a campfire beside you (a Camping check). The fire is seen by everyone, is a cooking fire for anyone for two minutes, and becomes secure if you stay by it for 30 s; then a bedroll makes camp. Never inside a dungeon.
+- Server data re-exported (`tools/export-world.py`): the species now carry what carving gives, and the resource layer the fire-pit and tree tiles. Tests `tests/server/unit/camping.test.ts`. Nothing changes offline; no save change.
+
 ## v0.204 — Online: A Light for the Quay (MP-05-10c)
 
 Online, Quaywarden Brann's beacon errand now works too, on the offline game's rules (`docs/server/QUESTS.md`):
