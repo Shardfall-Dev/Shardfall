@@ -191,6 +191,22 @@ Online, two things the offline game has and the server did not now work too, on 
 - **Camping**: with a blade by a tree, cut kindling; with kindling, light a campfire beside you (a Camping check). The fire is seen by everyone, is a cooking fire for anyone for two minutes, and becomes secure if you stay by it for 30 s; then a bedroll makes camp. Never inside a dungeon.
 - Server data re-exported (`tools/export-world.py`): the species now carry what carving gives, and the resource layer the fire-pit and tree tiles. Tests `tests/server/unit/camping.test.ts`. Nothing changes offline; no save change.
 
+## v0.206 — Online: Hiding and Stealth (MP-05-08a)
+
+Online, Hiding and Stealth now work on the offline game's rules, kept by the server (`docs/server/STEALTH.md`):
+
+- **Hiding** (Abilities, the Skills page or a hotbar slot): stand still for a moment, then your Hiding is checked; 10 s between tries, and not with a creature on you within 2 m. Hidden, you vanish from other players' screens and creatures lose you and do not find you again.
+- **Stealth** (80 real Hiding, light armour) gives you a quiet step for every 10 points; walking spends them, sprinting or running out reveals you. Without Stealth any step reveals you.
+- Attacking, releasing a spell, Poisoning, Herding, decoding a map and death reveal you. **Detecting Hidden** now also finds hidden players near you and reveals them.
+
+## v0.205 — Online: Drain Mana, Mana Siphon and Paralyzing Bind (MP-05-06b)
+
+Online, three more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Mana spells and Paralyzing Bind"):
+
+- **Drain Mana** and **Mana Siphon** roll against the target's resist; on yourself Drain Mana spends your own mana. Creatures have no mana, so on them the spell only draws their anger ("no mana").
+- **Paralyzing Bind** holds a creature where it stands for 4 + 0.08 × Magery seconds (shortened by its resist), or yourself for about 2 s. Bosses cannot be bound, and anyone just freed from a bind is immune for 6 s.
+- Against other players all three wait for the PvP rules.
+
 ## v0.204 — Online: A Light for the Quay (MP-05-10c)
 
 Online, Quaywarden Brann's beacon errand now works too, on the offline game's rules (`docs/server/QUESTS.md`):

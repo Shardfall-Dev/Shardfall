@@ -165,7 +165,14 @@
    welcome's character.quests is the same. Practice creatures of a drill are creatures (actor.enter kind 'creature' with the drill's
    name). Refusals: combat { k: 'refused', what: 'counter', reason }. Since MP-05-10b (no version change) a keeper may be a quest
    giver only (actor.enter counter: 'quest'; Dena and Mara at the Quay): counter { op: 'open' } answers with kind 'quest', the
-   purse and quests; every op but open and quest is refused there. */
+   purse and quests; every op but open and quest is refused there.
+   Since build vNEXT (MP-05-08a, Hiding and Stealth; no version change; the welcome's authoritative.stealth says the server does
+   it): hide { op: 'hide' } starts hiding (0.7 s standing still; combat { k: 'hide', ph: 'begin', dur }, then ph 'hidden' or 'fail',
+   or 'stop' when moving ends it), hide { op: 'stealth' } spends Stealth while hidden (ph 'quiet', steps, or ph 'revealed'), hide
+   { op: 'stop' } gives the attempt up. While hidden, state.you carries hid: true and qs (the quiet steps left); combat { k: 'hide',
+   ph: 'revealed', msg } says what revealed you. A hidden character is never in anyone else's view (actor.leave, then nothing);
+   revealed, it enters their view again. chest { k: 'found' } carries people: how many hidden characters a search revealed.
+   Refusals: combat { k: 'refused', what: 'hide', reason }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -183,8 +190,9 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide'];
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
   P.HOTBAR_SLOTS = 12;   // MP-05-03b: the page keeps 9 (three pages of three); a little room
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
@@ -279,6 +287,7 @@
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
       return null;
     },
+    hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
     hotbar: p => {   // MP-05-03b: the whole hotbar, saved with the character

@@ -46,4 +46,4 @@ starts the wait again; `ph: 'secure'` once). After `SK.CAMP.life` (120 s) it die
 is the ground's own again. Someone else's fire is only a cooking fire to you: with kindling you light your own. Fires are not
 saved: a restart puts them out, as a reload does offline. A realm holds at most 400 burning fires (a bound, not a rule).
 
-Not online: Hiding is not broken by lighting a fire (`useAbilityReveal('camp')`) until Hiding itself is online (MP-05-08a).
+Lighting a fire reveals a hidden lighter (`useAbilityReveal('camp')`, MP-05-08a).
