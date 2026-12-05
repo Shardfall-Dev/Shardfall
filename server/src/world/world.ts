@@ -75,6 +75,9 @@ interface CommandSnapshot {
 export interface CreatureOpts { data: PopulationData; sim: SimApi; clock: Clock; seed?: number }
 
 const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
+/* MP-05-01b: a door is used from within DOOR_REACH tiles of its middle (game.js: 1.6 by the interact key, 2.2 by a tap; a little more
+   for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
+const DOOR_REACH = 2.6, DOOR_CD = .45;
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
 export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
 /* MP-02-03: a snapshot for one character's own write. writer: whose transaction it is (its items in transit are written with
@@ -164,9 +167,12 @@ export class World {
   private nextNid = 1;
   private nextSlot = 0; private freeSlots: number[] = [];   // grid slots (Known): a body's while it is in the grid, then reused
   private rows = new Map<Body, number[]>();   // this tick's move rows, one per body that moved (see moveRow)
+  /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
+  private realmWorlds = new Map<string, COL.World>();
+  private doorCd = new Map<string, number>();   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null } = {}) {
@@ -230,7 +236,7 @@ export class World {
   population(realmId: string, fill = true): Population | null {
     if (!this.creatureOpts || !this.terrain) return null;
     let p = this.populations.get(realmId);
-    if (!p) { const o = this.creatureOpts; p = new Population(realmId, this.terrain, o.data, o.sim, o.clock, this.host, o.seed); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
+    if (!p) { const o = this.creatureOpts; p = new Population(realmId, Object.assign({}, this.terrain, { world: this.worldOf(realmId) }), o.data, o.sim, o.clock, this.host, o.seed); this.populations.set(realmId, p); if (fill) p.fill(); this.stats.creatures = this.creatureCount(); }
     return p;
   }
   /* Server Living World: a realm is made when the server boots, not by its first character. fill false leaves the population
@@ -254,11 +260,16 @@ export class World {
   /* the time of day everyone shares (null without creatures) */
   clockInfo() { const c = this.creatureOpts && this.creatureOpts.clock; return c ? { hour: Math.round(c.hour() * 1000) / 1000, dayMinutes: c.dayMinutes, period: c.period() } : null; }
 
+  /* the realm's walkable world: the shared terrain with the realm's own door state (MP-05-01b) */
+  worldOf(realmId: string): COL.World {
+    let w = this.realmWorlds.get(realmId); if (!w) { w = COL.view(this.terrain!.world); this.realmWorlds.set(realmId, w); }
+    return w;
+  }
   /* where a character enters: its saved position if it can stand there, else its town's spawn, else Saltmarsh Quay */
-  resolvePosition(pos: any, town: string): { x: number; y: number; sect: number } {
-    const t = this.terrain!; const sect = Number.isInteger(pos && pos.sect) ? pos.sect : 0;
-    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) { const p = COL.nearestStand(t.world, pos.x, pos.y, 12); if (p) return { x: p.x, y: p.y, sect }; }
-    const sp = t.spawns[town] || t.spawns.quay; const p = COL.nearestStand(t.world, sp.x, sp.y, 12) || t.spawns.quay;
+  resolvePosition(pos: any, town: string, realmId?: string): { x: number; y: number; sect: number } {
+    const t = this.terrain!, w = realmId ? this.worldOf(realmId) : t.world; const sect = Number.isInteger(pos && pos.sect) ? pos.sect : 0;
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) { const p = COL.nearestStand(w, pos.x, pos.y, 12); if (p) return { x: p.x, y: p.y, sect }; }
+    const sp = t.spawns[town] || t.spawns.quay; const p = COL.nearestStand(w, sp.x, sp.y, 12) || t.spawns.quay;
     return { x: p.x, y: p.y, sect };
   }
 
@@ -273,7 +284,7 @@ export class World {
       had.info = had.ch ? Object.assign({}, o.info, { equip: wornOf(had.ch) }) : Object.assign({}, o.info, { equip: had.info.equip });
       return { actor: had, resumed: true };
     }
-    const p = this.resolvePosition(o.position, o.info.town);
+    const p = this.resolvePosition(o.position, o.info.town, o.realmId);
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: '',
@@ -323,14 +334,15 @@ export class World {
       // 1. movement
       const zero = { x: 0, y: 0, want: 0, sprint: false };
       for (const a of this.actors.values()) this.guard('move', () => {
+        const tw = this.worldOf(a.realmId);
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
         const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false;
         while (a.inputs.length && a.credit >= 1) {
           const i = a.inputs.shift()!; a.credit -= 1; steps++;
-          const r = MV.step(t.world, a.s, { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
+          const r = MV.step(tw, a.s, { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
           moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++; if (r.stair) { stair = true; this.tookStair(a, r.stair); }
         }
-        if (!steps) { const r = MV.step(t.world, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
+        if (!steps) { const r = MV.step(tw, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
         a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
@@ -493,6 +505,38 @@ export class World {
   private tookStair(a: Actor, st: COL.Stair) {
     this.stats.stairs++;
     if (!st[4]) { a.armed = 0; }
+  }
+  /* MP-05-01b — doors. door(): a character opens or closes door i (its index in the world's doors, which is the game's DOORS
+     order). open is the state the player wants, so two players pressing at once, or a press repeated across lag, settle on
+     it instead of flipping it back. As game.js interact / useDoor: the living only (a ghost cannot), within reach of the
+     doorway, one use per DOOR_CD per door, and never closed on anyone standing in it (a character, a ghost, a creature or a
+     keeper), so nobody is shut inside a leaf. Everyone in the realm is told at once (door { i, open, by }), in view or not, so
+     every client's prediction blocks on the same doors; a client that connects later reads them all in its welcome. Door
+     state is the realm's live state and is not saved: after a restart every door stands open, as the game starts. */
+  door(characterId: string, i: number, open: boolean): string | null {
+    const a = this.actors.get(characterId); if (!a || !this.terrain) return 'Not available.';
+    const w = this.worldOf(a.realmId), d = w.doors[i]; if (!d) return 'There is no door there.';
+    if (a.ghost) return 'You cannot do that as a ghost.';
+    const [mx, my] = COL.doorMid(d); if (Math.hypot(mx - a.s.x, my - a.s.y) > DOOR_REACH) return 'Walk up to the door.';
+    if (COL.doorOpen(w, i) === open) return null;   // already as wanted: someone else was quicker
+    const key = a.realmId + '#' + i; if (this.now < (this.doorCd.get(key) ?? -1)) return null;   // the game's debounce swallows it
+    if (!open) {
+      let blocked = false; const r = .3;
+      this.near(a.realmId, mx, my, 2, b => { if (b.kind !== 'remains' && !(b.kind === 'creature' && b.dead) && COL.inDoor(d, b.s.x, b.s.y, r)) blocked = true; });
+      if (blocked) { this.stats.doorsRefused++; return 'Something is standing in the doorway.'; }
+    }
+    COL.setDoor(w, i, open); this.doorCd.set(key, this.now + DOOR_CD); this.stats.doors++;
+    for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'door', { i, open, by: a.nid });
+    return null;
+  }
+  /* the doors that stand closed in a realm (for the welcome and a resync) */
+  doorsShut(realmId: string): number[] { if (!this.terrain) return []; const w = this.worldOf(realmId), out: number[] = []; for (let i = 0; i < w.shut.length; i++) if (w.shut[i]) out.push(i); return out; }
+  /* every body of a realm within r of a point, in the grid */
+  private near(realmId: string, x: number, y: number, r: number, fn: (b: Body) => void) {
+    const span = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), r2 = r * r;
+    for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
+      const g = this.grid.get(gy * 4096 + gx); if (g) for (const o of g) if (o.realmId === realmId && (o.s.x - x) ** 2 + (o.s.y - y) ** 2 <= r2) fn(o);
+    }
   }
   /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
   resurrect(characterId: string, at: 'shrine' | 'bound'): string | null {
