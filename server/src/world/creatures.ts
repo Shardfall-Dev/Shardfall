@@ -67,7 +67,7 @@ export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationDa
 }
 
 /* what the creature system needs from the world loop */
-export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean }
+export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
 export interface CreatureHost {
   nextNid(): number;
   /* stable actor ids (SIM.newIds, the realm's saved counter): a new one, or one read back from a save (false: already taken) */
@@ -327,7 +327,7 @@ export class Population {
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       const b = this.bolts[i]; if (b.at > this.t) continue; this.bolts.splice(i, 1);
       const p = this.host.playerByNid(b.nid), r2 = b.c.d.ranged2;
-      if (p && !p.ghost && r2 && Math.hypot(p.s.x - b.x, p.s.y - b.y) < BOLT_DODGE) { this.stats.strikes++; this.host.creatureStrikes(b.c, b.nid, r2.dmg, r2.magic); }
+      if (p && !p.ghost && !p.hidden && r2 && Math.hypot(p.s.x - b.x, p.s.y - b.y) < BOLT_DODGE) { this.stats.strikes++; this.host.creatureStrikes(b.c, b.nid, r2.dmg, r2.magic); }
       else this.host.event(this.realmId, b.x, b.y, { k: 'dodged', a: b.c.nid, t: b.nid, x: b.x, y: b.y });
     }
   }
@@ -348,7 +348,7 @@ export class Population {
     const enemy = this.enemyOfPlayers(d); let fleeFrom: PlayerView | null = null, fleeD = Infinity, chase: PlayerView | null = null, chaseD = Infinity;
     if (c.state === 'tele' || c.state === 'rec') return;   // an attack in progress runs its course
     this.host.playersNear(this.realmId, c.s.x, c.s.y, reach, p => {
-      if (p.ghost) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y);
+      if (p.ghost || p.hidden) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y);   // MP-05-08a: game.js ecoSeesPlayer, Hiding
       const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, p.s.x, p.s.y), moving: p.speed > 1.2, noisy: false, hidden: false });
       if (!sensed) return; c.seenAt = this.t;
       if (d.temper === 'timid' && dd < (d.flight || 6) && dd < fleeD) { fleeFrom = p; fleeD = dd; }
@@ -373,7 +373,7 @@ export class Population {
       case 'stalk': {
         const p = this.host.playerByNid(c.target);
         const pursuit = d.pur || d.leash;
-        if (!p || p.ghost || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
+        if (!p || p.ghost || p.hidden || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
         const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y), reach = d.reach || 1.2;
         if (!(dd < d.leash) || !this.los(c.s.x, c.s.y, p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = 'lost sight'; break; }
         if (d.ward && d.wardEvery && !(c.ward > 0) && this.t > c.wardAt) {   // aiMon: a boss's broken ward re-forms while it fights
@@ -404,20 +404,20 @@ export class Population {
           if (this.t - c.st < (d.tele || .6)) break;
           c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; this.stats.blasts++;
           this.host.event(this.realmId, c.s.x, c.s.y, { k: 'blast', a: c.nid, r: d.aoe });
-          const hit: number[] = []; this.host.playersNear(this.realmId, c.s.x, c.s.y, d.aoe, v => { if (!v.ghost && Math.hypot(v.s.x - c.s.x, v.s.y - c.s.y) <= d.aoe!) hit.push(v.nid); });
+          const hit: number[] = []; this.host.playersNear(this.realmId, c.s.x, c.s.y, d.aoe, v => { if (!v.ghost && !v.hidden && Math.hypot(v.s.x - c.s.x, v.s.y - c.s.y) <= d.aoe!) hit.push(v.nid); });
           for (const nid of hit) { this.stats.strikes++; this.host.creatureStrikes(c, nid); }
           break;
         }
         if (this.t - c.st >= (d.tele || .6)) {
           c.state = 'rec'; c.st = this.t; c.act = 'striking';
           // the blow lands only on a target still alive, in reach (with the game's small grace) and in sight: a sidestep beats it
-          if (p && !p.ghost && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) <= (d.reach || 1.2) + .35 && this.los(c.s.x, c.s.y, p.s.x, p.s.y)) { this.stats.strikes++; this.host.creatureStrikes(c, p.nid); }
+          if (p && !p.ghost && !p.hidden && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) <= (d.reach || 1.2) + .35 && this.los(c.s.x, c.s.y, p.s.x, p.s.y)) { this.stats.strikes++; this.host.creatureStrikes(c, p.nid); }
           else this.host.event(this.realmId, c.s.x, c.s.y, { k: 'whiff', a: c.nid, t: c.target });
         }
         break;
       }
       case 'rec': {   // recovery: the species' recover time (a creature fights at its natural stamina, so the stamina term is 1)
-        if (this.t - c.st >= (d.rec || 1.2)) { const p = this.host.playerByNid(c.target); c.state = p && !p.ghost ? 'stalk' : 'return'; if (c.state === 'return') c.target = 0; }
+        if (this.t - c.st >= (d.rec || 1.2)) { const p = this.host.playerByNid(c.target); c.state = p && !p.ghost && !p.hidden ? 'stalk' : 'return'; if (c.state === 'return') c.target = 0; }
         c.act = 'recovering'; break;
       }
       case 'flee': {

@@ -89,13 +89,13 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; weapon procs online (MP-05-02) |
 | Trainer-raisable | any skill in `SK.TRAINERS` for posted keepers | PARTIAL: value raised; most then have no use online |
 | Healing | healing, veterinary | OFFLINE_ONLY |
-| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; active meditation and inscription not yet) |
+| Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; inscription not yet; active meditation and learning scrolls online since MP-05-06b) |
 | Gathering | mining, lumberjacking, fishing | ONLINE (vNEXT, MP-05-04): server-resolved strokes, shared nodes, tool wear, skill gain ([GATHERING.md](GATHERING.md)) |
 | Crafting | alchemy, blacksmithy, bowcraft, carpentry, cooking, tailoring, tinkering, cartography, inscription, smelting, repairs | ONLINE (vNEXT, MP-05-05): server-resolved attempts at exported stations, quality and maker's mark, failure losses, tool wear, repairs ([CRAFTING.md](CRAFTING.md)) |
 | Wild | animaltaming (pets follow, stay, attack; saved with the character: MP-05-07, `unit/pets.test.ts`), veterinary, animallore, herding (feeding and loyalty too: MP-05-07b, `unit/pet-care.test.ts`; friendly spells on pets: MP-05-07c, `unit/pet-spells.test.ts`) | VERIFIED (logic) |
 | Wild | camping, tracking | OFFLINE_ONLY |
 | Bard | musicianship, peacemaking, provocation, enticement | OFFLINE_ONLY |
-| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c) |
+| Thief | hiding, stealth, snooping, stealing, lockpicking, poisoning, removetrap, detectinghidden | OFFLINE_ONLY, except Poisoning: blades and food online (MP-05-02c); Lockpicking, Detecting Hidden and Remove Trap on the world's chests (MP-05-09b/c); Hiding and Stealth online (MP-05-08a, [STEALTH.md](STEALTH.md)), Detecting Hidden also reveals hidden characters |
 | Lore and misc | armslore, itemidentification, tasteidentification, forensicevaluation, begging | OFFLINE_ONLY |
 
 Every skill is stored and survives online (skills JSON on the character); only the rows above marked PARTIAL can change

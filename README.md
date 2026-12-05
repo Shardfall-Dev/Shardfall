@@ -191,6 +191,21 @@ Online, two more spells now work on the offline game's rules (`docs/server/MAGIC
 - **Borrowed Form** turns you into a marsh hound, reed boar or dock rat for 60 + Magery seconds. Other players now see the shape too. Gear, stats and footprint stay your own.
 - Both end on death and are not saved.
 
+## v0.207 — Online: active meditation and learning scrolls (MP-05-06b)
+
+Online, two last pieces of magic now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Meditation and learning scrolls"):
+
+- **Meditate** (Abilities, the Skills page or a hotbar slot): with empty hands and nothing hitting you, your Meditation is checked against how empty your mana is; 5 s between tries. In the trance your mana comes back about twice as fast; a step, a blow, preparing a spell, hiding, Escape or full mana ends it. Heavy armour still stops it.
+- **Learn** on a spell scroll in your backpack writes the spell into your spellbook and uses up the scroll, as offline.
+
+## v0.206 — Online: Hiding and Stealth (MP-05-08a)
+
+Online, Hiding and Stealth now work on the offline game's rules, kept by the server (`docs/server/STEALTH.md`):
+
+- **Hiding** (Abilities, the Skills page or a hotbar slot): stand still for a moment, then your Hiding is checked; 10 s between tries, and not with a creature on you within 2 m. Hidden, you vanish from other players' screens and creatures lose you and do not find you again.
+- **Stealth** (80 real Hiding, light armour) gives you a quiet step for every 10 points; walking spends them, sprinting or running out reveals you. Without Stealth any step reveals you.
+- Attacking, releasing a spell, Poisoning, Herding, decoding a map and death reveal you. **Detecting Hidden** now also finds hidden players near you and reveals them.
+
 ## v0.205 — Online: Drain Mana, Mana Siphon and Paralyzing Bind (MP-05-06b)
 
 Online, three more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Mana spells and Paralyzing Bind"):
