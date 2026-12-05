@@ -183,6 +183,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.204 — Online: A Light for the Quay (MP-05-10c)
+
+Online, Quaywarden Brann's beacon errand now works too, on the offline game's rules (`docs/server/QUESTS.md`):
+
+- Talk to Brann at Saltmarsh Quay to accept **A Light for the Quay** and get a dry wick; lost it? He hands you another.
+- A wreck crab of your own rises at the Shore Beacon while you are near; put it down with a blow or a spell, then interact with the beacon to light it (the wick is used up).
+- Back at Brann, claim 40 gold and 5 bandages, once, saved together with the items. A reward that does not fit is refused until you make room, so nothing is ever owed.
+- The crab is a practice creature: it leaves an empty body and is never saved. The gate notice past Brine Road Gate is shown as offline.
+
 ## v0.203 — Online: Conjure Rations, Night Sight and Restore Life (MP-05-06b)
 
 Online, three more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Provisions, Night Sight, Restore Life"):
