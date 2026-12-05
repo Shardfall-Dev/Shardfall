@@ -190,6 +190,21 @@ Online, two more spells now work on the offline game's rules, kept by the server
 - **Veil of Invisibility** hides you, or another player you cast it on, for 1.2 seconds per point of Magery. You vanish from other players' screens and creatures lose you. Moving, raising a weapon, taking a wound, casting or running out of time ends it. Cast over your own Hiding, it ends without giving you away.
 - **Unveil**: tap the ground (or tap the spell again to centre it on yourself). Every veiled player within 3 m is revealed at once, and players hidden by skill are found on a roll of your Magery and Detecting Hidden against their Hiding and Stealth.
 
+## v0.208 — Online: Veiled Identity and Borrowed Form (MP-05-06b)
+
+Online, two more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Veiled Identity and Borrowed Form"):
+
+- **Veiled Identity** gives you a borrowed name for 60 + Magery seconds. Other players see it over your head and in your speech; your body, kills and pets stay yours.
+- **Borrowed Form** turns you into a marsh hound, reed boar or dock rat for 60 + Magery seconds. Other players now see the shape too. Gear, stats and footprint stay your own.
+- Both end on death and are not saved.
+
+## v0.207 — Online: active meditation and learning scrolls (MP-05-06b)
+
+Online, two last pieces of magic now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Meditation and learning scrolls"):
+
+- **Meditate** (Abilities, the Skills page or a hotbar slot): with empty hands and nothing hitting you, your Meditation is checked against how empty your mana is; 5 s between tries. In the trance your mana comes back about twice as fast; a step, a blow, preparing a spell, hiding, Escape or full mana ends it. Heavy armour still stops it.
+- **Learn** on a spell scroll in your backpack writes the spell into your spellbook and uses up the scroll, as offline.
+
 ## v0.206 — Online: Hiding and Stealth (MP-05-08a)
 
 Online, Hiding and Stealth now work on the offline game's rules, kept by the server (`docs/server/STEALTH.md`):

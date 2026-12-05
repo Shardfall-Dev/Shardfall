@@ -42,6 +42,7 @@ import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, sur
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
+import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
@@ -56,6 +57,7 @@ import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
+import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -100,7 +102,7 @@ export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
-export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string }   // rune / x, y / name: the travel spells (travel.ts)
+export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string }   // rune / x, y / name: the travel spells (travel.ts)
 export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult }
 export interface CombatOpts { SF: any; seed?: number }
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
@@ -267,7 +269,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, veils: 0, unveiled: 0, hideTries: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -431,7 +433,7 @@ export class World {
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
     mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
@@ -458,6 +460,7 @@ export class World {
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
         if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
+        if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
         if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
@@ -816,6 +819,7 @@ export class World {
   private damagePlayer(a: Actor, dmg: number, by: string) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
     if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
+    const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
     if (a.hp <= 0) this.die(a, by);
@@ -826,7 +830,7 @@ export class World {
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: a.info.name, by, kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE) });   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by, kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE) });   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
     if (!kept) {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
       const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
@@ -848,13 +852,16 @@ export class World {
     if (cmd.op === 'cancel') {
       if (g.prep) { this.interrupt(a, 'You stop preparing ' + MG.SPELL[g.prep.id].n + '.'); return null; }
       if (g.held) { const n = MG.SPELL[g.held.id].n; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: n }); return null; }
+      if ((g as Meditation).med) { this.endMeditate(a, MED_LINES.moved); return null; }   // MP-05-06b: Escape ends a trance too (hud-ui.js ACT.cancel)
       return 'You are not casting.';
     }
+    if (cmd.op === 'meditate') return this.meditate(a);   // MP-05-06b
     if (cmd.op === 'prep') {
       const sp = spellOf(SF, cmd.spell || ''); if (!sp) return 'That spell is not in any book.';
       const scroll = cmd.scroll === true;
       const why = refusePrep(SF, a.ch, sp, scroll, a.mana, g, now, a.ghost); if (why) return why;
       if (g.held) { this.sink(a, 'combat', { k: 'spell', ph: 'letgo', id: g.held.id }); g.held = null; }   // castSlot: a new preparation lets the held spell go
+      if ((g as Meditation).med) this.endMeditate(a, null);   // MP-05-06b: magic.js castSlot ends a trance quietly
       a.mana -= sp.mp; a.dirty = true;
       g.prep = { id: sp.id, scroll, t0: now, t1: now + sp.prep, x0: a.s.x, y0: a.s.y, mp: sp.mp }; g.rid++;
       this.sink(a, 'combat', { k: 'spell', ph: 'prep', id: sp.id, dur: sp.prep, scroll: scroll || undefined });
@@ -888,6 +895,7 @@ export class World {
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
     if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
+    if (GUISE_EFFECTS.has(sp.effect)) return this.guise(a, sp, cmd);   // MP-05-06b: Veiled Identity, Borrowed Form (yourself)
     if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
     if (sp.effect === 'concealment' && !tp) return VEIL_LINES.creature;   // MP-05-06b: the veil is for characters online (veil.ts)
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
@@ -1191,6 +1199,23 @@ export class World {
     let d = 0; if (tp) { d = castNightSight(this.SF, tp.mg as Sight, M, this.now); this.restat(tp, true); }
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t, id: sp.id, night: d });
   }
+  /* MP-05-06b, Veiled Identity and Borrowed Form (guise.ts): on yourself only. Everyone in view sees spell { a, t: a, id, guise: 1 }
+     (the puff and the sound) and look { t, name, form } (the name and the shape they now see: form null is the character's own);
+     the caster's status carries disguise { name, left } and form { type, left }. A shape that is not one of MG.FORMS keeps the
+     spell held. */
+  private guise(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg as Guise, M = SF.SK.value(a.ch, 'magery');
+    let type = '';
+    if (sp.effect === 'transformation') { const f = formOf(SF, g, cmd.form); if (!f) return `Choose a shape: ${MG.FORMS.join(', ')}. The spell is still held.`; type = f; }
+    a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: a.nid });
+    const dur = sp.effect === 'disguise' ? castDisguise(SF, g, M, this.now, this.crng).dur : castForm(SF, g, M, this.now, type);
+    this.restat(a, true); this.lookOut(a);   // the caster's status first: the page names the guise when the spell lands
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: sp.id, guise: 1, dur });
+    return null;
+  }
+  /* the name and shape everyone in view now sees (a guise begins or ends) */
+  private lookOut(a: Actor) { this.event(a.realmId, a.s.x, a.s.y, Object.assign({ k: 'look', t: a.nid }, guiseLook(a.mg as Guise, a.info.name))); }
   private restoreLife(a: Actor, sp: any, tp: Actor | null): string | null {
     const MG = this.SF.MAGERY, pop = this.populations.get(a.realmId);
     const d = tp ? Math.hypot(tp.s.x - a.s.x, tp.s.y - a.s.y) : 0, sight = !tp || !pop || pop.los(a.s.x, a.s.y, tp.s.x, tp.s.y);
@@ -1198,7 +1223,7 @@ export class World {
     const t = tp!; a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: t.nid });
     this.event(a.realmId, t.s.x, t.s.y, { k: 'spell', a: a.nid, t: t.nid, id: sp.id, res: 1 });
-    this.restore(t, a.info.name);
+    this.restore(t, shownName(a.mg as Guise, a.info.name));
     return null;
   }
   /* ---------- MP-05-06b: the wards (wards.ts) ----------
@@ -1222,7 +1247,41 @@ export class World {
     a.hp = Math.min(a.hp, SF.maxHp(a.ch)); if (!a.ghost) a.hp = Math.max(1, a.hp);
     a.s.stam = Math.min(a.s.stam, SF.maxStam(a.ch)); a.mana = Math.min(a.mana, SF.maxMana(a.ch));
     const gh = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(SF, a.ch), { ghost: gh }); a.dirty = true; a.changed = true;
-    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), wardStatus(a.mg as Wards, this.now), sightStatus(a.mg as Sight, this.now), { rose: r.rose || undefined }));
+    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), wardStatus(a.mg as Wards, this.now), sightStatus(a.mg as Sight, this.now), guiseStatus(a.mg as Guise, this.now), { rose: r.rose || undefined }));
+  }
+  /* ---------- MP-05-06b: active meditation (server/src/world/meditation.ts, game.js meditate) ----------
+     cast { op: 'meditate' } tries it: refused (a combat refusal) before the check, else 5 s to the next try and the Meditation check
+     against how empty the mana is. The character hears combat { k: 'meditate', ph: 'begin' | 'fail' | 'stop', msg? }; the trance
+     doubles mana regeneration (capped) once settled and ends on a step, a blow, a spell prepared, hiding, death or full mana. */
+  private meditate(a: Actor): string | null {
+    const SF = this.SF, md = a.mg as Meditation, now = this.now;
+    const no = refuseMeditate(SF, a.ch, a.mana, md, now, a.ghost); if (no) return no;
+    md.medReady = now + SF.SK.MED.delay;
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // game.js useAbilityReveal('meditate')
+    let ok = false, blocked = false;
+    const why = this.command(a.characterId, () => {
+      const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], w = medWindow(SF, ch, a.mana);
+      const r = SF.SK.check(ch, 'meditation', w[0], w[1], { rng: this.rng, now, locks: ch.statLocks }); note(SF, ch, before, 'meditation', r.learn, learned);
+      if (learned.length) this.learned(a, learned);
+      ok = !!r.success; blocked = ok && armourBlocks(SF, ch); return null;
+    });
+    if (why) return why;
+    if (!ok) { this.sink(a, 'combat', { k: 'meditate', ph: 'fail', msg: MED_LINES.fail }); return null; }
+    if (blocked) { this.sink(a, 'combat', { k: 'meditate', ph: 'fail', msg: MED_LINES.armour }); return null; }
+    md.med = { t0: now, x0: a.s.x, y0: a.s.y }; this.stats.meditations++;
+    this.sink(a, 'combat', { k: 'meditate', ph: 'begin', msg: MED_LINES.begin });
+    return null;
+  }
+  private endMeditate(a: Actor, why: string | null) { const md = a.mg as Meditation; if (!md.med) return; md.med = null; this.sink(a, 'combat', why ? { k: 'meditate', ph: 'stop', msg: why } : { k: 'meditate', ph: 'stop' }); }
+  /* MP-05-06b: item { op: 'learn', item } (magic.js mlearn): the chosen scroll into the first spellbook in the pack; the scroll is
+     used up (journaled 'item.learn' with what it took) and the book saved with its spells */
+  private learnScroll(a: Actor, sid?: string): string | null {
+    const ch = a.ch, it = sid ? ch.pack.items.find((i: any) => i.sid === sid) : null;
+    const r = learnRefusal(this.SF, ch, it); if (typeof r === 'string') return r;
+    this.useUp(a, it); r.book.spells = (r.book.spells || []).concat(r.sp.id).sort();
+    this.inventoryChanged(a, true);
+    this.sink(a, 'combat', { k: 'learned', id: r.sp.id, msg: `${r.sp.n} is written into your spellbook.` });
+    return null;
   }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
@@ -1235,12 +1294,17 @@ export class World {
   /* one tick of a character's magic: mana comes back (once a second), a preparation drifts, ends, or a held spell fades */
   private magicStep(a: Actor) {
     if (!a.ch) return; const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
-    if (a.ghost) { g.prep = null; g.held = null; const w = clearWards(g as Wards), ns = clearSight(g as Sight); if (g.mods || g.armor || w || ns) { g.mods = undefined; g.armor = null; this.restat(a, w || ns); } return; }   // death ends every boon, hex and ward (magic.js magicTick)
+    if (a.ghost) { g.prep = null; g.held = null; (g as Meditation).med = null; const w = clearWards(g as Wards), ns = clearSight(g as Sight), gu = clearGuise(g as Guise); if (gu) this.lookOut(a); if (g.mods || g.armor || w || ns || gu) { g.mods = undefined; g.armor = null; this.restat(a, w || ns || gu); } return; }   // death ends every boon, hex and ward (magic.js magicTick)
     if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
     if ((g as Wards).reactive && wardsExpire(g as Wards, now)) this.restat(a, true);   // Rebounding Armor's 120 s are over (the status says so)
     if ((g as Sight).night !== undefined && sightExpires(g as Sight, now)) this.restat(a, true);   // MP-05-06b: Night Sight ran out
     if (a.veil && (!a.hidden || veilBroken(a.veil, now, a.s.x, a.s.y, !!a.armed))) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: the veil's time is up, or it moved (a stair, a travel spell) or armed
-    if (this.tick % MAGIC.regenEvery === 0) { const mx = SF.maxMana(a.ch); if (a.mana < mx) { const b = Math.floor(a.mana); a.mana = Math.min(mx, a.mana + manaRegen(SF, a.ch, MAGIC.regenEvery * MV.STEP)); if (Math.floor(a.mana) !== b) a.dirty = true; } else if (a.mana > mx) a.mana = mx; }
+    if (((g as Guise).disguise || (g as Guise).form) && guiseExpires(g as Guise, now).length) { this.lookOut(a); this.restat(a, true); }   // MP-05-06b: a borrowed name or shape ran out
+    if (this.tick % MAGIC.regenEvery === 0) {
+      const mx = SF.maxMana(a.ch), md = g as Meditation;
+      if (a.mana < mx) { const b = Math.floor(a.mana); a.mana = Math.min(mx, a.mana + manaRegen(SF, a.ch, MAGIC.regenEvery * MV.STEP, medActive(SF, md, now))); if (Math.floor(a.mana) !== b) a.dirty = true; } else if (a.mana > mx) a.mana = mx;
+      if (md.med && a.mana >= mx) this.endMeditate(a, MED_LINES.peace);   // game.js: full mana ends the trance
+    }
     if (g.held && now >= g.held.until) { const id = g.held.id; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'faded', id }); }
     const pr = g.prep; if (!pr) return;
     const sp = MG.SPELL[pr.id];
@@ -1448,7 +1512,7 @@ export class World {
     }
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: a.info.name });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) });
     return null;
   }
   /* skills and stats learned in a fight: told to the character, saved, and the movement context follows a changed Dexterity */
@@ -1966,8 +2030,8 @@ export class World {
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-    if (cmd.op === 'use' && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold)
-      this.ledger.character(characterId, { realm: a.realmId, op: 'item.use', moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
+    if ((cmd.op === 'use' || cmd.op === 'learn') && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold); MP-05-06b: a scroll learned
+      this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
     } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
       const r = cmd.op !== 'drop' && cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
@@ -1993,6 +2057,7 @@ export class World {
       case 'poison': return this.beginCoat(a, cmd.item, cmd.into);   // MP-05-02c: a poison potion on the weapon in hand or on food
       case 'decode': return this.decodeMap(a, cmd.item);   // MP-05-09f: a treasure map read with Cartography
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
+      case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
       case 'equip': {
         const it = own(cmd.item); if (!it) return 'That item is gone.';
         const r = EQ.equipItem(ch, { uid: it.uid, slot: cmd.slot }); if (!r.ok) return cap1(r);
@@ -2102,7 +2167,7 @@ export class World {
         u.band = { id: (u.band ? u.band.id : 0) + 1, healer: a.nid, on: t.nid, self, kind: c.kind, t0: now, t1: now + c.time, slips: 0 }; u.hp = a.hp;
         const who = self ? 'yourself' : t.info.name;
         this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'begin', kind: c.kind, dur: c.time, t: t.nid, msg: `You begin applying a ${FA_WORD[c.kind]} to ${who} (${c.time} s).` });
-        if (!self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'tended', kind: c.kind, dur: c.time, a: a.nid, msg: `${a.info.name} begins to tend to you.` });
+        if (!self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'tended', kind: c.kind, dur: c.time, a: a.nid, msg: `${shownName(a.mg as Guise, a.info.name)} begins to tend to you.` });
       } else if (kind === 'potion' && SF.CONSUMABLES[it.id].blast) {   // MP-05-03b: the cinder flask (game.js throwFlask)
         const c = SF.CONSUMABLES[it.id], no = (why: string) => { if (!had) this.uses.delete(a.characterId); return why; };
         if (!at) return no('Choose the ground to throw the ' + String(c.n).toLowerCase() + ' at.');
@@ -2201,7 +2266,7 @@ export class World {
       if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t: t.nid });
       const before = t.hp; t.hp = Math.min(st.max, t.hp + Math.max(1, Math.round(r.amount * SF.PROC.healMul(t, this.now)))); t.dirty = true; const amt = Math.round(t.hp - before);
       this.event(t.realmId, t.s.x, t.s.y, { k: 'heal', a: a.nid, t: t.nid, amt, hp: Math.ceil(t.hp) });
-      told(`${a.info.name} heals you for ${amt} HP.`);
+      told(`${shownName(a.mg as Guise, a.info.name)} heals you for ${amt} HP.`);
       return tell(r.note === 'barely' ? `You apply the bandage, but it barely helps${sl}.` : `You heal ${who} for ${amt} HP${sl}.`, { t: t.nid, amt });
     }
     if (b.kind === 'cure') {
@@ -2209,19 +2274,19 @@ export class World {
       if (!r.success) return tell(`You fail to cure the poison${sl}.`, { t: t.nid });
       const tu = this.uses.get(t.characterId); if (tu) { tu.poison = null; tu.immune = this.now + 1; }
       this.event(t.realmId, t.s.x, t.s.y, { k: 'cured', a: a.nid, t: t.nid });
-      told(`${a.info.name} cures you of poison.`);
+      told(`${shownName(a.mg as Guise, a.info.name)} cures you of poison.`);
       return tell(`You cure ${who} of poison${sl}.`, { t: t.nid });
     }
     if (r.note === 'unskilled') return tell('Resurrection needs 80 Healing and 80 Anatomy. The ghost stays a ghost.');
     if (!r.success) return tell(`You fail to bring ${who} back${sl}.`, { t: t.nid });
-    this.restore(t, a.info.name);
+    this.restore(t, shownName(a.mg as Guise, a.info.name));
     return tell(`You bring ${who} back to life${sl}.`, { t: t.nid });
   }
   /* a ghost restored where it stands (a bandage, MP-05-03), as at a shrine: 25 % health, 20 % stamina and mana */
   private restore(a: Actor, by: string) {
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: a.info.name, by });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by });
   }
   /* ---------- gathering (MP-04-05 resource nodes, MP-05-04 mining, lumberjacking, foraging, fishing) ----------
      A client names a tile (gather { op: 'start' | 'survey' | 'stop', x, y }); the server checks it as game.js startGather /
@@ -2543,6 +2608,7 @@ export class World {
     const cd = this.hideCd(a); if (this.now < cd.hide) return `You must wait to perform another action (${Math.ceil(cd.hide - this.now)} s).`;
     if (this.pursuedClose(a)) return "You can't seem to hide right now.";   // game.js hide: a creature on you within 2 m and in sight
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null);   // one task at a time (game.js P.task)
+    if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);   // MP-05-06b: game.js hide
     a.hiding = { realm: a.realmId, t1: this.now + HIDE.wind, x0: a.s.x, y0: a.s.y };
     this.sink(a, 'combat', { k: 'hide', ph: 'begin', dur: HIDE.wind });
     return null;

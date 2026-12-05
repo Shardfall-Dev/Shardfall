@@ -689,7 +689,7 @@ function owMessage(m) {
       const e = { kind: 'mon', online: true, id: 1e6 + p.nid, nid: p.nid, type: p.type, name: p.name || MON[p.type].n, x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: p.hp, max: p.max, state: 'idle', buf: [[now, p.x, p.y, p.sect, p.speed]] };
       W.remotes.set(p.nid, e); ents.push(e); W.creatures = (W.creatures || 0) + 1; owBar(); return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost,
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost,
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -768,6 +768,7 @@ function owCombat(p) {
   if (p.k === 'cast' || p.k === 'fizzle' || p.k === 'missile' || p.k === 'mend' || p.k === 'spell') { owMagicEvent(p, a, t); return; }
   /* MP-05-02c: applying poison (your own work) and a loaded blade poisoning a creature (magic.js applyPoison's word) */
   if (p.k === 'coat') return owCoatNews(p);
+  if (p.k === 'meditate' || p.k === 'learned') return owMedNews(p);   // MP-05-06b: your trance, a scroll learned
   if (p.k === 'venom' && t) { t.poison = { tier: p.tier }; floater(t.x, t.y, 'poisoned', '#5bd65b'); return; }
   /* MP-05-03: bandages, potions, food and poison */
   if (p.k === 'use') return owUseNews(p, a, t);
@@ -798,7 +799,8 @@ function owCombat(p) {
     else if (t) { if (t.kind === 'remote') t.ghost = true; log(`${p.name || t.name} has died${p.by ? ' to a ' + p.by : ''}.`, '#ffb070'); }
     return;
   }
-  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { t.equip = Object.assign(emptyEquip(), p.equip || {}); return; }
+  if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
+  if (p.k === 'look') return;   // your own: the status carries it
   if (p.k === 'broke' && me) { log((SF.ITEMS[p.itemDef] ? SF.ITEMS[p.itemDef].n : 'An item') + ' breaks!', '#ff6a5a'); return; }
   if (p.k === 'shot' && a) { if (mine) { try { playOnce('Bow_Attack', 0); P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); snd('bow.release', { key: 'P' }); } catch (e) { } } if (t) EFX.push({ k: 'proj', x: a.x, y: a.y, tx: t.x, ty: t.y, t0: GT, t1: GT + (p.flight || 1), col: '#e8dcc0', at: GT + 99, fn: () => { } }); return; }
   if ((p.k === 'wide' || p.k === 'blocked') && t) { floater(t.x, t.y, p.k, '#c8c8c8'); return; }
@@ -828,6 +830,7 @@ function owGain(p) {
    The spellbook panel, the held sign, the Cancel button and the targeting are the game's own (src/magic.js); castSlot,
    cancelCast and a release go to the server here instead. P.prep / P.held mirror what the server says, so the game draws them. */
 const OW_MAGIC_ACTS = new Set(['mtab', 'mdet', 'mcast', 'mread', 'mcancel']);
+const OW_FORM = f => typeof f === 'string' && SF.MAGERY.FORMS.includes(f) ? f : null;   // MP-05-06b: Borrowed Form's shapes (drawForm draws them)
 const OW_MCOL = { 'magery.05': '#ffd27a', 'magery.18': '#ff7a30', 'magery.42': '#5fe0d0', 'magery.30': '#e0f0ff', 'magery.37': '#c080ff' };
 function owCast(id, opt) {
   if (!ONW || !ONW.magic) { log('Magic is not online on this server.', '#ffb070'); return; }
@@ -837,7 +840,23 @@ function owCast(id, opt) {
   if (P.prep) return log('You are already preparing a spell.');
   owSend('cast', Object.assign({ op: 'prep', spell: id }, opt && opt.scroll ? { scroll: true } : {}));
 }
-function owCancelCast() { if (P.prep || P.held) owSend('cast', { op: 'cancel' }); }
+function owCancelCast() { if (P.prep || P.held || P.meditating) owSend('cast', { op: 'cancel' }); }   // MP-05-06b: Escape ends a trance too
+/* MP-05-06b (server/src/world/meditation.ts): Meditate from a hotbar slot, the Abilities page or the Skills page is the server's
+   (game.js meditate's rules and check); the trance shows as the game's own 'meditating' chip. Learn on a scroll (magic.js mlearn)
+   sends that scroll; the book comes back with the inventory. */
+function owMeditate() { if (P.ghost) return log('Ghosts cannot meditate.', '#ffb070'); owSend('cast', { op: 'meditate' }); }
+function owLearn(spellId) {
+  const sp = MG.SPELL[spellId], it = sp && P.pack.items.find(i => i.id === sp.scroll && i.sid);
+  if (!it) return log('You have no scroll of that spell.', '#ffb070');
+  owSend('item', { op: 'learn', item: it.sid });
+}
+function owMedNews(p) {
+  if (p.k === 'learned') { log(p.msg, '#7ee08a'); try { if (PANEL) renderPanel(); } catch (e) { } return; }
+  if (p.ph === 'begin') P.meditating = { t0: GT, gained: 0 };
+  else if (p.ph === 'stop') { if (!P.meditating) return; P.meditating = null; }
+  if (p.msg) log(p.msg, p.ph === 'begin' ? '#9fd0ff' : p.ph === 'fail' ? '#a8a8a8' : p.msg === 'You are at peace.' ? '#c8c8c8' : '#ffb070');
+  refreshHud();
+}
 /* MP-05-06b, the travel spells (server/src/world/travel.ts). The game's own rune panels (src/magic.js runePanel / markPanel) list the
    runes; Use / Mark / Overwrite name the rune by its server id (owRuneAct). A marked rune asks before Mark Rune overwrites it. The
    mark's label is the game's own name of the place (ZONE_NAME of zoneAt); the server keeps it as the rune's name. Blink Step aims
@@ -949,7 +968,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -970,6 +989,9 @@ function owStatus(p) {
   if (wasR && !g.reactive && !p.mirror && wasR.until > GT + 1) log('Your rebounding armor is spent.');
   /* MP-05-06b: Night Sight's time left (living.js lifts the darkness while P.mg.night > GT) */
   const hadNight = g.night > GT; g.night = p.night ? GT + p.night : 0; if (hadNight && !g.night) log('Your night sight fades.', '#a8a8a8');
+  /* MP-05-06b: Veiled Identity's name and Borrowed Form's shape (magicChips shows them, drawForm draws the shape); magicTick tells their end */
+  g.disguise = p.disguise ? { name: String(p.disguise.name), until: GT + p.disguise.left } : (g.disguise && g.disguise.until > GT + .5 ? null : g.disguise);
+  g.form = p.form && OW_FORM(p.form.type) ? { type: p.form.type, until: GT + p.form.left } : (g.form && g.form.until > GT + .5 ? null : g.form);
   if (p.rose) log(`Your ${STAT_NAME[p.rose]} rises to ${(P.base || P)[p.rose]}.`, '#ffe08a', 'skill');
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud();
 }
@@ -1030,6 +1052,7 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
   }
   /* MP-05-06b: Conjure Rations, Night Sight, Restore Life */
   if (p.k === 'spell' && p.food) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'rations', '#7ee08a'); if (a === P) log('You conjure ' + ((SF.ITEMS[p.food] || {}).n || 'a ration').toLowerCase() + '.', '#7ee08a'); return; }
+  if (p.k === 'spell' && p.guise) { if (!t) return; FX.push({ k: 'puff', x: t.x, y: t.y, t0: GT, dur: .6 }); try { if (sp) spellSnd(sp, t); } catch (e) { } if (t === P) { const g = P.mg || {}; if (sp && sp.effect === 'disguise' && g.disguise) log('You now appear as a ' + g.disguise.name.toLowerCase() + '.', '#c8e0ff'); else if (sp && sp.effect === 'transformation' && g.form) log('You take the form of a ' + MON[g.form.type].n + '.', '#c8e0ff'); } return; }   // MP-05-06b: Veiled Identity, Borrowed Form
   if (p.k === 'spell' && p.night !== undefined) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'night sight', '#fff0a0'); if (t === P && a !== P && a) log((a.name || 'Someone') + ' gives you night sight.', '#fff0a0'); return; }
   /* MP-05-06b: Drain Mana, Mana Siphon (magic.js manaSpell's words) and Paralyzing Bind (bindActor's) */
   if (p.k === 'spell' && p.mana !== undefined) {
@@ -1178,6 +1201,7 @@ function owUseSlot(i) {
   if (s.k === 'act' && ONW.chests && OW_DEVICE_ABIL.has(s.id)) return owDeviceAbil(s.id);   // MP-05-09c
   if (s.k === 'act' && ONW.stealth && OW_HIDE_ABIL[s.id]) return owHide(OW_HIDE_ABIL[s.id]);   // MP-05-08a
   if (s.k === 'act' && ONW.chests && s.id === 'dig') return owDig();   // MP-05-09f
+  if (s.k === 'act' && ONW.magic && s.id === 'meditate') return owMeditate();   // MP-05-06b
   if (s.k === 'spell' && ONW.magic) return castSlot(s.id);   // MP-05-06: the server prepares it (magic.js castSlot -> owCast)
   log('Not available online yet: that slot.', '#ffb070');
 }
@@ -1676,7 +1700,7 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   const ik = typeof kbKeyOf === 'function' ? kbKeyOf('act:interact', 'e') : 'e';
   if (ik && e.key.toLowerCase() === ik.toLowerCase() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) { const dr = nearDoor(), sel = P.sel, nearSel = sel && ((sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel)) || ((sel.kind === 'corpse' || sel.kind === 'npc') && sel.online !== false && dist(sel, P) <= 2.5)); if (dr && !nearSel) owUseDoor(dr); else owInteract(); } return; }   // the interact key (E): the door beside you (MP-05-01b), else what game.js interact would do online: the selection in reach, remains, a counter, or gathering (MP-05-04)
   if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
-  if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
+  if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {
   if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); return; }
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
@@ -1695,6 +1719,9 @@ document.addEventListener('click', e => {
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'
   if (fb && ONW.magic && (fb.dataset.a === 'mrune' || fb.dataset.a === 'mmarkok')) { e.preventDefault(); e.stopImmediatePropagation(); try { owRuneAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-05-06b: a rune for Mark Rune / Rune Recall
+  if (fb && ONW.magic && fb.dataset.a === 'mform') { e.preventDefault(); e.stopImmediatePropagation(); if (P.held && OW_FORM(fb.dataset.f)) owSend('cast', { op: 'release', nid: ONW.nid, form: fb.dataset.f }); closePanel(); return; }   // MP-05-06b: Borrowed Form's shape
+  if (fb && ONW.magic && ((fb.dataset.a === 'abil' && fb.dataset.id === 'meditate') || (fb.dataset.a === 'skuse' && fb.dataset.k === 'meditation'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skuse') closePanel(); owMeditate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: active meditation
+  if (fb && ONW.magic && ONW.items && fb.dataset.a === 'mlearn') { e.preventDefault(); e.stopImmediatePropagation(); try { owLearn(fb.dataset.s); } catch (x) { console.error(x); } return; }   // MP-05-06b: a scroll into the book
   if (fb && ONW.magic && OW_MAGIC_ACTS.has(fb.dataset.a)) return;   // MP-05-06: the book's tabs and details draw; Cast, Read and Cancel reach the server through castSlot / cancelCast
   if (fb && OW_OPTIONS.has(fb.dataset.a) && PANEL === 'menu') return;   // a setting on this device: the game's own handler runs
   if (fb && fb.dataset.a === 'desel' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); if (P.armed) owSend('target', { nid: null }); P.sel = null; P.armed = false; refreshHud(); return; }

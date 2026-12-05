@@ -34,7 +34,7 @@ The self state carries `mana` and `manaMax`; the welcome says `authoritative.mag
   at most half). A struck creature turns on the caster.
 - Mindburst: the weaker mind (caster INT against the target's INT, a creature's `int` else `20 + 0.6 diff`) takes a quarter of
   the difference; Evaluating Intelligence learns from each cast.
-- Mana regenerates once a second at `SK.manaRegen` (INT, Meditation, armour interference). Active meditation is not online.
+- Mana regenerates once a second at `SK.manaRegen` (INT, Meditation, armour interference). Active meditation is online since MP-05-06b (see "Meditation and learning scrolls").
 - A creature's spell (a lich's or a boss's magic bolt `ranged2.magic`, the ash wisp's fire `magic`) is `game.js
   magicStrike`: it always lands for half its roll, halved again when Resisting Spells resists (`MG.resistChance` at the
   spell's circle against the creature's difficulty), and teaches Resisting Spells below `SK.resistMaxFor(circle)`.
@@ -243,9 +243,7 @@ summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishC
 - Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
 - Tests `tests/server/unit/summons-spells.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Veiled Identity,
-Borrowed Form; learning a scroll into the book;
-active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
 
 ## Provisions, Night Sight, Restore Life (MP-05-06b)
@@ -286,7 +284,7 @@ drawn adds no stow delay online yet.
   `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline, a blow does not break the bind.
 - Against other characters all three wait for the PvP contract (MP-07-00): "Spells against other people are not online yet".
 - Tests `tests/server/unit/mana-bind.test.ts`.
-- Still offline: Veiled Identity and Borrowed Form.
+- Every spell group is online now (Veil of Invisibility and Unveil were the last).
 
 ## Veil of Invisibility and Unveil (MP-05-06b)
 
@@ -312,3 +310,42 @@ drawn adds no stow delay online yet.
   wait for the PvP contract. Counters on `/api/ready`: `veils`, `unveiled`.
 - Tests `tests/server/unit/veil.test.ts`.
 
+## Veiled Identity and Borrowed Form (MP-05-06b)
+
+`server/src/world/guise.ts` (pure) and `World.guise`; offline: `src/magic.js` effectOn `disguise` and `transformation`.
+
+- Both are cast on **yourself** (`cast { op: 'release', nid: yourself }`); naming anyone else keeps the spell held.
+- **Veiled Identity** (`disguise`): one of the game's four borrowed names (Hooded traveller, Grey wanderer, Marsh pilgrim,
+  Salt-stained sailor; equal odds) for `MG.incognito(M)` = 60 + floor(M) seconds. Everyone who sees the character sees that name:
+  `actor.enter` `name`, overhead speech (`say` `name`), the death and return lines, and "X heals you" / "X begins to tend to you" /
+  "restored by X". As the spell says, everything that is the character's own stays its own: `characterId`, the body's name and
+  owner, kill credit on remains, pets' owner name, the GM list and the account's presence list.
+- **Borrowed Form** (`transformation`): the release may name the shape, `cast { op: 'release', nid, form }` with `form` one of
+  `MG.FORMS` (hound, boar, rat); without it, the last shape chosen, else the hound (as offline). Another name keeps the spell held.
+  It lasts `MG.polymorph(M)` = 60 + floor(M) seconds; a recast picks a new shape and a new time. Only the sprite changes: gear,
+  stats, footprint and notoriety stay the caster's (the server changes nothing else). `actor.enter` carries `form` while it lasts.
+- When either begins or ends, everyone in view gets `look { t, name, form }` (the name now shown; `form` null is the character's own
+  shape), and at the cast `combat { k: 'spell', a, t, id, guise: 1, dur }` (the puff). The caster's `combat { k: 'status' }`
+  carries `disguise { name, left }` and `form { type, left }` (the HUD chips). The page opens the shape panel when Borrowed Form is
+  held, and draws another player's shape with the same sprites as its own (`drawForm`).
+- Not saved; death ends both; each ends by itself (`look` again, and a status).
+- Tests `tests/server/unit/guise.test.ts`.
+
+## Meditation and learning scrolls (MP-05-06b)
+
+`server/src/world/meditation.ts` (pure) and `World.meditate` / `endMeditate` / `learnScroll`; offline: `src/game.js`
+`meditate` and `src/magic.js` `mlearn` (`MG.learn`).
+
+- **Meditate**: `cast { op: 'meditate' }` (the hotbar's Meditate, the Abilities page, the Skills page's Use on Meditation). In the
+  game's order it is refused for a ghost, at full mana ("You are at peace."), within `SK.MED.delay` (5 s) of the last try, within
+  `SF.MEDITATE_DELAY` (3 s) of a blow, and with a weapon or shield in hand. Otherwise the 5 s start, a hidden character is
+  revealed, and the Meditation check is rolled in `SK.medWindow` of how empty the mana is (skill gains as offline). Armour that
+  hinders meditation by `SK.MED.armorBlocks` or more ends it after the check. The character hears
+  `combat { k: 'meditate', ph: 'begin' | 'fail' | 'stop', msg? }`.
+- **The trance**: after `SF.MEDITATE_SETTLE` (0.6 s) the once-a-second regeneration uses `SK.manaRegen` active (twice the rate,
+  capped at `SK.MED.activeCap`). It ends on a step, a blow ("Your meditation is broken."), a spell prepared (quietly), starting to
+  hide ("You lose your focus."), `cast { op: 'cancel' }` (Escape), death, or full mana. It is never saved.
+- **Learning a scroll**: `item { op: 'learn', item }` names a spell scroll in the pack; it goes into the first spellbook in the
+  pack unless that book has it already. One scroll of the stack is used up, journaled as `item.learn` with the item it took; the
+  book's `spells` are saved with it. The character hears `combat { k: 'learned', id, msg }`, then the inventory.
+- Tests `tests/server/unit/meditation.test.ts`.
