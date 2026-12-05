@@ -12532,11 +12532,11 @@ const patLive = m => !!m && !m.gone && !m.dead && m.hp > 0;
 function patRoads() { if (!PATROL.roads) PATROL.roads = Object.entries(ANN.roads || {}).map(([k, v]) => ({ k, pts: SIM.densify(v, 4) })).filter(r => r.pts.length > 1); return PATROL.roads; }
 function patBlocked(x, y) { const tx = Math.floor(x), ty = Math.floor(y), t = tAt(tx, ty); return protAt(tx, ty) || !!BLK[t] || t === T.WA; }
 /* the route for one trip from camp c: the road nearest the trail end, a random direction; the waypoints snapped to walkable ground */
-function patRoute(c, kind, along) {
+function patRoute(c, kind, along, dir) {   // dir: +1 / -1 down the road (the server's export asks for both, src/online.js); left out, a coin toss
   const s = c.site, j = s && s.join ? { x: s.join[0] + .5, y: s.join[1] + .5 } : null; if (!j) return null;
   let best = null, bd = Infinity; for (const r of patRoads()) for (const p of r.pts) { const d = Math.hypot(p[0] - j.x, p[1] - j.y); if (d < bd) { bd = d; best = r; } }
   if (!best) return null;
-  const rt = SIM.patrolRoute(best.pts, j, along || PATROL_ALONG[kind] || 100, patR() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
+  const rt = SIM.patrolRoute(best.pts, j, along || PATROL_ALONG[kind] || 100, dir || (patR() < .5 ? -1 : 1), patBlocked, PATROL.cfg); if (!rt) return null;
   const pts = []; for (const p of rt.pts) { const sp = navSnap(Math.floor(p.x), Math.floor(p.y), 4), q = { x: sp[0] + .5, y: sp[1] + .5 }; if (!patBlocked(q.x, q.y) && canStand({ kind: 'mon' }, q.x, q.y)) pts.push(q); }
   return pts.length > 1 ? { road: best.k, pts, dir: rt.dir } : null;
 }
@@ -22516,7 +22516,7 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee'];
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || (s.starterMoved && !s.max && !s.nightMax)) continue;   // a post the starter grounds emptied (src/wilds.js) spawns nothing
@@ -22549,9 +22549,32 @@ function onPopulationSource() {
   const sightBlock = []; for (let t = 0; t < LOSB.length; t++) if (LOSB[t]) sightBlock.push(t);   // tiles that block a creature's line of sight (game.js los)
   /* MP-04-04a: the camps (src/ecology.js ecoGenerate, SIM.newCamp): each one's strength (cap: members when full), how long a
      cleared camp stays silent (recover, s) and the pace members return after that (trickle, s), its name and centre */
-  const camps = []; for (const c of ECOS.camps.values()) if (spawners.some(o => o.camp === c.id)) camps.push({ id: c.id, name: c.name, x: +c.x.toFixed(3), y: +c.y.toFixed(3), cap: c.cap, recover: c.recover, trickle: c.trickle, kind: c.kind });
+  const camps = []; for (const c of ECOS.camps.values()) if (spawners.some(o => o.camp === c.id)) camps.push({ id: c.id, name: c.name, x: +c.x.toFixed(3), y: +c.y.toFixed(3), cap: c.cap, recover: c.recover, trickle: c.trickle, kind: c.kind, ...onCampTrips(c) });
   camps.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   return { species, spawners, camps, sightBlock, ground: { W, H, mask: btoa(b64) } };   // mask: one byte per tile, row by row
+}
+/* MP-04-04b: where a camp's members travel (src/ecology.js ecoCampTick, src/patrols.js patPlan). For each kind of road trip its
+   species make (orc and lizardman patrols, the Barrows dead's night walk, bandits lying in wait by the road: SIM.ROADTRIP), the
+   routes src/patrols.js patRoute would pick, in both directions down the road (the game tosses a coin; the server does too), as
+   [[x, y], …]; and the old short sortie down the trail (ecoCampTick) the game falls back on when no road is near. A camp that
+   raids instead (src/ambush.js: Brigand's Rest) is marked: it sends no trips. Hunting trips are worked out by the server from the
+   prey spawners (SIM.huntGrounds), as the game does. */
+function onCampTrips(c) {
+  const s = c.site, trips = {}, r3 = v => Math.round(v * 1000) / 1000;
+  for (const t of [...new Set(SPAWNS.filter(p => p.camp === c).map(p => p.type))].sort()) {
+    const so = ecoP(t).sortie; if (!so || so.kind === 'hunt') continue; const rt = SIM.ROADTRIP[t];
+    const kind = so.kind === 'scout' ? (rt && rt.kind === 'lurk' ? 'lurk' : 'scout') : so.kind; if (trips[kind]) continue;
+    const routes = [];
+    if (kind !== 'scout') for (const dir of [1, -1]) { const r = patRoute(c, kind, rt && rt.along, dir); if (!r) continue; const pts = r.pts.map(p => [r3(p.x), r3(p.y)]); if (!routes.some(o => JSON.stringify(o) === JSON.stringify(pts))) routes.push(pts); }
+    let short = null;
+    if (kind !== 'haunt' && s && s.join) {   // ecoCampTick: down the trail toward the road, the nearest valid point if the first is not
+      let jx = s.join[0] + .5, jy = s.join[1] + .5, dj = Math.hypot(jx - s.x, jy - s.y); if (dj < 1) { jx = s.x + 1; jy = s.y; dj = 1; }
+      for (let want = so.kind === 'scout' ? Math.min(dj, 50) : 45; want >= 15 && !short; want -= 5) {
+        const k = want / dj, sp = navSnap(Math.floor(s.x + (jx - s.x) * k), Math.floor(s.y + (jy - s.y) * k), 5), gx = sp[0] + .5, gy = sp[1] + .5;
+        if (!protAt(gx, gy) && canStand({ kind: 'mon' }, gx, gy)) short = [gx, gy]; } }
+    trips[kind] = { routes, short, wait: kind === 'lurk' ? (rt.wait || 60) : so.wait || 12, shortWait: so.wait || 10 };   // patPlan's wait on the road, ecoCampTick's on the short sortie
+  }
+  return Object.assign({}, Object.keys(trips).length ? { trips } : {}, s && s.raids ? { raids: true } : {});
 }
 /* ---------- the online world (Server Movement v1) ----------
    "Play" connects, and on the server's welcome the game's own world and renderer start with the server's character. Walking

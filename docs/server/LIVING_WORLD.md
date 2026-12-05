@@ -130,5 +130,41 @@ by the offline rules (`SIM.newCamp`, shared through `shared/game-rules-adapter.j
   camp's own times). Catch-up gives a cleared camp only the members it would have had while away (none before its recovery
   is out, then one per trickle); a camp never cleared refills as before. A row saved before camps were kept restores with
   fresh records counted from the members it holds. No migration, no protocol version change.
-- **Not yet online.** Camp sorties and road patrols (`src/patrols.js`), creature-versus-creature hunting and the distant
-  fights settled by `SIM.resolveEncounter` (MP-04-04b); ambushes, adventurers and expeditions wait on steps 2 and 4.
+- **Not yet online.** Ambushes, adventurers and expeditions wait on steps 2 and 4. Trips and creature fights came with part 2.
+
+## Step 6, part 2 — camp trips and creatures against creatures (MP-04-04b)
+
+The camps' trips (`src/ecology.js` `ecoCampTick`, `src/patrols.js`) and creatures fighting and hunting each other
+(`ecoThink`) run on the server by the offline rules, in `server/src/world/creatures.ts`.
+
+- **Data.** `tools/export-world.py` adds to each camp in `population.json` its `trips`: for each kind of road trip its species
+  make, the routes `src/patrols.js` `patRoute` gives in both directions down the nearest road (`[x, y]` waypoints, 22 m
+  apart, every one standable), the old short sortie down the trail (`short`) and the waits; `raids: true` marks Brigand's
+  Rest, which raids instead and sends no trips (as offline). Species gain `agg`, `prey`, `sated`, `call` and `sortie`.
+- **Trips.** Once a second a camp whose time has come sends idle members of the kind that travels: Kragmaw's orcs and
+  Scalemire's lizardmen patrol their road (120 / 100 m) and back, the Ashen Barrows dead walk theirs only at night and turn
+  back at dawn, Cutpurse Hollow's bandits wait 60 s beside theirs, Greywolf's pack goes to one of its hunting grounds (the
+  prey spawners 60 to 160 m away, `SIM.huntGrounds`, picked by the prey alive now) and may hunt only there. Near a character
+  the leader walks the route step by step at 0.55 of its pace, the rest following; far from everyone the trip goes on at the
+  same pace from waypoint to waypoint, and whatever hostile it meets (or the prey at its ground) is fought out at once. A
+  leg it cannot finish in 90 s is skipped; a leader that dies ends the trip. Trips draw dice from their own stream
+  (`patrols:<realm>`), so no other system's rolls move. Not saved, as offline: a member saved more than 25 m from home walks
+  back after a restart; packs are saved as the creatures' own packs.
+- **Creatures against creatures.** A creature near a character that has no character to deal with looks over the creatures
+  around it every other look (about 0.9 s at rest): it runs from a predator (timid ones also from anything strange too
+  close), goes for an enemy (faction hostility, or a territorial creature on its ground; never its own spawner's kin; one
+  with a retreat rule only if it can win) or hunts prey when hungry (its meal lasts `sated` seconds), by `ecoThink`'s
+  scores. Blows are stepped as against a character (telegraph, strike, recovery); the world resolves them species against
+  species (`pets.ts` `beastBlow`) and tells those in view (`combat { k: 'tele' | 'hit' | 'miss' | 'death' }` with a creature as
+  `t`). A creature that dies leaves remains with a loot roll (`killer` its killer's name); a predator that killed its prey
+  feeds there for 12 to 20 s. A character in sight always comes first. Out on a trip, a creature fights from where it
+  stands and walks back there after.
+- **Distant fights.** Once a second, a fight between creatures only with nobody near any of them is settled at once by
+  `SIM.resolveEncounter` from their numbers (accuracy, defence, damage, pace, armour, retreat rule), at most three a second:
+  the dead die once (remains, camp and spawner counts, a predator feeds), the rest keep the health left and walk back; in a
+  draw the side worse off breaks away 5 to 20 m, out of everyone's sight. A fight with a character, a pet, a summon or a
+  practice creature in it or near it is never settled, nor a three-way brawl.
+- **Cost.** A creature standing still is pushed apart from others every fourth tick (four times as far), and the realm's live
+  cells are gathered without a set; the 120-player creature step stays at its budget (`tests/server/unit/creatures.test.ts`).
+- **Not yet online.** Bandits hide while they lie in wait (creatures have no hidden state online yet); raids on merchants,
+  ambushes, adventurers and expeditions (steps 2 and 4). Tests: `tests/server/unit/camp-trips.test.ts`.

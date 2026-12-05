@@ -35,6 +35,12 @@ export interface SimApi {
   unpackCreatures(rows: unknown, o: { validType(t: unknown): boolean; capOf(spawnerKey: unknown): number; maxHp(t: string): number }): { list: SimCreatureRow[]; dropped: number; why: Record<string, number> };
   /* MP-04-04a: a camp's clearance record (src/world.js SIM.newCamp), times in the caller's seconds */
   newCamp(def: { id: string; cap: number; recover?: number; trickle?: number }, saved?: SimCampSave): SimCamp;
+  /* MP-04-04b: camp trips and distant fights (src/world.js, Living World phase 7 step 2) */
+  PATROL_CFG: { spacing: number; minAlong: number; legTime: number; joinMax: number; ground: number[]; grounds: number; encEvery: number; encMax: number; encGroup: number; encTick: number; encTime: number; escape: number };
+  huntGrounds(den: { x: number; y: number }, spawns: { x: number; y: number; n: number; type: string }[], prey: string[] | null, cfg?: unknown): { x: number; y: number; n: number; d: number }[];
+  pickGround<G extends { n: number }>(grounds: G[], r: number): G | null;
+  resolveEncounter<R extends { id: string; side: 'a' | 'b'; hp: number }>(fighters: R[], o: { rng: () => number; hit?(atk: number, def: number): number; mit?(v: number, f: R): number }, cfg?: unknown):
+    { secs: number; winner: 'a' | 'b' | null; rows: { id: string; hp: number; out: 'dead' | 'fled' | 'stood'; killer: string | null; blows: number; used: number }[] };
 }
 export interface SimCampSave { ever?: boolean; cleared?: boolean; clearedAt?: number | null; nextAt?: number; clears?: number }
 export interface SimCamp {
