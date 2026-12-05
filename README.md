@@ -183,6 +183,33 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.204 — Online: A Light for the Quay (MP-05-10c)
+
+Online, Quaywarden Brann's beacon errand now works too, on the offline game's rules (`docs/server/QUESTS.md`):
+
+- Talk to Brann at Saltmarsh Quay to accept **A Light for the Quay** and get a dry wick; lost it? He hands you another.
+- A wreck crab of your own rises at the Shore Beacon while you are near; put it down with a blow or a spell, then interact with the beacon to light it (the wick is used up).
+- Back at Brann, claim 40 gold and 5 bandages, once, saved together with the items. A reward that does not fit is refused until you make room, so nothing is ever owed.
+- The crab is a practice creature: it leaves an empty body and is never saved. The gate notice past Brine Road Gate is shown as offline.
+
+## v0.203 — Online: Conjure Rations, Night Sight and Restore Life (MP-05-06b)
+
+Online, three more spells now work on the offline game's rules (`docs/server/MAGIC.md` "Provisions, Night Sight, Restore Life"):
+
+- **Conjure Rations** puts a travel loaf, cooked fish or soft cheese in your pack; a pack that cannot take it keeps the spell held until there is room.
+- **Night Sight** lifts the darkness for 120 + 3 × Magery seconds, on yourself or on another player; the server keeps the time, death ends it.
+- **Restore Life** brings back another player's ghost within 2 m, where it stands, at a quarter of its health (tap the ghost while the spell is held).
+
+## v0.202 — Online: healing and blessing your pets with magic (MP-05-07c)
+
+Online, the friendly spells now work on pets as they do offline (`docs/server/PETS.md` "Spells on pets"):
+
+- **Lesser and Greater Mend** heal a pet, **Cure Venom** cures one, and the **stat boons** and **Ward of Protection** go on a pet.
+  Select your pet (or tap it while the spell is held). You can mend someone else's pet too.
+- **Circle of Cure and Circle of Protection** take in the pets inside the circle, and a pet can be the circle's centre.
+- A warded pet takes softer blows from creatures; a hexed wild creature hits a pet as weakly as it hits you.
+- Hostile spells still never touch a pet. Nothing changes offline. Test `tests/server/unit/pet-spells.test.ts`.
+
 ## v0.201 — Online: the Quay's guild quests (MP-05-10b)
 
 Online, the two guild quests at Saltmarsh Quay now work too, on the offline game's rules (`docs/server/QUESTS.md`):
@@ -190,7 +217,7 @@ Online, the two guild quests at Saltmarsh Quay now work too, on the offline game
 - **Dena's A Vein by the Water** (Mining 0: three iron ore from a marked Quay face, a bar smelted, the bar shown and kept, 12 gold) and **Mara's Holdfast** (Blacksmithy 0: an iron bar, eight iron rivets forged, four handed over, 15 gold and her supply ledger).
 - Dena and Mara keep their posts online: tap one beside you to read the work, accept and claim.
 - While the work is open Dena lends a pick at the marked faces and Mara lends her tongs at her own anvil, as offline; nothing of yours wears out with them.
-- Each reward is paid once, saved together with the items. The beacon quest (A Light for the Quay) is not online yet.
+- Each reward is paid once, saved together with the items.
 
 ## v0.200 — Online: Abeerdoom's tutorial quests (MP-05-10)
 

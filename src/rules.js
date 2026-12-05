@@ -478,7 +478,8 @@ SF.ITEMS = {
   lute:       { n: 'Reed lute', kg: 1.5, cat: 'tool', tool: 'musicianship' },
   venom:      { n: 'Mire venom vial', kg: .2, stack: 1, cat: 'potion' },
   bellshard:  { n: 'Bell-bronze shard', kg: .3, stack: 1, cat: 'metal' },
-  silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' }
+  silk:       { n: 'Mire silk', kg: .05, stack: 1, cat: 'cloth' },
+  wick:       { n: 'Dry wick', kg: .05, stack: 1, cat: 'quest', trade: false }   // A Light for the Quay (game.js); here since MP-05-10c, so the server knows it
 };
 /* Weapon System V1.1: the 33 new weapons become items with their registry id (the 15 existing weapon items and the crook keep theirs).
    Until the weapon art batch lands each one borrows the backpack icon of its closest existing weapon (icon) and a rig geometry

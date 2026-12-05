@@ -354,7 +354,7 @@ function onWorldSource() {
 const onTeacher = r => !!(SF.SK.TRAINERS[r] && !SHOPS[r] && !MERCHANT_ROLES[r] && r !== 'guard');
 /* MP-05-10b: the Quay's guild officers who only give work (game.js GUILDS without a town: Dena the assaymaster, Mara the quay smith)
    keep a 'quest' post: their counter is the guild panel */
-const onGiver = r => GUILDS.some(G => !G.town && !G.later && G.npc === r);
+const onGiver = r => r === 'quaywarden' || GUILDS.some(G => !G.town && !G.later && G.npc === r);   // MP-05-10c: Quaywarden Brann gives A Light for the Quay
 function onEconomySource() {
   const posts = [], seen = new Set();
   for (const e of ents) {
@@ -417,11 +417,21 @@ function onQuestSource() {
   const practice = Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k]();
     return { key: k, q: c.q, step: c.step, type: c.type, n: c.n, name: c.name, hp: c.hp, soft: c.soft.slice(), near: c.near, every: c.every, x: r2(at.x), y: r2(at.y) }; });
   const qa = QUAY_ANVIL(), quay = { faces: QUAY_ROCKS.map(([x, y]) => [x, y]), anvil: qa ? [qa.x, qa.y] : null, pick: ['M1', 'S1'], tongs: ['S1'] };   // game.js pickLoan / tongsLoan
-  return { quests, mine, anvils, practice, melee: TUT_MELEE.slice(), more: JSON.parse(JSON.stringify(GQ_MORE)), quay };
+  /* MP-05-10c: A Light for the Quay (game.js beacon errand, Q().beacon) as quest LQ1 at Quaywarden Brann: a dry wick on Accept,
+     the wreck crab at the beacon (a practice creature of this character's at QUEST_CRAB), the beacon lit with the wick, then
+     BEACON_REWARD; a lost wick is replaced as often as asked (qwick) */
+  const cr = MON.wreckcrab, r = Object.keys(BEACON_REWARD).filter(k => k !== 'gold');
+  quests.push({ id: 'LQ1', n: 'A Light for the Quay', npc: 'quaywarden', town: null, giver: null, skill: null, min: 0, after: null, grant: [{ id: 'wick', qty: 1 }],
+    reward: { gold: BEACON_REWARD.gold || 0, items: r.map(k => ({ id: k, qty: BEACON_REWARD[k] })) }, steps: [{ need: 1 }, { need: 1 }] });
+  practice.push({ key: 'crab', q: 'LQ1', step: 0, type: 'wreckcrab', n: 1, name: cr.n, hp: cr.hp, soft: cr.dmg.slice(), near: 30, every: 10, x: r2(QUEST_CRAB.x), y: r2(QUEST_CRAB.y) });
+  const more = JSON.parse(JSON.stringify(GQ_MORE)); more.LQ1 = [{ id: 'wick', qty: 1 }];
+  const beacon = { x: LM.beacon.x + .5, y: LM.beacon.y + .5, r: 2.4 };   // game.js nearBeacon
+  return { quests, mine, anvils, practice, melee: TUT_MELEE.slice(), more, quay, beacon };
 }
 /* MP-05-10: one spawner for each practice drill that never fills by itself (max 0, like a summoned kind's): the server raises the
    drill's creatures beside the one character on that step (they are never saved), at the drill's spot */
-function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean); }
+function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean)
+  .concat(MON.wreckcrab ? [{ key: 'tut:crab', type: 'wreckcrab', x: +QUEST_CRAB.x.toFixed(3), y: +QUEST_CRAB.y.toFixed(3), r: 1, max: 0 }] : []); }   // MP-05-10c: the beacon's wreck crab
 /* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
 function onWadeSource() { const r = v => Math.round(v * 100) / 100; return typeof WHS !== 'undefined' ? WHS.channels.map(c => [r(c.x0), r(c.y0), r(c.x1), r(c.y1)]) : []; }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
@@ -536,7 +546,7 @@ const OW_KEYS_ITEMS = new Set(['c', 'C', 'b', 'B', 'i', 'I']);   // C the paper 
 /* online item UI (Server Items v1): panels and views that only draw are allowed; item changes are sent to the server */
 const OW_UI = new Set(['tfmore', 'bag', 'gear', 'eqwin', 'eqclose', 'eqsel', 'bagfilter', 'bagsort', 'baginspect', 'close', 'tab', 'gearart', 'page', 'assign', 'setslot', 'gqtrack', 'gqrechide']);   // gqtrack / gqrechide: tracking a quest is this page's own (MP-05-10)   // page, assign, setslot: the hotbar (MP-05-03), kept by the server since MP-05-03b (owHotbarSync)
 const OW_ITEM_ACTS = new Set(['equip', 'uneq', 'drop', 'take', 'takeall', 'split', 'mergekind', 'bagmerge', 'useitem', 'bandother', 'slot']);   // useitem / bandother / slot: bandages, potions and food (MP-05-03)
-const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore']);   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
+const OW_COUNTER_ACTS = new Set(['depgold', 'dep', 'depeq', 'wd', 'buy', 'sell', 'train', 'gqacc', 'gqclaim', 'gqmore', 'qaccept', 'qwick', 'qturn']);   // q*: Brann's beacon errand (MP-05-10c)   // gq*: the quest buttons (MP-05-10)   // the game's bank, shop and lesson buttons (Server Economy v1, Server Trainers v1)
 const OW_COUNTER_REACH = 4;   // game.js atCounter; the server allows half a tile more for latency   // Space arms on a creature (or stands down); Escape clears the selection
 function owEnter(L, w) {
   if (P) { L.note = 'An offline game is open in this tab. Reload the page to play online.'; return false; }
@@ -625,7 +635,8 @@ function onlineStep(dt) {
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
   const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
-  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild' || PANEL === 'quest') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
+  { const q = Q(); if (q.beacon === 3 && !protAt(P.x, P.y) && Math.hypot(P.x - LM.gate.x, P.y - LM.gate.y) < 14) { q.beacon = 4; log('You pass Brine Road Gate. Full-loot wilderness rules apply out here: die and everything you carry stays on your body.', '#ff9a6a'); } }   // MP-05-10c: game.js questTick's notice (this page's only)
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
   if (FIELDS.length) owFieldsExpire();   // MP-05-06b: walls fall on their own clock (the server drops them at the same moment)
   if (P.ghost && Math.floor(GT * 2) !== Math.floor((GT - dt) * 2)) { const n = owNearShrine(); if (n !== W.nearShrine) { W.nearShrine = n; owBar(); } }
@@ -914,6 +925,7 @@ function owStepGate() {
   P.gateDeb = { until: GT + SF.MAGERY.GATE_DEBOUNCE, out: false };   // step out before the gate asks again, as offline
   owSend('gate', { id: pr.g.sid });
 }
+const OW_PET_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the spells a pet of yours may be named for (the mends, cures, boons, the areas' anchor)
 function owRelease(t) {
   if (!P.held) return false; const sp = P.held.sp; if (sp.tgt === 'self') t = P;   // Earthshaker: centred on the caster, whatever was tapped
   if (sp.tgt === 'rune') { openPanel('mrunes'); return false; }   // MP-05-06b: Mark Rune and Rune Recall name a rune (owRuneAct)
@@ -925,14 +937,17 @@ function owRelease(t) {
   owSend('cast', { op: 'release', nid }); return true;
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
-  const sp = P.held.sp, s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor'))) && !P.sel.ghost ? P.sel : null;
+  const sp = P.held.sp; if (sp.tgt === 'ghost') { const gs = P.sel && P.sel.kind === 'remote' && P.sel.ghost ? P.sel : null; if (gs) return owRelease(gs); return log(`Select a ghost within 2 m for ${sp.n}.`, '#ffb070'); }   // MP-05-06b: Restore Life
+  const s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor')) || (P.sel.kind === 'pet' && P.sel.online && OW_PET_TGT.has(sp.tgt))) && !P.sel.ghost ? P.sel : null;   // MP-05-07c: your pet takes the friendly spells
   if (s && sp.tgt !== 'rune' && !OW_POINT_TGT.has(sp.tgt) && !OW_CHEST_TGT.has(sp.tgt)) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || OW_POINT_TGT.has(sp.tgt) || OW_CHEST_TGT.has(sp.tgt)) return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
 /* a tap while a spell is held: the creature or person under the finger, or yourself */
 function owHeldTap(hits, w) {
   if (!P.held) return false; if (P.held.sp.tgt === 'rune' || OW_POINT_TGT.has(P.held.sp.tgt) || OW_CHEST_TGT.has(P.held.sp.tgt)) { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
-  const tg = P.held.sp.tgt, t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0));   // MP-05-06b: the banishings name a summon
+  const tg = P.held.sp.tgt;
+  if (tg === 'ghost') { const gh = hits.find(e => e.kind === 'remote' && e.ghost); if (gh) owRelease(gh); else log(`${P.held.sp.n} needs a ghost within 2 m. The spell is still held.`, '#ffb070'); return true; }   // MP-05-06b: Restore Life
+  const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && OW_PET_TGT.has(tg)));   // MP-05-06b: the banishings name a summon
   if (t) { owRelease(t); return true; }
   if (tg === 'summon') { log('Only a summoned creature can be banished. The spell is still held.', '#ffb070'); return true; }
   if (Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }
@@ -943,7 +958,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   if (owTravelPhase(p, sp)) return;   // MP-05-06b: a held rune spell opens the rune panel, a held Blink Step aims at the ground
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
-  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
+  if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
   P.spellReadyAt = GT + SF.MAGERY.RECOVERY;
   if (p.ph === 'fizzle') { log(p.scroll ? 'The scroll crumbles and the spell fizzles.' : 'The spell fizzles.', '#a8a8a8'); try { snd('magic.fizzle', { key: 'P' }); } catch (e) { } }
@@ -962,6 +977,8 @@ function owStatus(p) {
   /* the wards: Rebounding Armor's pool and Mirror Ward's charge (magicChips shows 'rebound N' and 'mirror') */
   const wasR = g.reactive; g.reactive = p.rebound ? { pool: p.rebound.pool, until: GT + p.rebound.left } : null; g.mirror = !!p.mirror;
   if (wasR && !g.reactive && !p.mirror && wasR.until > GT + 1) log('Your rebounding armor is spent.');
+  /* MP-05-06b: Night Sight's time left (living.js lifts the darkness while P.mg.night > GT) */
+  const hadNight = g.night > GT; g.night = p.night ? GT + p.night : 0; if (hadNight && !g.night) log('Your night sight fades.', '#a8a8a8');
   if (p.rose) log(`Your ${STAT_NAME[p.rose]} rises to ${(P.base || P)[p.rose]}.`, '#ffe08a', 'skill');
   ONW.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); refreshHud();
 }
@@ -1013,6 +1030,10 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     if (a === P) log(`${sp ? sp.n : 'Poison'} → ${t === P ? 'you' : t.name}: tier ${p.poison}${p.resisted ? ' (resisted)' : ''}`, '#7be07b', 'combat');
     return;
   }
+  /* MP-05-06b: Conjure Rations, Night Sight, Restore Life */
+  if (p.k === 'spell' && p.food) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'rations', '#7ee08a'); if (a === P) log('You conjure ' + ((SF.ITEMS[p.food] || {}).n || 'a ration').toLowerCase() + '.', '#7ee08a'); return; }
+  if (p.k === 'spell' && p.night !== undefined) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'night sight', '#fff0a0'); if (t === P && a !== P && a) log((a.name || 'Someone') + ' gives you night sight.', '#fff0a0'); return; }
+  if (p.k === 'spell' && p.res) { if (t) { FX.push({ k: 'ring', x: t.x, y: t.y, c: '#fff0c0', t0: GT, dur: 1 }); try { if (sp) spellSnd(sp, t); } catch (e) { } } return; }
   /* MP-05-06b: the wards on yourself (Rebounding Armor's pool, Mirror Ward) */
   if (p.k === 'spell' && (p.rebound !== undefined || p.mirror)) {
     if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { }
@@ -1434,7 +1455,7 @@ function owCounter(p) {
   W.counter = { nid: p.nid, kind: p.kind, stock: p.stock || null, offers: p.offers || null, lessons: p.lessons || null, gold: p.gold };
   if (p.kind === 'bank') { P.bank.items = (p.bank || []).map(owItem); P.bank.ver = (P.bank.ver || 0) + 1; }
   if (p.quests) owQuestState(p.quests);   // MP-05-10: a giver's counter carries the character's quests
-  P.talkTo = e; const want = p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? 'guild' : 'shop';   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel
+  P.talkTo = e; const want = p.kind === 'bank' ? 'bank' : p.kind === 'trainer' ? 'trainer' : p.kind === 'quest' ? (e.role === 'quaywarden' ? 'quest' : 'guild') : 'shop';   // MP-05-10c: Brann's own panel (game.js questPanel)   // a teacher's lessons: the game's trainer panel (Server Trainers v1); MP-05-10b: Dena's and Mara's work, the game's guild panel
   if (PANEL !== want) { openPanel(want); try { snd('ui.open'); } catch (x) { } } else renderPanel();
 }
 /* the bank and shop buttons: the dataset names an item by its client uid (or a slot, or what to buy); the server checks the rest */
@@ -1451,19 +1472,39 @@ function owCounterAct(a, d) {
   if (a === 'train') { if (!d.k || !P.skills[d.k]) return; if (d.t !== undefined) TRUI[d.k] = +d.t; const q = trainQuoteUI(d.k); if (!q.ok) return log(q.reason, '#ffb070');
     send({ op: 'train', skill: d.k, upTo: trainTo(d.k) }); delete TRUI[d.k]; return; }   // a lesson to the value the player chose: the server prices it and takes the gold
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
-  if (OW_QUEST_ACTS[a] && d.q) send({ op: 'quest', quest: d.q, act: OW_QUEST_ACTS[a] });   // MP-05-10: the quest panel's Accept, claim and practice-iron buttons
+  if (OW_QUEST_ACTS[a] && d.q) send({ op: 'quest', quest: d.q, act: OW_QUEST_ACTS[a] });
+  if (OW_BEACON_ACTS[a]) send({ op: 'quest', quest: 'LQ1', act: OW_BEACON_ACTS[a] });   // MP-05-10c: Brann's Accept, Take a new wick, Claim reward   // MP-05-10: the quest panel's Accept, claim and practice-iron buttons
 }
 /* ---------- MP-05-10: the optional quests online (docs/server/QUESTS.md) ----------
    The server keeps each character's quest state and is told nothing but Accept / claim / more at the giver; the game's own quest
    blocks, journal, tracker and guide arrow draw from Q().guild, which mirrors what the server sent. */
-const OW_QUEST_ACTS = { gqacc: 'accept', gqclaim: 'claim', gqmore: 'more' };
-function owQuestState(qs) { if (!qs || typeof qs !== 'object') return; Q().guild = JSON.parse(JSON.stringify(qs)); if (qs.S1 && qs.S1.s === 'done') P.cx.ledger = true; }   // MP-05-10b: Holdfast's reward is Mara's supply ledger (game.js gqClaim d.reward.ledger)
+const OW_QUEST_ACTS = { gqacc: 'accept', gqclaim: 'claim', gqmore: 'more' }, OW_BEACON_ACTS = { qaccept: 'accept', qwick: 'more', qturn: 'claim' };
+/* MP-05-10c: the server's LQ1 is the game's beacon errand (Q().beacon 0 not taken, 1 taken (crabDead once the crab is down), 2 lit,
+   3 paid, 4 past the gate — that last only on this page, as offline it is a notice) and is kept out of the guild quests */
+function owQuestState(qs) {
+  if (!qs || typeof qs !== 'object') return; const g = JSON.parse(JSON.stringify(qs)), L = g.LQ1, q = Q(); delete g.LQ1; q.guild = g; if (qs.S1 && qs.S1.s === 'done') P.cx.ledger = true;
+  const p = L && L.p || []; q.beacon = !L ? 0 : L.s === 'done' ? Math.max(3, q.beacon || 0) : p[1] >= 1 ? 2 : 1; q.crabDead = !!L && (L.s === 'done' || p[0] >= 1); delete q.owed;
+}
+/* the beacon beside you (game.js useBeacon): with the errand at the lighting step and a wick, the server lights it with that wick */
+function owBeacon() {
+  const q = Q(), w = P.pack.items.find(i => i.id === 'wick' && i.sid);
+  if (q.beacon === 1 && q.crabDead && w) { owSend('item', { op: 'use', item: w.sid }); return; }
+  useBeacon();   // only words in every other case (cold, crab alive, no wick, already lit)
+}   // MP-05-10b: Holdfast's reward is Mara's supply ledger (game.js gqClaim d.reward.ledger)
 function owQuest(p) {
-  owQuestState(p.quests); const d = GQD[p.id];
+  owQuestState(p.quests); if (p.id === 'LQ1') return owBeaconQuest(p); const d = GQD[p.id];
   if (p.msg) log(p.msg, p.ph === 'done' ? '#7ee08a' : p.ph === 'more' ? '#b6a68a' : '#ffe08a');
   if (p.ph === 'accepted') { if (d) P.cx.track = p.id; try { snd('quest.accept'); } catch (e) { } }
   if (p.ph === 'done') { if (P.cx.track === p.id) P.cx.track = null; if (d) for (const k of d.reward.pins || []) try { addPin(k); } catch (e) { } try { snd('quest.complete'); } catch (e) { } }
   if (p.ph === 'step' && d) { const s = d.steps[p.i]; if (p.done && s) log(`${d.n}: ${stepShort(s)} — done.`, '#ffe08a'); if (p.ready) { const g = GUILDS.find(x => x.k === d.guild); log(`${d.n}: return to ${(d.giver || (g && g.who) || 'the mentor').split(',')[0]}.`, '#ffe08a'); } }
+  if (PANEL) renderPanel(true); refreshHud();
+}
+function owBeaconQuest(p) {   // MP-05-10c: game.js qaccept / qwick / questCrabKilled / useBeacon / qturn, from what the server did
+  if (p.ph === 'accepted') { log('Quest accepted: A Light for the Quay. You receive a dry wick.', '#ffe08a'); try { snd('quest.accept'); } catch (e) { } if (P.talkTo) say(P.talkTo, 'Lantern Road, north. Stick to the road.'); closePanel(); }
+  if (p.ph === 'more') { log('The Quaywarden hands you another wick.', '#ffe08a'); closePanel(); }
+  if (p.ph === 'step' && p.i === 0 && p.done) log('The wreck crab scuttles no more. Interact with the beacon to light it.', '#ffe08a');
+  if (p.ph === 'step' && p.i === 1 && p.done) { const at = { x: LM.beacon.x + .5, y: LM.beacon.y + .5 }; FX.push({ k: 'puff', x: at.x, y: at.y, t0: GT, dur: 1 }); try { sndAt('world.beacon', at); } catch (e) { } log('The beacon catches and roars to life. Return to the Quaywarden.', '#ffe08a'); }
+  if (p.ph === 'done') { try { snd('quest.complete'); } catch (e) { } log(p.msg || 'Quest complete: A Light for the Quay.', '#7ee08a'); log('Brine Road runs east to the gate. Past the gate pillars, full-loot wilderness rules begin.', '#ffb070'); }
   if (PANEL) renderPanel(true); refreshHud();
 }
 /* war mode online (v0.67): the stance is shown here; the server swings only while you are armed, and arming always takes the
@@ -1499,6 +1540,7 @@ function owInteract(survey) {
   const sel = P.sel;
   if (!survey && sel && sel.kind === 'corpse' && sel.online) return owOpenRemains(sel);
   if (!survey && sel && sel.kind === 'npc' && sel.keeper) return owOpenCounter(sel);
+  if (!survey && nearBeacon()) return owBeacon();   // MP-05-10c: game.js interact → useBeacon
   if (!survey && ONW.chests && owDevice()) return;   // MP-05-09b: a lever or a chest beside you (game.js interactExtra, src/liarskeep.js lkInteract)
   if (!survey && ONW.craft && !(sel && sel.kind === 'node' && owNodeDist(sel) <= owNodeReach(sel))) { const st = nearestStation(['forge', 'anvil', 'bench', 'still', 'fire']); if (st) return openCraft(st.k); }   // MP-05-05: game.js interact
   if (!ONW.gather) return log('Gathering is not online on this server.', '#ffb070');

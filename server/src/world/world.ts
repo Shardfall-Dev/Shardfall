@@ -41,6 +41,7 @@ import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
+import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
 import { areaBases } from './magic';   // MP-05-06b, the areas
 import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
@@ -52,7 +53,7 @@ import { PET, BITE, tameMin, tameRefusal, beastBlow, cleanRows, petSpot, petLimi
 import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies, stateOf as conjState, slotsUsed, summonRefusal, pickVictim, boltOf, banishChance, type Victim } from './conjure';   // MP-05-06b, the summons
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
-import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { questBook, beaconRefusal, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -120,6 +121,7 @@ const CELL = 16, LEAVE_MARGIN = 4, MAX_CREDIT = 3, SELF_KEEPALIVE_TICKS = 20;
 /* MP-05-01b: a door is used from within DOOR_REACH tiles of its middle (game.js: 1.6 by the interact key, 2.2 by a tap; a little more
    for the lag between what the client shows and where the server has you), and once per DOOR_CD seconds (game.js useDoor) */
 const DOOR_REACH = 2.6, DOOR_CD = .45;
+const FRIEND_TGT = new Set(['friend', 'anchor']);   // MP-05-07c: the target kinds that may name a pet (magic.js TGT_TEXT: yourself, a pet or a creature; an area's anchor)
 /* MP-02-02 (rule 7): world rows that must be written in the same transaction as a character's items */
 export interface WorldRows { snap?(): void; write(c: unknown): Promise<void>; done(): void; failed(): void }
 /* MP-02-03: a snapshot for one character's own write. writer: whose transaction it is (its items in transit are written with
@@ -527,6 +529,9 @@ export class World {
     const r2 = this.viewRadius * this.viewRadius;
     for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId && (v.s.x - x) ** 2 + (v.s.y - y) ** 2 <= r2) this.sink(v, 'combat', payload);
   }
+  /* MP-05-07c: a living pet in the caster's realm, anyone's (magic.js isLiving: a pet is a friend spell's target, and the anchor of an
+     area); the friendly spells (heal, cure, boons, Ward of Protection) and the areas' anchors reach it, never a hostile one */
+  private petOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && c.pet ? { p: p!, c } : null; }
   private creatureOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && !c.pet ? { p: p!, c } : null; }   // MP-05-07: no blow, shot or spell of a character reaches a pet (PvP waits for MP-07-00)
   /* target(): arm on a creature (nid) or stand down (null). Returns a refusal reason or null. */
   target(characterId: string, nid: number | null): string | null {
@@ -853,11 +858,13 @@ export class World {
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
     if (nid === a.nid) tp = a;
-    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch) tp = o; else tc = this.creatureOf(a, nid!); }
-    if (!tp && !tc) return `${sp.n} needs a living target. The spell is still held.`;
+    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : null); }
+    if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on a pet (spells against them wait for the law).` : `${sp.n} needs a living target.`) + ' The spell is still held.';
+    if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
     if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
+    if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -882,6 +889,7 @@ export class World {
     if (sp.effect === 'stat_bonus' || sp.effect === 'armor_boon') { this.boon(a, sp, M, tp, tc, tx, ty); return null; }   // MP-05-06b
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
+    if (sp.effect === 'vision') { this.nightSight(a, sp, M, tp, tx, ty, nid!); return null; }   // MP-05-06b: Night Sight
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
@@ -1010,6 +1018,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice); }
+    const dr = c.practice; if (killed && dr && dr.owner === a.characterId) this.questHappened(a, { type: 'kill', mon: type, practice: dr.key, wskill: '', ranged: true });   // MP-05-10c: a spell counts for the beacon's crab (no melee drill takes it)
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -1098,12 +1107,44 @@ export class World {
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, hexed, amt: -A });
     for (const c of cs) if (!c.dead) p!.hurt(c, 0, a);
   }
-  /* Circle of Protection (magic.js area_armor_boon): every living character within the radius of the anchor and in its sight */
+  /* Circle of Protection (magic.js area_armor_boon): every living character and pet within the radius of the anchor and in its sight */
   private protectArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
     const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 3, warded: Actor[] = [];
     this.host.playersNear(a.realmId, x, y, r, b => { const o = b as Actor; if (o.ch && !o.ghost && Math.hypot(o.s.x - x, o.s.y - y) <= r && (!p || p.los(x, y, o.s.x, o.s.y))) warded.push(o); });
+    const pets: Creature[] = [];   // MP-05-07c: magic.js livingNear(e.kind !== 'mon'): the pets inside are warded too, never a wild creature
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) pets.push(c); });
     let v = 0; for (const o of warded) { v = armorBoon(SF, o.mg, M, this.now); this.restat(o, true); }
-    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: warded.map(o => o.nid), armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
+    for (const c of pets) v = armorBoon(SF, this.creatureMg(c), M, p!.now);
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, warded: [...warded.map(o => o.nid), ...pets.map(c => c.nid)], armor: v || SF.MAGERY.armorBonus(M), dur: boonSecs(SF, M) });
+  }
+  /* ---------- MP-05-06b: Conjure Rations, Night Sight, Restore Life (provisions.ts) ----------
+     Conjure Rations: one ration into the pack (a full pack refuses and the spell stays held), journaled 'spell.provision' and saved
+     at once with the items; everyone in view sees spell { a, t, id, food }. Night Sight: the recipient's timer (status night: s left);
+     everyone in view sees spell { a, t, id, night: seconds } (0 on a creature: nothing happens to it, as offline). Restore Life: a
+     ghost within 2 m and in sight comes back where it stands (restore: the 'res' event, by the caster); spell { a, t, id, res: 1 }. */
+  private conjureRations(a: Actor, sp: any): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg;
+    const r = conjureRation(SF, a.ch, this.crng); if (!r.ok) return r.why + ' The spell is still held.';
+    g.held = null; g.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: a.nid });
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'spell.provision', items: [{ def: r.def, qty: 1, to: a.characterId }], detail: { spell: sp.id } });
+    this.inventoryChanged(a, true);   // stamps the ration (its sid) and saves at once, with the journal row
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'spell', a: a.nid, t: a.nid, id: sp.id, food: r.def });
+    return null;
+  }
+  private nightSight(a: Actor, sp: any, M: number, tp: Actor | null, x: number, y: number, t: number) {
+    let d = 0; if (tp) { d = castNightSight(this.SF, tp.mg as Sight, M, this.now); this.restat(tp, true); }
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t, id: sp.id, night: d });
+  }
+  private restoreLife(a: Actor, sp: any, tp: Actor | null): string | null {
+    const MG = this.SF.MAGERY, pop = this.populations.get(a.realmId);
+    const d = tp ? Math.hypot(tp.s.x - a.s.x, tp.s.y - a.s.y) : 0, sight = !tp || !pop || pop.los(a.s.x, a.s.y, tp.s.x, tp.s.y);
+    const why = restoreRefusal(tp && tp !== a ? { ghost: tp.ghost, character: !!tp.ch } : null, d, sp.range || 2, sight); if (why) return why;
+    const t = tp!; a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: t.nid });
+    this.event(a.realmId, t.s.x, t.s.y, { k: 'spell', a: a.nid, t: t.nid, id: sp.id, res: 1 });
+    this.restore(t, a.info.name);
+    return null;
   }
   /* ---------- MP-05-06b: the wards (wards.ts) ----------
      Everyone in view hears spell { a, t: a, id, rebound: pool, dur } or spell { a, t: a, id, mirror: true }; the caster's status
@@ -1126,7 +1167,7 @@ export class World {
     a.hp = Math.min(a.hp, SF.maxHp(a.ch)); if (!a.ghost) a.hp = Math.max(1, a.hp);
     a.s.stam = Math.min(a.s.stam, SF.maxStam(a.ch)); a.mana = Math.min(a.mana, SF.maxMana(a.ch));
     const gh = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(SF, a.ch), { ghost: gh }); a.dirty = true; a.changed = true;
-    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), wardStatus(a.mg as Wards, this.now), { rose: r.rose || undefined }));
+    this.sink(a, 'combat', Object.assign(statusOf(SF, a.ch, a.mg, this.now), wardStatus(a.mg as Wards, this.now), sightStatus(a.mg as Sight, this.now), { rose: r.rose || undefined }));
   }
   /* game.js interruptPrep: half the mana (rounded up) is spent, the rest comes back; nothing else was taken yet */
   private interrupt(a: Actor, why: string) {
@@ -1139,9 +1180,10 @@ export class World {
   /* one tick of a character's magic: mana comes back (once a second), a preparation drifts, ends, or a held spell fades */
   private magicStep(a: Actor) {
     if (!a.ch) return; const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
-    if (a.ghost) { g.prep = null; g.held = null; const w = clearWards(g as Wards); if (g.mods || g.armor || w) { g.mods = undefined; g.armor = null; this.restat(a, w); } return; }   // death ends every boon, hex and ward (magic.js magicTick)
+    if (a.ghost) { g.prep = null; g.held = null; const w = clearWards(g as Wards), ns = clearSight(g as Sight); if (g.mods || g.armor || w || ns) { g.mods = undefined; g.armor = null; this.restat(a, w || ns); } return; }   // death ends every boon, hex and ward (magic.js magicTick)
     if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
     if ((g as Wards).reactive && wardsExpire(g as Wards, now)) this.restat(a, true);   // Rebounding Armor's 120 s are over (the status says so)
+    if ((g as Sight).night !== undefined && sightExpires(g as Sight, now)) this.restat(a, true);   // MP-05-06b: Night Sight ran out
     if (this.tick % MAGIC.regenEvery === 0) { const mx = SF.maxMana(a.ch); if (a.mana < mx) { const b = Math.floor(a.mana); a.mana = Math.min(mx, a.mana + manaRegen(SF, a.ch, MAGIC.regenEvery * MV.STEP)); if (Math.floor(a.mana) !== b) a.dirty = true; } else if (a.mana > mx) a.mana = mx; }
     if (g.held && now >= g.held.until) { const id = g.held.id; g.held = null; g.readyAt = now + MG.RECOVERY; this.sink(a, 'combat', { k: 'spell', ph: 'faded', id }); }
     const pr = g.prep; if (!pr) return;
@@ -1606,7 +1648,7 @@ export class World {
   /* a creature's blow at a pet (game.js strikeOne on a pet): the species against the species; a pet at 0 is gone (killMon: no remains) */
   private creatureHitsPet(c: Creature, pc: Creature, dmg?: number[]) {
     if (pc.dead) return; const p = this.populations.get(pc.realmId); if (!p) return;
-    const r = beastBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, pc.d, this.crng), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
+    const r = beastBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, pc.d, this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(pc.mg, p.now) }), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
     this.event(pc.realmId, pc.s.x, pc.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: pc.nid, dmg: r.dmg, hp: hpAfter, max: pc.max });
     if (!r.hit || r.dmg <= 0) return;
     pc.hp -= r.dmg; pc.lastHurt = p.now;
@@ -1621,7 +1663,7 @@ export class World {
      roll: a blow or bolt already rolled (a summon's, MP-05-06b); spell: it was a bolt of that circle. Returns what landed. */
   private petHits(pc: Creature, t: Creature, roll?: { hit: boolean; dmg: number; spell?: number; resisted?: boolean }): number {
     const p = this.populations.get(t.realmId); if (!p || t.dead) return 0;
-    const r: { hit: boolean; dmg: number; spell?: number; resisted?: boolean } = roll || beastBlow(this.SF, pc.d, t.d, this.crng); let v = r.dmg, ward = 0;
+    const r: { hit: boolean; dmg: number; spell?: number; resisted?: boolean } = roll || beastBlow(this.SF, pc.d, t.d, this.crng, { ar: wardOf(t.mg, p.now) }); let v = r.dmg, ward = 0;
     if (r.hit && t.ward > 0) { ward = Math.min(t.ward, t.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; t.ward -= ward; if (t.ward <= 0 && t.d.wardEvery) t.wardAt = p.now + t.d.wardEvery; }
     const hpAfter = Math.max(0, t.hp - v);
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
@@ -1987,6 +2029,7 @@ export class World {
   private useItem(a: Actor, sid: string | undefined, on: number | undefined, at?: { x: number; y: number }): string | null {
     const SF = this.SF, ch = a.ch, now = this.now;
     const it = sid ? findSid(ch.pack.items, sid) : null; if (!it) return 'That item is not in your backpack.';
+    if (it.id === 'wick' && !at && on === undefined) return this.lightBeacon(a, it);   // MP-05-10c
     const kind = useKind(SF, it.id); if (!kind) return 'You cannot use that.';
     const had = this.uses.get(a.characterId), u = this.useOf(a.characterId);
     const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u), flasks: this.flasks.length };   // MP-01-04: the command undo restores the items; this, the rest
@@ -2035,6 +2078,14 @@ export class World {
       this.inventoryChanged(a, true);
       return null;
     } catch (e) { a.hp = keep.hp; a.mana = keep.mana; a.s.stam = keep.stam; this.flasks.length = keep.flasks; if (had) this.uses.set(a.characterId, keep.u); else this.uses.delete(a.characterId); throw e; }
+  }
+  /* MP-05-10c (game.js useBeacon): a dry wick used at the Shore Beacon lights it for this character's A Light for the Quay —
+     the wick used up and the step counted in one write */
+  private lightBeacon(a: Actor, it: any): string | null {
+    const why = beaconRefusal(this.SF, this.quests, a.ch, a.s.x, a.s.y); if (why) return why;
+    this.useUp(a, it); this.questHappened(a, { type: 'beacon' }, true);
+    this.inventoryChanged(a, true);
+    return null;
   }
   /* MP-05-03b: a cinder flask bursts (game.js throwFlask): every creature within its radius takes the burst (credited to the
      thrower while it is still in the realm), the thrower half when standing in it; never another character */

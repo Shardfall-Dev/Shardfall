@@ -1,8 +1,8 @@
 # Optional quests online (MP-05-10)
 
-Online, Abeerdoom's skill tutorials and (MP-05-10b) the Quay's guild quests are the server's, on the offline game's own rules:
+Online, Abeerdoom's skill tutorials, (MP-05-10b) the Quay's guild quests and (MP-05-10c) the beacon errand are the server's, on the offline game's own rules:
 `src/game.js` (`GQD`, `gqAccept`, `gqClaim`, `gqMore`, `questEvent`, `stepDone`, `tutTick` / `tutSpawn`, `killMon`, `gatherTool`,
-`pickLoan`, `tongsLoan`). Code: `server/src/world/quests.ts` (the pure
+`pickLoan`, `tongsLoan`; for the beacon `qaccept`, `qwick`, `questCrabKilled`, `useBeacon`, `qturn`). Code: `server/src/world/quests.ts` (the pure
 rules), `World.questCounter`, `questHappened` and `drillStep` (`server/src/world/world.ts`), `Population.practiceAt`
 (`server/src/world/creatures.ts`). Data: `server/data/resources.json` `quests`, exported by `tools/export-world.py` from the
 build (`src/online.js` `onQuestSource`). Tests: `tests/server/unit/quests.test.ts`, `tests/server/quests.test.ts` (over the
@@ -18,6 +18,7 @@ gateway and PostgreSQL).
 | ED1 An Edge for Hammer & Mail | Tobias Ironhand | Blacksmithy 10 | forge an iron dagger at an Abeerdoom anvil (3 bars, 3 straps and tongs if you have none are handed over); give Tobias that dagger | 20 gold and tongs |
 | M1 A Vein by the Water | Dena, assaymaster (Saltmarsh Quay) | Mining 0 | 3 iron ore from a marked Quay face; smelt 1 iron bar; show a bar (you keep it) | 12 gold |
 | S1 Holdfast | Mara, quay smith (Saltmarsh Quay) | Blacksmithy 0 | an iron bar in the pack; forge 8 iron rivets; give Mara 4 iron rivets | 15 gold and the supply ledger |
+| LQ1 A Light for the Quay | Quaywarden Brann (Saltmarsh Quay) | nothing | the wreck crab at the Shore Beacon (your own, by any blow or spell of yours); the beacon lit with the dry wick he gives | 40 gold and 5 bandages |
 
 Dena and Mara give work and nothing else: they keep a post of kind `quest` (`server/data/economy.json`, exported from
 `src/online.js` `onGiver`), and their counter view is the game's guild panel (`kind: 'quest'`, the character's `quests`, the
@@ -31,6 +32,19 @@ tongs at her own anvil (`quests.quay.anvil`, game.js `QUAY_ANVIL`): an attempt a
 used first). Anywhere else, or with the work done or not taken, your own tool is needed (`pickLoan`, `tongsLoan` in `quests.ts`).
 The giver, minimum, materials, rewards and the number each step needs come from the build; what each step counts is
 `STEP_RULES` / `STATE_RULES` in `quests.ts`, and a test fails if the build has a step the server does not know.
+
+### A Light for the Quay (MP-05-10c)
+
+The offline errand (`Q().beacon` 0–4) is quest `LQ1` online. Brann keeps a `quest` post; the page opens his own panel (game.js
+`questPanel`) and maps `LQ1` back to `Q().beacon` (0 not taken, 1 taken with `crabDead` once its first step holds, 2 lit, 3 paid;
+4, the notice past Brine Road Gate, is only the page's). Accept hands over a dry wick (`wick`, now in `src/rules.js` so the server
+knows it; not tradeable). `more` gives a spare wick whenever the character has none and the beacon is not lit yet, as often as
+asked (game.js `qwick`). The wreck crab is a practice drill (`tut:crab`, 34 health, the crab's own blows) that rises at
+`QUEST_CRAB` for the character on step 0 within 30 m and comes back 10 s after it is lost; unlike Hale's drills a spell of the
+character's own counts too (offline any death of the quest crab does). Lighting is item `{ op: 'use', item }` on the wick within
+2.4 m (plus half a metre for lag) of the beacon (`quests.beacon`): refused while the crab stands, once lit, or with the errand not
+taken; otherwise the wick is used up and step 1 counted in one write, journaled as `item.use`. The claim is the usual one.
+Offline's owed reward (`Q().owed`, collected from Brann later) is not used online: a claim that does not fit is refused.
 
 ## Commands
 
@@ -73,5 +87,5 @@ quests and the known shape only (`cleanQuests`).
 
 ## Not online yet
 
-The beacon quest (A Light for the Quay); the creator's quest suggestions, the journal panel and map
+The creator's quest suggestions, the journal panel and map
 pins beyond what the claim adds on the page.

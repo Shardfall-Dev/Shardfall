@@ -14,7 +14,7 @@
 # shrines, cages, bowls) with what each level's pay and wake, and a spawner for each creature a fixture can call; since MP-05-09e
 # where the bosses' summons appear (resources.json summons) and a spawner for each summoned kind (sm:<type>); since MP-05-09f a
 # spawner for each kind of treasure guardian (tm:<type>); since MP-05-10 the optional quests (resources.json quests) and a
-# spawner for each practice drill (tut:<key>); since MP-05-10b the Quay's guild officers who give work ('quest' posts) and the
+# spawner for each practice drill (tut:<key>; MP-05-10c adds tut:crab, the beacon's wreck crab, and the beacon itself); since MP-05-10b the Quay's guild officers who give work ('quest' posts) and the
 # Quay's marked faces and Mara's anvil (resources.json quests.quay).
 # Checks every time: the world is identical on two separate loads (determinism) and shared/collision.js canStand answers
 # exactly like the game's canStand on 300 000 random points, around every collider and around every tree / rock / reed.
@@ -121,8 +121,8 @@ async def main():
     if not wd or any(len(b) != 4 or b[2] <= b[0] or b[3] <= b[1] for b in wd): raise SystemExit(f"FAIL Wyrmhold's blood channels are missing or malformed (MP-05-09g): {wd}")
     print(f"ok   {len(wd)} blood channels that slow a wader (MP-05-09g)")
     qd = rv['quests']
-    if not qd['quests'] or not qd['mine'] or not qd['anvils'] or len(qd['practice']) != 2 or any(not any(s['key'] == f"tut:{p['key']}" for s in a['spawners']) for p in qd['practice']): raise SystemExit(f"FAIL the Abeerdoom tutorial quests, the King's Mine face, its anvils or the practice drills are missing (MP-05-10)")
-    print(f"ok   {len(qd['quests'])} optional quests ({', '.join(q['id'] for q in qd['quests'])}), {len(qd['anvils'])} Abeerdoom anvils, {len(qd['practice'])} practice drills (MP-05-10), {len((qd.get('quay') or {}).get('faces') or [])} marked Quay faces (MP-05-10b)")
+    if not qd['quests'] or not qd['mine'] or not qd['anvils'] or len(qd['practice']) != 3 or not qd.get('beacon') or not any(q['id'] == 'LQ1' for q in qd['quests']) or any(not any(s['key'] == f"tut:{p['key']}" for s in a['spawners']) for p in qd['practice']): raise SystemExit(f"FAIL the Abeerdoom tutorial quests, the King's Mine face, its anvils or the practice drills are missing (MP-05-10)")
+    print(f"ok   {len(qd['quests'])} optional quests ({', '.join(q['id'] for q in qd['quests'])}), {len(qd['anvils'])} Abeerdoom anvils, {len(qd['practice'])} practice drills (MP-05-10), {len((qd.get('quay') or {}).get('faces') or [])} marked Quay faces (MP-05-10b), the Shore Beacon (MP-05-10c)")
     bad = [k for k, v in a['spawns'].items() if not v.get('ok')]
     if bad: raise SystemExit('FAIL towns without a spawn: ' + ', '.join(bad))
     raw = base64.b64decode(a['bin'])

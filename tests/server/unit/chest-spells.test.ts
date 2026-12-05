@@ -58,7 +58,7 @@ const mageAt = (w: World, name: string, c: number[]) => { const p = beside(c[0],
 test('the chest spells prepare online; the others in their circles are still refused', () => {
   const ch = mage(), c = newCasting();
   for (const id of BOOK) assert.equal(refusePrep(SF, ch, MG.SPELL[id], false, 100, c, 0, false), null, id);
-  assert.match(refusePrep(SF, ch, MG.SPELL['magery.02'], false, 100, c, 0, false)!, /not online yet/);
+  assert.match(refusePrep(SF, ch, MG.SPELL['magery.31'], false, 100, c, 0, false)!, /not online yet/);
 });
 
 test('Rune Trap sets one spark; Unravel Trap pulls it; refusals leave the spell held', () => {
