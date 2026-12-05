@@ -93,6 +93,10 @@ export interface Creature {
      broken ward re-forms and when the next bolt may come */
   mode: 'melee' | 'aoe' | 'r2'; aim: { x: number; y: number }; wardAt: number; r2At: number;
   liveTick: number; lone: number;   // the last tick it was stepped (near a character), and how long it has been unsettled with nobody near
+  /* MP-05-02 (weapon procs, SF.PROC): timed statuses and bleeds a character's weapon left on it (wfx), its crowd-control
+     diminishing returns (ccr), until when a Paralyzing Blow holds it and a Hamstring slows it (on this population's clock), and
+     the cooldowns of the weapon it fights with (SF.MON_WPN). Not saved: all of it lasts seconds. */
+  wfx?: any; ccr?: any; rootUntil?: number; slowUntil?: number; pcd?: any;
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
@@ -162,6 +166,8 @@ export class Population {
   }
   /* aiMon's step: toward (or away from) a point at a fraction of the species' speed, sidestepping when blocked */
   private stepTo(c: Creature, tx: number, ty: number, spd: number, away = false) {
+    if (c.rootUntil && c.rootUntil > this.t) return 0;   // game.js aiMon step: a Paralyzing Blow holds it where it stands (MP-05-02)
+    if (c.slowUntil && c.slowUntil > this.t) spd *= .75;   // a Hamstring: three quarters of its pace
     let dx = tx - c.s.x, dy = ty - c.s.y; if (away) { dx = -dx; dy = -dy; }
     const l = Math.hypot(dx, dy); if (l < .05) return 0;
     const s = Math.min(away ? Infinity : l, spd * MOVE_SCALE * STEP);

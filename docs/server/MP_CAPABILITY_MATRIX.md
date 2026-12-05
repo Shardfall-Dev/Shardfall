@@ -53,7 +53,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | War mode stance (peace default, never saved) | `war` → `world.setWar` | VERIFIED | `combat.test.ts` |
 | Arm on a creature, melee swing (reach, LOS, timer) | `target` → `fightStep` (`world.ts:310-335`) | VERIFIED | `combat.test.ts` |
 | Archery (aim, arrows used, flight, drift) | `world.ts:321-358` | VERIFIED | `unit/combat.test.ts` |
-| Weapon procs (49 weapons, one each) | — | OFFLINE_ONLY | No proc call in `server/src` |
+| Weapon procs (49 weapons, one each) | — | ONLINE (PvE, MP-05-02) | `docs/server/WEAPON_PROCS.md`; innate weapon numbers MP-05-02b |
 | Creature blows, parry, armour regions | `creatureHits` | VERIFIED | `unit/combat.test.ts` |
 | Skill and stat gain from combat | `combat.ts` `note` | PARTIAL | Gains happen; saved only with the 30 s position save or the next item save (`gateway.ts:90`) |
 | Wear and breakage | `wornOut` | PARTIAL | Saved within 30 s (declared loss window needed) |
@@ -86,7 +86,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 
 | Group | Skills | Online |
 | --- | --- | --- |
-| Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; no procs |
+| Combat | archery, fencing, macefighting, swordsmanship, wrestling, tactics, parrying, anatomy | PARTIAL: used and gained in PvE swings/blows; weapon procs online (MP-05-02) |
 | Trainer-raisable | any skill in `SK.TRAINERS` for posted keepers | PARTIAL: value raised; most then have no use online |
 | Healing | healing, veterinary | OFFLINE_ONLY |
 | Magic | magery, meditation, evaluatingintelligence, resistingspells, inscription, spiritspeak | PARTIAL (MP-05-06: `cast` prep/hold/release, mana regeneration, Magery, Evaluating Intelligence and Resisting Spells learn online; active meditation and inscription not yet) |
