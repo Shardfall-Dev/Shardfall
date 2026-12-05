@@ -4398,7 +4398,7 @@ function boot(saved, fresh) {
   if (saved) for (const pt of saved.pets || []) { if (!pt) continue; const d = MON[pt.type]; if (!d) continue; const at = petLoadPos(pt, saved.char);
     addEnt({ kind: 'pet', type: pt.type, name: pt.name || 'your ' + d.n, x: at.x, y: at.y, hp: Math.min(pt.hp, d.hp), max: d.hp, state: '', home: { x: at.x, y: at.y }, sect: 0, ward: 0, order: pt.order === 'stay' ? 'stay' : 'follow', slots: pt.slots || 1, target: null, loyal: pt.loyal === undefined ? SF.SK.LOYALTY.max : pt.loyal, fedAt: GT - (pt.fedAgo || 0), savedAid: typeof pt.aid === 'string' ? pt.aid : null, owner: pt.owner || P.charId || null }); }
   mageryBoot(saved);
-  $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror);
+  $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
   log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
   log('Left stick moves; the Sprint button runs. Tap to target. You fight only in war mode: War (Tab) raises your weapon, Attack takes the stance and arms your swings. Interact gathers, loots and talks.', '#b6a68a');

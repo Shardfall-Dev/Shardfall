@@ -50,7 +50,7 @@ export function playerFighter(SF: any, ch: any) {
 /* the swing timer's delay for a character now (SF.swingDelay at its stamina with the weapon in hand) */
 export const swingDelay = (SF: any, ch: any, stam: number) => SF.swingDelay(stam, weaponOf(SF, ch).w.speed);
 
-function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
+export function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
   if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
   for (const s of ['str', 'dex', 'int'] as const) if (ch[s] !== before[s] && !out.some(l => l.stat === s)) out.push({ skill: key, value: ch.skills[key] ? ch.skills[key].v : 0, stat: s });
 }

@@ -33,12 +33,13 @@ import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
-import { playerSwing, creatureBlow, weaponOf, swingDelay, secondaryOnCreature, riposteRoll, monT2A, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
+import { playerSwing, creatureBlow, weaponOf, swingDelay, secondaryOnCreature, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, type Casting } from './magic';
+import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, type UseState } from './use';
 
 export interface Input { s: number; x: number; y: number; w: number; r?: boolean }
 export interface ActorInfo { characterId: string; name: string; body: string; appearance: any; title: string | null; town: string; equip: Record<string, any> }
@@ -144,6 +145,8 @@ export class World {
   readonly remains = new Map<number, Remains>();
   private shots: Shot[] = [];
   private impacts: Impact[] = [];   // MP-05-06: spells on their way
+  /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
+  private uses = new Map<string, UseState>();
   /* the counters (Server Economy v1): keepers by nid, and which realms have theirs */
   readonly keepers = new Map<number, Keeper>();
   private keeperRealms = new Set<string>();
@@ -452,8 +455,9 @@ export class World {
   /* one tick of a character's fight (game.js attackTick → swingAt): the swing timer runs; an armed character swings when ready, in reach and in sight */
   private fightStep(a: Actor) {
     if (!a.ch) return; const now = this.now, SF = this.SF;
+    if (this.uses.size) this.useStep(a);   // MP-05-03: a bandage at work, poison
     if (a.ghost) return;
-    if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch); if (a.hp < mx) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + COMBAT.regenPerSec * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
+    if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch), rate = regenPerSec(this.uses.get(a.characterId), now, COMBAT.regenPerSec); if (a.hp < mx && rate > 0) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + rate * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
     const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w);
     const wi = (a.ch.equip && a.ch.equip.weapon) || null;   // MP-05-02 (game.js weaponChanged): a weapon change never resets proc cooldowns, and locks procs for SF.PROC.SWAP_LOCK s
     if (a.wRef !== undefined && a.wRef !== wi) SF.PROC.swapped(this.procCd(a), now);
@@ -965,13 +969,15 @@ export class World {
   /* item(): one item command from a character, validated by the shared rules. Returns a refusal reason or null.
      MP-02-04: a command that changed anything is one journal row, written with the character's items: what moved, and the
      gold that went between the character and the ground (a drop, a take). */
-  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number }): string | null {
+  item(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number }): string | null {
     const a = this.actors.get(characterId); if (!this.ledger || !a || !a.ch) return this.itemOp(characterId, cmd);
     const seq = this.invSeq, g0 = goldOf(this.SF, a.ch); this.moved = [];
     const why = this.itemOp(characterId, cmd);
     /* only what crosses the character's edge (a drop, a take) is journaled: equip, split and merge move nothing economic */
     const ground = cmd.op === 'drop' || cmd.op === 'take' || cmd.op === 'takeall';
-    if (ground && this.invSeq !== seq) {
+    if (cmd.op === 'use' && this.invSeq !== seq && this.moved.length) {   // MP-05-03: what was used up leaves the economy (no gold)
+      this.ledger.character(characterId, { realm: a.realmId, op: 'item.use', moves: {}, items: this.moved, detail: cmd.on !== undefined ? { on: cmd.on } : {} });
+    } else if (ground && this.invSeq !== seq) {
       const d = goldOf(this.SF, a.ch) - g0;
       const r = cmd.op !== 'drop' && cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
       this.ledger.character(characterId, { realm: a.realmId, op: 'item.' + cmd.op, moves: { [characterId]: d, [GROUND]: -d }, items: this.moved,
@@ -980,7 +986,7 @@ export class World {
     this.moved = [];
     return why;
   }
-  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number }): string | null {
+  private itemOp(characterId: string, cmd: { op: string; item?: string; into?: string; slot?: string; qty?: number; from?: number; on?: number }): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Items are not available.';
     const SF = this.SF, EQ = SF.EQ, ch = a.ch, cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + '.'; };
     if (a.ghost) return 'Ghosts cannot handle items.';
@@ -1061,9 +1067,130 @@ export class World {
         this.inventoryChanged(a, true); return null;
       }
       case 'open': return this.openRemains(characterId, cmd.from);   // MP-03-03: looks, moves nothing
+      case 'use': return this.useItem(a, cmd.item, cmd.on);   // MP-05-03: a bandage, a potion, food
       case 'mergeall': { const n = EQ.mergeAll(ch.pack); if (n) this.inventoryChanged(a, true); return n ? null : 'Nothing to merge.'; }
       default: return 'Unknown item command.';
     }
+  }
+  /* ---------- using things: bandages, potions, food (MP-05-03, server/src/world/use.ts) ---------- */
+  private useOf(characterId: string) { let u = this.uses.get(characterId); if (!u) { u = newUse(); this.uses.set(characterId, u); } return u; }
+  /* the patient as SF.firstAidCheck sees it (game.js patientState): a character, alive or a ghost */
+  private patientOf(t: Actor) { const u = this.uses.get(t.characterId); return { ghost: t.ghost, poisoned: !!(u && u.poison), hp: Math.ceil(t.hp), max: this.SF.maxHp(t.ch), isPlayer: true }; }
+  private sightOf(a: Actor, t: Actor) { const p = this.populations.get(a.realmId); return !p || p.los(a.s.x, a.s.y, t.s.x, t.s.y); }
+  /* one of the named stack is used up (the stack the player chose, as game.js eat with a uid) */
+  private useUp(a: Actor, it: any) {
+    const pack = a.ch.pack; this.moved.push({ sid: it.sid, def: it.id, qty: 1, from: a.characterId });
+    if (it.qty > 1) it.qty--; else pack.items.splice(pack.items.indexOf(it), 1);
+    pack.ver = (pack.ver || 0) + 1;
+  }
+  private poisonOn(a: Actor, tier: number) {
+    const u = this.useOf(a.characterId), p = this.SF.poisonOnto(u.poison, tier, this.now); if (!p) return;
+    u.poison = p; this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisoned', tier });
+  }
+  /* item { op: 'use' }: game.js firstAid / useConsumable / eat on the server's own item. Returns a refusal reason or null. */
+  private useItem(a: Actor, sid: string | undefined, on: number | undefined): string | null {
+    const SF = this.SF, ch = a.ch, now = this.now;
+    const it = sid ? findSid(ch.pack.items, sid) : null; if (!it) return 'That item is not in your backpack.';
+    const kind = useKind(SF, it.id); if (!kind) return 'You cannot use that.';
+    const had = this.uses.get(a.characterId), u = this.useOf(a.characterId);
+    const keep = { hp: a.hp, mana: a.mana, stam: a.s.stam, u: structuredClone(u) };   // MP-01-04: the command undo restores the items; this, the rest
+    try {
+      if (kind === 'bandage') {
+        let t: Actor = a;
+        if (on !== undefined && on !== a.nid) { const o = this.byNid.get(on); if (!o || o.kind !== 'player' || o.realmId !== a.realmId || !o.ch) return 'Bandages treat you or another character. Choose one first.'; t = o; }
+        const self = t === a, d = self ? 0 : Math.max(0, Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) - USE.reachLag);
+        const c = SF.firstAidCheck(this.patientOf(t), { self, dist: d, bandages: SF.count(ch.pack, 'bandage'), busy: !!(u.band && u.band.healer === a.nid) });
+        if (!c.ok) return c.reason;
+        if (!self && !this.sightOf(a, t)) return 'You cannot reach your patient from here.';
+        this.useUp(a, it);
+        u.band = { id: (u.band ? u.band.id : 0) + 1, healer: a.nid, on: t.nid, self, kind: c.kind, t0: now, t1: now + c.time, slips: 0 }; u.hp = a.hp;
+        const who = self ? 'yourself' : t.info.name;
+        this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'begin', kind: c.kind, dur: c.time, t: t.nid, msg: `You begin applying a ${FA_WORD[c.kind]} to ${who} (${c.time} s).` });
+        if (!self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'tended', kind: c.kind, dur: c.time, a: a.nid, msg: `${a.info.name} begins to tend to you.` });
+      } else if (kind === 'potion') {
+        const c = SF.CONSUMABLES[it.id], why = potionRefusal(SF, it.id, u, now); if (why) { if (!had) this.uses.delete(a.characterId); return why; }
+        this.useUp(a, it); u.gap = now + SF.CONSUME_GAP; u.cd[c.fam] = now + c.cd;
+        let amt = 0, msg = 'You drink the ' + String(c.n).toLowerCase() + '.';
+        if (c.heal) { const b = a.hp; a.hp = Math.min(SF.maxHp(ch), a.hp + c.heal * SF.PROC.healMul(a, now)); amt = Math.round(a.hp - b); }   // a Deep Wound (MP-05-02) halves healing, as offline
+        if (c.stam) a.s.stam = Math.min(a.ctx.stamMax, a.s.stam + c.stam);
+        if (c.mana) a.mana = Math.min(SF.maxMana(ch), a.mana + c.mana);
+        if (c.cure && u.poison) { u.poison = null; u.immune = now + 1; msg = 'The antidote clears the poison.'; this.event(a.realmId, a.s.x, a.s.y, { k: 'cured', a: a.nid, t: a.nid }); }
+        a.dirty = true;
+        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', amt: amt || undefined, cd: c.cd, msg });
+        if (amt) this.event(a.realmId, a.s.x, a.s.y, { k: 'heal', a: a.nid, t: a.nid, amt, hp: Math.ceil(a.hp) });
+      } else {
+        const lvl = Math.min(4, Math.max(0, Math.floor(+it.poison || 0)));
+        this.useUp(a, it); u.fed = now + USE.fedFor;
+        this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'done', fed: USE.fedFor, msg: 'You eat. Out of combat you recover health faster for 5 minutes.' });
+        if (lvl) { this.poisonOn(a, lvl); this.sink(a, 'combat', { k: 'use', id: it.id, ph: 'note', msg: 'The food tastes strange…' }); }
+      }
+      this.inventoryChanged(a, true);
+      return null;
+    } catch (e) { a.hp = keep.hp; a.mana = keep.mana; a.s.stam = keep.stam; if (had) this.uses.set(a.characterId, keep.u); else this.uses.delete(a.characterId); throw e; }
+  }
+  /* each tick, for a character with something going on: a slip when a blow landed, poison, a bandage that is done */
+  private useStep(a: Actor) {
+    const u = this.uses.get(a.characterId); if (!u) return; const SF = this.SF, now = this.now;
+    if (u.band && u.band.healer !== a.nid) u.band = null;   // a new connection: the application ended with the old one
+    if (a.ghost) { u.band = null; u.poison = null; u.hp = -1; if (idle(u, now)) this.uses.delete(a.characterId); return; }   // death ends both (game.js playerDies)
+    if (u.band && u.hp >= 0 && a.hp < u.hp - 1e-9) {   // game.js slipBandage: any damage to the healer while it works
+      u.band.slips++; this.sink(a, 'combat', { k: 'use', id: 'bandage', ph: 'slip', slips: u.band.slips, msg: u.band.slips === 1 ? 'Your fingers slip!' : undefined });
+    }
+    if (u.poison && now >= u.poison.next) {
+      const p = u.poison; p.next = now + SF.POISON_GAP; const dmg = SF.POISON[p.tier] || 0;
+      this.event(a.realmId, a.s.x, a.s.y, { k: 'poison', t: a.nid, dmg, hp: Math.max(0, Math.ceil(a.hp - dmg)) });
+      this.damagePlayer(a, dmg, 'poison');
+      if (a.ghost) { u.poison = null; u.band = null; u.hp = -1; return; }
+      if (u.poison && --u.poison.ticks <= 0) { u.poison = null; this.sink(a, 'combat', { k: 'use', id: 'poison', ph: 'poisonfades', msg: 'The poison wears off.' }); }
+    }
+    u.hp = a.hp;
+    if (u.band && now >= u.band.t1) this.finishBandage(a, u);
+    if (idle(u, now)) this.uses.delete(a.characterId);
+  }
+  /* game.js finishFirstAid: the patient is checked again, then the treatment is resolved and teaches */
+  private finishBandage(a: Actor, u: UseState) {
+    const SF = this.SF, b = u.band!; u.band = null;
+    const o = b.self ? a : this.byNid.get(b.on), t = o && o.kind === 'player' && o.ch && o.realmId === a.realmId ? o : null;
+    const tell = (msg: string, x: object = {}) => this.sink(a, 'combat', Object.assign({ k: 'use', id: 'bandage', ph: 'done', kind: b.kind, msg }, x));
+    if (!t) return tell('Your patient is gone; the bandage is wasted.');
+    const who = b.self ? 'yourself' : t.info.name, Who = capFirst(who);
+    if (!b.self && (Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) > SF.FIRST_AID.range + USE.reachLag || !this.sightOf(a, t))) return tell(`${Who} moved out of reach; the ${FA_WORD[b.kind]} is wasted.`);
+    const st = this.patientOf(t), now = SF.firstAidKind(st);
+    if (now !== b.kind) return tell(b.kind === 'res' ? `${Who} is no longer a ghost.` : now === 'res' ? `${Who} died before you finished.` : now === 'cure' ? `${Who} was poisoned before you finished; this bandage was for wounds.` : now === 'heal' ? 'The poison is already gone; this bandage was for poison.' : `${Who} no longer needs treatment.`);
+    const ch = a.ch, real = b.kind !== 'heal', K = SF.SK;
+    const heal = real ? K.base(ch, 'healing') : K.value(ch, 'healing'), ana = real ? K.base(ch, 'anatomy') : K.value(ch, 'anatomy');   // cure and resurrection: the 60/60 and 80/80 thresholds read real skill
+    const r = SF.firstAidResolve({ kind: b.kind, heal, ana, slips: b.slips, missing: st.max - st.hp }, this.crng);
+    if (r.chance > 0) {   // each real treatment teaches (game.js: skillCheck 0-120 on Healing and Anatomy)
+      const learned: Learned[] = [], ctx = { rng: this.crng, now: this.now, target: 'p' + t.nid, locks: ch.statLocks };
+      for (const k of ['healing', 'anatomy']) { const bf = { str: ch.str, dex: ch.dex, int: ch.int }; note(SF, ch, bf, k, K.check(ch, k, USE.learnWindow[0], USE.learnWindow[1], ctx).learn, learned); }
+      this.learned(a, learned);
+    }
+    const sl = slipNote(b.slips), told = (m: string) => { if (!b.self) this.sink(t, 'combat', { k: 'use', id: 'bandage', ph: 'done', kind: b.kind, a: a.nid, msg: m }); };
+    if (b.kind === 'heal') {
+      if (!r.success) return tell(`You fail to stop the bleeding${sl}.`, { t: t.nid });
+      const before = t.hp; t.hp = Math.min(st.max, t.hp + Math.max(1, Math.round(r.amount * SF.PROC.healMul(t, this.now)))); t.dirty = true; const amt = Math.round(t.hp - before);
+      this.event(t.realmId, t.s.x, t.s.y, { k: 'heal', a: a.nid, t: t.nid, amt, hp: Math.ceil(t.hp) });
+      told(`${a.info.name} heals you for ${amt} HP.`);
+      return tell(r.note === 'barely' ? `You apply the bandage, but it barely helps${sl}.` : `You heal ${who} for ${amt} HP${sl}.`, { t: t.nid, amt });
+    }
+    if (b.kind === 'cure') {
+      if (r.note === 'unskilled') return tell('Curing poison needs 60 Healing and 60 Anatomy. The bandage does nothing.');
+      if (!r.success) return tell(`You fail to cure the poison${sl}.`, { t: t.nid });
+      const tu = this.uses.get(t.characterId); if (tu) { tu.poison = null; tu.immune = this.now + 1; }
+      this.event(t.realmId, t.s.x, t.s.y, { k: 'cured', a: a.nid, t: t.nid });
+      told(`${a.info.name} cures you of poison.`);
+      return tell(`You cure ${who} of poison${sl}.`, { t: t.nid });
+    }
+    if (r.note === 'unskilled') return tell('Resurrection needs 80 Healing and 80 Anatomy. The ghost stays a ghost.');
+    if (!r.success) return tell(`You fail to bring ${who} back${sl}.`, { t: t.nid });
+    this.restore(t, a.info.name);
+    return tell(`You bring ${who} back to life${sl}.`, { t: t.nid });
+  }
+  /* a ghost restored where it stands (a bandage, MP-05-03), as at a shrine: 25 % health, 20 % stamina and mana */
+  private restore(a: Actor, by: string) {
+    const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
+    a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: a.info.name, by });
   }
   /* ---------- gathering (MP-04-05 resource nodes, MP-05-04 mining, lumberjacking, foraging, fishing) ----------
      A client names a tile (gather { op: 'start' | 'survey' | 'stop', x, y }); the server checks it as game.js startGather /

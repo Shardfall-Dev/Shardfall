@@ -53,7 +53,7 @@ function ensure() {
 function onRunning() {
   if (!ctx || ctx.state !== 'running') return;
   if (!warmed) { warmed = true; for (const f of unlockFns) { try { f(ctx); } catch (e) { console.error(e); } } }
-  musicApply(); prefetchTakes();
+  musicApply(); if (inWorld) prefetchTakes();
 }
 for (const t of ['pointerdown', 'touchstart', 'touchend', 'mousedown', 'keydown', 'click']) document.addEventListener(t, ensure, true);
 document.addEventListener('visibilitychange', () => {
@@ -67,6 +67,10 @@ function b64bytes(s) { const bin = atob(s), u = new Uint8Array(bin.length); for 
    The queue waits while the page is hidden or the device offline (no phone data spent in the background, no load
    started into a dead network) and its fetches are aborted when the page is left: a fetch the browser cuts off by a
    navigation fails noisily (Safari/WebKit logs "… due to access control checks" for each), an aborted one quietly. */
+/* no game sound downloads before a world runs (API.inWorld): the sign-in and creator screens need none, and the
+   email-confirmation link navigates away from them; WebKit cancels a page's loads before its pagehide fires, so the
+   abort below could not stop those fetches failing noisily ("… due to access control checks"). */
+let inWorld = false; const warmWait = [];
 const takeBytes = new Map();     // web path -> Promise of bytes
 function webBytes(url, signal) { let p = takeBytes.get(url); if (!p) { p = fetchBytes(url, signal); takeBytes.set(url, p); p.catch(() => takeBytes.delete(url)); } return p; }
 let prefetched = false, pfQueue = [], pfStop = null, pfIdle = 0;
@@ -163,7 +167,9 @@ const API = {
   get ctx() { return ctx; }, get muted() { return muted; }, get musicBus() { return musicBus; }, rand, ensure,
   has: ev => !!MAN.events[ev], version: MAN.releaseVersion,
   onUnlock(f) { unlockFns.push(f); if (warmed) f(ctx); },
-  warm(evs) { if (!ctx) return; for (const ev of evs) if (MAN.events[ev]) load(takeFor(ev, 'warm')); },
+  warm(evs) { if (!ctx) return; if (!inWorld) { warmWait.push(evs); return; } for (const ev of evs) if (MAN.events[ev]) load(takeFor(ev, 'warm')); },
+  /* the game calls this when a world (offline or online) starts: warming and the take prefetch may begin */
+  inWorld() { if (inWorld) return; inWorld = true; for (const evs of warmWait.splice(0)) API.warm(evs); if (ctx && ctx.state === 'running') prefetchTakes(); },
   /* play(ev, o): o.pos {x,y} world point (omit for UI and the player's own centred sounds) · o.ent emitter
      o.range culling distance (default 18, large impacts 28) · o.gain extra gain · o.prio · o.key emitter key
      o.peakIn seconds until the take's loudest moment should land (swings) · o.delay seconds · o.valid() keeps a

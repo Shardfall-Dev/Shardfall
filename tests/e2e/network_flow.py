@@ -155,7 +155,8 @@ async def main():
                 B = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True, has_touch=True,
                                         user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
             pa, pb = await A.new_page(), await B.new_page(); errors = []
-            # leaving a page (the sign-in link) no longer fails its sound downloads: audio.js aborts them on pagehide (PR #293).
+            # leaving a page (the sign-in link) no longer fails its sound downloads: audio.js downloads none before a world runs
+            # (SFXA.inWorld; WebKit cuts a page's loads before pagehide, so the abort on pagehide alone raced) and aborts them on pagehide.
             # a sound file the phone was fetching when its network was cut fails to load (WebKit reports it as a page error,
             # "… due to access control checks"), sometimes a few seconds after the line is back: ignored only while a cut
             # (switch, offline, long background) is on and for CUT_GRACE seconds after it ends, never in the clean phases
