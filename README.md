@@ -183,7 +183,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
-## vNEXT — Online: magic, first group (MP-05-06)
+## v0.176 — Online: magic, first group (MP-05-06)
 
 Online, spells are cast on the server (`docs/server/MAGIC.md`). **Spells** on the online bar opens your spellbook; Cast (or Read for a scroll) prepares, the server holds the spell for 30 s, and a tap on a creature, a person or yourself releases it. Esc or the Cancel button lets it go.
 
