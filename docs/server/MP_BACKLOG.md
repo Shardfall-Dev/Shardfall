@@ -164,7 +164,7 @@ conservation check.
 | MP-05-02 | Weapon procs (49 weapons, one automatic proc each) | Sonnet medium | Shared rules already exist offline |
 | MP-05-03 | Use and consumables: bandages, potions, food | Sonnet medium | `use` is reserved today |
 | MP-05-04 | Gathering: mining, lumberjacking, fishing with node contention, tool wear, capacity | Opus medium | **DONE (vNEXT)**: [GATHERING.md](GATHERING.md), `gather` command, foraging too, survey; dungeon ore online once MP-05-09 opens the levels' creatures (the ore already works there). Not online: quest hooks, carving |
-| MP-05-05 | Crafting: every registry recipe, quality, maker mark, failure consumption, repairs | Opus medium | |
+| MP-05-05 | Crafting: every registry recipe, quality, maker mark, failure consumption, repairs | Opus medium | **DONE (vNEXT)**: stations exported with the resource layer (`server/data/resources.json` `stations`); `craft { op: 'make' \| 'repair' \| 'stop' }`, each attempt one command, saved and journaled (`craft.<skill>`). Docs `docs/server/CRAFTING.md`, tests `tests/server/unit/craft.test.ts`. Open: quest hooks, campfires, mana regeneration (MP-05-06) |
 | MP-05-06 | Magery: 64 spells by target type, mana and regeneration, reagents, 30 s precast hold, LOS, resist, fields, summons, travel | Opus medium (+ Sonnet per group) | |
 | MP-05-07 | Taming and pets | Opus medium | ownership + persistence |
 | MP-05-08 | Thief and bard skills | Opus medium | need law (MP-04-03) |
