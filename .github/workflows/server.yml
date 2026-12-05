@@ -68,6 +68,12 @@ jobs:
           E2E_WEBKIT: '1'
         run: |
           python3 tests/e2e/online_flow.py
+      - name: Phone on a bad network (latency, network switch, offline, background)
+        env:
+          E2E_SHOTS: ${{ runner.temp }}/e2e-shots
+          E2E_WEBKIT: '1'
+        run: |
+          python3 tests/e2e/network_flow.py
       - name: Production image builds and loads the game rules
         run: |
           docker build -f server/Dockerfile -t shardfall-server .
