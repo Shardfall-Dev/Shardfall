@@ -1,6 +1,6 @@
 /* MP-05-06b magic online, the travel spells (server/src/world/travel.ts, World.travel): Blink Step, Mark Rune and Rune Recall as
    src/magic.js effectOn 'movement', runeSpell and travelCheck. A release names a point (x, y) or a rune (its item id); a refusal
-   leaves the spell held; Rune Gate is still refused at preparation. */
+   leaves the spell held. Rune Gate (MP-05-06b gates) opens a realm-shared pair of mouths; gate { id } steps through. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path = require('node:path');
@@ -13,7 +13,7 @@ import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/
 import { loadResources } from '../../../server/src/world/gather';
 import { rowsOf } from '../../../server/src/world/items';
 import { ONLINE_EFFECTS, onlineSpell } from '../../../server/src/world/magic';
-import { TRAVEL, markName, inPocket } from '../../../server/src/world/travel';
+import { TRAVEL, GATE, markName, inPocket } from '../../../server/src/world/travel';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -51,11 +51,11 @@ const runes = (a: Actor) => a.ch.pack.items.filter((it: any) => it.id === 'rune'
 const moveTo = (w: World, a: Actor, x: number, y: number) => { a.s.x = x; a.s.y = y; (w as any).place(a); };
 const spellEv = (out: [Actor, string, any][], id: string) => out.filter(m => m[1] === 'combat' && m[2].k === 'spell' && m[2].id === id && !m[2].ph).map(m => m[2]);
 
-test('Blink Step, Mark Rune and Rune Recall are online; Rune Gate is still refused at preparation, nothing spent', () => {
-  for (const id of ['magery.22', 'magery.32', 'magery.45']) assert.ok(onlineSpell(MG.SPELL[id]), id);
-  assert.ok(ONLINE_EFFECTS.has('travel') && !onlineSpell(MG.SPELL['magery.52']), 'Rune Gate shares the effect kind but stays offline');
+test('Blink Step, Mark Rune, Rune Recall and Rune Gate are online', () => {
+  for (const id of ['magery.22', 'magery.32', 'magery.45', 'magery.52']) assert.ok(onlineSpell(MG.SPELL[id]), id);
+  assert.ok(ONLINE_EFFECTS.has('travel'));
   const { w } = world(); const o = openPatch(3); const a = join(w, 'Ilse', o.x, o.y); pop(w).clear();
-  const mana = a.mana; assert.match(w.cast('Ilse', { op: 'prep', spell: 'magery.52' })!, /^Rune Gate is not online yet/); assert.equal(a.mana, mana);
+  assert.equal(w.cast('Ilse', { op: 'prep', spell: 'magery.52' }), null, 'GM Magery prepares Rune Gate'); w.cast('Ilse', { op: 'cancel' }); a.mg.readyAt = 0;
   assert.equal(w.cast('Ilse', { op: 'prep', spell: 'magery.45' }), null); steps(w, Math.ceil(MG.SPELL['magery.45'].prep / MV.STEP) + 1);
   assert.ok(a.mg.held && a.mg.held.id === 'magery.45', 'GM Magery holds Mark Rune');
 });
@@ -158,4 +158,49 @@ test('Blink Step: up to 9 m to open ground in sight; out of range, blocked, occu
   moveTo(w, a, unseen!.a.x, unseen!.a.y);
   assert.equal(w.cast('Ilse', { op: 'release', x: unseen!.b.x, y: unseen!.b.y }), 'No line of sight. The spell is still held.');
   assert.ok(a.mg.held, 'still held after the refusals');
+});
+
+test('the realtime protocol carries gate { id } and refuses anything else', () => {
+  const env = (p: object) => JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'gate', p });
+  assert.equal(P.parseClient(env({ id: 3 })).ok, true);
+  for (const p of [{}, { id: 0 }, { id: -1 }, { id: 'a' }, { id: 1.5 }, { id: 2, x: 1 }]) assert.equal(P.parseClient(env(p)).ok, false, JSON.stringify(p));
+});
+
+test('Rune Gate: a pair of mouths for the realm; anyone in a mouth steps through to beside the far one, both ways, until it closes', () => {
+  const { w, out } = world(); const o = openPatch(3); const far = openPatch(3, { x: o.x + 200 < 2200 ? o.x + 200 : 700, y: o.y + 100 < 1300 ? o.y + 100 : 400 });
+  const a = join(w, 'Ilse', far.x, far.y); pop(w).clear();
+  const [r1, r2] = runes(a);
+  holdNow(w, a, 'magery.45'); assert.equal(w.cast('Ilse', { op: 'release', rune: r1.sid, name: 'Home' }), null);
+  moveTo(w, a, o.x, o.y);
+  holdNow(w, a, 'magery.52'); assert.equal(w.cast('Ilse', { op: 'release', rune: r2.sid }), 'That rune is blank. Mark it first. The spell is still held.');
+  const b = join(w, 'Brann', o.x + 20, o.y);   // another character in the realm, out of view
+  out.length = 0; assert.equal(w.cast('Ilse', { op: 'release', rune: r1.sid }), null);
+  assert.equal(a.mg.held, null, 'released'); assert.equal(a.s.x, o.x, 'the caster stays');
+  const opened = out.filter(m => m[1] === 'combat' && m[2].k === 'gate');
+  assert.deepEqual(opened.map(m => m[0].characterId).sort(), ['Brann', 'Ilse'], 'everyone in the realm hears the gate open');
+  const ev = opened[0][2]; assert.equal(ev.by, a.nid); assert.equal(ev.ttl, MG.GATE_LIFE);
+  assert.deepEqual(ev.b, [Math.round(far.x * 100) / 100, Math.round(far.y * 100) / 100]);
+  assert.deepEqual(w.gatesOpen('realm'), [{ id: ev.id, a: ev.a, b: ev.b, ttl: ev.ttl }], 'the welcome and a resync carry it');
+  assert.equal(w.stats.gatesOpened, 1);
+  /* not standing in a mouth, or no such gate */
+  assert.equal(w.gate('Brann', ev.id), 'The gate is no longer there.');
+  assert.equal(w.gate('Ilse', ev.id + 7), 'The gate is no longer there.');
+  /* Brann walks into the near mouth and steps through; he lands beside the far mouth, on free legal ground */
+  moveTo(w, b, o.x + .3, o.y); out.length = 0; b.armed = 2;
+  assert.equal(w.gate('Brann', ev.id), null);
+  const dB = Math.hypot(b.s.x - far.x, b.s.y - far.y); assert.ok(dB >= .6 && dB <= GATE.LAND_RINGS[GATE.LAND_RINGS.length - 1] + .01, 'beside the far mouth: ' + dB);
+  assert.ok(COL.canStand(T.world, b.s.x, b.s.y)); assert.equal(b.armed, 0);
+  const steps2 = spellEv(out.filter(m => m[0] === b), 'magery.52'); assert.deepEqual(steps2.map(e => e.end).sort(), [0, 1], 'the traveller sees both ends'); assert.ok(spellEv(out.filter(m => m[0] === a), 'magery.52').some(e => e.end === 0), 'the caster at the near mouth sees him go'); assert.equal(steps2[0].gate, ev.id);
+  /* the caster follows and does not land on Brann */
+  assert.equal(w.gate('Ilse', ev.id), null); assert.ok(Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) >= TRAVEL.OCCUPIED, 'not on top of Brann');
+  /* back the other way, from the far mouth */
+  moveTo(w, a, far.x + .2, far.y); assert.equal(w.gate('Ilse', ev.id), null); assert.ok(Math.hypot(a.s.x - o.x, a.s.y - o.y) <= 2.3, 'back at the near mouth');
+  /* a ghost or an overweight traveller is refused and stays */
+  moveTo(w, b, far.x, far.y); b.ghost = true; assert.equal(w.gate('Brann', ev.id), 'Ghosts cannot travel this way.'); b.ghost = false;
+  const ingot = SF.newItem('ironbar', 2000); b.ch.pack.items.push(ingot); assert.equal(w.gate('Brann', ev.id), 'You are carrying too much to travel.'); b.ch.pack.items.splice(b.ch.pack.items.indexOf(ingot), 1);
+  assert.equal(b.s.x, far.x);
+  /* it closes after GATE_LIFE */
+  steps(w, Math.ceil(MG.GATE_LIFE / MV.STEP) + 1);
+  assert.equal(w.gate('Brann', ev.id), 'The gate is no longer there.'); assert.deepEqual(w.gatesOpen('realm'), []);
+  assert.equal(w.stats.gateSteps, 3);
 });

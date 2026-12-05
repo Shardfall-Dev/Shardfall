@@ -42,7 +42,7 @@ import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, sur
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { areaBases } from './magic';   // MP-05-06b, the areas
-import { TRAVEL, TRAVEL_EFFECTS, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark } from './travel';
+import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
@@ -217,6 +217,8 @@ export class World {
   /* MP-05-01b: each realm walks on its own view of the terrain (COL.view): the ground is shared, the doors are the realm's */
   private realmWorlds = new Map<string, COL.World>();
   private doorCd = new Map<string, number>();
+  private gates = new Map<string, Gate[]>();   // MP-05-06b: the realm's open Rune Gates (travel.ts), live state, not saved
+  private gateSeq = 0;
   /* MP-05-09b: each realm's chests by tile (server/src/world/chests.ts), the mimics that are awake, the levers thrown */
   private chestsBy = new Map<string, Map<string, ChestState>>();
   private mimics = new Map<Creature, { realm: string; key: string }>();
@@ -228,7 +230,7 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
@@ -865,6 +867,14 @@ export class World {
       if (!validMark(r.it.mark)) return 'That rune is blank. Mark it first.' + held;
       to = { x: r.it.mark.x, y: r.it.mark.y };
       const why = travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, to); if (why) return why + held;
+      if (sp.id === GATE_SPELL) {   // Rune Gate: the caster stays; a pair of mouths opens for everyone in the realm (gate)
+        g.held = null; g.readyAt = this.now + MG.RECOVERY;
+        this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+        const gt: Gate = { id: ++this.gateSeq, a: { x: a.s.x, y: a.s.y }, b: to, until: this.now + MG.GATE_LIFE, by: a.nid };
+        const list = this.gatesOf(a.realmId); list.push(gt); this.stats.gatesOpened++;
+        const ev = this.gatePayload(gt); for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'combat', ev);
+        return null;
+      }
     }
     g.held = null; g.readyAt = this.now + MG.RECOVERY;
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
@@ -1124,6 +1134,33 @@ export class World {
     for (const v of this.actors.values()) if (v.viewing && v.realmId === a.realmId) this.sink(v, 'door', { i, open, by: a.nid });
     return null;
   }
+  /* MP-05-06b — Rune Gate (travel.ts). gate(): a character standing in a mouth of open gate id steps through it (the page asked
+     "Step through?"). As magic.js stepGate: the gate still open, the traveller within GATE.REACH of a mouth, travelCheck for the far
+     mouth (a ghost, overweight or rooted is refused, and stays); then the traveller lands beside the far mouth (landingSpot) and is
+     seen at both ends as Recall is (spell { a, id, from, to, end, gate }). Anyone may use any gate in their realm. */
+  gate(characterId: string, id: number): string | null {
+    const a = this.actors.get(characterId); if (!a || !this.terrain) return 'Not available.';
+    const gt = this.gatesOf(a.realmId).find(x => x.id === id); if (!gt) return 'The gate is no longer there.';
+    const m = mouthOf(gt, a.s.x, a.s.y); if (!m) return 'The gate is no longer there.';
+    const w = this.worldOf(a.realmId), SF = this.SF;
+    const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, m.to) : null; if (why) return why;
+    const pop = this.populations.get(a.realmId), pockets = this.res?.pockets || [];
+    const to = landingSpot(w, pockets, m.to, (x, y) => !pop || pop.los(m.to.x, m.to.y, x, y), (x, y) => { let n = false; this.near(a.realmId, x, y, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) n = true; }); return n; });
+    const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
+    const ev = { k: 'spell', a: a.nid, t: a.nid, id: GATE_SPELL, from, to: dest, gate: gt.id };
+    this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
+    a.s.x = to.x; a.s.y = to.y; a.inputs = []; a.armed = 0; a.changed = true; a.dirty = true; this.place(a); this.stats.gateSteps++;
+    this.event(a.realmId, to.x, to.y, Object.assign({ end: 1 }, ev));
+    return null;
+  }
+  /* the open gates of a realm (expired ones dropped), and what the welcome and a resync carry of them */
+  private gatesOf(realmId: string): Gate[] {
+    let l = this.gates.get(realmId); if (!l) this.gates.set(realmId, l = []);
+    for (let i = l.length - 1; i >= 0; i--) if (l[i].until <= this.now) l.splice(i, 1);
+    return l;
+  }
+  private gatePayload(gt: Gate) { const r = (v: number) => Math.round(v * 100) / 100; return { k: 'gate', id: gt.id, a: [r(gt.a.x), r(gt.a.y)], b: [r(gt.b.x), r(gt.b.y)], ttl: Math.round((gt.until - this.now) * 10) / 10, by: gt.by }; }
+  gatesOpen(realmId: string) { return this.gatesOf(realmId).map(gt => { const p = this.gatePayload(gt); return { id: p.id, a: p.a, b: p.b, ttl: p.ttl }; }); }
   /* the doors that stand closed in a realm (for the welcome and a resync) */
   doorsShut(realmId: string): number[] { if (!this.terrain) return []; const w = this.worldOf(realmId), out: number[] = []; for (let i = 0; i < w.shut.length; i++) if (w.shut[i]) out.push(i); return out; }
   /* every body of a realm within r of a point, in the grid */
