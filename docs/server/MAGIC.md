@@ -149,8 +149,33 @@ at `prep` (`OFFLINE_SPELLS`); it is the next travel PR.
   each end (a ring for a rune, a puff for Blink Step); Mark Rune is told to the caster alone (`spell { a, t: a, id, mark: name }`)
   with the new inventory. No combat travel lock (it was never set offline either); no pets travel along (pets are not online yet).
 
+## Containers (MP-05-06b)
+
+`server/src/world/containers.ts` (`chestAt`, `chestSpell`, `runeBurst`) and `World.chestCast` / `World.springRune`, as `src/magic.js`
+chestSpell and springRuneTrap with game.js liftLid. They work on the world's chests (MP-05-09b, `docs/server/DUNGEON_DEVICES.md`).
+
+- `release { x, y }`: a point within the spell's 9 m (+0.5 m for lag) and in the caster's sight; the chest is the one whose centre is
+  nearest the point within 1.4 m (a woken mimic's chest is not there). No chest there, out of range or out of sight: refused, still
+  held. The page aims like a ground spell (the range ring and the pointer ring) and says "Tap a chest".
+- **Rune Trap** (`trap`): one spark on the latch (`ChestState.rtrap`: the caster's Magery and Evaluating Intelligence, and who set it);
+  a second is told "already" and spends the spell. It fires the next time the lid lifts (after an ordinary trap) or the open chest is
+  looked into: `MG.rollBase('magery.13')` at the trapper's Magery, `half_then_focus` against the victim's Resisting Spells. Until the
+  PvP contract (MP-07-00) it harms only the character who set it; on anyone else it bursts harming no one.
+- **Unravel Trap** (`disarm`): pulls the spark. Ordinary chest traps stay Remove Trap's (MP-05-09c), as offline.
+- **Arcane Lock** (`lock`): seals only a container its caster owns, and no world chest is anyone's: refused, still held.
+- **Open Seal** (`unlock`): with Magery at least 20 / 40 / 70 for the first / second / third tier (`CONTAINERS.MLOCK_REQ`, the book's
+  40 and 70), the chest's lock is undone for 10 minutes (`ChestState.unsealed`): the next `chest { op: 'open' }` by anyone in reach
+  lifts the lid with no lockpick and no pick time, and an armed trap still fires (SF-QA-011). Too weak: `res: 'strong'` with `need`,
+  the spell is spent. An open chest or a lock already undone is told so (spent). A relock clears it.
+- **Far Hand** (`object_use`): touches the latch from afar; a rune trap there fires (on whoever stands within 1 m of the latch, under
+  the same MP-07-00 limit), otherwise nothing happens. It never lifts a lid or takes loot.
+- Events, to everyone in view of the chest: `spell { a, id, chest: [x, y], res, need?, sprung? }` (`res`: set, already, pulled, none,
+  unsealed, undone, open, strong, touch) and, when a spark fires, `trap { x, y, how: 'rune', t?, dmg?, resisted? }`. Rune traps and
+  undone locks are the realm's live chest state, not saved (like the traps rolled since the start). Tests
+  `tests/server/unit/chest-spells.test.ts`.
+
 Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): Mass Banishment (with the
-summons), fields and walls (Venom Field too), summons, Rune Gate, containers (traps, locks), Conjure Rations, Night Sight,
+summons), fields and walls (Venom Field too), summons, Rune Gate, Conjure Rations, Night Sight,
 concealment, Restore Life; learning a scroll into the book;
 active meditation; hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
