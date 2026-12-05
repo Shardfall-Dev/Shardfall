@@ -90,11 +90,12 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'cast'];
+  P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open'];
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door'];   // notice: a Game Master message to everyone online (v0.44)
-  P.RESERVED = ['teleport', 'position', 'attack', 'cast', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
+  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -136,6 +137,15 @@
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
     door: p => !onlyKeys(p, ['i', 'open']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 100000) ? 'i must be a door index' : typeof p.open !== 'boolean' ? 'open must be true or false' : null,
+    cast: p => {
+      if (!onlyKeys(p, ['op', 'spell', 'scroll', 'nid']) || !P.CAST_OPS.includes(p.op)) return 'op must be one of ' + P.CAST_OPS.join(', ');
+      if (has(p, 'spell') && !(typeof p.spell === 'string' && /^[a-z0-9_.]{1,24}$/.test(p.spell))) return 'spell must be a spell id';
+      if (has(p, 'scroll') && typeof p.scroll !== 'boolean') return 'scroll must be true or false';
+      if (has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be a positive whole number';
+      if (p.op === 'prep' && !has(p, 'spell')) return 'prep needs spell';
+      if (p.op === 'release' && !has(p, 'nid')) return 'release needs nid';
+      return null;
+    },
     resurrect: p => !onlyKeys(p, ['at']) || (p.at !== 'shrine' && p.at !== 'bound') ? "at must be 'shrine' or 'bound'" : null,
     move: p => {
       if (!onlyKeys(p, ['inputs']) || !Array.isArray(p.inputs)) return 'inputs must be an array';

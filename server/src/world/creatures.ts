@@ -39,6 +39,9 @@ export interface Species {
   /* MP-05-09, the dungeon bosses (game.js aiMon / monStrike): a broken ward re-forms wardEvery seconds later; a second, ranged
      attack (a bolt) at whoever stands out of reach but within range; loot: rare drops by chance (game.js killMon) */
   wardEvery?: number; ranged2?: { dmg: number[]; range: number; tele: number; magic?: number };
+  /* MP-05-06: magic numbers (game.js MON): the circle of a creature's own ranged spell (the ash wisp's fire), its Resisting
+     Spells (else diff − 15) and its mind for a Mindburst (else 20 + 0.6 diff) */
+  magic?: number; resist?: number; int?: number;
   loot?: Record<string, number[]>; purse?: number[]; rare?: [string, number][];
   f?: string; hours?: string; temper?: string; hear?: number; terr?: number; pur?: number; flight?: number; social?: string; grp?: number[];
   resp?: number; cour?: number; nv?: number; night?: boolean; flee?: number; boss?: boolean;
@@ -73,8 +76,8 @@ export interface CreatureHost {
   creaturesNear(realmId: string, x: number, y: number, r: number, fn: (c: Creature) => void): void;
   activeCreatures(realmId: string, r: number, fn: (c: Creature) => void): void;
   /* combat: a creature's blow lands on a character (resolved by the world with the shared rules); events go to those in view.
-     dmg: another damage range than the species' own (a boss's bolt, MP-05-09) */
-  creatureStrikes(c: Creature, playerNid: number, dmg?: number[]): void;
+     dmg: another damage range than the species' own (a boss's bolt, MP-05-09); magic: the bolt is a spell of that circle (MP-05-06) */
+  creatureStrikes(c: Creature, playerNid: number, dmg?: number[], magic?: number): void;
   event(realmId: string, x: number, y: number, payload: object): void;
 }
 
@@ -270,7 +273,7 @@ export class Population {
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       const b = this.bolts[i]; if (b.at > this.t) continue; this.bolts.splice(i, 1);
       const p = this.host.playerByNid(b.nid), r2 = b.c.d.ranged2;
-      if (p && !p.ghost && r2 && Math.hypot(p.s.x - b.x, p.s.y - b.y) < BOLT_DODGE) { this.stats.strikes++; this.host.creatureStrikes(b.c, b.nid, r2.dmg); }
+      if (p && !p.ghost && r2 && Math.hypot(p.s.x - b.x, p.s.y - b.y) < BOLT_DODGE) { this.stats.strikes++; this.host.creatureStrikes(b.c, b.nid, r2.dmg, r2.magic); }
       else this.host.event(this.realmId, b.x, b.y, { k: 'dodged', a: b.c.nid, t: b.nid, x: b.x, y: b.y });
     }
   }
