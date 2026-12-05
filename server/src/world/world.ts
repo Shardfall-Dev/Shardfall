@@ -38,6 +38,7 @@ import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wor
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
+import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, type Casting } from './magic';
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, type UseState } from './use';
 
@@ -61,7 +62,10 @@ export interface Actor {
   /* MP-05-02 (weapon procs): timed statuses and crowd-control diminishing returns a creature's weapon left on this character
      (SF.PROC wfx / ccr), how long a Paralyzing Blow holds it, and the weapon object last in hand (a change locks procs) */
   wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
+  /* MP-05-05: a crafting batch or a repair under way (game.js P.batch / the 'repair' task; still: moving or a blow ends it) */
+  craft?: CraftBatch | null;
 }
+export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
@@ -201,13 +205,14 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
     if (opts.economy && opts.combat) this.eco = opts.economy;
     if (opts.resources && opts.combat) this.res = opts.resources;
     if (opts.combat && opts.creatures) { this.SF = opts.combat.SF; this.crng = opts.creatures.sim.stream(opts.combat.seed ?? 2026, 'combat'); }
+    if (this.SF && this.SF.SK.addInscription) this.SF.SK.addInscription();   // MP-05-05: the Inscription recipes, as the game adds them once the spellbook is loaded
     const each = (realmId: string, x: number, y: number, r: number, fn: (b: Body) => void) => {
       const span = Math.ceil(r / CELL), cx = Math.floor(x / CELL), cy = Math.floor(y / CELL), r2 = r * r;
       for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
@@ -328,7 +333,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; } }
+  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -382,6 +387,8 @@ export class World {
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
+      // 1a''. crafting attempts and repairs finish (MP-05-05)
+      if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -432,6 +439,7 @@ export class World {
   get combatOn() { return !!this.SF; }
   get economyOn() { return !!(this.SF && this.eco); }
   get gatherOn() { return !!(this.SF && this.res && this.terrain); }
+  get craftOn() { return !!(this.SF && this.res && this.res.stations.length); }
   /* a 'combat' event for everyone viewing within the view radius of a point */
   event(realmId: string, x: number, y: number, payload: object) {
     const r2 = this.viewRadius * this.viewRadius;
@@ -1278,6 +1286,7 @@ export class World {
     const st = s.skill === 'fishing' ? null : this.nodesOf(a.realmId)!.stock(s, this.now, this.rng);
     const why = cmd.op === 'survey' ? refuseSurvey(this.SF, a.ch, s, st!) : refuseStart(this.SF, a.ch, s, st);
     if (why) { if (a.task) this.endTask(a, null); return why; }
+    if (a.craft) this.endCraft(a, null);   // MP-05-05: one task at a time (game.js P.task): a stroke replaces a batch
     this.startTask(a, cmd.op === 'survey' ? 'survey' : 'gather', s, 0);
     return null;
   }
@@ -1331,6 +1340,93 @@ export class World {
   }
   private refillStep() {
     for (const [realm, n] of this.nodes) for (const [x, y] of n.refilled(this.now)) { this.stats.nodesRefilled++; this.event(realm, x + .5, y + .5, { k: 'node', x, y, empty: false }); }
+  }
+  /* ---------- crafting (MP-05-05: smelting, every registry recipe, quality, the maker's mark, failures, repairs) ----------
+     A client names a recipe, its materials, how many to make (1-20) and whether exceptional pieces carry its mark
+     (craft { op: 'make', rid, n, mat?, sec?, mark? }), or an item to mend (craft { op: 'repair', item }), or ends the work
+     (craft { op: 'stop' }). The server checks what game.js startCraft checks (alive, not in combat, the station in reach, the
+     tool, the skill, the inputs, for Inscription the spellbook and the mana) and starts the batch. Each attempt, when its time is
+     up, is checked again and resolved on the shared rules (server/src/world/craft.ts attempt) as one command (all or nothing,
+     MP-01-04): inputs and piece, the tool's use, the skill; saved at once with one journal row (op 'craft.<skill>'). The batch
+     goes on while the character stays and nothing hits them; moving, a blow, a ghost, a stairway or running short ends it. */
+  private craftItemOf(ch: any, sid: string | undefined) { if (!sid) return null; return findSid(ch.pack.items, sid) || Object.values(ch.equip || {}).find((e: any) => e && e.sid === sid) || null; }
+  craft(characterId: string, cmd: CraftCmd): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.craftOn) return 'Crafting is not available.';
+    if (cmd.op === 'stop') { if (a.craft) this.endCraft(a, null); return null; }
+    if (a.ghost) return 'Ghosts cannot craft.';
+    if (this.now - a.lastCombat < CRAFT.combat) return 'Not while you are in combat.';
+    const SF = this.SF, st = this.res!.stations;
+    if (cmd.op === 'repair') {
+      const it = this.craftItemOf(a.ch, cmd.item), why = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (why) return why;
+      this.beginCraft(a, { op: 'repair', rid: '', mat: null, sec: null, mark: false, item: cmd.item, left: 1, made: 0 }, SF.CRAFT_TIME, 0);
+      return null;
+    }
+    if (cmd.op !== 'make') return 'Unknown craft command.';
+    const p = planFor(SF, a.ch, cmd); if (typeof p === 'string') return p;
+    const why = refuseCraft(SF, a.ch, p, stationFor(st, p.r, a.s.x, a.s.y), a.mana); if (why) return why;
+    const n = Math.max(1, Math.min(CRAFT.maxBatch, Math.floor(cmd.n ?? 1)));
+    this.beginCraft(a, { op: 'make', rid: p.r.id, mat: p.mat, sec: p.sec, mark: !!cmd.mark, left: n, made: 0 }, SF.craftTime(p.r), 0);
+    return null;
+  }
+  private beginCraft(a: Actor, b: Omit<CraftBatch, 'realm' | 't0' | 't1' | 'x0' | 'y0'>, dur: number, wait: number) {
+    if (a.task) this.endTask(a, null);   // one task at a time: a batch replaces a stroke (game.js startCraft)
+    const prev = a.craft;
+    a.craft = Object.assign({}, b, { realm: a.realmId, t0: prev && wait ? prev.t0 : this.now, t1: this.now + wait + dur, x0: prev && wait ? prev.x0 : a.s.x, y0: prev && wait ? prev.y0 : a.s.y });
+    this.sink(a, 'craft', Object.assign({ k: 'start', op: b.op, left: b.left, made: b.made, wait, dur }, b.op === 'make' ? { rid: b.rid, mat: b.mat, sec: b.sec } : { item: b.item }));
+  }
+  private endCraft(a: Actor, why: string | null) { a.craft = null; this.sink(a, 'craft', why ? { k: 'stop', reason: why } : { k: 'stop' }); }
+  private craftStep(a: Actor) {
+    const b = a.craft!; if (a.ghost || !a.ch || a.realmId !== b.realm) return this.endCraft(a, null);
+    if (Math.hypot(a.s.x - b.x0, a.s.y - b.y0) > CRAFT.still) return this.endCraft(a, 'You moved, so the work stops.');
+    if (a.lastCombat >= b.t0) return this.endCraft(a, 'You are under attack: the work stops.');
+    if (this.now < b.t1) return;
+    const SF = this.SF, st = this.res!.stations;
+    if (b.op === 'repair') {
+      const it = this.craftItemOf(a.ch, b.item), no = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (no) return this.endCraft(a, no);
+      let o: Repaired | null = null, why: string | null;
+      try { why = this.command(a.characterId, () => { o = this.repairCommand(a, it); return o.ok ? null : o.why || null; }); }
+      catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
+      const r = o as Repaired | null; if (!r || !r.ok) return this.endCraft(a, why || null);
+      this.stats.repairs++;
+      this.sink(a, 'craft', { k: 'repaired', item: b.item, itemDef: it.id, success: r.success, maxc: r.maxc ?? null, lost: r.lost ?? 0 });
+      return this.endCraft(a, null);
+    }
+    const p = planFor(SF, a.ch, { op: 'make', rid: b.rid, mat: b.mat ?? undefined, sec: b.sec ?? undefined });
+    if (typeof p === 'string') return this.endCraft(a, p);
+    const no = refuseCraft(SF, a.ch, p, stationFor(st, p.r, a.s.x, a.s.y), a.mana); if (no) return this.endCraft(a, 'Stopped: ' + no);
+    let o: Attempt | null = null, why: string | null;
+    try { why = this.command(a.characterId, () => { o = this.craftCommand(a, p, b.mark); return o.ok ? null : o.why || null; }); }
+    catch (e) { if (!(e instanceof UndoFailed)) throw e; a.craft = null; this.onUndoFailed(a.characterId, e); return; }
+    const r = o as Attempt | null; if (!r || !r.ok) return this.endCraft(a, why ? 'Stopped: ' + why : null);
+    if (r.mana) { a.mana = Math.max(0, a.mana - r.mana); a.dirty = true; }   // v0.68.1: once per real attempt, after every check passed
+    this.stats.crafts++; b.left--; if (r.success) b.made++;
+    const it = r.success ? r.items![0] : null;
+    this.sink(a, 'craft', { k: 'made', rid: p.r.id, success: !!r.success, exceptional: !!r.exceptional, item: it ? { itemDef: it.id, qty: it.qty, props: publicItem(it).props } : null,
+      lost: (r.lost || []).map(l => ({ itemDef: l.id, mat: l.mat, qty: l.n })), broke: r.broke ? r.broke.def : null, left: b.left, made: b.made, mana: r.mana ? Math.round(a.mana) : undefined });
+    if (b.left <= 0) return this.endCraft(a, null);
+    const p2 = planFor(SF, a.ch, { op: 'make', rid: b.rid, mat: b.mat ?? undefined, sec: b.sec ?? undefined });
+    const no2 = typeof p2 === 'string' ? p2 : refuseCraft(SF, a.ch, p2, stationFor(st, p2.r, a.s.x, a.s.y), a.mana);
+    if (no2) return this.endCraft(a, 'Batch stopped: ' + no2);
+    this.beginCraft(a, b, SF.craftTime(p.r), CRAFT.again);
+  }
+  /* one attempt as a command: inputs, piece, tool and skill change together, journaled and saved, or not at all */
+  private craftCommand(a: Actor, pl: Plan, mark: boolean): Attempt {
+    const o = attempt(this.SF, a.ch, pl, this.rng, this.now, mark); if (!o.ok) return o;
+    if (o.learned.length) this.learned(a, o.learned);
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'craft.' + pl.r.skill,
+      items: o.used.map(u => ({ def: u.def, qty: u.qty, from: a.characterId } as ItemMove)).concat((o.items || []).map((i: any) => ({ def: i.id, qty: i.qty, to: a.characterId } as ItemMove)))
+        .concat(o.broke ? [{ def: o.broke.def, qty: 1, sid: o.broke.sid, from: a.characterId }] : []),
+      detail: Object.assign({ recipe: pl.r.id, success: !!o.success }, pl.mat ? { mat: pl.mat } : {}, pl.sec ? { sec: pl.sec } : {}, o.exceptional ? { exceptional: true } : {}, o.broke ? { broke: o.broke.def } : {}) });
+    this.inventoryChanged(a, true, !!o.lookChanged);   // stamps the new piece (its sid) and saves at once, with the journal row
+    return o;
+  }
+  private repairCommand(a: Actor, it: any): Repaired {
+    const o = repairOne(this.SF, a.ch, it, this.rng, this.now); if (!o.ok) return o;
+    if (o.learned.length) this.learned(a, o.learned);
+    if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'craft.repair', items: [{ def: 'repairkit', qty: 1, from: a.characterId }],
+      detail: Object.assign({ item: it.sid, def: it.id, success: o.success }, o.success ? { maxc: o.maxc, lost: o.lost } : {}) });
+    this.inventoryChanged(a, true);
+    return o;
   }
   /* ---------- counters (Server Economy v1) ---------- */
   placeKeepers(realmId: string) {

@@ -193,6 +193,10 @@ Online, the poison spells now work as offline (`docs/server/MAGIC.md`):
 - Any poison that reaches a character now honours the second of immunity after a cure, as offline (`game.js applyPoison`).
 - Tests: `tests/server/unit/magic.test.ts`.
 
+## v0.180 — Online: smelting, crafting and repairs
+
+Online characters can now smelt, craft and repair (MP-05-05). The server knows every forge, anvil, workbench, alchemy still and cooking fire of the game (exported from the build into `server/data/resources.json` by `tools/export-world.py`) and resolves every attempt by the game's own rules: the station, tool, skill, material gate and inputs are checked, a success makes the piece with its quality, material and maker (exceptional work carries your mark at 100 if you ask), a failure loses a quarter of each input, the tool wears and breaks, the skill rises, and every attempt is saved at once and journaled. All recipes of the registry work, Inscription's included (it spends the spell's mana). Batches of up to 20 stop when you move, are hit or run short. Worn weapons and armour are mended at the anvil or a workbench with a repair kit. Interact (E) at a station opens the game's own crafting panel online. Nothing changes offline. Docs `docs/server/CRAFTING.md`; tests `tests/server/unit/craft.test.ts`.
+
 ## v0.179 — Online: bandages, potions and food
 
 Online, bandages, potions and food work (MP-05-03, `docs/server/USE.md`). The bag's **Use**, **Eat**, **Bandage self** and **Bandage other** buttons and the hotbar (1-3) send `item { op: 'use' }`; the server checks it with the game's own rules, spends the item and saves it with the character's health in one transaction.

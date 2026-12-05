@@ -64,7 +64,7 @@ Messages: `shared/protocol.js` (MP-05-04 paragraph). The page shows the game's o
 ## Not done here
 
 - Quest hooks (the Quay and Abeerdoom tutorials' harvest steps) and Dena's loan pick at the Quay faces: quests are not online.
-- Carving corpses, smelting and crafting (MP-05-05).
+- Carving corpses. Smelting and crafting are online since MP-05-05 (`docs/server/CRAFTING.md`).
 - A gathering yield is told to the page before its write commits (the stroke is not a client request, so MP-02-03's confirmation
   does not apply); a crash in that moment loses at most that stroke's yield, never anything else.
 

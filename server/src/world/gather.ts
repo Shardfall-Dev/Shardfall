@@ -29,6 +29,7 @@ const TOOL: Record<string, string> = { lumberjacking: 'hatchet', mining: 'pickax
 export interface ResourceData {
   world: string; W: number; H: number; layer: Uint8Array; nodes: number;
   levels: [number, number, number, string][]; forage: Record<string, string>; water: number; fishing: { x: number; y: number; r: number };
+  stations: [string, number, number][];   // MP-05-05: the crafting stations (server/src/world/craft.ts)
 }
 export function loadResources(repoRoot: string, worldHash?: string): ResourceData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -36,7 +37,7 @@ export function loadResources(repoRoot: string, worldHash?: string): ResourceDat
   if (worldHash && m.world !== worldHash) throw new Error(`resources.json was exported for world ${m.world}, the terrain is ${worldHash} — run python3 tools/export-world.py`);
   const layer = new Uint8Array(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'resources.bin.gz'))));
   if (crypto.createHash('sha256').update(layer).digest('hex') !== m.sha256 || layer.length !== m.W * m.H) throw new Error('server/data/resources.bin.gz does not match resources.json — run python3 tools/export-world.py');
-  return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing };
+  return { world: m.world, W: m.W, H: m.H, layer, nodes: m.nodes, levels: m.levels || [], forage: m.forage || {}, water: m.water, fishing: m.fishing, stations: m.stations || [] };
 }
 
 /* game.js hash(x, y): the forage stock of a tile */
@@ -115,17 +116,17 @@ export interface Outcome {
 /* a work tool in the pack or in the hand (game.js findTool) */
 export function findTool(SF: any, ch: any, id: string) { const it = SF.findTool(ch.pack, id); if (it) return it; const w = ch.equip && ch.equip.weapon; return w && w.id === id && SF.toolUses(w) > 0 ? w : null; }
 /* game.js spendTool: one use; true if it broke (a tool in the hand leaves the hand) */
-function spendTool(SF: any, ch: any, it: any): boolean {
+export function spendTool(SF: any, ch: any, it: any): boolean {
   if (ch.equip && ch.equip.weapon === it) { it.uses = SF.toolUses(it) - 1; if (it.uses <= 0) { ch.equip.weapon = null; return true; } return false; }
   return SF.spendTool(ch.pack, it);
 }
 export const toolFor = (skill: Skill) => TOOL[skill] || null;
 
-function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
+export function note(SF: any, ch: any, before: { str: number; dex: number; int: number }, key: string, r: any, out: Learned[]) {
   if (r && r.gained) out.push({ skill: key, value: ch.skills[key].v });
   for (const s of ['str', 'dex', 'int'] as const) if (ch[s] !== before[s] && !out.some(l => l.stat === s)) out.push({ skill: key, value: ch.skills[key] ? ch.skills[key].v : 0, stat: s });
 }
-function learn(SF: any, ch: any, key: string, chance: number, hit: boolean, win: number[], rng: () => number, now: number, out: Learned[]) {
+export function learn(SF: any, ch: any, key: string, chance: number, hit: boolean, win: number[], rng: () => number, now: number, out: Learned[]) {
   const b = { str: ch.str, dex: ch.dex, int: ch.int };
   note(SF, ch, b, key, SF.SK.use(ch, key, chance, hit, { rng, now, target: 'node', locks: ch.statLocks }, win), out);
 }

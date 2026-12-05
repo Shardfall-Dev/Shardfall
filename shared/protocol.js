@@ -80,6 +80,14 @@
    stroke resolves (the next one starts by itself while you stand still), gather { k: 'survey', x, y, gen, id, n, max } and
    gather { k: 'stop', reason? } when it ends; refusals are combat { k: 'refused', what: 'gather', reason }. Everyone in view is told
    when a node is emptied or comes back: combat { k: 'node', x, y, empty }. Never an item, an amount or a skill value from the client.
+   MP-05-05 (crafting online; the welcome's authoritative.crafting says the server does it): a client names a recipe of the game's
+   registry with craft { op: 'make', rid, n, mat?, sec?, mark? } (n attempts, 1-20; mat and sec the materials the recipe lets you
+   choose; mark: put your maker's mark on exceptional pieces), a piece to mend with craft { op: 'repair', item } (an item id in
+   the backpack or worn), or ends the work with craft { op: 'stop' }. The server answers craft { k: 'start', op, rid?, item?, left,
+   made, wait, dur } when an attempt begins, craft { k: 'made', rid, success, exceptional, item, lost, broke, left, made, mana? }
+   when it resolves (item { itemDef, qty, props } on success; lost [{ itemDef, mat, qty }] on a failed roll), craft { k: 'repaired',
+   item, itemDef, success, maxc, lost } and craft { k: 'stop', reason? } when the work ends; refusals are combat { k: 'refused',
+   what: 'craft', reason }. The station, the inputs, the odds and the result are the server's: never an item or an amount made.
 
    Since build vNEXT (MP-05-03, bandages, potions and food; no version change): using an item is an item op (a message of
    type 'use' stays reserved and refused): item { op: 'use', item, on? } (item: a backpack item's server id; on: the nid of another character, for a bandage;
@@ -105,13 +113,14 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft'];
   P.CAST_OPS = ['prep', 'release', 'cancel'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train'];
   P.GATHER_OPS = ['start', 'survey', 'stop'];
+  P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use'];
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather'];   // notice: a Game Master message to everyone online (v0.44)
-  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'craft', 'loot'];
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft'];   // notice: a Game Master message to everyone online (v0.44)
+  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -156,6 +165,18 @@
       if (!onlyKeys(p, ['op', 'x', 'y']) || !P.GATHER_OPS.includes(p.op)) return 'op must be one of ' + P.GATHER_OPS.join(', ');
       if (p.op === 'stop') return has(p, 'x') || has(p, 'y') ? 'stop takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
+      return null;
+    },
+    craft: p => {
+      if (!onlyKeys(p, ['op', 'rid', 'n', 'mat', 'sec', 'mark', 'item']) || !P.CRAFT_OPS.includes(p.op)) return 'op must be one of ' + P.CRAFT_OPS.join(', ');
+      const name = v => typeof v === 'string' && /^[a-z0-9_]{1,40}$/.test(v);
+      if (p.op === 'stop') return Object.keys(p).length > 1 ? 'stop takes nothing else' : null;
+      if (p.op === 'repair') return !onlyKeys(p, ['op', 'item']) || !P.isUuid(p.item) ? 'repair takes an item id' : null;
+      if (has(p, 'item')) return 'make takes no item';
+      if (!name(p.rid)) return 'rid must be a recipe id';
+      if (has(p, 'n') && !(Number.isSafeInteger(p.n) && p.n >= 1 && p.n <= 20)) return 'n must be 1-20';
+      for (const k of ['mat', 'sec']) if (has(p, k) && !name(p[k])) return k + ' must be a material';
+      if (has(p, 'mark') && typeof p.mark !== 'boolean') return 'mark must be true or false';
       return null;
     },
     war: p => !onlyKeys(p, ['on']) || typeof p.on !== 'boolean' ? 'on must be true or false' : null,
