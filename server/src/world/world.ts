@@ -33,7 +33,7 @@ import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
-import { playerSwing, creatureBlow, weaponOf, BOSS_WARD_SHARE, type Learned } from './combat';
+import { playerSwing, creatureBlow, weaponOf, swingDelay, secondaryOnCreature, riposteRoll, monT2A, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
@@ -54,12 +54,15 @@ export interface Actor {
   movedAt: number; invDirty: boolean;
   /* MP-05-06: the spell being prepared or held, and when the hands are ready again (server/src/world/magic.ts) */
   mg: Casting;
+  /* MP-05-02 (weapon procs): timed statuses and crowd-control diminishing returns a creature's weapon left on this character
+     (SF.PROC wfx / ccr), how long a Paralyzing Blow holds it, and the weapon object last in hand (a change locks procs) */
+  wfx?: any; ccr?: any; rootUntil?: number; wRef?: any;
 }
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel'; spell?: string; scroll?: boolean; nid?: number }
-export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: ReturnType<typeof playerSwing> }
+export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult }
 export interface CombatOpts { SF: any; seed?: number }
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
@@ -128,6 +131,10 @@ export class World {
   private flushers = new Set<() => void>();
   readonly actors = new Map<string, Actor>();
   private byNid = new Map<number, Actor>();
+  /* MP-05-02: weapon proc cooldowns by character id (SF.PROC.newCd): they survive a reconnect, a weapon swap and a target change,
+     as offline (not a restart: the longest is 15 s). And the creatures that bleed from a weapon proc, ticked by procStep. */
+  private procCds = new Map<string, any>();
+  private bleeding = new Set<Creature>();
   private grid = new Map<number, Set<Body>>();
   readonly populations = new Map<string, Population>();
   readonly remains = new Map<number, Remains>();
@@ -210,7 +217,7 @@ export class World {
       actorId: (realm, prefix) => this.coreOf(realm).ids.seq(prefix),
       claimId: (realm, id) => this.coreOf(realm).ids.claim(id),
       releaseId: (realm, id) => this.coreOf(realm).ids.release(id),
-      creatureStrikes: (c, nid, dmg) => this.creatureHits(c, nid, dmg),
+      creatureStrikes: (c, nid, dmg, magic) => this.creatureHits(c, nid, dmg, magic),
       event: (realm, x, y, payload) => this.event(realm, x, y, payload) };
   }
 
@@ -348,7 +355,8 @@ export class World {
         const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false;
         while (a.inputs.length && a.credit >= 1) {
           const i = a.inputs.shift()!; a.credit -= 1; steps++;
-          const r = MV.step(tw, a.s, { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
+          const held = !!(a.rootUntil && a.rootUntil > this.now);   // MP-05-02: a Paralyzing Blow holds the character where it stands; its intents are spent as standing still
+          const r = MV.step(tw, a.s, held ? zero : { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
           moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++; if (r.stair) { stair = true; this.tookStair(a, r.stair); }
         }
         if (!steps) { const r = MV.step(tw, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
@@ -357,7 +365,7 @@ export class World {
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
@@ -434,6 +442,9 @@ export class World {
     if (a.ghost) return;
     if (now - a.lastCombat >= COMBAT.inCombat) { const mx = SF.maxHp(a.ch); if (a.hp < mx) { const before = Math.ceil(a.hp); a.hp = Math.min(mx, a.hp + COMBAT.regenPerSec * MV.STEP); if (Math.ceil(a.hp) !== before) a.dirty = true; } }
     const w = weaponOf(SF, a.ch).w; SF.swingTick(a.sw, now, a.s.stam, w);
+    const wi = (a.ch.equip && a.ch.equip.weapon) || null;   // MP-05-02 (game.js weaponChanged): a weapon change never resets proc cooldowns, and locks procs for SF.PROC.SWAP_LOCK s
+    if (a.wRef !== undefined && a.wRef !== wi) SF.PROC.swapped(this.procCd(a), now);
+    a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
     const t = this.creatureOf(a, a.armed);
@@ -447,7 +458,7 @@ export class World {
     SF.swingSpend(a.sw, now); a.lastCombat = now;   // spent before anything that can fail, so a repeating fault can't fire (or drain arrows) every tick
     if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
     const dx = c.s.x - a.s.x, dy = c.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
-    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid);
+    const r = playerSwing(SF, a.ch, c.d, c.ward, this.crng, now, 'c' + c.nid, { cd: this.procCd(a), interval: swingDelay(SF, a.ch, a.s.stam), fx: c, fxNow: p.now });
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
     if (w.ammo) {   // the arrow lands a second later (SF.ARCHERY.flight)
       this.event(a.realmId, a.s.x, a.s.y, { k: 'shot', a: a.nid, t: c.nid, w: w.fam || 'Bow', flight: SF.ARCHERY.flight });
@@ -455,14 +466,98 @@ export class World {
     }
     this.resolveSwing(a, p, c, r, w.fam || 'Unarmed');
   }
-  private resolveSwing(a: Actor, p: Population, c: Creature, r: ReturnType<typeof playerSwing>, fam: string) {
+  private resolveSwing(a: Actor, p: Population, c: Creature, r: SwingResult, fam: string) {
     if (r.ward) { c.ward = Math.max(0, c.ward - r.ward); if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }   // game.js damageMon: a broken boss ward re-forms wardEvery s later (MP-05-09)
     const hpAfter = Math.max(0, c.hp - r.dmg);
-    this.event(a.realmId, c.s.x, c.s.y, { k: r.hit ? 'hit' : 'miss', a: a.nid, t: c.nid, dmg: r.dmg, ward: r.ward || undefined, hp: hpAfter, max: c.max, w: fam });
+    this.event(a.realmId, c.s.x, c.s.y, { k: r.hit ? 'hit' : 'miss', a: a.nid, t: c.nid, dmg: r.dmg, ward: r.ward || undefined, hp: hpAfter, max: c.max, w: fam, proc: r.proc || undefined });
     if (r.hit && hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
     if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name); }
+    if (r.proc) this.procHit(a, p, c, r);
+  }
+  /* ---------- weapon procs (MP-05-02, Weapon System V1.1, src/procs.js SF.PROC; game.js applyProcEffects / procCC / procTick) ----------
+     The roll and the 'pre' procs are combat.ts's; here a fired proc does the rest, through the same descriptors (SF.PROC.post) the
+     game applies, on the server's clock and stream. Every effect is told to everyone in view as combat { k: 'proc', a, t, id, … }
+     (dmg: Double Strike's extra, dur: a crowd control that took, resisted / immune: one that did not), secondary damage as
+     combat { k: 'wound', a, t, dmg, hp, max, why: 'proc' | 'bleed' | 'cleave' | 'riposte' }. Creature statuses run on the
+     population's clock (p.now), a character's on the world's. Secondary damage never rolls a proc, poison, a gain or wear. */
+  private procCd(a: Actor) { let cd = this.procCds.get(a.characterId); if (!cd) this.procCds.set(a.characterId, cd = this.SF.PROC.newCd()); return cd; }
+  private procHit(a: Actor, p: Population, c: Creature, r: SwingResult) {
+    const SF = this.SF, PROC = SF.PROC, def = PROC.DEFS[r.proc!], w = r.w, now = p.now; if (!def) return;
+    const ev: any = { k: 'proc', a: a.nid, t: c.nid, id: def.id, n: def.n };
+    if (def.pre || def.event !== 'hit') { this.event(a.realmId, c.s.x, c.s.y, ev); return; }   // Precision Hit, Crushing Blow, Armour Pierce changed the hit itself
+    if (c.dead && def.id !== 'cleave') { this.event(a.realmId, c.s.x, c.s.y, ev); return; }   // the blow killed it: only Cleave still carries on
+    const later: (() => void)[] = [];
+    for (const e of PROC.post({ id: def.id, def }, w, false, { final: r.dmg, raw: r.pv })) {
+      if (e.k === 'extra') { if (r.dmg > 0 && !c.dead) { ev.dmg = e.amount; later.push(() => this.woundCreature(a, p, c, e.amount, 'proc')); } }   // resolved damage: no second mitigation
+      else if (e.k === 'bleed') { if (e.total >= 1) { PROC.addBleed(c, a.nid, e.total, e.dur, now); this.bleeding.add(c); } }
+      else if (e.k === 'stam') { /* a creature fights at its natural stamina online (and offline its drained stamina slows nothing): told, nothing to drain */ }
+      else if (e.k === 'status') PROC.setStatus(c, e.s, e.mag, e.dur, now);   // Armour Dent weakens its armour; Shield Disruption and Deep Wound wait for a shield or a heal it does not have
+      else if (e.k === 'cc') {
+        const got = PROC.ccApply(c.ccr || (c.ccr = {}), e.cc, e.dur, now, !!c.d.boss);
+        if (!(got > 0)) { if (c.d.boss) ev.immune = true; else ev.resisted = true; continue; }
+        ev.dur = Math.round(got * 100) / 100;
+        if (e.cc === 'root') { c.rootUntil = Math.max(c.rootUntil || 0, now + got); c.speed = 0; }
+        else if (e.cc === 'slow') c.slowUntil = Math.max(c.slowUntil || 0, now + got);
+        else if (e.cc === 'stagger' && (c.state === 'tele' || c.state === 'rec')) c.st += got;   // its wind-up or recovery runs that much longer
+      }
+      else if (e.k === 'cleave') { const foes = this.cleaveFoes(a, p, c, w.reach, e.n); for (const f of foes) later.push(() => this.woundCreature(a, p, f, secondaryOnCreature(SF, f.d, e.raw, f, now, this.crng), 'cleave')); ev.foes = foes.length; }
+    }
+    this.event(a.realmId, c.s.x, c.s.y, ev);
+    for (const f of later) f();
+  }
+  /* game.js cleaveFoes: creatures already fighting this character, near it and near the first target, in sight (never a bystander) */
+  private cleaveFoes(a: Actor, p: Population, t: Creature, reach: number, n: number) {
+    const out: Creature[] = [];
+    this.host.creaturesNear(a.realmId, t.s.x, t.s.y, 2, o => {
+      if (out.length >= n || o === t || o.dead || o.target !== a.nid) return;
+      if (Math.hypot(o.s.x - a.s.x, o.s.y - a.s.y) > reach + .5 || !p.los(a.s.x, a.s.y, o.s.x, o.s.y)) return;
+      out.push(o);
+    });
+    return out;
+  }
+  /* secondary damage on a creature (game.js damageMon): its ward soaks first (a boss ward at most half), then its hit points; it
+     provokes the creature like any blow, and a kill leaves remains as one. a: the character it came from (null: one who left) */
+  private woundCreature(a: Actor | null, p: Population, c: Creature, amount: number, why: string) {
+    if (c.dead || !(amount > 0)) return;
+    let v = Math.round(amount), ward = 0;
+    if (c.ward > 0) { ward = Math.min(c.ward, c.d.boss ? Math.ceil(v * BOSS_WARD_SHARE) : v); v -= ward; c.ward -= ward; if (c.ward <= 0 && c.d.wardEvery) c.wardAt = p.now + c.d.wardEvery; }
+    const hpAfter = Math.max(0, c.hp - v);
+    this.event(c.realmId, c.s.x, c.s.y, { k: 'wound', a: a ? a.nid : undefined, t: c.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: c.max, why });
+    if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
+    const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
+    const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding'); }
+  }
+  /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
+  private procStep() {
+    for (const c of this.bleeding) {
+      const p = this.populations.get(c.realmId); if (c.dead || !p || !c.wfx || !(c.wfx.bleed && c.wfx.bleed.length)) { this.bleeding.delete(c); continue; }
+      for (const b of this.SF.PROC.bleedDue(c, p.now)) {
+        if (c.dead) break; const src = this.byNid.get(b.src);
+        this.woundCreature(src && src.kind === 'player' && src.realmId === c.realmId ? src : null, p, c, b.amount, 'bleed');
+      }
+    }
+  }
+  /* a creature's weapon proc on a character (game.js applyProcEffects for a creature that fights with a weapon, SF.MON_WPN) */
+  private procOnCharacter(c: Creature, a: Actor, r: BlowResult) {
+    const SF = this.SF, PROC = SF.PROC, def = PROC.DEFS[r.proc!], now = this.now; if (!def) return;
+    const ev: any = { k: 'proc', a: c.nid, t: a.nid, id: def.id, n: def.n };
+    if (!def.pre && def.event === 'hit' && !a.ghost) for (const e of PROC.post({ id: def.id, def }, r.cw, false, { final: r.dmg, raw: r.pv })) {
+      if (e.k === 'extra') { if (r.dmg > 0) { ev.dmg = e.amount; this.damagePlayer(a, e.amount, c.d.n); } }
+      else if (e.k === 'stam') { const got = Math.round(PROC.drain(a, e.frac, a.ctx.stamMax, now)); if (got > 0) { a.s.stam = Math.max(0, a.s.stam - got); ev.dmg = got; a.dirty = true; } }
+      else if (e.k === 'status') PROC.setStatus(a, e.s, e.mag, e.dur, now);   // Armour Dent: its armour absorbs less from the next blows (combat.ts creatureBlow)
+      else if (e.k === 'cc') {
+        const got = PROC.ccApply(a.ccr || (a.ccr = {}), e.cc, e.dur, now, false);
+        if (!(got > 0)) { ev.resisted = true; continue; }
+        ev.dur = Math.round(got * 100) / 100;
+        if (e.cc === 'root') a.rootUntil = Math.max(a.rootUntil || 0, now + got);
+        else if (e.cc === 'stagger') SF.swingDelayBy(a.sw, now, a.s.stam, weaponOf(SF, a.ch).w.speed, undefined, undefined, got);   // the legacy delay the server's swing timer runs on
+      }
+      /* no creature weapon bleeds, slows or cleaves (SF.MON_WPN: club, cutlass, spear, maul): those descriptors do not reach a character */
+    }
+    this.event(a.realmId, a.s.x, a.s.y, ev);
   }
   /* arrows land (game.js arrowLands): the archer must not have moved, the target must still be alive, in range and in sight. An arrow loosed in war mode still lands after a switch to peace, as offline */
   private shotsStep() {
@@ -472,12 +567,15 @@ export class World {
       const a = sh.a; if (!this.actors.has(a.characterId) || a.ghost) continue;
       const t = this.creatureOf(a, sh.nid); if (!t) continue;
       const { p, c } = t;
-      if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.event(a.realmId, c.s.x, c.s.y, { k: 'wide', a: a.nid, t: c.nid }); continue; }
-      if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > sh.reach + .5 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.event(a.realmId, c.s.x, c.s.y, { k: 'blocked', a: a.nid, t: c.nid }); continue; }
+      if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'wide', a: a.nid, t: c.nid }); continue; }
+      if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > sh.reach + .5 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'blocked', a: a.nid, t: c.nid }); continue; }
       this.resolveSwing(a, p, c, sh.r, 'Bow');
     }
     this.shots = keep;
   }
+  /* MP-05-02: a bow's proc is rolled as the arrow leaves (the swing's numbers); an arrow that never lands fired nothing, so the
+     cooldown it armed is given back */
+  private unproc(a: Actor, r: SwingResult) { if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
   /* a creature's blow lands (or misses) on a character */
   private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number) {
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
@@ -490,12 +588,23 @@ export class World {
       this.event(a.realmId, a.s.x, a.s.y, { k: 'hit', a: c.nid, t: a.nid, dmg: m.dmg, hp: hpAfter, spell: circle, resisted: m.resisted || undefined });
       this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n); return;
     }
-    const r = creatureBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid);   // a boss's bolt: its own damage range (MP-05-09)
+    const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
+    const r = creatureBlow(SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, a.ch, this.crng, this.now, 'c' + c.nid, cw, { cd: c.pcd || (c.pcd = SF.PROC.newCd()), fx: a, mana: a.mana });   // a boss's bolt: its own damage range (MP-05-09)
     a.lastCombat = this.now;
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg));
-    this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined });
+    this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined });
     if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n);
     this.learned(a, r.learned); this.wornOut(a, r.worn, r.broke);
+    if (r.proc && !a.ghost) this.procOnCharacter(c, a, r);
+    /* Riposte (game.js applyBlow, SF-QA-031): the character's weapon answers a parried blow once it has resolved, only from a
+       character still standing, at a creature still standing and within the weapon's reach */
+    if (r.parried && !a.ghost && !c.dead) {
+      const tw = weaponOf(SF, a.ch).w, p = this.populations.get(a.realmId);
+      if (p && tw.proc === 'riposte' && Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) <= tw.reach + .05) {
+        const v = riposteRoll(SF, a.ch, r.parryChance, this.procCd(a), this.now, this.crng);
+        if (v > 0) { const n = secondaryOnCreature(SF, c.d, v, c, p.now, this.crng); this.event(a.realmId, c.s.x, c.s.y, { k: 'proc', a: a.nid, t: c.nid, id: 'riposte', n: SF.PROC.DEFS.riposte.n, dmg: n }); this.woundCreature(a, p, c, n, 'riposte'); }
+      }
+    }
   }
   private damagePlayer(a: Actor, dmg: number, by: string) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;

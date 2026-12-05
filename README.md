@@ -183,6 +183,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.177 — Online: weapon procs (MP-05-02)
+
+Online, every weapon's automatic proc now fires as it does offline (`docs/server/WEAPON_PROCS.md`). Nothing is pressed: the server rolls each landed blow's proc on its own stream with the game's rules (`SF.PROC`) and applies it.
+
+- On creatures: Bleeding Wound bleeds every 2 s, Double Strike strikes again, Cleave reaches the other creatures fighting you, Paralyzing Blow holds and Hamstring slows (bosses are immune), Stagger delays a wind-up, Armour Dent weakens armour, and Precision Hit, Crushing Blow and Armour Pierce change the hit itself. Cooldowns are per character and survive a reconnect; a weapon swap locks procs for 2 s.
+- Creatures that fight with a weapon (`SF.MON_WPN`, now in `src/rules.js`) roll its proc on you: an orc's club drains stamina, a troll's maul dents your armour, a lizardman's spear holds you in place for a moment (your steps wait until it ends).
+- Riposte online: a sword, cutlass, sai or quarterstaff parries without a shield at half the chance, as offline, and a parry can answer with a counterattack.
+- You see the proc's name over the target, a journal line and its sound; bleeds and extra strikes show their damage.
+- A boss's bolt with a magic circle is now a spell online again (the creature host dropped the circle).
+- Tests: `tests/server/unit/procs.test.ts`.
+
 ## v0.176 — Online: magic, first group (MP-05-06)
 
 Online, spells are cast on the server (`docs/server/MAGIC.md`). **Spells** on the online bar opens your spellbook; Cast (or Read for a scroll) prepares, the server holds the spell for 30 s, and a tap on a creature, a person or yourself releases it. Esc or the Cancel button lets it go.
