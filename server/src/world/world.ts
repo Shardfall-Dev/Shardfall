@@ -54,6 +54,7 @@ import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies,
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -87,6 +88,8 @@ export interface Actor {
   hotbar?: ({ k: string; id: string } | null)[];
   /* MP-05-07: the character's pets as saved (server/src/world/pets.ts PetRow), refreshed from the live ones (petRows) */
   pets?: PetRow[];
+  /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
+  hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
 }
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
@@ -256,11 +259,12 @@ export class World {
   /* MP-05-07b: a Veterinary treatment under way, and when Animal Lore and Herding may be used again (by character id) */
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
   private careCd = new Map<string, { lore: number; herd: number }>();
+  private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, hideTries: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -399,7 +403,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -427,7 +431,7 @@ export class World {
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: a.info.name, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
-    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0 }; }   // MP-05-06: mana is the server's
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0 } : {}) }; }   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -438,17 +442,19 @@ export class World {
       for (const a of this.actors.values()) this.guard('move', () => {
         const tw = this.worldOf(a.realmId);
         a.credit = Math.min(MAX_CREDIT, a.credit + 1);
-        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false;
+        const x0 = a.s.x, y0 = a.s.y, s0 = a.s.sect; let moved = 0, steps = 0, stair = false, sprint = false;
         while (a.inputs.length && a.credit >= 1) {
           const i = a.inputs.shift()!; a.credit -= 1; steps++;
           const held = !!(a.rootUntil && a.rootUntil > this.now);   // MP-05-02: a Paralyzing Blow holds the character where it stands; its intents are spent as standing still
           const r = MV.step(tw, a.s, held ? zero : { x: i.x, y: i.y, want: i.w, sprint: !!i.r }, a.ctx, COL);
+          if (i.r && i.w > 0 && r.moved > 0) sprint = true;   // MP-05-08a: game.js playerMove, a sprint reveals
           moved += r.moved; a.lastSeq = i.s; a.acked = i.s; this.stats.inputsApplied++; if (r.stair) { stair = true; this.tookStair(a, r.stair); }
         }
         if (!steps) { const r = MV.step(tw, a.s, zero, a.ctx, COL); if (r.stair) { stair = true; this.tookStair(a, r.stair); } }   // standing still: stamina recovers (and a stair under you still takes you)
         a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
+        if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
@@ -468,6 +474,8 @@ export class World {
       if (this.quests && this.populations.size && this.tick % 20 === 5) this.guard('drills', () => this.drillStep());
       // 1a'''. poison applied to a blade or food finishes (MP-05-02c)
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
+      // 1a'''. hiding attempts finish (MP-05-08a)
+      if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -492,18 +500,18 @@ export class World {
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
           const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
           for (const o of g) {
-            if (o === v || o.realmId !== realm) continue;
+            if (o === v || o.realmId !== realm || (o.kind === 'player' && o.hidden)) continue;   // MP-05-08a: a hidden character is shown to nobody else
             const os = o.s, dx = os.x - vx, dy = os.y - vy, d2 = dx * dx + dy * dy;
             if (d2 > L2) continue;   // beyond the leave radius: neither stays nor enters
             if (known.has(o)) { kept++; if (o.changed) moves.push(this.moveRow(o)); }
             else if (d2 <= R2) fresh.push([d2, o]);
           }
         }
-        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || (o.kind === 'player' && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
-        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax}`;
+        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
       });
     }
@@ -569,7 +577,8 @@ export class World {
       if (!SF.count(a.ch.pack, w.ammo)) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'shot', reason: 'You have no ' + w.ammo + 's.' }); return; }
     }
     const interval = swingDelay(SF, a.ch, a.s.stam, a.ctx.stamMax);   // the delay this swing schedules (the proc normalisation and the katana use it)
-    SF.swingSpend(a.sw, now); a.lastCombat = now;   // spent before anything that can fail, so a repeating fault can't fire (or drain arrows) every tick
+    SF.swingSpend(a.sw, now); a.lastCombat = now;
+    if (a.hidden) this.reveal(a, REVEAL.swing);   // MP-05-08a: game.js swingAt   // spent before anything that can fail, so a repeating fault can't fire (or drain arrows) every tick
     if (w.stam) { a.s.stam = Math.max(0, a.s.stam - w.stam); a.changed = true; }   // V1.1 stamina per swing (SF.WEAPONS[id].stam; lighter for the low-stamina weapons)
     if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
     const dx = c.s.x - a.s.x, dy = c.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
@@ -633,6 +642,7 @@ export class World {
     const w = into ? null : ch.equip.weapon, lvl = SF.ITEMS[it.id].poisonLvl;
     a.coat = { pot: it.sid, into: into || null, weapon: w ? w.sid : null, lvl, realm: a.realmId, t0: this.now, t1: this.now + COAT.time, x0: a.s.x, y0: a.s.y };
     this.sink(a, 'combat', { k: 'coat', ph: 'begin', dur: COAT.time, msg: 'You begin applying the poison (' + COAT.time + ' s).' });
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js poisonApply, useAbilityReveal
     return null;
   }
   private endCoat(a: Actor, why: string | null) { a.coat = null; this.sink(a, 'combat', why ? { k: 'coat', ph: 'stop', msg: why } : { k: 'coat', ph: 'stop' }); }
@@ -807,7 +817,7 @@ export class World {
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string) {
-    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
@@ -848,8 +858,15 @@ export class World {
     }
     if (cmd.op !== 'release') return 'Unknown cast command.';
     if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
+    const why = this.release(a, cmd);
+    if (why === null && !g.held && a.hidden) this.reveal(a, REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals
+    return why;
+  }
+  /* cast { op: 'release' }: the held spell at its target; a refusal leaves it held */
+  private release(a: Actor, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, now = this.now;
     if (a.ghost) return 'Ghosts cannot cast.';
-    const sp = MG.SPELL[g.held.id], nid = cmd.nid;
+    const sp = MG.SPELL[g.held!.id], nid = cmd.nid;
     if (TRAVEL_EFFECTS.has(sp.effect)) return this.travel(a, sp, cmd);   // MP-05-06b: Blink Step, Mark Rune, Rune Recall (a rune or a point, no nid)
     if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
     if (FIELD_EFFECTS.has(sp.effect)) return this.fieldCast(a, sp, cmd);   // MP-05-06b: the walls and Dispel Field (a point on the ground, no nid)
@@ -858,7 +875,7 @@ export class World {
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
     if (nid === a.nid) tp = a;
-    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : null); }
+    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch && !o.hidden) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : null); }
     if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on a pet (spells against them wait for the law).` : `${sp.n} needs a living target.`) + ' The spell is still held.';
     if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
@@ -1651,6 +1668,7 @@ export class World {
     if (Math.hypot(x - a.s.x, y - a.s.y) > H.dest + CARE.reachLag) return 'That is too far away.';
     const cd = this.careCdOf(a); if (cd.herd > this.now) return 'Herding is not ready.';
     cd.herd = this.now + CARE.herdCd;
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js herdUse, useAbilityReveal
     const [lo, hi] = SF.SK.herdWindow(herdDiff(SF, c.type, c.d)), r = this.skillLook(a, [['herding', lo, hi]], 'herd'); if (typeof r === 'string') return r;
     if (!r[0]) { this.sink(a, 'combat', { k: 'pet', ph: 'herd', t: nid, ok: false }); return null; }
     p.herd(c, x, y, H.walk); this.stats.herded++;
@@ -1777,14 +1795,14 @@ export class World {
       const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? creatureInt(o.d) : (o.d.atk || 40), dist: dd });
     });
     const o = this.actors.get(c.pet!.owner);
-    if (o && o.ch && !o.ghost && o.realmId === c.realmId) { const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? o.ch.int : SF.SK.value(o.ch, 'tactics'), dist: dd }); }
+    if (o && o.ch && !o.ghost && !o.hidden && o.realmId === c.realmId) { const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? o.ch.int : SF.SK.value(o.ch, 'tactics'), dist: dd }); }
     return pickVictim(out);
   }
   private conjuredVictim(c: Creature, nid: number): { x: number; y: number } | null {
     const p = this.populations.get(c.realmId), t = p && p.byNid.get(nid);
     if (t) return t.dead || t.pet || t === c ? null : t.s;
     const o = this.byNid.get(nid);
-    return o && o.kind === 'player' && o.characterId === c.pet!.owner && o.realmId === c.realmId && !o.ghost ? o.s : null;
+    return o && o.kind === 'player' && o.characterId === c.pet!.owner && o.realmId === c.realmId && !o.ghost && !o.hidden ? o.s : null;   // MP-05-08a: a wild summon loses a hidden caster
   }
   /* summonMelee / summonRanged: at a creature as a pet's blow lands (credited to the caster); at its own caster as a creature's */
   private conjuredHits(c: Creature, nid: number, how: 'melee' | 'ranged') {
@@ -2065,7 +2083,7 @@ export class World {
     try {
       if (kind === 'bandage') {
         let t: Actor = a;
-        if (on !== undefined && on !== a.nid) { const o = this.byNid.get(on); if (!o || o.kind !== 'player' || o.realmId !== a.realmId || !o.ch) return 'Bandages treat you or another character. Choose one first.'; t = o; }
+        if (on !== undefined && on !== a.nid) { const o = this.byNid.get(on); if (!o || o.kind !== 'player' || o.realmId !== a.realmId || !o.ch || o.hidden) return 'Bandages treat you or another character. Choose one first.'; t = o; }
         const self = t === a, d = self ? 0 : Math.max(0, Math.hypot(t.s.x - a.s.x, t.s.y - a.s.y) - USE.reachLag);
         const c = SF.firstAidCheck(this.patientOf(t), { self, dist: d, bandages: SF.count(ch.pack, 'bandage'), busy: !!(u.band && u.band.healer === a.nid) });
         if (!c.ok) return c.reason;
@@ -2500,6 +2518,82 @@ export class World {
     this.event(a.realmId, c.x + .5, c.y + .5, Object.assign({ k: 'trap', x: c.x, y: c.y, t: a.nid, how: s.how }, s.how === 'boom' ? { dmg: s.dmg } : {}));
     if (s.how === 'boom') this.damagePlayer(a, s.dmg, 'trap'); else this.poisonOn(a, s.tier);
   }
+  /* ---------- MP-05-08a: Hiding and Stealth (server/src/world/stealth.ts, docs/server/STEALTH.md) ----------
+     hide { op: 'hide' | 'stealth' | 'stop' }. The character hears combat { k: 'hide', ph: 'begin' | 'hidden' | 'fail' | 'quiet' |
+     'revealed' | 'stop', msg?, dur?, steps? }; state.you carries hid (and qs, the quiet steps left) while it is hidden. */
+  get stealthOn() { return !!this.SF; }
+  hide(characterId: string, op: string): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Hiding is not available.';
+    if (op === 'stop') { if (a.hiding) this.endHide(a, null); return null; }
+    if (a.ghost) return 'Ghosts cannot do that.';
+    if (op === 'stealth') return this.stealthUse(a);
+    if (op !== 'hide') return 'Unknown hide command.';
+    if (a.hidden) return 'You are already hidden.';
+    if (a.hiding) return null;   // already at it
+    const cd = this.hideCd(a); if (this.now < cd.hide) return `You must wait to perform another action (${Math.ceil(cd.hide - this.now)} s).`;
+    if (this.pursuedClose(a)) return "You can't seem to hide right now.";   // game.js hide: a creature on you within 2 m and in sight
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null);   // one task at a time (game.js P.task)
+    a.hiding = { realm: a.realmId, t1: this.now + HIDE.wind, x0: a.s.x, y0: a.s.y };
+    this.sink(a, 'combat', { k: 'hide', ph: 'begin', dur: HIDE.wind });
+    return null;
+  }
+  private hideCd(a: Actor) { let c = this.hideCds.get(a.characterId); if (!c) this.hideCds.set(a.characterId, c = { hide: 0, stealth: 0 }); return c; }
+  private pursuedClose(a: Actor) {
+    const p = this.populations.get(a.realmId); if (!p) return false; let close = false;
+    this.near(a.realmId, a.s.x, a.s.y, HIDE.near, b => { if (close || b.kind !== 'creature') return; const c = b as Creature; if (!c.dead && !c.pet && c.target === a.nid && (c.state === 'stalk' || c.state === 'tele' || c.state === 'rec') && p.los(c.s.x, c.s.y, a.s.x, a.s.y)) close = true; });
+    return close;
+  }
+  private endHide(a: Actor, why: string | null) { a.hiding = null; this.sink(a, 'combat', why ? { k: 'hide', ph: 'stop', msg: why } : { k: 'hide', ph: 'stop' }); }
+  /* game.js finishHide: the attempt, 10 s before the next; a success hides and every creature on the character loses it */
+  private hideStep(a: Actor) {
+    const h = a.hiding!; if (a.ghost || !a.ch || a.realmId !== h.realm) { a.hiding = null; return; }
+    if (Math.hypot(a.s.x - h.x0, a.s.y - h.y0) > HIDE.still) return this.endHide(a, 'Hiding interrupted by movement.');
+    if (this.now < h.t1) return;
+    a.hiding = null; this.hideCd(a).hide = this.now + HIDE.cd;
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const SF = this.SF, ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        const r = SF.SK.check(ch, 'hiding', 0, 100, { rng: this.rng, now: this.now, target: 'hide', locks: ch.statLocks }); note(SF, ch, before, 'hiding', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success; return null;
+      });
+      if (why) return this.sink(a, 'combat', { k: 'hide', ph: 'stop', msg: why });
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return; }
+    this.stats.hideTries++;
+    if (!ok) return this.sink(a, 'combat', { k: 'hide', ph: 'fail', msg: "You can't seem to hide here." });
+    a.hidden = true; a.quiet = { left: 0, acc: 0, used: false }; a.dirty = true; this.stats.hidden++;
+    const p = this.populations.get(a.realmId);
+    if (p) for (const c of p.creatures.values()) if (c.target === a.nid && !c.pet) { c.state = 'return'; c.target = 0; c.why = 'lost its quarry'; }   // game.js finishHide
+    if (a.armed) a.armed = 0;
+    this.sink(a, 'combat', { k: 'hide', ph: 'hidden', msg: 'You have hidden yourself well. Moving reveals you unless you use Stealth; attacking, casting and most skills reveal you.' });
+  }
+  /* game.js stealthUse: 10 s apart; a success gives quiet steps, a failure reveals */
+  private stealthUse(a: Actor): string | null {
+    const SF = this.SF, ch = a.ch, no = stealthRefusal(SF, ch, !!a.hidden); if (no) return no;
+    const cd = this.hideCd(a); if (this.now < cd.stealth) return `Stealth is not ready (${Math.ceil(cd.stealth - this.now)} s).`;
+    cd.stealth = this.now + HIDE.stealthCd;
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], [lo, hi] = SF.SK.stealthWindow(SF.EQ.effective(ch).ar || 0);
+        const r = SF.SK.check(ch, 'stealth', lo, hi, { rng: this.rng, now: this.now, target: 'stealth', locks: ch.statLocks }); note(SF, ch, before, 'stealth', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success; return null;
+      });
+      if (why) return why;
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return null; }
+    if (!ok) { this.reveal(a, REVEAL.stealth); return null; }
+    const steps = SF.SK.stealthSteps(SF.SK.value(ch, 'stealth'));
+    a.quiet = { left: steps, acc: 0, used: true }; a.dirty = true;
+    this.sink(a, 'combat', { k: 'hide', ph: 'quiet', steps, msg: `You begin to move quietly: ${steps} step${steps > 1 ? 's' : ''}.` });
+    return null;
+  }
+  /* game.js reveal: the character is seen again (everyone in view is shown it at the next tick) */
+  private reveal(a: Actor, msg: string) {
+    if (!a.hidden) return; a.hidden = false; a.quiet = null; a.dirty = true; this.stats.revealed++;
+    this.sink(a, 'combat', { k: 'hide', ph: 'revealed', msg });
+  }
   /* MP-05-09c: Detecting Hidden (game.js ABIL detect → TASKS.search) and Remove Trap (game.js untrapUse → TASKS.disarm) on chests */
   private devCd(id: string) { let c = this.devCds.get(id); if (!c) this.devCds.set(id, c = { search: 0, untrap: 0 }); return c; }
   private startJob(a: Actor, job: 'search' | 'disarm', key: string, dur: number, x: number, y: number) {
@@ -2532,7 +2626,7 @@ export class World {
   /* game.js TASKS.search: Detecting Hidden checked in 0-100 and learned; on a success every chest trap and mimic within
      SK.detectRadius that the searcher's skill beats is found, for this character only */
   private searchStep(a: Actor) {
-    const SF = this.SF, found: number[][] = []; let ok = false;
+    const SF = this.SF, found: number[][] = [], seen: Actor[] = []; let ok = false, people = 0;
     const why = this.command(a.characterId, () => {
       const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
       const r = SF.SK.check(ch, 'detectinghidden', 0, 100, { rng: this.rng, now: this.now, target: 'search', locks: ch.statLocks }); note(SF, ch, before, 'detectinghidden', r.learn, learned);
@@ -2544,12 +2638,20 @@ export class World {
         if (!SF.SK.detectBeats(det, pw, this.rng)) continue;
         (c.seen || (c.seen = new Map())).set(a.characterId, 0); found.push(c.mimic ? [c.x, c.y, pw, 1] : [c.x, c.y, pw]); this.stats.trapsFound++;
       }
+      /* MP-05-08a: hidden characters within the radius whose Hiding the search beats are revealed (game.js TASKS.search, as for
+         hidden creatures) */
+      this.near(a.realmId, a.s.x, a.s.y, rad, b => {
+        if (b.kind !== 'player' || b === a || !b.hidden) return;
+        if (!SF.SK.detectBeats(det, b.ch ? SF.SK.value(b.ch, 'hiding') : 0, this.rng)) return;
+        seen.push(b); people++;
+      });
       return null;
     });
     if (why) return this.endPick(a, why);
+    for (const b of seen) { this.reveal(b, REVEAL.found); this.stats.peopleFound++; }
     a.pick = null;
     const det = SF.SK.value(a.ch, 'detectinghidden');
-    this.sink(a, 'chest', { k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found });
+    this.sink(a, 'chest', Object.assign({ k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found }, people ? { people } : {}));   // people: hidden characters revealed (MP-05-08a)
   }
   /* game.js TASKS.disarm: the same chest, still trapped, shut and in reach (SF-QA-027), or nothing happens; Remove Trap checked in
      SK.trapWindow(power) and learned; a success clears the trap, a failure springs it three times in ten */
@@ -2608,6 +2710,7 @@ export class World {
     const SF = this.SF, ch = a.ch, it = sid ? findSid(ch.pack.items, sid) : null;
     const why = decodeRefusal(SF, ch, it); if (why) return why;
     const lvl = levelOf(it), win = SF.SK.tmapWindow(lvl), w = this.terrain.world;
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js ITEM_SKILL.decode, useAbilityReveal('draw')
     let ok = false;
     try {
       const bad = this.command(a.characterId, () => {
