@@ -1,6 +1,6 @@
 {
  "format": 1,
- "build": "0.195",
+ "build": "0.196",
  "world": "6e7c113a",
  "groundSha256": "8377acd7d9a37b33c7b00a8d9f4feeeec74f643dacba1cc4df917dc761b7428d",
  "sightBlock": [
@@ -18886,6 +18886,38 @@
    "type": "bound_daemon",
    "x": 2470.5,
    "y": 1290.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tm:skeleton",
+   "type": "skeleton",
+   "x": 540,
+   "y": 330,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tm:orc",
+   "type": "orc",
+   "x": 1820.5,
+   "y": 1362.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tm:troll",
+   "type": "troll",
+   "x": 1080.5,
+   "y": 293.5,
+   "r": 1,
+   "max": 0
+  },
+  {
+   "key": "tm:earth_elemental",
+   "type": "earth_elemental",
+   "x": 1699.5,
+   "y": 260.5,
    "r": 1,
    "max": 0
   }
