@@ -147,7 +147,12 @@
    'vet', nid } bandages one (3 s; pet { op: 'stop' } ends it), pet { op: 'lore', nid } studies any creature, pet { op: 'herd', nid,
    x, y } sends a wild animal to a spot (a crook needed). The owner hears combat { k: 'pet', ph: 'fed' | 'treating' | 'treated' |
    'lore' | 'herd' | 'mood' | 'wild', t?, food?, loyal?, dur?, cure?, cured?, amt?, ok?, hungry?, msg?, and for lore: type, name,
-   hp, max, str, dex, armor, exact, diet, min }. The pet rows carry fedAgo (seconds in the world since its last meal). */
+   hp, max, str, dex, armor, exact, diet, min }. The pet rows carry fedAgo (seconds in the world since its last meal).
+   Since build vNEXT (MP-05-06b, the summons; no version change): a summon is called at a point (cast { op: 'release', x, y }; the
+   controlled ones within 2 m, the 'adjacent' target) and seen as combat { k: 'conjure', a, t, id, x, y, wild?, ttl }; it is a
+   creature whose actor.enter carries owner, ownerName, summon (the spell id), wild? and ttl, commanded with pet { … } like a pet
+   (a wild one hears nobody). Banish Summon names a summon (nid), Mass Banishment an anchor (nid) or a point; everyone in view sees
+   combat { k: 'spell', …, banished: [nid, …], held: [nid, …] } and combat { k: 'banished', t, why: 'banished' | 'faded', name }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

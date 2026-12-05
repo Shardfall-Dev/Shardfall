@@ -83,5 +83,5 @@ the helpers in `server/src/world/pets.ts`, `World.feedPet / vetStart / vetStep /
 
 - Healing spells on a pet (Mend Wounds and the like) and Restore Life: MP-05-07c.
 - Pets defending you unasked (offline they only attack on order too).
-- Summoned creatures (Magery) as pets: MP-05-06b summons, which can build on this.
+- Summoned creatures (Magery) are pets that carry their spell's numbers (`c.summon`): see `docs/server/MAGIC.md` "Summons" (MP-05-06b).
 - PvP: a character cannot attack a pet, a pet cannot attack a character.
