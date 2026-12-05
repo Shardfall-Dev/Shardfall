@@ -183,6 +183,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.194 — Online: the chest spells (MP-05-06b containers)
+
+Four chest spells now work online on the world's chests, as offline. **Rune Trap** puts a spark on a chest's latch that bursts when
+the lid next lifts (for now it only hurts the mage who set it; on anyone else it bursts harmlessly until the PvP rules come);
+**Unravel Trap** pulls it out; **Open Seal** undoes the lock for ten minutes at Magery 40 (second-tier chests) or 70 (third-tier),
+so the next Interact opens the chest without lockpicks (an armed trap still fires); **Far Hand** touches the latch from afar and
+sets off a rune trap there. **Arcane Lock** stays refused: no world chest is yours. Aim them by tapping a chest within 9 m. Also
+fixed online: a chest trap's sound and blast now show (a comment had swallowed them). Nothing changes offline. Docs
+`docs/server/MAGIC.md` "Containers"; tests `tests/server/unit/chest-spells.test.ts`.
+
 ## v0.193 — Online: Rune Gate (MP-05-06b travel)
 
 **Rune Gate** now works online. Cast it on a marked rune and a pair of shimmering gates opens for 30 seconds: one where you stand,

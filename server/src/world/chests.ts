@@ -28,6 +28,8 @@ export interface ChestState {
   gone: boolean;       // a woken mimic: no chest stands here
   back: number;        // world time from which a woken mimic's chest may come back
   mon: number;         // the nid of the woken mimic
+  rtrap?: { M: number; E: number; by: string } | null;   // MP-05-06b: a Rune Trap's spark on the latch (containers.ts)
+  unsealed?: number;   // MP-05-06b: world time until which Open Seal has undone the lock (containers.ts)
   seen?: Map<string, number>;   // MP-05-09c: characters who found its trap (or that it is a mimic) → world time until which a found mimic's warning holds (0: not warned)
 }
 /* MP-05-09c: what Detecting Hidden and Remove Trap measure a chest by: its trap, or a mimic's 45 (src/liarskeep.js); 0 = nothing to find */
@@ -62,10 +64,10 @@ export function springTrap(p: number, rng: () => number): { how: 'boom'; dmg: nu
 }
 
 /* why a chest cannot be tried now (game.js interactExtra), or null to go on: reach and the lockpick */
-export function chestRefusal(SF: any, ch: any, c: ChestState | undefined, x: number, y: number, who = ''): string | null {
+export function chestRefusal(SF: any, ch: any, c: ChestState | undefined, x: number, y: number, who = '', now = 0): string | null {
   if (!c || c.gone) return 'There is no chest there.';
   if (Math.hypot(c.x + .5 - x, c.y + .5 - y) > CHEST.reach + CHEST.slack) return 'Walk up to the chest.';
-  if (c.open || c.mimic) return null;
+  if (c.open || c.mimic || (c.unsealed && c.unsealed > now)) return null;   // MP-05-06b: Open Seal undid the lock: no lockpick
   if (c.trap && c.seen && c.seen.has(who) && !SF.count(ch.pack, 'lockpick')) return `A locked and trapped chest (trap ${c.trap}). Remove Trap, then pick the lock.`;   // MP-05-09c: a trap this character found
   if (!SF.count(ch.pack, 'lockpick')) return `A locked chest (difficulty ${SF.CHEST_DIFF[c.tier]}). You need lockpicks.`;
   return null;

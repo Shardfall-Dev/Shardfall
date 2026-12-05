@@ -47,6 +47,7 @@ import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, 
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
 import { CHEST, chestKey, trapRoll, chestLoot, springTrap, chestRefusal, trapPower, type ChestState } from './chests';
+import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -798,6 +799,7 @@ export class World {
     if (a.ghost) return 'Ghosts cannot cast.';
     const sp = MG.SPELL[g.held.id], nid = cmd.nid;
     if (TRAVEL_EFFECTS.has(sp.effect)) return this.travel(a, sp, cmd);   // MP-05-06b: Blink Step, Mark Rune, Rune Recall (a rune or a point, no nid)
+    if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
     if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
@@ -1241,7 +1243,7 @@ export class World {
   }
   private removeRemains(r: Remains) {
     this.remains.delete(r.nid); this.unplace(r); const c = this.cores.get(r.realmId); if (c) c.ids.release(r.id);
-    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); ch.seen = undefined; } }   // game.js chestRelock: shut again, a new trap roll
+    if (r.chest) { const ch = this.chestsOf(r.realmId).get(r.chest); if (ch && ch.open === r.nid) { ch.open = 0; ch.trap = trapRoll(ch.tier, this.rng, ch.trapMin); ch.seen = undefined; ch.unsealed = 0; } }   // game.js chestRelock: shut again, a new trap roll
     for (const it of r.cont.items) this.settling.delete(it.sid);   // decayed with it: nothing of it is in transit any more
   }
   /* MP-02-02 (server/src/world/ground.ts): the ground of a realm cleared before a restore, and put back from its saved row */
@@ -1783,13 +1785,15 @@ export class World {
     if (cmd.op === 'search') return this.search(a);   // MP-05-09c
     if (cmd.op === 'untrap') return this.untrap(a, cmd.x as number, cmd.y as number);
     const key = chestKey(cmd.x as number, cmd.y as number), c = this.chestsOf(a.realmId).get(key);
-    const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y, characterId); if (why) return why;
+    const why = chestRefusal(this.SF, a.ch, c, a.s.x, a.s.y, characterId, this.now); if (why) return why;
+    if (c!.open && c!.rtrap) { this.springRune(a.realmId, c!, a); if (a.ghost) return null; }   // MP-05-06b: magic.js openChest: a rune trap fires as the chest is looked into
     if (c!.open) { const r = this.remains.get(c!.open); if (r && !a.known.has(r)) { r.watch.add(characterId); this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true }); return null; } return this.openRemains(characterId, c!.open); }
     if (c!.mimic) {   // src/liarskeep.js lkInteract: a mimic its waker found warns once first (MP-05-09c)
       const w = c!.seen && c!.seen.get(characterId);
       if (w !== undefined && !(w > this.now)) { c!.seen!.set(characterId, this.now + CHEST.mimicWarn); this.sink(a, 'chest', { k: 'breathes', x: c!.x, y: c!.y }); return null; }
       return this.wakeMimic(a, c!);
     }
+    if (unsealed(c!, this.now)) { if (a.pick) this.endPick(a, null); this.liftLid(a, c!); return null; }   // MP-05-06b: Open Seal undid the lock: the lid lifts (SF-QA-011)
     if (a.pick && a.pick.key === key) return null;   // already at it
     if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null);   // one task at a time (game.js P.task)
     const dur = this.SF.LOCK_TIME;
@@ -1839,12 +1843,46 @@ export class World {
     if (!r.chest) { this.removeRemains(r); return; }   // never: the chest was checked shut a moment ago
     this.stats.chestsOpened++;
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, chest: r.chest, tier: c.tier } }); }   // a source, written with the ground row that first holds it
+    c.unsealed = 0;
     if (c.trap) {
       this.springChest(a, c);
     }
+    if (c.rtrap) this.springRune(a.realmId, c, a);   // MP-05-06b: then a rune trap (magic.js openChest)
     if (a.ghost) return;   // a trap that killed the opener shows the ghost nothing; the contents stay in the chest
     r.watch.add(a.characterId);
     this.sink(a, 'remains', { nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true, chest: true });
+  }
+  /* MP-05-06b, the chest spells (containers.ts; magic.js chestSpell). The release names a point near a chest, within the spell's
+     range and in sight; a refusal leaves the spell held. Everyone in view of the chest sees spell { a, id, chest: [x, y], res, need?, sprung? }. */
+  private chestCast(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, g = a.mg, held = ' The spell is still held.', x = cmd.x, y = cmd.y;
+    if (!this.chestsOn) return `${sp.n} has no chests to work on here.` + held;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs a chest.` + held;
+    const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x! - a.s.x, y! - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x!, y!)) return 'No line of sight.' + held;
+    const c = chestAt(this.chestsOf(a.realmId).values(), x!, y!); if (!c) return `${sp.n} needs ${sp.effect === 'object_use' ? 'a chest latch' : 'a chest'}.` + held;
+    const M = SF.SK.value(a.ch, 'magery'), E = SF.SK.value(a.ch, 'evaluatingintelligence');
+    const r = chestSpell(sp, c, M, E, a.characterId, this.now); if ('held' in r) return r.held + held;
+    const sprung = r.res === 'touch' && !!c.rtrap;
+    g.held = null; g.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+    this.event(a.realmId, c.x + .5, c.y + .5, Object.assign({ k: 'spell', a: a.nid, id: sp.id, chest: [c.x, c.y], res: r.res }, r.need ? { need: r.need } : {}, sprung ? { sprung: true } : {}));
+    if (sprung) this.springRune(a.realmId, c, null);   // Far Hand: the spark fires at the latch
+    return null;
+  }
+  /* magic.js springRuneTrap: one charge, on the opener (or, from afar, on whoever stands within REMOTE of the latch). Until the PvP
+     contract (MP-07-00) it harms only the character who set it; on anyone else it bursts harming no one. Everyone in view sees
+     trap { x, y, how: 'rune', t?, dmg?, resisted? }. */
+  private springRune(realmId: string, c: ChestState, opener: Actor | null) {
+    const tr = c.rtrap; if (!tr) return; c.rtrap = null; this.stats.trapsSprung++;
+    const cx = c.x + .5, cy = c.y + .5;
+    let v: Actor | null = opener && !opener.ghost && Math.hypot(opener.s.x - cx, opener.s.y - cy) <= CONTAINERS.OPENER ? opener : null;
+    if (!opener) { let bd = CONTAINERS.REMOTE; this.near(realmId, cx, cy, CONTAINERS.REMOTE, b => { if (b.kind !== 'player') return; const p = b as Actor, d = Math.hypot(p.s.x - cx, p.s.y - cy); if (!p.ghost && p.ch && d <= bd) { bd = d; v = p; } }); }
+    if (v && (v as Actor).characterId !== tr.by) v = null;   // MP-07-00: no harm to other people yet
+    if (!v) { this.event(realmId, cx, cy, { k: 'trap', x: c.x, y: c.y, how: 'rune' }); return; }
+    const t = v as Actor, b = runeBurst(this.SF, tr, this.SF.SK.value(t.ch, 'resistingspells'), this.crng);
+    this.event(realmId, cx, cy, Object.assign({ k: 'trap', x: c.x, y: c.y, how: 'rune', t: t.nid, dmg: b.dmg }, b.resisted ? { resisted: true } : {}));
+    this.damagePlayer(t, b.dmg, 'rune trap');
   }
   /* game.js springChestTrap: the trap is spent on whoever set it off (the opener, or a failed disarmer) */
   private springChest(a: Actor, c: ChestState) {
