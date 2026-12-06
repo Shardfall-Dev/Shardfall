@@ -16,7 +16,8 @@
 # spawner for each kind of treasure guardian (tm:<type>); since MP-05-10 the optional quests (resources.json quests) and a
 # spawner for each practice drill (tut:<key>); since MP-05-10b the Quay's guild officers who give work ('quest' posts) and the
 # Quay's marked faces and Mara's anvil (resources.json quests.quay). Since MP-04-02 also the townsfolk with a daily routine
-# (server/data/townsfolk.json: who, their home, and where each block of their day takes them, src/online.js onTownsfolkSource).
+# (server/data/townsfolk.json: who, their home, and where each block of their day takes them, src/online.js onTownsfolkSource;
+# since MP-04-02e the beds upstairs and the upper floors' stairs).
 # Checks every time: the world is identical on two separate loads (determinism) and shared/collision.js canStand answers
 # exactly like the game's canStand on 300 000 random points, around every collider and around every tree / rock / reed.
 # Needs Python Playwright and Google Chrome (CHROME=path to override).
@@ -67,8 +68,9 @@ EXPORT_JS = """async () => {
   const folk = s.townsfolk(); let fbad = 0; for (const f of folk) for (const b of f.blocks) for (const p of b[3]) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-02, last: it moves the clock and puts it back
   const shelters = s.folkShelters(), folkLines = s.folkLines(); for (const t in shelters) for (const p of shelters[t]) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-02b
   const seats = s.folkSeats(); for (const p of seats) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-02c
+  const storeys = s.folkStoreys(); for (const st of storeys) for (const p of [st.foot, st.landing]) if (!C.canStand(w, p[0], p[1])) fbad++;   // MP-04-02e
   let b64 = ''; for (let i = 0; i < bin.length; i += 0x8000) b64 += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
-  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, fbad };
+  return { W: s.W, H: s.H, rects: s.rects.length, doors: w.doors.length, hash: C.hash(w), compared: n, diff, ex, spawns, shrines: s.shrines, bin: btoa(b64), species: pop.species, spawners: pop.spawners, camps: pop.camps, sightBlock: pop.sightBlock, ground: pop.ground.mask, mcompared: mn, mdiff, mex, economy, resources, folk, shelters, folkLines, seats, storeys, fbad };
 }"""
 
 async def load(browser, url):
@@ -131,13 +133,16 @@ async def main():
     qd = rv['quests']
     if not qd['quests'] or not qd['mine'] or not qd['anvils'] or len(qd['practice']) != 2 or any(not any(s['key'] == f"tut:{p['key']}" for s in a['spawners']) for p in qd['practice']): raise SystemExit(f"FAIL the Abeerdoom tutorial quests, the King's Mine face, its anvils or the practice drills are missing (MP-05-10)")
     print(f"ok   {len(qd['quests'])} optional quests ({', '.join(q['id'] for q in qd['quests'])}), {len(qd['anvils'])} Abeerdoom anvils, {len(qd['practice'])} practice drills (MP-05-10), {len((qd.get('quay') or {}).get('faces') or [])} marked Quay faces (MP-05-10b)")
-    if a['folk'] != c['folk'] or a['shelters'] != c['shelters'] or a['folkLines'] != c['folkLines'] or a['seats'] != c['seats']: raise SystemExit('FAIL the townsfolk differ between two loads: not deterministic')
+    if a['folk'] != c['folk'] or a['shelters'] != c['shelters'] or a['folkLines'] != c['folkLines'] or a['seats'] != c['seats'] or a['storeys'] != c['storeys']: raise SystemExit('FAIL the townsfolk differ between two loads: not deterministic')
     if any(not a['shelters'].get(t) for t in {f['town'] for f in a['folk']}) or not a['folkLines'].get('shelter'): raise SystemExit('FAIL a town of the townsfolk has no shelter, or the shelter line is missing (MP-04-02b)')
     if len(a['seats']) < 20: raise SystemExit(f"FAIL the inns' chairs are missing ({len(a['seats'])}) (MP-04-02c)")
+    up = [p for f in a['folk'] for b in f['blocks'] for p in b[3] if 2100 <= p[0] <= 2600 and 12 <= p[1] <= 120]
+    if any(not any(st['box'][0] <= p[0] < st['box'][2] and st['box'][1] <= p[1] < st['box'][3] for st in a['storeys']) for p in up): raise SystemExit('FAIL a bed upstairs is on no upper floor with a stair (MP-04-02e)')
+    if not up or not any(f['id'].startswith('npc:') and any(b[2] == 'sleep' for b in f['blocks']) and 'lodger' == f.get('prof') for f in a['folk']): raise SystemExit('FAIL nobody sleeps upstairs, or the King\'s Rest lodgers are missing (MP-04-02e)')
     if a['fbad']: raise SystemExit(f"FAIL {a['fbad']} townsfolk spots are not standable on the server's collision (MP-04-02)")
     if len(a['folk']) < 40 or len({f['id'] for f in a['folk']}) != len(a['folk']): raise SystemExit(f"FAIL the townsfolk are missing or their ids repeat ({len(a['folk'])})")
-    folk = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'people': a['folk'], 'shelters': a['shelters'], 'lines': a['folkLines'], 'seats': a['seats'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
-    print(f"ok   {len(folk['people'])} townsfolk with a daily routine in {len({f['town'] for f in folk['people']})} towns (MP-04-02), {sum(len(v) for v in folk['shelters'].values())} shelters, {len(folk['lines'])} kinds of line (MP-04-02b), {len(folk['seats'])} inn chairs (MP-04-02c)")
+    folk = { 'format': 1, 'build': re.sub(r'^Shardfall_v|\.html$', '', name), 'world': a['hash'], 'people': a['folk'], 'shelters': a['shelters'], 'lines': a['folkLines'], 'seats': a['seats'], 'storeys': a['storeys'], 'note': 'Generated by tools/export-world.py from the game build. Do not edit by hand.' }
+    print(f"ok   {len(folk['people'])} townsfolk with a daily routine in {len({f['town'] for f in folk['people']})} towns (MP-04-02), {sum(len(v) for v in folk['shelters'].values())} shelters, {len(folk['lines'])} kinds of line (MP-04-02b), {len(folk['seats'])} inn chairs (MP-04-02c), {len(up)} beds upstairs on {len(a['storeys'])} upper floors (MP-04-02e)")
     bad = [k for k, v in a['spawns'].items() if not v.get('ok')]
     if bad: raise SystemExit('FAIL towns without a spawn: ' + ', '.join(bad))
     raw = base64.b64decode(a['bin'])
@@ -167,7 +172,7 @@ async def main():
             if hashlib.sha256(f.read()).hexdigest() != res['sha256']: raise SystemExit('FAIL server/data/resources.bin.gz does not match server/data/resources.json: re-export')
         try: oldf = json.load(open(OUT_FOLK))
         except FileNotFoundError: raise SystemExit('FAIL server/data/townsfolk.json is missing: run python3 tools/export-world.py')
-        if any(oldf.get(k) != folk[k] for k in ('world', 'people', 'shelters', 'lines', 'seats')): raise SystemExit(f"FAIL the townsfolk in {name} differ from server/data/townsfolk.json: run python3 tools/export-world.py and commit server/data/")
+        if any(oldf.get(k) != folk[k] for k in ('world', 'people', 'shelters', 'lines', 'seats', 'storeys')): raise SystemExit(f"FAIL the townsfolk in {name} differ from server/data/townsfolk.json: run python3 tools/export-world.py and commit server/data/")
         if os.environ.get('EXPORT_CHECK_BUILD') and any(j.get('build') != manifest['build'] for j in (old, oldp, olde, oldr, oldf)): raise SystemExit(f"FAIL server/data was exported for build {old.get('build')}, not {manifest['build']}: re-export")
         print(f"ok   server/data matches {name}"); return
     os.makedirs(os.path.dirname(OUT_BIN), exist_ok=True)

@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: townsfolk sleep upstairs; the King's Rest's lodgers (MP-04-02e)
+
+Online townsfolk now sleep where they sleep offline (`docs/server/TOWNSFOLK.md` "Beds upstairs"):
+
+- The five Abeerdoom citizens whose house has an upper floor go up its stair to bed at night and come down in the morning; the King's Rest's three lodgers (Rosamund, Gideon and Briony) live online too, breakfast and evenings at the inn, the night in their own guest rooms.
+- `server/data/townsfolk.json` carries each upper floor's stair (`storeys`: foot, landing, pocket box) and the beds where they are. A walk between floors goes to the stair, takes it in one step and walks on; unseen, they are simply there.
+- Offline: the lodgers' daily shift comes from their names, not their actor numbers, so the export is the same on every load. The page draws a stair taken by someone else as a jump, not a slide across the map. Tests `tests/server/unit/townsfolk.test.ts`.
+
 ## vNEXT — Online: townsfolk carry their hauls to the buyer (MP-04-02d)
 
 Online townsfolk now work and haul as they do offline (`docs/server/TOWNSFOLK.md` "Hauls"):

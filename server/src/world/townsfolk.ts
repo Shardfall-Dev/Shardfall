@@ -31,8 +31,12 @@
    'trade' block), sell it and go back to work. A scheduled trade block sells what they carry on arrival. Abeerdoom's porters walk
    their round leg by leg (the ship, customs, the King's Warehouse, the market drop), 4-7 s at each, a crate from the ship to the
    drop. What they carry is not saved (a restart starts them empty-handed); the towns' stores wait on the living market (MP-04-01).
-   Not here yet: beds upstairs (the home below stands in), guards (law, MP-04-03),
-   the travelling merchant (step 7). */
+   MP-04-02e, beds upstairs (src/storeys.js storeyBedFor / storeyVia): Abeerdoom's citizens whose house has an upper floor sleep
+   in its bedroom, and the King's Rest's three lodgers in their guest rooms (exported where the bed is, in the floor's pocket in the
+   north-east sea; townsfolk.json storeys: each floor's stair foot on the street, its landing and its box). A walk between floors
+   goes to the stair (the foot below, the landing above), takes it in one step as offline, and walks on; unseen, they are simply
+   there as before.
+   Not here yet: guards (law, MP-04-03), the travelling merchant (step 7), Mynoc's forge, drill and cart routines (MP-04-02f). */
 import fs = require('node:fs');
 import path = require('node:path');
 import COL = require('../../../shared/collision');
@@ -46,7 +50,9 @@ export interface FolkData { id: string; name: string; role: string; prof: string
 /* MP-04-02b: where each town's frightened run when home is far, and the game's overhead lines by act (townlife.js LIFE_LINES) */
 /* MP-04-02c: an inn chair, [x, y, tx, ty]: where a patron sits and the point of the table he faces (src/mynoc.js ANN.seatMap) */
 export type Seat = [number, number, number, number];
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[] }
+/* MP-04-02e: an upper floor (src/storeys.js): its stair foot on the street, the landing at the top in its pocket, and the pocket's box */
+export interface Storey { id: string; foot: Spot; landing: Spot; box: [number, number, number, number] }
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[]; storeys: Storey[] }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -115,7 +121,12 @@ export function checkTownsfolk(m: any): TownsfolkData {
     for (const [k, l] of Object.entries(m.lines)) { if (!Array.isArray(l) || !l.length || !l.every(t => typeof t === 'string' && t.length > 0 && t.length <= 200)) throw new Error('townsfolk.json: bad lines for ' + k); lines[k] = l as string[]; } }
   let seats: Seat[] = [];
   if (m.seats !== undefined) { if (!Array.isArray(m.seats) || !m.seats.every((c: unknown) => Array.isArray(c) && c.length === 4 && c.every(num))) throw new Error('townsfolk.json: bad seats'); seats = m.seats; }
-  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats };
+  let storeys: Storey[] = [];
+  if (m.storeys !== undefined) { if (!Array.isArray(m.storeys) || !m.storeys.every((st: any) => st && typeof st.id === 'string' && spot(st.foot) && spot(st.landing) && Array.isArray(st.box) && st.box.length === 4 && st.box.every(num) && st.box[0] < st.box[2] && st.box[1] < st.box[3])) throw new Error('townsfolk.json: bad storeys'); storeys = m.storeys; }
+  const floor = (p: Spot) => storeys.findIndex(st => p[0] >= st.box[0] && p[0] < st.box[2] && p[1] >= st.box[1] && p[1] < st.box[3]);
+  for (const st of storeys) if (floor(st.landing) < 0 || floor(st.foot) >= 0) throw new Error('townsfolk.json: the stair of ' + st.id + ' does not join the street to its floor');
+  for (const f of m.people) for (const b of f.blocks) for (const p of b[3]) if (p[0] >= 2100 && p[0] <= 2600 && p[1] <= 120 && floor(p) < 0) throw new Error('townsfolk.json: ' + f.id + ' sleeps on no floor with a stair');
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats, storeys };
 }
 
 export interface Folk {
@@ -135,6 +146,7 @@ export interface Folk {
   seatBy: number; seatUntil: number; seatCool: number;
   carry: number; strokeAt: number; casts: number;   // MP-04-02d: the haul in hand (a porter: the crate), the next stroke, a fisher's casts
   haul: boolean; backAt: number;        // on a run to the buyer with full hands, and when to go back to work after the sale
+  final: { x: number; y: number } | null; hop: Spot | null;   // MP-04-02e: walking to a stair, where they go on to once it is taken, and its other end
 }
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
@@ -201,7 +213,7 @@ export class Townsfolk {
   private cache = new Map<string, number[][]>();
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
-  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0 };
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0 };
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
 
@@ -213,7 +225,7 @@ export class Townsfolk {
       const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
         bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
         prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
-        carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0 };
+        carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null };
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
@@ -263,7 +275,7 @@ export class Townsfolk {
       if (f.safety > FOLK.calm) {   // still shaken: to shelter, whatever the hour says (a forced choice in SIM.decide)
         sheltering++;
         if (f.act !== 'shelter') { this.shelter(f); continue; }
-        if (f.goal) { if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }
+        if (f.goal) { if (this.unseen(f)) this.jump(f, f.goal!.x, f.goal!.y); continue; }
         if (f.retryAt > 0 && now >= f.retryAt) { f.retryAt = 0; this.shelter(f); }
         continue;
       }
@@ -274,7 +286,7 @@ export class Townsfolk {
       }
       if (f.goal) {
         if (f.seat >= 0 && !f.seated && now > f.seatBy) { this.seatBad[f.seat] = now + FOLK.sitBad; this.stand(f, now, false); this.go(f); continue; }   // the chair is out of reach: skipped for ten minutes
-        if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }   // nobody watches any more: there
+        if (this.unseen(f)) this.jump(f, f.goal!.x, f.goal!.y); continue; }   // nobody watches any more: there
       if (f.seated && now > f.seatUntil) { this.stand(f, now, true); this.go(f); continue; }   // up again, back to the block's place
       if (this.mealSeat(f, now)) continue;
       if (f.haul) {   // MP-04-02d: on a run to the buyer
@@ -380,12 +392,27 @@ export class Townsfolk {
     this.dropWalk(f);
     if (Math.hypot(x - f.s.x, y - f.s.y) < FOLK.there) { this.arrived(f); return; }
     if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, x, y)) { this.jump(f, x, y); return; }
+    const a = this.floorOf(f.s.x, f.s.y), b = this.floorOf(x, y);
+    if (a !== b) {   // MP-04-02e (storeys.js storeyVia): down first, then up the other house's stair; each search stays on one floor
+      const st = this.data.storeys[a >= 0 ? a : b], [px, py] = a >= 0 ? st.landing : st.foot;
+      f.final = { x, y }; f.hop = a >= 0 ? st.foot : st.landing; x = px; y = py;
+      if (Math.hypot(x - f.s.x, y - f.s.y) < FOLK.there) { this.arrived(f); return; }
+    }
     f.goal = { x, y }; f.big = false; f.retried = false; f.stuck = 0; f.replans = 0; f.prog = { t: this.host.now(), d: Infinity };
     this.plan(f); this.setDoing(f, 'walk'); this.stats.walks++;
   }
-  private jump(f: Folk, x: number, y: number) { this.dropWalk(f); this.put(f, x, y); this.host.place(f); this.stats.jumps++; this.arrived(f); }
-  private arrived(f: Folk) { this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; if (f.seat >= 0 && !f.seated) this.sitDown(f); this.setDoing(f, f.act); this.there(f); }
-  private dropWalk(f: Folk) { f.goal = null; f.path = null; f.search = null; f.wi = 0; }
+  private jump(f: Folk, x: number, y: number) { if (f.final) { x = f.final.x; y = f.final.y; }   // on the way to a stair: where it leads
+    this.dropWalk(f); this.put(f, x, y); this.host.place(f); this.stats.jumps++; this.arrived(f); }
+  private arrived(f: Folk) {
+    if (f.final && f.hop) {   // MP-04-02e: at the stair: up (or down) it in one step, as the player's stair link, then on
+      const g = f.final, [qx, qy] = f.hop; this.dropWalk(f); this.put(f, qx, qy); this.host.place(f); this.stats.stairs++; this.goTo(f, g.x, g.y); return;
+    }
+    this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; if (f.seat >= 0 && !f.seated) this.sitDown(f); this.setDoing(f, f.act); this.there(f); }
+  /* a walker nobody sees, nor where they are going (MP-04-02e: nor where the stair leads them) */
+  private unseen(f: Folk) { const g = f.goal!, r = this.realmId; return !this.host.seen(r, f.s.x, f.s.y) && !this.host.seen(r, g.x, g.y) && !(f.final && this.host.seen(r, f.final.x, f.final.y)); }
+  private dropWalk(f: Folk) { f.goal = null; f.path = null; f.search = null; f.wi = 0; f.final = null; f.hop = null; }
+  /* MP-04-02e: the upper floor a point is on (its index in the exported storeys), or -1 on the ground */
+  floorOf(x: number, y: number) { const l = this.data.storeys; for (let i = 0; i < l.length; i++) { const b = l[i].box; if (x >= b[0] && x < b[2] && y >= b[1] && y < b[3]) return i; } return -1; }
   private giveUp(f: Folk) { this.stats.gaveUp++; if (f.seat >= 0 && !f.seated) { this.seatBad[f.seat] = this.host.now() + FOLK.sitBad; this.stand(f, this.host.now(), false); } this.dropWalk(f); f.retryAt = this.host.now() + FOLK.retryS; this.setDoing(f, f.act); }
   /* a path from here to the goal: from the cache, a straight line, or a search that runs over the next ticks */
   private plan(f: Folk) {
@@ -416,7 +443,7 @@ export class Townsfolk {
       }
       this.stats.failed++; f.search = null;
       if (!f.retried) { f.retried = true; f.big = true; this.plan(f); return; }   // once more, with the big box
-      if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, g.x, g.y)) this.jump(f, g.x, g.y); else this.giveUp(f);
+      if (this.unseen(f)) this.jump(f, g.x, g.y); else this.giveUp(f);
       return;
     }
     const path = f.path; if (!path) return;
@@ -443,7 +470,7 @@ export class Townsfolk {
     }
   }
   private stuckOut(f: Folk) { const g = f.goal!; if (Math.hypot(g.x - f.s.x, g.y - f.s.y) < FOLK.closeEnough) { this.arrived(f); return; }   // game.js lifeTick's watchdog: close enough counts as there
-    if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, g.x, g.y)) this.jump(f, g.x, g.y); else this.giveUp(f); }
+    if (this.unseen(f)) this.jump(f, g.x, g.y); else this.giveUp(f); }
   private shutDoorNear(w: COL.World, f: Folk) {
     let best = -1, bd = FOLK.doorReach;
     for (let i = 0; i < w.doors.length; i++) { if (COL.doorOpen(w, i)) continue; const [mx, my] = COL.doorMid(w.doors[i]); const d = Math.hypot(mx - f.s.x, my - f.s.y); if (d < bd) { bd = d; best = i; } }

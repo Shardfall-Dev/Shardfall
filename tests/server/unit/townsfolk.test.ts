@@ -346,3 +346,52 @@ test('hauls, seen: the miner walks the haul to the buyer in sight; a porter walk
   for (let i = 1; i < seen.length; i++) assert.equal(seen[i], (seen[i - 1] + 1) % legs.length, 'in order');
   assert.ok(F.stats.crates >= 1, 'a crate down at the market drop');
 });
+
+/* MP-04-02e: beds upstairs (src/storeys.js): the export, nobody online, and a walk up the stair in sight */
+const floorBox = (id: string) => FD.storeys.find(st => st.id === id)!;
+const inBox = (b: number[], x: number, y: number) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+const sleepSpot = (f: { blocks: any[] }) => f.blocks.find(b => b[2] === 'sleep')![3][0] as number[];
+
+test('the export: the upper floors\' stairs, the beds upstairs on them, and the King\'s Rest\'s lodgers; a bed on no floor stops the boot', () => {
+  assert.ok(FD.storeys.length >= 5, 'floors ' + FD.storeys.length);
+  for (const st of FD.storeys) { assert.ok(COL.canStand(T.world, st.foot[0], st.foot[1]) && COL.canStand(T.world, st.landing[0], st.landing[1]), st.id); assert.ok(inBox(st.box, st.landing[0], st.landing[1]) && !inBox(st.box, st.foot[0], st.foot[1]), st.id); }
+  const up = FD.people.filter(f => FD.storeys.some(st => inBox(st.box, sleepSpot(f)[0], sleepSpot(f)[1])));
+  assert.ok(up.length >= 6, 'asleep upstairs: ' + up.map(f => f.id).join(', '));
+  const lodgers = FD.people.filter(f => f.prof === 'lodger'); assert.equal(lodgers.length, 3);
+  const inn = floorBox('kingsrest'); for (const f of lodgers) assert.ok(inBox(inn.box, sleepSpot(f)[0], sleepSpot(f)[1]), f.id + ' sleeps in a guest room of the King\'s Rest');
+  assert.equal(new Set(lodgers.map(f => sleepSpot(f).join())).size, 3, 'a bed each');
+  const bad = JSON.parse(JSON.stringify({ format: 1, world: FD.world, people: [up[0]], storeys: FD.storeys.filter(st => !inBox(st.box, sleepSpot(up[0])[0], sleepSpot(up[0])[1])) }));
+  assert.throws(() => checkTownsfolk(bad), /sleeps on no floor/);
+  assert.throws(() => checkTownsfolk({ format: 1, people: [], storeys: [{ id: 'x', foot: [1, 1], landing: [1, 1], box: [0, 0, 5, 5] }] }), /does not join/);
+});
+
+test('beds upstairs, nobody online: at night the sleepers are in their bedrooms upstairs, by day back down in the town', () => {
+  const { w, setHour } = world(3); w.openRealm('realm'); const F = folkOf(w);
+  const up = F.list.filter(f => F.floorOf(sleepSpot(f.d)[0], sleepSpot(f.d)[1]) >= 0); assert.ok(up.length >= 6);
+  for (const f of up) { assert.equal(f.act, 'sleep', f.d.id); assert.ok(F.floorOf(f.s.x, f.s.y) >= 0, f.d.id + ' upstairs at three'); }
+  setHour(14); steps(w, FOLK.thinkTicks + 1);
+  for (const f of up) assert.ok(F.floorOf(f.s.x, f.s.y) < 0, f.d.id + ' down in the town at two in the afternoon');
+  assert.equal(F.stats.walks, 0);
+});
+
+test('beds upstairs, seen: from the landing one watches a lodger come up the stair to bed, and go down in the morning', () => {
+  const lod = FD.people.find(f => f.prof === 'lodger')!, sb = lod.blocks.findIndex(b => b[2] === 'sleep'), prev = lod.blocks[(sb + lod.blocks.length - 1) % lod.blocks.length];
+  const inn = floorBox('kingsrest'), bed = sleepSpot(lod);
+  const { w, out, setHour } = world((prev[0] + ((prev[1] - prev[0] + 24) % 24) / 2) % 24); w.openRealm('realm'); const F = folkOf(w);
+  const f = F.list.find(o => o.d.id === lod.id)!; assert.ok(F.floorOf(f.s.x, f.s.y) < 0, 'down in the inn of an evening');
+  const me = join(w, inn.landing[0] + .6, inn.landing[1] + 1.2); steps(w, 2);
+  setHour((lod.blocks[sb][0] + .05) % 24);
+  let walkedUp = 0, tookStair = false;
+  for (let t = 0; t < 20 * 120 && !(f.act === 'sleep' && !f.goal && tookStair); t++) {
+    w.step(); if (!tookStair && F.floorOf(f.s.x, f.s.y) >= 0) { tookStair = true; assert.ok(Math.hypot(f.s.x - inn.landing[0], f.s.y - inn.landing[1]) < 3, 'up the stair to the landing, at ' + [f.s.x, f.s.y]); }
+    if (f.goal && F.floorOf(f.s.x, f.s.y) >= 0) { walkedUp++; assert.ok(COL.canStand(w.worldOf('realm'), f.s.x, f.s.y)); }
+  }
+  assert.ok(tookStair, 'took the stair'); assert.ok(walkedUp > 3, 'walked to the bed upstairs in sight (' + walkedUp + ' ticks)');
+  assert.ok(Math.hypot(f.s.x - bed[0], f.s.y - bed[1]) < FOLK.there + .1, 'at the bed, not ' + [f.s.x, f.s.y]); assert.equal(f.doing, 'sleep');
+  assert.ok(out.some(m => m[0] === me && m[1] === 'actor.enter' && m[2].nid === f.nid), 'one sees them arrive upstairs');
+  // the morning: down the stair (the walk from the bed to the landing seen, the rest unseen: there at once)
+  const nb = lod.blocks[(sb + 1) % lod.blocks.length]; setHour((nb[0] + .05) % 24);
+  let last = [f.s.x, f.s.y]; for (let t = 0; t < 20 * 60 && F.floorOf(f.s.x, f.s.y) >= 0; t++) { last = [f.s.x, f.s.y]; w.step(); }
+  assert.equal(F.floorOf(f.s.x, f.s.y), -1, 'down in the town'); assert.equal(f.act, nb[2]);
+  assert.ok(Math.hypot(last[0] - inn.landing[0], last[1] - inn.landing[1]) < FOLK.there + .1, 'by the stair: last seen upstairs at the landing, ' + last);
+});

@@ -345,6 +345,7 @@ function onWorldSource() {
     townsfolk: onTownsfolkSource,
     folkShelters: onFolkShelters,   // MP-04-02b: where a frightened townsperson runs, and what they say
     folkSeats: onFolkSeats,         // MP-04-02c: the inns' chairs
+    folkStoreys: onFolkStoreys,     // MP-04-02e: the upper floors' stairs, for the townsfolk who sleep upstairs
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -352,20 +353,22 @@ function onWorldSource() {
    tools/export-world.py into server/data/townsfolk.json. Who: the scheduled townsfolk of src/townlife.js, src/mynoc-people.js and
    src/abeerdoom-life.js (LIFE.npcs with a schedule), except those who keep a counter online (the same rule as onEconomySource:
    they stay at their posts), the guards (they wait for law, MP-04-03), the travelling merchant and his guard (step 7) and anyone
-   standing a fixed post or a guard shift; and the King's Rest's lodgers (src/storeys.js), whose days differ from one load to the
-   next and who sleep upstairs. What: the actor id (the wardrobe dresses them by it, as offline), name, role, town,
+   standing a fixed post or a guard shift. The King's Rest's lodgers (src/storeys.js) are in since MP-04-02e. What: the actor id (the wardrobe dresses them by it, as offline), name, role, town,
    home, and for each block of the day [from, to, act, spots]: where the game's own lifePlace sends them for that block, worked
    out with the clock set to the middle of the block. A wandering block (wander, stroll) gets four spots, the stops the game
    would pick in turn; an Abeerdoom porter's haul gets the legs of the round in order (ABL_LEGS: the ship, customs, the King's
    Warehouse, the market drop; MP-04-02d). Everyone chooses in LIFE.npcs order with the earlier ones' choices for that hour already made, so a crowd
-   spreads out as it does offline. A bed upstairs (src/storeys.js) is the home below it: online townsfolk do not take stairs
-   yet. The clock, the goals and the stroll counters are put back afterwards; the game is left as it was. */
+   spreads out as it does offline. A bed upstairs (src/storeys.js storeyBedFor) is exported where it is, in its pocket
+   (MP-04-02e: the server walks them up the stair, onFolkStoreys). The clock, the goals and the stroll counters are put back afterwards; the game is left as it was. */
 const ON_FOLK_WANDER = { wander: 1, stroll: 1 };
 function onTownsfolkSource() {
   const keeper = e => !!(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role));
   const list = LIFE.npcs.filter(e => e.life && Array.isArray(e.life.sched) && e.actorId && !e.gone && !e.adv && !e.dev && !keeper(e) &&
-    e.role !== 'guard' && e.life.prof !== 'guard' && e.life.prof !== 'trader' && e.life.prof !== 'lodger' && !e.life.escort && !e.life.fixed && e.life.shift === undefined);
-  const saved = LIFE.npcs.map(o => [o, o.life && o.life.goal, o.life && o.life.sn, o.life && o.life.wn]), gt0 = GT;
+    e.role !== 'guard' && e.life.prof !== 'guard' && e.life.prof !== 'trader' && !e.life.escort && !e.life.fixed && e.life.shift === undefined);
+  const saved = LIFE.npcs.map(o => [o, o.life && o.life.goal, o.life && o.life.sn, o.life && o.life.wn, o.id]), gt0 = GT;
+  /* MP-04-02e: the King's Rest's lodgers are made last (src/storeys.js), so their actor numbers follow however many creatures the
+     wilds rolled before them; their places (lifeSpot, the inn of the day) are worked out with a fixed number instead, put back after */
+  for (const e of list) if (e.life.prof === 'lodger') e.id = 5e5 + STOREY_LODGERS.indexOf(e);
   /* the clock at hour h of day 3, whatever the game's clock said at load: Abeerdoom's inns take turns by the day (src/abeerdoom-life.js 'hall') */
   const sph = WS.clock.secondsPerHour(), off = (WS.clock.dayAt(0) - 1) * 24 + WS.clock.hourAt(0), setHour = h => { GT = (48 + h - off) * sph; };
   const mid = b => b[0] < b[1] ? (b[0] + b[1]) / 2 : ((b[0] + b[1] + 24) / 2) % 24;
@@ -381,11 +384,11 @@ function onTownsfolkSource() {
         const n = ON_FOLK_WANDER[b[2]] ? 4 : b[2] === 'haul' && L.town === 'abeerdoom' ? ABL_LEGS.length : 1, spots = [];
         for (let k = 0; k < n; k++) {
           L.sn = k; L.wn = k; let p;
-          if (b[3] === 'bed') p = L.home;
+          if (b[3] === 'bed') p = storeyBedFor(e) || L.home;   // MP-04-02e: the bed upstairs where the house has one (src/abeerdoom-life.js ablPlace 'bed')
           else if (n > 1 && b[2] === 'haul') p = lifeSpot(e, ablAnchor(ABL_LEGS[k]), 1.2);   // MP-04-02d: the porter's round, leg by leg (abeerdoom-life.js ablDo 'haul')
           else if (b[3] === 'market' && n > 1) { const G = lifeTownGeo(L.town); p = lifeSpot(e, G.market, G.market.r, k); }
           else p = lifePlace(e, b[3]);
-          if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || upstairs(p) || levelAt(Math.floor(p.x), Math.floor(p.y))) p = L.home;
+          if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || (upstairs(p) && b[3] !== 'bed') || levelAt(Math.floor(p.x), Math.floor(p.y))) p = L.home;
           if (!canStand({ kind: 'npc' }, p.x, p.y)) continue;
           spots.push([r2(p.x), r2(p.y)].concat(p.nx !== undefined ? [p.nx, p.ny] : []));
         }
@@ -397,7 +400,7 @@ function onTownsfolkSource() {
     }
   } finally {
     GT = gt0;
-    for (const [o, g, sn, wn] of saved) if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; }
+    for (const [o, g, sn, wn, id] of saved) { o.id = id; if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; } }
   }
   return out.map(o => ({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }));
 }
@@ -427,6 +430,13 @@ function onFolkSeats() {
     out.push([r2(c.x), r2(c.y), r2(c.tx), r2(c.ty)]);
   }
   return out;
+}
+/* MP-04-02e (beds upstairs online): every upper floor with a stair (src/storeys.js STOREYS) as { id, foot, landing, box }: the
+   foot's front on the street, the top step in the pocket (the two ends of its STAIRS links) and the pocket's box [x0, y0, x1, y1].
+   The server walks a sleeper to the foot, takes the stair in one step (as storeyVia does offline) and walks on in the pocket. */
+function onFolkStoreys() {
+  const r2 = v => Math.round(v * 100) / 100;
+  return STOREYS.filter(st => st.stair && st.foot0 && st.landing).map(st => ({ id: st.id, foot: [r2(st.foot0.x), r2(st.foot0.y)], landing: [r2(st.landing.x), r2(st.landing.y)], box: [st.px0, st.py0, st.px1, st.py1] }));
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -775,7 +785,8 @@ function owStair(st) {
 function owInterp(e, rt) {
   const b = e.buf; while (b.length > 2 && b[1][0] <= rt) b.shift();
   let a = b[0], c = b[1] || b[0]; if (rt <= a[0] || a === c) c = a;
-  const k = c === a ? 1 : Math.min(1, Math.max(0, (rt - a[0]) / (c[0] - a[0])));
+  let k = c === a ? 1 : Math.min(1, Math.max(0, (rt - a[0]) / (c[0] - a[0])));
+  if (k > 0 && k < 1 && Math.hypot(c[1] - a[1], c[2] - a[2]) > 8) k = 1;   // a stair taken (MP-04-02e: townsfolk going to bed upstairs): there, not slid across the map
   e.x = a[1] + (c[1] - a[1]) * k; e.y = a[2] + (c[2] - a[2]) * k; e.sect = c[3]; e.speed = rt - b[b.length - 1][0] > 150 ? 0 : c[4];
 }
 function owMessage(m) {

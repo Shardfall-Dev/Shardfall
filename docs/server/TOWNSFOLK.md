@@ -15,14 +15,15 @@ Abeerdoom, Mynoc, Vespar, Skara Bryn and Moonglen. Left out, on purpose:
   their posts so the counters never close;
 - the guards (they patrol and keep the law: MP-04-03, after the PvP contract MP-07-00);
 - the travelling merchant and his caravan guard (step 7), anyone standing a fixed post or a guard shift;
-- the King's Rest's three lodgers (`src/storeys.js`): their days differ from one load of the game to the next, so the export would
-  not be stable, and they sleep upstairs.
 
 For each person: the actor id (the wardrobe dresses them by it), name, role, profession, town, home, and each block of the day
 `[from, to, act, spots]`. The spots are where the game's own `lifePlace` sends that person for the block, worked out in the page
 with the clock set to the middle of the block (day 3, so Abeerdoom's inns take their turn the same way every export). People
 choose in `LIFE.npcs` order with the earlier ones' choices for that hour already made, so a crowd spreads out as it does offline.
-A wandering block (`wander`, `stroll`) carries four stops. A bed upstairs is the home below it.
+A wandering block (`wander`, `stroll`) carries four stops. A bed upstairs is exported where it is, in its floor's pocket (MP-04-02e).
+The King's Rest's three lodgers are in since MP-04-02e: they are made last offline, so their actor numbers follow however many
+creatures the wilds rolled before them; the export works out their places with a fixed number instead (and their day's shift comes
+from the name, `storeyLodgerOff`), so every load gives the same file.
 
 The export checks that two loads of the build give the same file, that every spot is standable on the server's collision, and
 `--check` that the committed file matches the build.
@@ -108,6 +109,21 @@ As offline (`townlife.js lifeGather`, `lifeSell`; `abeerdoom-life.js ablDo 'haul
 - What anyone carries is not saved: a restart starts everyone empty-handed. The towns' stores the sales and crates fill offline
   (`LIFE.stock`) wait on the living market online (MP-04-01).
 
+## Beds upstairs (MP-04-02e)
+
+Offline (`src/storeys.js`, owner's choice 2026-12-04) the King's Rest's lodgers sleep in their guest rooms and Abeerdoom's citizens
+whose house has an upper floor sleep in its bedroom; everyone else sleeps at home as before. Online the same eight people do:
+
+- `townsfolk.json` `storeys`: each upper floor with a stair as `{ id, foot, landing, box }`: the stair's foot on the street, the top
+  step in the floor's pocket (the two ends of its `STAIRS` links) and the pocket's box (`src/online.js onFolkStoreys`). The sleep
+  block's spot is the bed (`storeyBedFor`), in the pocket. A bed upstairs on no floor with a stair stops the boot.
+- A walk between floors (`storeyVia` offline) goes to the stair: down first (to the landing, then the foot), or to the foot of the
+  other floor's stair and up to its landing; the stair itself is one step, as a character's stair link; then the walk goes on. Each
+  search stays on one floor. Unseen, they are simply there, as any walk (a walker on the way to a stair counts as seen while anyone
+  sees where it leads).
+- The page draws a step longer than 8 m as a jump rather than a slide across the map (`owInterp`), for townsfolk and anyone taking a
+  stair.
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
@@ -124,7 +140,7 @@ take no orders: a tap passes them by.
 - Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
 - The forge, drill, cart and delivery routines (`mypDo`), Abeerdoom's tending and docking (`ablDo`): they stand at the place
   their block names.
-- Beds upstairs and any other stair (they sleep at home on the ground floor).
+- Any stair other than an upper floor's (no townsperson's day takes them into a dungeon).
 - Dying, being robbed or healed (needs law and the PvP contract).
 
 ## Tests
@@ -139,4 +155,6 @@ supper only in earshot. MP-04-02c: the chairs in the export; the evening crowd s
 up again after the sitting and for the next block; a seen patron walks to the same chair, is told `sit`, and a fright gets them up.
 MP-04-02d: every miner and woodcutter works beside a node of their kind and has a buyer, the porters' four legs; unseen, strokes fill
 their hands from the realm's nodes, the run, the sale and back to work, nothing from an emptied face; seen, the walk to the buyer told
-as `trade`; a porter's legs in order and a crate down at the market drop.
+as `trade`; a porter's legs in order and a crate down at the market drop. MP-04-02e: the floors and beds in the export, the three
+lodgers a bed each at the King's Rest, a bed on no floor stops the boot; unseen, the sleepers are upstairs at night and down by day;
+seen from the landing, a lodger comes up the stair to bed and goes down it in the morning.
