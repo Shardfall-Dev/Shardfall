@@ -128,7 +128,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | Capability | Status | Notes |
 | --- | --- | --- |
 | Overhead speech (range, clean, limit) | VERIFIED | `unit/chat.test.ts`, `realtime.test.ts` |
-| Parties, guilds, ignore/report | UNKNOWN (offline) / missing online | the offline game has NPC guild halls and adventurer parties; player parties and guilds not confirmed |
+| Parties, guilds, ignore/report | UNKNOWN (offline) / ignore ONLINE (MP-08a, vNEXT) | ignore list online ([SOCIAL.md](SOCIAL.md)); report, player parties and guilds missing |
 | PvP attack, notoriety, murder counts, guards | OFFLINE_ONLY | `target` accepts creature nids only (`world.ts:299`) |
 | Full-loot of other players' bodies | BLOCKED | Body owner-only by design until Stage 02/07 |
 | Housing, vendors | OFFLINE_ONLY n/a | future |

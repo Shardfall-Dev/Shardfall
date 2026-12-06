@@ -11,12 +11,12 @@ import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledg
 import { quarantined } from '../world/integrity';
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
-  hp, stam, mana, position, hotbar, pets, quests, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
+  hp, stam, mana, position, hotbar, pets, quests, ignores, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
 
 export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   const out: any = { id: r.id, realmId: r.realm_id, name: r.name, body: r.body, appearance: r.appearance, stats: { str: r.str, dex: r.dex, int: r.int },
     statLocks: r.stat_locks, skills: r.skills, skillPool: r.skill_pool, template: r.template, startingTown: r.starting_town, startingTownName: rules.townName(r.starting_town),
-    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, rulesVersion: r.rules_version, stateVersion: r.state_version,
+    boundShrine: r.bound_shrine, vitals: { hp: r.hp, stam: r.stam, mana: r.mana }, ghost: !!r.ghost, position: r.position, hotbar: r.hotbar, pets: r.pets ?? [], quests: r.quests ?? {}, ignores: r.ignores ?? [], rulesVersion: r.rules_version, stateVersion: r.state_version,
     title: rules.title({ skills: r.skills }), createdAt: r.created_at, lastPlayedAt: r.last_played_at, deletedAt: r.deleted_at, purgeAfter: r.purge_after };
   if (items) out.items = items.map(i => ({ id: i.id, container: i.container, slot: i.slot, position: i.position, itemDef: i.item_def, name: rules.itemName(i.item_def), qty: i.qty, props: i.props, stateVersion: i.state_version }));
   return out;
@@ -164,7 +164,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; ignores?: unknown[]; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return tx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -184,6 +184,11 @@ export class Characters {
       if (hb.length) {   // MP-05-03b: the hotbar the page last sent (one statement for the batch)
         await c.query(`update game.characters c set hotbar = v.hotbar from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as hotbar) v
           where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [hb.map(a => a.id), hb.map(a => JSON.stringify(a.hotbar)), realm]);
+      }
+      const ig = list.filter(a => Array.isArray(a.ignores));
+      if (ig.length) {   // MP-08a: the ignore list (one statement for the batch)
+        await c.query(`update game.characters c set ignores = v.ignores from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as ignores) v
+          where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [ig.map(a => a.id), ig.map(a => JSON.stringify(a.ignores)), realm]);
       }
       const pt = list.filter(a => Array.isArray(a.pets));
       if (pt.length) {   // MP-05-07: the character's pets (server/src/world/pets.ts PetRow), with its position

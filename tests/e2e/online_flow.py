@@ -260,6 +260,21 @@ async def main():
             check(True, 'A eats online: one bite gone from the server inventory, fed for 5 minutes')
             await pa.wait_for_timeout(5200)   # a ping round trip for the latency readout
             await shot(pa, 'A_06_world_desktop'); await shot(pb, 'B_06_world_phone')
+            # MP-08a: A ignores B from the target frame's ⋯; B's next line never reaches A; Options lists B; Hear again undoes it
+            RB = f"[...__ONLINE.world.remotes.values()].find(e => e.kind === 'remote' && e.name === '{nb}')"
+            await pb.evaluate("chatSay('Hail there')")
+            await pa.wait_for_function(f"({RB}.say || {{}}).t === 'Hail there'", timeout=8000)
+            await pa.evaluate(f"__SF.P.sel = {RB}; refreshHud()"); await pa.click('#tgt [data-a=tfmore]'); await pa.click('#tgt [data-a=ignore]')
+            await pa.wait_for_function(f"__ONLINE.world.ignores.length === 1 && __ONLINE.world.ignores[0].name === '{nb}'", timeout=8000)
+            await pa.wait_for_function("refreshHud(), !!document.querySelector('#tgt .tf-chip') && /Ignored/.test(document.querySelector('#tgt').textContent)", timeout=5000)
+            await shot(pa, 'A_06b_ignored_target')
+            await pb.evaluate("chatSay('Can you still hear me')"); await pa.wait_for_timeout(1500)
+            check(await pa.evaluate(f"({RB}.say || {{}}).t") == 'Hail there', 'A ignores B: B\'s next line never reaches A')
+            await pa.evaluate("__SF.P.sel = null; uiOpen('menu')"); await pa.wait_for_function(f"/Ignored players/.test(document.querySelector('#panel').textContent) && document.querySelector('#panel').textContent.includes('{nb}')", timeout=5000)
+            await shot(pa, 'A_06c_options_ignored'); await pa.click('#panel [data-a=ignore]')
+            await pa.wait_for_function("__ONLINE.world.ignores.length === 0", timeout=8000); await pa.evaluate("__SF.closePanel()")
+            await pb.evaluate("chatSay('And now')"); await pa.wait_for_function(f"({RB}.say || {{}}).t === 'And now'", timeout=8000)
+            check(True, 'Options lists B; Hear again: A hears B again')
             # B leaves the world: A sees B go
             await leave_world(pb)
             try: await pb.wait_for_selector('.oncard', timeout=45000)

@@ -183,6 +183,21 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: secure trade between players (MP-06-02)
+
+Players can trade with each other online, the classic secure-trade way (`docs/server/TRADE.md`):
+
+- Tap another player within 3 m and press **Trade**: both get one window with what each side offers, the gold, and whether each has accepted. Offer backpack items (all of a stack or one), take them back, set the gold; nothing leaves anyone's backpack until both accept the same offer, and any change takes both acceptances back.
+- The server completes it in one step with the game's own conserving transfer and the receiver's carrying capacity; if anything does not fit, nothing moves. Both characters and one economy journal row (op `trade`) are written in one database transaction, and both are told when it is saved; until then neither trader's writes can land without the other's.
+- A trade ends with nothing moved on Cancel, death, a lost connection, walking apart or five idle minutes. The `trade` message, reserved until now, is a client message (`shared/protocol.js`). Tests `tests/server/unit/trade.test.ts`, `tests/server/trade.test.ts`.
+## v0.220 — Online: ignore another player's speech (MP-08a)
+
+The first social slice of Stage 08 (`docs/server/SOCIAL.md`):
+
+- Online, choose another player and press ⋯ in the target frame: **Ignore** stops their overhead speech reaching you; **Hear again** undoes it. Options lists everyone you ignore, each with **Hear again**.
+- The server does the filtering (`ignore { op, id }`, `Gateway.say`): an ignored character's lines are never sent to you, whatever name or shape they wear; everyone else still hears them, and they are never told.
+- The list (at most 100) is kept with the character (`game.characters.ignores`, additive migration) and comes back in the welcome. Tests `tests/server/unit/ignore.test.ts` and the "ignore" case in `tests/server/realtime.test.ts`.
+
 ## v0.218 — Online: Abeerdoom's dockers, gardener, grooms and scullion at work (MP-04-02g)
 
 Abeerdoom's working townsfolk keep at their work online (`docs/server/TOWNSFOLK.md` "Abeerdoom's tending and docking"):
@@ -191,13 +206,6 @@ Abeerdoom's working townsfolk keep at their work online (`docs/server/TOWNSFOLK.
 - Arriving at a stop of a stroll or of work, one time in three a townsperson says the act's line in earshot, then nothing for 40 s.
 - `server/data/townsfolk.json` carries the four work spots (`src/online.js` export). Tests `tests/server/unit/townsfolk.test.ts`.
 
-## vNEXT — Online: secure trade between players (MP-06-02)
-
-Players can trade with each other online, the classic secure-trade way (`docs/server/TRADE.md`):
-
-- Tap another player within 3 m and press **Trade**: both get one window with what each side offers, the gold, and whether each has accepted. Offer backpack items (all of a stack or one), take them back, set the gold; nothing leaves anyone's backpack until both accept the same offer, and any change takes both acceptances back.
-- The server completes it in one step with the game's own conserving transfer and the receiver's carrying capacity; if anything does not fit, nothing moves. Both characters and one economy journal row (op `trade`) are written in one database transaction, and both are told when it is saved; until then neither trader's writes can land without the other's.
-- A trade ends with nothing moved on Cancel, death, a lost connection, walking apart or five idle minutes. The `trade` message, reserved until now, is a client message (`shared/protocol.js`). Tests `tests/server/unit/trade.test.ts`, `tests/server/trade.test.ts`.
 ## v0.219 — Online: hidden smugglers and bandits, and their ambushes (MP-04-04c)
 
 Creatures that lie hidden now do so online too (`docs/server/LIVING_WORLD.md` "Step 6, part 3"):
