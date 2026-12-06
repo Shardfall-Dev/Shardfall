@@ -190,7 +190,7 @@ Online townsfolk now take the inns' chairs as they do offline (`docs/server/TOWN
 - At a meal or the evening's gathering, about seven in ten of those who reach the hall take a free chair near them, walk to it (or are simply there when nobody sees), and sit facing the table for about an hour of game time; then they get up, step back to the hall and may sit again later. A new block of the day or a fright gets them up at once. Each chair holds one.
 - The 151 chairs are exported from the build into `server/data/townsfolk.json` (`seats`); `folk` and the townsperson's `actor.enter` gain an optional `sit: 1`, and the page draws the offline sitting pose. Tests `tests/server/unit/townsfolk.test.ts`. Nothing changes offline; no save change.
 
-## vNEXT — Online: townsfolk take fright and shelter, and talk (MP-04-02b)
+## v0.212 — Online: townsfolk take fright and shelter, and talk (MP-04-02b)
 
 Online townsfolk now react to danger and speak as they do offline (`docs/server/TOWNSFOLK.md` "Fear and shelter", "Talk lines"):
 
