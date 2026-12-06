@@ -192,6 +192,13 @@ The owner's logout rule, as on the old shards (`docs/server/LOGOUT.md`, with the
 - While one character lingers or plays outside a safe place, another character of the same account cannot enter the realm (`error { code: 'in_world' }`, with the seconds left).
 - The inns are exported from the build into `server/data/resources.json` `inns` (`src/online.js onInnSource`). `LOGOUT_LINGER_SECONDS` (default 300; 0 turns the rule off, as the other test suites do). Tests `tests/server/unit/logout.test.ts`, `tests/server/logout.test.ts`.
 
+## v0.223 — Online: shop gold limits (D-03, MP-06-01)
+
+- Owner decision D-03 settled by the numbers (`docs/server/SHOP_PURSES.md`, model `tools/economy/shop_purses.py`): online, every shop pays out of its own purse, one per shop per realm. A purse holds 1,000 gold and refills 150 gold an hour; what players pay for goods tops it up to 3,000. A shop pays only what it holds: part of a sale when short ("That is all I can pay for today."), nothing when empty. The realm's 52 shops can make at most 7,800 gold an hour whatever the population, instead of without limit.
+- Online sale prices follow the owner's gear premium and wear (`SF.GEAR_SELL`), as offline.
+- The online shop panel shows the server's prices and offers and, on the Sell tab, what the keeper can pay.
+- Server: `server/src/world/purses.ts` (living system `purses`), `economy.ts`, `world.ts`; tests in `tests/server/unit/economy.test.ts`.
+
 ## v0.222 — Online: secure trade between players (MP-06-02)
 
 Players can trade with each other online, the classic secure-trade way (`docs/server/TRADE.md`):

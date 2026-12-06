@@ -17,7 +17,7 @@ first hosted test.
 | R-02 | **The ground is not durable: dropped items, creature remains and a dead character's body vanish at every restart.** | FIXED (MP-02-02) | probe `ground.test.ts`: 40 gold dropped, clean restart, 40 gold gone; `world.ts:78` (`remains` map), `die` `world.ts:374-385` | A death away from protected ground plus any restart or crash loses the whole kit; drop-to-friend hand-offs are lost | MP-02-02 (reuse WIP `aes3qx`) |
 | R-03 | **Success is acknowledged before the database commit.** `counter`, `item` and `inv` replies are sent from memory; the save is a queued promise (`world.ts:550-551` → `gateway.ts:79-85`). A failed save is retried but never reported; a crash before commit silently rewinds the character. **Mitigated (MP-02-03, vNEXT):** confirmed only after commit; a failed write is told at once. | CODE | `gateway.ts:65-85`, `world.ts:434-440` | A player is told a purchase, sale or deposit happened that is later undone. Acceptable for a solo-character change only if a loss window is declared; not acceptable for any two-party change (trade, loot of others, PvP death) | MP-02-03 |
 | R-04 | **Split stacks can be duplicated when one character's save fails and the process dies before the retry.** A drop of part of a stack gives the part a new id; if the dropper's write fails (DB blip) and a taker's write succeeds, the database holds the full stack on the dropper and the part on the taker. **Fixed (MP-02-03, vNEXT):** items in transit (`World.settling`) are written only with their owner; fault-injection test `ack-commit.test.ts`. | PLAUSIBLE | `rules.js:529-545` (part gets new uid/sid), `gateway.ts:65-70` (a failed job does not stop the chain), `service.ts:146-165` | Gold duplication (gold is a stack) under DB trouble plus a crash | MP-02-03 |
-| R-05 | **Unlimited merchant gold online.** Shops pay 40 % from no purse with no limit (`economy.ts:89-99`); offline merchants have finite purses and a documented open-market fallback. | CODE | `economy.ts:89-99` vs `game.js:3522` | Infinite faucet: farm creature loot and sell. An economy decision, but the master plan forbids silent unlimited liquidity | MP-06-01 (owner decision D-03) |
+| R-05 | **Unlimited merchant gold online.** **Closed (MP-06-01, D-03 decided 2026-12-06: [SHOP_PURSES.md](SHOP_PURSES.md)).** Shops pay 40 % from no purse with no limit (`economy.ts:89-99`); offline merchants have finite purses and a documented open-market fallback. | CODE | `economy.ts:89-99` vs `game.js:3522` | Infinite faucet: farm creature loot and sell. An economy decision, but the master plan forbids silent unlimited liquidity | MP-06-01 (owner decision D-03) |
 | R-06 | **No durable transaction identity or economic ledger.** Counter trades are logged to stdout only (`gateway.ts:52`). No command id, no dedup on retry, no faucet/sink totals. | CODE | `gateway.ts:52`, protocol has request `id` but nothing persists it | Cannot audit or reverse a dupe; retries after reconnect are not replay-safe once commands become two-sided | MP-02-04 (addressed: [ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)) |
 
 ## P1
@@ -42,7 +42,7 @@ first hosted test.
 | ID | Risk | Verdict | Evidence | Backlog |
 | --- | --- | --- | --- | --- |
 | R-19 | Remains payloads send every item of every body in view to everyone in view (`world.ts:231`) | FIXED (vNEXT) | contents only to who opens them within 3 tiles (`openRemains`); others learn only full/empty | MP-03-03 |
-| R-20 | Online sale price ignores `SF.GEAR_SELL` (owner decision 2026-12-03) | CODE | `economy.ts:47-51` | MP-06-01 |
+| R-20 | Online sale price ignores `SF.GEAR_SELL` (owner decision 2026-12-03). **Closed (MP-06-01).** | CODE | `economy.ts:47-51` | MP-06-01 |
 | R-21 | Weapon procs absent online (standing decision: one proc per weapon) | CODE | grep | MP-05-02 (closed for PvE: `tests/server/unit/procs.test.ts`) |
 | R-22 | Stale comments and `serverAuthoritative: false` mislead the next builder | CODE | `gateway.ts:13,229`, `world.ts:140` | MP-01-02 |
 | R-23 | Load test generator shares the server process; timings mix both | CODE | `bots.ts` | MP-03-02 |
@@ -54,7 +54,7 @@ first hosted test.
 | --- | --- | --- |
 | D-01 | Hosting provider, region, budget, staging vs production | Stage 09; no deploy without it |
 | D-02 | Alpha persistence: wipe at beta, or keep characters? | Migration strictness for MP-02-* |
-| D-03 | Merchant liquidity online: finite purses like offline (with or without the open-market fallback), or a deliberate fixed faucet? | R-05 |
+| D-03 | Merchant liquidity online: finite purses like offline (with or without the open-market fallback), or a deliberate fixed faucet? **Decided 2026-12-06** (delegated by the owner): finite purses per shop per realm, no fallback online, [SHOP_PURSES.md](SHOP_PURSES.md) | R-05 |
 | D-04 | Acceptable loss window for non-economic progress (position, skill gains, wear): 30 s? | R-14 |
 | D-05 | Combat logout rule (how long a disconnected character stays attackable) | R-15, Stage 07 · **DECIDED 2026-12-06** (Asmax: as in old-school UO): five minutes in the world unless in an inn out of combat or at one's own secure camp; [LOGOUT.md](LOGOUT.md) |
 | D-06 | Full-loot rules: who may loot when, item exemptions, corpse decay, insurance (none in T2A) | Stage 07 |

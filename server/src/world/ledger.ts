@@ -11,8 +11,8 @@
    Money supply: gold is the change to the realm's supply (+ a source, − a sink, 0 a move between holders) and moves is what
    each holder gained or lost (a character id, or 'ground'), so the sum of gold over a realm is the gold that exists there
    and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
-   Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (online shops pay without limit for
-   now: owner decision D-03), quest (an optional quest's purse, once per character, MP-05-10), reconcile (+). Sinks: shop_buy, training, decay, purge, quarantine (MP-02-05), reconcile (−).
+   Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (paid from the shop's purse: owner
+   decision D-03, server/src/world/purses.ts), quest (an optional quest's purse, once per character, MP-05-10), reconcile (+). Sinks: shop_buy, training, decay, purge, quarantine (MP-02-05), reconcile (−).
    MP-09-02: a Game Master's compensation is gm_grant (a source) or gm_revoke (a sink), its row naming the GM and the reason.
    Command identity: a value command's retry key (a request id of 16-64 characters) is kept on its row; after a restart the
    gateway reads a character's recent keys back (recentRequests) so a retry is answered, never applied twice.
