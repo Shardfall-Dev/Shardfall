@@ -3466,6 +3466,9 @@ function optionsPanel() {
   h += row('Window layout', btn('optreset', 'Reset layout'), 'Puts every window back in its first place. Classic bag arrangements are kept.');
   h += '<div class="sec">Controls</div><div class="grid2">' + btn('zoom', 'Zoom ×' + ZOOM) + btn('names', SETTINGS.names === false ? 'Names: off' : 'Names: on') + btn('mirror', SETTINGS.mirror ? 'Right-handed layout' : 'Left-handed layout') + btn('sprintt', SETTINGS.stickSprint ? 'Stick sprint: on (push far)' : 'Stick sprint: off (button only)') + btn('open', 'Key bindings', { p: 'keys' }) + btn('open', 'Abilities', { p: 'abilities' }) + '</div>';
   h += row('Reduced gore', onoff('optgore', SETTINGS.gore === 'reduced'), 'Wyrmhold\'s severed heads become carved wooden effigies, its blood dark water, its carcasses sacks. Nothing else changes.');
+  if (typeof ONW !== 'undefined' && ONW && ONW.ignores) {   // MP-08a: online, the players whose speech you do not hear
+    h += '<div class="sec">Ignored players</div>' + (ONW.ignores.length ? ONW.ignores.map(e => `<div class="row"><span class="nm">${esc(e.name || 'Someone')}</span>${btn('ignore', 'Hear again', { id: e.id, op: 'remove' })}</div>`).join('') : '<p class="note">Nobody. Choose another player, press ⋯ and Ignore to stop hearing what they say.</p>');
+  }
   h += '<div class="sec">Sound</div><div class="grid2">' + btn('mute', muted ? 'Sound off' : 'Sound on') + btn('music', SFXA.musicOn ? 'Music on' : 'Music off') + '</div>';
   h += '<div class="sec">Game</div><div class="grid2">' + btn('savenow', 'Save now') + btn('open', 'How to play', { p: 'help' }) + btn('open', 'Event log', { p: 'log' }) + '</div>';
   h += `<p class="note" style="margin-top:12px">Shardfall web slice · offline M1. ${btn('wipe', 'Delete character', {}, 'on')}</p>`;
@@ -4168,6 +4171,7 @@ function chatSay(raw) {
 /* a line the server delivered: { characterId, name, t, ms }; shown over that character's head */
 function chatHear(l) {
   if (!P || !l || typeof l.t !== 'string') return; const t = SF_CHAT.clean(l.t); if (!t) return;
+  if (typeof owIgnoring === 'function' && owIgnoring(l.characterId)) return;   // MP-08a: someone you ignore (the server sends none)
   const e = P.charId === l.characterId ? P : ents.find(x => !x.gone && (x.characterId || x.charId) === l.characterId); if (e) say(e, t, Math.min(SF_CHAT.SHOW_MAX, (l.ms || 4000) / 1000), true);
 }
 document.addEventListener('submit', e => { if (e.target.id !== 'chatbox') return; e.preventDefault(); const v = $('#chatin').value; chatClose(); chatSay(v); });

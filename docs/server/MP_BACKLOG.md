@@ -183,7 +183,7 @@ conservation check.
 | MP-06-03 | 30-game-day accelerated economy simulation online (seeded) | MP-06-01, MP-03-02 | P1 |
 | MP-07-00 | PvP and full-loot design contract for the owner (notoriety, guards, logout, loot, decay) | D-05, D-06 | P1 (docs) |
 | MP-07-01 | Durable atomic death and looting by others | MP-02-02, MP-02-04, MP-07-00 | P0 before PvP |
-| MP-08-* | Parties, guilds, ignore/report, housing, vendors | Stage 02 | P2-P3 |
+| MP-08-* | Parties, guilds, ignore/report, housing, vendors | Stage 02 | P2-P3 · **MP-08a ignore DONE (vNEXT)**: [SOCIAL.md](SOCIAL.md): `ignore { op, id }`, the server stops sending an ignored character's speech, list saved with the character (`game.characters.ignores`), target frame ⋯ Ignore / Hear again, Options list. Open: report (moderation decision), parties/guilds (design), housing/vendors (owner priority) |
 | MP-09-01 | Staging environment on the owner's chosen host (no purchase by Claude) | D-01 | P1 |
 | MP-09-02 | GM RBAC, typed audited admin commands, compensating transactions | MP-02-04 | P1 |
 | MP-09-03 | Backups, restore drill, runbooks (DB down, dupe, leaked secret, split brain) | MP-09-01 | P1 |
