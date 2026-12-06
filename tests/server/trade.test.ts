@@ -55,7 +55,7 @@ async function trade(a: Awaited<ReturnType<typeof player>>, b: Awaited<ReturnTyp
   const id = (await tradeMsg(a.w, 'open', m0)).p.id; await tradeMsg(b.w, 'open');
   const band = live(a.ch.id).ch.pack.items.find((i: any) => i.id === 'bandage');
   a.w.send('trade', { op: 'gold', id, gold: ga }); if (bandA) a.w.send('trade', { op: 'add', id, item: band.sid, qty: bandA }); b.w.send('trade', { op: 'gold', id, gold: gb });
-  await sleep(300);
+  await sleep(1800);   // an acceptance counts only 1.5 s after the last change (TRADE.settle)
   const rev = lastTrade(a.w).rev; assert.equal(lastTrade(b.w).rev, rev);
   const ma = a.w.msgs.length, mb = b.w.msgs.length;
   a.w.send('trade', { op: 'accept', id, rev }); await sleep(100); b.w.send('trade', { op: 'accept', id, rev });

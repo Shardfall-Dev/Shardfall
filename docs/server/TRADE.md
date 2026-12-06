@@ -32,10 +32,10 @@ at once if the write fails and `combat { k: 'saved', what: 'trade', late: true }
 
 | What | Rule |
 | --- | --- |
-| Who | Two living characters, in each other's view, within 3 m to open and to complete; one trade at a time each; 2 s between one character's openings. Ghosts cannot trade. |
+| Who | Two living characters who see each other (a hidden one cannot open), within 3 m to open and to complete; one trade at a time each; 2 s between one character's openings. A character who cancels a trade someone opened on it is not opened on again by that someone for 30 s. Ghosts cannot trade. |
 | What | Backpack items the game lets you drop (`SF.ITEMS[...].trade`: never the journal or the respawn garment), whole or part of a stack; at most 12 entries a side. Gold goes as an amount, never as an item. Worn pieces must be taken off first. The bank stays out. |
-| Escrow | Offers are references: nothing leaves a backpack while the window is open, so a crash, a disconnect or a cancel can never lose or copy anything. After every change to a trader's backpack the offer is checked again: an item sold, dropped, worn or used up leaves it, a quantity or the gold above what is there comes down. |
-| Revisions | Every change to either side (an add, a remove, the gold, an item that left a backpack) is a new revision and takes both acceptances back. Accept names the revision the player saw; a change that crossed it on the wire is refused ("The offer changed"), so an offer can never be swapped under someone's finger. |
+| Escrow | Offers are references: nothing leaves a backpack while the window is open, so a crash, a disconnect or a cancel can never lose or copy anything. After every change to a trader's backpack the offer is checked again: an item sold, dropped, worn or used up leaves it, a quantity or the gold above what is there comes down, and an item that changed in place (worn down, a tool's uses, a map dug, food poisoned: its fingerprint, the kind and every shown field) is a new revision too. |
+| Revisions | Every change to either side (an add, a remove, the gold, an item that left a backpack) is a new revision and takes both acceptances back. Accept names the revision the player saw; a change that crossed it on the wire is refused ("The offer changed"), and an acceptance counts only 1.5 s after the last change ("The offer just changed"), so an offer can never be swapped under someone's finger. |
 | Completing | When the second acceptance of the same revision arrives, both offers leave their backpacks into holding boxes, then each box goes into the other backpack with the receiver's carrying capacity (`SF.transfer`, so what you give away makes room for what you get). Anything refused (no room, something gone) puts both characters back exactly as they were and takes the acceptances back; the trade stays open. An exception half-way does the same (and, if even that fails, the process stops serving and saving, as for any command, MP-01-04). Split stacks get ids no item of either trader holds. Gold is checked to be conserved. |
 | Ends | Cancel, the window's ×, death, leaving the world or losing the connection, standing more than 4 m apart, or five minutes without a change: nothing moves (`trade { k: 'closed' }`). |
 
@@ -57,6 +57,11 @@ at once if the write fails and `combat { k: 'saved', what: 'trade', late: true }
   ground's writer in the pair write, and the other writes its own ground right after.
 - A trader who disconnects before the pair write commits cannot come back into the world until it has (the hello's load barrier
   waits for that character's writes, SF-QA-018).
+
+Security review (shardfall-security, before the PR): no critical or high findings. Fixed from it: changes in place are revisions,
+the 1.5 s settle, the link is made before anything else can throw, the hidden/one-sided open and the 30 s no-means-no. Known and
+left: if BOTH traders die while their pair write is still unsaved, only one of them is the ground's writer in that write; the
+other's body is written by its own write right after, and a crash between the two can lose that body's contents (never copy them).
 
 ## Not here
 

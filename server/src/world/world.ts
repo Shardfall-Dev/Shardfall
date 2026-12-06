@@ -60,7 +60,7 @@ import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
-import { TRADE, sideOf, otherOf, offerable, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
+import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -217,6 +217,7 @@ export class World {
   private tradeBy = new Map<string, PlayerTrade>();
   private tradeSeq = 0;
   private tradeCds = new Map<string, number>();
+  private tradeSnubs = new Map<string, number>();   // 'target|opener' → until when the opener may not open on the target again
   /* called when remains decay with items in them: the items leave the world (a recorded sink, MP-02-02) */
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
@@ -3472,7 +3473,9 @@ export class World {
     if (!t || t.id !== p.id) return 'That trade is over.';
     const me = sideOf(t, characterId)!, SF = this.SF;
     switch (p.op) {
-      case 'cancel': this.tradeEnd(t, `${this.tradeName(a)} cancelled the trade.`); return null;
+      case 'cancel':
+        if (t.b.id === characterId) this.tradeSnubs.set(t.b.id + '|' + t.a.id, this.now + TRADE.snub);   // the one it was opened on said no: not again for a while
+        this.tradeEnd(t, `${this.tradeName(a)} cancelled the trade.`); return null;
       case 'unaccept': if (me.ok) { me.ok = false; this.tradeSend(t, 'state'); } return null;
       case 'add': {
         if (a.ghost) return 'Ghosts cannot trade.';
@@ -3480,9 +3483,9 @@ export class World {
         const q = p.qty === undefined ? r.it.qty : p.qty;
         if (!(Number.isSafeInteger(q) && q >= 1 && q <= r.it.qty)) return 'You do not have that many.';
         if (q < r.it.qty && !SF.ITEMS[r.it.id].stack) return 'That does not split.';
-        const had = me.items.find(o => o.sid === r.it.sid);
-        if (had) { if (had.qty === q) return null; had.qty = q; }
-        else { if (me.items.length >= TRADE.maxItems) return `At most ${TRADE.maxItems} things on one side.`; me.items.push({ sid: r.it.sid, qty: q }); }
+        const had = me.items.find(o => o.sid === r.it.sid), fp = fingerprint(r.it);
+        if (had) { if (had.qty === q && had.fp === fp) return null; had.qty = q; had.fp = fp; }
+        else { if (me.items.length >= TRADE.maxItems) return `At most ${TRADE.maxItems} things on one side.`; me.items.push({ sid: r.it.sid, qty: q, fp }); }
         this.tradeChanged(t); return null;
       }
       case 'remove': {
@@ -3499,6 +3502,7 @@ export class World {
       case 'accept': {
         if (a.ghost) return 'Ghosts cannot trade.';
         if (p.rev !== t.rev) return 'The offer changed. Look again before you accept.';
+        if (this.now - t.at < TRADE.settle) return 'The offer just changed. Look again before you accept.';
         if (!me.items.length && !me.gold && !otherOf(t, characterId).items.length && !otherOf(t, characterId).gold) return 'Nothing is offered yet.';
         me.ok = true;
         if (t.a.ok && t.b.ok) return this.tradeCommit(t);
@@ -3514,6 +3518,8 @@ export class World {
     const b = nid !== undefined ? this.byNid.get(nid) : undefined;
     if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b)) return 'Choose another player to trade with.';
     if (b.ghost) return 'You cannot trade with a ghost.';
+    if (!b.known.has(a) || a.hidden) return 'They cannot see you.';
+    if ((this.tradeSnubs.get(b.characterId + '|' + a.characterId) ?? -1e9) > this.now) return `${this.tradeName(b)} does not want to trade right now.`;
     if (!b.ch || !b.viewing) return `${this.tradeName(b)} cannot trade right now.`;
     if (this.tradeBy.has(b.characterId)) return `${this.tradeName(b)} is already trading.`;
     if (Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) > TRADE.reach) return `Walk up to ${this.tradeName(b)} to trade.`;
@@ -3547,6 +3553,7 @@ export class World {
   }
   /* every half second: the traders still together, alive and connected; an untouched trade closes after TRADE.idle */
   private tradeStep() {
+    if (this.tradeSnubs.size > 1000) for (const [k, u] of this.tradeSnubs) if (u <= this.now) this.tradeSnubs.delete(k);
     for (const t of [...this.trades.values()]) {
       const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id);
       if (!A || !B || A.ghost || B.ghost || !A.viewing || !B.viewing || A.realmId !== B.realmId) { this.tradeEnd(t, 'The trade is cancelled.'); continue; }
@@ -3563,11 +3570,14 @@ export class World {
     if (!A || !B || !A.ch || !B.ch || A.ghost || B.ghost) { this.tradeEnd(t, 'The trade is cancelled.'); return null; }
     if (Math.hypot(A.s.x - B.s.x, A.s.y - B.s.y) > TRADE.reach + .5) return undoAccept('Stand together to trade.');
     if (this.hasTransit(A.characterId) || this.hasTransit(B.characterId)) return undoAccept('Something you dropped or picked up is still being saved. Accept again in a moment.');
-    const block = this.pairBlock(A, B); if (block) return undoAccept(block);
-    if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
-    /* all or nothing in memory: copies of both characters and the journal marks; an exception or a refusal puts them back */
-    const snapA = structuredClone(A.ch), snapB = structuredClone(B.ch);
-    const marks = this.ledger ? [this.ledger.mark(A.characterId, A.realmId), this.ledger.mark(B.characterId, B.realmId)] : [];
+    let snapA: any = null, snapB: any = null, marks: ReturnType<Ledger['mark']>[] = [];
+    try {
+      const block = this.pairBlock(A, B); if (block) return undoAccept(block);
+      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      /* all or nothing in memory: copies of both characters and the journal marks; an exception or a refusal puts them back */
+      snapA = structuredClone(A.ch); snapB = structuredClone(B.ch);
+      marks = this.ledger ? [this.ledger.mark(A.characterId, A.realmId), this.ledger.mark(B.characterId, B.realmId)] : [];
+    } catch (e) { this.fault('trade', e); return undoAccept('The trade could not be completed.'); }
     const putBack = () => {
       for (const [x, s0] of [[A, snapA], [B, snapB]] as [Actor, any][]) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
       for (const m of marks) this.ledger!.rollback(m);
@@ -3599,14 +3609,17 @@ export class World {
       try { putBack(); } catch (e2) { this.fault('trade undo', e2); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, e2)); return COMMAND_UNDONE; }
       return undoAccept('The trade could not be completed.');
     }
-    /* done: the trade window closes, both see what changed hands and their new backpacks, and both are written as one */
+    /* done: both are handed to the save as one write FIRST (the gateway links them, so no later write of either can land alone),
+       then the trade window closes and both see what changed hands and their new backpacks */
     this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
-    const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
-    this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });
-    this.sink(B, 'trade', { k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) });
-    this.refreshInventory(A, false); this.refreshInventory(B, false);
     A.invDirty = false; B.invDirty = false;
     this.onPair(A, B, t);
+    try {
+      const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
+      this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });
+      this.sink(B, 'trade', { k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) });
+      this.refreshInventory(A, false); this.refreshInventory(B, false);
+    } catch (e) { this.fault('trade notice', e); }
     return null;
   }
   /* ---------- MP-01-04 (R-10): a value command is all or nothing in memory ----------

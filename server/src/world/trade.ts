@@ -23,16 +23,21 @@ export const TRADE = {
   maxItems: 12,      // entries on one side
   idle: 300,         // seconds without a change before an open trade is closed
   openCd: 2,         // seconds between one character's trade openings (no window spam)
+  settle: 1.5,       // seconds after any change before an acceptance counts (a swap just before the other's click is seen first)
+  snub: 30,          // seconds a character who cancelled a trade someone opened on it is not opened on again by that someone
   ops: ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'] as const,
 };
 
-export interface Offer { sid: string; qty: number }
+export interface Offer { sid: string; qty: number; fp: string }   // fp: what the item was when offered (its kind and fields)
 export interface Side { id: string; items: Offer[]; gold: number; ok: boolean }
 export interface Trade { id: number; realmId: string; a: Side; b: Side; rev: number; at: number }
 
 export const sideOf = (t: Trade, characterId: string) => t.a.id === characterId ? t.a : t.b.id === characterId ? t.b : null;
 export const otherOf = (t: Trade, characterId: string) => t.a.id === characterId ? t.b : t.a;
 export const packGold = (SF: any, ch: any) => SF.count(ch.pack, 'gold');
+/* an item's fingerprint: its kind and every field the windows show (wear, uses, a dug map, poisoned food…). An offered item that
+   changes in place is a new revision, like one that left (security review of MP-06-02) */
+export const fingerprint = (it: any) => JSON.stringify([it.id, publicItem(it).props]);
 
 /* a backpack item that may be offered (by its server id): tradeable, sound, not gold (gold goes by amount) */
 export function offerable(SF: any, ch: any, sid: string): { it?: any; why?: string } {
@@ -60,6 +65,7 @@ export function recheck(SF: any, ch: any, s: Side): boolean {
     const o = s.items[i], r = offerable(SF, ch, o.sid);
     if (!r.it) { s.items.splice(i, 1); changed = true; continue; }
     if (o.qty > r.it.qty) { o.qty = r.it.qty; changed = true; }
+    const fp = fingerprint(r.it); if (fp !== o.fp) { o.fp = fp; changed = true; }
   }
   const g = packGold(SF, ch); if (s.gold > g) { s.gold = g; changed = true; }
   return changed;

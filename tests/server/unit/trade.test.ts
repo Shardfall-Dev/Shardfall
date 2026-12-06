@@ -16,6 +16,7 @@ import { TRADE } from '../../../server/src/world/trade';
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = Object.assign({}, loadPopulation(ROOT, loadTerrain(ROOT)), { spawners: [] }); const SIM = adapter.loadSim();
 const R = adapter.load(); const SF = R.SF; const CR = SF.CREATION;
+const SETTLE = TRADE.settle; TRADE.settle = 0;   // most tests accept at once; 'an acceptance counts only…' checks the wait
 let n = 0;
 function person() {
   const v = R.validateCreation({ name: 'Tess', look: CR.defaultLook('male'), str: 45, dex: 25, int: 10, skills: [['swordsmanship', 50], ['tactics', 30], ['healing', 20]], town: 'quay' }); const b = R.buildCharacter(v.value);
@@ -169,4 +170,25 @@ test('a trade ends without moving anything on cancel, walking apart, death, a lo
   run(e => e.w.detach('Bo'));
   run(e => { const t = [...e.w.trades.values()][0]; t.at -= TRADE.idle + 1; for (let i = 0; i < 12; i++) e.w.step(); });
   assert.match(ends[0], /Ann cancelled/); assert.match(ends[1], /moved apart/); assert.match(ends[2], /Ann died/); assert.match(ends[3], /Bo lost the connection/); assert.match(ends[4], /five minutes/);
+});
+
+test('security review: an offered item that changes in place is a new revision; an acceptance counts only 1.5 s after a change; a no stays a no', () => {
+  const { w, out, a, b } = pair(); w.trade('Ann', { op: 'open', nid: b.nid }); const id = last(out, a).id;
+  const sw = nonGold(a); w.trade('Ann', { op: 'add', id, item: sw.sid }); const r0 = last(out, a).rev;
+  assert.equal(w.trade('Bo', { op: 'accept', id, rev: r0 }), null); assert.equal(last(out, a).theirs.ok, true);
+  sw.cond = 3; w.inventoryChanged(a, false);   // worn down in place (same id, same quantity): a dug map, poisoned food, a tool's uses alike
+  const v = last(out, b); assert.ok(v.rev > r0); assert.equal(v.mine.ok, false); assert.equal(v.theirs.items[0].props.cond, 3);
+  TRADE.settle = SETTLE;
+  try {
+    w.trade('Ann', { op: 'gold', id, gold: 0 }); w.trade('Ann', { op: 'remove', id, item: sw.sid }); w.trade('Ann', { op: 'add', id, item: sw.sid });
+    const rev = last(out, a).rev;
+    assert.equal(w.trade('Bo', { op: 'accept', id, rev }), 'The offer just changed. Look again before you accept.');
+    for (let i = 0; i < Math.ceil(SETTLE / MV.STEP) + 1; i++) w.step();
+    assert.equal(w.trade('Bo', { op: 'accept', id, rev }), null);
+  } finally { TRADE.settle = 0; }
+  /* Bo says no: Ann cannot open on Bo again for a while (Bo still can on Ann) */
+  assert.equal(w.trade('Bo', { op: 'cancel', id }), null);
+  for (let i = 0; i < Math.ceil(TRADE.openCd / MV.STEP) + 1; i++) w.step();
+  assert.equal(w.trade('Ann', { op: 'open', nid: b.nid }), 'Bo does not want to trade right now.');
+  assert.equal(w.trade('Bo', { op: 'open', nid: a.nid }), null);
 });
