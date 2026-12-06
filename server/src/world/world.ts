@@ -3252,8 +3252,29 @@ export class World {
         this.near(r, x, y, rad, b => { if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || !pop.enemyOf(c.d, 'citizens')) return; const d = Math.hypot(c.s.x - x, c.s.y - y); if (d < bd && pop.los(x, y, c.s.x, c.s.y)) { bd = d; best = c; } });
         const c = best as Creature | null; return c ? { nid: c.nid, x: c.s.x, y: c.s.y } : null;
       },
-      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; } }, walk);
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
+      stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad) }, walk);
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
+  }
+  /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
+     realm within r, the same nodes the players work (a fresh one rolls its specialty on its own stream, so the players' dice do not
+     move); the one that runs dry is told to everyone in view, as for a character's stroke. False: nothing stocked within reach. */
+  private folkRng: (() => number) | null = null;
+  private folkStroke(realmId: string, x: number, y: number, skill: 'mining' | 'lumberjacking', rad: number): boolean {
+    const nodes = this.nodesOf(realmId); if (!nodes || !this.terrain) return false;
+    const w = this.terrain.world, tileAt = (tx: number, ty: number) => COL.tileAt(w, tx, ty);
+    let best: Spot | null = null, bd = Infinity;
+    for (let ty = Math.floor(y - rad); ty <= Math.floor(y + rad); ty++) for (let tx = Math.floor(x - rad); tx <= Math.floor(x + rad); tx++) {
+      const d = Math.hypot(tx + .5 - x, ty + .5 - y); if (d > rad || d >= bd) continue;
+      const s = spotAt(this.res!, tileAt, tx, ty, false); if (!s || s.skill !== skill) continue;
+      const o = nodes.peek(tx, ty); if (o && o.n <= 0 && this.now <= o.t) continue;   // exhausted until its refill
+      best = s; bd = d;
+    }
+    if (!best) return false;
+    if (!this.folkRng) this.folkRng = this.creatureOpts ? this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 17, 'folk-nodes') : () => .5;
+    const st = nodes.stock(best, this.now, this.folkRng); if (st.n <= 0) return false;
+    st.n--; if (st.n <= 0) { st.t = this.now + nodes.refillOf(best); this.event(realmId, best.x + .5, best.y + .5, { k: 'node', x: best.x, y: best.y, empty: true }); }
+    return true;
   }
   /* a townsperson opens a shut door in its way, or closes one it opened behind it (game.js navStep / navCloseDoors): the same
      debounce as a character's door and never shut on anyone standing in it; everyone in the realm hears it, as for a character */

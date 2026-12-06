@@ -25,7 +25,13 @@
    MP-04-02c, the inns' chairs (townlife.js lifeSit): at a meal or the evening's gathering, arrived at the hall, about seven in ten
    take a free chair near them (server/data/townsfolk.json seats), walk to it (or are there at once, unseen) and sit facing the
    table for about an hour of game time, folk { …, sit: 1 }; then they stand, step back to the block's place and may sit again.
-   Not here yet: carrying a haul to the buyer, beds upstairs (the home below stands in), guards (law, MP-04-03),
+   MP-04-02d, hauls (townlife.js lifeGather / lifeSell, abeerdoom-life.js ablDo 'haul'): at work in a gather block a miner or a
+   woodcutter takes a stroke every 6 s from the realm's own rock face or tree beside them (the nodes players work, so a face can run
+   dry under them), a fisher lands a fish every other cast; with 8 in hand they take the haul to their buyer (the place of their
+   'trade' block), sell it and go back to work. A scheduled trade block sells what they carry on arrival. Abeerdoom's porters walk
+   their round leg by leg (the ship, customs, the King's Warehouse, the market drop), 4-7 s at each, a crate from the ship to the
+   drop. What they carry is not saved (a restart starts them empty-handed); the towns' stores wait on the living market (MP-04-01).
+   Not here yet: beds upstairs (the home below stands in), guards (law, MP-04-03),
    the travelling merchant (step 7). */
 import fs = require('node:fs');
 import path = require('node:path');
@@ -76,6 +82,13 @@ export const FOLK = {
   sitOn: .6,            // within this of the chair on arrival: sat down
   sitHours: [.8, .15, 7],   // game hours seated: .8 + (id % 7) × .15
   sitCool: .6,          // game hours before sitting again
+  /* MP-04-02d (townlife.js LIFE_CARRY, lifeGather, SIM.decide's commit; abeerdoom-life.js ablDo 'haul') */
+  carry: 8,             // hands full: off to the buyer
+  strokeS: 6,           // a stroke (or a cast) every this many seconds at work
+  nodeReach: 2.5,       // the rock face or tree worked is within this of where they stand
+  sellStay: 20,         // seconds at the buyer after a sale before going back to work
+  legDwell: [4, 4],     // a porter's leg: 4 + (hash % 4) seconds
+  dropSay: 30,          // a porter's line at the market drop, at most this often
 };
 
 export function loadTownsfolk(repoRoot: string, worldHash?: string): TownsfolkData {
@@ -120,6 +133,8 @@ export interface Folk {
   chatAt: number; zzzAt: number;        // the next overhead line at a meal or gathering, and asleep
   seat: number; seated: boolean;        // MP-04-02c: the chair taken (-1: none), and sitting on it
   seatBy: number; seatUntil: number; seatCool: number;
+  carry: number; strokeAt: number; casts: number;   // MP-04-02d: the haul in hand (a porter: the crate), the next stroke, a fisher's casts
+  haul: boolean; backAt: number;        // on a run to the buyer with full hands, and when to go back to work after the sale
 }
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
@@ -132,6 +147,7 @@ export interface FolkHost {
   told(f: Folk, say?: string): void;    // what the person is doing changed, or a line said overhead: tell those who see them
   danger(realmId: string, x: number, y: number, r: number): FolkThreat | null;   // MP-04-02b: the nearest creature in sight that would fight a citizen
   hears(realmId: string, x: number, y: number, r: number): boolean;            // MP-04-02b: a living character within r
+  stroke(realmId: string, x: number, y: number, skill: 'mining' | 'lumberjacking', r: number): boolean;   // MP-04-02d: one from a stocked node within r (false: none)
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -185,7 +201,7 @@ export class Townsfolk {
   private cache = new Map<string, number[][]>();
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
-  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0 };
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0 };
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
 
@@ -196,7 +212,8 @@ export class Townsfolk {
     for (const d of data.people) {
       const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
         bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
-        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0 };
+        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
+        carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0 };
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
@@ -206,8 +223,9 @@ export class Townsfolk {
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
   private firstStop(f: Folk, b: number) { const n = f.d.blocks[b][3].length; return n > 1 ? hashOf(f.d.id + ':' + b + ':' + Math.floor(this.host.now() / 60)) % n : 0; }
   private stop(f: Folk): Spot { const s = f.d.blocks[f.bi][3]; return s[f.si % s.length]; }
-  private dwellOf(f: Folk) { return FOLK.dwell[0] + hashOf(f.d.id + f.si) % (FOLK.dwell[1] - FOLK.dwell[0] + 1); }
-  private wandering(f: Folk) { return f.bi >= 0 && f.d.blocks[f.bi][3].length > 1; }
+  private dwellOf(f: Folk) { return this.round(f) ? FOLK.legDwell[0] + hashOf(f.d.id) % FOLK.legDwell[1] : FOLK.dwell[0] + hashOf(f.d.id + f.si) % (FOLK.dwell[1] - FOLK.dwell[0] + 1); }
+  private wandering(f: Folk) { return f.bi >= 0 && f.d.blocks[f.bi][3].length > 1 && !f.haul; }
+  private round(f: Folk) { return f.act === 'haul' && f.bi >= 0 && f.d.blocks[f.bi][3].length > 1; }   // MP-04-02d: a porter's round, its stops in order
   /* stand at a point (a free spot near it if the realm's doors or fields are in the way) */
   private put(f: Folk, x: number, y: number) {
     const w = this.host.world(this.realmId);
@@ -251,7 +269,7 @@ export class Townsfolk {
       }
       if (f.act === 'shelter') f.bi = -1;   // calm again: back to the hour's block
       if (b !== f.bi) {
-        this.stand(f, now, false); f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
+        this.stand(f, now, false); f.haul = false; f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
         this.go(f); this.tell(f); this.mealSeat(f, now); continue;   // there at once (unseen): a chair now, as a restart would find them
       }
       if (f.goal) {
@@ -259,6 +277,12 @@ export class Townsfolk {
         if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }   // nobody watches any more: there
       if (f.seated && now > f.seatUntil) { this.stand(f, now, true); this.go(f); continue; }   // up again, back to the block's place
       if (this.mealSeat(f, now)) continue;
+      if (f.haul) {   // MP-04-02d: on a run to the buyer
+        if (now >= f.backAt) { f.haul = false; f.act = f.d.blocks[b][2]; this.go(f); this.tell(f); }   // sold: back to work
+        else if (f.retryAt > 0 && now >= f.retryAt) { f.retryAt = 0; const p = this.buyerOf(f)!; this.goTo(f, p[0], p[1]); }   // a walk that gave up, again
+        continue;
+      }
+      if (this.work(f, now)) continue;
       if (this.wandering(f) && !f.seated && now >= f.dwellUntil) { f.si = (f.si + 1) % f.d.blocks[b][3].length; this.go(f); continue; }
       if (now >= f.retryAt && f.retryAt > 0) { f.retryAt = 0; this.go(f); continue; }
       if (!f.goal) this.chatter(f, now);
@@ -275,7 +299,7 @@ export class Townsfolk {
     return COL.canStand(this.host.world(this.realmId), x, y) && this.ground.free(best[0], best[1], x, y) ? [x, y] : best;
   }
   private shelters(town: string) { return this.data.shelters[town] || []; }
-  private shelter(f: Folk) { this.stand(f, this.host.now(), false); f.act = 'shelter'; const [x, y] = this.shelterOf(f); this.goTo(f, x, y); this.tell(f); }
+  private shelter(f: Folk) { this.stand(f, this.host.now(), false); f.haul = false; f.act = 'shelter'; const [x, y] = this.shelterOf(f); this.goTo(f, x, y); this.tell(f); }
   /* game.js lifeDo: a word at a meal or the evening's gathering with someone at the same thing near; asleep, Zzz; only in earshot */
   private chatter(f: Folk, now: number) {
     const act = f.act;
@@ -321,6 +345,33 @@ export class Townsfolk {
     f.seat = -1; f.seated = false; f.seatCool = sat ? now + this.host.hourSeconds() * FOLK.sitCool : 0;
   }
 
+  /* MP-04-02d, townlife.js lifeGather: at work in a gather block, a stroke every 6 s from the rock face or tree beside them (the
+     realm's own nodes: an empty one gives nothing until it refills), a fish every other cast; with full hands, to the buyer */
+  private work(f: Folk, now: number) {
+    if (f.act !== 'gather' || f.doing !== 'gather' || now < f.strokeAt) return false;
+    f.strokeAt = now + FOLK.strokeS;
+    if (f.carry < FOLK.carry) {
+      if (f.d.prof === 'fisher') { if (++f.casts % 2 === 0) { f.carry++; this.stats.strokes++; } }
+      else { const sk = f.d.prof === 'woodcutter' ? 'lumberjacking' : 'mining'; if (this.host.stroke(this.realmId, f.s.x, f.s.y, sk, FOLK.nodeReach)) { f.carry++; this.stats.strokes++; } }
+    }
+    if (f.carry < FOLK.carry) return false;
+    const buyer = this.buyerOf(f); if (!buyer) return false;   // nobody to sell to: they wait with full hands until the trade block
+    f.haul = true; f.backAt = Infinity; f.act = 'trade'; this.stats.hauls++; this.goTo(f, buyer[0], buyer[1]); this.tell(f); return true;
+  }
+  /* the buyer: where the person's own 'trade' block takes them (townlife.js lifeBuyer, exported) */
+  private buyerOf(f: Folk): Spot | null { for (const b of f.d.blocks) if (b[2] === 'trade') return b[3][0]; return null; }
+  /* arrived: a sale at the buyer (townlife.js lifeSell), a porter's leg (abeerdoom-life.js ablDo 'haul') */
+  private there(f: Folk) {
+    const now = this.host.now();
+    if (f.act === 'trade' && f.carry > 0) { f.carry = 0; this.stats.sold++; if (f.haul) f.backAt = now + FOLK.sellStay; return; }
+    if (!this.round(f)) return;
+    const n = f.d.blocks[f.bi][3].length;
+    if (f.si % n === 0) f.carry = 1;   // a crate off the ship
+    else if (f.si % n === n - 1 && f.carry) {   // and down at the market drop
+      f.carry = 0; this.stats.crates++;
+      if (now >= f.chatAt && this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) { f.chatAt = now + FOLK.dropSay; this.say(f, this.line('haul', f, now)); }
+    }
+  }
   private line(kind: string, f: Folk, now: number) { const l = this.data.lines[kind]; return l && l.length ? l[hashOf(f.d.id + ':' + Math.floor(now)) % l.length] : ''; }
   private say(f: Folk, t: string) { if (!t) return; this.stats.lines++; this.host.told(f, t); }
   /* set off for the block's stop: there at once if nobody can see either end, else on foot */
@@ -333,7 +384,7 @@ export class Townsfolk {
     this.plan(f); this.setDoing(f, 'walk'); this.stats.walks++;
   }
   private jump(f: Folk, x: number, y: number) { this.dropWalk(f); this.put(f, x, y); this.host.place(f); this.stats.jumps++; this.arrived(f); }
-  private arrived(f: Folk) { this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; if (f.seat >= 0 && !f.seated) this.sitDown(f); this.setDoing(f, f.act); }
+  private arrived(f: Folk) { this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; if (f.seat >= 0 && !f.seated) this.sitDown(f); this.setDoing(f, f.act); this.there(f); }
   private dropWalk(f: Folk) { f.goal = null; f.path = null; f.search = null; f.wi = 0; }
   private giveUp(f: Folk) { this.stats.gaveUp++; if (f.seat >= 0 && !f.seated) { this.seatBad[f.seat] = this.host.now() + FOLK.sitBad; this.stand(f, this.host.now(), false); } this.dropWalk(f); f.retryAt = this.host.now() + FOLK.retryS; this.setDoing(f, f.act); }
   /* a path from here to the goal: from the cache, a straight line, or a search that runs over the next ticks */
