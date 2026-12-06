@@ -40,6 +40,9 @@ export interface Remains {
   /* the Greenhand loot rules (shared/greenhand.js lootRefusal): the character whose kill it is (kc), whether they were a Greenhand
      then (kg), and the world second it fell (at). Not saved: after a restart the kill is anyone's, as the wild's */
   kc?: string; kg?: boolean; at?: number;
+  /* PvP (docs/design/PVP_LAW.md): a character's body carries its owner's notoriety at death; with `at` it says whether taking from
+     it is a crime (SF.lootStatus). Not saved: after a restart a body is open to all, as one past its loot-rights window */
+  noto?: 'innocent' | 'criminal' | 'murderer';
 }
 
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */

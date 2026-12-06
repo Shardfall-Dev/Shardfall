@@ -433,58 +433,12 @@ SIM.newMemory = (cap, saved) => {
    · An unlawful attack, a theft or another crime sets the criminal flag on the responsible actor for `criminal` seconds.
    · A murder (an innocent killed by someone with no right over them) adds one count to the killer, once per victim death
      (the caller names the death with a key). Each count stays short-term for `shortDecay` and long-term for `longDecay`. */
-SIM.LAW_DEFAULTS = { criminal: 120, aggression: 120, shortDecay: 8 * 3600, longDecay: 40 * 3600, red: 5, maxRecords: 96, maxDeaths: 256 };
-SIM.NOTORIETY = { innocent: 'blue', criminal: 'grey', murderer: 'red', ally: 'green', enemy: 'orange' };
-SIM.newLaw = (saved, cfg) => {
-  const C = Object.assign({}, SIM.LAW_DEFAULTS, cfg || {}); saved = saved || {};
-  let recs = (saved.recs || []).map(r => Object.assign({}, r)); const flags = Object.assign({}, saved.flags || {}), counts = {}, deaths = (saved.deaths || []).slice(-C.maxDeaths);
-  for (const k in saved.counts || {}) counts[k] = saved.counts[k].filter(Number.isFinite).slice(-64);
-  const stats = Object.assign({ aggressions: 0, unlawful: 0, crimes: 0, murders: 0, reports: 0 }, saved.stats || {});
-  const fin = v => Number.isFinite(v) ? v : 0;
-  const L = {
-    cfg: C, stats,
-    flagged: (id, t) => fin(flags[id]) > t,
-    flagLeft: (id, t) => Math.max(0, fin(flags[id]) - t),
-    counts(id, t) { const c = counts[id] || []; return { short: c.filter(x => t - x < C.shortDecay).length, long: c.filter(x => t - x < C.longDecay).length }; },
-    notoriety(id, t) { if (L.counts(id, t).long >= C.red) return 'murderer'; return L.flagged(id, t) ? 'criminal' : 'innocent'; },
-    /* does `a` have a right over `v` right now? (v attacked a, or a's pet or summon, and that record has not expired). A record of v
-       fighting back in self-defence gives the aggressor no right (v0.36): an innocent who defends itself stays protected, as in UO. */
-    rights(a, v, t) { return recs.some(r => !r.selfDefence && (r.attacker === v || r.owner === v) && (r.victim === a || r.victimOwner === a) && t < r.expires); },
-    lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)); },
-    /* record an attack; o: { owner, victimOwner, region, human } — human:false (a creature) is never a crime. Returns { rec, crime, fresh }. */
-    aggress(a, v, t, o) {
-      o = o || {}; if (!a || !v || a === v) return null; const owner = o.owner && o.owner !== a ? o.owner : null, who = owner || a;
-      const lawful = o.human === false || L.lawfulAttack(a, v, t, owner), selfDefence = o.human !== false && L.rights(who, v, t);
-      let rec = recs.find(r => r.attacker === a && r.victim === v && t < r.expires), fresh = !rec;
-      if (rec) { rec.expires = t + C.aggression; rec.t = t; if (!lawful && rec.lawful) { rec.lawful = false; fresh = true; } }
-      else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) recs.shift(); }
-      stats.aggressions += fresh ? 1 : 0;
-      if (!lawful) { if (fresh) stats.unlawful++; flags[who] = Math.max(fin(flags[who]), t + C.criminal); }
-      return { rec, crime: !lawful, fresh };
-    },
-    crime(id, t, what) { if (!id) return false; flags[id] = Math.max(fin(flags[id]), t + C.criminal); stats.crimes++; return true; },
-    /* would killing `v` be a murder by `k` (or k's owner) right now? */
-    isMurder(k, v, t, owner) { return !!k && !!v && k !== v && !L.lawfulAttack(k, v, t, owner); },
-    /* count a murder once per victim death (key). Returns { counted, short, long, red } — red: this count made them a murderer. */
-    murder(k, v, t, key, owner) {
-      if (!key || deaths.includes(key)) return { counted: false, dup: true };
-      if (!L.isMurder(k, v, t, owner)) { deaths.push(key); if (deaths.length > C.maxDeaths) deaths.shift(); return { counted: false }; }
-      return L.count(owner || k, t, key);
-    },
-    /* add one count for a death already judged a murder (a report); once per key */
-    count(who, t, key) {
-      if (!who || !key || deaths.includes(key)) return { counted: false, dup: true }; deaths.push(key); if (deaths.length > C.maxDeaths) deaths.shift();
-      const was = L.notoriety(who, t); (counts[who] = counts[who] || []).push(t); if (counts[who].length > 64) counts[who].shift(); stats.murders++;
-      return Object.assign({ counted: true, red: was !== 'murderer' && L.notoriety(who, t) === 'murderer' }, L.counts(who, t));
-    },
-    reported() { stats.reports++; },
-    records: id => recs.filter(r => !id || r.attacker === id || r.victim === id || r.owner === id).map(r => Object.assign({}, r)),
-    /* drop what has expired; counts older than the long-term decay are gone for good */
-    prune(t) { recs = recs.filter(r => t < r.expires); for (const k in flags) if (!(flags[k] > t)) delete flags[k]; for (const k in counts) { counts[k] = counts[k].filter(x => t - x < C.longDecay); if (!counts[k].length) delete counts[k]; } },
-    clear(id) { delete flags[id]; delete counts[id]; recs = recs.filter(r => r.attacker !== id && r.victim !== id); },
-    save(t) { if (Number.isFinite(t)) L.prune(t); return { v: 1, recs: recs.map(r => Object.assign({}, r)), flags: Object.assign({}, flags), counts: JSON.parse(JSON.stringify(counts)), deaths: deaths.slice(), stats: Object.assign({}, stats) }; } };
-  return L;
-};
+/* the law core itself is shared with the server since vNEXT (shared/law.js, SF_LAW; build.sh puts it in the game block, so it is
+   looked up when first used) */
+const lawCore = () => { const c = root.SF_LAW || (typeof SF_LAW !== 'undefined' ? SF_LAW : null) || (typeof require === 'function' ? require('../shared/law.js') : null); if (!c) throw new Error('SF_LAW (shared/law.js) is not loaded'); return c; };
+Object.defineProperty(SIM, 'LAW_DEFAULTS', { get: () => lawCore().DEFAULTS, enumerable: true });
+Object.defineProperty(SIM, 'NOTORIETY', { get: () => lawCore().NOTORIETY, enumerable: true });
+SIM.newLaw = (saved, cfg) => lawCore().newLaw(saved, cfg);
 
 /* ---------------- debug view of one actor (developer tools; no gameplay depends on it) ---------------- */
 SIM.inspect = (e, extra) => {

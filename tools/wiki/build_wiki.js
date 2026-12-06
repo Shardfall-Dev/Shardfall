@@ -142,14 +142,22 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <h2>Spells in battle</h2>
 <p>A spell is prepared, held, then released at a target. Taking a hit while preparing can break it. You can prepare a spell ahead of time (<b>precasting</b>) and hold it, so it fires the moment you choose. Right now a prepared spell is held for ${SF.HOLD_TIME} seconds. ${soon('A much longer hold of 30 seconds, as in the classic games, is built and waiting for the next release.')}</p>
 <h2>Death</h2>
-<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body. Other players and creatures follow the loot rules shown on the corpse.</p>
+<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body. Anyone may loot a body (full loot); see the law below for when that is a crime.</p>
 <h2>Greenhand: your first hours</h2>
 <p>A new player is a <b>Greenhand</b> for their first 5 hours of play, shown by a green name and the tag (Greenhand). The realm protects a Greenhand:</p>
 <ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>
 <li>When you die you keep all your belongings, and your spirit is carried to the nearest healer or shrine.</li>
 <li>Other players cannot harm you, and you cannot harm other players or innocent townsfolk. You cannot steal.</li>
 <li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li></ul>
-<p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I renounce my Greenhand standing</i> twice within 30 seconds.</p>`);
+<p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I renounce my Greenhand standing</i> twice within 30 seconds.</p>
+<h2>The law: blue, grey and red</h2>
+<p>Anniabreen keeps the law of the old days, offline and online alike. Your name is <b>blue</b> while you are innocent, <b>grey</b> while you are a criminal and <b>red</b> as a murderer.</p>
+<ul><li>Attacking an innocent person you have no right over, being caught stealing, or taking from an innocent's body in its first 90 seconds makes you a <b>criminal</b> for two minutes. Anyone may attack a criminal or a murderer without becoming one.</li>
+<li>Whoever attacks you may be fought back lawfully. The game asks you to press Attack twice before you attack an innocent.</li>
+<li>Killing an innocent is a <b>murder</b>. Online, the ghost of the murdered may report each murderer once. Every report is a murder count: it stays short-term for 8 hours and long-term for 40 hours of play. Five long-term counts make you a <b>murderer</b>: guards attack you in their towns and townsfolk will not deal with you (online: ${soon('guards and shops online')}).</li>
+<li>A murderer who dies with five or more short-term counts loses part of every skill and stat when restored to life: 10% at five counts, up to 20%.</li>
+<li>Bodies are full loot: anyone may take what a dead player carried.</li>
+<li>A player who leaves the world in the open stays there for five minutes and can be attacked under the same rules.</li></ul>`);
 
 /* ---------------- skills ---------------- */
 const trainersBy = {};

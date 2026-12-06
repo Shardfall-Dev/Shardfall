@@ -71,7 +71,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | --- | --- | --- | --- | --- | --- | --- |
 | Equip / unequip | own item by UUID | — | queued tx (`saveInventory`) | before commit | PARTIAL | `items.test.ts`; ack-before-commit |
 | Drop (stack or part) | own item | — | **ground not saved** | before commit | PARTIAL | probe `ground.test.ts`: dropped gold lost on restart |
-| Take / take all from remains | own body only, 2.2 m | yes | queued tx | before commit | PARTIAL | `items.test.ts`; no looting others' bodies (PvP n/a) |
+| Take / take all from remains | own body only, 2.2 m | yes | queued tx | before commit | PARTIAL | `items.test.ts`, `pvp.test.ts`; full loot of others' bodies, an innocent's fresh body is a crime ([PVP_LAW.md](../design/PVP_LAW.md)) |
 | Split / merge / merge all | own pack | — | queued tx | before commit | VERIFIED (logic) | `unit/items.test.ts` |
 | Use / consume (bandage, potion, food) | own pack item; bandage on another character | 2 m (+0.5 lag) for a bandage | queued tx | before commit | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; containers: not online |
 | Bank deposit / deposit gold / deposit worn / withdraw (capacity) | own item | 4.5 tiles of a banker | queued tx | before commit | VERIFIED (logic) | `economy.test.ts` |
@@ -129,7 +129,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | --- | --- | --- |
 | Overhead speech (range, clean, limit) | VERIFIED | `unit/chat.test.ts`, `realtime.test.ts` |
 | Parties, guilds, ignore/report | UNKNOWN (offline) / ignore ONLINE (MP-08a, vNEXT) | ignore list online ([SOCIAL.md](SOCIAL.md)); report, player parties and guilds missing |
-| PvP attack, notoriety, murder counts, guards | OFFLINE_ONLY | `target` accepts creature nids only (`world.ts:299`) |
+| PvP attack, notoriety, murder counts, guards | PARTIAL (vNEXT) | melee and arrows at characters, blue/grey/red, crimes, murder reports and counts, the murderer's penalty, full loot ([PVP_LAW.md](../design/PVP_LAW.md), `pvp.test.ts`); guards online and spells on characters are parts 2 and 3 |
 | Full-loot of other players' bodies | BLOCKED | Body owner-only by design until Stage 02/07 |
 | Housing, vendors | OFFLINE_ONLY n/a | future |
 | GM: online list, notice, kick | VERIFIED | `gm.test.ts` |

@@ -132,7 +132,7 @@ function loadSim(srcDir) {
   const raw = fs.readFileSync(path.join(srcDir || SRC, 'world.js'), 'utf8');
   const code = raw.replace(/^\s*<script>\s*/, '').replace(/<\/script>\s*$/, '');
   const mod = { exports: {} };
-  const ctx = vm.createContext({ console, Math, JSON, Object, Array, Number, String, Set, Map, WeakMap, Symbol, Error, TypeError, RangeError, Uint32Array, Int32Array, Float64Array, module: mod });
+  const ctx = vm.createContext({ console, Math, JSON, Object, Array, Number, String, Set, Map, WeakMap, Symbol, Error, TypeError, RangeError, Uint32Array, Int32Array, Float64Array, module: mod, SF_LAW: require('./law.js') });   // the law core (shared/law.js) SIM.newLaw uses
   ctx.globalThis = ctx;
   vm.runInContext(code, ctx, { filename: 'src/world.js' });
   const SIM = mod.exports;

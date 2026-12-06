@@ -57,5 +57,5 @@ first hosted test.
 | D-03 | Merchant liquidity online: finite purses like offline (with or without the open-market fallback), or a deliberate fixed faucet? **Decided 2026-12-06** (delegated by the owner): finite purses per shop per realm, no fallback online, [SHOP_PURSES.md](SHOP_PURSES.md) | R-05 |
 | D-04 | Acceptable loss window for non-economic progress (position, skill gains, wear): 30 s? | R-14 |
 | D-05 | Combat logout rule (how long a disconnected character stays attackable) | R-15, Stage 07 · **DECIDED 2026-12-06** (Asmax: as in old-school UO): five minutes in the world unless in an inn out of combat or at one's own secure camp; [LOGOUT.md](LOGOUT.md) |
-| D-06 | Full-loot rules: who may loot when, item exemptions, corpse decay, insurance (none in T2A) | Stage 07 |
+| D-06 | Full-loot rules: who may loot when, item exemptions, corpse decay, insurance (none in T2A) | Stage 07 · **DECIDED 2026-12-06** (Asmax: full loot, the Greenhand's first 5 hours excepted; the law copied from old-school UO): anyone loots a body; an innocent's in its first 90 s is a crime; [PVP_LAW.md](../design/PVP_LAW.md) |
 | D-07 | Realm count and characters per account per realm | Stage 08/11 |

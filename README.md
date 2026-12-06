@@ -186,6 +186,18 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — The law online, part 1: players fight players, criminals and murderers
+
+The PvP law as in the old days (owner decision 2026-12-06: "yes" to copying old-school UO; `docs/design/PVP_LAW.md`). The offline game has had it since v0.34; online had no PvP at all.
+
+- One law core for game and server: `shared/law.js` (`SF_LAW`; `SIM.newLaw` in `src/world.js` is it). Blue innocent, grey criminal for two minutes, red murderer at five long-term counts; counts fade after 8 h (short-term) and 40 h (long-term) of play.
+- Online, Attack on another character arms on them (an innocent asks twice). Melee and arrows between characters follow the offline blow rules with the PvP proc numbers (`server/src/world/combat.ts characterSwing`). Every swing is an aggression record: attacking an innocent you have no right over makes you a criminal, the attacked may fight back lawfully. A Greenhand neither harms nor is harmed.
+- A character murdered online may report each murderer from the ghost (status bar button; `law { op: 'report', id }`). Each report is one count. Names show grey and red to everyone in view.
+- A murderer who dies with five or more short-term counts loses 10–20 % of every skill and stat when restored (offline too).
+- Full loot online: anyone may open and take from another character's body; taking from an innocent's in its first 90 s is a crime.
+- The flag and counts are saved with the character as seconds (`game.characters.law`, migration `20261206230000_character_law.sql`), so they age only in play.
+- Tests: `node tests/law.test.js` (also run by `tests/world.test.js`), `tests/server/unit/pvp.test.ts`. Next: guards online (part 2), spells and pets on characters (part 3).
+
 ## v0.225 — Greenhand: new players protected for their first 5 hours
 
 Anniabreen is full loot, except for a new player's first 5 hours of play: the **Greenhand** standing (owner decision 2026-12-06), a full copy of the classic new-player status under the game's own name (`docs/design/GREENHAND.md`).

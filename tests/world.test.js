@@ -3,7 +3,7 @@
 const fs = require('fs');
 const html = fs.readFileSync(process.argv[2] || 'Shardfall_v0.21.html', 'utf8');
 const src = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(t => t.includes('SIM.VERSION'));
-const m = { exports: {} }; new Function('module', 'globalThis', src)(m, {}); const SIM = m.exports;
+const m = { exports: {} }; new Function('module', 'globalThis', src)(m, { SF_LAW: require('../shared/law.js') }); const SIM = m.exports;   // the law core is shared/law.js since vNEXT
 let fails = 0; const eq = (a, b, msg) => { const ok = JSON.stringify(a) === JSON.stringify(b); if (!ok) { fails++; console.log('FAIL', msg, JSON.stringify(a), '!=', JSON.stringify(b)); } else console.log('ok  ', msg); };
 const throws = (fn, msg) => { let t = false; try { fn(); } catch (e) { t = true; } eq(t, true, msg); };
 
@@ -253,4 +253,6 @@ const nmem2 = SIM.newMemory(4, nmem.save()); eq([nmem2.size, nmem2.knows('talked
   eq(SIM.newLaw(S.save(1e6)).records().length, 0, 'expired records are not saved');
   eq(SIM.newLaw({ flags: { x: 'nonsense' }, counts: { y: [1, 'a', null] } }).counts('y', 2), { short: 1, long: 1 }, 'a damaged law save is cleaned on load');
   eq(SIM.EVENT_TYPES.includes('MurderReported') && SIM.EVENT_TYPES.includes('NotorietyChanged') && SIM.EVENT_TYPES.includes('AggressionRecorded'), true, 'law event types are known'); }
-console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);
+// the law core itself (shared/law.js, the PvP law): its own checks run with this suite (tests/law.test.js)
+if (!fails) require('./law.test.js');
+else { console.log(fails + ' FAILED'); process.exit(1); }

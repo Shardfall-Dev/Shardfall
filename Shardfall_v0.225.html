@@ -4621,58 +4621,12 @@ SIM.newMemory = (cap, saved) => {
    · An unlawful attack, a theft or another crime sets the criminal flag on the responsible actor for `criminal` seconds.
    · A murder (an innocent killed by someone with no right over them) adds one count to the killer, once per victim death
      (the caller names the death with a key). Each count stays short-term for `shortDecay` and long-term for `longDecay`. */
-SIM.LAW_DEFAULTS = { criminal: 120, aggression: 120, shortDecay: 8 * 3600, longDecay: 40 * 3600, red: 5, maxRecords: 96, maxDeaths: 256 };
-SIM.NOTORIETY = { innocent: 'blue', criminal: 'grey', murderer: 'red', ally: 'green', enemy: 'orange' };
-SIM.newLaw = (saved, cfg) => {
-  const C = Object.assign({}, SIM.LAW_DEFAULTS, cfg || {}); saved = saved || {};
-  let recs = (saved.recs || []).map(r => Object.assign({}, r)); const flags = Object.assign({}, saved.flags || {}), counts = {}, deaths = (saved.deaths || []).slice(-C.maxDeaths);
-  for (const k in saved.counts || {}) counts[k] = saved.counts[k].filter(Number.isFinite).slice(-64);
-  const stats = Object.assign({ aggressions: 0, unlawful: 0, crimes: 0, murders: 0, reports: 0 }, saved.stats || {});
-  const fin = v => Number.isFinite(v) ? v : 0;
-  const L = {
-    cfg: C, stats,
-    flagged: (id, t) => fin(flags[id]) > t,
-    flagLeft: (id, t) => Math.max(0, fin(flags[id]) - t),
-    counts(id, t) { const c = counts[id] || []; return { short: c.filter(x => t - x < C.shortDecay).length, long: c.filter(x => t - x < C.longDecay).length }; },
-    notoriety(id, t) { if (L.counts(id, t).long >= C.red) return 'murderer'; return L.flagged(id, t) ? 'criminal' : 'innocent'; },
-    /* does `a` have a right over `v` right now? (v attacked a, or a's pet or summon, and that record has not expired). A record of v
-       fighting back in self-defence gives the aggressor no right (v0.36): an innocent who defends itself stays protected, as in UO. */
-    rights(a, v, t) { return recs.some(r => !r.selfDefence && (r.attacker === v || r.owner === v) && (r.victim === a || r.victimOwner === a) && t < r.expires); },
-    lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)); },
-    /* record an attack; o: { owner, victimOwner, region, human } — human:false (a creature) is never a crime. Returns { rec, crime, fresh }. */
-    aggress(a, v, t, o) {
-      o = o || {}; if (!a || !v || a === v) return null; const owner = o.owner && o.owner !== a ? o.owner : null, who = owner || a;
-      const lawful = o.human === false || L.lawfulAttack(a, v, t, owner), selfDefence = o.human !== false && L.rights(who, v, t);
-      let rec = recs.find(r => r.attacker === a && r.victim === v && t < r.expires), fresh = !rec;
-      if (rec) { rec.expires = t + C.aggression; rec.t = t; if (!lawful && rec.lawful) { rec.lawful = false; fresh = true; } }
-      else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) recs.shift(); }
-      stats.aggressions += fresh ? 1 : 0;
-      if (!lawful) { if (fresh) stats.unlawful++; flags[who] = Math.max(fin(flags[who]), t + C.criminal); }
-      return { rec, crime: !lawful, fresh };
-    },
-    crime(id, t, what) { if (!id) return false; flags[id] = Math.max(fin(flags[id]), t + C.criminal); stats.crimes++; return true; },
-    /* would killing `v` be a murder by `k` (or k's owner) right now? */
-    isMurder(k, v, t, owner) { return !!k && !!v && k !== v && !L.lawfulAttack(k, v, t, owner); },
-    /* count a murder once per victim death (key). Returns { counted, short, long, red } — red: this count made them a murderer. */
-    murder(k, v, t, key, owner) {
-      if (!key || deaths.includes(key)) return { counted: false, dup: true };
-      if (!L.isMurder(k, v, t, owner)) { deaths.push(key); if (deaths.length > C.maxDeaths) deaths.shift(); return { counted: false }; }
-      return L.count(owner || k, t, key);
-    },
-    /* add one count for a death already judged a murder (a report); once per key */
-    count(who, t, key) {
-      if (!who || !key || deaths.includes(key)) return { counted: false, dup: true }; deaths.push(key); if (deaths.length > C.maxDeaths) deaths.shift();
-      const was = L.notoriety(who, t); (counts[who] = counts[who] || []).push(t); if (counts[who].length > 64) counts[who].shift(); stats.murders++;
-      return Object.assign({ counted: true, red: was !== 'murderer' && L.notoriety(who, t) === 'murderer' }, L.counts(who, t));
-    },
-    reported() { stats.reports++; },
-    records: id => recs.filter(r => !id || r.attacker === id || r.victim === id || r.owner === id).map(r => Object.assign({}, r)),
-    /* drop what has expired; counts older than the long-term decay are gone for good */
-    prune(t) { recs = recs.filter(r => t < r.expires); for (const k in flags) if (!(flags[k] > t)) delete flags[k]; for (const k in counts) { counts[k] = counts[k].filter(x => t - x < C.longDecay); if (!counts[k].length) delete counts[k]; } },
-    clear(id) { delete flags[id]; delete counts[id]; recs = recs.filter(r => r.attacker !== id && r.victim !== id); },
-    save(t) { if (Number.isFinite(t)) L.prune(t); return { v: 1, recs: recs.map(r => Object.assign({}, r)), flags: Object.assign({}, flags), counts: JSON.parse(JSON.stringify(counts)), deaths: deaths.slice(), stats: Object.assign({}, stats) }; } };
-  return L;
-};
+/* the law core itself is shared with the server since vNEXT (shared/law.js, SF_LAW; build.sh puts it in the game block, so it is
+   looked up when first used) */
+const lawCore = () => { const c = root.SF_LAW || (typeof SF_LAW !== 'undefined' ? SF_LAW : null) || (typeof require === 'function' ? require('../shared/law.js') : null); if (!c) throw new Error('SF_LAW (shared/law.js) is not loaded'); return c; };
+Object.defineProperty(SIM, 'LAW_DEFAULTS', { get: () => lawCore().DEFAULTS, enumerable: true });
+Object.defineProperty(SIM, 'NOTORIETY', { get: () => lawCore().NOTORIETY, enumerable: true });
+SIM.newLaw = (saved, cfg) => lawCore().newLaw(saved, cfg);
 
 /* ---------------- debug view of one actor (developer tools; no gameplay depends on it) ---------------- */
 SIM.inspect = (e, extra) => {
@@ -5639,6 +5593,131 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     } };
   };
   return C;
+});
+/* Shardfall law (SF_LAW): notoriety, aggression, criminal flags and murder counts, as in the old days of the classic shard
+   (owner decision 2026-12-06, docs/design/PVP_LAW.md). One pure file (no DOM, no network, no clock of its own) shared by the
+   game (build.sh puts it into the page before src/world.js, whose SIM.newLaw is this newLaw) and the server.
+   Pure and deterministic: actors are ids, time is seconds on the caller's clock. Offline that clock only runs while the game runs;
+   online each character's counts and flag are carried as "seconds left" while it is out of the world (actorState / adopt), so
+   offline and online alike they decay with time played, as the classic counts did.
+   · Notoriety: innocent (blue), criminal (grey, a timed flag), murderer (red: `red` or more long-term counts). Wildlife and
+     monsters have no notoriety at all; the game never asks for one.
+   · Aggression records { attacker, victim, owner, victimOwner, t, region, lawful, selfDefence, expires }. Attacking an innocent is
+     lawful only with a right over them: they attacked you (or your pet / summon) first and that record has not expired.
+     Attacking a criminal or a murderer is always lawful. A pet's or summon's attack is the owner's responsibility.
+   · An unlawful attack, a theft, looting an innocent's body or another crime sets the criminal flag on the responsible actor
+     for `criminal` seconds (two minutes).
+   · A murder (an innocent killed by someone with no right over them) adds one count to the killer, once per victim death
+     (the caller names the death with a key). Each count stays short-term for `shortDecay` (8 h) and long-term for `longDecay`
+     (40 h); five long-term counts make a murderer.
+   · A murderer who dies with `red` or more short-term counts loses part of its skills and stats when it is restored to life
+     (statLoss / applyStatLoss): the classic penalty, 10 % at five short-term counts up to 20 %. */
+(function (root, factory) {
+  const L = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = L; else root.SF_LAW = L;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const LAW = { VERSION: '1.0.0' };
+  LAW.DEFAULTS = { criminal: 120, aggression: 120, shortDecay: 8 * 3600, longDecay: 40 * 3600, red: 5, maxRecords: 96, maxDeaths: 256 };
+  LAW.NOTORIETY = { innocent: 'blue', criminal: 'grey', murderer: 'red', ally: 'green', enemy: 'orange' };
+  LAW.COLOR = { innocent: '#5aa8ff', criminal: '#b8b8b8', murderer: '#ff5a48' };
+  LAW.SHORT = { innocent: 'i', criminal: 'c', murderer: 'm' };   // the one-letter form the server sends on a public face
+  LAW.LONG = { i: 'innocent', c: 'criminal', m: 'murderer' };
+  LAW.MAX_COUNTS = 64;
+
+  LAW.newLaw = (saved, cfg) => {
+    const C = Object.assign({}, LAW.DEFAULTS, cfg || {}); saved = saved || {};
+    let recs = (saved.recs || []).map(r => Object.assign({}, r)); const flags = Object.assign({}, saved.flags || {}), counts = {}, deaths = (saved.deaths || []).slice(-C.maxDeaths);
+    for (const k in saved.counts || {}) counts[k] = saved.counts[k].filter(Number.isFinite).slice(-LAW.MAX_COUNTS);
+    const stats = Object.assign({ aggressions: 0, unlawful: 0, crimes: 0, murders: 0, reports: 0 }, saved.stats || {});
+    const fin = v => Number.isFinite(v) ? v : 0;
+    const L = {
+      cfg: C, stats,
+      flagged: (id, t) => fin(flags[id]) > t,
+      flagLeft: (id, t) => Math.max(0, fin(flags[id]) - t),
+      counts(id, t) { const c = counts[id] || []; return { short: c.filter(x => t - x < C.shortDecay).length, long: c.filter(x => t - x < C.longDecay).length }; },
+      notoriety(id, t) { if (L.counts(id, t).long >= C.red) return 'murderer'; return L.flagged(id, t) ? 'criminal' : 'innocent'; },
+      /* does `a` have a right over `v` right now? (v attacked a, or a's pet or summon, and that record has not expired). A record of v
+         fighting back in self-defence gives the aggressor no right (v0.36): an innocent who defends itself stays protected. */
+      rights(a, v, t) { return recs.some(r => !r.selfDefence && (r.attacker === v || r.owner === v) && (r.victim === a || r.victimOwner === a) && t < r.expires); },
+      lawfulAttack(a, v, t, owner) { const who = owner || a; return L.notoriety(v, t) !== 'innocent' || L.rights(who, v, t) || (!!owner && L.rights(a, v, t)); },
+      /* record an attack; o: { owner, victimOwner, region, human } — human:false (a creature) is never a crime. Returns { rec, crime, fresh }. */
+      aggress(a, v, t, o) {
+        o = o || {}; if (!a || !v || a === v) return null; const owner = o.owner && o.owner !== a ? o.owner : null, who = owner || a;
+        const lawful = o.human === false || L.lawfulAttack(a, v, t, owner), selfDefence = o.human !== false && L.rights(who, v, t);
+        let rec = recs.find(r => r.attacker === a && r.victim === v && t < r.expires), fresh = !rec;
+        if (rec) { rec.expires = t + C.aggression; rec.t = t; if (!lawful && rec.lawful) { rec.lawful = false; fresh = true; } }
+        else { rec = { attacker: a, victim: v, owner, victimOwner: o.victimOwner || null, t, region: o.region || null, lawful, selfDefence, expires: t + C.aggression }; recs.push(rec); if (recs.length > C.maxRecords) recs.shift(); }
+        stats.aggressions += fresh ? 1 : 0;
+        if (!lawful) { if (fresh) stats.unlawful++; flags[who] = Math.max(fin(flags[who]), t + C.criminal); }
+        return { rec, crime: !lawful, fresh };
+      },
+      crime(id, t, what) { if (!id) return false; flags[id] = Math.max(fin(flags[id]), t + C.criminal); stats.crimes++; return true; },
+      /* would killing `v` be a murder by `k` (or k's owner) right now? */
+      isMurder(k, v, t, owner) { return !!k && !!v && k !== v && !L.lawfulAttack(k, v, t, owner); },
+      /* count a murder once per victim death (key). Returns { counted, short, long, red } — red: this count made them a murderer. */
+      murder(k, v, t, key, owner) {
+        if (!key || deaths.includes(key)) return { counted: false, dup: true };
+        if (!L.isMurder(k, v, t, owner)) { deaths.push(key); if (deaths.length > C.maxDeaths) deaths.shift(); return { counted: false }; }
+        return L.count(owner || k, t, key);
+      },
+      /* add one count for a death already judged a murder (a report); once per key */
+      count(who, t, key) {
+        if (!who || !key || deaths.includes(key)) return { counted: false, dup: true }; deaths.push(key); if (deaths.length > C.maxDeaths) deaths.shift();
+        const was = L.notoriety(who, t); (counts[who] = counts[who] || []).push(t); if (counts[who].length > LAW.MAX_COUNTS) counts[who].shift(); stats.murders++;
+        return Object.assign({ counted: true, red: was !== 'murderer' && L.notoriety(who, t) === 'murderer' }, L.counts(who, t));
+      },
+      reported() { stats.reports++; },
+      records: id => recs.filter(r => !id || r.attacker === id || r.victim === id || r.owner === id).map(r => Object.assign({}, r)),
+      /* drop what has expired; counts older than the long-term decay are gone for good */
+      prune(t) { recs = recs.filter(r => t < r.expires); for (const k in flags) if (!(flags[k] > t)) delete flags[k]; for (const k in counts) { counts[k] = counts[k].filter(x => t - x < C.longDecay); if (!counts[k].length) delete counts[k]; } },
+      clear(id) { delete flags[id]; delete counts[id]; recs = recs.filter(r => r.attacker !== id && r.victim !== id); },
+      /* one actor's flag and counts as seconds: { flag: seconds left, counts: [seconds since each count] } (the online character row) */
+      actorState(id, t) { const c = (counts[id] || []).filter(x => t - x < C.longDecay).map(x => Math.max(0, Math.round(t - x))); const f = Math.round(L.flagLeft(id, t)); return { flag: f, counts: c }; },
+      /* take an actor's saved state back onto this clock (its counts aged only by the seconds it was here); replaces what was held */
+      adopt(id, t, s) { const v = LAW.cleanState(s); delete flags[id]; delete counts[id]; if (v.flag > 0) flags[id] = t + v.flag; if (v.counts.length) counts[id] = v.counts.map(a => t - a); },
+      /* the actor left this clock: its flag and counts go (its records stay until they expire) */
+      forget(id) { delete flags[id]; delete counts[id]; },
+      save(t) { if (Number.isFinite(t)) L.prune(t); return { v: 1, recs: recs.map(r => Object.assign({}, r)), flags: Object.assign({}, flags), counts: JSON.parse(JSON.stringify(counts)), deaths: deaths.slice(), stats: Object.assign({}, stats) }; } };
+    return L;
+  };
+
+  /* a stored actor state made safe: anything unreadable is clean (never invents a count, never more than MAX_COUNTS) */
+  LAW.cleanState = s => {
+    const o = s && typeof s === 'object' ? s : {}, D = LAW.DEFAULTS;
+    const flag = Number.isFinite(o.flag) ? Math.max(0, Math.min(D.criminal, Math.round(o.flag))) : 0;
+    const counts = (Array.isArray(o.counts) ? o.counts : []).filter(x => Number.isFinite(x) && x >= 0 && x < D.longDecay).map(x => Math.round(x)).slice(-LAW.MAX_COUNTS);
+    return { flag, counts };
+  };
+
+  /* the classic murderer's penalty on being restored to life: none under `red` short-term counts, else a share of every skill and
+     stat: 10 % at five counts, 2.5 % more for each count above, at most 20 % */
+  LAW.statLoss = shortCounts => shortCounts >= LAW.DEFAULTS.red ? Math.min(200, 100 + 25 * (shortCounts - LAW.DEFAULTS.red)) / 1000 : 0;
+  LAW.STAT_FLOOR = 10;   // no stat falls below the lowest a new character may choose
+  /* apply the penalty to a character { str, dex, int, skills: { key: { v } } } (skill values in tenths). Mutates; returns what was lost. */
+  LAW.applyStatLoss = (ch, frac) => {
+    const out = { frac: frac || 0, stats: {}, skills: 0 }; if (!ch || !(frac > 0)) return out;
+    for (const k of ['str', 'dex', 'int']) { const v = ch[k]; if (!Number.isFinite(v) || v <= LAW.STAT_FLOOR) continue; const n = Math.max(LAW.STAT_FLOOR, Math.floor(v * (1 - frac))); if (n < v) { out.stats[k] = v - n; ch[k] = n; } }
+    for (const k in ch.skills || {}) { const s = ch.skills[k]; if (!s || !Number.isFinite(s.v) || s.v <= 0) continue; const n = Math.floor(s.v * (1 - frac)); if (n < s.v) { out.skills += s.v - n; s.v = n; } }
+    return out;
+  };
+
+  /* what a victim may report: the characters who harmed it in the last `aggression` seconds and had no right to, once each */
+  LAW.reportable = (L, victim, harmers, t) => (harmers || []).filter((h, i, a) => h && h !== victim && a.indexOf(h) === i && L.isMurder(h, victim, t));
+
+  LAW.LINES = {
+    criminal: n => `You attack ${n}, an innocent. You are a criminal for two minutes.`,
+    looted: n => `You loot ${n}'s body. You are a criminal for two minutes.`,
+    renewed: 'Your criminal flag is renewed.',
+    pardoned: 'You are no longer a criminal.',
+    red: 'You are now known as a murderer. Guards attack you on sight and townsfolk will not deal with you.',
+    faded: 'Your long-term murder counts have faded: you are no longer a murderer.',
+    reported: (n, s, l) => `${n} reports you for murder. Murder counts: ${s} short-term, ${l} long-term.`,
+    report: n => `You report ${n} for murder.`,
+    confirm: n => `Attacking ${n} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`,
+    loss: p => `Your sins weigh on you: you lose ${Math.round(p * 100)}% of your skills and strength as you return to life.`
+  };
+  return LAW;
 });
 /* Shardfall Greenhand standing (SF_GREENHAND): new-player protection, owner decision 2026-12-06 (docs/design/GREENHAND.md).
    Full loot is the rule of the world, except for a Greenhand: a new player's first 5 hours of play. One pure file (no DOM,
@@ -11437,7 +11516,8 @@ const lawResponsible = e => !e ? null : lawSide(e) ? P : (e.kind === 'npc' ? e :
 /* humans with notoriety: you, and townsfolk who can fight or be hurt */
 const lawHuman = e => !!e && (e === P || npcCombatant(e));
 function notoOf(e) {
-  if (!e) return null; if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
+  if (!e) return null; if (e.kind === 'remote') return e.noto || 'innocent';   // online: another character's notoriety is the server's (src/online.js)
+  if (e === P && typeof ONW !== 'undefined' && ONW) return P.onlineNoto || 'innocent';   // and yours if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
   if (!lawHuman(e)) return null; return LAW.notoriety(aidOf(e), GT);
 }
 const notoColor = e => NOTO_COLOR[notoOf(e) || 'innocent'];
@@ -11518,12 +11598,19 @@ function lawPlayerDied(src) {
   if (LAW.isMurder(aidOf(k), aidOf(P), GT)) P.report = { killer: aidOf(k), name: (k.name || 'someone').split(',')[0], t: GT, key: aidOf(P) + '@' + GT.toFixed(2) };
 }
 function lawReport() {
-  const r = P.report; if (!r) return false; P.report = null;
+  const r = P.report; if (!r) return false;
+  if (r.online) { if (typeof ONW !== 'undefined' && ONW) owSend('law', { op: 'report', id: r.id }); return true; }   // online the server counts it (src/online.js owLaw) P.report = null;
   const res = LAW.count(r.killer, r.t, r.key);   // judged a murder when you died; counted once
   LAW.reported(); simEmit('MurderReported', { actor: aidOf(P), target: r.killer, x: P.x, y: P.y, detail: { reporter: aidOf(P), long: res.long || 0 } });
   log(`You report ${r.name} for murder.`, '#ffe08a'); return true;
 }
 
+/* restored to life: a murderer with five or more short-term counts loses a share of every skill and stat (the classic penalty,
+   SF_LAW.statLoss: 10 % at five counts up to 20 %; no stat under 10). The same rule online (server/src/world/world.ts lawRestored). */
+function lawRestoredLoss() {
+  const frac = SF_LAW.statLoss(LAW.counts(aidOf(P), GT).short); if (!frac) return 0;
+  SF_LAW.applyStatLoss(P, frac); log(SF_LAW.LINES.loss(frac), '#ff6a5a'); return frac;
+}
 /* ---------- townsfolk who will not deal with you (talk calls this first) ---------- */
 function lawRefuses(n) {
   if (!n || !n.life || P.ghost || n.role === 'outlaw') return false; const id = aidOf(P), L = n.life;
@@ -11560,7 +11647,7 @@ function lawTick() {
 }
 function lawSave() { return LAW.save(GT); }
 function lawLoad(s) { LAW = SIM.newLaw(s && s.v ? s : null); LAW_P = { noto: notoOf(P) || 'innocent', at: GT, pruneAt: 0 }; }
-function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return typeof ghActive === 'function' && ghActive() ? ' · Greenhand' : ''; }
+function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(P.crimLeft && typeof ONW !== 'undefined' && ONW ? Math.max(0, P.crimLeft.s - (GT - P.crimLeft.at)) : LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return typeof ghActive === 'function' && ghActive() ? ' · Greenhand' : ''; }
 function lawDev() {
   const id = aidOf(P), c = LAW.counts(id, GT), s = LAW.stats;
   return `law: you are ${notoOf(P)}${LAW.flagged(id, GT) ? ' (' + Math.ceil(LAW.flagLeft(id, GT)) + ' s)' : ''} · murder counts ${c.short} short / ${c.long} long (red at ${LAW.cfg.red}) · records ${LAW.records().length} · aggressions ${s.aggressions}, unlawful ${s.unlawful}, crimes ${s.crimes}, murders ${s.murders}, reports ${s.reports} · witnessed ${LAWF.witnessed}, refusals ${LAWF.refusals}, pardons ${LAWF.pardons}`;
@@ -13885,7 +13972,8 @@ function resurrect(where) {
   if (where) { const sp = restSpot(where.x, where.y, where.x, where.y + 1.2, 1, 2.4); P.x = sp.x; P.y = sp.y; }
   else if (!canStand(P, P.x, P.y) || occupied(P.x, P.y, P)) { const sp = restSpot(P.x, P.y, P.x, P.y, 0, 2.5); P.x = sp.x; P.y = sp.y; }
   const body = ghostBody(), safe = !!P.deathSafe; P.deathSafe = false;
-  P.ghost = false; P.report = null; P.hp = Math.ceil(SF.maxHp(P) * .25); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
+  P.ghost = false; P.report = null; lawRestoredLoss();   // a murderer with five short-term counts pays the classic penalty (shared/law.js statLoss)
+  P.hp = Math.ceil(SF.maxHp(P) * .25); P.stam = Math.ceil(SF.maxStam(P) * .2); P.mana = Math.ceil(SF.maxMana(P) * .2);
   const tail = safe ? ' You kept your belongings: nothing was left on a body.' : body && body.cont.items.length ? ` Your body still holds your belongings, ${Math.round(dist(body, P))} m away.` : body ? ' Your body is already empty.' : ' Your body has crumbled away; whatever it held is gone.';
   FX.push({ k: 'ring', x: P.x, y: P.y, c: '#fff2b0', t0: GT, dur: .8 }); log('You are restored to life at 25% health.' + tail, '#ffe08a'); snd('player.revive'); save(); refreshHud();
 }
@@ -21795,7 +21883,16 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    is kept by the server with your character (at most P.IGNORE_MAX), comes back as character.ignores in the welcome
    ([{ id, name }]) and after every change as combat { k: 'ignore', list, msg }. The server stops sending you the overhead speech
    of anyone on it (say), whatever name or shape they wear. Nobody is told they were ignored. Refusals: combat { k: 'refused',
-   what: 'ignore', reason }. */
+   what: 'ignore', reason }.
+   Since build vNEXT (the PvP law, docs/design/PVP_LAW.md; no version change: older clients ignore the new kinds and fields):
+   target { nid } may name another character, who is fought as a creature is (a Greenhand neither harms nor is harmed: refused).
+   A character's public face carries noto: 'c' (grey, a criminal) or 'm' (red, a murderer), absent for an innocent (blue); you
+   carries noto and, for a criminal, cl (seconds left). combat { k: 'noto', t, n: 'i' | 'c' | 'm' } tells everyone in view a change;
+   combat { k: 'law', ph, msg, list?, t? } tells you: 'attacked' (someone attacks you), 'crime' (you are a criminal), 'red',
+   'cleared', 'report' (you died: list [{ id, name }] of those you may report), 'reported', 'counted' (you were reported), 'loss'
+   (a murderer's penalty on being restored), 'looted' (someone loots your body). A blow between characters carries pvp: 1.
+   law { op: 'report', id } (id: a character id from the list) reports one murderer while you are a ghost; refusals are
+   combat { k: 'refused', what: 'law', reason }. Anyone may open and take from another character's body (full loot). */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -21813,7 +21910,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
@@ -21929,6 +22026,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // MP-08a
+    law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
+      : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,
@@ -22260,7 +22359,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.225","protocol":8,"rules":"cf29eb9924d0b75284c2236da8878d9613d76dd92ebb690bb3903cd7770ae913"};
+const SF_RELEASE = {"build":"0.225","protocol":8,"rules":"1f28e27e5a08e9dc9c1ebbd6b49b44a2e2a809a17b3bed93af7b4af2b62f90b9"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23100,7 +23199,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh,
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh, noto: SF_LAW.LONG[p.noto] || 'innocent',   // the PvP law: grey or red (docs/design/PVP_LAW.md)
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -23163,12 +23262,23 @@ function owSummonNews(p, a, t, me) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; owGhSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
+  const W = ONW, was = P.ghost; owGhSelf(y); owNotoSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
-  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
+  if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; P.report = null; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
 /* the Greenhand standing online: the server's word. you.gh = minutes left while it lasts; combat { k: 'gh', ph, msg, t } tells the
    character a creature held back, the standing ended or the renouncing line was heard, and everyone in view that it ended (off) */
+/* the PvP law online (docs/design/PVP_LAW.md): your notoriety is the server's (you.noto, you.cl: a criminal's seconds left); the
+   game's law (src/law.js notoOf, lawNameTag) reads it from here while you are online */
+function owNotoSelf(y) { P.onlineNoto = SF_LAW.LONG[y.noto] || 'innocent'; P.crimLeft = Number.isFinite(y.cl) ? { s: y.cl, at: GT } : null; }
+function owLaw(p, a) {
+  if (p.msg) log(p.msg, p.ph === 'cleared' || p.ph === 'reported' ? '#7ee08a' : p.ph === 'attacked' ? '#ffb070' : '#ff6a5a');
+  if (p.ph === 'attacked' && a && a !== P && !P.sel) { P.sel = a; a.nameUntil = GT + 3; }   // who attacks you is in sight at once
+  if (p.ph === 'report' || p.ph === 'reported') { const l = Array.isArray(p.list) ? p.list : []; P.report = l.length ? { name: l[0].name, id: l[0].id, online: true, more: l.length - 1 } : null;
+    if (p.ph === 'report' && l.length) log('You were murdered. Use the button on the ghost panel to report ' + l.map(o => o.name).join(', ') + '.', '#ffe08a'); }
+  if (p.ph === 'loss') try { snd('player.death'); } catch (e) { }
+  owBar(); refreshHud();
+}
 function owGhSelf(y) { const G = SF_GREENHAND; P.greenhand = Number.isFinite(y.gh) && y.gh > 0 ? { s: Math.max(0, G.PLAY_S - y.gh * 60), end: null } : P.greenhand && P.greenhand.end ? P.greenhand : { s: 0, end: 'time' }; }
 function owGreenhand(p, t, me) {
   if (p.off && t && t.kind === 'remote') t.gh = false;
@@ -23183,6 +23293,8 @@ function owCombat(p) {
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
+  if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
+  if (p.k === 'law') { owLaw(p, a); return; }
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
@@ -23243,10 +23355,10 @@ function owCombat(p) {
     return;
   }
   if (p.k === 'death') {
-    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`${p.bp ? 'You have been slain by ' + p.by : 'You have died' + (p.by ? ' to a ' + p.by : '')}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
     else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (p.name || t.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
-    else if (t) { if (t.kind === 'remote') t.ghost = true; log(`${p.name || t.name} has died${p.by ? ' to a ' + p.by : ''}.`, '#ffb070'); }
+    else if (t) { if (t.kind === 'remote') t.ghost = true; if (P.sel === t) { P.sel = null; P.armed = false; } log(`${p.name || t.name} ${p.bp ? 'has been slain by ' + p.by : 'has died' + (p.by ? ' to a ' + p.by : '')}.`, '#ffb070'); }
     return;
   }
   if (p.k === 'look' && t && t !== P && t.kind === 'remote') { if (p.equip) t.equip = Object.assign(emptyEquip(), p.equip); if (typeof p.name === 'string') t.name = p.name; if (p.form !== undefined) t.form = OW_FORM(p.form); return; }   // MP-05-06b: a borrowed name or shape (Veiled Identity, Borrowed Form) begins or ends
@@ -23678,7 +23790,7 @@ function owUseNews(p, a, t) {
 function owOpenRemains(e) {
   if (P.ghost) return log('Ghosts cannot handle items.', '#ffb070');
   if (dist(e, P) > 2.2) return log('Walk next to the remains to loot them.');
-  if (e.owner && !e.mine) return log(`That is ${e.name}; only its owner can take from it.`, '#ffb070');
+  // full loot (the PvP law): anyone may open another character's body; the server says if taking from it is a crime
   ONW.opening = e.nid; owItemCmd('open', { from: e.nid });   // MP-03-03: the server shows what lies inside (owRemainsItems opens the window)
 }
 /* ---------- dungeon devices online (MP-05-09b): chests, their traps, the mimics, Liar's Keep's levers ----------
@@ -24077,10 +24189,19 @@ function owToggleWar() {
 function owToggleArm() {
   if (!ONW || !ONW.combat) return; if (P.ghost) return log('You cannot fight now.', '#ffb070');
   if (P.armed) { P.armed = false; owSend('target', { nid: null }); log('Attack disarmed.'); refreshHud(); return; }
+  if (P.sel && P.sel.kind === 'remote' && ONW.remotes.get(P.sel.nid) === P.sel) return owArmPlayer(P.sel);   // the PvP law: another character, chosen on purpose
   let t = P.sel && P.sel.kind === 'mon' && P.sel.online && ONW.remotes.get(P.sel.nid) === P.sel ? P.sel : null;
   if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
   if (!t) return log('No creature in sight to attack.', '#ffb070');
   P.sel = t; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();   // arming takes the combat stance (war mode), on the server too
+}
+/* PvP (docs/design/PVP_LAW.md): arming on another character. Attacking an innocent is a crime, so it asks once (game.js armOn);
+   a Greenhand neither harms nor is harmed (the server refuses too). Aim assist never picks a person. */
+function owArmPlayer(t) {
+  if (t.ghost) return log('No valid target.', '#ffb070');
+  { const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) return log(no, '#ffb070'); }
+  if ((t.noto || 'innocent') === 'innocent' && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
+  P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
 }
 /* a tap online: select a creature or person under the finger (the offline tap does much more; online only selection exists) */
 /* ---------- gathering online (MP-05-04): the server keeps the nodes and resolves every stroke; this is the game's own target panel,
@@ -24229,7 +24350,7 @@ function owBar() {
   if (!ONW) return; let el = $('#owbar');
   if (!el) { el = document.createElement('div'); el.id = 'owbar'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   const L = ONW.L, st = L.status === 'connected' ? 'Online' : L.status === 'ended' ? 'Disconnected' : 'Reconnecting…';
-  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}` : ''}<button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
+  const html = `<span class="ondot ${onEsc(L.status)}"></span><b>${st}</b><span class="owalpha">Alpha</span><span>${owPlayersNear()} nearby</span>${ONW.items ? '<button type="button" class="ccb sm" data-a="bag">Bag</button><button type="button" class="ccb sm" data-a="eqwin">Gear</button>' : ''}${ONW.magic ? '<button type="button" class="ccb sm" data-ow="spells">Spells</button>' : ''}${L.rtt != null ? `<span>${L.rtt} ms</span>` : ''}${P && P.ghost ? `<span class="owghost">Ghost</span>${owNearShrine() ? '<button type="button" class="ccb sm pri" data-ow="res-shrine">Restore at shrine</button>' : ''}${P.report && P.report.online ? `<button type="button" class="ccb sm" data-ow="report">Report murder by ${onEsc(P.report.name)}${P.report.more ? ' (+' + P.report.more + ')' : ''}</button>` : ''}` : ''}<button type="button" class="ccb sm" data-ow="opts">Options</button><button type="button" class="ccb sm" data-ow="leave">Leave world</button>`;
   if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }   // rebuild only on change: a rebuild under a finger (many messages a second) swallowed the tap on Leave
 }
 function owEnded(note) {
@@ -24245,7 +24366,7 @@ addEventListener('keydown', e => { if (!ONW || e.target.matches('input,select,te
   if (ONW.items && /^[1-3]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopImmediatePropagation(); e.preventDefault(); if (!e.repeat) owUseSlot(+e.key - 1 + (P.hbPage || 0) * 3); return; }   // the hotbar (MP-05-03): bandages, potions, food
   if (ONW.combat && OW_KEYS_FIGHT.has(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); if (e.key === ' ' && !e.repeat) owToggleArm(); else if (e.key === 'Tab' && !e.repeat) owToggleWar(); else if (e.key === 'Escape') { if (P.prep || P.held || P.meditating) owCancelCast(); else P.sel = null; } return; } if (!OW_KEYS.has(e.key)) { e.stopImmediatePropagation(); } }, true);
 document.addEventListener('click', e => {
-  if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); return; }
+  if (!ONW) return; const ow = e.target.closest('[data-ow]'); if (ow) { e.preventDefault(); e.stopImmediatePropagation(); if (ow.dataset.ow === 'leave') owLeave(); else if (ow.dataset.ow === 'opts') { try { uiOpen('menu'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'spells') { try { openPanel('spells'); } catch (x) { console.error(x); } } else if (ow.dataset.ow === 'res-shrine') owSend('resurrect', { at: 'shrine' }); else if (ow.dataset.ow === 'res-bound') owSend('resurrect', { at: 'bound' }); else if (ow.dataset.ow === 'report') lawReport(); return; }   // the PvP law: report a murderer
   const fb = e.target.closest('[data-a]'); if (fb && fb.dataset.a === 'atk' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleArm(); return; }
   if (fb && fb.dataset.a === 'war' && ONW.combat) { e.preventDefault(); e.stopImmediatePropagation(); owToggleWar(); return; }
   if (fb && ONW.items && OW_ITEM_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owItemAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }

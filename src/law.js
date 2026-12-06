@@ -31,7 +31,8 @@ const lawResponsible = e => !e ? null : lawSide(e) ? P : (e.kind === 'npc' ? e :
 /* humans with notoriety: you, and townsfolk who can fight or be hurt */
 const lawHuman = e => !!e && (e === P || npcCombatant(e));
 function notoOf(e) {
-  if (!e) return null; if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
+  if (!e) return null; if (e.kind === 'remote') return e.noto || 'innocent';   // online: another character's notoriety is the server's (src/online.js)
+  if (e === P && typeof ONW !== 'undefined' && ONW) return P.onlineNoto || 'innocent';   // and yours if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
   if (!lawHuman(e)) return null; return LAW.notoriety(aidOf(e), GT);
 }
 const notoColor = e => NOTO_COLOR[notoOf(e) || 'innocent'];
@@ -112,12 +113,19 @@ function lawPlayerDied(src) {
   if (LAW.isMurder(aidOf(k), aidOf(P), GT)) P.report = { killer: aidOf(k), name: (k.name || 'someone').split(',')[0], t: GT, key: aidOf(P) + '@' + GT.toFixed(2) };
 }
 function lawReport() {
-  const r = P.report; if (!r) return false; P.report = null;
+  const r = P.report; if (!r) return false;
+  if (r.online) { if (typeof ONW !== 'undefined' && ONW) owSend('law', { op: 'report', id: r.id }); return true; }   // online the server counts it (src/online.js owLaw) P.report = null;
   const res = LAW.count(r.killer, r.t, r.key);   // judged a murder when you died; counted once
   LAW.reported(); simEmit('MurderReported', { actor: aidOf(P), target: r.killer, x: P.x, y: P.y, detail: { reporter: aidOf(P), long: res.long || 0 } });
   log(`You report ${r.name} for murder.`, '#ffe08a'); return true;
 }
 
+/* restored to life: a murderer with five or more short-term counts loses a share of every skill and stat (the classic penalty,
+   SF_LAW.statLoss: 10 % at five counts up to 20 %; no stat under 10). The same rule online (server/src/world/world.ts lawRestored). */
+function lawRestoredLoss() {
+  const frac = SF_LAW.statLoss(LAW.counts(aidOf(P), GT).short); if (!frac) return 0;
+  SF_LAW.applyStatLoss(P, frac); log(SF_LAW.LINES.loss(frac), '#ff6a5a'); return frac;
+}
 /* ---------- townsfolk who will not deal with you (talk calls this first) ---------- */
 function lawRefuses(n) {
   if (!n || !n.life || P.ghost || n.role === 'outlaw') return false; const id = aidOf(P), L = n.life;
@@ -154,7 +162,7 @@ function lawTick() {
 }
 function lawSave() { return LAW.save(GT); }
 function lawLoad(s) { LAW = SIM.newLaw(s && s.v ? s : null); LAW_P = { noto: notoOf(P) || 'innocent', at: GT, pruneAt: 0 }; }
-function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return typeof ghActive === 'function' && ghActive() ? ' · Greenhand' : ''; }
+function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(P.crimLeft && typeof ONW !== 'undefined' && ONW ? Math.max(0, P.crimLeft.s - (GT - P.crimLeft.at)) : LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return typeof ghActive === 'function' && ghActive() ? ' · Greenhand' : ''; }
 function lawDev() {
   const id = aidOf(P), c = LAW.counts(id, GT), s = LAW.stats;
   return `law: you are ${notoOf(P)}${LAW.flagged(id, GT) ? ' (' + Math.ceil(LAW.flagLeft(id, GT)) + ' s)' : ''} · murder counts ${c.short} short / ${c.long} long (red at ${LAW.cfg.red}) · records ${LAW.records().length} · aggressions ${s.aggressions}, unlawful ${s.unlawful}, crimes ${s.crimes}, murders ${s.murders}, reports ${s.reports} · witnessed ${LAWF.witnessed}, refusals ${LAWF.refusals}, pardons ${LAWF.pardons}`;
