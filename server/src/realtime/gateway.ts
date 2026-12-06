@@ -59,6 +59,7 @@ import type { Living } from '../world/living';
 import { isFenced, type Fence } from '../world/store';
 import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
+import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-08a
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
 
 interface Conn {
@@ -400,7 +401,7 @@ export class Gateway {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => (this.itemJobs.get(a.characterId) || 0) > 0 || (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, pets: this.world.petRows(a),
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, pets: this.world.petRows(a),
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
@@ -513,6 +514,7 @@ export class Gateway {
     }
     if (!c.characterId) return this.error(c, 'hello_first', 'Say hello with a character first.', m.id);
     if (m.type === 'say') return this.say(c, m.p.t, m.id);
+    if (m.type === 'ignore') return this.ignore(c, m.p.op as 'add' | 'remove', m.p.id as string, m.id);   // MP-08a
     if (m.type === 'move') { this.world.input(c.characterId, m.p.inputs as any); return; }
     /* MP-02-02: a drop or a take writes the realm's ground in the character's own transaction, so one character cannot queue
        more than one of them every GROUND_OP_MS (the save queue is shared by everyone) */
@@ -653,6 +655,8 @@ export class Gateway {
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
     if (actor.hotbar) ch.hotbar = actor.hotbar;
+    if (!actor.ignores) actor.ignores = cleanIgnores((ch as any).ignores, characterId);   // MP-08a: the saved list; back in the world: the live one
+    (ch as any).ignores = actor.ignores;
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
     this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn }, clock: this.world.clockInfo(),
@@ -674,7 +678,19 @@ export class Gateway {
     const sa = this.world.actors.get(e.characterId), line = { characterId: e.characterId, name: sa ? shownName(sa.mg as Guise, e.info.name) : e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
     this.send(c, 'say', line);
     const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
-    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o))) this.send(o.conn, 'say', line);
+    const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o)) && !ignores(this.world.actors.get(o.characterId)?.ignores, e.characterId)) this.send(o.conn, 'say', line);   // MP-08a: not to those ignoring the speaker
+  }
+  /* MP-08a: ignore { op, id }. The other character must be in this realm now (the presence list everyone here sees) to be added;
+     anyone on the list can be taken off. The list lives on the world actor and is written with the next position save. */
+  private ignore(c: Conn, op: 'add' | 'remove', id: string, reqId?: string) {
+    const a = c.characterId ? this.world.actors.get(c.characterId) : null;
+    const refuse = (reason: string) => { this.world.metrics.reject('refused:ignore'); this.send(c, 'combat', { k: 'refused', what: 'ignore', reason }, reqId, true); };
+    if (!a || !c.characterId) return refuse('Not in the world.');
+    const o = this.presence.get(id), who = o && o.realmId === c.realmId ? { id, name: o.info.name } : null;
+    const r = changeIgnores(a.ignores || [], op, c.characterId, who, id);
+    if ('why' in r) return refuse(r.why);
+    a.ignores = r.list; a.dirty = true;
+    this.send(c, 'combat', { k: 'ignore', list: r.list, msg: r.msg }, reqId, true);
   }
   /* called by the movement system when a character moves (tiles) */
   setPosition(characterId: string, x: number, y: number) { const e = this.presence.get(characterId); if (e) e.pos = { x, y }; }
