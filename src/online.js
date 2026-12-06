@@ -343,6 +343,8 @@ function onWorldSource() {
     economy: onEconomySource,
     resources: onResourceSource,
     townsfolk: onTownsfolkSource,
+    folkShelters: onFolkShelters,   // MP-04-02b: where a frightened townsperson runs, and what they say
+    folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
 /* MP-04-02 (Living World step 4, townsfolk): every townsperson with a daily routine for the server, exported by
@@ -395,6 +397,23 @@ function onTownsfolkSource() {
     for (const [o, g, sn, wn] of saved) if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; }
   }
   return out.map(o => ({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }));
+}
+/* MP-04-02b (fear and shelter online): the buildings a frightened townsperson runs to when home is far (townlife.js lifePlace
+   'shelter': home within 45 m, else the nearest building of their town), per town: each building's centre, or the nearest point
+   round it one can stand on (a table can stand on the centre); none upstairs or in a dungeon level. */
+function onFolkShelters() {
+  const towns = [...new Set(LIFE.npcs.filter(e => e.life && e.life.town).map(e => e.life.town))].sort(), r2 = v => Math.round(v * 100) / 100, out = {};
+  const ok = (x, y) => canStand({ kind: 'npc' }, x, y) && !levelAt(Math.floor(x), Math.floor(y)) && !(x >= STOREY_SEA.x0 && x <= STOREY_SEA.x1 && y >= STOREY_SEA.y0 && y <= STOREY_SEA.y1);
+  for (const id of towns) {
+    const list = [];
+    for (const b of lifeTownGeo(id).blds) {
+      let p = ok(b.cx, b.cy) ? [b.cx, b.cy] : null;
+      for (let r = .5; !p && r <= 3; r += .5) for (let k = 0; k < 8 && !p; k++) { const a = k * Math.PI / 4, x = b.cx + Math.cos(a) * r, y = b.cy + Math.sin(a) * r; if (ok(x, y)) p = [x, y]; }
+      if (p) list.push([r2(p[0]), r2(p[1])]);
+    }
+    out[id] = list;
+  }
+  return out;
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -788,13 +807,24 @@ function owMessage(m) {
 }
 /* MP-04-02: the townsfolk online (server/src/world/townsfolk.ts). The server walks them through their day; the page draws them as
    the offline game does: the wardrobe dresses them by their actor id, town and home (src/wardrobe.js), for work or rest by what
-   they are doing (outfitState reads life.doing and life.goal.act). They keep no counter and take no orders: a tap passes them by. */
+   they are doing (outfitState reads life.doing and life.goal.act). They keep no counter and take no orders; a tap within reach gets
+   a word (MP-04-02b, owFolkTalk). */
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; }
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz)
+/* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
+   doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
+function owFolkTalk(e) {
+  if (P.ghost) return; if (dist(e, P) > 2.5) { log('Walk up to ' + String(e.name).split(',')[0] + ' to talk.'); return; }
+  const L = e.life, act = L.goal && L.goal.act, first = (P.name || 'friend').split(' ')[0];
+  if (act === 'sleep' && L.doing === 'sleep') { say(e, 'Zzz…'); log(String(e.name).split(',')[0] + ' is asleep.', '#b6a68a'); return; }
+  if (act === 'shelter') { say(e, pick(LIFE_LINES.shelter)); return; }
+  const met = e.metAt && GT - e.metAt < 600; e.metAt = GT;
+  say(e, (met ? pick(['Hello again, ', 'Oh, ', 'Good day, ']) + first + '. ' : '') + pick(LIFE_LINES[L.doing] || LIFE_LINES[act] || LIFE_LINES.wander));
+}
 /* MP-05-09e: the dungeons' summoners online (server/src/world/summons.ts), shown with the offline lines (gmTick, srTick, whTick) */
 const OW_SUMMON = { gilded_wyrm: ['The Gilded Wyrm hisses, and the gold around it begins to crawl: its brood!', '#b8e04a'],
   sorrow_lich: ['The Lich of Sorrowstone lifts its hands, and the sarcophagi grind open: grave knights rise!', '#a8d8ff'],
@@ -1796,7 +1826,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && e.keeper)); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }

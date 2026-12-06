@@ -15,8 +15,15 @@
    Wandering blocks (wander, stroll) move on between the exported stops every 14-30 s. Townsfolk are bodies in the interest grid
    (actor.enter kind 'folk'); a change of what they are doing is sent as folk { nid, act, doing } to those who see them, so the
    page dresses them for work or rest as offline (the wardrobe, src/wardrobe.js outfitState).
-   Not here yet: fear and shelter (creatures never hunt townsfolk online), meals and chairs, talk lines, carrying a haul to the
-   buyer, beds upstairs (the home below stands in), guards (law, MP-04-03), the travelling merchant (step 7). */
+   MP-04-02b, fear and shelter (game.js lifeThink / lifeDanger): once a second each townsperson looks for a creature that would
+   fight a citizen (ecology.js ecoEnemy, the factions) within 12 m and in sight; one in sight frightens them (safety 1, falling
+   by 6 an hour as SIM.NEEDS.safety), and the first fright shouts the game's shelter line overhead. While safety is over 0.3 they
+   drop their day and make for shelter (lifePlace 'shelter': home within 45 m, else the nearest building of their town,
+   exported); calm again, they take up the hour's block. Talk lines (lifeDo): at a meal or the evening's gathering a townsperson
+   with someone else at the same thing within 3.5 m says one of the game's lines every 25-61 s, and a sleeper says "Zzz…" every
+   7 s, only when a character is near enough to hear (16 m, 14 m asleep); folk { nid, act, doing, say }.
+   Not here yet: meals and chairs, carrying a haul to the buyer, beds upstairs (the home below stands in), guards (law, MP-04-03),
+   the travelling merchant (step 7). */
 import fs = require('node:fs');
 import path = require('node:path');
 import COL = require('../../../shared/collision');
@@ -27,7 +34,8 @@ export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
 export type FolkBlock = [number, number, string, Spot[]];
 export interface FolkData { id: string; name: string; role: string; prof: string; town: string; home: Spot; blocks: FolkBlock[] }
-export interface TownsfolkData { world: string; build: string; people: FolkData[] }
+/* MP-04-02b: where each town's frightened run when home is far, and the game's overhead lines by act (townlife.js LIFE_LINES) */
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]> }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -47,6 +55,13 @@ export const FOLK = {
   doorReach: 1.4,       // a shut door this close in the way is opened (game.js navStep)
   doorClose: 2.2,       // and closed once this far past it (game.js navCloseDoors)
   cacheMax: 512,
+  /* MP-04-02b (game.js lifeThink, lifeDo; src/world.js SIM.NEEDS.safety) */
+  fearR: 12,            // a hostile creature this close and in sight frightens (lifeDanger(e, 12))
+  shout: .5,            // a fright from under this safety shouts the shelter line
+  calm: .3,             // over this, still shaken: shelter
+  safetyFall: 6,        // safety lost per game hour
+  homeShelter: 45,      // home is the shelter if this close, else the nearest building of the town
+  chatR: 3.5, hearChat: 16, hearSleep: 14, chatEvery: [25, 3, 13], zzzEvery: 7,
 };
 
 export function loadTownsfolk(repoRoot: string, worldHash?: string): TownsfolkData {
@@ -66,7 +81,12 @@ export function checkTownsfolk(m: any): TownsfolkData {
     if (!Array.isArray(f.blocks) || !f.blocks.length) throw new Error('townsfolk.json: ' + f.id + ' has no day');
     for (const b of f.blocks) if (!Array.isArray(b) || !num(b[0]) || !num(b[1]) || typeof b[2] !== 'string' || !Array.isArray(b[3]) || !b[3].length || !b[3].every(spot)) throw new Error('townsfolk.json: ' + f.id + ' has a bad block');
   }
-  return { world: m.world, build: m.build, people: m.people };
+  const shelters: Record<string, Spot[]> = {}, lines: Record<string, string[]> = {};
+  if (m.shelters !== undefined) { if (!m.shelters || typeof m.shelters !== 'object') throw new Error('townsfolk.json: bad shelters');
+    for (const [t, l] of Object.entries(m.shelters)) { if (!Array.isArray(l) || !l.every(spot)) throw new Error('townsfolk.json: bad shelters of ' + t); shelters[t] = l as Spot[]; } }
+  if (m.lines !== undefined) { if (!m.lines || typeof m.lines !== 'object') throw new Error('townsfolk.json: bad lines');
+    for (const [k, l] of Object.entries(m.lines)) { if (!Array.isArray(l) || !l.length || !l.every(t => typeof t === 'string' && t.length > 0 && t.length <= 200)) throw new Error('townsfolk.json: bad lines for ' + k); lines[k] = l as string[]; } }
+  return { world: m.world, build: m.build, people: m.people, shelters, lines };
 }
 
 export interface Folk {
@@ -80,14 +100,20 @@ export interface Folk {
   prog: { t: number; d: number }; stuck: number; replans: number;
   opened: number[];                     // the doors this walker opened and has to close behind it
   sent: string;                         // act|doing as last told
+  safety: number;                       // MP-04-02b: fright, 1 at a fresh one, falling by FOLK.safetyFall an hour (SIM.NEEDS.safety)
+  chatAt: number; zzzAt: number;        // the next overhead line at a meal or gathering, and asleep
 }
+/* the creature that frightened a townsperson (MP-04-02b) */
+export interface FolkThreat { nid: number; x: number; y: number }
 export interface FolkHost {
   now(): number; hour(): number;
   world(realmId: string): COL.World;    // the realm's walkable view (its doors, its fields)
   seen(realmId: string, x: number, y: number): boolean;   // can any character in the realm see this point
   nextNid(): number; place(f: Folk): void;
   door(realmId: string, i: number, open: boolean, f: Folk): boolean;   // open or close a door for a walker (false: refused)
-  told(f: Folk): void;                  // what the person is doing changed: tell those who see them
+  told(f: Folk, say?: string): void;    // what the person is doing changed, or a line said overhead: tell those who see them
+  danger(realmId: string, x: number, y: number, r: number): FolkThreat | null;   // MP-04-02b: the nearest creature in sight that would fight a citizen
+  hears(realmId: string, x: number, y: number, r: number): boolean;            // MP-04-02b: a living character within r
 }
 
 /* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
@@ -141,15 +167,16 @@ export class Townsfolk {
   private cache = new Map<string, number[][]>();
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
-  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0 };
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0 };
+  private lastHour = -1;
 
-  constructor(readonly realmId: string, base: COL.World, data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
+  constructor(readonly realmId: string, base: COL.World, private data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
     this.ground = groundOf(base);
     const hour = host.hour();
     for (const d of data.people) {
       const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
         bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
-        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '' };
+        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0 };
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
@@ -183,23 +210,66 @@ export class Townsfolk {
     this.stats.walking = walking;
     if (this.tick % FOLK.thinkTicks === 0) this.think();
   }
-  /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again */
+  /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again; before it, danger (MP-04-02b) */
   think() {
     const hour = this.host.hour(), now = this.host.now();
+    let gone = this.lastHour < 0 ? 0 : hour - this.lastHour; if (gone < 0) gone += 24; this.lastHour = hour;
+    const fall = FOLK.safetyFall * gone; let sheltering = 0;
     for (const f of this.list) {
       const b = this.blockAt(f, hour); if (b < 0) continue;
+      if (f.safety > 0) f.safety = Math.max(0, f.safety - fall);
+      if (this.host.danger(this.realmId, f.s.x, f.s.y, FOLK.fearR)) {   // game.js lifeThink: a creature in sight
+        if (f.safety < FOLK.shout) { this.stats.frights++; this.say(f, this.line('shelter', f, now)); }
+        f.safety = 1;
+      }
+      if (f.safety > FOLK.calm) {   // still shaken: to shelter, whatever the hour says (a forced choice in SIM.decide)
+        sheltering++;
+        if (f.act !== 'shelter') { this.shelter(f); continue; }
+        if (f.goal) { if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }
+        if (f.retryAt > 0 && now >= f.retryAt) { f.retryAt = 0; this.shelter(f); }
+        continue;
+      }
+      if (f.act === 'shelter') f.bi = -1;   // calm again: back to the hour's block
       if (b !== f.bi) {
         f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
         this.go(f); this.tell(f); continue;
       }
       if (f.goal) { if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }   // nobody watches any more: there
       if (this.wandering(f) && now >= f.dwellUntil) { f.si = (f.si + 1) % f.d.blocks[b][3].length; this.go(f); continue; }
-      if (now >= f.retryAt && f.retryAt > 0) { f.retryAt = 0; this.go(f); }
+      if (now >= f.retryAt && f.retryAt > 0) { f.retryAt = 0; this.go(f); continue; }
+      if (!f.goal) this.chatter(f, now);
     }
+    this.stats.sheltering = sheltering;
   }
+  /* MP-04-02b, game.js lifePlace 'shelter': home if it is near, else the nearest building of the town; a few steps apart there */
+  private shelterOf(f: Folk): Spot {
+    const h = f.d.home; if (Math.hypot(h[0] - f.s.x, h[1] - f.s.y) < FOLK.homeShelter) return h;
+    let best: Spot | null = null, bd = Infinity;
+    for (const p of this.shelters(f.d.town)) { const d = Math.hypot(p[0] - f.s.x, p[1] - f.s.y); if (d < bd) { bd = d; best = p; } }
+    if (!best) return h;
+    const a = (hashOf(f.d.id) % 8) * Math.PI / 4, x = best[0] + Math.cos(a) * .8, y = best[1] + Math.sin(a) * .8;
+    return COL.canStand(this.host.world(this.realmId), x, y) && this.ground.free(best[0], best[1], x, y) ? [x, y] : best;
+  }
+  private shelters(town: string) { return this.data.shelters[town] || []; }
+  private shelter(f: Folk) { f.act = 'shelter'; const [x, y] = this.shelterOf(f); this.goTo(f, x, y); this.tell(f); }
+  /* game.js lifeDo: a word at a meal or the evening's gathering with someone at the same thing near; asleep, Zzz; only in earshot */
+  private chatter(f: Folk, now: number) {
+    const act = f.act;
+    if (act === 'sleep' && f.doing === 'sleep') {
+      if (now >= f.zzzAt && this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearSleep)) { f.zzzAt = now + FOLK.zzzEvery; this.say(f, this.line('sleep', f, now)); }
+      return;
+    }
+    if ((act !== 'social' && act !== 'eat') || f.doing !== act || now < f.chatAt) return;
+    const [base, step, mod] = FOLK.chatEvery; f.chatAt = now + base + (hashOf(f.d.id) % mod) * step;
+    if (!this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) return;
+    const o = this.list.find(o => o !== f && !o.goal && o.doing === act && Math.hypot(o.s.x - f.s.x, o.s.y - f.s.y) < FOLK.chatR);
+    if (o) { f.s.sect = MV.facing(f.s.sect, o.s.x - f.s.x, o.s.y - f.s.y) ?? f.s.sect; f.changed = true; this.say(f, this.line(act, f, now)); }
+  }
+  private line(kind: string, f: Folk, now: number) { const l = this.data.lines[kind]; return l && l.length ? l[hashOf(f.d.id + ':' + Math.floor(now)) % l.length] : ''; }
+  private say(f: Folk, t: string) { if (!t) return; this.stats.lines++; this.host.told(f, t); }
   /* set off for the block's stop: there at once if nobody can see either end, else on foot */
-  private go(f: Folk) {
-    const [x, y] = this.stop(f);
+  private go(f: Folk) { const [x, y] = this.stop(f); this.goTo(f, x, y); }
+  private goTo(f: Folk, x: number, y: number) {
     this.dropWalk(f);
     if (Math.hypot(x - f.s.x, y - f.s.y) < FOLK.there) { this.arrived(f); return; }
     if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, x, y)) { this.jump(f, x, y); return; }

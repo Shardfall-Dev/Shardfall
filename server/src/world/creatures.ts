@@ -282,11 +282,13 @@ export class Population {
 
   private activity(c: Creature, period: string) { return this.SIM.activityOf(c.d.hours || 'always', period); }
   /* would this creature go after a player? (ecology.js ecoEnemy against the adventurers' faction) */
-  enemyOfPlayers(d: Species) {
+  enemyOfPlayers(d: Species) { return this.enemyOf(d, PLAYER_FACTION); }
+  /* would this creature fight someone of faction fc? (ecology.js ecoEnemy; MP-04-02b: the townsfolk are 'citizens') */
+  enemyOf(d: Species, fc: string) {
     if (d.temper === 'timid' || d.temper === 'passive') return false;
     const f = d.f || 'wildlife';
-    if (d.temper === 'territorial') return !this.factions.friendly(f, PLAYER_FACTION) && f !== PLAYER_FACTION;
-    return this.factions.hostile(f, PLAYER_FACTION);
+    if (d.temper === 'territorial') return !this.factions.friendly(f, fc) && f !== fc;
+    return this.factions.hostile(f, fc);
   }
 
   /* ---------- spawning (ecology.js spawnTick / ecoSpot) ---------- */
