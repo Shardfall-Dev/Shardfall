@@ -142,7 +142,14 @@ ${table(['Item', 'Effect', 'Repeat delay'], Object.values(SF.CONSUMABLES).map(c 
 <h2>Spells in battle</h2>
 <p>A spell is prepared, held, then released at a target. Taking a hit while preparing can break it. You can prepare a spell ahead of time (<b>precasting</b>) and hold it, so it fires the moment you choose. Right now a prepared spell is held for ${SF.HOLD_TIME} seconds. ${soon('A much longer hold of 30 seconds, as in the classic games, is built and waiting for the next release.')}</p>
 <h2>Death</h2>
-<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body. Other players and creatures follow the loot rules shown on the corpse.</p>`);
+<p>When you die you become a ghost and your belongings stay on your body. Walk to a healer or shrine to return, then reclaim your body. Other players and creatures follow the loot rules shown on the corpse.</p>
+<h2>Greenhand: your first hours</h2>
+<p>A new player is a <b>Greenhand</b> for their first 5 hours of play, shown by a green name and the tag (Greenhand). The realm protects a Greenhand:</p>
+<ul><li>Creatures that would attack on sight leave you be, unless you strike them first. Your journal tells you when one holds back, so you learn which ones are dangerous.</li>
+<li>When you die you keep all your belongings, and your spirit is carried to the nearest healer or shrine.</li>
+<li>Other players cannot harm you, and you cannot harm other players or innocent townsfolk. You cannot steal.</li>
+<li>Nobody else may loot a creature you killed. You may loot a creature someone else killed only two minutes after it fell.</li></ul>
+<p>After 5 hours of play the standing ends and the full-loot rules of Anniabreen apply to you as to everyone. To give it up early, say <i>I renounce my Greenhand standing</i> twice within 30 seconds.</p>`);
 
 /* ---------------- skills ---------------- */
 const trainersBy = {};

@@ -9,6 +9,7 @@ import type { RulesApi } from '../../../shared/game-rules-adapter';
 import { assertOwner, type Fence } from '../world/store';
 import { Ledger, insertEntries, recentRequests, type Entry } from '../world/ledger';
 import { quarantined } from '../world/integrity';
+import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 
 export const CHAR_COLUMNS = `id, realm_id, name, body, appearance, str, dex, int, stat_locks, skills, skill_pool, template, starting_town, bound_shrine, ghost,
   hp, stam, mana, position, hotbar, pets, quests, ignores, rules_version, state_version, created_at, updated_at, last_played_at, deleted_at, purge_after`;
@@ -164,7 +165,7 @@ export class Characters {
      that this process still owns the realm and throws FencedError, writing nothing, if it does not; the batch is one realm's
      characters and only characters of that realm are written. fence null: no living world runs, so no realm is claimed (the
      alpha lobby and the tests that run without creatures); the gateway passes one whenever a living world runs. */
-  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; ignores?: unknown[]; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
+  async savePositions(list: { id: string; x: number; y: number; sect: number; town: string; stam: number; hotbar?: unknown[]; pets?: unknown[]; ignores?: unknown[]; greenhand?: { s: number; end: string | null }; combat?: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } }[], fence: Fence | null) {
     if (!list.length) return 0;
     return tx(this.db, async c => {
       if (fence) await assertOwner(c, fence);
@@ -189,6 +190,13 @@ export class Characters {
       if (ig.length) {   // MP-08a: the ignore list (one statement for the batch)
         await c.query(`update game.characters c set ignores = v.ignores from (select unnest($1::uuid[]) as id, unnest($2::jsonb[]) as ignores) v
           where c.id = v.id and c.deleted_at is null and ($3::text is null or c.realm_id = $3)`, [ig.map(a => a.id), ig.map(a => JSON.stringify(a.ignores)), realm]);
+      }
+      const gh = list.filter(a => a.greenhand && typeof a.greenhand === 'object');
+      if (gh.length) {   // the account's Greenhand standing: seconds only ever grow, and an end is never undone
+        await c.query(`update game.accounts a set greenhand_s = greatest(a.greenhand_s, least(v.s, ${GH.PLAY_S})), greenhand_end = coalesce(a.greenhand_end, v.e), updated_at = now()
+          from (select unnest($1::uuid[]) as id, unnest($2::int[]) as s, unnest($3::text[]) as e) v join game.characters ch on ch.id = v.id
+          where a.id = ch.account_id and ch.deleted_at is null and ($4::text is null or ch.realm_id = $4)`,
+          [gh.map(a => a.id), gh.map(a => Math.max(0, Math.floor(a.greenhand!.s))), gh.map(a => a.greenhand!.end), realm]);
       }
       const pt = list.filter(a => Array.isArray(a.pets));
       if (pt.length) {   // MP-05-07: the character's pets (server/src/world/pets.ts PetRow), with its position
@@ -278,6 +286,11 @@ export class Characters {
       (snap.items || []).map((i: any) => ({ id: i.id, container: i.container, slot: i.slot, item_def: i.itemDef, qty: i.qty, props: i.props })));
   }
 
+  /* the account's Greenhand standing (shared/greenhand.js): { s: seconds played as one, end }. Unreadable: a veteran. */
+  async greenhandOf(accountId: string) {
+    const r = await this.db.query('select greenhand_s, greenhand_end from game.accounts where id = $1', [accountId]);
+    return r.rowCount ? GH.clean({ s: r.rows[0].greenhand_s, end: r.rows[0].greenhand_end }) : GH.veteran();
+  }
   async markPlayed(id: string) { await this.db.query('update game.characters set last_played_at = now() where id = $1', [id]); }
   /* purge characters past their recovery window (items cascade); frees their names */
   /* MP-02-04: the gold a purged character still held leaves the realm (a sink, one journal row each, in the same statement) */

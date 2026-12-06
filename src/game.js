@@ -100,7 +100,7 @@ function npHostile(m) {
 function npRel(e) {
   const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
   return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P });
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh });
 }
 
 /* ---------- log ---------- */
@@ -243,7 +243,7 @@ function sndTick() {
 function newChar(o) {
   const c = { kind: 'player', pid: 'p1', name: o.name, x: 92.5, y: 304.5, sect: 0, str: o.str, dex: o.dex, int: o.int, skills: SF.newSkills(), pack: SF.newContainer('pack', 'p1'), bank: SF.newContainer('bank', 'p1'), equip: emptyEquip(), eqMig: SF.EQ.MIGRATION, look: o.look || {}, bound: 'quay', freeLessons: 0, hotbar: [null, null, null, null], sw: SF.newSwing(), combatMig: SF.COMBAT_MIGRATION, t2aMig: SF.SK.MIGRATION };
   c.id = 'p1'; Object.assign(c, SF.CREATION.progression({ str: o.str, dex: o.dex, int: o.int, skills: o.skills || {} }, (Math.random() * 4294967296) >>> 0));
-  c.hp = SF.maxHp(c); c.stam = SF.maxStam(c); c.mana = SF.maxMana(c); return c;
+  c.hp = SF.maxHp(c); c.stam = SF.maxStam(c); c.mana = SF.maxMana(c); c.greenhand = CC.testVeteran ? SF_GREENHAND.veteran() : SF_GREENHAND.fresh(); return c;   // a new character is a Greenhand (src/greenhand.js)
 }
 /* the starter kit (SF.CREATION.kit / applyKit): granted once, only for a committed new character */
 function starterKit(v) {
@@ -338,11 +338,12 @@ function playerDies(src) {
   if (P.ghost) return;                                                                            // death resolves exactly once
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
   P.hp = 0; P.ghost = true; P.ghostAt = GT; P.opening = 0; if (P.lootOpen || PANEL === 'loot') { closePanel(); P.lootOpen = null; } P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
-  const protectedRoad = protAt(P.x, P.y); P.deathSafe = !!protectedRoad;
+  const gh = ghActive(), protectedRoad = protAt(P.x, P.y) || gh; P.deathSafe = !!protectedRoad;   // a Greenhand keeps the belongings (src/greenhand.js)
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
-  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  if (gh) ghDeath();   // the ghost is carried to the nearest healer or shrine
   save(); refreshHud(); renderPanel();
 }
 /* the body the ghost HUD points at: a body that still carries gear beats an emptied one; nearest first, then the newest */
@@ -414,6 +415,7 @@ function drainStam(a, n) { if (a === P || isAlly(a)) a.stam = Math.max(0, a.stam
 function legalAttack(a, t, w) {
   if (!fighterAlive(a)) return 'You cannot fight now.'; if (!fighterAlive(t) || t === a) return 'No valid target.';
   if (t.hidden && t !== P) return 'You cannot see it.';
+  if (a === P) { const no = ghHarmRefusal(t); if (no) return no; }   // a Greenhand harms no innocent (src/greenhand.js)
   if (dist(a, t) > w.reach + .05) return 'Out of reach.'; if (!los(a, t)) return 'No line of sight.';
   return null;
 }
@@ -644,6 +646,7 @@ function toggleWar() { if (P.ghost) return; setWar(!P.war); }
 /* engage a chosen target from the combat stance; attacking an innocent is a crime, so it asks once */
 function armOn(t) {
   if (P.ghost || !t) return false;
+  { const no = ghHarmRefusal(t); if (no) { log(no, '#ffb070'); return false; } }   // src/greenhand.js
   if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
     if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
   }
@@ -680,7 +683,7 @@ function attackTick() {
 
 function damageMon(m, amt, kind, src, hx) {
   if (isAlly(m)) return damageAlly(m, amt, src, kind, hx);
-  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
+  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (src === P || lawSide(src)) m.ghStruck = GT; if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
   if (m.ward > 0 && kind !== 'poison') { const md = MON[m.type] || {}, a = Math.min(m.ward, md.boss ? Math.ceil(amt * SF.BOSS_WARD_SHARE) : amt); m.ward -= a; amt -= a; floater(m.x, m.y, 'ward ' + a, '#e8d090'); if (m.ward <= 0) { floater(m.x, m.y, 'ward broken', '#e8d090'); if (md.wardEvery) m.wardAt = GT + md.wardEvery; }   /* a boss ward takes only part of each blow and re-forms wardEvery seconds after it breaks, so it can never swallow a fighter's whole damage */ if (amt <= 0) { if (sndOnce('ward' + m.id, .6)) sndAt('magic.ward', m, { gain: .6 }); return; } }
   m.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(m), source: aidOf(src), amount: amt, kind: kind || 'phys', x: m.x, y: m.y }); floater(m.x, m.y, String(amt), kind === 'spell' ? '#c8a0ff' : kind === 'poison' ? '#7be07b' : '#ffd27a'); hitSound(m, kind, src, hx, m.hp <= 0); if (src === P || (src && (src.kind === 'pet' || src.kind === 'ally'))) { P.lastCombat = GT; m.pHit = GT; }   // pHit: you had a hand in it, so no adventurer claims the body
   m.pacified = 0; if (m.rooted > GT && !(m.pinHold > GT)) m.rooted = 0;
@@ -705,7 +708,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
@@ -725,7 +728,7 @@ function aiMon(m, dt) {
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
-  if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
+  if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P) && !ghHeld(m, true)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
   if (m.state !== 'tele' && m.state !== 'strike') { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
   switch (m.state) {
     case 'idle': if (m.hidden && !m.sortie) break; if (seeP()) { m.target = P; m.state = 'chase'; if (m.sortie) ecoSortieEnd(m); m.anchor = m.anchor || { x: m.x, y: m.y }; break; } if (m.pacified > GT) break; ecoIdle(m, dt, step); break;
@@ -1089,6 +1092,7 @@ function lootGuard(c, reach, quiet) {
   if (c.kind === 'chest') { const lc = CHESTS.get(Math.floor(c.y) * W + Math.floor(c.x)); if (!lc || !lc.open || lc.cont !== c.cont || GT > lc.refill) return no('The chest has locked again.', true); }   // B02-006: the window holds a snapshot; the live chest must still be this open one
   if (dist(c, P) > reach) return no('Move within ' + Math.round(reach) + ' m.');
   if (!los(P, c)) return no('No line of sight.');
+  const gh = ghLootRefusal(c); if (gh) return no(gh, true);   // a Greenhand and another's kill (src/greenhand.js)
   return true;
 }
 function skin(c) {
@@ -1136,7 +1140,7 @@ SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/
 let spawnT = 0, saveT = 0;
 function update(dt) {
   if (ONW) return onlineStep(dt);
-  GT += dt;
+  GT += dt; ghTick(dt);   // Greenhand: seconds of play (src/greenhand.js)
   for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if (f.at && GT >= f.at) { f.at = 0; try { f.fn && f.fn(); } catch (e) { console.error(e); } if (f.k !== 'flask') { EFX.splice(i, 1); continue; } } if (f.until && GT > f.until) EFX.splice(i, 1); else if (f.k === 'proj' && GT > f.t1 + .05) EFX.splice(i, 1); }
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
@@ -1924,6 +1928,7 @@ function npcPack(e) {
   return (e.pack2 = c);
 }
 function stealStart(e, it) {
+  { const no = SF_GREENHAND.stealRefusal(ghActive()); if (no) return log(no, '#ffb070'); }   // src/greenhand.js
   if (!inReach(e, SKD.STEAL.range)) return; if (e.kind === 'mon' && e.target === P) return log('They are watching you too closely.', '#ffb070');
   if (!cdReady('steal', SKD.STEAL.delay)) return;
   P.task = { kind: 'steal', e, uid: it ? it.uid : null, label: 'Stealing', t0: GT, t1: GT + 1, still: true, x0: P.x, y0: P.y };
@@ -3221,7 +3226,7 @@ SFXA.musicOn = SETTINGS.music !== false;           // music on unless turned off
 function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
-  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
+  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
   { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
@@ -3341,6 +3346,7 @@ function useAbility(id) { if (ABIL[id]) return ABIL[id].fn(); const f = { hide, 
 function skillsPanel() {
   const tot = SF.totalSkill(P), q = SKUI.q.trim().toLowerCase();
   let h = `<div class="sktop"><input id="skq" type="search" placeholder="Search skills" value="${esc(SKUI.q)}" autocomplete="off" aria-label="Search skills">${btn('skview', SKUI.real ? 'Showing real' : 'Showing displayed')}</div>`;
+  h += ghLine();   // Greenhand time left (src/greenhand.js)
   h += `<div class="note">Real total ${f1(tot)} / 700.0 · ▲ raise · ■ hold · ▼ lower (gives points back at the cap). ${SKUI.real ? 'Real values: what you trained.' : 'Displayed values include a small lift from your stats; the real value counts toward 700.'}</div>`;
   if (P.skillPool > 0) h += `<div class="sec">Skill reform</div><p class="note">${f1(P.skillPool)} trained points from skills that merged or were retired are waiting. Tap +1.0 on a skill to place them (never past 100.0 or the 700.0 total).</p>`;
   for (const [g, gn] of SF.SKILL_GROUPS) {
@@ -4163,6 +4169,7 @@ function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#
 function chatSay(raw) {
   const t = SF_CHAT.clean(raw); if (!t) return;
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
+  if (ghSaid(t)) { say(P, t, SF_CHAT.seconds(t), true); return; }   // the Greenhand renouncing line (src/greenhand.js); said twice, so before the repeat guard
   const r = CHAT.lim.take(performance.now(), t); if (!r.ok) return log(r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', '#ffb070');
   if (CHAT.net && CHAT.net(t)) return;                  // online: the server decides who hears it and sends it back (chatHear)
   say(P, t, SF_CHAT.seconds(t), true);                   // offline: your own line over your head
@@ -4237,7 +4244,7 @@ function wipeRefused() {
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
-    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe']) c[k] = P[k];
+    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand']) c[k] = P[k];
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     c.bandage = bandageSave();
     c.procCd = SF.PROC.cdSave(P.procCd, GT);   // V1.1: proc cooldowns survive a reload (seconds left)
@@ -4372,7 +4379,7 @@ function boot(saved, fresh) {
   let cv0 = null; if (!saved) { cv0 = SF.CREATION.validate(fresh); if (!cv0.ok) { console.warn('creation rejected', cv0.errors); return false; } cv0 = cv0.value; }
   genWorld(); buildTiles(); buildMini(); resize();
   if (saved) { for (const row of saved.nodes || []) { if (!Array.isArray(row)) continue; const [k, gen, spec, n, max, t] = row; RES.set(k, { gen, spec: spec || undefined, n, max, t }); }
-    const c = saved.char; P = newChar({ name: c.name, str: c.str, dex: c.dex, int: c.int, skills: {}, look: c.look }); Object.assign(P, c); P.equip = Object.assign(emptyEquip(), P.equip); delete P.equip.armor; SF.setUidBase(saved.uid || 1); GT = saved.gt || 0;
+    const c = saved.char; P = newChar({ name: c.name, str: c.str, dex: c.dex, int: c.int, skills: {}, look: c.look }); Object.assign(P, c); ghLoad(c); P.equip = Object.assign(emptyEquip(), P.equip); delete P.equip.armor; SF.setUidBase(saved.uid || 1); GT = saved.gt || 0;
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
     for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
@@ -4405,7 +4412,7 @@ function boot(saved, fresh) {
   mageryBoot(saved);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
-  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
+  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
   log('Left stick moves; the Sprint button runs. Tap to target. You fight only in war mode: War (Tab) raises your weapon, Attack takes the stance and arms your swings. Interact gathers, loots and talks.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Follow the golden arrow to a shrine or healer.', '#ff6a5a');
   if (saved && saved.t2aReform && saved.t2aReform.changed) { log('Your skills now follow the Second Age: 49 classic skills under their own names. Every trained point moved with them.', '#ffe08a'); if (saved.t2aReform.displaced) log(`Skinning and Foraging are activities now, not skills: their ${f1(saved.t2aReform.displaced)} points wait on your Skills page to be placed.`, '#ffe08a'); }

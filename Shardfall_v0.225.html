@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.224</title>
+<title>Shardfall v0.225</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -4125,13 +4125,14 @@ NP.COLORS = {
   innocent: '#5aa8ff',   // blue: people you may not attack without becoming a criminal
   criminal: '#b8b8b8',   // grey: criminals, anyone may attack them
   murderer: '#ff5a48',   // red: murderers and outlaws
+  greenhand: '#3fd46a',  // green: a Greenhand, a new player under the realm's protection (shared/greenhand.js)
   owned: '#7ee08a',      // green: your pets, summons and your hireling
   hostile: '#ff7a5a',    // red-orange: a creature that will attack you (or is fighting you or yours)
   neutral: '#c8c8c8',    // grey: wildlife and creatures that leave you alone
   boss: '#ffa040',       // orange: bosses
   corpse: '#d8d0c0'
 };
-NP.TAGS = { criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
+NP.TAGS = { greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
 
 // eslint-disable-next-line no-control-regex
 const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -4141,12 +4142,12 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
   else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
-  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; }
+  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
   if (f.self && f.hidden) tag = tag ? tag + ' ' + NP.TAGS.hidden : NP.TAGS.hidden;
@@ -5638,6 +5639,95 @@ const ENV_COL={"wall_saltstone_x": [[0, -0.075, 1, 0.075]], "wall_saltstone_z": 
     } };
   };
   return C;
+});
+/* Shardfall Greenhand standing (SF_GREENHAND): new-player protection, owner decision 2026-12-06 (docs/design/GREENHAND.md).
+   Full loot is the rule of the world, except for a Greenhand: a new player's first 5 hours of play. One pure file (no DOM,
+   no network, no clock of its own) shared by the game (build.sh puts it into the page) and the server.
+   What a Greenhand is, in short (the design doc has the reasons and the classic rules it follows):
+     · a green name with the tag "(Greenhand)", seen by everyone;
+     · creatures that would attack on sight hold back (they still fight back when a Greenhand strikes first, and a quest's or a
+       trap's creature is not held back); the Greenhand is told the first time one holds back;
+     · death keeps the belongings (no body to loot) and the ghost is carried to the nearest healer or shrine;
+     · no other player may harm a Greenhand, and a Greenhand may harm no other player (nor an innocent townsperson);
+     · a Greenhand may not steal, and may not loot a kill someone else made until LOOT_WAIT seconds after it fell;
+       nobody else may loot a Greenhand's kill;
+     · leaves the world at once when logging out (no linger);
+     · it ends for good after PLAY_S seconds of play, or at once when the player renounces it (say RENOUNCE_LINE twice).
+   State: { s: seconds played as a Greenhand so far, end: null | 'time' | 'renounced' | 'veteran' }.
+   Offline the state is the character's (the save); online it is the account's, so a new character of an old account is not
+   a Greenhand. Characters and accounts from before this rule start as 'veteran'. */
+(function (root, factory) {
+  const G = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = G; else root.SF_GREENHAND = G;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const G = { VERSION: '1.0.0' };
+  G.PLAY_S = 5 * 3600;        // owner, 2026-12-06: "first 5hrs of gameplay"
+  G.LOOT_WAIT = 120;          // seconds before a Greenhand may loot a kill someone else made
+  G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
+  G.COLOR = '#3fd46a';        // the green name
+  G.TAG = '(Greenhand)';
+  G.RENOUNCE_LINE = 'I renounce my Greenhand standing';
+  G.ENDS = ['time', 'renounced', 'veteran'];
+
+  G.fresh = () => ({ s: 0, end: null });
+  G.veteran = () => ({ s: 0, end: 'veteran' });
+  /* a stored value made safe: anything unreadable is a veteran (never hands protection to a damaged or forged record) */
+  G.clean = g => {
+    if (!g || typeof g !== 'object') return G.veteran();
+    const s = Number.isFinite(g.s) ? Math.max(0, Math.min(G.PLAY_S, Math.floor(g.s))) : 0;
+    const end = g.end === null || g.end === undefined ? null : G.ENDS.includes(g.end) ? g.end : 'veteran';
+    return { s, end: end === null && s >= G.PLAY_S ? 'time' : end };
+  };
+  G.active = g => !!g && !g.end && (g.s || 0) < G.PLAY_S;
+  G.left = g => G.active(g) ? Math.max(0, G.PLAY_S - (g.s || 0)) : 0;
+  /* dt seconds of play: true exactly when this tick ended the standing */
+  G.tick = (g, dt) => {
+    if (!G.active(g) || !(dt > 0)) return false;
+    g.s = Math.min(G.PLAY_S, (g.s || 0) + Math.min(dt, 60));   // a stalled tab or a long tick never counts more than a minute at once
+    if (g.s >= G.PLAY_S) { g.end = 'time'; return true; }
+    return false;
+  };
+  /* "3 h 12 min", "8 min", "under a minute" */
+  G.leftText = g => { const m = Math.ceil(G.left(g) / 60); if (m <= 1) return 'under a minute'; const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
+
+  /* the renouncing line, forgiving of case, spacing and a trailing stop; "status" is accepted for "standing" */
+  G.isRenounce = text => /^\s*i\s+renounce\s+my\s+greenhand(\s+(standing|status))?\s*[.!]*\s*$/i.test(String(text || ''));
+  /* the two-step renouncing: the first line arms it, the same line within CONFIRM_S ends the standing.
+     Returns 'armed' | 'renounced' | null (not a Greenhand). pending: the time the first line was said, kept by the caller. */
+  G.renounce = (g, now, pending) => {
+    if (!G.active(g)) return null;
+    if (Number.isFinite(pending) && now - pending <= G.CONFIRM_S) { g.end = 'renounced'; return 'renounced'; }
+    return 'armed';
+  };
+
+  /* may an attacker harm a victim, both players (or a player and an innocent person)? null when yes, else the reason */
+  G.harmRefusal = (attackerGh, victimGh) => {
+    if (attackerGh) return 'A Greenhand may not harm another player.';
+    if (victimGh) return 'That is a Greenhand: they are under the realm\'s protection.';
+    return null;
+  };
+  /* may this looter take from a creature's remains? o: { looter, looterGh, killer, killerGh, ago } where looter and killer
+     are ids (killer null: no one in particular, such as the wild) and ago the seconds since it fell. null when yes. */
+  G.lootRefusal = o => {
+    if (!o || !o.killer || o.killer === o.looter) return null;
+    if (o.killerGh) return 'A Greenhand made that kill; only they may loot it.';
+    if (o.looterGh && !(o.ago >= G.LOOT_WAIT)) return 'As a Greenhand you may loot another\'s kill only after two minutes.';
+    return null;
+  };
+  /* may a Greenhand steal? never (classic rule: no stealing from players or townsfolk) */
+  G.stealRefusal = gh => gh ? 'A Greenhand may not steal.' : null;
+
+  G.LINES = {
+    welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" to give it up early.',
+    held: n => 'The ' + n + ' eyes you, but leaves a Greenhand be.',
+    death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer.',
+    armed: 'Say it once more within 30 seconds to give up your Greenhand standing for good.',
+    renounced: 'You have renounced your Greenhand standing. The realm will treat you as any other now.',
+    ended: 'Your time as a Greenhand is over. The realm will treat you as any other now.',
+    notOne: 'You are not a Greenhand.'
+  };
+  return G;
 });
 /* GENERATED by tools/envkit/kit_pack.py from assets/art/envkit/mining-v1 (do not edit by hand). Environment kit "mining-v1":
    200 sprites merged into the Saltmarsh kit tables (ENV_ATLAS / ENV_SPR / ENV_COL) before the atlas loader runs. */
@@ -9500,9 +9590,9 @@ function ecoEnemy(m, c) {
 function ecoSeesPlayer(m) {
   if (P.ghost || P.hidden || (typeof gmUnseen === 'function' && gmUnseen()) || m.pacified > GT || (protAt(P.x, P.y) && !m.quest)) return false;
   if (!ecoEnemy(m, P)) return false; const dd = dist(m, P); const r = SIM.senseRange(ecoSenseOf(m), ecoSenseCtx(m));
-  return dd < r.sight && los(m, P);
+  return dd < r.sight && los(m, P) && !ghHeld(m, true);   // a Greenhand is left be (src/greenhand.js)
 }
-const ecoTargetable = (m, c) => c && c !== m && !c.gone && !c.dead && !c.ghost && c.kind !== 'corpse' && (c.kind !== 'npc' || npcUp(c)) && !(c === P && (P.ghost || P.hidden)) && !(protAt(c.x, c.y) && !m.quest) && (c.kind !== 'mon' || c.hp > 0);
+const ecoTargetable = (m, c) => c && c !== m && !c.gone && !c.dead && !c.ghost && c.kind !== 'corpse' && (c.kind !== 'npc' || npcUp(c)) && !(c === P && (P.ghost || P.hidden || ghHeld(m))) && !(protAt(c.x, c.y) && !m.quest) && (c.kind !== 'mon' || c.hp > 0);
 
 /* ---------- think: look, listen, score, commit (§12, §13) ---------- */
 function ecoThink(m) {
@@ -11470,11 +11560,69 @@ function lawTick() {
 }
 function lawSave() { return LAW.save(GT); }
 function lawLoad(s) { LAW = SIM.newLaw(s && s.v ? s : null); LAW_P = { noto: notoOf(P) || 'innocent', at: GT, pruneAt: 0 }; }
-function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return ''; }
+function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return typeof ghActive === 'function' && ghActive() ? ' · Greenhand' : ''; }
 function lawDev() {
   const id = aidOf(P), c = LAW.counts(id, GT), s = LAW.stats;
   return `law: you are ${notoOf(P)}${LAW.flagged(id, GT) ? ' (' + Math.ceil(LAW.flagLeft(id, GT)) + ' s)' : ''} · murder counts ${c.short} short / ${c.long} long (red at ${LAW.cfg.red}) · records ${LAW.records().length} · aggressions ${s.aggressions}, unlawful ${s.unlawful}, crimes ${s.crimes}, murders ${s.murders}, reports ${s.reports} · witnessed ${LAWF.witnessed}, refusals ${LAWF.refusals}, pardons ${LAWF.pardons}`;
 }
+/* ================= GREENHAND (owner decision 2026-12-06, docs/design/GREENHAND.md) =================
+   The game's side of the Greenhand standing (rules in shared/greenhand.js, SF_GREENHAND): a new character's first 5 hours of
+   play. Offline the standing is the character's (P.greenhand, saved with the character); online it is the account's and the
+   server's word (src/online.js copies it from `you.gh`), so nothing here counts time online.
+   Hooks: ecoSeesPlayer / ecoTargetable and the ambush (creatures hold back), damageMon (a blow struck first is self-defence),
+   playerDies (belongings kept, the ghost carried to a healer), lootGuard (another's kill), stealStart, armOn and legalAttack
+   (no harming innocents), chatSay (renouncing), npRel (the green name), the Character page (time left). */
+const GH = SF_GREENHAND;
+const GHS = { notedAt: -99, armedAt: null };
+const ghActive = () => !!P && GH.active(P.greenhand);
+/* the creature m would go for you on sight: does it hold back? Not once you (or yours) struck it in the last minute, and never
+   a quest's practice creature. note: tell the player (the classic journal line), at most every 8 s and once per creature. */
+function ghHeld(m, note) {
+  if (!ghActive() || !m || m.quest || GT - (m.ghStruck ?? -1e9) < 60) return false;
+  if (note && !m.ghNoted && GT - GHS.notedAt > 8) { m.ghNoted = true; GHS.notedAt = GT; log(GH.LINES.held((MON[m.type] || {}).n || m.name || 'creature'), '#7ee08a'); }
+  return true;
+}
+/* a counted second of play (offline only); the end is said once */
+function ghTick(dt) {
+  if (ONW || !P || !P.greenhand) return;
+  if (GH.tick(P.greenhand, dt)) { log(GH.LINES.ended, '#ffe08a'); refreshHud(); save(); }
+}
+/* belongings kept, the ghost carried to the nearest healer or shrine (playerDies) */
+function ghDeath() {
+  if (!ghActive()) return false;
+  const where = nearestRes(); if (where) { const sp = restSpot(where.x, where.y, where.x, where.y + 1.2, 1, 2.4); P.x = sp.x; P.y = sp.y; P.nav = null; }
+  log(GH.LINES.death, '#7ee08a'); return true;
+}
+/* remains of a creature someone else killed (lootGuard): '' when you may loot */
+function ghLootRefusal(c) {
+  if (!c || !c.mon || c.byP) return '';
+  return GH.lootRefusal({ looter: 'you', looterGh: ghActive(), killer: c.killKind === 'npc' || c.killKind === 'remote' ? 'someone' : null, killerGh: false, ago: GT - (c.t0 || 0) }) || '';
+}
+/* a person you may not strike as a Greenhand: an innocent you have no right over (Trammel-like rules for the newcomer) */
+function ghHarmRefusal(t) {
+  if (!ghActive() || !t || t.kind === 'mon') return '';
+  if (t.kind === 'remote') return GH.harmRefusal(true, false);
+  if (!lawHuman(t) || notoOf(t) !== 'innocent' || LAW.rights(aidOf(P), aidOf(t), GT)) return '';
+  return 'A Greenhand may not attack the innocent.';
+}
+/* the renouncing line (chatSay): said twice within 30 s; offline decided here, online by the server. true when the line was the renouncing one */
+function ghSaid(text) {
+  if (!GH.isRenounce(text)) return false;
+  if (ONW) { if (CHAT.net) CHAT.net(String(text)); return true; }   // online the server hears it (server/src/realtime/gateway.ts) and answers; past the repeat guard, as it is said twice
+  const r = P && P.greenhand ? GH.renounce(P.greenhand, GT, GHS.armedAt) : null;
+  if (!r) { log(GH.LINES.notOne, '#b6a68a'); return true; }
+  if (r === 'armed') { GHS.armedAt = GT; log(GH.LINES.armed, '#ffb070'); return true; }
+  GHS.armedAt = null; log(GH.LINES.renounced, '#ffe08a'); refreshHud(); save(); return true;
+}
+/* the Character page line */
+function ghLine() {
+  if (!P || !P.greenhand) return '';
+  if (ghActive()) return `<div class="note" style="color:${GH.COLOR}">Greenhand: ${GH.leftText(P.greenhand)} of protection left. Say “${GH.RENOUNCE_LINE}” to give it up.</div>`;
+  return '';
+}
+/* load: a save from before the rule is a veteran; a damaged value never grants protection */
+function ghLoad(c) { P.greenhand = c && c.greenhand !== undefined ? GH.clean(c.greenhand) : GH.veteran(); }
+window.__GH = { ghActive, ghHeld, ghTick, ghLootRefusal, ghSaid, ghHarmRefusal, GHS };   // tests (tests/greenhand-smoke)
 /* ================= NPC ADVENTURERS (Living World phase 5, step 3, v0.36; master spec §8, §18, §20) =================
    Simulated players. Six named adventurers (src/world.js SIM.ADV_ROSTER) live in the four Anniabreen towns and go out hunting
    like a player would, with the same rules you play by:
@@ -12213,7 +12361,7 @@ function crimPreyFor(e) {
     const max = v === P ? SF.maxHp(P) : (v.max || 1);
     out.push({ id: aidOf(v), v, dist: d, ratio: ecoPower(v) / Math.max(1, mine), guarded: crimGuarded(v), hpF: v.hp / Math.max(1, max) });
   };
-  for (const v of LIFE.npcs) add(v); for (const v of ADV.list) add(v); if (C.preyOnPlayer && P && !P.ghost) add(P);
+  for (const v of LIFE.npcs) add(v); for (const v of ADV.list) add(v); if (C.preyOnPlayer && P && !P.ghost && !ghActive()) add(P);   // a Greenhand is nobody's prey (src/greenhand.js)
   const pick_ = SIM.crimPrey(out, C); if (!pick_) return null;
   A.nextCrime = GT + C.crimeGap; CRIM.stats.preys++; return { c: pick_.v, ratio: pick_.ratio, prey: true };
 }
@@ -13467,7 +13615,7 @@ function npHostile(m) {
 function npRel(e) {
   const owned = e !== P && (e.kind === 'pet' || e.kind === 'ally' || !!e.summon || e.owner === P), human = e === P || e.kind === 'npc' || e.kind === 'remote', d = e.kind === 'mon' ? MON[e.type] : null;
   return NPL.relation({ self: e === P, kind: e.kind, owned, summon: !!e.summon, hireling: e.kind === 'ally', noto: human && !owned ? (notoOf(e) || 'innocent') : null,
-    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P });
+    hostile: !!d && npHostile(e), boss: !!(d && d.boss), hidden: e === P && !!P.hidden, ghost: !!e.ghost && e !== P, greenhand: e === P ? ghActive() : e.kind === 'remote' && !!e.gh });
 }
 
 /* ---------- log ---------- */
@@ -13610,7 +13758,7 @@ function sndTick() {
 function newChar(o) {
   const c = { kind: 'player', pid: 'p1', name: o.name, x: 92.5, y: 304.5, sect: 0, str: o.str, dex: o.dex, int: o.int, skills: SF.newSkills(), pack: SF.newContainer('pack', 'p1'), bank: SF.newContainer('bank', 'p1'), equip: emptyEquip(), eqMig: SF.EQ.MIGRATION, look: o.look || {}, bound: 'quay', freeLessons: 0, hotbar: [null, null, null, null], sw: SF.newSwing(), combatMig: SF.COMBAT_MIGRATION, t2aMig: SF.SK.MIGRATION };
   c.id = 'p1'; Object.assign(c, SF.CREATION.progression({ str: o.str, dex: o.dex, int: o.int, skills: o.skills || {} }, (Math.random() * 4294967296) >>> 0));
-  c.hp = SF.maxHp(c); c.stam = SF.maxStam(c); c.mana = SF.maxMana(c); return c;
+  c.hp = SF.maxHp(c); c.stam = SF.maxStam(c); c.mana = SF.maxMana(c); c.greenhand = CC.testVeteran ? SF_GREENHAND.veteran() : SF_GREENHAND.fresh(); return c;   // a new character is a Greenhand (src/greenhand.js)
 }
 /* the starter kit (SF.CREATION.kit / applyKit): granted once, only for a committed new character */
 function starterKit(v) {
@@ -13705,11 +13853,12 @@ function playerDies(src) {
   if (P.ghost) return;                                                                            // death resolves exactly once
   simEmit('ActorKilled', { actor: aidOf(P), killer: aidOf(src), x: P.x, y: P.y }); lawPlayerDied(src);   // an unlawful killer can be reported from the ghost window
   P.hp = 0; P.ghost = true; P.ghostAt = GT; P.opening = 0; if (P.lootOpen || PANEL === 'loot') { closePanel(); P.lootOpen = null; } P.armed = false; P.war = false; P.drawn = false; P.sel = null; P.prep = null; P.held = null; P.task = null; if (P.bandage) { P.bandDone = P.bandage.id; P.bandage = null; } P.hidden = false; P.poison = null; P.meditating = null; AIM = null; P.batch = null; if (PANEL === 'craft') closePanel();
-  const protectedRoad = protAt(P.x, P.y); P.deathSafe = !!protectedRoad;
+  const gh = ghActive(), protectedRoad = protAt(P.x, P.y) || gh; P.deathSafe = !!protectedRoad;   // a Greenhand keeps the belongings (src/greenhand.js)
   if (!protectedRoad) { const look = SF.GEAR.snapshot(P), corpse = SF.deathTransaction(P, GT, { x: P.x, y: P.y });   // the look is taken before the items move
   addEnt({ kind: 'corpse', mine: true, name: 'your body', x: P.x, y: P.y, cont: corpse, expires: corpse.expires, gear: look, t0: GT, sect: P.sect || 0 }); }
   for (const e of ents) if (e.target === P) { e.target = null; e.state = 'return'; }
-  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  log(`You have died${src ? ' to a ' + (src.name || 'foe') : ''}. ${gh ? 'Your belongings stay with you.' : protectedRoad ? 'Your belongings stay with you on this protected road.' : 'Your tradeable belongings stay on your body for 12 minutes.'}`, '#ff6a5a'); SFXA.cancelPending(); snd('player.death');
+  if (gh) ghDeath();   // the ghost is carried to the nearest healer or shrine
   save(); refreshHud(); renderPanel();
 }
 /* the body the ghost HUD points at: a body that still carries gear beats an emptied one; nearest first, then the newest */
@@ -13781,6 +13930,7 @@ function drainStam(a, n) { if (a === P || isAlly(a)) a.stam = Math.max(0, a.stam
 function legalAttack(a, t, w) {
   if (!fighterAlive(a)) return 'You cannot fight now.'; if (!fighterAlive(t) || t === a) return 'No valid target.';
   if (t.hidden && t !== P) return 'You cannot see it.';
+  if (a === P) { const no = ghHarmRefusal(t); if (no) return no; }   // a Greenhand harms no innocent (src/greenhand.js)
   if (dist(a, t) > w.reach + .05) return 'Out of reach.'; if (!los(a, t)) return 'No line of sight.';
   return null;
 }
@@ -14011,6 +14161,7 @@ function toggleWar() { if (P.ghost) return; setWar(!P.war); }
 /* engage a chosen target from the combat stance; attacking an innocent is a crime, so it asks once */
 function armOn(t) {
   if (P.ghost || !t) return false;
+  { const no = ghHarmRefusal(t); if (no) { log(no, '#ffb070'); return false; } }   // src/greenhand.js
   if (t.kind === 'npc' && notoOf(t) === 'innocent' && !LAW.rights(aidOf(P), aidOf(t), GT)) {
     if (!(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; log(`Attacking ${t.name.split(',')[0]} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`, '#ffb070'); return false; }
   }
@@ -14047,7 +14198,7 @@ function attackTick() {
 
 function damageMon(m, amt, kind, src, hx) {
   if (isAlly(m)) return damageAlly(m, amt, src, kind, hx);
-  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
+  if (!alive(m)) return; src = src || P; m.hitT = GT; m.lastHurt = GT; monProvoked(m, src); if (src === P || lawSide(src)) m.ghStruck = GT; if (m.pacified > GT && src === P) m.pacified = 0;   // an attack breaks Peacemaking and Enticement
   if (m.ward > 0 && kind !== 'poison') { const md = MON[m.type] || {}, a = Math.min(m.ward, md.boss ? Math.ceil(amt * SF.BOSS_WARD_SHARE) : amt); m.ward -= a; amt -= a; floater(m.x, m.y, 'ward ' + a, '#e8d090'); if (m.ward <= 0) { floater(m.x, m.y, 'ward broken', '#e8d090'); if (md.wardEvery) m.wardAt = GT + md.wardEvery; }   /* a boss ward takes only part of each blow and re-forms wardEvery seconds after it breaks, so it can never swallow a fighter's whole damage */ if (amt <= 0) { if (sndOnce('ward' + m.id, .6)) sndAt('magic.ward', m, { gain: .6 }); return; } }
   m.hp -= amt; simEmit('ActorDamaged', { actor: aidOf(m), source: aidOf(src), amount: amt, kind: kind || 'phys', x: m.x, y: m.y }); floater(m.x, m.y, String(amt), kind === 'spell' ? '#c8a0ff' : kind === 'poison' ? '#7be07b' : '#ffd27a'); hitSound(m, kind, src, hx, m.hp <= 0); if (src === P || (src && (src.kind === 'pet' || src.kind === 'ally'))) { P.lastCombat = GT; m.pHit = GT; }   // pHit: you had a hand in it, so no adventurer claims the body
   m.pacified = 0; if (m.rooted > GT && !(m.pinHold > GT)) m.rooted = 0;
@@ -14072,7 +14223,7 @@ function killMon(m, src, hx) {
   if (m.sp && m.sp.cem && !drill) cemLoot(cont, m);   // a town cemetery's first loot (src/cemeteries.js)
   if (!drill && (d.boss || d.diff >= 75) && R() < (d.boss ? 1 : .15)) cont.items.push(newTreasureMap(d.boss ? 4 + (R() < .5 ? 1 : 0) : 1 + Math.floor(R() * 3)));   // treasure maps from strong foes
   if (m.purse && !drill) cont.items.push(SF.newItem('gold', m.purse));
-  const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
+  const corpse = addEnt({ kind: 'corpse', mon: m.type, sect: m.sect || 0, t0: GT, killer: src ? (src === P ? P.name : src.name || (MON[src.type] || {}).n || null) : null, killKind: src && src.kind, byP: !!mine, name: d.n + ' remains', x: m.x, y: m.y, cont, expires: GT + (d.boss ? 600 : 240), skinned: !d.skin, gear: d.scout ? gearSnapOf(m) : null, vari: m.vari });
   if (corpse && src && src.adv && !m.pHit) { corpse.advKill = src.actorId; src.adv.rec.kills++; ADV.stats.kills++; }   // its own kill: it may loot it (src/adventurers.js)
   if (corpse && (P.sel === m || src === P) && mine) { P.sel = corpse; if (!P.lootHinted) { P.lootHinted = true; log('Tap the bones (or press Interact) beside them to loot.', '#ffe08a'); } }
   for (const e of ents) if (e.target === m) { e.target = null; if (e.kind === 'mon') e.state = 'return'; }
@@ -14092,7 +14243,7 @@ function aiMon(m, dt) {
   if (d.ward && d.wardEvery && !(m.ward > 0) && GT > (m.wardAt || 0) && m.state === 'chase') { m.wardAt = GT + d.wardEvery; m.ward = d.ward; say(m, '*the bell hums: ward*'); }
   if (m.taming > GT && m.target !== P) { m.state = 'idle'; return; }   // a creature being tamed holds still for the attempt (Shardfall: timid wildlife would otherwise bolt)
   if (m.lured) { if (GT > m.lured.until || m.lastHurt > m.lured.t0) m.lured = null; else { m.target = null; m.state = 'idle'; const dl = Math.hypot(m.lured.x - m.x, m.lured.y - m.y); if (dl > 1.6) step(m.lured.x, m.lured.y, d.speed * .7); else if (!m.lured.arrived) m.lured.arrived = m.lured.until = Math.min(m.lured.until, GT + 5); return; } }   // Enticement: drawn to the bard, then lingers
-  if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
+  if (m.hidden && dist(m, P) < 2.4 && !P.ghost && !P.hidden && ecoEnemy(m, P) && !ghHeld(m, true)) { m.hidden = false; m.target = P; m.state = 'tele'; m.st = GT; if (m.sortie) ecoSortieEnd(m); say(m, 'Ambush!'); }
   if (m.state !== 'tele' && m.state !== 'strike') { ecoThink(m); t = m.target; frame(); }   // the decision may have chosen a new target
   switch (m.state) {
     case 'idle': if (m.hidden && !m.sortie) break; if (seeP()) { m.target = P; m.state = 'chase'; if (m.sortie) ecoSortieEnd(m); m.anchor = m.anchor || { x: m.x, y: m.y }; break; } if (m.pacified > GT) break; ecoIdle(m, dt, step); break;
@@ -14456,6 +14607,7 @@ function lootGuard(c, reach, quiet) {
   if (c.kind === 'chest') { const lc = CHESTS.get(Math.floor(c.y) * W + Math.floor(c.x)); if (!lc || !lc.open || lc.cont !== c.cont || GT > lc.refill) return no('The chest has locked again.', true); }   // B02-006: the window holds a snapshot; the live chest must still be this open one
   if (dist(c, P) > reach) return no('Move within ' + Math.round(reach) + ' m.');
   if (!los(P, c)) return no('No line of sight.');
+  const gh = ghLootRefusal(c); if (gh) return no(gh, true);   // a Greenhand and another's kill (src/greenhand.js)
   return true;
 }
 function skin(c) {
@@ -14503,7 +14655,7 @@ SF.SK.addInscription();   // one Inscription recipe per Magery spell (needs src/
 let spawnT = 0, saveT = 0;
 function update(dt) {
   if (ONW) return onlineStep(dt);
-  GT += dt;
+  GT += dt; ghTick(dt);   // Greenhand: seconds of play (src/greenhand.js)
   for (let i = TIMERS.length - 1; i >= 0; i--) if (GT >= TIMERS[i].t) { const t = TIMERS.splice(i, 1)[0]; try { t.fn(); } catch (e) { console.error(e); } }
   for (let i = EFX.length - 1; i >= 0; i--) { const f = EFX[i]; if (f.at && GT >= f.at) { f.at = 0; try { f.fn && f.fn(); } catch (e) { console.error(e); } if (f.k !== 'flask') { EFX.splice(i, 1); continue; } } if (f.until && GT > f.until) EFX.splice(i, 1); else if (f.k === 'proj' && GT > f.t1 + .05) EFX.splice(i, 1); }
   for (let i = FX.length - 1; i >= 0; i--) if (GT - FX[i].t0 > FX[i].dur) FX.splice(i, 1);
@@ -15291,6 +15443,7 @@ function npcPack(e) {
   return (e.pack2 = c);
 }
 function stealStart(e, it) {
+  { const no = SF_GREENHAND.stealRefusal(ghActive()); if (no) return log(no, '#ffb070'); }   // src/greenhand.js
   if (!inReach(e, SKD.STEAL.range)) return; if (e.kind === 'mon' && e.target === P) return log('They are watching you too closely.', '#ffb070');
   if (!cdReady('steal', SKD.STEAL.delay)) return;
   P.task = { kind: 'steal', e, uid: it ? it.uid : null, label: 'Stealing', t0: GT, t1: GT + 1, still: true, x0: P.x, y0: P.y };
@@ -16588,7 +16741,7 @@ SFXA.musicOn = SETTINGS.music !== false;           // music on unless turned off
 function bar(id, v, m, lbl) { const el = $(id); el.querySelector('i').style.width = cl(v / m * 100, 0, 100) + '%'; el.querySelector('span').textContent = lbl + ' ' + Math.floor(v) + '/' + m; }
 function refreshHud() {
   if (!P) return; eqTick(); bar('#hp', P.hp, SF.maxHp(P), 'HP'); bar('#sp', P.stam, SF.maxStam(P), 'ST'); bar('#mp', P.mana, SF.maxMana(P), 'MP');
-  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
+  { const pn = $('#pname'), tag = P.name + (P.ghost ? ' · ghost' : lawNameTag()); if (pn.textContent !== tag) pn.textContent = tag; pn.style.color = P.ghost ? '' : notoOf(P) !== 'criminal' && notoOf(P) !== 'murderer' && ghActive() ? SF_GREENHAND.COLOR : notoColor(P); }   // your notoriety: blue, grey (criminal, with the time left) or red
   const chips = []; if (P.hidden) chips.push(`hidden ${Math.max(0, P.stepBudget)} steps`); if (P.poison) chips.push('poisoned'); if (P.skillPool > 0) chips.push(f1(P.skillPool) + ' skill points to place'); if (P.meditating) chips.push('meditating'); if (P.war) chips.push('war mode'); if (P.veil && P.veil.until > GT && P.veil.left > 0) chips.push('stoneveil ' + Math.round(P.veil.left)); if (P.fed > GT) chips.push('fed'); { const en = encumb(); if (en.stage) chips.push(en.n.toLowerCase()); } if (inCombat() && !P.ghost) chips.push('in combat'); if (!P.ghost) chips.push(...magicChips());
   $('#chips').textContent = chips.join(' · ');
   { const z = zoneAt(Math.floor(P.x), Math.floor(P.y)); $('#zone').textContent = (z === 'abeerdoom' && !protAt(P.x, P.y) ? 'Abeerdoom outskirts · wilderness' : ZONE_NAME[z]) || ''; }   // the city's box reaches past its walls and gates: only guarded ground says protected
@@ -16708,6 +16861,7 @@ function useAbility(id) { if (ABIL[id]) return ABIL[id].fn(); const f = { hide, 
 function skillsPanel() {
   const tot = SF.totalSkill(P), q = SKUI.q.trim().toLowerCase();
   let h = `<div class="sktop"><input id="skq" type="search" placeholder="Search skills" value="${esc(SKUI.q)}" autocomplete="off" aria-label="Search skills">${btn('skview', SKUI.real ? 'Showing real' : 'Showing displayed')}</div>`;
+  h += ghLine();   // Greenhand time left (src/greenhand.js)
   h += `<div class="note">Real total ${f1(tot)} / 700.0 · ▲ raise · ■ hold · ▼ lower (gives points back at the cap). ${SKUI.real ? 'Real values: what you trained.' : 'Displayed values include a small lift from your stats; the real value counts toward 700.'}</div>`;
   if (P.skillPool > 0) h += `<div class="sec">Skill reform</div><p class="note">${f1(P.skillPool)} trained points from skills that merged or were retired are waiting. Tap +1.0 on a skill to place them (never past 100.0 or the 700.0 total).</p>`;
   for (const [g, gn] of SF.SKILL_GROUPS) {
@@ -17530,6 +17684,7 @@ function chatClose() { if (!CHAT.open) return; CHAT.open = false; const i = $('#
 function chatSay(raw) {
   const t = SF_CHAT.clean(raw); if (!t) return;
   if (P.ghost) { say(P, 'Ooo…', 3, true); return; }      // a ghost only moans, as in UO
+  if (ghSaid(t)) { say(P, t, SF_CHAT.seconds(t), true); return; }   // the Greenhand renouncing line (src/greenhand.js); said twice, so before the repeat guard
   const r = CHAT.lim.take(performance.now(), t); if (!r.ok) return log(r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', '#ffb070');
   if (CHAT.net && CHAT.net(t)) return;                  // online: the server decides who hears it and sends it back (chatHear)
   say(P, t, SF_CHAT.seconds(t), true);                   // offline: your own line over your head
@@ -17604,7 +17759,7 @@ function wipeRefused() {
 function saveExportNow() { if (!P) return; try { exportSave(JSON.stringify(saveData()), 'Shardfall_' + String(P.name || 'character').replace(/[^\p{L}\p{N}_-]+/gu, '_') + '_unsaved.json'); } catch (e) { console.warn(e); } }
 function saveData() {
   {
-    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe']) c[k] = P[k];
+    const c = {}; for (const k of ['name', 'x', 'y', 'str', 'dex', 'int', 'hp', 'stam', 'mana', 'skills', 'pack', 'bank', 'equip', 'look', 'bound', 'quest', 'freeLessons', 'hotbar', 'ghost', 'ghostAt', 'gainLog', 'recipeN', 'cx', 'skillPool', 'combatMig', 't2aMig', 'camp', 'eqMig', 'bandSeq', 'bandDone', 'lowerRank', 'statLocks', 'charId', 'created', 'report', 'deathSafe', 'greenhand']) c[k] = P[k];
     c.cx = Object.assign({}, P.cx, { tchests: treasureSave() }); delete c.cx.tchest;   // v0.61.3: every dug treasure chest
     c.bandage = bandageSave();
     c.procCd = SF.PROC.cdSave(P.procCd, GT);   // V1.1: proc cooldowns survive a reload (seconds left)
@@ -17739,7 +17894,7 @@ function boot(saved, fresh) {
   let cv0 = null; if (!saved) { cv0 = SF.CREATION.validate(fresh); if (!cv0.ok) { console.warn('creation rejected', cv0.errors); return false; } cv0 = cv0.value; }
   genWorld(); buildTiles(); buildMini(); resize();
   if (saved) { for (const row of saved.nodes || []) { if (!Array.isArray(row)) continue; const [k, gen, spec, n, max, t] = row; RES.set(k, { gen, spec: spec || undefined, n, max, t }); }
-    const c = saved.char; P = newChar({ name: c.name, str: c.str, dex: c.dex, int: c.int, skills: {}, look: c.look }); Object.assign(P, c); P.equip = Object.assign(emptyEquip(), P.equip); delete P.equip.armor; SF.setUidBase(saved.uid || 1); GT = saved.gt || 0;
+    const c = saved.char; P = newChar({ name: c.name, str: c.str, dex: c.dex, int: c.int, skills: {}, look: c.look }); Object.assign(P, c); ghLoad(c); P.equip = Object.assign(emptyEquip(), P.equip); delete P.equip.armor; SF.setUidBase(saved.uid || 1); GT = saved.gt || 0;
     for (const k of Object.keys(SF.newSkills())) if (!P.skills[k]) P.skills[k] = { v: 0, lock: 'raise' };
     for (const co of saved.corpses || []) { if (!co || !Array.isArray(co.items)) continue; const cont = SF.newContainer('corpse', 'p1'); cont.items = co.items; cont.diedAt = GT - (co.diedAgo ?? 999); cont.expires = GT + co.left; addEnt({ kind: 'corpse', mine: true, name: 'your body', x: co.x, y: co.y, cont, expires: GT + co.left, gear: SF.GEAR.restore(co.gear), sect: co.sect || 0 }); }
     if (P.ghost && !Number.isFinite(c.ghostAt)) P.ghostAt = GT - 12;
@@ -17772,7 +17927,7 @@ function boot(saved, fresh) {
   mageryBoot(saved);
   $('#cc').hidden = true; document.body.classList.toggle('mirror', SETTINGS.mirror); try { SFXA.inWorld(); } catch (e) { }
   const startTown = !saved && P.created && P.created.town !== 'quay' ? SF.CREATION.TOWN[P.created.town].n : null;
-  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
+  log(saved ? 'Welcome back, ' + P.name + '.' : 'Welcome to ' + (startTown || 'Saltmarsh Quay') + ', ' + P.name + '. Bank what you cannot afford to lose.', '#ffe08a'); if (!saved && ghActive()) log(SF_GREENHAND.LINES.welcome, '#7ee08a');   // a loaded game is never "welcomed" to the Quay (an Abeerdoom or Mynoc character was)
   log('Left stick moves; the Sprint button runs. Tap to target. You fight only in war mode: War (Tab) raises your weapon, Attack takes the stance and arms your swings. Interact gathers, loots and talks.', '#b6a68a');
   if (P.ghost) log('You are a ghost. Follow the golden arrow to a shrine or healer.', '#ff6a5a');
   if (saved && saved.t2aReform && saved.t2aReform.changed) { log('Your skills now follow the Second Age: 49 classic skills under their own names. Every trained point moved with them.', '#ffe08a'); if (saved.t2aReform.displaced) log(`Skinning and Foraging are activities now, not skills: their ${f1(saved.t2aReform.displaced)} points wait on your Skills page to be placed.`, '#ffe08a'); }
@@ -22105,7 +22260,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.224","protocol":8,"rules":"cf29eb9924d0b75284c2236da8878d9613d76dd92ebb690bb3903cd7770ae913"};
+const SF_RELEASE = {"build":"0.225","protocol":8,"rules":"cf29eb9924d0b75284c2236da8878d9613d76dd92ebb690bb3903cd7770ae913"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22804,7 +22959,7 @@ function owEnter(L, w) {
   if (w.clock && Number.isFinite(w.clock.hour)) { WS.clock.setDayMinutes(GT, w.clock.dayMinutes || SIM.CLOCK.dayMinutes); WS.clock.setHour(GT, w.clock.hour); }   // the server's time of day (Server Creatures v1)
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
-  P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false;
+  P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
   ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
@@ -22945,7 +23100,7 @@ function owMessage(m) {
       if (typeof p.say === 'string' && p.say) { e.state = 'tele'; e.st = GT; e.atkSt = GT; e.atkRow = e.sect || 0; e.mode = 'melee'; e.recUntil = GT + ((MON[p.type] && MON[p.type].tele) || .6) + 2; try { say(e, p.say); monSound(e, 'idle'); } catch (er) { } }   // MP-04-04c: out of hiding with a shout ('Ambush!'), its blow already winding up (game.js aiMon)
       return;
     }
-    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost,
+    const e = { kind: 'remote', id: 'r' + p.nid, nid: p.nid, characterId: p.characterId, name: p.name, form: OW_FORM(p.form), title: p.title, look: CR.normalizeLook(p.appearance || {}), equip: Object.assign(emptyEquip(), p.equip || {}), ghost: !!p.ghost, gh: !!p.gh,
       x: p.x, y: p.y, sect: p.sect, speed: p.speed, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect, p.speed]] };
     W.remotes.set(p.nid, e); ents.push(e); owBar();
   } else if (m.type === 'combat') owCombat(p);
@@ -23008,9 +23163,18 @@ function owSummonNews(p, a, t, me) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
+  const W = ONW, was = P.ghost; owGhSelf(y); P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
   if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
+}
+/* the Greenhand standing online: the server's word. you.gh = minutes left while it lasts; combat { k: 'gh', ph, msg, t } tells the
+   character a creature held back, the standing ended or the renouncing line was heard, and everyone in view that it ended (off) */
+function owGhSelf(y) { const G = SF_GREENHAND; P.greenhand = Number.isFinite(y.gh) && y.gh > 0 ? { s: Math.max(0, G.PLAY_S - y.gh * 60), end: null } : P.greenhand && P.greenhand.end ? P.greenhand : { s: 0, end: 'time' }; }
+function owGreenhand(p, t, me) {
+  if (p.off && t && t.kind === 'remote') t.gh = false;
+  if (!me) return;
+  if (p.msg) log(p.msg, p.ph === 'armed' ? '#ffb070' : '#7ee08a');
+  if (p.ph === 'ended' || p.ph === 'renounced') { P.greenhand = { s: 0, end: p.ph === 'ended' ? 'time' : 'renounced' }; refreshHud(); }
 }
 function owCombat(p) {
   const W = ONW, a = owEnt(p.a), t = owEnt(p.t), me = t === P, mine = a === P;
@@ -23018,6 +23182,7 @@ function owCombat(p) {
   if (p.k === 'refused') { if (p.what === 'gather' || p.what === 'craft' || p.what === 'chest' || p.what === 'hide') P.task = null; log(p.reason || 'Not now.', '#ffb070'); return; }
   if (p.k === 'gate') { owGateOpen(p); return; }   // MP-05-06b: a Rune Gate opened in the realm
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
+  if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
@@ -23078,7 +23243,7 @@ function owCombat(p) {
     return;
   }
   if (p.k === 'death') {
-    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. ${p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
+    if (me) { P.hp = 0; P.ghost = true; P.poison = null; P.armed = false; P.war = false; P.sel = null; P.ghostAt = GT; W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: true }); log(`You have died${p.by ? ' to a ' + p.by : ''}. ${p.gh ? SF_GREENHAND.LINES.death : p.kept ? 'Your belongings stay with you on this protected ground.' : 'Your tradeable belongings stay on your body' + (p.left ? ' for ' + Math.round(p.left / 60) + ' minutes' : '') + '.'} Walk to a shrine to be restored, or use Return to shrine.`, '#ff6a5a'); try { snd('player.death'); } catch (e) { } owBar(); refreshHud(); }
     else if (t && t.kind === 'pet') t.hp = 0;   // MP-05-07: the owner hears it as combat { k: 'pet', ph: 'died' }
     else if (t && t.kind === 'mon') { t.hp = 0; if (p.by === W.nid) { log('You have slain the ' + (p.name || t.name) + '.', '#ffe08a'); if (P.sel === t) P.sel = null; P.armed = false; } }
     else if (t) { if (t.kind === 'remote') t.ghost = true; log(`${p.name || t.name} has died${p.by ? ' to a ' + p.by : ''}.`, '#ffb070'); }
@@ -24428,10 +24593,10 @@ $('#cc').addEventListener('keydown', ev => {
 /* test and tooling hook: the real creator state and commit path (no shortcut around validation) */
 window.__CC = {
   get draft() { return JSON.parse(JSON.stringify(CCD)); }, validate: () => ccValidate(), render: ccRender, step: ccGoStep, CR,
-  // quick({ name, template, town, look, stats, skills, replace }) → true when the game started
+  // quick({ name, template, town, look, stats, skills, replace, greenhand }) → true when the game started (greenhand: true for a Greenhand; tests default to a veteran)
   quick(o) { o = o || {}; CCD.screen = 'wiz'; ccSetTemplate(o.template || 'swordsman'); CCD.name = o.name || 'Tess'; CCD.look = Object.assign(CR.defaultLook((o.look && o.look.body) || 'male'), o.look || {});
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
-    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; ccRender(); return ccCommit(); } };
+    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
 loadScout(SCOUT_SRC); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);
 }

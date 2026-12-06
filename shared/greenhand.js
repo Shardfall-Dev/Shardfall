@@ -1,0 +1,89 @@
+/* Shardfall Greenhand standing (SF_GREENHAND): new-player protection, owner decision 2026-12-06 (docs/design/GREENHAND.md).
+   Full loot is the rule of the world, except for a Greenhand: a new player's first 5 hours of play. One pure file (no DOM,
+   no network, no clock of its own) shared by the game (build.sh puts it into the page) and the server.
+   What a Greenhand is, in short (the design doc has the reasons and the classic rules it follows):
+     · a green name with the tag "(Greenhand)", seen by everyone;
+     · creatures that would attack on sight hold back (they still fight back when a Greenhand strikes first, and a quest's or a
+       trap's creature is not held back); the Greenhand is told the first time one holds back;
+     · death keeps the belongings (no body to loot) and the ghost is carried to the nearest healer or shrine;
+     · no other player may harm a Greenhand, and a Greenhand may harm no other player (nor an innocent townsperson);
+     · a Greenhand may not steal, and may not loot a kill someone else made until LOOT_WAIT seconds after it fell;
+       nobody else may loot a Greenhand's kill;
+     · leaves the world at once when logging out (no linger);
+     · it ends for good after PLAY_S seconds of play, or at once when the player renounces it (say RENOUNCE_LINE twice).
+   State: { s: seconds played as a Greenhand so far, end: null | 'time' | 'renounced' | 'veteran' }.
+   Offline the state is the character's (the save); online it is the account's, so a new character of an old account is not
+   a Greenhand. Characters and accounts from before this rule start as 'veteran'. */
+(function (root, factory) {
+  const G = factory();
+  if (typeof module !== 'undefined' && module.exports) module.exports = G; else root.SF_GREENHAND = G;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const G = { VERSION: '1.0.0' };
+  G.PLAY_S = 5 * 3600;        // owner, 2026-12-06: "first 5hrs of gameplay"
+  G.LOOT_WAIT = 120;          // seconds before a Greenhand may loot a kill someone else made
+  G.CONFIRM_S = 30;           // the renouncing line must be said again within this many seconds
+  G.COLOR = '#3fd46a';        // the green name
+  G.TAG = '(Greenhand)';
+  G.RENOUNCE_LINE = 'I renounce my Greenhand standing';
+  G.ENDS = ['time', 'renounced', 'veteran'];
+
+  G.fresh = () => ({ s: 0, end: null });
+  G.veteran = () => ({ s: 0, end: 'veteran' });
+  /* a stored value made safe: anything unreadable is a veteran (never hands protection to a damaged or forged record) */
+  G.clean = g => {
+    if (!g || typeof g !== 'object') return G.veteran();
+    const s = Number.isFinite(g.s) ? Math.max(0, Math.min(G.PLAY_S, Math.floor(g.s))) : 0;
+    const end = g.end === null || g.end === undefined ? null : G.ENDS.includes(g.end) ? g.end : 'veteran';
+    return { s, end: end === null && s >= G.PLAY_S ? 'time' : end };
+  };
+  G.active = g => !!g && !g.end && (g.s || 0) < G.PLAY_S;
+  G.left = g => G.active(g) ? Math.max(0, G.PLAY_S - (g.s || 0)) : 0;
+  /* dt seconds of play: true exactly when this tick ended the standing */
+  G.tick = (g, dt) => {
+    if (!G.active(g) || !(dt > 0)) return false;
+    g.s = Math.min(G.PLAY_S, (g.s || 0) + Math.min(dt, 60));   // a stalled tab or a long tick never counts more than a minute at once
+    if (g.s >= G.PLAY_S) { g.end = 'time'; return true; }
+    return false;
+  };
+  /* "3 h 12 min", "8 min", "under a minute" */
+  G.leftText = g => { const m = Math.ceil(G.left(g) / 60); if (m <= 1) return 'under a minute'; const h = Math.floor(m / 60), r = m % 60; return h ? h + ' h' + (r ? ' ' + r + ' min' : '') : r + ' min'; };
+
+  /* the renouncing line, forgiving of case, spacing and a trailing stop; "status" is accepted for "standing" */
+  G.isRenounce = text => /^\s*i\s+renounce\s+my\s+greenhand(\s+(standing|status))?\s*[.!]*\s*$/i.test(String(text || ''));
+  /* the two-step renouncing: the first line arms it, the same line within CONFIRM_S ends the standing.
+     Returns 'armed' | 'renounced' | null (not a Greenhand). pending: the time the first line was said, kept by the caller. */
+  G.renounce = (g, now, pending) => {
+    if (!G.active(g)) return null;
+    if (Number.isFinite(pending) && now - pending <= G.CONFIRM_S) { g.end = 'renounced'; return 'renounced'; }
+    return 'armed';
+  };
+
+  /* may an attacker harm a victim, both players (or a player and an innocent person)? null when yes, else the reason */
+  G.harmRefusal = (attackerGh, victimGh) => {
+    if (attackerGh) return 'A Greenhand may not harm another player.';
+    if (victimGh) return 'That is a Greenhand: they are under the realm\'s protection.';
+    return null;
+  };
+  /* may this looter take from a creature's remains? o: { looter, looterGh, killer, killerGh, ago } where looter and killer
+     are ids (killer null: no one in particular, such as the wild) and ago the seconds since it fell. null when yes. */
+  G.lootRefusal = o => {
+    if (!o || !o.killer || o.killer === o.looter) return null;
+    if (o.killerGh) return 'A Greenhand made that kill; only they may loot it.';
+    if (o.looterGh && !(o.ago >= G.LOOT_WAIT)) return 'As a Greenhand you may loot another\'s kill only after two minutes.';
+    return null;
+  };
+  /* may a Greenhand steal? never (classic rule: no stealing from players or townsfolk) */
+  G.stealRefusal = gh => gh ? 'A Greenhand may not steal.' : null;
+
+  G.LINES = {
+    welcome: 'You are a Greenhand: for your first 5 hours of play creatures leave you be unless you strike first, other players cannot harm you, and you keep your belongings when you die. Say "' + G.RENOUNCE_LINE + '" to give it up early.',
+    held: n => 'The ' + n + ' eyes you, but leaves a Greenhand be.',
+    death: 'As a Greenhand you keep your belongings. Your spirit is carried to the nearest healer.',
+    armed: 'Say it once more within 30 seconds to give up your Greenhand standing for good.',
+    renounced: 'You have renounced your Greenhand standing. The realm will treat you as any other now.',
+    ended: 'Your time as a Greenhand is over. The realm will treat you as any other now.',
+    notOne: 'You are not a Greenhand.'
+  };
+  return G;
+});

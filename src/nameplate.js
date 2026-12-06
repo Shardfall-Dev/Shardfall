@@ -22,13 +22,14 @@ NP.COLORS = {
   innocent: '#5aa8ff',   // blue: people you may not attack without becoming a criminal
   criminal: '#b8b8b8',   // grey: criminals, anyone may attack them
   murderer: '#ff5a48',   // red: murderers and outlaws
+  greenhand: '#3fd46a',  // green: a Greenhand, a new player under the realm's protection (shared/greenhand.js)
   owned: '#7ee08a',      // green: your pets, summons and your hireling
   hostile: '#ff7a5a',    // red-orange: a creature that will attack you (or is fighting you or yours)
   neutral: '#c8c8c8',    // grey: wildlife and creatures that leave you alone
   boss: '#ffa040',       // orange: bosses
   corpse: '#d8d0c0'
 };
-NP.TAGS = { criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
+NP.TAGS = { greenhand: '(Greenhand)', criminal: '(criminal)', murderer: '(murderer)', tame: '(tame)', summoned: '(summoned)', hireling: '(hireling)', hidden: '(hidden)', ghost: '(ghost)' };
 
 // eslint-disable-next-line no-control-regex
 const BAD = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁩﻿]/g;
@@ -38,12 +39,12 @@ NP.clean = function (s, max) {
   return t;
 };
 
-/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost } */
+/* facts: { self, kind, noto ('innocent'|'criminal'|'murderer'|null), owned, summon, hireling, hostile, boss, hidden, ghost, greenhand } */
 NP.relation = function (f) {
   f = f || {}; let rel, tag = null;
   if (f.kind === 'corpse') rel = 'corpse';
   else if (f.owned && !f.self) { rel = 'owned'; tag = f.summon ? NP.TAGS.summoned : f.hireling ? NP.TAGS.hireling : NP.TAGS.tame; }
-  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; }
+  else if (f.noto) { rel = NP.COLORS[f.noto] ? f.noto : 'innocent'; if (rel === 'criminal' || rel === 'murderer') tag = NP.TAGS[rel]; else if (f.greenhand && !f.ghost) { rel = 'greenhand'; tag = NP.TAGS.greenhand; } }
   else if (f.kind === 'mon') rel = f.boss ? 'boss' : f.hostile ? 'hostile' : 'neutral';
   else rel = 'neutral';
   if (f.self && f.hidden) tag = tag ? tag + ' ' + NP.TAGS.hidden : NP.TAGS.hidden;

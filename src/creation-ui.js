@@ -311,9 +311,9 @@ $('#cc').addEventListener('keydown', ev => {
 /* test and tooling hook: the real creator state and commit path (no shortcut around validation) */
 window.__CC = {
   get draft() { return JSON.parse(JSON.stringify(CCD)); }, validate: () => ccValidate(), render: ccRender, step: ccGoStep, CR,
-  // quick({ name, template, town, look, stats, skills, replace }) → true when the game started
+  // quick({ name, template, town, look, stats, skills, replace, greenhand }) → true when the game started (greenhand: true for a Greenhand; tests default to a veteran)
   quick(o) { o = o || {}; CCD.screen = 'wiz'; ccSetTemplate(o.template || 'swordsman'); CCD.name = o.name || 'Tess'; CCD.look = Object.assign(CR.defaultLook((o.look && o.look.body) || 'male'), o.look || {});
     if (o.stats) CCD.stats = o.stats.slice(); if (o.skills) { CCD.skills = o.skills.map(r => r.slice()); while (CCD.skills.length < SF.CREATE_SKILL_SLOTS) CCD.skills.push([null, 0]); ccMarkEdited(); }
-    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; ccRender(); return ccCommit(); } };
+    CCD.town = o.town || 'quay'; CCD.replace = o.replace !== false; CCD.step = 3; CC.testVeteran = o.greenhand !== true; ccRender(); try { return ccCommit(); } finally { CC.testVeteran = false; } } };   // a test's character is a veteran unless it asks to be a Greenhand (src/greenhand.js)
 
 loadScout(SCOUT_SRC); if (!ONLINE.bootFromUrl()) ccRender(); resize(); requestAnimationFrame(loop);

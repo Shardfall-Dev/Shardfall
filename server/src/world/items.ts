@@ -37,6 +37,9 @@ export interface Remains {
   watch: Set<string>; fullSent: boolean;
   /* MP-05-04b: a creature's remains already carved (game.js c.skinned): saved with the ground (row sk) */
   carved?: boolean;
+  /* the Greenhand loot rules (shared/greenhand.js lootRefusal): the character whose kill it is (kc), whether they were a Greenhand
+     then (kg), and the world second it fell (at). Not saved: after a restart the kill is anyone's, as the wild's */
+  kc?: string; kg?: boolean; at?: number;
 }
 
 /* the public face of an item: its server id, definition, quantity and its other fields (condition, material, quality, magic …) */

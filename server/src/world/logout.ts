@@ -6,19 +6,21 @@
        for LOGOUT.combatSeconds (two minutes: no blow given or taken, no harmful spell); or
      · by its own secure campfire (camping.ts) with a bedroll in its pack. A secure camp counts even after a fight, as it always did.
    A character that rests safely leaves at once (a lost connection still keeps the short reconnect grace, so a phone that drops
-   for a moment comes back seamlessly). Player houses will count too once there are houses online.
+   for a moment comes back seamlessly). Player houses will count too once there are houses online. A Greenhand (shared/greenhand.js,
+   a new player's first 5 hours) leaves at once from anywhere, as the classic new player did.
    Pure apart from what it is given: no I/O, no timers. */
 
 export const LOGOUT = { lingerSeconds: 300, combatSeconds: 120 };
 
 export type Inn = [number, number, number, number, string];   // [x0, y0, x1, y1, name]: the inside of an inn's walls
-export type Rest = 'inn' | 'camp' | null;
+export type Rest = 'inn' | 'camp' | 'greenhand' | null;
 
 export const inInn = (inns: Inn[], x: number, y: number) => inns.some(r => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
 
 /* Where the character rests safely, or null. now and lastCombat are seconds on the world's clock; camp is true when it stands by
    its own secure fire with a bedroll (the World works that out from its fires). */
-export function safeRest(o: { inns: Inn[]; x: number; y: number; now: number; lastCombat: number; camp: boolean }): Rest {
+export function safeRest(o: { inns: Inn[]; x: number; y: number; now: number; lastCombat: number; camp: boolean; greenhand?: boolean }): Rest {
+  if (o.greenhand) return 'greenhand';   // a Greenhand leaves at once from anywhere (docs/design/GREENHAND.md, uo.com: "You can log out instantly from anywhere.")
   if (o.camp) return 'camp';
   if (inInn(o.inns, o.x, o.y) && o.now - o.lastCombat >= LOGOUT.combatSeconds) return 'inn';
   return null;

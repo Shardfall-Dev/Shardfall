@@ -19,6 +19,8 @@ What the old shards did, in their own words:
 - UOGuide (community): the same five minutes and the two-minute combat condition
   ([Log Out](https://uoguide.com/Log_Out)); a camp takes about 30 seconds to become secure, then a bedroll logs out at once,
   and camping works even when the character is flagged for combat ([Camping](https://www.uoguide.com/Camping)).
+- uo.com, the new-player (young) status: "You can log out instantly from anywhere" while the status lasts
+  ([uo.com, Young Player Program](https://uo.com/?p=10695), read 2026-12-06).
 - A lost connection was handled like a logout: the client simply stopped, and the character stayed for the same five minutes
   unless it stood somewhere safe. None of the pages above treat a disconnect differently.
 
@@ -27,6 +29,7 @@ What the old shards did, in their own words:
 | Where the character is when its player leaves | What happens |
 | --- | --- |
 | Inside an inn (any inn's rooms, its wing, the King's Rest upstairs) and out of combat for 2 minutes | Leaves the world at once (a lost connection keeps the 10 s reconnect grace, so a phone that drops for a moment comes back seamlessly) |
+| A Greenhand (a new player's first 5 hours, `docs/design/GREENHAND.md`), anywhere, even straight after a fight | Leaves at once (`safeRest` answers `'greenhand'`) |
 | By its own secure campfire with a bedroll in the pack (`CAMPING.md`: about 30 s of tending makes it secure) | Leaves at once, even straight after a fight |
 | Anywhere else, or in an inn within 2 minutes of a fight | Stays in the world for 5 minutes, where creatures (and later players) can attack it, then leaves |
 

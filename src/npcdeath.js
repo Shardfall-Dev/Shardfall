@@ -102,7 +102,7 @@ function crimPreyFor(e) {
     const max = v === P ? SF.maxHp(P) : (v.max || 1);
     out.push({ id: aidOf(v), v, dist: d, ratio: ecoPower(v) / Math.max(1, mine), guarded: crimGuarded(v), hpF: v.hp / Math.max(1, max) });
   };
-  for (const v of LIFE.npcs) add(v); for (const v of ADV.list) add(v); if (C.preyOnPlayer && P && !P.ghost) add(P);
+  for (const v of LIFE.npcs) add(v); for (const v of ADV.list) add(v); if (C.preyOnPlayer && P && !P.ghost && !ghActive()) add(P);   // a Greenhand is nobody's prey (src/greenhand.js)
   const pick_ = SIM.crimPrey(out, C); if (!pick_) return null;
   A.nextCrime = GT + C.crimeGap; CRIM.stats.preys++; return { c: pick_.v, ratio: pick_.ratio, prey: true };
 }

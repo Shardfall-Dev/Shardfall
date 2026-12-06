@@ -102,6 +102,7 @@ test('death away from protected ground, crash, restart: the body keeps its items
   const w = await join(a, p.c, p.ch.id); await w.wait(m => m.type === 'inv');
   const held0 = (await a.db.query('select id::text, item_def, qty from game.items where character_id = $1', [p.ch.id])).rows;
   const actor = a.app.world.actors.get(p.ch.id)!;
+  actor.gh = { s: 0, end: 'veteran' };   // full loot: a Greenhand keeps its belongings (tests/server/unit/greenhand.test.ts)
   (a.app.world as any).die(actor, 'a test'); await settle(a);
   assert.equal(actor.ghost, true);
   const bodies = (await groundRows(a.db)).filter(r => r.k === 'b' && r.o === p.ch.id);

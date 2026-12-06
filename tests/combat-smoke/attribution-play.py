@@ -22,6 +22,7 @@ with sync_playwright() as p:
   pg.locator('[data-c=new]').first.click(); pg.fill('#ccn', 'Ash')
   for _ in range(3): pg.locator('[data-c=next]').first.click(); pg.wait_for_timeout(200)
   pg.locator('[data-c=go]').first.click(); pg.wait_for_timeout(1200)
+  ev("__SF.P.greenhand = SF_GREENHAND.veteran()")   # full-loot rules: a veteran, not a Greenhand (tests/greenhand-smoke)
   # setup a GM would do: open wild ground, no wild creatures, Hale's drill on the rat step, a bow, arrows and a sword in the pack
   ev("""() => { const S = __SF, P = S.P, SF = S.SF;
     let spot = null; for (let k = 0; k < 2000 && !spot; k++) { const x = 120 + (k % 40) * 4, y = 230 + Math.floor(k / 40) * 2; let ok = true; for (let dx = -8; dx <= 8 && ok; dx++) for (let dy = -8; dy <= 8; dy++) if (S.BLK[S.tAt(x + dx, y + dy)] || S.tAt(x + dx, y + dy) === S.T.WA || S.protAt(x + dx, y + dy)) { ok = false; break; } if (ok) spot = [x, y]; }

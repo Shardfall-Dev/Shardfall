@@ -57,7 +57,7 @@ jobs:
         run: node tools/wiki/build_wiki.js "$RUNNER_TEMP/wiki" && test -s "$RUNNER_TEMP/wiki/index.html"
       - name: Rules suites
         run: |
-          for t in rules skills stats creation magery equipment combat procs world persist adventurers npcdeath ambush patrols phase7c market-accounting inventory gear painted wardrobe bestiary2; do
+          for t in rules skills stats creation magery equipment combat procs world persist adventurers npcdeath ambush patrols phase7c market-accounting inventory gear painted greenhand wardrobe bestiary2; do
             echo "::group::$t"; node "tests/$t.test.js" "$GAME"; echo "::endgroup::"
           done
       - name: Bestiary catalogue is up to date
@@ -115,6 +115,7 @@ jobs:
           run delayed     python3 tests/delayed-smoke/run.py "$G"
           run loot        python3 tests/loot-smoke/run.py "$G"
           run death       python3 tests/death-smoke/run.py "$G"
+          run greenhand   python3 tests/greenhand-smoke/run.py "$G"
           run chest       python3 tests/chest-smoke/run.py "$G"
           run pets        python3 tests/pet-smoke/run.py "$G"
           run npc-avail   python3 tests/npc-avail-smoke/run.py "$G"

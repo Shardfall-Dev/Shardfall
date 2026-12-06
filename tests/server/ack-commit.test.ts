@@ -197,6 +197,7 @@ test('a death whose write failed, then a crash: the belongings are with the char
   const pop = srv.app.world.populations.get(REALM)!;
   let spot: any = null; for (let r = 6; r < 220 && !spot; r += 2) for (let k = 0; k < 32 && !spot; k++) { const ang = k / 32 * Math.PI * 2; const q = COL.nearestStand(T.world, a.s.x + Math.cos(ang) * r, a.s.y + Math.sin(ang) * r, 2); if (q && !pop.prot(q.x, q.y)) spot = q; }
   assert.ok(spot); a.s.x = spot.x; a.s.y = spot.y;
+  a.gh = { s: 0, end: 'veteran' };   // full loot: a Greenhand keeps its belongings (tests/server/unit/greenhand.test.ts)
   (srv.app.world as any).die(a, 'a test'); await settle(srv);
   const body = [...srv.app.world.remains.values()].find(r => r.owner === p.ch.id)!; assert.ok(body && body.cont.items.length, 'a body with the belongings');
   await srv.app.living!.save(); await settle(srv);
