@@ -183,6 +183,22 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.216 — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
+
+Mynoc's townsfolk keep their routines online (`docs/server/TOWNSFOLK.md` "Mynoc's routines"):
+
+- Jory, the forge apprentice, walks between the rack at the forge's door and the hearth while anyone watches; Rook and Elsie swing at the drill (`folk { swing: 1 }`, the page plays the lunge); the shift boss calls the muster when his crew stands with him; a handover, a delivery, a notice, a survey, the campfire and the other one-off acts get their line once on arrival, in earshot.
+- The ore runs: Mynoc's miners leave their hauls at the mining camp, Garth the carter loads up to 24 there, weighs them in at the weigh house and takes up to 10 on to the forge yard every ten minutes. The page draws his ore cart behind him in his cart blocks, heaped while loaded (`folk { cart }`). The piles are the realm's and not saved, as offline.
+- Offline: the apprentice's hearth-side stop is now open floor beside the anvil, so his fetch round really walks (the old spot stood in the anvil and he never went). `server/data/townsfolk.json` carries the round (`people[].steps`). A walker sliding to and fro against a corner now counts as stuck and plans again. Tests `tests/server/unit/townsfolk.test.ts`.
+
+## v0.216 — Online: townsfolk sleep upstairs; the King's Rest's lodgers (MP-04-02e)
+
+Online townsfolk now sleep where they sleep offline (`docs/server/TOWNSFOLK.md` "Beds upstairs"):
+
+- The five Abeerdoom citizens whose house has an upper floor go up its stair to bed at night and come down in the morning; the King's Rest's three lodgers (Rosamund, Gideon and Briony) live online too, breakfast and evenings at the inn, the night in their own guest rooms.
+- `server/data/townsfolk.json` carries each upper floor's stair (`storeys`: foot, landing, pocket box) and the beds where they are. A walk between floors goes to the stair, takes it in one step and walks on; unseen, they are simply there.
+- Offline: the lodgers' daily shift comes from their names, not their actor numbers, so the export is the same on every load. The page draws a stair taken by someone else as a jump, not a slide across the map. Tests `tests/server/unit/townsfolk.test.ts`.
+
 ## v0.215 — Online: townsfolk carry their hauls to the buyer (MP-04-02d)
 
 Online townsfolk now work and haul as they do offline (`docs/server/TOWNSFOLK.md` "Hauls"):

@@ -187,15 +187,18 @@ function storeyVia(e, g) {
   return gs.foot0 && gs.landing ? hop(gs.foot0, gs.landing) : null;
 }
 /* the King's Rest's lodgers: one in each guest room. Made after every other actor (the last line of populate), so no older actor's id moves;
-   an old save simply has no record for them. Offline only, like the rest of Abeerdoom's townsfolk (?ablife=off leaves them out too). */
+   an old save simply has no record for them. Online too since MP-04-02e (server/data/townsfolk.json); ?ablife=off leaves them out. */
 const STOREY_LODGER_NAMES = ['Rosamund Thorne, pilgrim', 'Gideon Vale, wool merchant', 'Briony Larch, minstrel', 'Brisa Tamworth, courier'];   // first names clash with nobody in Abeerdoom
+/* a lodger's day is shifted by up to ±27 game minutes, by the name (not the actor number, which other actors made before them move:
+   MP-04-02e exports their day for the server, and it must be the same on every load) */
+function storeyLodgerOff(name) { let h = 2166136261; for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619); return ((h >>> 0) / 4294967296 - .5) * .9; }
 function storeyLodgers(npc) {
   STOREY_LODGERS.length = 0; if (typeof ABL === 'undefined' || !ABL.on || !ABL.people.length) return;
   for (const st of STOREYS) { if (st.kind !== 'inn' || !st.rooms || !st.stair) continue; const B = st.host;
     for (let i = 0; i < Math.min(st.rooms, STOREY_LODGER_NAMES.length); i++) {
       const p = lifeSpot({ id: 31 + i }, { x: B.cx, y: B.cy }, Math.max(1, Math.min(B.w, B.h) / 2 - .9)), home = { x: p.x, y: p.y, b: B };
       const e = npc('resident', STOREY_LODGER_NAMES[i], p.x, p.y); e.town = 'abeerdoom'; lifeAdopt(e, 'lodger', 'abeerdoom', home, { x: p.x, y: p.y });
-      const L = e.life, off = (((e.id * 2654435761 >>> 0) / 4294967296) - .5) * .9; L.sched = ablShift(LIFE_SCHED.lodger, off);
+      const L = e.life, off = storeyLodgerOff(STOREY_LODGER_NAMES[i]); L.sched = ablShift(LIFE_SCHED.lodger, off);
       L.lodge = st; L.room = i; L.inns = [st.id]; L.workKey = 'sq'; L.sn = 0; L.leg = 0; L.var = { p0: i % 2 ? 'em' : 'sq', p1: i % 2 ? 'sq' : 'em', p2: 'sq' };   // the Exchange and the East market, near the inn (long cross-river searches are slow)
       STOREY_LODGERS.push(e); npcArm(e); lifeResume(e); }
     break; }   // the King's Rest only, for now (one inn with guest rooms)

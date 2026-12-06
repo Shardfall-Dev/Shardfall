@@ -346,3 +346,112 @@ test('hauls, seen: the miner walks the haul to the buyer in sight; a porter walk
   for (let i = 1; i < seen.length; i++) assert.equal(seen[i], (seen[i - 1] + 1) % legs.length, 'in order');
   assert.ok(F.stats.crates >= 1, 'a crate down at the market drop');
 });
+
+/* MP-04-02e: beds upstairs (src/storeys.js): the export, nobody online, and a walk up the stair in sight */
+const floorBox = (id: string) => FD.storeys.find(st => st.id === id)!;
+const inBox = (b: number[], x: number, y: number) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+const sleepSpot = (f: { blocks: any[] }) => f.blocks.find(b => b[2] === 'sleep')![3][0] as number[];
+
+test('the export: the upper floors\' stairs, the beds upstairs on them, and the King\'s Rest\'s lodgers; a bed on no floor stops the boot', () => {
+  assert.ok(FD.storeys.length >= 5, 'floors ' + FD.storeys.length);
+  for (const st of FD.storeys) { assert.ok(COL.canStand(T.world, st.foot[0], st.foot[1]) && COL.canStand(T.world, st.landing[0], st.landing[1]), st.id); assert.ok(inBox(st.box, st.landing[0], st.landing[1]) && !inBox(st.box, st.foot[0], st.foot[1]), st.id); }
+  const up = FD.people.filter(f => FD.storeys.some(st => inBox(st.box, sleepSpot(f)[0], sleepSpot(f)[1])));
+  assert.ok(up.length >= 6, 'asleep upstairs: ' + up.map(f => f.id).join(', '));
+  const lodgers = FD.people.filter(f => f.prof === 'lodger'); assert.equal(lodgers.length, 3);
+  const inn = floorBox('kingsrest'); for (const f of lodgers) assert.ok(inBox(inn.box, sleepSpot(f)[0], sleepSpot(f)[1]), f.id + ' sleeps in a guest room of the King\'s Rest');
+  assert.equal(new Set(lodgers.map(f => sleepSpot(f).join())).size, 3, 'a bed each');
+  const bad = JSON.parse(JSON.stringify({ format: 1, world: FD.world, people: [up[0]], storeys: FD.storeys.filter(st => !inBox(st.box, sleepSpot(up[0])[0], sleepSpot(up[0])[1])) }));
+  assert.throws(() => checkTownsfolk(bad), /sleeps on no floor/);
+  assert.throws(() => checkTownsfolk({ format: 1, people: [], storeys: [{ id: 'x', foot: [1, 1], landing: [1, 1], box: [0, 0, 5, 5] }] }), /does not join/);
+});
+
+test('beds upstairs, nobody online: at night the sleepers are in their bedrooms upstairs, by day back down in the town', () => {
+  const { w, setHour } = world(3); w.openRealm('realm'); const F = folkOf(w);
+  const up = F.list.filter(f => F.floorOf(sleepSpot(f.d)[0], sleepSpot(f.d)[1]) >= 0); assert.ok(up.length >= 6);
+  for (const f of up) { assert.equal(f.act, 'sleep', f.d.id); assert.ok(F.floorOf(f.s.x, f.s.y) >= 0, f.d.id + ' upstairs at three'); }
+  setHour(14); steps(w, FOLK.thinkTicks + 1);
+  for (const f of up) assert.ok(F.floorOf(f.s.x, f.s.y) < 0, f.d.id + ' down in the town at two in the afternoon');
+  assert.equal(F.stats.walks, 0);
+});
+
+test('beds upstairs, seen: from the landing one watches a lodger come up the stair to bed, and go down in the morning', () => {
+  const lod = FD.people.find(f => f.prof === 'lodger')!, sb = lod.blocks.findIndex(b => b[2] === 'sleep'), prev = lod.blocks[(sb + lod.blocks.length - 1) % lod.blocks.length];
+  const inn = floorBox('kingsrest'), bed = sleepSpot(lod);
+  const { w, out, setHour } = world((prev[0] + ((prev[1] - prev[0] + 24) % 24) / 2) % 24); w.openRealm('realm'); const F = folkOf(w);
+  const f = F.list.find(o => o.d.id === lod.id)!; assert.ok(F.floorOf(f.s.x, f.s.y) < 0, 'down in the inn of an evening');
+  const me = join(w, inn.landing[0] + .6, inn.landing[1] + 1.2); steps(w, 2);
+  setHour((lod.blocks[sb][0] + .05) % 24);
+  let walkedUp = 0, tookStair = false;
+  for (let t = 0; t < 20 * 120 && !(f.act === 'sleep' && !f.goal && tookStair); t++) {
+    w.step(); if (!tookStair && F.floorOf(f.s.x, f.s.y) >= 0) { tookStair = true; assert.ok(Math.hypot(f.s.x - inn.landing[0], f.s.y - inn.landing[1]) < 3, 'up the stair to the landing, at ' + [f.s.x, f.s.y]); }
+    if (f.goal && F.floorOf(f.s.x, f.s.y) >= 0) { walkedUp++; assert.ok(COL.canStand(w.worldOf('realm'), f.s.x, f.s.y)); }
+  }
+  assert.ok(tookStair, 'took the stair'); assert.ok(walkedUp > 3, 'walked to the bed upstairs in sight (' + walkedUp + ' ticks)');
+  assert.ok(Math.hypot(f.s.x - bed[0], f.s.y - bed[1]) < FOLK.there + .1, 'at the bed, not ' + [f.s.x, f.s.y]); assert.equal(f.doing, 'sleep');
+  assert.ok(out.some(m => m[0] === me && m[1] === 'actor.enter' && m[2].nid === f.nid), 'one sees them arrive upstairs');
+  // the morning: down the stair (the walk from the bed to the landing seen, the rest unseen: there at once)
+  const nb = lod.blocks[(sb + 1) % lod.blocks.length]; setHour((nb[0] + .05) % 24);
+  let last = [f.s.x, f.s.y]; for (let t = 0; t < 20 * 60 && F.floorOf(f.s.x, f.s.y) >= 0; t++) { last = [f.s.x, f.s.y]; w.step(); }
+  assert.equal(F.floorOf(f.s.x, f.s.y), -1, 'down in the town'); assert.equal(f.act, nb[2]);
+  assert.ok(Math.hypot(last[0] - inn.landing[0], last[1] - inn.landing[1]) < FOLK.there + .1, 'by the stair: last seen upstairs at the landing, ' + last);
+});
+
+/* MP-04-02f: Mynoc's routines (src/mynoc-people.js mypDo): the apprentice's fetch round, the drill, the muster, the one-off lines and the ore runs */
+const byId = (w: World, id: string) => folkOf(w).list.find(f => f.d.id === id)!;
+
+test('the export: the forge apprentice fetches between two standable spots, and the muster call is the game\'s; bad steps stop the boot', () => {
+  const jory = FD.people.find(f => f.id === 'npc:jory-forge-apprentice')!; const l = jory.steps!.fetch;
+  assert.equal(l.length, 2); for (const p of l) assert.ok(COL.canStand(T.world, p[0], p[1]), 'standable ' + p);
+  assert.ok(Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]) > 2, 'a walk between the rack and the hearth');
+  assert.ok(FD.lines.mustercall && FD.lines.mustercall.length >= 2);
+  for (const k of ['handover', 'deliver', 'survey', 'campfire', 'wash']) assert.ok(FD.lines[k] && FD.lines[k].length, 'line ' + k);
+  const bad = JSON.parse(JSON.stringify({ format: 1, people: [Object.assign({}, jory, { steps: { fetch: [[1, 1]] } })] }));
+  assert.throws(() => checkTownsfolk(bad), /bad steps/);
+});
+
+test('ore runs, nobody online: the miners fill the camp, the carter loads it, weighs it in and takes some on to the forge yard', () => {
+  const { w } = workWorld(9); w.openRealm('realm'); const F = folkOf(w);
+  for (let t = 0; t < 20 * 75; t++) w.step();
+  assert.ok(F.ore.camp >= FOLK.carry, 'a Mynoc miner left the haul at the camp: ' + F.ore.camp);
+  assert.ok(F.stats.walks === 0);
+  const { w: w2, setHour } = world(5.75); w2.openRealm('realm'); const G = folkOf(w2), garth = byId(w2, 'npc:garth-ore-carter');
+  assert.equal(garth.act, 'home'); G.ore.camp = 30;
+  setHour(6.5); steps(w2, FOLK.thinkTicks + 1);
+  assert.equal(garth.act, 'cartload'); assert.equal(garth.carry, FOLK.cartLoad, 'a full cart'); assert.equal(G.ore.camp, 30 - FOLK.cartLoad);
+  setHour(7.4); steps(w2, FOLK.thinkTicks);
+  assert.equal(garth.act, 'cartweigh'); assert.equal(garth.carry, 0); assert.equal(G.ore.ore, FOLK.cartLoad, 'weighed in');
+  setHour(8.1); steps(w2, FOLK.thinkTicks);
+  assert.equal(garth.act, 'cartforge'); assert.equal(G.ore.forge, FOLK.cartForge); assert.equal(G.ore.ore, FOLK.cartLoad - FOLK.cartForge);
+  // the next run reloads only what the camp has, and the forge yard takes at most once in ten minutes
+  setHour(10.5); steps(w2, FOLK.thinkTicks); assert.equal(garth.carry, 6, 'what was left at the camp');
+  assert.equal(G.stats.loads, 2); assert.equal(G.stats.walks, 0, 'nobody walked: nobody saw');
+});
+
+test('Mynoc seen: the apprentice walks his fetch round, recruits swing at the drill, the carter\'s cart is told, a line on arrival in earshot', () => {
+  const { w, out, setHour } = world(10); w.openRealm('realm'); const F = folkOf(w);
+  const jory = byId(w, 'npc:jory-forge-apprentice'), l = jory.d.steps!.fetch; assert.equal(jory.act, 'fetch');
+  const me = join(w, l[0][0] + .5, l[0][1] + 1); steps(w, 2);
+  const visits = new Set<number>(); let walked = 0;
+  for (let t = 0; t < 20 * 40; t++) { w.step(); if (jory.goal) { walked++; assert.ok(COL.canStand(w.worldOf('realm'), jory.s.x, jory.s.y)); } else l.forEach((p, i) => { if (Math.hypot(jory.s.x - p[0], jory.s.y - p[1]) < FOLK.there) visits.add(i); }); }
+  assert.equal(visits.size, 2, 'at the rack and at the hearth'); assert.ok(walked > 5, 'walked in sight'); assert.ok(F.stats.fetches >= 2);
+  // the drill: a recruit's swings are told to one who sees them, nobody else
+  const rook = byId(w, 'npc:rook-recruit'); assert.equal(rook.act, 'drill');
+  const near = COL.nearestStand(T.world, rook.s.x + 2, rook.s.y + 1, 6)!; me.s.x = near.x; me.s.y = near.y; (w as any).place(me); steps(w, 20 * 12);
+  const swings = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === rook.nid && m[2].swing === 1);
+  assert.ok(swings.length >= 2, 'swings ' + swings.length);
+  // the carter: at a cart block his payload carries the load, and a change of it is told
+  const garth = byId(w, 'npc:garth-ore-carter'); setHour(9); steps(w, FOLK.thinkTicks + 1);
+  const gp = COL.nearestStand(T.world, garth.s.x + 1.5, garth.s.y + 1, 6)!; me.s.x = gp.x; me.s.y = gp.y; (w as any).place(me); steps(w, 2);
+  const enter = out.filter(m => m[0] === me && m[1] === 'actor.enter' && m[2].nid === garth.nid).pop();
+  assert.ok(enter && enter[2].cart === 0 && /^cart/.test(enter[2].act), 'the cart, empty, at the pull-off');
+  F.ore.camp = 12; setHour(10.2); out.length = 0;
+  for (let t = 0; t < 20 * 120 && garth.carry === 0; t++) w.step();
+  assert.equal(garth.carry, 12); assert.ok(out.some(m => m[0] === me && m[1] === 'folk' && m[2].nid === garth.nid && m[2].cart === 12), 'the loaded cart is told');
+  // a one-off line on arrival: the courier waiting at the weigh house says it once in earshot
+  const pim = byId(w, 'npc:pim-courier'), wait = pim.d.blocks.find(b => b[2] === 'wait')!;
+  me.s.x = wait[3][0][0] + .8; me.s.y = wait[3][0][1] + .8; const st = COL.nearestStand(T.world, me.s.x, me.s.y, 4)!; me.s.x = st.x; me.s.y = st.y; (w as any).place(me);
+  setHour(15.4); steps(w, 2); out.length = 0; setHour(wait[0] + .05);
+  for (let t = 0; t < 20 * 90 && !(pim.act === 'wait' && !pim.goal); t++) w.step(); steps(w, 2);
+  const said = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === pim.nid && m[2].say);
+  assert.equal(said.length, 1, 'one line, once'); assert.ok(FD.lines.wait.includes(said[0][2].say));
+});
