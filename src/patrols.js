@@ -28,11 +28,11 @@ const patLive = m => !!m && !m.gone && !m.dead && m.hp > 0;
 function patRoads() { if (!PATROL.roads) PATROL.roads = Object.entries(ANN.roads || {}).map(([k, v]) => ({ k, pts: SIM.densify(v, 4) })).filter(r => r.pts.length > 1); return PATROL.roads; }
 function patBlocked(x, y) { const tx = Math.floor(x), ty = Math.floor(y), t = tAt(tx, ty); return protAt(tx, ty) || !!BLK[t] || t === T.WA; }
 /* the route for one trip from camp c: the road nearest the trail end, a random direction; the waypoints snapped to walkable ground */
-function patRoute(c, kind, along) {
+function patRoute(c, kind, along, dir) {   // dir: +1 / -1 down the road (the server's export asks for both, src/online.js); left out, a coin toss
   const s = c.site, j = s && s.join ? { x: s.join[0] + .5, y: s.join[1] + .5 } : null; if (!j) return null;
   let best = null, bd = Infinity; for (const r of patRoads()) for (const p of r.pts) { const d = Math.hypot(p[0] - j.x, p[1] - j.y); if (d < bd) { bd = d; best = r; } }
   if (!best) return null;
-  const rt = SIM.patrolRoute(best.pts, j, along || PATROL_ALONG[kind] || 100, patR() < .5 ? -1 : 1, patBlocked, PATROL.cfg); if (!rt) return null;
+  const rt = SIM.patrolRoute(best.pts, j, along || PATROL_ALONG[kind] || 100, dir || (patR() < .5 ? -1 : 1), patBlocked, PATROL.cfg); if (!rt) return null;
   const pts = []; for (const p of rt.pts) { const sp = navSnap(Math.floor(p.x), Math.floor(p.y), 4), q = { x: sp[0] + .5, y: sp[1] + .5 }; if (!patBlocked(q.x, q.y) && canStand({ kind: 'mon' }, q.x, q.y)) pts.push(q); }
   return pts.length > 1 ? { road: best.k, pts, dir: rt.dir } : null;
 }

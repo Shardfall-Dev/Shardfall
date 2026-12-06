@@ -119,7 +119,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | Market (stock, prices, purses) | OFFLINE_ONLY | needs `SIM.mkt*` (merged offline) |
 | Townsfolk homes and schedules, Abeerdoom life, inns, upper floors | PARTIAL (MP-04-02) | the scheduled townsfolk keep their day online and walk it near players ([TOWNSFOLK.md](TOWNSFOLK.md)); not yet: fear, chairs, talk, upper floors |
 | Guards, law, criminals | OFFLINE_ONLY | |
-| Camps, patrols, ambushes, adventurers, expeditions, trader | OFFLINE_ONLY | wild spawners exist; camp AI does not |
+| Camps, patrols, ambushes, adventurers, expeditions, trader | PARTIAL (MP-04-04a) | camp strength and clearance online (a cleared camp stays silent, then trickles back; saved, caught up); sorties, patrols, ambushes, adventurers, expeditions and the trader still offline |
 | Resource nodes (ore veins incl. `SF.DUNGEON_ORE`, trees, fish) | OFFLINE_ONLY | |
 | Dungeons (6), bosses, Reduced gore option | OFFLINE_ONLY | |
 
