@@ -45,6 +45,9 @@ export interface Species {
   /* MP-05-06: magic numbers (game.js MON): the circle of a creature's own ranged spell (the ash wisp's fire), its Resisting
      Spells (else diff − 15) and its mind for a Mindburst (else 20 + 0.6 diff) */
   magic?: number; resist?: number; int?: number;
+  /* MP-04-04c (game.js MON hideChance / hide): the chance it lies hidden when it comes into the world or gets home, and what
+     Detecting Hidden must beat to find it (else 0.8 of its difficulty) */
+  hideChance?: number; hide?: number;
   /* MP-05-03b: venom (game.js MON poison: [tier, chance]), rolled on a blow of its own that wounds a character */
   poison?: [number, number];
   loot?: Record<string, number[]>; purse?: number[]; rare?: [string, number][];
@@ -152,6 +155,10 @@ export interface Creature {
      from there, not from home); when it last ate (a predator hunts again once its meal is spent) and until when it feeds at a kill;
      when a fight it was in was last settled at a distance. Not saved. */
   trip?: Trip; anchor?: { x: number; y: number } | null; fedAt: number; wildThinks: number; inView: number; feed?: { x: number; y: number; until: number }; settledAt?: number;
+  /* MP-04-04c (game.js m.hidden): lying hidden. Nobody is shown it, no character can target it; it springs an ambush on a character
+     who comes within AMBUSH_RANGE, and a blow, Detecting Hidden or Unveil brings it out. Saved with the population (the game's flag).
+     shout: a word it calls as it comes out ('Ambush!'), shown with it to those who meet it until then (population clock). */
+  hidden: boolean; shout?: { text: string; until: number };
 }
 /* the population's row in game.world_state (key 'population', version 1) */
 export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number; camps?: Record<string, CampSave> }
@@ -179,6 +186,9 @@ const HUNT_TRIP = { kind: 'hunt', every: [240, 420], size: 3 };
    P.VIEW_RADIUS 40, and a margin; src/tiers.js tier A); beyond it trips hop and fights are settled. Checked every SEEN_EVERY ticks. */
 const SEEN_RADIUS = 46, SEEN_EVERY = 10;
 const TRIP_PACE = .55, FAR_FROM_HOME = 25, PACK_REACH = 48;   // PACK_REACH: a pack's members answer their leader within this
+/* MP-04-04c (game.js aiMon): a hidden creature springs on an enemy character within this, winding its blow up at once */
+export const AMBUSH_RANGE = 2.4;
+const SHOUT_FOR = 1.5;   // seconds an ambusher's shout is still shown to someone who only now meets it
 
 /* the world clock: hour of day from wall-clock seconds since EPOCH, by SIM.newClock (a 120-minute day, 09:00 at the epoch) */
 export const CLOCK_EPOCH_MS = Date.UTC(2026, 10, 28);
@@ -208,13 +218,16 @@ export class Population {
   stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
     /* MP-04-04b: trips sent by kind, trips home, trips whose leader fell, waypoints skipped; creature-against-creature fights begun
        (hunts: a predator after prey), fights settled at a distance and who died or fled in them */
-    trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0 };
+    trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0,
+    /* MP-04-04c: creatures that went into hiding, came out of it, and ambushes sprung on characters */
+    hid: 0, unhid: 0, ambushes: 0 };
   /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
      (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
   readonly trips = new Map<string, Trip>();
   private sortieAt = new Map<string, number>();
   private grounds = new Map<string, { x: number; y: number; n: number; key: string }[]>();
   private prng: SimRng;
+  private hrng: SimRng;   // MP-04-04c: whether one hides draws from its own stream ('hiding'), so no other dice move
   private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
 
@@ -225,6 +238,7 @@ export class Population {
     for (const d of data.camps || []) this.camps.set(d.id, this.newCamp(d));
     for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
     this.prng = SIM.stream(seed, 'patrols:' + realmId);
+    this.hrng = SIM.stream(seed, 'hiding:' + realmId);
     for (const id of this.camps.keys()) this.sortieAt.set(id, 60 + this.prng() * 120);   // ecology.js ecoGenerate: the first trip a minute or three in
   }
   private newCamp(d: CampDef, saved?: Parameters<SimApi['newCamp']>[1]): Camp { return Object.assign(this.SIM.newCamp({ id: d.id, cap: d.cap, recover: d.recover, trickle: d.trickle }, saved), { def: d }); }
@@ -309,7 +323,7 @@ export class Population {
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
       st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0,
-      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
+      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined, hidden: false, shout: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
   /* one spawn at a spawner: a creature, or its pack behind a leader, up to the cap. Returns how many came. */
@@ -319,6 +333,7 @@ export class Population {
     for (let i = 0; i < n; i++) {
       const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
       const c = this.born(s, ok ? px : x, ok ? py : y, Math.floor(this.rng() * 8), x, y, leader);
+      if (c.d.hideChance && this.hrng() < c.d.hideChance) c.hidden = true;   // MP-04-04c (ecology.js spawnTick): some lie hidden from the start
       if (!leader && n > 1) leader = c;
       this.stats.spawned++; this.campJoined(s);
     }
@@ -399,7 +414,8 @@ export class Population {
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
       else {
-        if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
+        if (c.hidden && this.ambush(c)) { /* MP-04-04c: it sprang out of hiding and winds its blow up at once */ }
+        else if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
       const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? 4 : 1);   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
@@ -496,7 +512,7 @@ export class Population {
       if (o === c || o.dead || o.pet || o.practice) return; if (o.type === c.type) { kin++; return; }
       if (!this.ties(c, o)) return;   // nothing between these two kinds: no need to look
       const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y);
-      const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, o.s.x, o.s.y), moving: o.speed > 1.2, noisy: this.t - o.lastHurt < 3 || (this.preys(d, o) && hungry), hidden: false });
+      const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, o.s.x, o.s.y), moving: o.speed > 1.2, noisy: this.t - o.lastHurt < 3 || (this.preys(d, o) && hungry), hidden: o.hidden });   // MP-04-04c: one lying hidden is harder to sense
       if (!sensed) return;
       const near = 1 - Math.min(1, dd / (rng.sight + 1)), hunted = this.preys(o.d, c), fo = o.d.f || 'wildlife', f = d.f || 'wildlife';
       if (hunted || (d.temper === 'timid' && dd < (d.flight || 6) && (this.factions.hostile(f, fo) || fo !== f))) offer(o, 'flee', (1 - cour) * (.7 + .4 * (1 - dd / ((d.flight || 6) + rng.sight))));
@@ -597,7 +613,9 @@ export class Population {
         c.act = 'fleeing'; break;
       }
       case 'return': {   // home, or (MP-04-04b) back to where it left its trip or its meal
-        if (homeD < 1.2) { c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; } break; }
+        if (homeD < 1.2) { c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; }
+          if (!c.trip && !c.pet && d.hideChance && this.hrng() < d.hideChance) this.conceal(c);   // MP-04-04c (game.js aiMon 'return'): home again, it may hide
+          break; }
         const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, base.x, base.y, d.speed);
         if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) { c.wStuck += STEP * this.mul; if (c.wStuck > 4) { if (c.anchor) c.anchor = { x: c.s.x, y: c.s.y }; else c.home = { x: c.s.x, y: c.s.y }; c.wStuck = 0; } }   // cannot get there from here: this will do
         c.act = 'returning'; break;
@@ -608,6 +626,7 @@ export class Population {
   /* ecoIdle: follow the leader, sleep, or roam the territory by activity hours */
   private idle(c: Creature, period: string) {
     const d = c.d, act = this.activity(c, period); const L = c.leader;
+    if (c.hidden && !c.trip) { c.act = 'hiding'; return; }   // MP-04-04c (game.js aiMon 'idle'): one lying hidden at home keeps still
     if (c.feed) { if (this.t > c.feed.until) c.feed = undefined; else { if (Math.hypot(c.feed.x - c.s.x, c.feed.y - c.s.y) > .9) this.stepTo(c, c.feed.x, c.feed.y, d.speed * .4); c.act = 'feeding'; return; } }   // MP-04-04b: at its kill
     if (c.trip && c.trip.leader === c) { if (this.seen(c)) this.tripStep(c, period); else c.act = c.trip.kind + ' (on its way)'; return; }   // out of sight the trip hops (tripAdvance)   // MP-04-04b: a trip's leader walks its route; the rest follow it
     if (L && this.creatures.has(L)) {
@@ -691,7 +710,31 @@ export class Population {
     return null;
   }
   private tripWaitAct(tr: Trip) { return tr.kind === 'hunt' ? 'on the hunting ground' : tr.kind === 'haunt' ? 'haunting the road' : tr.kind === 'lurk' ? 'lying in wait by the road' : tr.kind === 'scout' ? 'watching the road' : 'looking around'; }
-  private tripBack(tr: Trip) { const from = tr.phase === 'wait' ? tr.pts.length - 1 : tr.i; tr.back = tr.pts.slice(0, Math.max(0, from)).reverse(); tr.phase = 'back'; tr.i = 0; tr.legAt = this.t; tr.walk = 0; }
+  private tripBack(tr: Trip) { const from = tr.phase === 'wait' ? tr.pts.length - 1 : tr.i; tr.back = tr.pts.slice(0, Math.max(0, from)).reverse(); tr.phase = 'back'; tr.i = 0; tr.legAt = this.t; tr.walk = 0; this.tripHide(tr, false); }
+  /* MP-04-04c (src/patrols.js patSortieStep / patBack, ecology.js ecoSortieStep): bandits lying in wait by the road (and a short
+     sortie of a kind that hides) hide while they wait; walking back, or the trip ending, brings them all out */
+  private tripHide(tr: Trip, on: boolean) {
+    for (const o of tr.was.keys()) if (o.trip === tr && this.creatures.has(o) && o.hidden !== on) { if (on) this.conceal(o); else this.reveal(o); }
+  }
+  /* ---------- MP-04-04c: hidden creatures (game.js m.hidden, aiMon's ambush) ---------- */
+  conceal(c: Creature) { if (c.hidden || c.dead || c.pet) return; c.hidden = true; c.shout = undefined; this.stats.hid++; }
+  /* out of hiding: everyone in view is shown it at the next tick. Returns whether it was hidden. */
+  reveal(c: Creature) { if (!c.hidden) return false; c.hidden = false; this.stats.unhid++; return true; }
+  /* the word an ambusher called, while it is still news (the population's clock) */
+  shoutOf(c: Creature) { return c.shout && c.shout.until > this.t ? c.shout.text : undefined; }
+  /* game.js aiMon: a hidden creature with an enemy character (not a ghost, not hidden) within AMBUSH_RANGE springs out at the
+     nearest, shouting, and winds its blow up at once; out on a trip, the whole party comes out with it (ecoSortieEnd) */
+  private ambush(c: Creature): boolean {
+    const d = c.d; if (c.state === 'tele' || c.state === 'rec' || c.practice || c.summon || !this.enemyOfPlayers(d)) return false;
+    let best: PlayerView | null = null, bd = AMBUSH_RANGE;
+    this.host.playersNear(this.realmId, c.s.x, c.s.y, AMBUSH_RANGE, p => { if (p.ghost || p.hidden) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y); if (dd < bd) { bd = dd; best = p; } });
+    const p = best as PlayerView | null; if (!p) return false;
+    this.reveal(c); c.shout = { text: 'Ambush!', until: this.t + SHOUT_FOR }; this.stats.ambushes++;
+    if (c.trip) { if (c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; this.tripHide(c.trip, false); }   // out on a trip, it fights from where it lay
+    c.state = 'tele'; c.st = this.t; c.mode = 'melee'; c.target = p.nid; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'springing an ambush'; c.why = 'ambush'; c.seenAt = this.t;
+    this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 });
+    return true;
+  }
   /* where the trip's leader is headed now: a waypoint, home, or nowhere (waiting); moves the phase on as legs run out */
   private tripGoal(tr: Trip, night: boolean): { x: number; y: number } | null {
     const L = tr.leader, cfg = this.SIM.PATROL_CFG;
@@ -699,7 +742,7 @@ export class Population {
     if (tr.phase === 'wait') { if (this.t > tr.until) this.tripBack(tr); else return null; }
     if (tr.phase === 'out' || tr.phase === 'back') {
       const list = tr.phase === 'out' ? tr.pts : tr.back, g = list[tr.i];
-      if (!g) { if (tr.phase === 'out') { tr.phase = 'wait'; tr.until = this.t + tr.wait; return null; } tr.phase = 'home'; tr.legAt = this.t; tr.walk = 0; }
+      if (!g) { if (tr.phase === 'out') { tr.phase = 'wait'; tr.until = this.t + tr.wait; if (tr.kind === 'lurk' || (tr.kind === 'scout' && L.d.hideChance)) this.tripHide(tr, true); return null; } tr.phase = 'home'; tr.legAt = this.t; tr.walk = 0; }
       else if (this.t - tr.legAt > cfg.legTime) { tr.i++; tr.legAt = this.t; tr.walk = 0; this.stats.tripSkips++; return this.tripGoal(tr, night); }   // a waypoint it cannot reach never strands the patrol
       else return g;
     }
@@ -741,7 +784,7 @@ export class Population {
     if (this.trips.get(tr.camp) === tr) this.trips.delete(tr.camp);
     if (why === 'home') this.stats.tripsHome++; else if (why === 'fallen') this.stats.tripsFallen++;
     for (const [o, was] of tr.was) {
-      if (o.trip !== tr) continue; o.trip = undefined; o.leader = was && this.creatures.has(was) ? was : null;
+      if (o.trip !== tr) continue; o.trip = undefined; o.leader = was && this.creatures.has(was) ? was : null; this.reveal(o);   // MP-04-04c: ecoSortieEnd, nobody stays hidden
       o.anchor = o.state === 'idle' || o.state === 'return' ? null : { x: o.s.x, y: o.s.y };
       if (o.state === 'idle' && Math.hypot(o.s.x - o.home.x, o.s.y - o.home.y) > FAR_FROM_HOME) { o.state = 'return'; o.why = 'back from a trip'; }
     }
@@ -850,6 +893,7 @@ export class Population {
   /* damage from a character's blow (game.js damageMon / killMon / provoke / ecoHurt). Returns true when it killed the creature. */
   hurt(c: Creature, dmg: number, from: PlayerView): boolean {
     if (c.dead) return false; c.lastHurt = this.t; c.seenAt = this.t;
+    this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
@@ -968,7 +1012,7 @@ export class Population {
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
     for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && l && !packNo.has(l)) packNo.set(l, ++n); }
     const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
-      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c) }));
+      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden }));   // MP-04-04c: the save keeps who lies hidden (the game's flag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
     const camps: Record<string, CampSave> = {};
@@ -1012,6 +1056,7 @@ export class Population {
       if (!this.host.claimId(this.realmId, r.id)) { drop('id taken'); continue; }
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
+      c.hidden = !!r.hidden;   // MP-04-04c
       c.hp = Math.min(c.max, r.hp); if (c.hp < c.max || Math.hypot(x - r.hx, y - r.hy) > FAR_FROM_HOME) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight; one saved out on a trip walks home (ecoRestore)
       if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)
       if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }
