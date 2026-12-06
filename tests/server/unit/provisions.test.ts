@@ -53,7 +53,6 @@ test('Conjure Rations, Night Sight and Restore Life are online; their effects pr
   for (const e of ['provision', 'vision', 'resurrection']) assert.ok(ONLINE_EFFECTS.has(e), e);
   const ch = mage(), c = newCasting();
   for (const id of BOOK) assert.equal(refusePrep(SF, ch, MG.SPELL[id], false, 100, c, 0, false), null, id);
-  assert.match(refusePrep(SF, ch, MG.SPELL['magery.44'], false, 100, c, 0, false)!, /not online yet/, 'Veil of Invisibility is not');
 });
 
 test('the rations: one of three foods with equal odds, within the carrying capacity', () => {

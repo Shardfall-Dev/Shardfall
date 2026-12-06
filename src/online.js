@@ -731,7 +731,7 @@ function owSummonNews(p, a, t, me) {
 /* ---------- online combat (Server Combat v1): the server swings and strikes; the client shows what it was told ---------- */
 const owEnt = nid => nid === (ONW && ONW.nid) ? P : ONW && ONW.remotes.get(nid);
 function owVitals(y) {
-  const W = ONW, was = P.ghost; P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0;   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
+  const W = ONW, was = P.ghost; P.hp = y.hp; if (Number.isFinite(y.mana)) P.mana = y.mana; /* MP-05-06: mana is the server's */ if (y.hpMax) P.max = y.hpMax; P.ghost = !!y.ghost; P.armed = !!y.armed; const fresh = performance.now() - (ONW.warAt || 0) < 1500; if (typeof y.war === 'boolean' && !fresh) { if (P.war !== y.war) { P.war = y.war; P.drawn = y.war; } } else if (fresh) { if (!P.war) P.armed = false; } else if (P.armed) P.war = true; if (P.ghost) P.war = false; P.hidden = !!y.hid; P.stepBudget = y.hid ? (y.qs || 0) : 0; if (y.iv || (P.mg && P.mg.invis)) (P.mg || (P.mg = {})).invis = y.iv ? GT + y.iv : 0;   /* MP-05-06b: iv, the veil's seconds left (magicChips: 'invisible') */   /* MP-05-08a: hidden is the server's */ // v0.81: the server's stance wins, except just after a local toggle (a state sent before the server heard it)
   if (P.armed && (!P.sel || P.sel.nid !== y.armed)) { const e = W.remotes.get(y.armed); if (e) P.sel = e; }
   if (P.ghost !== was) { W.ctx = Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: P.ghost }); if (!P.ghost) { P.ghostAt = 0; log('You are restored to life at 25% health.', '#ffe08a'); try { snd('player.revive'); } catch (e) { } } else P.ghostAt = GT; owBar(); refreshHud(); }
 }
@@ -973,6 +973,7 @@ function owSpell(p) {   // what the caster hears about its own spell
   const sp = SF.SPELL[p.id], n = sp ? sp.n : 'The spell';
   if (owTravelPhase(p, sp)) return;   // MP-05-06b: a held rune spell opens the rune panel, a held Blink Step aims at the ground
   if (owChestPhase(p, sp)) return;   // MP-05-06b: a held chest spell aims at a chest
+  if (owUnveilPhase(p, sp)) return;   // MP-05-06b: a held Unveil aims at the ground
   if (p.ph === 'prep') { P.prep = { sp, t0: GT, t1: GT + (p.dur || sp.prep), x0: P.x, y0: P.y, scroll: !!p.scroll, online: true }; P.held = null; return; }
   if (p.ph === 'held') { P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { } if (sp.effect === 'melee_ward' || sp.effect === 'spell_ward') return;   /* the wards go off as they are held (magic.js prepTick); the server releases them */ if (sp.id === 'magery.56') openPanel('mform');   /* MP-05-06b: Borrowed Form asks for a shape (or tap yourself: the last one) */ log(`${n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap a ${sp.tgt === 'friend' ? 'person (or yourself)' : sp.tgt === 'anchor' ? 'person, a creature or yourself at the centre' : sp.tgt === 'self' ? 'yourself (or tap the spell again)' : sp.tgt === 'ghost' ? 'ghost within 2 m' : 'creature'} to release; Esc lets it go.`, '#ffe08a'); return; }
   P.prep = null; if (p.ph !== 'released') P.held = null; else { P.held = null; try { playOnce('CastRelease', 0); if (sp.delay) snd('magic.release', { key: 'P' }); } catch (e) { } }
@@ -1047,6 +1048,13 @@ function owMagicEvent(p, a, t) {   // what everyone in view sees: the chant, a f
     if (!p.poison) { floater(t.x, t.y, 'resists', '#c8c8c8'); if (a === P) log(`${t === P ? 'You resist' : t.name + ' resists'} ${sp ? sp.n : 'the poison'}.`, '#c8a0ff', 'combat'); return; }
     floater(t.x, t.y, 'poisoned', '#5bd65b');
     if (a === P) log(`${sp ? sp.n : 'Poison'} → ${t === P ? 'you' : t.name}: tier ${p.poison}${p.resisted ? ' (resisted)' : ''}`, '#7be07b', 'combat');
+    return;
+  }
+  /* MP-05-06b: Veil of Invisibility (the shimmer before the veiled one leaves your view) and Unveil (the eye's ring) */
+  if (p.k === 'spell' && p.veil !== undefined) { if (!t) return; try { if (sp) spellSnd(sp, t); } catch (e) { } floater(t.x, t.y, 'shimmers', '#c8e0ff'); FX.push({ k: 'puff', x: t.x, y: t.y, t0: GT, dur: .6 }); if (a === P && t !== P) log((t.name || 'They') + ' fades from sight.', '#c8e0ff'); return; }
+  if (p.k === 'spell' && p.unveil !== undefined) {
+    if (Number.isFinite(p.x)) { FX.push({ k: 'ring', x: p.x, y: p.y, c: '#fff0a0', t0: GT, dur: 1 }); try { if (sp) spellSnd(sp, { x: p.x, y: p.y }); } catch (e) { } }
+    if (a === P) log(p.unveil ? `Unveil exposes ${p.unveil} hidden ${p.unveil > 1 ? 'people' : 'person'}.` : 'Unveil finds nothing hidden.', p.unveil ? '#ffe08a' : undefined);
     return;
   }
   /* MP-05-06b: Conjure Rations, Night Sight, Restore Life */
@@ -1453,6 +1461,15 @@ function owChestEnter(p) {
 /* MP-05-06b, the chest spells (server/src/world/containers.ts): Rune Trap, Unravel Trap, Arcane Lock, Open Seal and Far Hand aim
    at a chest like a ground spell (AIM, with the range ring) and send the point; the server finds the chest, and everyone in view
    sees what happened (spell { chest: [x, y], res }) with the game's own rings and lines (src/magic.js chestSpell). */
+/* MP-05-06b: Unveil aims at a point on the ground like Blink Step (the second tap on the spell centres it on you) */
+function owUnveilPhase(p, sp) {
+  if (!sp || sp.effect !== 'detection') return false;
+  if (p.ph !== 'prep' && p.ph !== 'held') { if (AIM && AIM.kind === 'blink') AIM = null; return false; }
+  if (p.ph !== 'held') return false;
+  P.prep = null; P.held = { sp, t0: GT, until: GT + (p.hold || SF.MAGERY.HOLD), online: true }; try { snd('magic.prepare', { key: 'P' }); } catch (e) { }
+  AIM = { kind: 'blink', r: sp.radius || 3, range: sp.range || SF.SPELL_RANGE, fn: pt => { if (!P.held || P.held.sp !== sp) { AIM = null; return; } owSend('cast', { op: 'release', x: Math.round(pt.x * 100) / 100, y: Math.round(pt.y * 100) / 100 }); } };
+  log(`${sp.n} is held for ${p.hold || SF.MAGERY.HOLD} s. Tap the ground within ${AIM.range} m to sweep ${AIM.r} m around it; Esc lets it go.`, '#ffe08a'); return true;
+}
 const OW_CHEST_TGT = new Set(['container', 'object']);
 function owChestPhase(p, sp) {
   if (!sp || !OW_CHEST_TGT.has(sp.tgt)) return false;
