@@ -36,7 +36,7 @@ import { Population, type Creature, type CreatureHost, type PlayerView, type Pop
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
-import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
+import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { Purses } from './purses';   // D-03
 import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
@@ -196,6 +196,7 @@ export class World {
      as offline (not a restart: the longest is 15 s). And the creatures that bleed from a weapon proc, ticked by procStep. */
   private procCds = new Map<string, any>();
   private bleeding = new Set<Creature>();
+  private bleedingPc = new Set<Actor>();   // the PvP law, part 3b: characters with a weapon proc's bleed running or a Concussion's mana cap
   private venomed = new Set<Creature>();   // MP-05-06b: creatures under Inflict Poison, ticked by venomStep
   private grid = new Map<number, Set<Body>>();
   readonly populations = new Map<string, Population>();
@@ -487,7 +488,8 @@ export class World {
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}) }; }   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
-  selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
+  selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0, ...(a.s.sl && a.s.sl > (a.s.t || 0) ? { sl: a.s.sl } : {}),   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
+   
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
     ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)) } : {}) } : {}),   // your notoriety, and a criminal's seconds left
     mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
@@ -518,7 +520,7 @@ export class World {
         if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
-      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
+      if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.bleedingPc.size) this.guard('procsPc', () => this.procStepPc(), () => { for (const v of this.bleedingPc) { if (v.wfx) v.wfx.bleed = []; if (v.ch) delete v.ch.manaMul; } this.bleedingPc.clear(); }); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
       if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); if (this.fires.size && this.tick % 4 === 0) this.guard('camps', () => this.campStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
@@ -776,7 +778,7 @@ export class World {
     for (const f of later) f();
   }
   /* game.js cleaveFoes: creatures already fighting this character, near it and near the first target, in sight (never a bystander) */
-  private cleaveFoes(a: Actor, p: Population, t: Creature, reach: number, n: number) {
+  private cleaveFoes(a: Actor, p: Population, t: { s: { x: number; y: number } }, reach: number, n: number) {
     const out: Creature[] = [];
     this.host.creaturesNear(a.realmId, t.s.x, t.s.y, 2, o => {
       if (out.length >= n || o === t || o.dead || o.pet || o.hidden || o.target !== a.nid) return;
@@ -1075,17 +1077,20 @@ export class World {
   }
   /* the area lands: one event for the blast (spell { a, t: anchor, id, x, y, r, area: victims, pool }), then each creature's share as
      a spell's impact (spellOnCreature: its resist, the caster's focus, its ward). A pool with nobody inside is lost, as offline. Other
-     characters inside are left out until the PvP contract (MP-07-00), and so is the caster. */
+     characters inside share it as magic.js areaPool does (livingNear: everyone but the caster): each share is an attack under the law
+     (the PvP law, part 3b; a Greenhand is never touched and never touches). The caster is left out, as offline. */
   private landArea(i: Impact) {
     const a = i.a, sp = i.sp, ar = i.area!, p = this.populations.get(a.realmId);
     if (!this.actors.has(a.characterId) || a.ghost) return;
     const cs: Creature[] = [];
     if (p) this.host.creaturesNear(a.realmId, ar.x, ar.y, ar.r, b => { const c = b as Creature; if (!c.dead && !c.pet && Math.hypot(c.s.x - ar.x, c.s.y - ar.y) <= ar.r + 1e-6 && p.los(ar.x, ar.y, c.s.x, c.s.y)) cs.push(c); });
-    const { pool, base } = areaBases(this.SF, sp, i.M, cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), this.crng);
-    this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length, pool: pool || undefined });
-    if (!cs.length) return;
+    const ps = this.othersNear(a, a.realmId, ar.x, ar.y, ar.r, true);   // the PvP law, part 3b
+    const { pool, base } = areaBases(this.SF, sp, i.M, [...cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), ...ps.map(o => ({ nid: o.nid, dist: Math.hypot(o.s.x - ar.x, o.s.y - ar.y), hp: o.hp }))], this.crng);
+    this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length + ps.length, pool: pool || undefined });
+    if (!cs.length && !ps.length) return;
     a.lastCombat = this.now;
     for (const c of cs) if (!c.dead) this.spellOnCreature(a, sp, p!, c, base.get(c.nid) ?? 0, i.M, i.E);
+    for (const o of ps) if (!o.ghost && this.actors.get(o.characterId) === o) { this.lawTouch(a, o); this.spellOnCharacter(a, sp, o, base.get(o.nid) ?? 0, i.M, i.E); }
   }
   private launch(a: Actor, sp: any, to: Impact['to'], tx: number, ty: number, o: { M: number; E: number; base?: number; mode?: string; back?: boolean; none?: boolean }) {
     if (o.none) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: to.nid, id: sp.id, none: true }); return; }
@@ -1108,16 +1113,19 @@ export class World {
     if (victim.kind === 'player') {
       const v = this.byNid.get(victim.nid); if (!v || !v.ch || v.ghost || v.realmId !== a.realmId) return;
       if (!i.back && Math.hypot(v.s.x - i.lx, v.s.y - i.ly) > 20) return;   // took a stair meanwhile
-      const base = i.base ?? MG.rollBase(sp.id, i.M, this.crng);
-      const r = spellHit(SF, sp, base, { M: i.M, E: i.E, R: SF.SK.value(v.ch, 'resistingspells'), mode: i.mode }, this.crng, v.ch, now);
-      this.learned(v, r.learned);
-      this.event(v.realmId, v.s.x, v.s.y, { k: 'spell', a: a.nid, t: v.nid, id: sp.id, dmg: r.applied, resisted: r.resisted || undefined, hp: Math.max(0, Math.ceil(v.hp - r.applied)), back: i.back || undefined });
-      if (r.applied > 0) this.damagePlayer(v, r.applied, i.back || v === a ? 'own spell' : shownName(a.mg as Guise, a.info.name), v === a ? null : a);   // PvP: who harmed it (a murder report)
+      this.spellOnCharacter(a, sp, v, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode, i.back);
       return;
     }
     const t = this.creatureOf(a, victim.nid); if (!t) return;
     const { p, c } = t; if (Math.hypot(c.s.x - i.lx, c.s.y - i.ly) > 20) return;
     this.spellOnCreature(a, sp, p, c, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode);
+  }
+  /* a spell's impact on a character (magic.js spellHit): its Resisting Spells, the caster's focus; v === a or back: its own spell */
+  private spellOnCharacter(a: Actor, sp: any, v: Actor, base: number, M: number, E: number, mode?: string, back?: boolean) {
+    const r = spellHit(this.SF, sp, base, { M, E, R: this.SF.SK.value(v.ch, 'resistingspells'), mode }, this.crng, v.ch, this.now);
+    this.learned(v, r.learned);
+    this.event(v.realmId, v.s.x, v.s.y, { k: 'spell', a: a.nid, t: v.nid, id: sp.id, dmg: r.applied, resisted: r.resisted || undefined, hp: Math.max(0, Math.ceil(v.hp - r.applied)), back: back || undefined });
+    if (r.applied > 0) this.damagePlayer(v, r.applied, back || v === a ? 'own spell' : shownName(a.mg as Guise, a.info.name), v === a ? null : a);   // PvP: who harmed it (a murder report)
   }
   /* a spell's impact on a creature (magic.js spellHit): its resist and the caster's focus, its ward first (a boss ward at most half) */
   private spellOnCreature(a: Actor, sp: any, p: Population, c: Creature, base: number, M: number, E: number, mode?: string) {
@@ -1237,13 +1245,17 @@ export class World {
     this.event(a.realmId, s.x, s.y, { k: 'spell', a: a.nid, t: tp ? tp.nid : tc!.c.nid, id: sp.id, stat: [...sp.stats], amt: -A, dur, none: took ? undefined : true });
     if (tp) this.restat(tp, true); else tc!.p.hurt(tc!.c, 0, a);   // a hexed creature turns on the caster (magic.js aggro)
   }
-  /* Mass Malison (magic.js stat_penalty_area): every creature within the radius of the anchor and in its sight, each with its own
-     duration by its resist; other characters are left out until the PvP contract (MP-07-00), and so is the caster, as offline */
+  /* Mass Malison (magic.js stat_penalty_area): every creature and every other character (the PvP law, part 3b: each an attack under
+     the law; never a Greenhand) within the radius of the anchor and in its sight, each with its own duration by its resist; the
+     caster is left out, as offline */
   private hexArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
     const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 2, A = SF.MAGERY.A(M), hexed: number[] = [], cs: Creature[] = [];
     if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && !c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) cs.push(c); });
     for (const c of cs) { applyStats(SF, this.creatureMg(c), sp.stats, -A, p!.now + hexSecs(SF, M, creatureResist(c.d))); hexed.push(c.nid); }
+    const ps = this.othersNear(a, a.realmId, x, y, r, true);
+    for (const o of ps) { this.lawTouch(a, o); applyStats(SF, o.mg, sp.stats, -A, this.now + hexSecs(SF, M, SF.SK.value(o.ch, 'resistingspells'))); hexed.push(o.nid); }
     this.event(a.realmId, x, y, { k: 'spell', a: a.nid, t: anchor, id: sp.id, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, r, hexed, amt: -A });
+    for (const o of ps) this.restat(o, true);
     for (const c of cs) if (!c.dead) p!.hurt(c, 0, a);
   }
   /* Circle of Protection (magic.js area_armor_boon): every living character and pet within the radius of the anchor and in its sight */
@@ -1509,7 +1521,8 @@ export class World {
   /* what the welcome and a resync carry: every standing field of the realm */
   fieldsStanding(realmId: string) { if (!this.fields.has(realmId)) return []; return this.fieldsOf(realmId).map(f => fieldPayload(f, this.now)); }
   /* magic.js fieldTick: per cast and per walker; fire pulses at most once a second, venom tries on entering and once more after
-     VENOM_RETRY s, a bind holds on entering. Walkers: the creatures (not pets) and the field's own caster (fields.ts: MP-07-00). */
+     VENOM_RETRY s, a bind holds on entering. Walkers: the creatures (not pets), the field's own caster and every other character but a
+     Greenhand (the PvP law, part 3b). */
   private fieldStep() {
     const SF = this.SF, MG = SF.MAGERY, now = this.now;
     for (const [realmId, l0] of this.fields) {
@@ -1540,22 +1553,27 @@ export class World {
             if (src) p!.hurt(c, 0, src);
           }
         }
-        if (src) {
-          const key = 'p' + src.nid; seen.add(key);
-          const t = touch(f, key, !src.ghost && segAt(f, src.s.x, src.s.y) >= 0, now, !!(this.uses.get(src.characterId) || {} as any).poison);
-          if (t && 'fire' in t) {
-            const res = spellHit(SF, MG.SPELL[f.sid], FIELDS.FIRE_BASE, { M: f.M, E: f.E, R: SF.SK.value(src.ch, 'resistingspells'), mode: 'half_only', circle: FIELDS.FIRE_CIRCLE }, this.crng, src.ch, now);
-            this.learned(src, res.learned);
-            this.event(realmId, src.s.x, src.s.y, { k: 'fieldhit', f: f.id, t: src.nid, kind: f.kind, dmg: res.applied, resisted: res.resisted || undefined });
-            this.damagePlayer(src, res.applied, MG.SPELL[f.sid].n);
-          } else if (t && 'venom' in t) {
-            const resisted = this.crng() < MG.resistChance(FIELDS.VENOM_CIRCLE, f.M, SF.SK.value(src.ch, 'resistingspells')), tier = resisted ? MG.poisonOnResist(MG.poisonTier(f.M)) : MG.poisonTier(f.M);
-            this.event(realmId, src.s.x, src.s.y, { k: 'fieldhit', f: f.id, t: src.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
-            if (tier) this.poisonOn(src, tier);
-          } else if (t) {
-            const dur = MG.ceilTick(MG.bindDuration(true, f.M, SF.SK.value(src.ch, 'resistingspells')));
-            src.rootUntil = Math.max(src.rootUntil || 0, now + dur);
-            this.event(realmId, src.s.x, src.s.y, { k: 'fieldhit', f: f.id, t: src.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
+        /* the characters at the field: its own caster, and (the PvP law, part 3b) every other one but a Greenhand, for whom the field is
+           the caster's attack under the law when it touches (one who left the world blames no one) */
+        const ps = this.othersNear(src, realmId, cx, cy, r, false, true); if (src && src.realmId === realmId) ps.push(src);
+        for (const o of ps) {
+          const key = 'p' + o.nid; seen.add(key);
+          const t = touch(f, key, !o.ghost && segAt(f, o.s.x, o.s.y) >= 0, now, !!(this.uses.get(o.characterId) || {} as any).poison);
+          if (!t) continue;
+          if (o !== src) this.lawTouch(src, o);
+          if ('fire' in t) {
+            const res = spellHit(SF, MG.SPELL[f.sid], FIELDS.FIRE_BASE, { M: f.M, E: f.E, R: SF.SK.value(o.ch, 'resistingspells'), mode: 'half_only', circle: FIELDS.FIRE_CIRCLE }, this.crng, o.ch, now);
+            this.learned(o, res.learned);
+            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, dmg: res.applied, resisted: res.resisted || undefined });
+            this.damagePlayer(o, res.applied, o === src || !src ? MG.SPELL[f.sid].n : shownName(src.mg as Guise, src.info.name), o === src ? null : src);
+          } else if ('venom' in t) {
+            const resisted = this.crng() < MG.resistChance(FIELDS.VENOM_CIRCLE, f.M, SF.SK.value(o.ch, 'resistingspells')), tier = resisted ? MG.poisonOnResist(MG.poisonTier(f.M)) : MG.poisonTier(f.M);
+            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, poison: tier, resisted: resisted || undefined });
+            if (tier) this.poisonOn(o, tier);
+          } else {
+            const dur = MG.ceilTick(MG.bindDuration(true, f.M, SF.SK.value(o.ch, 'resistingspells')));
+            o.rootUntil = Math.max(o.rootUntil || 0, now + dur);
+            this.event(realmId, o.s.x, o.s.y, { k: 'fieldhit', f: f.id, t: o.nid, kind: f.kind, bound: Math.round(dur * 100) / 100 });
           }
         }
         for (const k of f.occ.keys()) if (!seen.has(k)) f.occ.delete(k);   // gone from near the wall: a fresh entry next time
@@ -1648,6 +1666,25 @@ export class World {
     if (r.fresh) this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: a.nid, msg: `${shownName(a.mg as Guise, a.info.name)} is attacking you!` });
     if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? LAWC.LINES.criminal(shownName(v.mg as Guise, v.info.name)) : LAWC.LINES.renewed }); this.lawCheck(a); this.witnessed(a); }
   }
+  /* the PvP law, part 3b: the other characters an area, a field, a flask or a trap of a's reaches around (x, y): living, seen, in the
+     same realm, within r (and in sight of the centre when los is given), never a itself, and never where the Greenhand standing
+     forbids harm either way (shared/greenhand.js). a null (its maker left the world): everyone but the Greenhands. hidden: a hidden
+     character is caught too (a field, a flask's burst: things that touch, where an aimed area needs its victims seen) */
+  private othersNear(a: Actor | null, realmId: string, x: number, y: number, r: number, los: boolean, hidden = false): Actor[] {
+    const out: Actor[] = [], p = los ? this.populations.get(realmId) : null;
+    this.host.playersNear(realmId, x, y, r, b => { const o = b as Actor;
+      if (o === a || !o.ch || o.ghost || (o.hidden && !hidden) || o.realmId !== realmId || Math.hypot(o.s.x - x, o.s.y - y) > r + 1e-6) return;
+      if (p && !p.los(x, y, o.s.x, o.s.y)) return;
+      if (GH.harmRefusal(a ? GH.active(a.gh) : false, GH.active(o.gh))) return;
+      out.push(o); });
+    return out;
+  }
+  /* a's area, field, flask or trap touches another character: an attack under the law, as a blow or a single-target spell is (the
+     aggression record, a crime against an innocent, the victim told, the harm counted for a murder report). by null: no one to blame */
+  private lawTouch(by: Actor | null, v: Actor) {
+    if (!by || by === v || this.actors.get(by.characterId) !== by || by.realmId !== v.realmId) return;
+    this.lawAggress(by, v); (v.harm || (v.harm = new Map())).set(by.characterId, this.now); by.lastCombat = this.now;
+  }
   /* one tick of a character fighting another: as fightStep for a creature (reach, sight, the bow's aim, ammunition, stamina) */
   private pvpSwing(a: Actor, v: Actor, w: any) {
     const SF = this.SF, now = this.now, pop = this.populations.get(a.realmId), dd = Math.hypot(v.s.x - a.s.x, v.s.y - a.s.y);
@@ -1689,13 +1726,80 @@ export class World {
     const hpAfter = Math.max(0, Math.ceil(v.hp - r.dmg)), rb = r.rebound;
     this.event(a.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: a.nid, t: v.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, w: ranged ? 'Bow' : r.w.fam || 'Unarmed', proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined, pvp: 1 });
     if (rb) { if (rb.recoil > 0) this.damagePlayer(a, rb.recoil, shownName(v.mg as Guise, v.info.name), v); this.restat(v, true); }   // Rebounding Armor returns part of the blow
-    if (!(r.hit && r.dmg > 0)) return;
+    if (!(r.hit && r.dmg > 0)) { if (r.hit && r.proc && !v.ghost) this.pvpProc(a, v, r); this.pvpRiposte(a, v, r); return; }   // game.js applyBlow: a parried or absorbed blow still carries its proc, then the riposte
     if (r.w.mace && !v.ghost) { const lo = SF.MACE_STAM[0], hi = SF.MACE_STAM[1]; v.s.stam = Math.max(0, v.s.stam - Math.round((lo + this.crng() * (hi - lo)) * ((r.w.inn && r.w.inn.drainMul) || 1))); v.changed = true; }   // a mace tires the struck (game.js applyBlow)
     const it = r.it; if (it && it.venom && it === (a.ch.equip && a.ch.equip.weapon)) {   // a loaded blade poisons through the wound (SF.PROC.venomHit, as on a creature)
       const bv = bladeVenom(SF, it, r.w, r.dmg); if (bv.tier) { a.invDirty = true; this.poisonOn(v, bv.tier);
         if (bv.spent) { this.sink(a, 'combat', { k: 'coat', ph: 'spent', msg: 'The venom on your weapon is spent.' }); this.inventoryChanged(a, false); } else this.sink(a, 'combat', { k: 'coat', ph: 'charge', charges: it.venom.charges }); }
     }
     this.damagePlayer(v, r.dmg, shownName(a.mg as Guise, a.info.name), a);
+    if (r.proc && (!v.ghost || r.proc === 'cleave')) this.pvpProc(a, v, r);   // the PvP law, part 3b: what the fired proc does next (game.js applyProcEffects, the PvP numbers)
+    /* the wide arc (crescent blade, scythe; game.js applyBlow): one creature already fighting this character also takes a share */
+    const arc = r.w && r.w.inn && r.w.inn.arc, pop = this.populations.get(a.realmId);
+    if (arc && !ranged && !a.ghost && pop) { const f = this.cleaveFoes(a, pop, v, r.w.reach, 1)[0]; if (f) this.woundCreature(a, pop, f, secondaryOnCreature(SF, f.d, (r.pv || 0) * arc, f, pop.now, this.crng), 'arc'); }
+    this.pvpRiposte(a, v, r);
+  }
+  /* ---------- the PvP law, part 3b: weapon procs and Riposte between characters (game.js applyProcEffects / procCC / riposte) ----------
+     A fired 'post' proc does on a character what it does offline with the PvP numbers (SF.PROC.post(…, pvp = true)): Double Strike's
+     share, a bleed ticking from the striker (procStepPc), a stamina drain, Armour Dent / Shield Disruption / Deep Wound / Concussion
+     (the mana cap, never saved), and crowd control with its diminishing returns: a root holds the character, Hamstring slows its
+     steps (s.sl, the movement clock, shared/movement.js), Stagger delays its next swing. Cleave strikes the creatures already
+     fighting the striker, as offline (never a bystander, so a swing cannot start a crime by itself). Everyone in view sees
+     combat { k: 'proc', a, t, id, n, dmg?, dur?, resisted?, foes? }. */
+  private pvpProc(a: Actor, v: Actor, r: any) {
+    const SF = this.SF, PROC = SF.PROC, def = PROC.DEFS[r.proc!], w = r.w, now = this.now; if (!def) return;
+    const ev: any = { k: 'proc', a: a.nid, t: v.nid, id: def.id, n: def.n }, who = shownName(a.mg as Guise, a.info.name);
+    if (def.pre || def.event !== 'hit') { this.event(a.realmId, v.s.x, v.s.y, ev); return; }   // Precision Hit, Crushing Blow, Armour Pierce changed the hit itself
+    const later: (() => void)[] = [], pop = this.populations.get(a.realmId);
+    for (const e of PROC.post({ id: def.id, def }, w, true, { final: r.dmg, raw: r.pv || 0 })) {
+      if (e.k === 'extra') { if (r.dmg > 0 && !v.ghost) { ev.dmg = e.amount; later.push(() => { if (!v.ghost) this.damagePlayer(v, e.amount, who, a); }); } }   // resolved damage: no second mitigation
+      else if (e.k === 'bleed') { if (e.total >= 1 && !v.ghost) { PROC.addBleed(v, a.nid, e.total, e.dur, now); this.bleedingPc.add(v); } }
+      else if (e.k === 'stam') { if (!v.ghost) { const got = Math.round(PROC.drain(v, e.frac, v.ctx.stamMax, now)); if (got > 0) { v.s.stam = Math.max(0, v.s.stam - got); ev.dmg = got; v.changed = true; v.dirty = true; } } }
+      else if (e.k === 'status') {
+        if (v.ghost) continue; PROC.setStatus(v, e.s, e.mag, e.dur, now);
+        if (e.s === 'conc' && v.ch) { v.ch.manaMul = 1 - e.mag; v.mana = Math.min(v.mana, SF.maxMana(v.ch)); this.bleedingPc.add(v); v.dirty = true; }   // the mana cap lifts when the status ends (procStepPc), never refilled
+      }
+      else if (e.k === 'cc') {
+        if (v.ghost) continue;
+        const got = PROC.ccApply(v.ccr || (v.ccr = {}), e.cc, e.dur, now, false);
+        if (!(got > 0)) { ev.resisted = true; continue; }
+        ev.dur = Math.round(got * 100) / 100;
+        if (e.cc === 'root') v.rootUntil = Math.max(v.rootUntil || 0, now + got);
+        else if (e.cc === 'slow') { v.s.sl = Math.max(v.s.sl || 0, (v.s.t || 0) + got); v.changed = true; }
+        else if (e.cc === 'stagger') SF.swingDelayBy(v.sw, now, v.s.stam, weaponOf(SF, v.ch).w, dexOf(v.ch), v.ctx.stamMax, got);
+      }
+      else if (e.k === 'cleave' && pop) { const foes = this.cleaveFoes(a, pop, v, w.reach, e.n); for (const f of foes) later.push(() => this.woundCreature(a, pop, f, secondaryOnCreature(SF, f.d, e.raw, f, pop.now, this.crng), 'cleave')); ev.foes = foes.length; }
+    }
+    this.event(a.realmId, v.s.x, v.s.y, ev);
+    for (const f of later) f();
+  }
+  /* Riposte (game.js applyBlow riposte, SF-QA-031): the struck character's Riposte weapon answers a parried blow once it resolved, only
+     from a defender still standing, at an attacker still standing and in its reach. Fighting back is lawful (the aggressor rule) */
+  private pvpRiposte(a: Actor, v: Actor, r: any) {
+    if (!r.parried || v.ghost || a.ghost) return;
+    const SF = this.SF, tw = weaponOf(SF, v.ch).w; if (tw.proc !== 'riposte' || Math.hypot(a.s.x - v.s.x, a.s.y - v.s.y) > tw.reach + .05) return;
+    const val = riposteRoll(SF, v.ch, r.parryChance, this.procCd(v), this.now, this.crng); if (!(val > 0)) return;
+    const n = secondaryOnCharacter(SF, a.ch, val, a, this.now, wardOf(a.mg, this.now), this.crng);
+    this.lawAggress(v, a);
+    this.event(v.realmId, a.s.x, a.s.y, { k: 'proc', a: v.nid, t: a.nid, id: 'riposte', n: SF.PROC.DEFS.riposte.n, dmg: n });
+    if (n > 0) this.damagePlayer(a, n, shownName(v.mg as Guise, v.info.name), v);
+  }
+  /* bleed ticks on characters (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s from the character who opened the wound (a
+     wound from one who left still bleeds, credited to no one); a Concussion's mana cap lifts when its status ends */
+  private procStepPc() {
+    const SF = this.SF, now = this.now;
+    for (const v of this.bleedingPc) {
+      if (this.actors.get(v.characterId) !== v || !v.ch) { this.bleedingPc.delete(v); continue; }
+      if (v.ghost && v.wfx) v.wfx.bleed = [];   // death ends the bleeding (game.js fighterAlive)
+      if (v.ch.manaMul && !SF.PROC.active(v, 'conc', now)) { delete v.ch.manaMul; v.dirty = true; }
+      const bl = v.wfx && v.wfx.bleed;
+      if (bl && bl.length) for (const b of SF.PROC.bleedDue(v, now)) {
+        if (v.ghost) break; const src = this.byNid.get(b.src), by = src && src.kind === 'player' && src.realmId === v.realmId && src !== v ? src : null;
+        this.event(v.realmId, v.s.x, v.s.y, { k: 'wound', a: by ? by.nid : undefined, t: v.nid, dmg: b.amount, hp: Math.max(0, Math.ceil(v.hp - b.amount)), why: 'bleed' });
+        this.damagePlayer(v, b.amount, by ? shownName(by.mg as Guise, by.info.name) : 'bleeding', by);
+      }
+      if (!(v.wfx && v.wfx.bleed && v.wfx.bleed.length) && !v.ch.manaMul) this.bleedingPc.delete(v);
+    }
   }
   /* death: the characters who harmed it in the aggression window and had no right to may be reported, each once */
   private lawDied(a: Actor) {
@@ -2549,6 +2653,13 @@ export class World {
       const a = this.actors.get(f.by), by = a && a.realmId === f.realm ? a : null, p = this.populations.get(f.realm);
       this.event(f.realm, f.x, f.y, { k: 'boom', a: f.nid, x: rnd2(f.x), y: rnd2(f.y), r: f.r });
       if (p) { const cs: Creature[] = []; this.host.creaturesNear(f.realm, f.x, f.y, f.r, b => { const c = b as Creature; if (!c.dead && !c.pet && Math.hypot(c.s.x - f.x, c.s.y - f.y) <= f.r) cs.push(c); }); for (const c of cs) this.woundCreature(by, p, c, f.dmg, 'flask'); }
+      /* the PvP law, part 3b: another character caught in the burst takes the whole blast, as a creature does (game.js throwFlask;
+         the thrower half), and it is the thrower's attack under the law (never a Greenhand; one who left the world blames no one) */
+      for (const o of this.othersNear(by || null, f.realm, f.x, f.y, f.r, false, true)) {
+        if (o === by) continue; this.lawTouch(by, o);
+        this.event(o.realmId, o.s.x, o.s.y, { k: 'hit', a: by ? by.nid : undefined, t: o.nid, dmg: f.dmg, hp: Math.max(0, Math.ceil(o.hp - f.dmg)), why: 'flask' });
+        this.damagePlayer(o, f.dmg, by ? shownName(by.mg as Guise, by.info.name) : 'a cinder flask', by);
+      }
       if (by && by.ch && !by.ghost && Math.hypot(by.s.x - f.x, by.s.y - f.y) <= f.r) {
         const own = Math.round(f.dmg / 2);
         this.event(by.realmId, by.s.x, by.s.y, { k: 'hit', a: by.nid, t: by.nid, dmg: own, hp: Math.max(0, Math.ceil(by.hp - own)), why: 'flask' });
@@ -3079,19 +3190,21 @@ export class World {
     if (sprung) this.springRune(a.realmId, c, null);   // Far Hand: the spark fires at the latch
     return null;
   }
-  /* magic.js springRuneTrap: one charge, on the opener (or, from afar, on whoever stands within REMOTE of the latch). Until the PvP
-     contract (MP-07-00) it harms only the character who set it; on anyone else it bursts harming no one. Everyone in view sees
+  /* magic.js springRuneTrap: one charge, on the opener (or, from afar, on whoever stands within REMOTE of the latch). On anyone but
+     its setter it is the setter's attack under the law (the PvP law, part 3b); a Greenhand is spared, as anywhere. Everyone in view sees
      trap { x, y, how: 'rune', t?, dmg?, resisted? }. */
   private springRune(realmId: string, c: ChestState, opener: Actor | null) {
     const tr = c.rtrap; if (!tr) return; c.rtrap = null; this.stats.trapsSprung++;
     const cx = c.x + .5, cy = c.y + .5;
     let v: Actor | null = opener && !opener.ghost && Math.hypot(opener.s.x - cx, opener.s.y - cy) <= CONTAINERS.OPENER ? opener : null;
     if (!opener) { let bd = CONTAINERS.REMOTE; this.near(realmId, cx, cy, CONTAINERS.REMOTE, b => { if (b.kind !== 'player') return; const p = b as Actor, d = Math.hypot(p.s.x - cx, p.s.y - cy); if (!p.ghost && p.ch && d <= bd) { bd = d; v = p; } }); }
-    if (v && (v as Actor).characterId !== tr.by) v = null;   // MP-07-00: no harm to other people yet
+    const setter = this.actors.get(tr.by), by = setter && setter.realmId === realmId ? setter : null;
+    if (v && (v as Actor).characterId !== tr.by && GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active((v as Actor).gh))) v = null;   // the PvP law, part 3b: a Greenhand is never harmed by another's trap, and a Greenhand's trap harms no one else
     if (!v) { this.event(realmId, cx, cy, { k: 'trap', x: c.x, y: c.y, how: 'rune' }); return; }
     const t = v as Actor, b = runeBurst(this.SF, tr, this.SF.SK.value(t.ch, 'resistingspells'), this.crng);
     this.event(realmId, cx, cy, Object.assign({ k: 'trap', x: c.x, y: c.y, how: 'rune', t: t.nid, dmg: b.dmg }, b.resisted ? { resisted: true } : {}));
-    this.damagePlayer(t, b.dmg, 'rune trap');
+    if (t.characterId !== tr.by) this.lawTouch(by, t);   // the PvP law, part 3b: another's rune trap is the setter's attack (one who left the world blames no one)
+    this.damagePlayer(t, b.dmg, 'rune trap', t.characterId !== tr.by ? by : null);
   }
   /* game.js springChestTrap: the trap is spent on whoever set it off (the opener, or a failed disarmer) */
   private springChest(a: Actor, c: ChestState) {

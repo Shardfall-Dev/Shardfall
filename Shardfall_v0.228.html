@@ -22307,6 +22307,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   M.STEP = 0.05;              // seconds: the game's fixed simulation step (src/living.js STEPPER) and the server tick
   M.MOVE_SCALE = 1.0;         // = SF.MOVE_SCALE (src/rules.js), the one world speed constant: rules speeds (m/s) onto the tile scale (1.5 before v0.82)
   M.SHALLOWS = 9;             // T.SH
+  M.SLOW = .25;               // = SF.PROC.DEFS.hamstring.mag: a weapon's Hamstring on a character (the PvP law, part 3b; s.sl on the movement clock)
   M.WADE = .25;               // = SF.TRAP.slow: wading a blood channel (shared/collision.js wadeAt, MP-05-09g) as src/wyrmhold.js whTick's trap slow
   M.SECT_ANG = [90, 135, 180, 225, 270, 315, 0, 45];   // atlas order S, SW, W, NW, N, NE, E, SE (game.js)
   const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
@@ -22343,6 +22344,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
     sp *= (1 - (ctx.armourSpd || 0)) * ctx.enc.speed;
     if (COL.tileAt(world, Math.floor(s.x), Math.floor(s.y)) === M.SHALLOWS) sp *= .8;
     if (COL.wadeAt && COL.wadeAt(world, s.x, s.y)) sp *= 1 - M.WADE;   // MP-05-09g: a blood channel slows the wader while it stands in one
+    if (s.sl && s.t <= s.sl) sp *= 1 - M.SLOW;   // the PvP law, part 3b: a Hamstring slows the struck character's steps until s.sl on its movement clock
     const dx = i.x * sp * dt, dy = i.y * sp * dt;
     const moved = (dx || dy) ? COL.moveBy(world, s, dx, dy) : 0;
     s.sect = M.facing(s.sect, i.x * i.want, i.y * i.want);
@@ -22372,7 +22374,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.228","protocol":8,"rules":"436b581582c8f1a3888dfa09389e9c180553b969f4b8d5ac54fb612e2e95d8fc"};
+const SF_RELEASE = {"build":"0.228","protocol":8,"rules":"12744389e2fde8abe930b44c3f36679e3ca5d6c5857fc47053314f360843dbff"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -23085,7 +23087,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false; owGhSelf(you);
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0, sl: you.sl || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -23202,7 +23204,7 @@ function owMessage(m) {
   if (m.type === 'state') {
     const y = p.you; W.acked = y.ack;
     W.pending = W.pending.filter(i => i.s > y.ack);
-    const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0 };
+    const ps = { x: y.x, y: y.y, stam: y.stam, sect: y.sect, t: y.t, lastDrain: y.ld, sc: y.sc || 0, sl: y.sl || 0 };   // sl: a Hamstring's end on the movement clock (the PvP law, part 3b)
     for (const i of W.pending) SF_MOVEMENT.step(W.world, ps, { x: i.x, y: i.y, want: i.w, sprint: i.r }, W.ctx, SF_COLLISION);
     const err = Math.hypot(ps.x - W.ps.x, ps.y - W.ps.y); if (err > 1e-6) { W.corrections++; W.lastErr = err; }
     W.ps = ps; P.x = ps.x; P.y = ps.y; P.stam = ps.stam;
@@ -23382,7 +23384,7 @@ function owCombat(p) {
   /* MP-05-02: a weapon proc fired (the game's own small overhead word, journal line and sound, game.js procFeedback), and the
      secondary damage procs deal (Double Strike, Cleave, Riposte, bleeding) */
   if (p.k === 'proc') { owProc(p, a, t, me); return; }
-  if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } return; }
+  if (p.k === 'wound') { if (!t) return; if (t.kind === 'mon') { if (p.hp !== undefined) t.hp = p.hp; if (p.max) t.max = p.max; t.hitT = GT; if (p.ward) floater(t.x, t.y - .4, 'ward ' + p.ward, '#e8d090'); floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : p.why === 'poison' ? '#7be07b' : '#ffd27a'); if (mine) t.nameUntil = GT + 3; } else { t.hitT = GT; floater(t.x, t.y, String(p.dmg), p.why === 'bleed' ? '#e06060' : '#ffd27a'); if (me && p.why === 'bleed') log(`You bleed for ${p.dmg}.`, '#e06060', 'combat'); } return; }   // the PvP law, part 3b: a character bleeding from another's blade
   if (p.k === 'hit' || p.k === 'miss' || p.k === 'parry' || p.k === 'whiff') {
     if (a && (a.kind === 'mon' || a.kind === 'pet')) { a.state = 'rec'; a.st = GT; a.impactT = GT; a.recUntil = GT + ((MON[a.type] && MON[a.type].rec) || 1); }
     else if (mine) { try { playOnce((p.w || 'Unarmed') + '_Attack', 0); P.lunge = .001; P.drawn = true; P.lastCombat = GT; SF.swingSpend(P.sw, GT); { const w = wDef(); if (p.k === 'miss' && w.inn && w.inn.missRecover) P.sw.t -= swingDelayOf(P, w) * w.inn.missRecover; }   /* the katana's miss recovery, as the server */ snd('swing.' + String(p.w || 'Unarmed').toLowerCase(), { key: 'P' }); } catch (e) { } }

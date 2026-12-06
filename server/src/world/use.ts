@@ -12,7 +12,8 @@
        its family's cooldown and the shared SF.CONSUME_GAP between any two. The cinder flask (game.js throwFlask, MP-05-03b) is
        thrown at a point within 9 m and in sight: spent at once, it bursts SF.CONSUMABLES.cinder.fuse s later and burns every
        creature within its radius for blast + 5 × Alchemy / 100 (the ward soaks first, no armour, as damageMon) and the thrower
-       for half that when standing in it. Never another character (PvP waits for MP-07-00).
+       for half that when standing in it. Another character in the burst takes the whole blast, the thrower's attack under the law
+       (the PvP law, part 3b; never a Greenhand).
      · food (game.js eat): one bite of a stack; poisoned food (it.poison) poisons; fed for 5 minutes: out of combat and not
        poisoned, health comes back at 1 HP/s instead of 0.1.
    Poison (game.js applyPoison / the poison tick): SF.poisonOnto and SF.POISON every SF.POISON_GAP s. Its sources online: poisoned

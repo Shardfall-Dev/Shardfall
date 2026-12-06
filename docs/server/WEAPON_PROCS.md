@@ -81,7 +81,9 @@ apply it offline. Code: `combat.ts` (`playerFighter`, `playerSwing`, `riposteRol
 
 Without an effect online, as offline: mace stamina damage and the tetsubo's stronger drains on a creature (a creature fights at its
 natural stamina), the improved armour wear of the maul and two-handed axe (creatures wear no armour pieces), the lance's mounted
-bonus (no mounts). Between characters these wait for PvP (MP-07-00).
+bonus (no mounts). Between characters (PvP law part 3b, `World.pvpProc`) every proc does what it does offline with the PvP
+numbers: bleeds tick from the striker, Hamstring slows the struck character's steps (`s.sl`), Concussion caps its mana, and
+Riposte answers a parried blow; Cleave and the wide arc strike only creatures already fighting the striker.
 
 ## Blade venom (MP-05-02c)
 
@@ -106,8 +108,3 @@ Poisoning works online as offline (`server/src/world/venom.ts`, `World.beginCoat
 - **Messages.** The worker hears `combat { k: 'coat', ph: 'begin' | 'stop' | 'done', msg, dur?, success?, target?, charges? }`; the
   wielder hears `{ k: 'coat', ph: 'charge', charges }` after each charge and `{ k: 'coat', ph: 'spent', msg }` when the last one
   goes; everyone in view sees `combat { k: 'venom', a, t, tier }` when the poison takes. Tests `tests/server/unit/venom.test.ts`.
-
-## Not online yet
-
-- Poisoned blades on characters, as every proc between characters, wait for PvP (MP-07-00).
-- Procs between characters wait for PvP (MP-07-00).

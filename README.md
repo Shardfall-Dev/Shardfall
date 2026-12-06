@@ -186,6 +186,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — The law online, part 3b: areas, fields, flasks, traps and weapon effects against people
+
+Everything that harms by touch or by blast now reaches other characters online, under the law (`docs/design/PVP_LAW.md` part 3b).
+
+- Chain Lightning, Meteor Shower, Earthshaker and Mass Malison catch every other character in the ring (never the caster); the walls of flame, venom and paralysis touch whoever walks in; a cinder flask's burst deals its whole blast to another character; a rune trap fires on whoever opens the chest. Each is the maker's attack: a crime against an innocent, the victim told, the harm counted for a murder report. A Greenhand is never caught and never catches anyone.
+- A weapon proc does to a character what it does offline, with the PvP numbers: Double Strike's share, bleeding from the striker, Stamina Drain, Armour Dent, Shield Disruption, Deep Wound, Concussion's mana cap, Paralyzing Blow, Hamstring (a quarter slower steps, shared with the page's prediction through `s.sl`) and Stagger. Cleave and the wide arc strike the creatures already fighting the striker.
+- Riposte answers a parried blow between characters, lawfully.
+- Tests: `tests/server/unit/pvp-effects.test.ts`; the area, field, hex-area and rune-trap tests that expected other characters to be left out now expect them caught. Next (part 3c): wild summons and pets against characters.
+
 ## v0.228 — The law online, part 3a: spells against people
 
 Harmful single-target spells reach other characters online (`docs/design/PVP_LAW.md` part 3a; until now the server refused them).

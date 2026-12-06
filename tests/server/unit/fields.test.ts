@@ -116,13 +116,14 @@ test('Wall of Aether blocks walking but not sight; Dispel Field opens one segmen
   a.s.x = o.x - 2.5; a.s.y = o.y - 2.5; assert.equal(w.gate('Ilse', 7), null, 'the other mouth still works');
 });
 
-test('Wall of Flame burns a creature once a second and its caster too, never another character', () => {
+test('Wall of Flame burns a creature once a second, its caster too, and another character as the caster\'s attack (the PvP law)', () => {
   const { w, out, a, o } = scene(); const b = join(w, 'Bran', o.x + .5, o.y - .5); const c = bear(w, o.x + .5, o.y + 1.5); c.rootUntil = 1e9;
   holdNow(w, a, 'magery.28'); assert.equal(w.cast('Ilse', { op: 'release', x: o.x + .5, y: o.y + .5 }), null);
   const hp0 = c.hp, bhp = b.hp; steps(w, Math.round(3 / MV.STEP));
   const wounds = out.filter(m => m[0] === a && m[1] === 'combat' && m[2].k === 'wound' && m[2].t === c.nid && m[2].why === 'fire').length;
   assert.ok(wounds >= 2 && wounds <= 4, `about one pulse a second (${wounds} in 3 s)`); assert.ok(c.hp < hp0);
-  assert.equal(b.hp, bhp, 'another character is untouched until the law (MP-07-00)');
+  assert.ok(b.hp < bhp || combat(out, b).some(e => e.k === 'fieldhit' && e.t === b.nid), 'another character in the wall burns');
+  assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal', 'burning an innocent is a crime');
   const ahp = a.hp; a.s.x = o.x + .5; a.s.y = o.y + 2.5; steps(w, 2);
   const hit = combat(out, a).find(e => e.k === 'fieldhit' && e.t === a.nid); assert.ok(hit, 'the caster burns in its own wall');
   assert.ok(a.hp <= ahp);

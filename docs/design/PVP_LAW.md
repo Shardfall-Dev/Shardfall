@@ -69,8 +69,21 @@ Built in three parts, one PR each:
    attack under the law (an aggression record, a crime against an innocent, the victim told, harm counted for a murder report); a
    Greenhand can be neither caster nor target; a Mirror Ward turns a reflectable spell back on its caster, and then no attack was
    made, as offline. The page asks twice before a spell at an innocent, as Attack does (`SF_LAW.LINES.confirmSpell`).
-4. **Part 3b:** areas, fields, cinder flasks, rune traps, wild summons and pets against characters (each "until MP-07-00" note in
-   `server/src/world/*.ts`), and the weapon procs' after-effects on characters (bleeds, crowd control, Riposte).
+4. **Part 3b:** the areas (Chain Lightning, Meteor Shower, Earthshaker, Mass Malison), the walls of flame, venom and paralysis,
+   cinder flasks and rune traps reach other characters (`World.othersNear`, `lawTouch`): each touch is the maker's attack under the
+   law, a Greenhand is never caught and a Greenhand's spell, wall, flask or trap catches no other character; the caster is left out
+   of its own area (as offline), but its own wall and flask still hurt it. A wall, flask or trap whose maker left the world still
+   harms and blames no one. The weapon procs' after-effects on a character (`World.pvpProc`, the PvP numbers): Double Strike,
+   bleeds from the striker (`procStepPc`; death stops them), Stamina Drain, Armour Dent, Shield Disruption, Deep Wound, Concussion
+   (the mana cap, never saved), Paralyzing Blow, Hamstring (`s.sl` on the movement clock: the server and the page's prediction slow
+   the same steps, `shared/movement.js` `M.SLOW`) and Stagger; Cleave and the wide arc strike only creatures already fighting the
+   striker, as offline. Riposte answers a parried blow between characters (`pvpRiposte`), lawfully.
+5. **Part 3c:** wild summons and pets against characters, and characters against pets.
+
+Choices in part 3b (not asked of the owner; changeable): a wall touching another character is the caster's attack even when that
+character walked in (the classic field flagged its caster too); an aimed area spares hidden characters (they cannot be seen),
+while a wall or a flask's burst catches them; a cinder flask deals another character its whole blast with no armour, as it does a
+creature.
 
 Choice in part 3a (not asked of the owner; changeable): online every harmful spell at a person is an attack, as in the classic
 game; offline a hex on a townsperson is still no crime (offline the law counts blows only).
@@ -83,5 +96,4 @@ Choices in part 2 (not asked of the owner; changeable):
 - **Not yet online:** guards fighting creatures in town, Abeerdoom's shift routes (online they stand their posts), the townsfolk's
   grudge against a criminal they saw.
 
-What waits in part 1: a lethal blow's post-proc effects on a character (bleeding, crowd control), Riposte against a character,
-spells and pets against characters.
+What waited in part 1 (proc effects, Riposte, spells) is done in parts 3a and 3b; pets and wild summons against characters are part 3c.
