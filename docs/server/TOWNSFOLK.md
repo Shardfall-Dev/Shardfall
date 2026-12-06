@@ -124,12 +124,35 @@ whose house has an upper floor sleep in its bedroom; everyone else sleeps at hom
 - The page draws a step longer than 8 m as a jump rather than a slide across the map (`owInterp`), for townsfolk and anyone taking a
   stair.
 
+## Mynoc's routines (MP-04-02f)
+
+As offline (`src/mynoc-people.js` `mypDo`), for the Mynoc townsfolk who live online (those who keep a counter, Brega the
+forgemistress, Gorm the veteran and Lark the fiddler among them, stand at their posts and have no routine online):
+
+- Jory, the forge apprentice, in a `fetch` block walks between the rack at the forge's door and the hearth's side, 10 to 13 s at
+  each (by id). The two spots are the game's `mypFetchSpots`, exported as `people[].steps.fetch`. Only while someone sees him:
+  unseen he stays where he is.
+- Recruits at the `drill` swing every 4 to 6 s: `folk { …, swing: 1 }` to those who see them (the page plays the lunge, and now
+  and then the swing's sound).
+- At the `muster` the shift boss calls it (one of the game's `mustercall` lines) every 30 s while one of his crew stands within
+  8 m, if a character is within 16 m.
+- Arriving for a one-off act (`handover`, `deliver`, `receive`, `parts`, `notice`, `lead`, `feed`, `survey`, `tend`, `inspect`,
+  `unload`, `campfire`, `wait`, `cartwait`, `wash`), the townsperson says its line once that block and day, if a character is within
+  16 m.
+- The ore runs: Mynoc's miners leave their hauls at the mining camp (the realm's camp pile, `Townsfolk.ore`). Garth the carter, on
+  arriving for `cartload`, takes up to 24 from it; at `cartweigh` they go on the weigh house's pile; at `cartforge` up to 10 of it
+  go on to the forge yard, at most once in ten minutes. This runs with nobody online too (arrivals unseen are jumps). His
+  `actor.enter` and every `folk` message carry `cart` (the load); the page draws the ore cart behind him while his block is a
+  cart block, heaped while loaded (`src/mynoc.js mynocTow`). The piles are not saved (`LIFE.stock` offline is not either); the
+  living market (MP-04-01) will give them a use.
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
   the home, `act` the block, `doing` what they do now: the act, or `walk` on the way). Steps come in `state` moves like anyone's.
 - `folk { nid, act, doing }` to those who see them, when either changes, and `folk { nid, act, doing, say }` with a line overhead
   (MP-04-02b). `act` is `shelter` while they shelter. `sit: 1` while on an inn chair (MP-04-02c), in both.
+  `swing: 1` for a swing at the drill, and `cart` (the ore cart's load) for the carter, in `actor.enter` too (MP-04-02f).
 
 The page (`src/online.js` `owFolkEnter`, `owFolk`) makes a townsperson the offline renderer draws as it draws them offline: the
 wardrobe dresses them by actor id, town and home, for work or rest by `life.doing` and `life.goal.act`. They keep no counter and
@@ -138,8 +161,8 @@ take no orders: a tap passes them by.
 ## Not yet
 
 - Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
-- The forge, drill, cart and delivery routines (`mypDo`), Abeerdoom's tending and docking (`ablDo`): they stand at the place
-  their block names.
+- Abeerdoom's tending and docking (`ablDo`), and the routines of Mynoc's keepers (Brega's forge, the veteran's calls, the
+  fiddler's sets): they stand at the place their block names, or at their counter. The clerk's noticeboard and the shift board.
 - Any stair other than an upper floor's (no townsperson's day takes them into a dungeon).
 - Dying, being robbed or healed (needs law and the PvP contract).
 

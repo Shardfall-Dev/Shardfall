@@ -36,7 +36,15 @@
    north-east sea; townsfolk.json storeys: each floor's stair foot on the street, its landing and its box). A walk between floors
    goes to the stair (the foot below, the landing above), takes it in one step as offline, and walks on; unseen, they are simply
    there as before.
-   Not here yet: guards (law, MP-04-03), the travelling merchant (step 7), Mynoc's forge, drill and cart routines (MP-04-02f). */
+   MP-04-02f, Mynoc's routines (src/mynoc-people.js mypDo): the forge apprentice fetches between the rack at the forge's door and the
+   hearth (exported steps.fetch) every 10-13 s while anyone sees him; recruits at the drill swing every 4-6 s (folk { swing: 1 }, to
+   those who see them); the shift boss calls the muster when his crew stands with him; arriving for a handover, a delivery, a notice,
+   a survey, the campfire and the other one-off acts, a townsperson says the act's line once if anyone is in earshot. The ore runs:
+   Mynoc's miners leave their hauls at the mining camp (the town's camp pile), the ore carter loads up to 24 there, weighs them in at
+   the weigh house (the town's ore) and takes up to 10 on to the forge yard once every 10 minutes; the cart is drawn behind him while
+   a cart block lasts, heaped while it is loaded (folk { cart }). The piles are the realm's, not saved, as LIFE.stock offline.
+   Not here yet: guards (law, MP-04-03), the travelling merchant (step 7), the routines of those who keep a counter (Brega's forge,
+   the veteran's calls, the fiddler's sets: they stand at their posts online), Abeerdoom's tending and docking (ablDo). */
 import fs = require('node:fs');
 import path = require('node:path');
 import COL = require('../../../shared/collision');
@@ -46,7 +54,7 @@ import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
 export type Spot = [number, number];
 /* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
 export type FolkBlock = [number, number, string, Spot[]];
-export interface FolkData { id: string; name: string; role: string; prof: string; town: string; home: Spot; blocks: FolkBlock[] }
+export interface FolkData { id: string; name: string; role: string; prof: string; town: string; home: Spot; blocks: FolkBlock[]; steps?: Record<string, Spot[]> }   // steps: MP-04-02f, a routine's spots by act
 /* MP-04-02b: where each town's frightened run when home is far, and the game's overhead lines by act (townlife.js LIFE_LINES) */
 /* MP-04-02c: an inn chair, [x, y, tx, ty]: where a patron sits and the point of the table he faces (src/mynoc.js ANN.seatMap) */
 export type Seat = [number, number, number, number];
@@ -95,7 +103,16 @@ export const FOLK = {
   sellStay: 20,         // seconds at the buyer after a sale before going back to work
   legDwell: [4, 4],     // a porter's leg: 4 + (hash % 4) seconds
   dropSay: 30,          // a porter's line at the market drop, at most this often
+  /* MP-04-02f (src/mynoc-people.js mypDo) */
+  fetchS: [10, 4],      // the apprentice's next leg: 10 + (hash % 4) seconds
+  drillS: [4, 3],       // a recruit's next swing: 4 + (hash % 3) seconds
+  musterS: 30, musterR: 8,   // the shift boss looks for his crew within 8 m every 30 s
+  cartLoad: 24, cartForge: 10, forgeEvery: 600,   // the carter's load, what goes on to the forge yard and how often
 };
+/* MP-04-02f: the acts that say their line once on arrival (mypDo: deliver, receive, … wash; handover) */
+const ONCE: Record<string, 1> = { handover: 1, deliver: 1, receive: 1, parts: 1, notice: 1, lead: 1, feed: 1, survey: 1, tend: 1, inspect: 1, unload: 1, campfire: 1, wait: 1, cartwait: 1, wash: 1 };
+/* Mynoc's ore piles (LIFE.stock.mynoc offline): the camp the miners fill, the weigh house's, the forge yard's */
+export interface OrePiles { camp: number; ore: number; forge: number }
 
 export function loadTownsfolk(repoRoot: string, worldHash?: string): TownsfolkData {
   const m = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'data', 'townsfolk.json'), 'utf8'));
@@ -113,6 +130,7 @@ export function checkTownsfolk(m: any): TownsfolkData {
     ids.add(f.id);
     if (!Array.isArray(f.blocks) || !f.blocks.length) throw new Error('townsfolk.json: ' + f.id + ' has no day');
     for (const b of f.blocks) if (!Array.isArray(b) || !num(b[0]) || !num(b[1]) || typeof b[2] !== 'string' || !Array.isArray(b[3]) || !b[3].length || !b[3].every(spot)) throw new Error('townsfolk.json: ' + f.id + ' has a bad block');
+    if (f.steps !== undefined && (!f.steps || typeof f.steps !== 'object' || Object.values(f.steps).some(l => !Array.isArray(l) || l.length < 2 || !l.every(spot)))) throw new Error('townsfolk.json: ' + f.id + ' has bad steps');
   }
   const shelters: Record<string, Spot[]> = {}, lines: Record<string, string[]> = {};
   if (m.shelters !== undefined) { if (!m.shelters || typeof m.shelters !== 'object') throw new Error('townsfolk.json: bad shelters');
@@ -147,6 +165,7 @@ export interface Folk {
   carry: number; strokeAt: number; casts: number;   // MP-04-02d: the haul in hand (a porter: the crate), the next stroke, a fisher's casts
   haul: boolean; backAt: number;        // on a run to the buyer with full hands, and when to go back to work after the sale
   final: { x: number; y: number } | null; hop: Spot | null;   // MP-04-02e: walking to a stair, where they go on to once it is taken, and its other end
+  leg: number; stepAt: number; said: number; forgedAt: number;   // MP-04-02f: a routine's leg and next step, the block whose line was said, the carter's last forge run
 }
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
@@ -156,7 +175,7 @@ export interface FolkHost {
   seen(realmId: string, x: number, y: number): boolean;   // can any character in the realm see this point
   nextNid(): number; place(f: Folk): void;
   door(realmId: string, i: number, open: boolean, f: Folk): boolean;   // open or close a door for a walker (false: refused)
-  told(f: Folk, say?: string): void;    // what the person is doing changed, or a line said overhead: tell those who see them
+  told(f: Folk, say?: string, swing?: boolean): void;    // what the person is doing changed, a line said overhead or a swing (MP-04-02f): tell those who see them
   danger(realmId: string, x: number, y: number, r: number): FolkThreat | null;   // MP-04-02b: the nearest creature in sight that would fight a citizen
   hears(realmId: string, x: number, y: number, r: number): boolean;            // MP-04-02b: a living character within r
   stroke(realmId: string, x: number, y: number, skill: 'mining' | 'lumberjacking', r: number): boolean;   // MP-04-02d: one from a stocked node within r (false: none)
@@ -213,7 +232,9 @@ export class Townsfolk {
   private cache = new Map<string, number[][]>();
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
-  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0 };
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0,
+    fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0 };
+  readonly ore: OrePiles = { camp: 0, ore: 0, forge: 0 };   // MP-04-02f: Mynoc's ore piles in this realm (not saved)
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
 
@@ -225,7 +246,7 @@ export class Townsfolk {
       const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
         bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
         prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0,
-        carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null };
+        carry: 0, strokeAt: 0, casts: 0, haul: false, backAt: 0, final: null, hop: null, leg: 0, stepAt: 0, said: -1, forgedAt: -Infinity };
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
@@ -245,7 +266,7 @@ export class Townsfolk {
     f.s.x = x; f.s.y = y; f.changed = true;
   }
   private setDoing(f: Folk, doing: string) { f.doing = doing; this.tell(f); }
-  private tell(f: Folk) { const k = f.act + '|' + f.doing + (f.seated ? '|sit' : ''); if (k !== f.sent) { f.sent = k; this.host.told(f); } }   // once per change of either
+  private tell(f: Folk) { const k = f.act + '|' + f.doing + (f.seated ? '|sit' : '') + (f.d.prof === 'carter' ? '|' + f.carry : ''); if (k !== f.sent) { f.sent = k; this.host.told(f); } }   // once per change of either (the carter's load too)
 
   /* one tick: searches run within the budget, walkers walk; once a second everyone checks the clock */
   step(dt: number) {
@@ -295,6 +316,7 @@ export class Townsfolk {
         continue;
       }
       if (this.work(f, now)) continue;
+      if (this.routine(f, now)) continue;
       if (this.wandering(f) && !f.seated && now >= f.dwellUntil) { f.si = (f.si + 1) % f.d.blocks[b][3].length; this.go(f); continue; }
       if (now >= f.retryAt && f.retryAt > 0) { f.retryAt = 0; this.go(f); continue; }
       if (!f.goal) this.chatter(f, now);
@@ -370,12 +392,56 @@ export class Townsfolk {
     const buyer = this.buyerOf(f); if (!buyer) return false;   // nobody to sell to: they wait with full hands until the trade block
     f.haul = true; f.backAt = Infinity; f.act = 'trade'; this.stats.hauls++; this.goTo(f, buyer[0], buyer[1]); this.tell(f); return true;
   }
+  /* MP-04-02f (mypDo): what happens at the block's place over time. Only what someone could see is done: unseen, nobody would know */
+  private routine(f: Folk, now: number) {
+    if (f.goal || f.doing !== f.act) return false;
+    const h = hashOf(f.d.id);
+    switch (f.act) {
+      case 'fetch': {   // the apprentice between the rack and the hearth
+        const l = f.d.steps && f.d.steps.fetch; if (!l) return false;
+        if (now < f.stepAt) return true; f.stepAt = now + FOLK.fetchS[0] + h % FOLK.fetchS[1];
+        if (!this.host.seen(this.realmId, f.s.x, f.s.y)) return true;
+        f.leg = (f.leg + 1) % l.length; this.stats.fetches++; this.goTo(f, l[f.leg][0], l[f.leg][1]); return true;
+      }
+      case 'drill': {   // a swing at the practice target
+        if (now < f.stepAt) return true; f.stepAt = now + FOLK.drillS[0] + h % FOLK.drillS[1];
+        if (this.host.seen(this.realmId, f.s.x, f.s.y)) { this.stats.swings++; this.host.told(f, undefined, true); }
+        return true;
+      }
+      case 'muster': {   // the shift boss calls it when his crew stands with him
+        if (f.d.prof !== 'shiftboss' || now < f.stepAt) return f.d.prof === 'shiftboss';
+        f.stepAt = now + FOLK.musterS;
+        const crew = this.list.some(o => o !== f && !o.goal && o.act === 'muster' && Math.hypot(o.s.x - f.s.x, o.s.y - f.s.y) < FOLK.musterR);
+        if (crew) { this.stats.musters++; if (this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) this.say(f, this.line('mustercall', f, now)); }
+        return true;
+      }
+    }
+    return false;
+  }
+  /* MP-04-02f: arrived for a block, Mynoc's ore runs and the one-off lines (mypDo cartload, cartweigh, cartforge; deliver …) */
+  private mynoc(f: Folk, now: number) {
+    const P = this.ore;
+    if (f.d.prof === 'carter') {
+      if (f.act === 'cartload') { const n = Math.min(P.camp, FOLK.cartLoad - f.carry); if (n > 0) { P.camp -= n; f.carry += n; this.stats.loads++; } }
+      else if (f.act === 'cartweigh' && f.carry > 0) { P.ore += f.carry; this.stats.weighed += f.carry; f.carry = 0; }
+      else if (f.act === 'cartforge' && now - f.forgedAt >= FOLK.forgeEvery) { f.forgedAt = now; const n = Math.min(P.ore, FOLK.cartForge); P.ore -= n; P.forge += n; this.stats.forged += n; }
+      this.tell(f);   // the cart's load, if it changed
+    }
+    const key = this.host.day() * 64 + f.bi;
+    if (ONCE[f.act] && f.said !== key) {   // once a block a day, as offline (L.didAct)
+      f.said = key; if (this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) this.say(f, this.line(f.act, f, now));
+    }
+  }
   /* the buyer: where the person's own 'trade' block takes them (townlife.js lifeBuyer, exported) */
   private buyerOf(f: Folk): Spot | null { for (const b of f.d.blocks) if (b[2] === 'trade') return b[3][0]; return null; }
   /* arrived: a sale at the buyer (townlife.js lifeSell), a porter's leg (abeerdoom-life.js ablDo 'haul') */
   private there(f: Folk) {
     const now = this.host.now();
-    if (f.act === 'trade' && f.carry > 0) { f.carry = 0; this.stats.sold++; if (f.haul) f.backAt = now + FOLK.sellStay; return; }
+    if (f.act === 'trade' && f.carry > 0) {
+      if (f.d.town === 'mynoc' && /^crew|^miner$/.test(f.d.prof)) this.ore.camp += f.carry;   // MP-04-02f: Mynoc's miners leave the ore at the mining camp (mypStockKey)
+      f.carry = 0; this.stats.sold++; if (f.haul) f.backAt = now + FOLK.sellStay; return;
+    }
+    if (f.d.town === 'mynoc') this.mynoc(f, now);
     if (!this.round(f)) return;
     const n = f.d.blocks[f.bi][3].length;
     if (f.si % n === 0) f.carry = 1;   // a crate off the ship
@@ -462,11 +528,10 @@ export class Townsfolk {
     const now = this.host.now(), dw = Math.hypot(tx - f.s.x, ty - f.s.y);
     if (now - f.prog.t >= FOLK.stuckS) {
       if (!(dw < f.prog.d - .3)) {
-        f.stuck++;
+        f.stuck++; f.prog.t = now;   // MP-04-02f: measured against the best so far, so a walker sliding to and fro against a corner still counts as stuck
         if (f.stuck === 2) { if (++f.replans > 3) return this.stuckOut(f); this.plan(f); }
         else if (f.stuck >= 4) return this.stuckOut(f);
-      } else f.stuck = 0;
-      f.prog = { t: now, d: dw };
+      } else { f.stuck = 0; f.prog = { t: now, d: dw }; }
     }
   }
   private stuckOut(f: Folk) { const g = f.goal!; if (Math.hypot(g.x - f.s.x, g.y - f.s.y) < FOLK.closeEnough) { this.arrived(f); return; }   // game.js lifeTick's watchdog: close enough counts as there
@@ -486,6 +551,6 @@ export class Townsfolk {
   }
   payload(f: Folk) {
     const d = f.d;
-    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}) };
+    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}), ...(d.prof === 'carter' ? { cart: f.carry } : {}) };
   }
 }

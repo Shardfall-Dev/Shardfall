@@ -395,3 +395,63 @@ test('beds upstairs, seen: from the landing one watches a lodger come up the sta
   assert.equal(F.floorOf(f.s.x, f.s.y), -1, 'down in the town'); assert.equal(f.act, nb[2]);
   assert.ok(Math.hypot(last[0] - inn.landing[0], last[1] - inn.landing[1]) < FOLK.there + .1, 'by the stair: last seen upstairs at the landing, ' + last);
 });
+
+/* MP-04-02f: Mynoc's routines (src/mynoc-people.js mypDo): the apprentice's fetch round, the drill, the muster, the one-off lines and the ore runs */
+const byId = (w: World, id: string) => folkOf(w).list.find(f => f.d.id === id)!;
+
+test('the export: the forge apprentice fetches between two standable spots, and the muster call is the game\'s; bad steps stop the boot', () => {
+  const jory = FD.people.find(f => f.id === 'npc:jory-forge-apprentice')!; const l = jory.steps!.fetch;
+  assert.equal(l.length, 2); for (const p of l) assert.ok(COL.canStand(T.world, p[0], p[1]), 'standable ' + p);
+  assert.ok(Math.hypot(l[0][0] - l[1][0], l[0][1] - l[1][1]) > 2, 'a walk between the rack and the hearth');
+  assert.ok(FD.lines.mustercall && FD.lines.mustercall.length >= 2);
+  for (const k of ['handover', 'deliver', 'survey', 'campfire', 'wash']) assert.ok(FD.lines[k] && FD.lines[k].length, 'line ' + k);
+  const bad = JSON.parse(JSON.stringify({ format: 1, people: [Object.assign({}, jory, { steps: { fetch: [[1, 1]] } })] }));
+  assert.throws(() => checkTownsfolk(bad), /bad steps/);
+});
+
+test('ore runs, nobody online: the miners fill the camp, the carter loads it, weighs it in and takes some on to the forge yard', () => {
+  const { w } = workWorld(9); w.openRealm('realm'); const F = folkOf(w);
+  for (let t = 0; t < 20 * 75; t++) w.step();
+  assert.ok(F.ore.camp >= FOLK.carry, 'a Mynoc miner left the haul at the camp: ' + F.ore.camp);
+  assert.ok(F.stats.walks === 0);
+  const { w: w2, setHour } = world(5.75); w2.openRealm('realm'); const G = folkOf(w2), garth = byId(w2, 'npc:garth-ore-carter');
+  assert.equal(garth.act, 'home'); G.ore.camp = 30;
+  setHour(6.5); steps(w2, FOLK.thinkTicks + 1);
+  assert.equal(garth.act, 'cartload'); assert.equal(garth.carry, FOLK.cartLoad, 'a full cart'); assert.equal(G.ore.camp, 30 - FOLK.cartLoad);
+  setHour(7.4); steps(w2, FOLK.thinkTicks);
+  assert.equal(garth.act, 'cartweigh'); assert.equal(garth.carry, 0); assert.equal(G.ore.ore, FOLK.cartLoad, 'weighed in');
+  setHour(8.1); steps(w2, FOLK.thinkTicks);
+  assert.equal(garth.act, 'cartforge'); assert.equal(G.ore.forge, FOLK.cartForge); assert.equal(G.ore.ore, FOLK.cartLoad - FOLK.cartForge);
+  // the next run reloads only what the camp has, and the forge yard takes at most once in ten minutes
+  setHour(10.5); steps(w2, FOLK.thinkTicks); assert.equal(garth.carry, 6, 'what was left at the camp');
+  assert.equal(G.stats.loads, 2); assert.equal(G.stats.walks, 0, 'nobody walked: nobody saw');
+});
+
+test('Mynoc seen: the apprentice walks his fetch round, recruits swing at the drill, the carter\'s cart is told, a line on arrival in earshot', () => {
+  const { w, out, setHour } = world(10); w.openRealm('realm'); const F = folkOf(w);
+  const jory = byId(w, 'npc:jory-forge-apprentice'), l = jory.d.steps!.fetch; assert.equal(jory.act, 'fetch');
+  const me = join(w, l[0][0] + .5, l[0][1] + 1); steps(w, 2);
+  const visits = new Set<number>(); let walked = 0;
+  for (let t = 0; t < 20 * 40; t++) { w.step(); if (jory.goal) { walked++; assert.ok(COL.canStand(w.worldOf('realm'), jory.s.x, jory.s.y)); } else l.forEach((p, i) => { if (Math.hypot(jory.s.x - p[0], jory.s.y - p[1]) < FOLK.there) visits.add(i); }); }
+  assert.equal(visits.size, 2, 'at the rack and at the hearth'); assert.ok(walked > 5, 'walked in sight'); assert.ok(F.stats.fetches >= 2);
+  // the drill: a recruit's swings are told to one who sees them, nobody else
+  const rook = byId(w, 'npc:rook-recruit'); assert.equal(rook.act, 'drill');
+  const near = COL.nearestStand(T.world, rook.s.x + 2, rook.s.y + 1, 6)!; me.s.x = near.x; me.s.y = near.y; w.place(me); steps(w, 20 * 12);
+  const swings = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === rook.nid && m[2].swing === 1);
+  assert.ok(swings.length >= 2, 'swings ' + swings.length);
+  // the carter: at a cart block his payload carries the load, and a change of it is told
+  const garth = byId(w, 'npc:garth-ore-carter'); setHour(9); steps(w, FOLK.thinkTicks + 1);
+  const gp = COL.nearestStand(T.world, garth.s.x + 1.5, garth.s.y + 1, 6)!; me.s.x = gp.x; me.s.y = gp.y; w.place(me); steps(w, 2);
+  const enter = out.filter(m => m[0] === me && m[1] === 'actor.enter' && m[2].nid === garth.nid).pop();
+  assert.ok(enter && enter[2].cart === 0 && /^cart/.test(enter[2].act), 'the cart, empty, at the pull-off');
+  F.ore.camp = 12; setHour(10.2); out.length = 0;
+  for (let t = 0; t < 20 * 120 && garth.carry === 0; t++) w.step();
+  assert.equal(garth.carry, 12); assert.ok(out.some(m => m[0] === me && m[1] === 'folk' && m[2].nid === garth.nid && m[2].cart === 12), 'the loaded cart is told');
+  // a one-off line on arrival: the courier waiting at the weigh house says it once in earshot
+  const pim = byId(w, 'npc:pim-courier'), wait = pim.d.blocks.find(b => b[2] === 'wait')!;
+  me.s.x = wait[3][0][0] + .8; me.s.y = wait[3][0][1] + .8; const st = COL.nearestStand(T.world, me.s.x, me.s.y, 4)!; me.s.x = st.x; me.s.y = st.y; w.place(me);
+  setHour(15.4); steps(w, 2); out.length = 0; setHour(wait[0] + .05);
+  for (let t = 0; t < 20 * 90 && !(pim.act === 'wait' && !pim.goal); t++) w.step(); steps(w, 2);
+  const said = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === pim.nid && m[2].say);
+  assert.equal(said.length, 1, 'one line, once'); assert.ok(FD.lines.wait.includes(said[0][2].say));
+});

@@ -396,13 +396,21 @@ function onTownsfolkSource() {
         mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
       }
       spotsOf.set(e.actorId, mine);
-      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks });
+      const steps = onFolkSteps(e);
+      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks, steps });
     }
   } finally {
     GT = gt0;
     for (const [o, g, sn, wn, id] of saved) { o.id = id; if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; } }
   }
-  return out.map(o => ({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }));
+  return out.map(o => Object.assign({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }, o.steps ? { steps: o.steps } : {}));
+}
+/* MP-04-02f: the spots of a routine inside a block (src/mynoc-people.js mypDo), by act: Mynoc's forge apprentice fetches between
+   the rack at the forge's door and the hearth (mypFetchSpots). Only standable ground, and only both ends or none. */
+function onFolkSteps(e) {
+  if (e.life.prof !== 'apprentice' || e.life.town !== 'mynoc' || typeof mypFetchSpots !== 'function') return null;
+  const f = mypFetchSpots(), r2 = v => Math.round(v * 100) / 100, l = [f.rack, f.hearth].filter(p => p && canStand({ kind: 'npc' }, p.x, p.y) && !levelAt(Math.floor(p.x), Math.floor(p.y)));
+  return l.length === 2 ? { fetch: l.map(p => [r2(p.x), r2(p.y)]) } : null;
 }
 /* MP-04-02b (fear and shelter online): the buildings a frightened townsperson runs to when home is far (townlife.js lifePlace
    'shelter': home within 45 m, else the nearest building of their town), per town: each building's centre, or the nearest point
@@ -747,7 +755,7 @@ function onlineStep(dt) {
   if (r.stair) owStair(r.stair);
   P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
-  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
+  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.folk && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
@@ -839,9 +847,12 @@ function owMessage(m) {
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
+  if (p.cart !== undefined) e.life.cart = p.cart; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
+  if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {

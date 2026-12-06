@@ -10676,7 +10676,7 @@ Object.assign(LIFE_LINES, {
   cartweigh: ['Put her on the scale.', 'Weigh it fair, Sabine.'], cartforge: ['Ore for the forge!'], cartwait: ['Waiting on the next load.'], deliver: ['Delivery!', 'Signed for, mind.'],
   forge: ['Hot iron waits for no one.'], fetch: ['More stock, right away.'], unload: ['Bars off the cart.'], parts: ['Brought you the pins, Brega.'], receive: ['That\'ll be the butcher.'],
   notice: ['New notice up.'], inspect: ['Props look sound.'], feed: ['Easy, girl.'], lead: ['Come on, then.'], rehearse: ['From the top…'], perform: ['This one\'s for the night crew.'],
-  drill: ['Guard up!', 'Again!'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'] });
+  drill: ['Guard up!', 'Again!'], mustercall: ['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'] });
 Object.assign(LIFE_COL, { apprentice: '#6a4a2a', courier: '#5a6a4a', carter: '#4a4a52', crewA: '#4a4a52', crewB: '#4a4a52', foreman: '#5a5a4a', recruit: '#6a3a2a', surveyor: '#5a5a6a',
   orderly: '#d8d0c0', caravaner: '#7a5a1a' });
 LIFE_ITEM.crewA = LIFE_ITEM.crewB = 'ore';
@@ -10803,6 +10803,17 @@ function mypBuyer(e) {
 const mypHasCamp = () => !!(ANN.anchors && ANN.anchors.mining_camp) && ents.some(o => o.life && o.life.prof === 'carter' && !o.gone && !o.npcDead);
 function mypStockKey(e, item) { return item === 'ore' && e.life.town === 'mynoc' && mypHasCamp() ? 'camp' : null; }
 
+/* the apprentice's two ends of a fetch (mypDo 'fetch'): the hearth's side and the rack at the forge's door; the server walks the
+   same two (src/online.js onTownsfolkSource exports them, MP-04-02f). The hearth's side is the nearest open floor to the corner
+   beyond the forge (the anvil stands right there), so the leg is walkable */
+function mypFetchSpots() {
+  const b = mypBld('mynoc_smith'), s = STATIONS.find(s => s.town === 'mynoc' && s.k === 'forge'); let hearth = null;
+  if (s) { const x0 = s.x + 1.2, y0 = s.y + 1.2; let bd = 2.6;
+    for (let dy = -2.5; dy <= 2.5; dy += .5) for (let dx = -2.5; dx <= 2.5; dx += .5) { const d = Math.hypot(dx, dy), x = x0 + dx, y = y0 + dy;
+      if (d < bd && canStand({ kind: 'npc' }, x, y) && Math.hypot(x - s.x - .5, y - s.y - .5) > .9) { bd = d; hearth = { x, y }; } } }
+  return { hearth, rack: b ? lifeOutside(b) : null };
+}
+
 /* ---------- doing the routine's acts once there (called from lifeDo; true = handled) ---------- */
 function mypDo(e, g, dt) {
   const L = e.life, S = LIFE.stock.mynoc || (LIFE.stock.mynoc = {}), near = P && dist(e, P) < 16;
@@ -10814,8 +10825,8 @@ function mypDo(e, g, dt) {
       if (L.cyc === 1) { e.lunge = .001; sndAt('craft.smith', e, { gain: .45, key: 'mypforge' + e.id }); } else if (L.cyc === 0) sndAt('craft.smelt', e, { gain: .3, key: 'mypforge' + e.id });
       return true; }
     case 'fetch': {   // the apprentice carries stock between the rack (the forge's door) and the hearth
-      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 10 + (e.id % 4); L.leg = !L.leg; const b = mypBld('mynoc_smith'), s = STATIONS.find(s => s.town === 'mynoc' && s.k === 'forge');
-      const p = L.leg && s ? { x: s.x + 1.2, y: s.y + 1.2 } : b ? lifeOutside(b) : null; if (p && canStand(e, p.x, p.y)) { g.x = p.x; g.y = p.y; lifeGo(e, g); } return true; }
+      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 10 + (e.id % 4); L.leg = !L.leg; const f = mypFetchSpots();
+      const p = L.leg ? f.hearth : f.rack; if (p && canStand(e, p.x, p.y)) { g.x = p.x; g.y = p.y; lifeGo(e, g); } return true; }
     case 'drill': {   // the veteran calls the drill; recruits swing at the targets
       if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 4 + (e.id % 3); e.lunge = .001; MYP.events.drills++;
       if (near && L.prof === 'veteran' && GT > (L.sayAt || 0)) { L.sayAt = GT + 18; say(e, pick(LIFE_LINES.drill)); } else if (near && L.prof === 'recruit' && (e.id + Math.floor(GT)) % 9 === 0) sndAt('swing.hammer', e, { gain: .3 }); return true; }
@@ -10825,7 +10836,7 @@ function mypDo(e, g, dt) {
       return true; }
     case 'muster': {
       if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 30;
-      if (L.prof === 'shiftboss') { const crew = LIFE.npcs.filter(o => !o.gone && o.life.doing === 'muster' && o !== e && dist(o, e) < 8); if (crew.length) { MYP.events.muster++; if (near) say(e, pick(['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'])); } }
+      if (L.prof === 'shiftboss') { const crew = LIFE.npcs.filter(o => !o.gone && o.life.doing === 'muster' && o !== e && dist(o, e) < 8); if (crew.length) { MYP.events.muster++; if (near) say(e, pick(LIFE_LINES.mustercall)); } }
       return true; }
     case 'handover': { if (!L.handed || L.handed < GT - 600) { L.handed = GT; MYP.events.handovers++; simEmit('ShiftChanged', { actor: aidOf(e), crew: L.prof, x: e.x, y: e.y }); if (near) say(e, pick(LIFE_LINES.handover)); } return true; }
     case 'cartload': {   // the carter loads what the crews left at the camp
@@ -22444,13 +22455,21 @@ function onTownsfolkSource() {
         mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
       }
       spotsOf.set(e.actorId, mine);
-      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks });
+      const steps = onFolkSteps(e);
+      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks, steps });
     }
   } finally {
     GT = gt0;
     for (const [o, g, sn, wn, id] of saved) { o.id = id; if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; } }
   }
-  return out.map(o => ({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }));
+  return out.map(o => Object.assign({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }, o.steps ? { steps: o.steps } : {}));
+}
+/* MP-04-02f: the spots of a routine inside a block (src/mynoc-people.js mypDo), by act: Mynoc's forge apprentice fetches between
+   the rack at the forge's door and the hearth (mypFetchSpots). Only standable ground, and only both ends or none. */
+function onFolkSteps(e) {
+  if (e.life.prof !== 'apprentice' || e.life.town !== 'mynoc' || typeof mypFetchSpots !== 'function') return null;
+  const f = mypFetchSpots(), r2 = v => Math.round(v * 100) / 100, l = [f.rack, f.hearth].filter(p => p && canStand({ kind: 'npc' }, p.x, p.y) && !levelAt(Math.floor(p.x), Math.floor(p.y)));
+  return l.length === 2 ? { fetch: l.map(p => [r2(p.x), r2(p.y)]) } : null;
 }
 /* MP-04-02b (fear and shelter online): the buildings a frightened townsperson runs to when home is far (townlife.js lifePlace
    'shelter': home within 45 m, else the nearest building of their town), per town: each building's centre, or the nearest point
@@ -22795,7 +22814,7 @@ function onlineStep(dt) {
   if (r.stair) owStair(r.stair);
   P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
-  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
+  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.folk && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
@@ -22887,9 +22906,12 @@ function owMessage(m) {
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
     life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
+  if (p.cart !== undefined) e.life.cart = p.cart; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
+  if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {
