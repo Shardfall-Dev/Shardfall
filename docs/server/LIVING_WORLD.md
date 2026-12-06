@@ -164,7 +164,12 @@ The camps' trips (`src/ecology.js` `ecoCampTick`, `src/patrols.js`) and creature
   the dead die once (remains, camp and spawner counts, a predator feeds), the rest keep the health left and walk back; in a
   draw the side worse off breaks away 5 to 20 m, out of everyone's sight. A fight with a character, a pet, a summon or a
   practice creature in it or near it is never settled, nor a three-way brawl.
-- **Cost.** A creature standing still is pushed apart from others every fourth tick (four times as far), and the realm's live
-  cells are gathered without a set; the 120-player creature step stays at its budget (`tests/server/unit/creatures.test.ts`).
+- **Cost.** Every ten ticks the population notes which creatures stand within 46 tiles of a character (in sight; a newcomer
+  counts as in sight until the next look). One in the live radius but out of sight does not roam at rest; chasing, fleeing or
+  walking home it steps every other tick, twice as far; it looks over other creatures only in sight; its trip hops and its fights
+  settle as if nobody were near. A creature standing still is pushed apart every fourth tick (four times as far), grid lookups
+  touch only the cells a circle reaches, and every creature is born with all its fields (the trip ones too) so the creature
+  code keeps one shape and is not re-compiled. The 120-player step costs less than before trips (about 5 ms against 6.5 ms
+  locally; `tests/server/unit/creatures.test.ts`).
 - **Not yet online.** Bandits hide while they lie in wait (creatures have no hidden state online yet); raids on merchants,
   ambushes, adventurers and expeditions (steps 2 and 4). Tests: `tests/server/unit/camp-trips.test.ts`.

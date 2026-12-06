@@ -214,7 +214,6 @@ export class World {
   private moved: ItemMove[] = [];     // the items the command being applied moved (filled by drop and take)
   private creatureOpts: CreatureOpts | null;
   private host: CreatureHost;
-  private cellStamp = 0; private cellSeen = new WeakMap<object, number>();   // activeCreatures: the cells already taken this call
   private SF: any = null;
   private crng: (() => number) | SimRng = () => .5;
   private cores = new Map<string, RealmCore>();
@@ -303,16 +302,9 @@ export class World {
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
       creaturesNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'creature') fn(b); }),
       activeCreatures: (realm, r, fn) => {   // every creature in a grid cell within r of one of the realm's characters, once
-        /* MP-04-04b: each cell once, marked with this call's stamp (a Set of keys cost more than the creatures it found) */
-        const span = Math.ceil(r / CELL), stamp = ++this.cellStamp, list: Creature[] = [];
-        for (const a of this.actors.values()) {
-          if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL);
-          for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
-            const k = gy * 4096 + gx, g = this.grid.get(k); if (!g) continue;
-            if (this.cellSeen.get(g) === stamp) continue; this.cellSeen.set(g, stamp);
-            for (const o of g) if (o.kind === 'creature' && o.realmId === realm) list.push(o);
-          }
-        }
+        const span = Math.ceil(r / CELL), cells = new Set<number>();
+        for (const a of this.actors.values()) { if (a.realmId !== realm) continue; const cx = Math.floor(a.s.x / CELL), cy = Math.floor(a.s.y / CELL); for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) cells.add(gy * 4096 + gx); }
+        const list: Creature[] = []; for (const k of cells) { const g = this.grid.get(k); if (g) for (const o of g) if (o.kind === 'creature' && o.realmId === realm) list.push(o); }
         for (const c of list) fn(c);
       },
       actorId: (realm, prefix) => this.coreOf(realm).ids.seq(prefix),
