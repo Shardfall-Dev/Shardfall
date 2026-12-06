@@ -191,7 +191,7 @@ Online townsfolk now sleep where they sleep offline (`docs/server/TOWNSFOLK.md` 
 - `server/data/townsfolk.json` carries each upper floor's stair (`storeys`: foot, landing, pocket box) and the beds where they are. A walk between floors goes to the stair, takes it in one step and walks on; unseen, they are simply there.
 - Offline: the lodgers' daily shift comes from their names, not their actor numbers, so the export is the same on every load. The page draws a stair taken by someone else as a jump, not a slide across the map. Tests `tests/server/unit/townsfolk.test.ts`.
 
-## vNEXT — Online: townsfolk carry their hauls to the buyer (MP-04-02d)
+## v0.215 — Online: townsfolk carry their hauls to the buyer (MP-04-02d)
 
 Online townsfolk now work and haul as they do offline (`docs/server/TOWNSFOLK.md` "Hauls"):
 
