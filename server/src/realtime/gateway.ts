@@ -96,8 +96,9 @@ export const VALUE = { maxWaiting: 8, rememberIds: 64, rememberMs: 10 * 60_000, 
   retryKeyMin: 16 };   // a request id this long (a UUID, a random token) is a retry key, remembered across reconnects; shorter ids are per-connection labels
 const SAVING = 'The server is still saving your last change. Try again in a moment.';
 type Outcome = 'queued' | 'pending' | 'saved' | 'unsaved';
+interface Link { a: Actor; b: Actor }   // MP-06-02: the two traders of a completed trade, until it is in the database
 interface ValueState { busy: boolean; waiting: Array<() => void>; failed: boolean; awaiting: { id?: string; what: string }[]; seen: Map<string, { o: Outcome; what: string; at: number }> }
-const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin. Trading between players and crafting are not online yet.';
+const NOTICE = 'Walking, creatures, combat, items, banks and shops are server-authoritative: the server decides where everyone is, what the wildlife does, every blow, every item and every coin, and trades between players.';
 
 export class Gateway {
   private conns = new Set<Conn>();
@@ -121,6 +122,8 @@ export class Gateway {
     world.onInventory = (a: Actor, ground?: boolean) => { const p = this.saveItems(a, !!ground); if (this.cur && this.cur.id === a.characterId) this.cur.writes.push(p); };
     world.onGroundSink = g => this.log.info({ realm: g.realmId, remains: g.id, kind: g.kind, items: g.items, gold: g.gold, itemDefs: g.itemDefs }, 'ground decay: items left the world');
     world.onUndoFailed = (id: string, e: Error) => { this.undone(id, e); };   // MP-05-04: a stroke is a command run by the world tick
+    world.onPair = (a: Actor, b: Actor) => this.tradeDone(a, b);   // MP-06-02: a completed trade, both characters as one write
+    world.pairBlock = (a: Actor, b: Actor) => this.pairBlocked(a, b);
     world.onTrade = t => this.log.info({ character: t.characterId, op: t.op, keeper: t.keeper, itemDef: t.itemDef, qty: t.qty, gold: t.gold }, 'counter');
   }
   /* Realm fencing (MP-02-01). With a living world every realm this process serves was claimed at boot and every write carries
@@ -212,9 +215,14 @@ export class Gateway {
     /* MP-02-03: everything about the write (whether it carries the ground, the character's items, the ground itself) is decided
        and snapshotted together when its turn in the queue comes, not when it was asked for, so it is one instant of the world
        and a write queued earlier (this character's or anyone's) has committed or failed by then */
+    let link: Link | null = null, b: Actor | null = null, journalB: JournalEntry[] = [];
     return this.queue([id], () => {
       const fence = this.fenceOf(a.realmId);
       if (fence === false) throw new Error('this process does not own the realm');
+      /* MP-06-02: a completed trade not yet in the database: this write carries both traders (decided when its turn comes, like
+         everything else about it), so no write of one of them can land without the other side of the trade */
+      link = this.links.get(id) ?? null; b = link ? (link.a.characterId === id ? link.b : link.a) : null;
+      if (link && b) return this.pairJob(a, b, link, fence, ctx, j => { journal = j.a; journalB = j.b; }, (st, d, gg) => { stamp = st; due = d; g = gg; });
       stamp = ++this.jobSeq; due = this.groundDue.get(id) ?? 0;
       const withGround = (due > 0 || this.groundRetry.has(id) || this.world.hasTransit(id)) && !!fence && !!this.living;
       if (withGround) {   // fail closed: the items never move in the database without the ground they came from or went to
@@ -226,12 +234,73 @@ export class Gateway {
       if (this.ledger) journal = this.ledger.takeCharacter(id);   // MP-02-04: the rows of everything these items already reflect
       return this.chars.saveInventory(id, rows, progress, fence, g ? c => g!.write(c) : undefined, journal);
     },
-      e => { left(); if (this.ledger) this.ledger.putBackCharacter(id, journal); journal = []; if (g) { g.failed(); this.retryGround(a, true); } if (this.refusedWrite(e, a.realmId)) return; if (this.gone(a)) this.mark(a, 'items', true); else a.invDirty = true; this.itemWriteFailed(); this.log.error({ err: e.message, character: id }, 'saving items failed'); },
+      e => {
+        left(); if (this.ledger) { this.ledger.putBackCharacter(id, journal); if (b) this.ledger.putBackCharacter(b.characterId, journalB); } journal = []; journalB = [];
+        const w = link && b && ctx.writer !== id ? b : a;   // MP-06-02: the ground went with whichever trader needed it
+        if (g) { g.failed(); this.retryGround(w, true); } if (this.refusedWrite(e, a.realmId)) return;
+        for (const x of b ? [a, b] : [a]) { if (this.gone(x)) this.mark(x, 'items', true); else x.invDirty = true; }
+        this.itemWriteFailed(); this.log.error({ err: e.message, character: id, with: b ? b.characterId : undefined }, b ? 'saving a trade failed' : 'saving items failed');
+      },
       () => {
-        ok = true; left(); if (this.ledger) this.ledger.written(journal.length); journal = [];
-        if (g) { g.done(); this.retryGround(a, false); if (ctx.mark !== undefined) this.world.settledUpTo(id, ctx.mark); if (this.groundDue.get(id) === due) this.groundDue.delete(id); }
+        ok = true; left(); if (this.ledger) this.ledger.written(journal.length + journalB.length); journal = []; journalB = [];
+        const w = link && b && ctx.writer !== id ? b : a, wid = w.characterId;
+        if (g) { g.done(); this.retryGround(w, false); if (ctx.mark !== undefined) this.world.settledUpTo(wid, ctx.mark); if (this.groundDue.get(wid) === due) this.groundDue.delete(wid); }
         this.mark(a, 'items', false); this.itemsCommitted(id, stamp);
+        if (link && b) {
+          this.mark(b, 'items', false); this.itemsCommitted(b.characterId, stamp);
+          if (this.links.get(id) === link) this.links.delete(id); if (this.links.get(b.characterId) === link) this.links.delete(b.characterId);
+          const other = w === a ? b : a;   // a trader whose ground still waits writes it now, on its own
+          if ((this.groundDue.get(other.characterId) ?? 0) > 0 || this.world.hasTransit(other.characterId)) void this.saveItems(other);
+        }
       }).then(() => ok);
+  }
+  /* ---------- MP-06-02: a completed trade is written as one transaction ----------
+     links: both traders of a completed trade whose write has not committed yet. While a link stands, any item write of either
+     trader (queued before or after the trade: it is decided when its turn comes) writes both of them, with both journals,
+     through Characters.saveTrade; the link goes when one such write commits. A failed one leaves both dirty (or unsaved, if
+     gone), so the retry carries both again. Ground: a trade needs both traders settled (World.tradeCommit, pairBlocked) and
+     their drops and takes are refused while linked; only a death meanwhile can owe the ground, and that trader is the
+     ground's writer in the pair write. */
+  private links = new Map<string, Link>();
+  private pairJob(a: Actor, b: Actor, link: Link, fence: Fence | null, ctx: SnapCtx, took: (j: { a: JournalEntry[]; b: JournalEntry[] }) => void, set: (stamp: number, due: number, g: ReturnType<Living['capture']>) => void) {
+    if (a.realmId !== b.realmId) throw new Error('the two traders are in different realms');
+    const st = ++this.jobSeq, needs = (x: Actor) => (this.groundDue.get(x.characterId) ?? 0) > 0 || this.groundRetry.has(x.characterId) || this.world.hasTransit(x.characterId);
+    const w = needs(a) ? a : needs(b) ? b : null; let g: ReturnType<Living['capture']> = null; let due = 0;
+    if (w && fence && this.living) {
+      ctx.writer = w.characterId; due = this.groundDue.get(w.characterId) ?? 0;
+      g = this.living.capture(a.realmId, ['core', 'ground'], ctx);
+      if (!g) throw new Error('the ground could not be captured (the realm is not served here): the items are not saved until it can be');
+    }
+    const sides = [a, b].map(x => ({ id: x.characterId, rows: rowsOf(x.ch), progress: JSON.parse(JSON.stringify(this.progressOf(x))) }));
+    if (g) g.snap!();
+    const ja = this.ledger ? this.ledger.takeCharacter(a.characterId) : [], jb = this.ledger ? this.ledger.takeCharacter(b.characterId) : [];
+    took({ a: ja, b: jb }); set(st, due, g); void link;
+    const gg = g as ReturnType<Living['capture']>;
+    return this.chars.saveTrade(sides, fence, gg ? c => gg.write(c) : undefined, ja.concat(jb));
+  }
+  /* the world completed a trade: link the two and write them; both hear 'saved' once it commits (or 'unsaved', then a late
+     'saved' when the retry commits, as for any value command) */
+  private tradeDone(a: Actor, b: Actor) {
+    const link: Link = { a, b }; this.links.set(a.characterId, link); this.links.set(b.characterId, link);
+    void this.saveItems(a).then(ok => {
+      if (ok) { for (const x of [a, b]) this.toChar(x.characterId, { k: 'saved', what: 'trade' }); return; }
+      if (this.fenced || this.stopping) return;
+      for (const x of [a, b]) {
+        const v = this.valueOf(x.characterId); if (!this.links.has(x.characterId)) { this.toChar(x.characterId, { k: 'saved', what: 'trade' }); continue; }   // a later write of the pair already holds it
+        v.failed = true; v.awaiting.push({ what: 'trade' });
+        this.toChar(x.characterId, { k: 'unsaved', what: 'trade', reason: 'The server could not save the trade yet. It is trying again; until it is saved, items and gold wait.' });
+      }
+    });
+  }
+  /* why two characters cannot complete a trade right now: a write of either still unconfirmed or owing the ground */
+  private pairBlocked(a: Actor, b: Actor): string | null {
+    for (const x of [a, b]) {
+      const id = x.characterId, v = this.values.get(id);
+      if (this.links.has(id)) return 'The last trade is still being saved. Accept again in a moment.';
+      if ((v && (v.failed || v.busy)) || (this.groundDue.get(id) ?? 0) > 0 || this.groundRetry.has(id)) return 'Something is still being saved. Accept again in a moment.';
+    }
+    if (this.fenced || this.stopping) return 'The server is moving. Try again in a moment.';
+    return null;
   }
   private groundDue = new Map<string, number>();
   private itemJobs = new Map<string, number>();   // item writes queued and not yet ended, per character
@@ -519,6 +588,9 @@ export class Gateway {
     /* MP-02-02: a drop or a take writes the realm's ground in the character's own transaction, so one character cannot queue
        more than one of them every GROUND_OP_MS (the save queue is shared by everyone) */
     if (m.type === 'item' && (m.p.op === 'drop' || m.p.op === 'take' || m.p.op === 'takeall')) {
+      /* MP-06-02: until a completed trade is in the database, its traders' writes carry both of them and no ground: nothing
+         passes between them and the ground until then (a few milliseconds) */
+      if (this.links.has(c.characterId)) return this.send(c, 'combat', { k: 'refused', what: m.type, reason: 'Your last trade is still being saved. Try again in a moment.' }, m.id, true);
       const now = Date.now(), last = this.groundOps.get(c.characterId) ?? 0;
       if (now - last < GROUND_OP_MS) return this.send(c, 'combat', { k: 'refused', what: m.type, reason: 'You are doing that too quickly.' }, m.id, true);
       this.groundOps.set(c.characterId, now);
@@ -543,6 +615,12 @@ export class Gateway {
     if (m.type === 'chest' || m.type === 'lever') {   // MP-05-09b: a pick runs in the world tick (its outcome is a command, saved at once); only a refusal is answered here
       const why = m.type === 'chest' ? this.world.chest(c.characterId, m.p as { op: string; x?: number; y?: number }) : this.world.lever(c.characterId, m.p.i as number);
       if (why) { this.world.metrics.reject('refused:' + m.type); this.send(c, 'combat', { k: 'refused', what: m.type, reason: why }, m.id, true); }
+      return;
+    }
+    if (m.type === 'trade') {   // MP-06-02: both traders hear the trade from the world; only a refusal is answered here (a completed trade is confirmed after commit)
+      let why: string | null;
+      try { why = this.world.trade(c.characterId, m.p as any); } catch (e) { this.log.error({ err: (e as Error).message, character: c.characterId }, 'a trade command failed'); why = 'The trade could not be completed.'; }
+      if (why) { this.world.metrics.reject('refused:trade'); this.send(c, 'combat', { k: 'refused', what: 'trade', reason: why }, m.id, true); }
       return;
     }
     if (m.type === 'hide') {   // MP-05-08a: the attempt runs in the world tick (its roll is a command, saved at once); only a refusal is answered here
@@ -659,7 +737,7 @@ export class Gateway {
     (ch as any).ignores = actor.ignores;
     if (actor.ch) ch.quests = actor.ch.quests || {};   // MP-05-10: the live quest state (back in the world before its last write: memory's)
     if (inWorld && actor.pets) ch.pets = this.world.petRows(actor);   // MP-05-07: the live pets, not the last written rows   // MP-05-03b: back in the world before its last hotbar was written: the live one
-    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn }, clock: this.world.clockInfo(),
+    this.send(c, 'welcome', { protocol: P.PROTOCOL_VERSION, tick: this.world.tick, tickMs: P.TICK_MS, serverAuthoritative: false, release: { build: this.release.build, protocol: this.release.protocol, rules: this.release.rules, world: this.release.world, commit: this.release.commit }, authoritative: { movement: true, creatures: !!this.world.clockInfo(), combat: this.world.combatOn, items: this.world.combatOn, economy: this.world.economyOn, magic: this.world.magicOn, gathering: this.world.gatherOn, crafting: this.world.craftOn, chests: this.world.chestsOn, pets: this.world.petsOn, stealth: this.world.stealthOn, trade: this.world.tradeOn }, clock: this.world.clockInfo(),
       notice: NOTICE, resumed: resumed || inWorld, character: ch, presence: this.others(c),
       world: { hash: t.hash, W: t.world.W, H: t.world.H, step: MV.STEP, viewRadius: this.world.viewRadius, wades: this.world.wades }, you: this.world.selfPayload(actor), doors: this.world.doorsShut(ch.realmId), tiles: this.world.tilesOf(ch.realmId), fixtures: this.world.fixturesUsed(ch.realmId), gates: this.world.gatesOpen(ch.realmId), fields: this.world.fieldsStanding(ch.realmId) }, reqId, true);
     this.world.sendInventory(characterId);   // after the welcome: the live items (Server Items v1)

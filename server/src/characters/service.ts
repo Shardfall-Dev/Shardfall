@@ -22,6 +22,9 @@ export function publicCharacter(r: any, rules: RulesApi, items?: any[]) {
   return out;
 }
 
+export type ItemRow = { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> };
+export type Progress = { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown };
+
 export class Characters {
   constructor(private db: Db, private rules: RulesApi, private purgeDays: number) {}
   get SF() { return this.rules.SF; }
@@ -207,30 +210,50 @@ export class Characters {
      were, and a character of another realm is never written under this realm's epoch.
      also (MP-02-02, LIVING_WORLD rule 7): more to write in the same transaction after the owner check, the realm's ground
      that an item came from or went to. If it throws, nothing is written. */
-  async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
-    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
+  async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
     record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await tx(this.db, async c => {
-      if (fence) {
-        await assertOwner(c, fence);
-        const home = await c.query('select 1 from game.characters where id = $1 and realm_id = $2', [characterId, fence.realmId]);
-        if (!home.rowCount) throw new Error(`character ${characterId} is not in realm ${fence.realmId}: its items are not written under that realm's epoch`);
-      }
+      if (fence) await this.homeCheck(c, fence, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
-      if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
-        [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
-      if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
+      await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
       if (record) await record(c);
-      await c.query('delete from game.items where character_id = $1', [characterId]);
-      if (!rows.length) return;
-      await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
-        select v.id, $1, v.container, v.slot, v.position, v.item_def, v.qty, v.props from unnest($2::uuid[], $3::text[], $4::text[], $5::smallint[], $6::text[], $7::int[], $8::jsonb[])
-          as v(id, container, slot, position, item_def, qty, props)
-        on conflict (id) do update set character_id = excluded.character_id, container = excluded.container, slot = excluded.slot, position = excluded.position,
-          item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
-        [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
+      await this.writeItems(c, characterId, rows);
     });
+  }
+  /* MP-06-02: a completed trade (and, until it commits, every later write of either trader): both characters' items, progress
+     and the journal rows of both in ONE transaction, so the database never holds one side of a trade without the other. An
+     item that changed hands moves to its new holder by its id (the first character's rows are written first, then the
+     second's: an id the second gave away is already the first's and is not deleted with the second's old rows). */
+  async saveTrade(sides: { id: string; rows: ItemRow[]; progress: Progress | undefined }[], fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
+    if (sides.length !== 2 || sides[0].id === sides[1].id) throw new Error('a trade write is two different characters');
+    await tx(this.db, async c => {
+      if (fence) await this.homeCheck(c, fence, sides.map(x => x.id));
+      if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
+      for (const x of sides) await this.writeProgress(c, x.id, x.progress);
+      await insertEntries(c, journal);
+      for (const x of sides) await this.writeItems(c, x.id, x.rows);
+    });
+  }
+  private async homeCheck(c: Tx, fence: Fence, ids: string[]) {
+    await assertOwner(c, fence);
+    const home = await c.query('select count(*)::int as n from game.characters where id = any($1::uuid[]) and realm_id = $2', [ids, fence.realmId]);
+    if (home.rows[0].n !== ids.length) throw new Error(`character ${ids.join(', ')} is not in realm ${fence.realmId}: its items are not written under that realm's epoch`);
+  }
+  private async writeProgress(c: Tx, characterId: string, progress: Progress | undefined) {
+    if (progress) await c.query(`update game.characters set hp = $2, mana = $3, ghost = $4, skills = $5::jsonb, str = $6, dex = $7, int = $8, updated_at = now() where id = $1 and deleted_at is null`,
+      [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
+    if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
+  }
+  private async writeItems(c: Tx, characterId: string, rows: ItemRow[]) {
+    await c.query('delete from game.items where character_id = $1', [characterId]);
+    if (!rows.length) return;
+    await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
+      select v.id, $1, v.container, v.slot, v.position, v.item_def, v.qty, v.props from unnest($2::uuid[], $3::text[], $4::text[], $5::smallint[], $6::text[], $7::int[], $8::jsonb[])
+        as v(id, container, slot, position, item_def, qty, props)
+      on conflict (id) do update set character_id = excluded.character_id, container = excluded.container, slot = excluded.slot, position = excluded.position,
+        item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
+      [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
   }
   /* MP-09-02: a character that is not in play, read for a GM compensation (any account's; the GM routes check the role).
      null when it does not exist or is deleted. Read inside the gateway's save queue, so no write of it is in flight. */

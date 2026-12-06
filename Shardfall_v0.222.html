@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.221</title>
+<title>Shardfall v0.222</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -19983,7 +19983,8 @@ function tfModel(t) {
   const m = { dot: 'neu', name: '', sub: [], bar: '', chips: [], acts: '', more: '' }; const dm = Math.round(tgtDist(t)) + ' m';
   if (t === P) { m.dot = 'self'; m.name = P.name; m.sub.push('You'); m.bar = hpBar(P.hp / SF.maxHp(P)); m.acts = btn('useitem', 'Bandage', { id: 'bandage' }); m.more = btn('abil', 'Anatomy', { id: 'anatomy' }); }
   else if (t.kind === 'player') { const n = t.noto || 'innocent'; m.dot = n === 'murderer' ? 'red' : n === 'criminal' ? 'grey' : 'blue'; m.name = t.name; m.sub.push(cap1(n)); m.sub.push(dm); m.bar = t.ghost ? '' : hpBar(t.hp / t.max); }
-  else if (t.kind === 'remote') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : t.title || 'Player'); m.sub.push(dm);   // another player online (src/online.js)
+  else if (t.kind === 'remote') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : t.title || 'Player'); m.sub.push(dm);   // another player online (src/online.js); MP-06-02: Trade
+    m.acts = (t.ghost ? '' : btn('tropen', 'Trade', {}, 'ac')) + btn('bandother', t.ghost ? 'Resurrect' : 'Bandage', {});
     if (typeof owIgnoring === 'function' && t.characterId) { const ig = owIgnoring(t.characterId); if (ig) m.chips.push(['Ignored', '']); m.more = btn('ignore', ig ? 'Hear again' : 'Ignore', { id: t.characterId, op: ig ? 'remove' : 'add' }); } }   // MP-08a
   else if (t.kind === 'ally') { m.dot = 'blue'; m.name = t.name; m.sub.push(t.ghost ? 'Ghost' : 'Ally · ' + (t.order === 'follow' ? 'following' : 'holding')); m.sub.push(dm); if (t.poison) m.chips.push(['Poisoned', 'warn']); if (!t.ghost) m.bar = hpBar(t.hp / t.max);
     m.acts = btn('bandother', t.ghost ? 'Resurrect' : t.poison ? 'Cure' : 'Bandage', {}, 'ac') + (t.ghost ? '' : btn('allycmd', t.order === 'follow' ? 'Hold' : 'Follow', { c: t.order === 'follow' ? 'wait' : 'follow' })); m.more = t.ghost ? '' : btn('abil', 'Anatomy', { id: 'anatomy' }); }
@@ -21623,6 +21624,17 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
    end it: ph 'revealed', or ph 'veil' (msg) when the character stays hidden by its own Hiding. Unveil releases at a point (x, y) or
    centred on someone (nid); everyone in view sees spell { a, id, x, y, r, unveil: how many it found }, the veil spell { a, t, id,
    veil }.
+   Since build vNEXT (MP-06-02, secure two-party trade; no version change; the welcome's authoritative.trade says the server does
+   it; a message of type 'trade' was reserved before): trade { op: 'open', nid } opens a trade with another character in view
+   within 3 m; on that trade (id) a trader sends trade { op: 'add', id, item, qty? } (a backpack item by its id, whole or part of
+   a stack), { op: 'remove', id, item }, { op: 'gold', id, gold } (the amount offered from the backpack), { op: 'accept', id, rev }
+   (rev: the revision the player saw), { op: 'unaccept', id } and { op: 'cancel', id }. Nothing leaves a backpack while the
+   window is open. Both traders hear trade { k: 'open' | 'state', id, rev, with: { nid, name }, mine: { items, gold, ok }, theirs:
+   { items, gold, ok } } after every change (every change is a new rev and takes both acceptances back; an item that leaves the
+   backpack leaves the offer), trade { k: 'done', id, got, gave } when both accepted the same rev and the offers changed hands
+   (then combat { k: 'saved' | 'unsaved', what: 'trade' } once the database holds both sides, written as one transaction), and
+   trade { k: 'closed', id, why } when it ends without a trade (a cancel, a death, a disconnect, walking apart, five idle
+   minutes). Refusals: combat { k: 'refused', what: 'trade', reason }.
    Since build vNEXT (MP-08a, ignoring another player's speech; no version change): ignore { op: 'add' | 'remove', id } (id: the
    other character's id, as presence and actor.enter carry it) adds that character to your ignore list or takes it off. The list
    is kept by the server with your character (at most P.IGNORE_MAX), comes back as character.ignores in the welcome
@@ -21646,7 +21658,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade'];
+  P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
@@ -21659,8 +21672,8 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve'];   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
-  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
+  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -21744,6 +21757,19 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
+      return null;
+    },
+    trade: p => {   // MP-06-02: open { nid }; on an open trade (id): add { item, qty? }, remove { item }, gold { gold }, accept { rev }, unaccept, cancel
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'item', 'qty', 'gold', 'rev']) || !P.TRADE_OPS.includes(p.op)) return 'op must be one of ' + P.TRADE_OPS.join(', ');
+      const allowed = { open: ['nid'], add: ['id', 'item', 'qty'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      if (!onlyKeys(p, ['op'].concat(allowed))) return p.op + ' takes ' + allowed.join(', ');
+      const need = { open: ['nid'], add: ['id', 'item'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      for (const k of ['nid', 'id']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      if (has(p, 'gold') && !(Number.isSafeInteger(p.gold) && p.gold >= 0 && p.gold <= 1e9)) return 'gold must be a whole number from 0';
+      if (has(p, 'rev') && !(Number.isSafeInteger(p.rev) && p.rev >= 1)) return 'rev must be the revision you saw';
       return null;
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')
@@ -22079,7 +22105,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.221","protocol":8,"rules":"bc46fb3b085c12b60cf13de721bed445ddfd2ac4f2200883f0fc0bf7729f4a12"};
+const SF_RELEASE = {"build":"0.222","protocol":8,"rules":"cf29eb9924d0b75284c2236da8878d9613d76dd92ebb690bb3903cd7770ae913"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22769,7 +22795,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false;
-  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, ignores: owIgnoreList(ch.ignores), nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -22924,6 +22950,7 @@ function owMessage(m) {
   else if (m.type === 'chest') owChestMsg(p);
   else if (m.type === 'fixture') owFixtureMsg(p);
   else if (m.type === 'folk') owFolk(p);
+  else if (m.type === 'trade') owTrade(p);   // MP-06-02
   else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon' && !e.ownedBy) W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
 /* MP-04-02: the townsfolk online (server/src/world/townsfolk.ts). The server walks them through their day; the page draws them as
@@ -23793,6 +23820,59 @@ function owCounterAct(a, d) {
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
   if (OW_QUEST_ACTS[a] && d.q) send({ op: 'quest', quest: d.q, act: OW_QUEST_ACTS[a] });   // MP-05-10: the quest panel's Accept, claim and practice-iron buttons
 }
+/* ---------- MP-06-02: secure player trade (docs/server/TRADE.md) ----------
+   Tap another player and press Trade (within 3 m). Both see one window: what each side offers, the gold, and whether each has
+   accepted. The server keeps the offers; nothing leaves a backpack until both accept the same offer, and any change takes both
+   acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
+const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan']);
+function owTradeOpen() {
+  const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
+  if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
+  if (dist(t, P) > 3) return log(`Walk up to ${t.name} to trade.`);
+  owSend('trade', { op: 'open', nid: t.nid });
+}
+function owTrade(p) {
+  const W = ONW;
+  if (p.k === 'open' || p.k === 'state') {
+    const fresh = !W.trade || W.trade.id !== p.id; W.trade = p;
+    if (fresh) { log(`Trading with ${p.with.name}. Nothing changes hands until you both accept.`, '#e8d8b0'); try { snd('ui.open'); } catch (x) { } }
+    if (PANEL !== 'trade') openPanel('trade'); else renderPanel(); return;
+  }
+  if (p.k === 'done') {
+    if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); }
+    const list = l => (l || []).map(i => (i.qty > 1 ? i.qty + ' ' : '') + (SF.ITEMS[i.itemDef] ? SF.ITEMS[i.itemDef].n.toLowerCase() : i.itemDef)).join(', ') || 'nothing';
+    log(`Trade done. You gave ${list(p.gave)} and received ${list(p.got)}.`, '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } return;
+  }
+  if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
+}
+const owTradeItem = o => Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {});
+function owTradePanel() {
+  const t = ONW && ONW.trade; if (!t) return null;
+  const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : '<p class="note">Nothing yet.</p>')
+    + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
+  const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
+  const pack = P.pack.items.filter(i => i.sid && i.id !== 'gold' && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !offered.has(i.sid))
+    .map(i => `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${SF.ITEMS[i.id].stack && i.qty > 1 ? btn('tradd', 'Offer 1', { s: i.sid, one: 1 }) : ''}${btn('tradd', i.qty > 1 ? 'Offer all' : 'Offer', { s: i.sid })}</div>`).join('') || '<p class="note">Nothing else in your backpack can be traded.</p>';
+  const h = `<p class="note">Nothing changes hands until you both accept the same offer. Any change takes both acceptances back.</p>`
+    + `<div class="sec">${esc(t.with.name)} offers</div>${side(t.theirs, false)}`
+    + `<div class="sec">You offer</div>${side(t.mine, true)}`
+    + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
+    + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
+    + `<div class="sec">Your backpack</div>${pack}`;
+  return ['Trade with ' + t.with.name, h];
+}
+PANELS.trade = owTradePanel;
+function owTradeAct(a, d) {
+  if (a === 'tropen') return owTradeOpen();
+  const t = ONW.trade; if (!t) { if (PANEL === 'trade') closePanel(); return; }
+  const send = p => owSend('trade', Object.assign({ id: t.id }, p));
+  if (a === 'close' || a === 'trcan') { send({ op: 'cancel' }); return; }
+  if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
+  if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
+  if (a === 'trgold') { const el = $('#trgold'), g = Math.floor(+(el && el.value) || 0); if (!(g >= 0)) return; send({ op: 'gold', gold: g }); return; }
+  if (a === 'tracc') { send({ op: 'accept', rev: t.rev }); return; }
+  if (a === 'trunacc') { send({ op: 'unaccept' }); return; }
+}
 /* ---------- MP-05-10: the optional quests online (docs/server/QUESTS.md) ----------
    The server keeps each character's quest state and is told nothing but Accept / claim / more at the giver; the game's own quest
    blocks, journal, tracker and guide arrow draw from Q().guild, which mirrors what the server sent. */
@@ -24000,6 +24080,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.gather && (fb.dataset.a === 'skin' || (fb.dataset.a === 'abil' && fb.dataset.id === 'camp'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skin') owCarve(); else owCamp(); } catch (x) { console.error(x); } return; }   // MP-05-04b / MP-05-05b
   if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
   if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
+  if (fb && ONW.trading && (OW_TRADE_ACTS.has(fb.dataset.a) || (fb.dataset.a === 'close' && PANEL === 'trade' && ONW.trade))) { e.preventDefault(); e.stopImmediatePropagation(); try { owTradeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-06-02: the trade window (its × cancels the trade)
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'

@@ -187,6 +187,17 @@
    end it: ph 'revealed', or ph 'veil' (msg) when the character stays hidden by its own Hiding. Unveil releases at a point (x, y) or
    centred on someone (nid); everyone in view sees spell { a, id, x, y, r, unveil: how many it found }, the veil spell { a, t, id,
    veil }.
+   Since build vNEXT (MP-06-02, secure two-party trade; no version change; the welcome's authoritative.trade says the server does
+   it; a message of type 'trade' was reserved before): trade { op: 'open', nid } opens a trade with another character in view
+   within 3 m; on that trade (id) a trader sends trade { op: 'add', id, item, qty? } (a backpack item by its id, whole or part of
+   a stack), { op: 'remove', id, item }, { op: 'gold', id, gold } (the amount offered from the backpack), { op: 'accept', id, rev }
+   (rev: the revision the player saw), { op: 'unaccept', id } and { op: 'cancel', id }. Nothing leaves a backpack while the
+   window is open. Both traders hear trade { k: 'open' | 'state', id, rev, with: { nid, name }, mine: { items, gold, ok }, theirs:
+   { items, gold, ok } } after every change (every change is a new rev and takes both acceptances back; an item that leaves the
+   backpack leaves the offer), trade { k: 'done', id, got, gave } when both accepted the same rev and the offers changed hands
+   (then combat { k: 'saved' | 'unsaved', what: 'trade' } once the database holds both sides, written as one transaction), and
+   trade { k: 'closed', id, why } when it ends without a trade (a cancel, a death, a disconnect, walking apart, five idle
+   minutes). Refusals: combat { k: 'refused', what: 'trade', reason }.
    Since build vNEXT (MP-08a, ignoring another player's speech; no version change): ignore { op: 'add' | 'remove', id } (id: the
    other character's id, as presence and actor.enter carry it) adds that character to your ignore list or takes it off. The list
    is kept by the server with your character (at most P.IGNORE_MAX), comes back as character.ignores in the welcome
@@ -210,7 +221,8 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade'];
+  P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
@@ -223,8 +235,8 @@
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve'];   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
-  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
+  P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   P.isUuid = s => typeof s === 'string' && UUID.test(s);
@@ -308,6 +320,19 @@
       if (p.op === 'herd' ? !(has(p, 'x') && has(p, 'y')) : has(p, 'x') || has(p, 'y')) return p.op === 'herd' ? 'herd needs x and y' : 'x and y are for herd';
       if (p.op === 'attack' ? !has(p, 'at') : has(p, 'at')) return p.op === 'attack' ? 'attack needs at' : 'at is for attack';
       if (p.op === 'stop' && has(p, 'nid')) return 'stop takes nothing else';
+      return null;
+    },
+    trade: p => {   // MP-06-02: open { nid }; on an open trade (id): add { item, qty? }, remove { item }, gold { gold }, accept { rev }, unaccept, cancel
+      if (!onlyKeys(p, ['op', 'nid', 'id', 'item', 'qty', 'gold', 'rev']) || !P.TRADE_OPS.includes(p.op)) return 'op must be one of ' + P.TRADE_OPS.join(', ');
+      const allowed = { open: ['nid'], add: ['id', 'item', 'qty'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      if (!onlyKeys(p, ['op'].concat(allowed))) return p.op + ' takes ' + allowed.join(', ');
+      const need = { open: ['nid'], add: ['id', 'item'], remove: ['id', 'item'], gold: ['id', 'gold'], accept: ['id', 'rev'], unaccept: ['id'], cancel: ['id'] }[p.op];
+      for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
+      for (const k of ['nid', 'id']) if (has(p, k) && !(Number.isSafeInteger(p[k]) && p[k] > 0)) return k + ' must be a positive whole number';
+      if (has(p, 'item') && !P.isUuid(p.item)) return 'item must be an item id';
+      if (has(p, 'qty') && !(Number.isSafeInteger(p.qty) && p.qty >= 1 && p.qty <= 1e9)) return 'qty must be a whole number from 1';
+      if (has(p, 'gold') && !(Number.isSafeInteger(p.gold) && p.gold >= 0 && p.gold <= 1e9)) return 'gold must be a whole number from 0';
+      if (has(p, 'rev') && !(Number.isSafeInteger(p.rev) && p.rev >= 1)) return 'rev must be the revision you saw';
       return null;
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')

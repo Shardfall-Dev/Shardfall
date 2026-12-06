@@ -61,6 +61,7 @@ import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
+import { TRADE, sideOf, otherOf, offerable, fingerprint, offerView, recheck as tradeRecheck, takeOut, putIn, packGold, type Trade as PlayerTrade } from './trade';   // MP-06-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -209,6 +210,17 @@ export class World {
   /* called when a character's items changed and must be saved now (the gateway writes them). ground: something passed between
      the character and the ground, so the ground is written in the same transaction (MP-02-02, rule 7) */
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
+  /* MP-06-02: a trade completed between a and b: both characters' items must be written in ONE transaction (the gateway links
+     them until that write commits). Without a gateway each is saved on its own. */
+  onPair: (a: Actor, b: Actor, t: PlayerTrade) => void = (a, b) => { this.onInventory(a); this.onInventory(b); };
+  /* MP-06-02: why the two characters cannot complete a trade right now (the gateway: a write still being saved), or null */
+  pairBlock: (a: Actor, b: Actor) => string | null = () => null;
+  /* MP-06-02: open trades, by id and by each trader's character id */
+  readonly trades = new Map<number, PlayerTrade>();
+  private tradeBy = new Map<string, PlayerTrade>();
+  private tradeSeq = 0;
+  private tradeCds = new Map<string, number>();
+  private tradeSnubs = new Map<string, number>();   // 'target|opener' → until when the opener may not open on the target again
   /* called when remains decay with items in them: the items leave the world (a recorded sink, MP-02-02) */
   onGroundSink: (s: GroundSink) => void = () => {};
   /* MP-02-04: the economy journal (server/src/world/ledger.ts). Set by the app when a living world runs; null: nothing is recorded */
@@ -277,7 +289,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -425,10 +437,11 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
+    this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
     this.unplace(a);
@@ -500,6 +513,8 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. hiding attempts finish (MP-05-08a)
       if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
+      // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
+      if (this.trades.size && this.tick % 10 === 3) this.guard('trades', () => this.tradeStep());
       // 1a'''. taming attempts finish (MP-05-07)
       if (this.tames.size) for (const a of this.actors.values()) if (this.tames.has(a.characterId)) this.guard('tame', () => this.tameStep(a), () => { this.tames.delete(a.characterId); });
       // 1a'''. pet treatments finish, pets grow hungry (MP-05-07b)
@@ -845,7 +860,7 @@ export class World {
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string) {
-    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    if (a.ghost) return; this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
@@ -2041,12 +2056,17 @@ export class World {
   /* after any change to a character's items: identities fixed, movement follows the weight, the owner gets the new inventory,
      others see the new look if a worn piece changed, and the items are saved (now, or with the next save for wear and arrows) */
   inventoryChanged(a: Actor, now: boolean, lookChanged = false, ground = false) {
+    this.refreshInventory(a, lookChanged);
+    if (now) { a.invDirty = false; this.onInventory(a, ground); } else a.invDirty = true;
+  }
+  /* everything inventoryChanged does but the save (MP-06-02: a completed trade saves both characters as one write) */
+  private refreshInventory(a: Actor, lookChanged: boolean) {
     this.invSeq++;
     stamp(this.SF, allItems(a.ch));
     const g = a.ctx.ghost; a.ctx = Object.assign(MV.ctxFor(this.SF, a.ch), { ghost: g }); a.s.stam = Math.min(a.s.stam, a.ctx.stamMax);
     this.sink(a, 'inv', inventoryOf(a.ch));
     if (lookChanged) { a.info = Object.assign({}, a.info, { equip: wornOf(a.ch) }); this.event(a.realmId, a.s.x, a.s.y, { k: 'look', t: a.nid, equip: a.info.equip }); }
-    if (now) { a.invDirty = false; this.onInventory(a, ground); } else a.invDirty = true;
+    if (this.tradeBy.size) { const t = this.tradeBy.get(a.characterId); if (t) this.tradeRecheckOf(t, a); }   // MP-06-02: an offered item that left the backpack leaves the offer
   }
   private wornOut(a: Actor, worn: boolean, broke: any[]) {
     if (!worn) return; a.invDirty = true;
@@ -3452,6 +3472,169 @@ export class World {
         }
       }
     }
+  }
+  /* ---------- MP-06-02: secure two-party trade (server/src/world/trade.ts, docs/server/TRADE.md) ----------
+     trade { op: 'open', nid } with another character within TRADE.reach; then on an open trade (id): add { item, qty? },
+     remove { item }, gold { gold }, accept { rev }, unaccept, cancel. Both traders hear trade { k: 'open' | 'state', id, rev,
+     with: { nid, name }, mine: { items, gold, ok }, theirs: { items, gold, ok } } after every change, trade { k: 'done', id,
+     got, gave } when it completes (then combat { k: 'saved' | 'unsaved', what: 'trade' } from the gateway once the database
+     holds it) and trade { k: 'closed', id, why } when it ends without one. Returns a refusal reason or null. */
+  get tradeOn() { return !!this.SF; }
+  trade(characterId: string, p: { op: string; nid?: number; id?: number; item?: string; qty?: number; gold?: number; rev?: number }): string | null {
+    const a = this.actors.get(characterId); if (!this.SF || !a || !a.ch) return 'Trading is not available.';
+    if (p.op === 'open') return this.tradeOpen(a, p.nid);
+    const t = this.tradeBy.get(characterId);
+    if (!t || t.id !== p.id) return 'That trade is over.';
+    const me = sideOf(t, characterId)!, SF = this.SF;
+    switch (p.op) {
+      case 'cancel':
+        if (t.b.id === characterId) this.tradeSnubs.set(t.b.id + '|' + t.a.id, this.now + TRADE.snub);   // the one it was opened on said no: not again for a while
+        this.tradeEnd(t, `${this.tradeName(a)} cancelled the trade.`); return null;
+      case 'unaccept': if (me.ok) { me.ok = false; this.tradeSend(t, 'state'); } return null;
+      case 'add': {
+        if (a.ghost) return 'Ghosts cannot trade.';
+        const r = offerable(SF, a.ch, p.item || ''); if (!r.it) return r.why!;
+        const q = p.qty === undefined ? r.it.qty : p.qty;
+        if (!(Number.isSafeInteger(q) && q >= 1 && q <= r.it.qty)) return 'You do not have that many.';
+        if (q < r.it.qty && !SF.ITEMS[r.it.id].stack) return 'That does not split.';
+        const had = me.items.find(o => o.sid === r.it.sid), fp = fingerprint(r.it);
+        if (had) { if (had.qty === q && had.fp === fp) return null; had.qty = q; had.fp = fp; }
+        else { if (me.items.length >= TRADE.maxItems) return `At most ${TRADE.maxItems} things on one side.`; me.items.push({ sid: r.it.sid, qty: q, fp }); }
+        this.tradeChanged(t); return null;
+      }
+      case 'remove': {
+        const i = me.items.findIndex(o => o.sid === p.item); if (i < 0) return 'That is not on your side.';
+        me.items.splice(i, 1); this.tradeChanged(t); return null;
+      }
+      case 'gold': {
+        const g = p.gold ?? 0, have = packGold(SF, a.ch);
+        if (!(Number.isSafeInteger(g) && g >= 0)) return 'Offer a whole number of gold.';
+        if (g > have) return `You carry only ${have} gold.`;
+        if (g === me.gold) return null;
+        me.gold = g; this.tradeChanged(t); return null;
+      }
+      case 'accept': {
+        if (a.ghost) return 'Ghosts cannot trade.';
+        if (p.rev !== t.rev) return 'The offer changed. Look again before you accept.';
+        if (this.now - t.at < TRADE.settle) return 'The offer just changed. Look again before you accept.';
+        if (!me.items.length && !me.gold && !otherOf(t, characterId).items.length && !otherOf(t, characterId).gold) return 'Nothing is offered yet.';
+        me.ok = true;
+        if (t.a.ok && t.b.ok) return this.tradeCommit(t);
+        this.tradeSend(t, 'state'); return null;
+      }
+      default: return 'Unknown trade command.';
+    }
+  }
+  private tradeName(a: Actor) { return shownName(a.mg as Guise, a.info.name); }
+  private tradeOpen(a: Actor, nid?: number): string | null {
+    if (a.ghost) return 'Ghosts cannot trade.';
+    if (this.tradeBy.has(a.characterId)) return 'You are already trading.';
+    const b = nid !== undefined ? this.byNid.get(nid) : undefined;
+    if (!b || b.kind !== 'player' || b === a || b.realmId !== a.realmId || !a.known.has(b)) return 'Choose another player to trade with.';
+    if (b.ghost) return 'You cannot trade with a ghost.';
+    if (!b.known.has(a) || a.hidden) return 'They cannot see you.';
+    if ((this.tradeSnubs.get(b.characterId + '|' + a.characterId) ?? -1e9) > this.now) return `${this.tradeName(b)} does not want to trade right now.`;
+    if (!b.ch || !b.viewing) return `${this.tradeName(b)} cannot trade right now.`;
+    if (this.tradeBy.has(b.characterId)) return `${this.tradeName(b)} is already trading.`;
+    if (Math.hypot(b.s.x - a.s.x, b.s.y - a.s.y) > TRADE.reach) return `Walk up to ${this.tradeName(b)} to trade.`;
+    const cd = this.tradeCds.get(a.characterId) ?? -1e9; if (this.now < cd) return 'Wait a moment before you open another trade.';
+    this.tradeCds.set(a.characterId, this.now + TRADE.openCd);
+    const t: PlayerTrade = { id: ++this.tradeSeq, realmId: a.realmId, a: { id: a.characterId, items: [], gold: 0, ok: false }, b: { id: b.characterId, items: [], gold: 0, ok: false }, rev: 1, at: this.now };
+    this.trades.set(t.id, t); this.tradeBy.set(a.characterId, t); this.tradeBy.set(b.characterId, t); this.stats.tradesOpened++;
+    this.tradeSend(t, 'open'); return null;
+  }
+  /* what each trader sees: its own side as mine, the other's as theirs */
+  private tradeSend(t: PlayerTrade, k: 'open' | 'state') {
+    const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id); if (!A || !B) return;
+    const va = offerView(this.SF, A.ch, t.a), vb = offerView(this.SF, B.ch, t.b);
+    this.sink(A, 'trade', { k, id: t.id, rev: t.rev, with: { nid: B.nid, name: this.tradeName(B) }, mine: va, theirs: vb });
+    this.sink(B, 'trade', { k, id: t.id, rev: t.rev, with: { nid: A.nid, name: this.tradeName(A) }, mine: vb, theirs: va });
+  }
+  /* any change to either side is a new revision and takes both acceptances back */
+  private tradeChanged(t: PlayerTrade) { t.rev++; t.a.ok = false; t.b.ok = false; t.at = this.now; this.tradeSend(t, 'state'); }
+  private tradeEnd(t: PlayerTrade, why: string) {
+    if (this.trades.get(t.id) !== t) return;
+    this.trades.delete(t.id); if (this.tradeBy.get(t.a.id) === t) this.tradeBy.delete(t.a.id); if (this.tradeBy.get(t.b.id) === t) this.tradeBy.delete(t.b.id);
+    for (const id of [t.a.id, t.b.id]) { const x = this.actors.get(id); if (x) this.sink(x, 'trade', { k: 'closed', id: t.id, why }); }
+  }
+  private tradeLeft(characterId: string, how: string) {
+    const t = this.tradeBy.get(characterId); if (!t) return;
+    const a = this.actors.get(characterId); this.tradeEnd(t, `${a ? this.tradeName(a) : 'The other trader'} ${how}. The trade is cancelled.`);
+  }
+  private tradeRecheckOf(t: PlayerTrade, a: Actor) {
+    const s = sideOf(t, a.characterId); if (!s) return;
+    if (tradeRecheck(this.SF, a.ch, s)) this.tradeChanged(t);
+  }
+  /* every half second: the traders still together, alive and connected; an untouched trade closes after TRADE.idle */
+  private tradeStep() {
+    if (this.tradeSnubs.size > 1000) for (const [k, u] of this.tradeSnubs) if (u <= this.now) this.tradeSnubs.delete(k);
+    for (const t of [...this.trades.values()]) {
+      const A = this.actors.get(t.a.id), B = this.actors.get(t.b.id);
+      if (!A || !B || A.ghost || B.ghost || !A.viewing || !B.viewing || A.realmId !== B.realmId) { this.tradeEnd(t, 'The trade is cancelled.'); continue; }
+      if (Math.hypot(A.s.x - B.s.x, A.s.y - B.s.y) > TRADE.keep) { this.tradeEnd(t, 'You moved apart. The trade is cancelled.'); continue; }
+      if (this.now - t.at > TRADE.idle) this.tradeEnd(t, 'The trade window closed: nothing changed for five minutes.');
+    }
+  }
+  /* both accepted this revision: both offers move in one step, all or nothing in memory, then both characters' items are
+     written as one transaction (onPair). A refusal (no room, something gone, a write still being saved) puts everything back
+     and takes the acceptances back; nothing moved and the trade stays open. */
+  private tradeCommit(t: PlayerTrade): string | null {
+    const SF = this.SF, A = this.actors.get(t.a.id), B = this.actors.get(t.b.id);
+    const undoAccept = (why: string) => { t.a.ok = false; t.b.ok = false; this.tradeSend(t, 'state'); return why; };
+    if (!A || !B || !A.ch || !B.ch || A.ghost || B.ghost) { this.tradeEnd(t, 'The trade is cancelled.'); return null; }
+    if (Math.hypot(A.s.x - B.s.x, A.s.y - B.s.y) > TRADE.reach + .5) return undoAccept('Stand together to trade.');
+    if (this.hasTransit(A.characterId) || this.hasTransit(B.characterId)) return undoAccept('Something you dropped or picked up is still being saved. Accept again in a moment.');
+    let snapA: any = null, snapB: any = null, marks: ReturnType<Ledger['mark']>[] = [];
+    try {
+      const block = this.pairBlock(A, B); if (block) return undoAccept(block);
+      if (tradeRecheck(SF, A.ch, t.a) || tradeRecheck(SF, B.ch, t.b)) { this.tradeChanged(t); return 'The offer changed. Look again before you accept.'; }
+      /* all or nothing in memory: copies of both characters and the journal marks; an exception or a refusal puts them back */
+      snapA = structuredClone(A.ch); snapB = structuredClone(B.ch);
+      marks = this.ledger ? [this.ledger.mark(A.characterId, A.realmId), this.ledger.mark(B.characterId, B.realmId)] : [];
+    } catch (e) { this.fault('trade', e); return undoAccept('The trade could not be completed.'); }
+    const putBack = () => {
+      for (const [x, s0] of [[A, snapA], [B, snapB]] as [Actor, any][]) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
+      for (const m of marks) this.ledger!.rollback(m);
+    };
+    let moved: ItemMove[] = [], why: string | null = null;
+    const gA0 = goldOf(SF, A.ch), gB0 = goldOf(SF, B.ch);
+    try {
+      const outA = takeOut(SF, A.ch, t.a), outB = takeOut(SF, B.ch, t.b);
+      if (!outA.ok) why = outA.why; else if (!outB.ok) why = outB.why;
+      else {
+        const inB = putIn(SF, outA.box, B.ch, A.characterId, B.characterId);
+        if (!inB.ok) why = `${this.tradeName(B)} cannot take that: ${inB.why}.`;
+        else {
+          const inA = putIn(SF, outB.box, A.ch, B.characterId, A.characterId);
+          if (!inA.ok) why = `${this.tradeName(A)} cannot take that: ${inA.why}.`;
+          else moved = inB.moved.concat(inA.moved);
+        }
+      }
+      if (why) { putBack(); return undoAccept(why); }
+      /* a split part arrives without an id: it gets one no item of either trader holds */
+      const seen = new Set<string>(allItems(A.ch).concat(allItems(B.ch)).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
+      const fresh = (ch: any) => allItems(ch).filter((i: any) => typeof i.sid !== 'string');
+      const used = new Set(seen); stamp(SF, fresh(A.ch), used); stamp(SF, fresh(B.ch), used);
+      const dA = goldOf(SF, A.ch) - gA0, dB = goldOf(SF, B.ch) - gB0;
+      if (dA + dB !== 0) throw new Error(`a trade did not conserve gold (${dA} + ${dB})`);
+      if (this.ledger) this.ledger.character(A.characterId, { realm: A.realmId, op: 'trade', req: null, moves: { [A.characterId]: dA, [B.characterId]: dB }, items: moved, detail: { trade: t.id, with: B.characterId } });
+    } catch (e) {
+      this.fault('trade', e);
+      try { putBack(); } catch (e2) { this.fault('trade undo', e2); this.stats.undoFailed++; this.onUndoFailed(A.characterId, new UndoFailed(A.characterId, e2)); return COMMAND_UNDONE; }
+      return undoAccept('The trade could not be completed.');
+    }
+    /* done: both are handed to the save as one write FIRST (the gateway links them, so no later write of either can land alone),
+       then the trade window closes and both see what changed hands and their new backpacks */
+    this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
+    A.invDirty = false; B.invDirty = false;
+    this.onPair(A, B, t);
+    try {
+      const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
+      this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });
+      this.sink(B, 'trade', { k: 'done', id: t.id, got: list(moved, B.characterId), gave: list(moved, A.characterId) });
+      this.refreshInventory(A, false); this.refreshInventory(B, false);
+    } catch (e) { this.fault('trade notice', e); }
+    return null;
   }
   /* ---------- MP-01-04 (R-10): a value command is all or nothing in memory ----------
      An item or counter command changes the character's containers, the ground near it, what is in transit and its drop

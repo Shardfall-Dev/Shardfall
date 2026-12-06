@@ -179,7 +179,7 @@ conservation check.
 | ID | Task | Depends | Priority |
 | --- | --- | --- | --- |
 | MP-06-01 | Merchant liquidity and `SF.GEAR_SELL` online (R-05, R-20) | D-03, MP-02-04 | P0 before alpha economy |
-| MP-06-02 | Secure two-party trade (offer revisions, accept invalidation, escrow, atomic commit, cancel on death/disconnect) | MP-02-04 | P1 |
+| MP-06-02 | Secure two-party trade (offer revisions, accept invalidation, escrow, atomic commit, cancel on death/disconnect) | MP-02-04 | P1 · **DONE (vNEXT)**: [TRADE.md](TRADE.md): `trade { op: 'open' \| 'add' \| 'remove' \| 'gold' \| 'accept' \| 'unaccept' \| 'cancel' }`; offers are references (nothing leaves a backpack until both accept the same revision; every change is a new revision and takes both acceptances back; an item that leaves the backpack leaves the offer); completed in one step with the receiver's capacity, all or nothing; both characters and one journal row (op `trade`) in ONE transaction (`Characters.saveTrade`), the two linked in the gateway until it commits; ends on cancel, death, disconnect, walking apart, 5 idle minutes. Tests `tests/server/unit/trade.test.ts`, `tests/server/trade.test.ts` |
 | MP-06-03 | 30-game-day accelerated economy simulation online (seeded) | MP-06-01, MP-03-02 | P1 |
 | MP-07-00 | PvP and full-loot design contract for the owner (notoriety, guards, logout, loot, decay) | D-05, D-06 | P1 (docs) |
 | MP-07-01 | Durable atomic death and looting by others | MP-02-02, MP-02-04, MP-07-00 | P0 before PvP |
