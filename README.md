@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: Abeerdoom's dockers, gardener, grooms and scullion at work (MP-04-02g)
+
+Abeerdoom's working townsfolk keep at their work online (`docs/server/TOWNSFOLK.md` "Abeerdoom's tending and docking"):
+
+- The dockers and the netmender at the quays, the haulers in the mine yard, the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place every 22 to 38 s and take a stroke every 5 to 8 s while someone watches (`folk { swing: 1 }`, the lunge as offline).
+- Arriving at a stop of a stroll or of work, one time in three a townsperson says the act's line in earshot, then nothing for 40 s.
+- `server/data/townsfolk.json` carries the four work spots (`src/online.js` export). Tests `tests/server/unit/townsfolk.test.ts`; the MP-04-02f tests now type-check (`npm run typecheck`).
+
 ## vNEXT — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
 
 Mynoc's townsfolk keep their routines online (`docs/server/TOWNSFOLK.md` "Mynoc's routines"):
