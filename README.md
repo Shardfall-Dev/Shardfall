@@ -186,6 +186,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — The law online, part 2: the town watch
+
+The guards of Anniabreen's towns online (MP-04-03; `docs/design/PVP_LAW.md` part 2). Offline they have fought criminals since v0.34.
+
+- Every guard who fights offline (40 of them, in Abeerdoom, Mynoc, Vespar, Skara and Moonglen) stands at his post online: `server/src/world/watch.ts`, exported to `server/data/resources.json` `watch` with each town's jurisdiction (a 60 m circle, or Abeerdoom's walled box without its cemetery).
+- A guard goes for a grey or red character he sees in his town, walks up and swings his glaive with the offline guard's skills through the one blow resolver. He gives up as offline (flag run out, out of town, out of sight) and walks back. A character he kills is slain by the guard, no murder.
+- A crime a guard sees brings him at once; one a townsperson sees makes them cry for the guards. "Guards!" said overhead calls the watch on a grey or red you can see, once every 6 s.
+- Shopkeepers and trainers refuse a murderer, offline and online ("I will not deal with a murderer!"); the banker still serves.
+- Online nobody can fight a guard. Not yet online: guards against creatures, Abeerdoom's shift routes.
+- Tests: `tests/server/unit/watch.test.ts`. Next: spells, fields and pets on characters (part 3).
+
 ## v0.226 — The law online, part 1: players fight players, criminals and murderers
 
 The PvP law as in the old days (owner decision 2026-12-06: "yes" to copying old-school UO; `docs/design/PVP_LAW.md`). The offline game has had it since v0.34; online had no PvP at all.

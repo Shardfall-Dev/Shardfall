@@ -773,6 +773,7 @@ export class Gateway {
     if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
     const sa = this.world.actors.get(e.characterId), line = { characterId: e.characterId, name: sa ? shownName(sa.mg as Guise, e.info.name) : e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };
     this.send(c, 'say', line);
+    if (/\bguards?\b/i.test(t) && this.world.actors.has(e.characterId)) this.world.cry(e.characterId);   // MP-04-03: "Guards!" brings the watch for a grey or red in sight (src/law.js lawCallOut)
     const at = (o: { characterId: string; pos: { x: number; y: number } | null }) => { const a = this.world.actors.get(o.characterId); return a ? { x: a.s.x, y: a.s.y } : o.pos; };   // the shared world's positions (v0.47), else setPosition
     const here = at(e); for (const o of this.presence.values()) if (o !== e && o.realmId === e.realmId && o.conn && CHAT.inRange(here, at(o)) && !ignores(this.world.actors.get(o.characterId)?.ignores, e.characterId)) this.send(o.conn, 'say', line);   // MP-08a: not to those ignoring the speaker
   }
