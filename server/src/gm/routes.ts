@@ -7,7 +7,9 @@
    - Attempts are rate limited per IP (GM_LOGIN_ATTEMPTS_PER_15_MINUTES, default 5) and every attempt and GM action is audited.
    - Wrong password, account not allowed and GM off for this account all answer the same generic error.
    GM tools in this phase are what the server simulates today (the presence lobby): who is online, a server-wide notice, and
-   removing a character from the realm. In-world GM powers (teleport, spawn, items) come with server-authoritative gameplay. */
+   removing a character from the realm. In-world GM powers (teleport, spawn, items) come with server-authoritative gameplay.
+   MP-09-02: every route needs a permission of the GM's role (gm/roles.ts: observer reads, moderator also notices and kicks,
+   admin also compensates), refused 403 gm_forbidden otherwise; compensations (gm/commands.ts) also need a fresh GM sign-in. */
 import type { FastifyInstance } from 'fastify';
 import type { Config } from '../config';
 import type { Db } from '../db/pool';
@@ -16,6 +18,8 @@ import { fail, type makeGuards } from '../auth/guard';
 import type { Gateway } from '../realtime/gateway';
 import { verifyGmPassword } from './password';
 import { auditSupply } from '../world/ledger';
+import { roleOf, can, permissionsOf, type GmPermission } from './roles';
+import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, type GmCmd } from './commands';
 
 export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => []) {
   const enabled = () => !!cfg.gm.hash;
@@ -24,12 +28,17 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     if (!enabled()) throw off();
     if (!req.sess || !sessions.isGm(req.sess)) throw fail(403, 'gm_required', 'Game Master sign-in required.');
   };
-  const pre = [guards.requireSession(), requireGm];
+  const role = (req: any) => roleOf(cfg.gm, req.sess!.account_id);
+  const need = (p: GmPermission) => async (req: any) => {
+    if (!can(role(req), p)) { await audit(db, req.sess!.account_id, 'gm.forbidden', { need: p, role: role(req), url: String(req.url).slice(0, 120) }); throw fail(403, 'gm_forbidden', 'Your Game Master role cannot do that.'); }
+  };
+  const pre = (p: GmPermission) => [guards.requireSession(), requireGm, need(p)];
 
   app.get('/api/gm/status', { preHandler: guards.requireSession() }, async req => {
     if (!enabled()) throw off();
     const s = req.sess!; const on = sessions.isGm(s);
-    return { gm: on, until: on ? new Date(new Date(s.gm_at!).getTime() + cfg.gm.sessionMs).toISOString() : null };
+    const r = on ? roleOf(cfg.gm, s.account_id) : null;
+    return { gm: on, until: on ? new Date(new Date(s.gm_at!).getTime() + cfg.gm.sessionMs).toISOString() : null, role: r, can: permissionsOf(r) };
   });
 
   app.post<{ Body: { password: string } }>('/api/gm/login', {
@@ -42,9 +51,10 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     const allowed = !cfg.gm.accounts || cfg.gm.accounts.has(s.account_id);
     const ok = (await verifyGmPassword(req.body.password, cfg.gm.hash)) && allowed;   // always run the hash: same timing either way
     if (!ok) { await audit(db, s.account_id, 'gm.login_failed', { allowed }); throw fail(403, 'gm_denied', 'That Game Master password is not right.'); }
-    await sessions.setGm(s.id, true); await audit(db, s.account_id, 'gm.login', {});
+    await sessions.setGm(s.id, true); await audit(db, s.account_id, 'gm.login', { role: roleOf(cfg.gm, s.account_id) });
     req.log.info({ account: s.account_id }, 'game master signed in');
-    return { gm: true, until: new Date(Date.now() + cfg.gm.sessionMs).toISOString() };
+    const r = roleOf(cfg.gm, s.account_id);
+    return { gm: true, until: new Date(Date.now() + cfg.gm.sessionMs).toISOString(), role: r, can: permissionsOf(r) };
   });
 
   app.post('/api/gm/logout', { preHandler: guards.requireSession() }, async req => {
@@ -53,11 +63,11 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     return { gm: false };
   });
 
-  app.get('/api/gm/players', { preHandler: pre }, async () => ({ players: gateway.gmPlayers(), stats: gateway.stats() }));
+  app.get('/api/gm/players', { preHandler: pre('read') }, async () => ({ players: gateway.gmPlayers(), stats: gateway.stats() }));
 
   /* MP-02-04: the economy audit (read-only): sources and sinks by category, the supply the journal accounts for against the
      gold that exists, and any holder whose gold the journal does not explain (docs/server/ECONOMY_LEDGER.md) */
-  app.get('/api/gm/economy', { preHandler: pre }, async req => {
+  app.get('/api/gm/economy', { preHandler: pre('read') }, async req => {
     const out = []; for (const r of realms()) out.push(await auditSupply(db, r));
     await audit(db, req.sess!.account_id, 'gm.economy_audit', { realms: out.length });
     return { realms: out };
@@ -65,7 +75,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
 
   /* MP-02-05: stored items set aside at load because they no longer fit the rules (newest first; read-only). Restoring or
      replacing one is a GM decision made by hand; docs/server/ITEM_INTEGRITY.md */
-  app.get<{ Querystring: { limit?: string } }>('/api/gm/quarantine', { preHandler: pre,
+  app.get<{ Querystring: { limit?: string } }>('/api/gm/quarantine', { preHandler: pre('read'),
     schema: { querystring: { type: 'object', additionalProperties: false, properties: { limit: { type: 'string', pattern: '^[1-9][0-9]{0,2}$' } } } } },
   async req => {
     const lim = Math.min(500, Number(req.query.limit) || 100);   // query strings are not coerced (app.ts ajv)
@@ -77,7 +87,7 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
       container: x.container, slot: x.slot, itemDef: x.item_def, qty: x.qty, props: x.props, reason: x.reason, at: x.quarantined_at })) };
   });
 
-  app.post<{ Body: { text: string } }>('/api/gm/broadcast', { preHandler: pre,
+  app.post<{ Body: { text: string } }>('/api/gm/broadcast', { preHandler: pre('notice'),
     schema: { body: { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string', minLength: 1, maxLength: 240 } } } } },
   async req => {
     const text = req.body.text.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -86,11 +96,68 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
     return { sent };
   });
 
-  app.post<{ Body: { characterId: string } }>('/api/gm/kick', { preHandler: pre,
+  app.post<{ Body: { characterId: string } }>('/api/gm/kick', { preHandler: pre('kick'),
     schema: { body: { type: 'object', additionalProperties: false, required: ['characterId'], properties: { characterId: { type: 'string', format: 'uuid' } } } } },
   async req => {
     const done = gateway.gmKick(req.body.characterId); if (!done) throw fail(404, 'not_found', 'That character is not online.');
     await audit(db, req.sess!.account_id, 'gm.kick', { characterId: req.body.characterId });
     return { kicked: true };
+  });
+
+  /* ---------- MP-09-02: a character's items, compensations and their log ---------- */
+  app.get<{ Params: { id: string } }>('/api/gm/characters/:id/items', { preHandler: pre('read'),
+    schema: { params: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', format: 'uuid' } } } } },
+  async req => {
+    const r = await gateway.gmItems(req.params.id); if (!r) throw fail(404, 'not_found', 'No such character.');
+    await audit(db, req.sess!.account_id, 'gm.items_read', { characterId: r.characterId });
+    return r;
+  });
+
+  /* compensations: typed (a closed schema per op), the role's 'compensate', a GM sign-in within GM_ADMIN_FRESH_MINUTES, a
+     request id applied once (in flight here, done in this process, or already in the journal), audited when asked and done */
+  const inflight = new Set<string>();
+  const done = new Map<string, { tx: string; op: string; characterId: string }>();   // this process's (the journal answers after a restart)
+  const fresh = async (req: any) => {
+    const at = req.sess!.gm_at ? new Date(req.sess!.gm_at).getTime() : 0;
+    if (Date.now() - at > cfg.gm.adminFreshMs) throw fail(403, 'gm_reauth', 'Sign in as Game Master again to change what a character holds.');
+  };
+  const compensate = async (req: any, cmd: GmCmd) => {
+    const acct = req.sess!.account_id as string, r = role(req)!, key = cmd.requestId.toLowerCase(), charId = cmd.characterId.toLowerCase();
+    const same = (x: { op: string; characterId: string }) => x.op === 'gm.' + cmd.op && x.characterId === charId;
+    const mem = done.get(key);
+    if (mem) { if (!same(mem)) throw fail(409, 'request_id_used', 'That request id was used for another command.'); return { done: true, replayed: true, tx: mem.tx }; }
+    if (inflight.has(key)) throw fail(409, 'in_progress', 'That command is still being applied.');
+    inflight.add(key);
+    try {
+      const prev = (await db.query('select tx_id, op, actor from game.econ_journal where actor = $2 and request_id = $1 limit 1', [gmKey(key), charId])).rows[0];
+      if (prev) { if (!same({ op: prev.op, characterId: String(prev.actor) })) throw fail(409, 'request_id_used', 'That request id was used for another command.'); return { done: true, replayed: true, tx: prev.tx_id }; }
+      if (cmd.compensates && !(await db.query('select 1 from game.econ_journal where tx_id = $1', [cmd.compensates])).rowCount) throw fail(404, 'no_such_transaction', 'The transaction it compensates is not in the journal.');
+      const shown = Object.assign({}, cmd, { reason: cleanReason(cmd.reason) });
+      if (shown.reason.length < 8) throw fail(400, 'bad_request', 'Give the reason in a sentence.');
+      await audit(db, acct, 'gm.command.requested', { role: r, command: shown });
+      const out = await gateway.gmCompensate(cmd, { accountId: acct, role: r }, (c, tx) => audit(c, acct, 'gm.command', { role: r, op: cmd.op, characterId: charId, requestId: key, tx, saved: true }));
+      if (!out.ok) { await audit(db, acct, 'gm.command.refused', { role: r, op: cmd.op, characterId: charId, requestId: key, code: out.code, why: out.why }); throw fail(out.status, out.code, out.why); }
+      done.set(key, { tx: out.tx, op: 'gm.' + cmd.op, characterId: charId }); while (done.size > 10_000) done.delete(done.keys().next().value!);
+      if (out.online) await audit(db, acct, 'gm.command', { role: r, op: cmd.op, characterId: charId, requestId: key, tx: out.tx, saved: out.saved, online: true });
+      req.log.warn({ gm: acct, op: cmd.op, character: charId, tx: out.tx, saved: out.saved }, 'game master compensation');
+      return { done: true, tx: out.tx, online: out.online, saved: out.saved };
+    } finally { inflight.delete(key); }
+  };
+  const cpre = [guards.requireSession(), requireGm, need('compensate'), fresh];
+  app.post<{ Body: Omit<Extract<GmCmd, { op: 'grant' }>, 'op'> }>('/api/gm/grant', { preHandler: cpre, schema: { body: GRANT_SCHEMA } },
+    async req => compensate(req, Object.assign({ op: 'grant' as const }, req.body)));
+  app.post<{ Body: Omit<Extract<GmCmd, { op: 'revoke' }>, 'op'> }>('/api/gm/revoke', { preHandler: cpre, schema: { body: REVOKE_SCHEMA } },
+    async req => compensate(req, Object.assign({ op: 'revoke' as const }, req.body)));
+
+  /* the compensations made (newest first; any GM may read them): the journal rows, which name the GM and the reason */
+  app.get<{ Querystring: { characterId?: string; limit?: string } }>('/api/gm/commands', { preHandler: pre('read'),
+    schema: { querystring: { type: 'object', additionalProperties: false, properties: { characterId: { type: 'string', format: 'uuid' }, limit: { type: 'string', pattern: '^[1-9][0-9]{0,2}$' } } } } },
+  async req => {
+    const lim = Math.min(500, Number(req.query.limit) || 100), who = req.query.characterId ? req.query.characterId.toLowerCase() : null;
+    const r = await db.query(`select tx_id, realm_id, at, op, actor, category, gold, items, detail from game.econ_journal
+      where op like 'gm.%' and ($1::uuid is null or actor = $1) order by seq desc limit $2`, [who, lim]);
+    await audit(db, req.sess!.account_id, 'gm.commands_read', { rows: r.rowCount });
+    return { commands: r.rows.map((x: any) => ({ tx: x.tx_id, realm: x.realm_id, at: x.at, op: x.op, characterId: x.actor, category: x.category, gold: Number(x.gold), items: x.items,
+      gm: x.detail.gm, role: x.detail.role, reason: x.detail.reason, compensates: x.detail.compensates ?? null })) };
   });
 }

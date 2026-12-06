@@ -3,6 +3,7 @@
 import fs = require('node:fs');
 import path = require('node:path');
 import { parseGmHash, type GmHash } from '../gm/password';
+import { parseGmRoles, type GmRole } from '../gm/roles';
 
 export interface Config {
   env: 'development' | 'test' | 'production';
@@ -28,7 +29,7 @@ export interface Config {
      honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello */
   admission: { perAccount: number; perIp: number; total: number; helloMs: number };
   creatures: boolean;
-  gm: { hash: GmHash | null; accounts: Set<string> | null; sessionMs: number; loginPerWindow: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
+  gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
 }
 
 export function findRepoRoot(from = __dirname): string {
@@ -71,6 +72,9 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
   for (const id of gmIds) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error('GM_ACCOUNT_IDS has a value that is not an account UUID: ' + id);
   // MP-01-05: on a real host (production and staging both run NODE_ENV=production) a GM password alone is not enough: without
   // an account allow-list any signed-in account could try it. Refuse to start rather than enable GM for everyone.
+  // MP-09-02: roles (gm/roles.ts). An account named in GM_ROLES is allowed as well; the allow-list is both lists together.
+  const gmRoles = parseGmRoles(e.GM_ROLES);
+  for (const id of gmRoles.keys()) if (!gmIds.includes(id)) gmIds.push(id);
   if (env === 'production' && gmHash && !gmIds.length) throw new Error('GM_PASSWORD_HASH is set but GM_ACCOUNT_IDS is not — in production the Game Master must be limited to named accounts (comma-separated account UUIDs); unset GM_PASSWORD_HASH to keep GM off');
   return {
     env, host: e.HOST || (env === 'production' ? '0.0.0.0' : '127.0.0.1'), port: num(e.PORT, 8787, 1, 65535, 'PORT'),
@@ -94,7 +98,8 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
       total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
-    gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
+    gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,
+      adminFreshMs: num(e.GM_ADMIN_FRESH_MINUTES, 15, 1, 24 * 60, 'GM_ADMIN_FRESH_MINUTES') * 60_000, sessionMs: num(e.GM_SESSION_MINUTES, 120, 5, 24 * 60, 'GM_SESSION_MINUTES') * 60_000,
       loginPerWindow: num(e.GM_LOGIN_ATTEMPTS_PER_15_MINUTES, 5, 1, 1000, 'GM_LOGIN_ATTEMPTS_PER_15_MINUTES') },
   };
 }

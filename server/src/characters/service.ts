@@ -203,7 +203,8 @@ export class Characters {
      also (MP-02-02, LIVING_WORLD rule 7): more to write in the same transaction after the owner check, the realm's ground
      that an item came from or went to. If it throws, nothing is written. */
   async saveInventory(characterId: string, rows: { id: string; container: string; slot: string | null; position: number; item_def: string; qty: number; props: Record<string, unknown> }[],
-    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
+    progress: { hp: number; mana: number; ghost: boolean; skills: any; str: number; dex: number; int: number; quests?: unknown } | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
+    record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await tx(this.db, async c => {
       if (fence) {
         await assertOwner(c, fence);
@@ -215,6 +216,7 @@ export class Characters {
         [characterId, Math.max(0, progress.hp), Math.max(0, progress.mana), progress.ghost, JSON.stringify(progress.skills), progress.str, progress.dex, progress.int]);
       if (progress && progress.quests && typeof progress.quests === 'object') await c.query('update game.characters set quests = $2::jsonb where id = $1 and deleted_at is null', [characterId, JSON.stringify(progress.quests)]);   // MP-05-10: accepted / claimed with the items it gave and took
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
+      if (record) await record(c);
       await c.query('delete from game.items where character_id = $1', [characterId]);
       if (!rows.length) return;
       await c.query(`insert into game.items (id, character_id, container, slot, position, item_def, qty, props)
@@ -224,6 +226,21 @@ export class Characters {
           item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
         [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
     });
+  }
+  /* MP-09-02: a character that is not in play, read for a GM compensation (any account's; the GM routes check the role).
+     null when it does not exist or is deleted. Read inside the gateway's save queue, so no write of it is in flight. */
+  async gmLoad(id: string): Promise<{ realmId: string; name: string; ch: any } | null> {
+    const r = await this.db.query(`select ${CHAR_COLUMNS} from game.characters where id = $1 and deleted_at is null`, [id]);
+    if (!r.rowCount) return null;
+    const items = (await this.db.query('select id, container, slot, position, item_def, qty, props from game.items where character_id = $1 order by container, position, slot', [id])).rows;
+    return { realmId: r.rows[0].realm_id, name: r.rows[0].name, ch: this.rules.characterFromRows(r.rows[0], items) };
+  }
+  /* MP-09-02: a character's items for a GM (any account's), with where each is */
+  async gmItems(id: string) {
+    const r = await this.db.query('select id, name, realm_id from game.characters where id = $1 and deleted_at is null', [id]);
+    if (!r.rowCount) return null;
+    const items = (await this.db.query('select id, container, slot, position, item_def, qty, props from game.items where character_id = $1 order by container, position, slot', [id])).rows;
+    return { characterId: id, name: r.rows[0].name, realm: r.rows[0].realm_id, items: items.map((i: any) => ({ id: i.id, container: i.container, slot: i.slot, itemDef: i.item_def, name: this.rules.itemName(i.item_def), qty: i.qty, props: i.props })) };
   }
   /* a rules-shaped character from a snapshot (for stamina, carrying weight and armour speed) */
   rulesCharacter(snap: any) {

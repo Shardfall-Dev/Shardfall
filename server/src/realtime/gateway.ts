@@ -51,7 +51,9 @@ import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
 import { COMMAND_UNDONE, UndoFailed, type World, type Actor, type SnapCtx } from '../world/world';
-import { rowsOf, ITEMS } from '../world/items';
+import { rowsOf, ITEMS, stamp, allItems } from '../world/items';
+import { applyCmd, journalOf, type GmCmd } from '../gm/commands';
+import type { Tx } from '../db/pool';
 import type { CraftCmd } from '../world/craft';
 import type { Living } from '../world/living';
 import { isFenced, type Fence } from '../world/store';
@@ -749,6 +751,69 @@ export class Gateway {
     const e = this.presence.get(characterId); if (e && !e.conn) this.removeEntry(e);
   }
   /* Game Master (v0.44, gm/routes.ts) */
+  /* MP-09-02: a GM's compensating transaction (gm/commands.ts) on one character, saved with its journal row in one database
+     transaction, whichever way it runs:
+     · in play (the character is in the world): run as a command in World.command (put back if it throws), the character told
+       its new inventory, then written by the character's own item write and confirmed when that commits. It waits for nothing:
+       a character whose own command is still unconfirmed, or whose write is failing, is refused as busy (try again);
+     · not in play: in the save queue, behind every write already queued for it, the character is read, changed and written in
+       one transaction under the realm's epoch with the journal row and the audit row; a hello for it waits for that write
+       (pending), and it is refused as busy while the character is joining, in its reconnect grace or has an unsaved write.
+     record: the audit row, in the same transaction when not in play; in play the journal row is the durable record and the
+     route writes the audit row after the commit. */
+  async gmCompensate(cmd: GmCmd, gm: { accountId: string; role: string }, record: (c: Tx, tx: string) => Promise<void>):
+    Promise<{ ok: true; online: boolean; saved: boolean; tx: string } | { ok: false; status: number; code: string; why: string }> {
+    const id = cmd.characterId.toLowerCase(), busy = { ok: false as const, status: 409, code: 'busy', why: 'That character is saving a change right now. Try again in a moment.' };
+    if (this.fenced || this.stopping) return { ok: false, status: 503, code: 'try_later', why: 'The server is not saving right now.' };
+    if (!this.ledger) return { ok: false, status: 503, code: 'no_journal', why: 'The economy journal is not running on this server.' };
+    const SF = this.chars.SF, ledger = this.ledger;
+    const a = this.world.actors.get(id);
+    if (a && a.ch) {
+      const v = this.valueOf(id); if (v.busy || v.failed || this.unsaved.has(id)) return busy;
+      let tx = '', refused: string | null = null;
+      const cur = this.cur = { id, writes: [] as Promise<boolean>[] };
+      let why: string | null;
+      try {
+        why = this.apply(id, () => {
+          const r = applyCmd(SF, a.ch, id, cmd); if (!r.ok) { refused = r.why; return r.why; }
+          tx = ledger.character(id, Object.assign({ realm: a.realmId, actor: id }, journalOf(cmd, r.applied, gm))).tx;
+          this.world.inventoryChanged(a, true, r.applied.look);
+          return null;
+        });
+      } finally { this.cur = null; }
+      if (refused) return { ok: false, status: 409, code: 'refused', why: refused };
+      if (why) return { ok: false, status: 500, code: 'undone', why };
+      v.busy = true;   // the character's own item and counter commands wait for this write, as for one of theirs
+      const oks = await Promise.all(cur.writes);
+      v.busy = false; this.nextValue(id);
+      return { ok: true, online: true, saved: cur.writes.length > 0 && oks.every(Boolean), tx };
+    }
+    if (this.presence.has(id) || [...this.conns].some(c => c.joining === id) || this.unsaved.has(id)) return busy;
+    let out: { ok: true; online: boolean; saved: boolean; tx: string } | { ok: false; status: number; code: string; why: string } = { ok: false, status: 500, code: 'failed', why: 'The change was not saved.' };
+    let realm = '';
+    await this.queue([id], async () => {
+      const got = await this.chars.gmLoad(id);
+      if (got) realm = got.realmId;
+      if (!got) { out = { ok: false, status: 404, code: 'not_found', why: 'No such character.' }; return; }
+      const fence = this.fenceOf(got.realmId);
+      if (fence === false) { out = { ok: false, status: 503, code: 'try_later', why: 'That realm is not served here.' }; return; }
+      const r = applyCmd(SF, got.ch, id, cmd);
+      if (!r.ok) { out = { ok: false, status: 409, code: 'refused', why: r.why }; return; }
+      stamp(SF, allItems(got.ch));
+      const e = ledger.entry(Object.assign({ realm: got.realmId, actor: id }, journalOf(cmd, r.applied, gm)));
+      await this.chars.saveInventory(id, rowsOf(got.ch), undefined, fence, undefined, [e], c => record(c, e.tx));
+      ledger.written(1);
+      out = { ok: true, online: false, saved: true, tx: e.tx };
+    }, e => { if (realm && this.refusedWrite(e, realm)) return; this.log.error({ err: e.message, character: id }, 'a GM compensation was not saved'); }, () => {});
+    return out;
+  }
+  /* MP-09-02: a character's items for a GM: the live ones when it is in play, else the saved ones */
+  async gmItems(characterId: string) {
+    const id = characterId.toLowerCase(), a = this.world.actors.get(id);
+    if (a && a.ch) return { characterId: id, name: a.info.name, realm: a.realmId, online: true,
+      items: rowsOf(a.ch).map(r => ({ id: r.id, container: r.container, slot: r.slot, itemDef: r.item_def, name: this.chars.SF.ITEMS[r.item_def] ? this.chars.SF.itemName({ id: r.item_def, qty: r.qty }) : r.item_def, qty: r.qty, props: r.props })) };
+    const r = await this.chars.gmItems(id); return r ? Object.assign(r, { online: false }) : null;
+  }
   gmPlayers() { return [...this.presence.values()].map(e => ({ characterId: e.characterId, name: e.info.name, title: e.info.title, town: e.info.town, realmId: e.realmId, connected: !!e.conn })); }
   gmNotice(text: string) { let n = 0; for (const e of this.presence.values()) if (e.conn) { this.send(e.conn, 'notice', { from: 'gm', text }); n++; } return n; }
   gmKick(characterId: string) {

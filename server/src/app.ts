@@ -32,7 +32,7 @@ import { loadRelease, checkSchema } from './release';
 import P = require('../../shared/protocol');
 import adapter = require('../../shared/game-rules-adapter');
 
-export interface App { app: FastifyInstance; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; close(): Promise<void> }
+export interface App { app: FastifyInstance; cfg: Config; db: Db; sessions: Sessions; chars: Characters; gateway: Gateway; world: World; living: Living | null; close(): Promise<void> }
 
 /* the newest committed browser build (Shardfall_vX.Y[.Z].html), the same file GitHub Pages publishes */
 export function latestBuild(root: string): string | null {
@@ -179,7 +179,7 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   world.start(); if (living) living.start();
   const purge = setInterval(() => { chars.purge().catch(() => {}); sessions.cleanup().catch(() => {}); }, 3600_000); purge.unref();
   return {
-    app, db, sessions, chars, gateway, world, living,
+    app, cfg, db, sessions, chars, gateway, world, living,
     async close() { clearInterval(purge); if (metricsLog) clearInterval(metricsLog); world.stop(); world.metrics.stop(); await gateway.shutdown(); if (living) { living.stop(); await living.flush(); } await app.close(); if (!opts.db) await db.end(); },
   };
 }
