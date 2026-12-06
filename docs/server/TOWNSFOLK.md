@@ -146,13 +146,27 @@ forgemistress, Gorm the veteran and Lark the fiddler among them, stand at their 
   cart block, heaped while loaded (`src/mynoc.js mynocTow`). The piles are not saved (`LIFE.stock` offline is not either); the
   living market (MP-04-01) will give them a use.
 
+## Abeerdoom's tending and docking (MP-04-02g)
+
+As offline (`src/abeerdoom-life.js` `ablDo` `stroll`, `dock`, `tend`, `serve`):
+
+- A work block in Abeerdoom (the dockers and the netmender at the quays, the haulers in the mine yard: `dock`; the gardener on
+  Crown Green and the grooms at the mews: `tend`; the scullion at the castle kitchen: `serve`) is exported with four spots of its
+  place, the ones `ablPlace` picks in turn (`L.sn`), as a stroll's. They move on to the next every 22 to 38 s (by id and stop;
+  a stroll's stop is 14 to 30 s).
+- At work they take a stroke every 5 to 8 s while anyone sees them: `folk { …, swing: 1 }`, the lunge the page plays for the drill
+  (offline `e.lunge`). Unseen, nothing is done.
+- Arriving at a stop of a stroll or of work, one time in three (by id and second) they say the act's line (`stroll`, `dock`,
+  `tend`, `serve`) if a character is within 16 m, then nothing for 40 s.
+- The porters' round was already online (MP-04-02d). Abeerdoom's patrol guards and shift changes wait for law (MP-04-03).
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
   the home, `act` the block, `doing` what they do now: the act, or `walk` on the way). Steps come in `state` moves like anyone's.
 - `folk { nid, act, doing }` to those who see them, when either changes, and `folk { nid, act, doing, say }` with a line overhead
   (MP-04-02b). `act` is `shelter` while they shelter. `sit: 1` while on an inn chair (MP-04-02c), in both.
-  `swing: 1` for a swing at the drill, and `cart` (the ore cart's load) for the carter, in `actor.enter` too (MP-04-02f).
+  `swing: 1` for a swing at the drill (and, MP-04-02g, a stroke at Abeerdoom's work), and `cart` (the ore cart's load) for the carter, in `actor.enter` too (MP-04-02f).
 
 The page (`src/online.js` `owFolkEnter`, `owFolk`) makes a townsperson the offline renderer draws as it draws them offline: the
 wardrobe dresses them by actor id, town and home, for work or rest by `life.doing` and `life.goal.act`. They keep no counter and
@@ -161,7 +175,7 @@ take no orders: a tap passes them by.
 ## Not yet
 
 - Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
-- Abeerdoom's tending and docking (`ablDo`), and the routines of Mynoc's keepers (Brega's forge, the veteran's calls, the
+- The routines of Mynoc's keepers (Brega's forge, the veteran's calls, the
   fiddler's sets): they stand at the place their block names, or at their counter. The clerk's noticeboard and the shift board.
 - Any stair other than an upper floor's (no townsperson's day takes them into a dungeon).
 - Dying, being robbed or healed (needs law and the PvP contract).

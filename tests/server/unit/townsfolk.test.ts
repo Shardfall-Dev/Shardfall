@@ -455,3 +455,27 @@ test('Mynoc seen: the apprentice walks his fetch round, recruits swing at the dr
   const said = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === pim.nid && m[2].say);
   assert.equal(said.length, 1, 'one line, once'); assert.ok(FD.lines.wait.includes(said[0][2].say));
 });
+
+/* MP-04-02g: Abeerdoom's tending and docking (src/abeerdoom-life.js ablDo stroll, dock, tend, serve) */
+test('the export: Abeerdoom\'s work blocks (dock, tend, serve) get four standable spots of their place, as a stroll', () => {
+  const work = FD.people.filter(f => f.town === 'abeerdoom').flatMap(f => f.blocks.filter(b => b[2] === 'dock' || b[2] === 'tend' || b[2] === 'serve'));
+  assert.ok(work.length >= 20, 'work blocks ' + work.length);
+  for (const b of work) { assert.equal(b[3].length, 4); for (const p of b[3]) assert.ok(COL.canStand(T.world, p[0], p[1]), 'standable ' + p); }
+  for (const k of ['dock', 'tend', 'serve', 'stroll']) assert.ok(FD.lines[k] && FD.lines[k].length, 'line ' + k);
+});
+
+test('Abeerdoom seen: a docker works along the quay, a stroke now and then is told, lines on arrival in earshot; unseen, no strokes', () => {
+  const { w, out } = world(9); w.openRealm('realm'); const F = folkOf(w);
+  const dock = byId(w, 'npc:halvard-docker'); assert.equal(dock.act, 'dock');
+  steps(w, 20 * 30); assert.equal(F.stats.docked, 0, 'nobody sees: no strokes'); assert.equal(F.stats.walks, 0);
+  const near = COL.nearestStand(T.world, dock.s.x + 1.5, dock.s.y - 1.5, 6)!; const me = join(w, near.x, near.y); steps(w, 2); out.length = 0;
+  const visits = new Set<number>(); const l = dock.d.blocks[dock.bi][3];
+  for (let t = 0; t < 20 * 200; t++) { w.step(); if (dock.goal) assert.ok(COL.canStand(w.worldOf('realm'), dock.s.x, dock.s.y)); else l.forEach((p, i) => { if (Math.hypot(dock.s.x - p[0], dock.s.y - p[1]) < FOLK.there) visits.add(i); }); }
+  assert.ok(visits.size >= 3, 'moved between spots of the quay: ' + visits.size);
+  const mine = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === dock.nid);
+  assert.ok(mine.filter(m => m[2].swing === 1).length >= 10, 'strokes told'); assert.ok(F.stats.docked >= 10);
+  const said = mine.filter(m => m[2].say).map(m => m[2].say);
+  for (const s of said) assert.ok(FD.lines.dock.includes(s), 'a docker\'s line: ' + s);
+  const sayT = out.map((m, i) => [m, i] as const).filter(([m]) => m[0] === me && m[1] === 'folk' && m[2].nid === dock.nid && m[2].say);
+  assert.ok(sayT.length <= 200 / FOLK.spotSay + 1, 'not more than one in 40 s: ' + sayT.length);
+});

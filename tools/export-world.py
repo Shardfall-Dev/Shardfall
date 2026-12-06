@@ -17,7 +17,7 @@
 # spawner for each practice drill (tut:<key>); since MP-05-10b the Quay's guild officers who give work ('quest' posts) and the
 # Quay's marked faces and Mara's anvil (resources.json quests.quay). Since MP-04-02 also the townsfolk with a daily routine
 # (server/data/townsfolk.json: who, their home, and where each block of their day takes them, src/online.js onTownsfolkSource;
-# since MP-04-02e the beds upstairs and the upper floors' stairs; since MP-04-02f Mynoc's forge apprentice's fetch round, people[].steps).
+# since MP-04-02e the beds upstairs and the upper floors' stairs; since MP-04-02f Mynoc's forge apprentice's fetch round, people[].steps; since MP-04-02g four spots for Abeerdoom's work blocks).
 # Checks every time: the world is identical on two separate loads (determinism) and shared/collision.js canStand answers
 # exactly like the game's canStand on 300 000 random points, around every collider and around every tree / rock / reed.
 # Needs Python Playwright and Google Chrome (CHROME=path to override).
