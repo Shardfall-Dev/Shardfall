@@ -3261,10 +3261,10 @@ export class World {
     if (!this.folkData || !this.terrain || !this.creatureOpts || this.folk.has(realmId)) return;
     const clock = this.creatureOpts.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2, walk = (this.SF ? this.SF.WALK : 4.1) * FOLK.pace;
     const t = new Townsfolk(realmId, this.terrain.world, this.folkData, this.creatureOpts.sim, {
-      now: () => this.now, hour: () => clock.hour(), world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f),
+      now: () => this.now, hour: () => clock.hour(), hourSeconds: () => clock.dayMinutes * 60 / 24, day: () => clock.day ? clock.day() : Math.floor(this.now / (clock.dayMinutes * 60)), world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       door: (r, i, open, f) => this.folkDoor(r, i, open, f),
-      told: (f, say) => { const m = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      told: (f, say) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; if (f.seated) m.sit = 1; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },   // MP-04-02c: sit, on an inn chair
       /* MP-04-02b (game.js lifeDanger): the nearest live creature, not a pet, that would fight a citizen, within r and in sight */
       danger: (r, x, y, rad) => {
         const pop = this.populations.get(r); if (!pop) return null; let best: Creature | null = null, bd = rad;

@@ -113,6 +113,8 @@ async def agree(pa, pb, na, nb, tag):
     """after a disturbance: B's position is the server's, each side holds the other exactly once, where the server put them"""
     sb = await pb.evaluate(STATE)
     await wait_js(pa, f"(() => {{ const e = [...__ONLINE.world.remotes.values()].find(e => e.name === '{nb}'); return e && Math.hypot(e.x - {sb['p'][0]}, e.y - {sb['p'][1]}) < .05; }})()", 8000)
+    # and B has been told about A again (after a reconnect A's re-announcement can reach B a moment after A sees B)
+    await wait_js(pb, f"[...__ONLINE.world.remotes.values()].some(e => e.name === '{na}')", 8000)
     va, vb = await pa.evaluate(seen_js(nb)), await pb.evaluate(seen_js(na))
     check(va['remotes'] == 1 and va['drawn'] == 1 and va['uniqueNids'], f'{tag}: A holds B exactly once ({va})')
     check(vb['remotes'] == 1 and vb['drawn'] == 1 and vb['uniqueNids'], f'{tag}: B holds A exactly once ({vb})')

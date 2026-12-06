@@ -73,12 +73,28 @@ A line goes out as `folk { nid, act, doing, say }` to those who see them; the pa
 townsperson within 2.5 m gets a word from the same lines by what they are doing, on that page only (`owFolkTalk`, as offline
 `lifeTalk`); it changes nothing on the server.
 
+## The inns' chairs (MP-04-02c)
+
+As offline (`townlife.js lifeSit`):
+
+- `townsfolk.json` `seats`: every inn chair the game furnishes (`src/mynoc.js annInnFurnish`, `ANN.seatMap`) as `[x, y, tx, ty]`,
+  where a patron sits and the point of the table they face; none upstairs or in a dungeon level (`src/online.js onFolkSeats`).
+- At a meal or the evening's gathering (`eat`, `social`), arrived at the block's place, a townsperson sits with odds of seven in ten
+  by person, game day and block, so a restart makes the same choice. They take the free chair that suits them within 10.5 m
+  (|dx| + |dy|; nearest, with a small per-person preference), and ask again 20 s later if none.
+- Nobody sees: they are on it at once. Seen: they walk to it, as any walk; a chair not reached within 45 s, or a walk that gives
+  up, is skipped by everyone for ten minutes.
+- On it: exactly at the chair, facing the table, for 0.8 to 1.7 game hours (by id), told as `folk { …, sit: 1 }` (also in
+  `actor.enter`). Then they stand, step back to the block's place and may sit again after 0.6 game hours. A new block or a fright
+  frees the chair at once. Seated, they still talk to company near, without turning from the table.
+- Who sits where is not saved: the first look at the clock after a restart seats the same people on the same chairs.
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
   the home, `act` the block, `doing` what they do now: the act, or `walk` on the way). Steps come in `state` moves like anyone's.
 - `folk { nid, act, doing }` to those who see them, when either changes, and `folk { nid, act, doing, say }` with a line overhead
-  (MP-04-02b). `act` is `shelter` while they shelter.
+  (MP-04-02b). `act` is `shelter` while they shelter. `sit: 1` while on an inn chair (MP-04-02c), in both.
 
 The page (`src/online.js` `owFolkEnter`, `owFolk`) makes a townsperson the offline renderer draws as it draws them offline: the
 wardrobe dresses them by actor id, town and home, for work or rest by `life.doing` and `life.goal.act`. They keep no counter and
@@ -87,7 +103,7 @@ take no orders: a tap passes them by.
 ## Not yet
 
 - Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
-- Meals at the inn's chairs, carrying a haul to the buyer, the forge and drill routines (`ablDo`, `mypDo`):
+- Carrying a haul to the buyer, the forge and drill routines (`ablDo`, `mypDo`):
   they stand at the place their block names.
 - Beds upstairs and any other stair (they sleep at home on the ground floor).
 - Dying, being robbed or healed (needs law and the PvP contract).
@@ -100,4 +116,5 @@ same hour); a seen walk (announced as `folk`, walks on standable ground, told `w
 nobody sees any more is there at once; a walk out through shut doors opens and closes them; the cost of an empty realm and of a
 watcher in Abeerdoom through a whole day. MP-04-02b: the shelters and lines in the export; a bear in sight sends someone to
 shelter with one shout, calm again they go back to their day; a deer frightens nobody; a watcher hears the shout; Zzz and words at
-supper only in earshot.
+supper only in earshot. MP-04-02c: the chairs in the export; the evening crowd seated unseen, one to a chair, facing the table,
+up again after the sitting and for the next block; a seen patron walks to the same chair, is told `sit`, and a fright gets them up.

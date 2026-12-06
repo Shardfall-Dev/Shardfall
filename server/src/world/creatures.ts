@@ -182,11 +182,11 @@ const TRIP_PACE = .55, FAR_FROM_HOME = 25, PACK_REACH = 48;   // PACK_REACH: a p
 
 /* the world clock: hour of day from wall-clock seconds since EPOCH, by SIM.newClock (a 120-minute day, 09:00 at the epoch) */
 export const CLOCK_EPOCH_MS = Date.UTC(2026, 10, 28);
-export interface Clock { hour(): number; period(): string; dark(): number; dayMinutes: number }
+export interface Clock { hour(): number; period(): string; dark(): number; dayMinutes: number; day?(): number }   // day: the game day (SIM clock dayAt), MP-04-02c
 export function worldClock(SIM: SimApi, now: () => number = Date.now): Clock {
   const c: SimClock = SIM.newClock({ dayMinutes: SIM.CLOCK.dayMinutes, offset: SIM.CLOCK.startHour });
   const t = () => (now() - CLOCK_EPOCH_MS) / 1000;
-  return { hour: () => c.hourAt(t()), period: () => c.periodAt(t()), dark: () => SIM.lightAt(c.hourAt(t())).dark, dayMinutes: c.dayMinutes };
+  return { hour: () => c.hourAt(t()), period: () => c.periodAt(t()), dark: () => SIM.lightAt(c.hourAt(t())).dark, dayMinutes: c.dayMinutes, day: () => c.dayAt(t()) };
 }
 /* a pet's own spawner: never filled, never counted, never saved (a pet is saved with its owner) */
 const petSpawner = (type: string): Spawner => ({ key: 'pet:' + type, type, x: 0, y: 0, r: 0, max: 0, n: 0, next: 0 });

@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.213</title>
+<title>Shardfall v0.214</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -22042,7 +22042,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.213","protocol":8,"rules":"8e14f86e91dedabc8c456923470986f255653ddb82092f4a81f7385a296df15f"};
+const SF_RELEASE = {"build":"0.214","protocol":8,"rules":"8e14f86e91dedabc8c456923470986f255653ddb82092f4a81f7385a296df15f"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22389,6 +22389,7 @@ function onWorldSource() {
     resources: onResourceSource,
     townsfolk: onTownsfolkSource,
     folkShelters: onFolkShelters,   // MP-04-02b: where a frightened townsperson runs, and what they say
+    folkSeats: onFolkSeats,         // MP-04-02c: the inns' chairs
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -22457,6 +22458,16 @@ function onFolkShelters() {
       if (p) list.push([r2(p[0]), r2(p[1])]);
     }
     out[id] = list;
+  }
+  return out;
+}
+/* MP-04-02c (meals at the chairs online): every inn chair the game furnishes (src/mynoc.js annInnFurnish, ANN.seatMap) as
+   [x, y, tx, ty]: where a patron sits and the point of the table he faces (townlife.js lifeSit). None upstairs or in a dungeon level. */
+function onFolkSeats() {
+  const r2 = v => Math.round(v * 100) / 100, out = [];
+  for (const c of (ANN.seatMap ? ANN.seatMap.values() : [])) {
+    if (!canStand({ kind: 'npc' }, c.x, c.y) || levelAt(Math.floor(c.x), Math.floor(c.y)) || (c.x >= STOREY_SEA.x0 && c.x <= STOREY_SEA.x1 && c.y >= STOREY_SEA.y0 && c.y <= STOREY_SEA.y1)) continue;
+    out.push([r2(c.x), r2(c.y), r2(c.tx), r2(c.ty)]);
   }
   return out;
 }
@@ -22742,7 +22753,10 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
   owVitals(y); owBar(); refreshHud();
 }
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); return true; } return false; }
+/* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
+   that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
+   time to notice anywhere between 6 and 12 s) */
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;
@@ -22856,10 +22870,10 @@ function owMessage(m) {
    a word (MP-04-02b, owFolkTalk). */
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
-    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz)
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {

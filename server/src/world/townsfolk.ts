@@ -22,7 +22,10 @@
    exported); calm again, they take up the hour's block. Talk lines (lifeDo): at a meal or the evening's gathering a townsperson
    with someone else at the same thing within 3.5 m says one of the game's lines every 25-61 s, and a sleeper says "Zzz…" every
    7 s, only when a character is near enough to hear (16 m, 14 m asleep); folk { nid, act, doing, say }.
-   Not here yet: meals and chairs, carrying a haul to the buyer, beds upstairs (the home below stands in), guards (law, MP-04-03),
+   MP-04-02c, the inns' chairs (townlife.js lifeSit): at a meal or the evening's gathering, arrived at the hall, about seven in ten
+   take a free chair near them (server/data/townsfolk.json seats), walk to it (or are there at once, unseen) and sit facing the
+   table for about an hour of game time, folk { …, sit: 1 }; then they stand, step back to the block's place and may sit again.
+   Not here yet: carrying a haul to the buyer, beds upstairs (the home below stands in), guards (law, MP-04-03),
    the travelling merchant (step 7). */
 import fs = require('node:fs');
 import path = require('node:path');
@@ -35,7 +38,9 @@ export type Spot = [number, number];
 export type FolkBlock = [number, number, string, Spot[]];
 export interface FolkData { id: string; name: string; role: string; prof: string; town: string; home: Spot; blocks: FolkBlock[] }
 /* MP-04-02b: where each town's frightened run when home is far, and the game's overhead lines by act (townlife.js LIFE_LINES) */
-export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]> }
+/* MP-04-02c: an inn chair, [x, y, tx, ty]: where a patron sits and the point of the table he faces (src/mynoc.js ANN.seatMap) */
+export type Seat = [number, number, number, number];
+export interface TownsfolkData { world: string; build: string; people: FolkData[]; shelters: Record<string, Spot[]>; lines: Record<string, string[]>; seats: Seat[] }
 
 export const FOLK = {
   pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
@@ -62,6 +67,15 @@ export const FOLK = {
   safetyFall: 6,        // safety lost per game hour
   homeShelter: 45,      // home is the shelter if this close, else the nearest building of the town
   chatR: 3.5, hearChat: 16, hearSleep: 14, chatEvery: [25, 3, 13], zzzEvery: 7,
+  /* MP-04-02c (townlife.js lifeSit, LIFE_SIT) */
+  sitReach: 7.5 * 1.4,  // a chair this far (|dx| + |dy|) from where the patron stands at the hall
+  sitAgain: 20,         // whether they sat or not, ask again this many seconds later
+  sitOdds: 7,           // in ten: sit at all, by person, day and block
+  sitBy: 45,            // seconds to reach the chair, else it is skipped by everyone for sitBad
+  sitBad: 600,
+  sitOn: .6,            // within this of the chair on arrival: sat down
+  sitHours: [.8, .15, 7],   // game hours seated: .8 + (id % 7) × .15
+  sitCool: .6,          // game hours before sitting again
 };
 
 export function loadTownsfolk(repoRoot: string, worldHash?: string): TownsfolkData {
@@ -86,7 +100,9 @@ export function checkTownsfolk(m: any): TownsfolkData {
     for (const [t, l] of Object.entries(m.shelters)) { if (!Array.isArray(l) || !l.every(spot)) throw new Error('townsfolk.json: bad shelters of ' + t); shelters[t] = l as Spot[]; } }
   if (m.lines !== undefined) { if (!m.lines || typeof m.lines !== 'object') throw new Error('townsfolk.json: bad lines');
     for (const [k, l] of Object.entries(m.lines)) { if (!Array.isArray(l) || !l.length || !l.every(t => typeof t === 'string' && t.length > 0 && t.length <= 200)) throw new Error('townsfolk.json: bad lines for ' + k); lines[k] = l as string[]; } }
-  return { world: m.world, build: m.build, people: m.people, shelters, lines };
+  let seats: Seat[] = [];
+  if (m.seats !== undefined) { if (!Array.isArray(m.seats) || !m.seats.every((c: unknown) => Array.isArray(c) && c.length === 4 && c.every(num))) throw new Error('townsfolk.json: bad seats'); seats = m.seats; }
+  return { world: m.world, build: m.build, people: m.people, shelters, lines, seats };
 }
 
 export interface Folk {
@@ -102,11 +118,13 @@ export interface Folk {
   sent: string;                         // act|doing as last told
   safety: number;                       // MP-04-02b: fright, 1 at a fresh one, falling by FOLK.safetyFall an hour (SIM.NEEDS.safety)
   chatAt: number; zzzAt: number;        // the next overhead line at a meal or gathering, and asleep
+  seat: number; seated: boolean;        // MP-04-02c: the chair taken (-1: none), and sitting on it
+  seatBy: number; seatUntil: number; seatCool: number;
 }
 /* the creature that frightened a townsperson (MP-04-02b) */
 export interface FolkThreat { nid: number; x: number; y: number }
 export interface FolkHost {
-  now(): number; hour(): number;
+  now(): number; hour(): number; hourSeconds(): number; day(): number;   // world seconds, game hour, seconds in a game hour, the game day
   world(realmId: string): COL.World;    // the realm's walkable view (its doors, its fields)
   seen(realmId: string, x: number, y: number): boolean;   // can any character in the realm see this point
   nextNid(): number; place(f: Folk): void;
@@ -167,16 +185,18 @@ export class Townsfolk {
   private cache = new Map<string, number[][]>();
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
-  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0 };
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0 };
+  private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
 
   constructor(readonly realmId: string, base: COL.World, private data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
     this.ground = groundOf(base);
+    this.seatOcc = new Int32Array(data.seats.length); this.seatBad = new Float64Array(data.seats.length);
     const hour = host.hour();
     for (const d of data.people) {
       const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
         bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
-        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0 };
+        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '', safety: 0, chatAt: 0, zzzAt: 0, seat: -1, seated: false, seatBy: 0, seatUntil: 0, seatCool: 0 };
       const b = this.blockAt(f, hour);
       if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
       else this.put(f, d.home[0], d.home[1]);
@@ -195,7 +215,7 @@ export class Townsfolk {
     f.s.x = x; f.s.y = y; f.changed = true;
   }
   private setDoing(f: Folk, doing: string) { f.doing = doing; this.tell(f); }
-  private tell(f: Folk) { const k = f.act + '|' + f.doing; if (k !== f.sent) { f.sent = k; this.host.told(f); } }   // once per change of either
+  private tell(f: Folk) { const k = f.act + '|' + f.doing + (f.seated ? '|sit' : ''); if (k !== f.sent) { f.sent = k; this.host.told(f); } }   // once per change of either
 
   /* one tick: searches run within the budget, walkers walk; once a second everyone checks the clock */
   step(dt: number) {
@@ -231,15 +251,19 @@ export class Townsfolk {
       }
       if (f.act === 'shelter') f.bi = -1;   // calm again: back to the hour's block
       if (b !== f.bi) {
-        f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
-        this.go(f); this.tell(f); continue;
+        this.stand(f, now, false); f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
+        this.go(f); this.tell(f); this.mealSeat(f, now); continue;   // there at once (unseen): a chair now, as a restart would find them
       }
-      if (f.goal) { if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }   // nobody watches any more: there
-      if (this.wandering(f) && now >= f.dwellUntil) { f.si = (f.si + 1) % f.d.blocks[b][3].length; this.go(f); continue; }
+      if (f.goal) {
+        if (f.seat >= 0 && !f.seated && now > f.seatBy) { this.seatBad[f.seat] = now + FOLK.sitBad; this.stand(f, now, false); this.go(f); continue; }   // the chair is out of reach: skipped for ten minutes
+        if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }   // nobody watches any more: there
+      if (f.seated && now > f.seatUntil) { this.stand(f, now, true); this.go(f); continue; }   // up again, back to the block's place
+      if (this.mealSeat(f, now)) continue;
+      if (this.wandering(f) && !f.seated && now >= f.dwellUntil) { f.si = (f.si + 1) % f.d.blocks[b][3].length; this.go(f); continue; }
       if (now >= f.retryAt && f.retryAt > 0) { f.retryAt = 0; this.go(f); continue; }
       if (!f.goal) this.chatter(f, now);
     }
-    this.stats.sheltering = sheltering;
+    this.stats.sheltering = sheltering; let seated = 0; for (const f of this.list) if (f.seated) seated++; this.stats.seated = seated;
   }
   /* MP-04-02b, game.js lifePlace 'shelter': home if it is near, else the nearest building of the town; a few steps apart there */
   private shelterOf(f: Folk): Spot {
@@ -251,7 +275,7 @@ export class Townsfolk {
     return COL.canStand(this.host.world(this.realmId), x, y) && this.ground.free(best[0], best[1], x, y) ? [x, y] : best;
   }
   private shelters(town: string) { return this.data.shelters[town] || []; }
-  private shelter(f: Folk) { f.act = 'shelter'; const [x, y] = this.shelterOf(f); this.goTo(f, x, y); this.tell(f); }
+  private shelter(f: Folk) { this.stand(f, this.host.now(), false); f.act = 'shelter'; const [x, y] = this.shelterOf(f); this.goTo(f, x, y); this.tell(f); }
   /* game.js lifeDo: a word at a meal or the evening's gathering with someone at the same thing near; asleep, Zzz; only in earshot */
   private chatter(f: Folk, now: number) {
     const act = f.act;
@@ -263,8 +287,40 @@ export class Townsfolk {
     const [base, step, mod] = FOLK.chatEvery; f.chatAt = now + base + (hashOf(f.d.id) % mod) * step;
     if (!this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) return;
     const o = this.list.find(o => o !== f && !o.goal && o.doing === act && Math.hypot(o.s.x - f.s.x, o.s.y - f.s.y) < FOLK.chatR);
-    if (o) { f.s.sect = MV.facing(f.s.sect, o.s.x - f.s.x, o.s.y - f.s.y) ?? f.s.sect; f.changed = true; this.say(f, this.line(act, f, now)); }
+    if (o) { if (!f.seated) { f.s.sect = MV.facing(f.s.sect, o.s.x - f.s.x, o.s.y - f.s.y) ?? f.s.sect; f.changed = true; } this.say(f, this.line(act, f, now)); }   // seated, they keep facing the table
   }
+  /* MP-04-02c, townlife.js lifeSit: arrived at a meal or the evening's gathering, about seven in ten (by person, day and block) take
+     the free chair that suits them near where they stand and walk to it; the rest stay standing. Asked every 20 s at most. */
+  private mealSeat(f: Folk, now: number) { return !f.goal && !f.seated && f.seat < 0 && (f.act === 'eat' || f.act === 'social') && f.doing === f.act && now >= f.seatCool && this.sit(f, now); }
+  private sit(f: Folk, now: number) {
+    f.seatCool = now + FOLK.sitAgain;
+    const seats = this.data.seats; if (!seats.length) return false;
+    const day = this.host.day();
+    if (hashOf(f.d.id + ':' + day + ':' + f.bi) % 10 >= FOLK.sitOdds) return false;
+    const w = this.host.world(this.realmId), h = hashOf(f.d.id); let best = -1, bs = Infinity;
+    for (let i = 0; i < seats.length; i++) {
+      const c = seats[i]; if (this.seatOcc[i] || this.seatBad[i] > now) continue;
+      const d = Math.abs(c[0] - f.s.x) + Math.abs(c[1] - f.s.y); if (d > FOLK.sitReach) continue;
+      const sc = d + ((h * 7 + i * 13) % 50) / 10; if (sc < bs && COL.canStand(w, c[0], c[1])) { bs = sc; best = i; }
+    }
+    if (best < 0) return false;
+    this.seatOcc[best] = f.nid; f.seat = best; f.seatBy = now + FOLK.sitBy; this.stats.sat++;
+    this.goTo(f, seats[best][0], seats[best][1]); return true;
+  }
+  /* on the chair: exactly there, facing the table, for about an hour of game time */
+  private sitDown(f: Folk) {
+    const c = this.data.seats[f.seat], now = this.host.now(), sph = this.host.hourSeconds(), [a, b, m] = FOLK.sitHours;
+    if (Math.hypot(c[0] - f.s.x, c[1] - f.s.y) > FOLK.sitOn) { this.seatBad[f.seat] = now + FOLK.sitBad; this.stand(f, now, false); return; }   // stopped short (stuck): skip that chair
+    f.s.x = c[0]; f.s.y = c[1]; f.s.sect = MV.facing(f.s.sect, c[2] - c[0], c[3] - c[1]) ?? f.s.sect; f.changed = true; this.host.place(f);
+    f.seated = true; f.seatUntil = now + sph * (a + (hashOf(f.d.id) % m) * b);
+  }
+  /* off the chair (time's up, a new block, a fright): free it; after a sitting, not again for a while */
+  private stand(f: Folk, now: number, sat: boolean) {
+    if (f.seat < 0) return;
+    if (this.seatOcc[f.seat] === f.nid) this.seatOcc[f.seat] = 0;
+    f.seat = -1; f.seated = false; f.seatCool = sat ? now + this.host.hourSeconds() * FOLK.sitCool : 0;
+  }
+
   private line(kind: string, f: Folk, now: number) { const l = this.data.lines[kind]; return l && l.length ? l[hashOf(f.d.id + ':' + Math.floor(now)) % l.length] : ''; }
   private say(f: Folk, t: string) { if (!t) return; this.stats.lines++; this.host.told(f, t); }
   /* set off for the block's stop: there at once if nobody can see either end, else on foot */
@@ -277,9 +333,9 @@ export class Townsfolk {
     this.plan(f); this.setDoing(f, 'walk'); this.stats.walks++;
   }
   private jump(f: Folk, x: number, y: number) { this.dropWalk(f); this.put(f, x, y); this.host.place(f); this.stats.jumps++; this.arrived(f); }
-  private arrived(f: Folk) { this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; this.setDoing(f, f.act); }
+  private arrived(f: Folk) { this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; if (f.seat >= 0 && !f.seated) this.sitDown(f); this.setDoing(f, f.act); }
   private dropWalk(f: Folk) { f.goal = null; f.path = null; f.search = null; f.wi = 0; }
-  private giveUp(f: Folk) { this.stats.gaveUp++; this.dropWalk(f); f.retryAt = this.host.now() + FOLK.retryS; this.setDoing(f, f.act); }
+  private giveUp(f: Folk) { this.stats.gaveUp++; if (f.seat >= 0 && !f.seated) { this.seatBad[f.seat] = this.host.now() + FOLK.sitBad; this.stand(f, this.host.now(), false); } this.dropWalk(f); f.retryAt = this.host.now() + FOLK.retryS; this.setDoing(f, f.act); }
   /* a path from here to the goal: from the cache, a straight line, or a search that runs over the next ticks */
   private plan(f: Folk) {
     const G = this.ground, g = f.goal!, [sx, sy] = G.snap(f.s.x, f.s.y), [gx, gy] = G.snap(g.x, g.y);
@@ -352,6 +408,6 @@ export class Townsfolk {
   }
   payload(f: Folk) {
     const d = f.d;
-    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing };
+    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing, ...(f.seated ? { sit: 1 } : {}) };
   }
 }
