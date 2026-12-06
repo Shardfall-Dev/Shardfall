@@ -183,6 +183,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: leaving the world as in the old days (D-05)
+
+The owner's logout rule, as on the old shards (`docs/server/LOGOUT.md`, with the sources):
+
+- A character whose player leaves, signs out, closes the page or loses the connection stays in the world for five minutes, where creatures can still attack it, then leaves. Coming back within that time resumes the same body.
+- Inside an inn (out of combat for two minutes) or by your own secure camp with a bedroll, it leaves at once (a dropped connection keeps the short reconnect grace).
+- While one character lingers or plays outside a safe place, another character of the same account cannot enter the realm (`error { code: 'in_world' }`, with the seconds left).
+- The inns are exported from the build into `server/data/resources.json` `inns` (`src/online.js onInnSource`). `LOGOUT_LINGER_SECONDS` (default 300; 0 turns the rule off, as the other test suites do). Tests `tests/server/unit/logout.test.ts`, `tests/server/logout.test.ts`.
+
 ## v0.222 — Online: secure trade between players (MP-06-02)
 
 Players can trade with each other online, the classic secure-trade way (`docs/server/TRADE.md`):

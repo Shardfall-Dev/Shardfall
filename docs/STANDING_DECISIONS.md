@@ -46,6 +46,13 @@ The owner's decisions and each system's contract, moved here word for word from 
 - Put generated art under `assets/art/`, following `docs/art/`.
 
 
+## Leaving the world: the old-school logout rule (owner, 2026-12-06)
+Asmax: "Disconnected character same like in oldschool UO make research". Settles D-05 (`docs/server/LOGOUT.md`, with the sources).
+- A character whose player leaves, signs out, closes the page or loses the connection stays in the world for five minutes, where it can be attacked, then leaves. A disconnect is a logout.
+- It leaves at once instead when, at that moment, it is inside an inn (any inn's rooms, upstairs included) and has not fought for two minutes, or stands by its own secure campfire with a bedroll in its pack (a secure camp works even after a fight). Player houses join the safe places when housing exists.
+- Coming back within the five minutes resumes the same body. While one character lingers, another character of the same account cannot enter that realm.
+- Who may attack or loot a lingering body is part of the PvP and full-loot rules (D-06), still the owner's to decide.
+
 ## Merchant buy-back of gear (owner, 2026-12-03)
 Asmax: "Have to be more expensive of course. As materials hard to get. But not superb." Merchants pay more for better material and quality gear, modestly: base price × (1 + 0.2 per step of the material-and-quality value above plain), capped at ×2, then reduced by wear (down to half at zero durability). Non-gear is unchanged. Tune it in `SF.GEAR_SELL` (`src/equipment.js`); do not make it steeper without the owner.
 

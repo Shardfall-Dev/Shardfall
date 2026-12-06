@@ -56,6 +56,7 @@ import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import type { Ignored } from './ignore';   // MP-08a
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
@@ -2507,6 +2508,14 @@ export class World {
     if (why) return this.endTask(a, why);
     this.stats.kindling++; this.leaveAtFeet(a, left, { kindling: true });
     this.sink(a, 'gather', { k: 'kindling', qty: 1, left: left.length > 0 });
+  }
+  /* D-05 (logout.ts): where this character rests safely right now (an inn out of combat, or its own secure camp with a bedroll), or
+     null: then a player who leaves leaves it in the world for the linger time. A character not in the world rests nowhere. */
+  restOf(characterId: string): Rest {
+    const a = this.actors.get(characterId); if (!a) return null;
+    const CAMP = this.SF && this.SF.SK && this.SF.SK.CAMP, fire = CAMP && a.ch ? ownFire(this.firesOf(a.realmId), CAMP.range, a.s.x, a.s.y, a.characterId) : null;
+    const camp = !!(fire && fire.secureAt <= this.now && this.SF.count(a.ch.pack, 'bedroll'));
+    return safeRest({ inns: this.res ? this.res.inns : [], x: a.s.x, y: a.s.y, now: this.now, lastCombat: a.lastCombat <= -99 ? -Infinity : a.lastCombat, camp });   // -99: never fought (or since a resurrection)
   }
   /* game.js campUse */
   private campUse(a: Actor): string | null {

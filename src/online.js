@@ -498,7 +498,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource() };
 }
 /* MP-05-10: the optional quests online, as data for the server (server/src/world/quests.ts holds what each step counts, keyed by
    quest and step): Abeerdoom's skill tutorials (game.js GQD entries with a town: Greta Delve's First Iron, Hale's A Blade for the
@@ -526,6 +526,16 @@ function onQuestSource() {
    drill's creatures beside the one character on that step (they are never saved), at the drill's spot */
 function onPracticeSpawners() { return Object.keys(TUT_PRACTICE).sort().map(k => { const c = TUT_PRACTICE[k], at = TUT_SPOT[k](); return MON[c.type] ? { key: `tut:${k}`, type: c.type, x: +at.x.toFixed(3), y: +at.y.toFixed(3), r: 1, max: 0 } : null; }).filter(Boolean); }
 /* MP-05-09g: Wyrmhold's blood channels (src/wyrmhold.js WHS.channels) as [x0, y0, x1, y1], where a wader is slowed (shared/movement.js) */
+/* D-05 (the logout rule, owner 2026-12-06: as in the old days): the inns, where a character who logs out out of combat leaves the
+   world at once (server/src/world/logout.ts). Every inn of the towns (a kit building whose role ends in _inn, src/abeerdoom.js,
+   src/mynoc.js, src/anniabreen.js), its wing (an L shape's second block) and an inn's floor upstairs (src/storeys.js kind 'inn'),
+   each as [x0, y0, x1, y1, name]: the inside of its walls. */
+function onInnSource() {
+  const out = [], name = B => (B.role || '').replace(/_inn$/, '');
+  for (const B of KBUILD) if (/_inn$/.test(B.role || '')) for (const b of [B].concat(B.wings || [])) out.push([b.x, b.y, b.x + b.w, b.y + b.h, name(B)]);
+  for (const st of STOREYS) if (st.kind === 'inn') out.push([st.px0, st.py0, st.px1, st.py1, name(st.host)]);
+  return out;
+}
 function onWadeSource() { const r = v => Math.round(v * 100) / 100; return typeof WHS !== 'undefined' ? WHS.channels.map(c => [r(c.x0), r(c.y0), r(c.x1), r(c.y1)]) : []; }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
    piles, Sorrowstone's tombs and mourning shrines, Wyrmhold's captives' cages and offering bowls ([kind, x, y, zone]); what each
