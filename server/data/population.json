@@ -235,6 +235,7 @@
     10,
     30
    ],
+   "hideChance": 0.3,
    "f": "criminals",
    "hours": "always",
    "temper": "hostile",
@@ -3477,6 +3478,7 @@
     10,
     30
    ],
+   "hideChance": 0.5,
    "f": "criminals",
    "hours": "always",
    "temper": "hostile",
@@ -3916,6 +3918,7 @@
     ]
    ],
    "resist": 40,
+   "hideChance": 0,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -3972,6 +3975,7 @@
     ]
    ],
    "resist": 45,
+   "hideChance": 0,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -4061,6 +4065,7 @@
     ]
    ],
    "resist": 72,
+   "hideChance": 0,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",
@@ -4142,6 +4147,7 @@
     ]
    ],
    "resist": 60,
+   "hideChance": 0,
    "f": "tithe",
    "hours": "always",
    "temper": "hostile",

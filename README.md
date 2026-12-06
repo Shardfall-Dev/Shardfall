@@ -185,6 +185,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 
 
+## vNEXT — Online: hidden smugglers and bandits, and their ambushes (MP-04-04c)
+
+Creatures that lie hidden now do so online too (`docs/server/LIVING_WORLD.md` "Step 6, part 3"):
+
+- Brine smugglers (one in two) and road bandits (three in ten) may lie hidden when they come into the world and whenever they get home, by the game's own `hideChance` (now exported with the species in `server/data/population.json`). Cutpurse Hollow's bandits hide while they lie in wait by the road and come out walking back. The save keeps who is hidden.
+- Nobody is shown a hidden creature and nobody can choose it. One that has a character to go for creeps up unseen and, within 2.4 m, springs out with "Ambush!", its blow already winding up (the page shows the shout and the wind-up as it appears).
+- Any blow or spell brings it out; so does Detecting Hidden when the search beats it (the species' `hide`, else 0.8 of its difficulty) and Unveil on the spell's roll. Both now count hidden creatures in what they found.
+- Whether one hides draws from its own dice stream, so no other creature's rolls move. Tests `tests/server/unit/hidden-creatures.test.ts`.
+
 ## v0.216 — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
 
 Mynoc's townsfolk keep their routines online (`docs/server/TOWNSFOLK.md` "Mynoc's routines"):
