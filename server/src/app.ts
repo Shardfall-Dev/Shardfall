@@ -20,6 +20,7 @@ import { World } from './world/world';
 import { loadTerrain } from './world/terrain';
 import { loadEconomy } from './world/economy';
 import { loadResources } from './world/gather';
+import { loadTownsfolk } from './world/townsfolk';
 import { loadPopulation, worldClock } from './world/creatures';
 import { Gateway } from './realtime/gateway';
 import { Living } from './world/living';
@@ -64,7 +65,8 @@ export async function buildApp(cfg: Config, opts: { db?: Db } = {}): Promise<App
   const chars = new Characters(db, rules, cfg.characterPurgeDays);
   const terrain = loadTerrain(cfg.repoRoot); const sim = adapter.loadSim();
   const world = new World(terrain, { viewRadius: cfg.viewRadius, creatures: cfg.creatures ? { data: loadPopulation(cfg.repoRoot, terrain), sim, clock: worldClock(sim) } : null,
-    combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null });
+    combat: cfg.creatures ? { SF: rules.SF } : null, economy: cfg.creatures ? loadEconomy(cfg.repoRoot, terrain.hash) : null, resources: cfg.creatures ? loadResources(cfg.repoRoot, terrain.hash) : null,
+    townsfolk: cfg.creatures ? loadTownsfolk(cfg.repoRoot, terrain.hash) : null });   // MP-04-02
   world.metrics.watchDb(db);   // MP-03-02: every query, from the boot reads on, is timed
   const gateway = new Gateway(cfg, sessions, chars, world, app.log, release);
   /* Server Living World step 1 (docs/server/LIVING_WORLD.md): every realm that is not offline is made now, before any

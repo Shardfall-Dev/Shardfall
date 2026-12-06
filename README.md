@@ -198,6 +198,15 @@ Online, the camps of the wilds now keep the offline game's rules for clearance, 
 - Kill the last member of a camp (Kragmaw Camp, Greywolf Den, Brigand's Rest, Cutpurse Hollow, the Ashen Barrows, Silkwood, Trollgate, Scalemire, Harpy Roost, the Hollowdeep and Wyrmhold mouths) and it **falls silent**: nothing comes back for 25 minutes (15 at a dungeon mouth), then one member every 75 seconds until it is full again. Players near the camp see the message.
 - A member that leaves without dying (tamed, sunk at dawn, banished) does not clear the camp.
 - The clearance is saved with the world and keeps running while the server is down: after a restart a cleared camp gets back only the members it would have had by then.
+
+## v0.211 — Online: townsfolk going about their day (MP-04-02)
+
+Online realms now have their townsfolk (Living World step 4, `docs/server/TOWNSFOLK.md`). The 76 people of Abeerdoom, Mynoc, Vespar, Skara Bryn and Moonglen who keep a daily routine offline keep it online: miners go to the face at dawn, porters haul at the docks, citizens stroll and meet at the inns, everyone goes home at night.
+
+- Where each block of their day takes them is exported from the build with the game's own rules (`server/data/townsfolk.json`, `tools/export-world.py`). Bankers, shopkeepers and teachers stay at their counters; guards, the travelling merchant and the King's Rest lodgers are not online yet.
+- With nobody near, they are simply where the clock says (nothing to save; a restart puts them back). When a player can see them they walk there on a path, opening and closing doors as offline. They are drawn with the offline wardrobe, dressed for work or for rest by what they are doing.
+- New server message `folk { nid, act, doing }` and `actor.enter` kind `folk`. Tests `tests/server/unit/townsfolk.test.ts`. Nothing changes offline; no save change.
+
 ## v0.210 — Online: Veil of Invisibility and Unveil (MP-05-06b)
 
 Online, two more spells now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Veil of Invisibility and Unveil"):

@@ -41,6 +41,10 @@ export interface SimApi {
   pickGround<G extends { n: number }>(grounds: G[], r: number): G | null;
   resolveEncounter<R extends { id: string; side: 'a' | 'b'; hp: number }>(fighters: R[], o: { rng: () => number; hit?(atk: number, def: number): number; mit?(v: number, f: R): number }, cfg?: unknown):
     { secs: number; winner: 'a' | 'b' | null; rows: { id: string; hp: number; out: 'dead' | 'fled' | 'stood'; killer: string | null; blows: number; used: number }[] };
+  /* MP-04-02 (townsfolk): daily schedules and the tile path search (src/world.js) */
+  scheduleAt(blocks: unknown[][], hour: number): { act: string; place: string; from: number; to: number; i: number } | null;
+  newSearch(o: SimSearchOpts): SimSearch;
+  smoothPath(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean): number[][];
 }
 export interface SimCampSave { ever?: boolean; cleared?: boolean; clearedAt?: number | null; nextAt?: number; clears?: number }
 export interface SimCamp {
@@ -49,6 +53,8 @@ export interface SimCamp {
   recovering(t: number): boolean; canSpawn(t: number): boolean;
   spawned(t: number): 'recovering' | 'recovered' | null; died(t: number): 'cleared' | null; removed(): void; save(): SimCampSave;
 }
+export interface SimSearchOpts { sx: number; sy: number; gx: number; gy: number; passable(x: number, y: number): boolean; canStep?(x: number, y: number, nx: number, ny: number): boolean; cost?(x: number, y: number): number; minCost?: number; maxNodes?: number; goalR?: number; bounds?: number[] }
+export interface SimSearch { status: 'running' | 'found' | 'failed'; path: number[][] | null; expanded: number; reason: string | null; step(budget: number): 'running' | 'found' | 'failed' }
 export interface SimRng { (): number; state(): number; setState(s: number): void }
 export interface SimIds { named(prefix: string, name: string): string; seq(prefix: string): string; claim(id: string): boolean; release(id: string): void; has(id: string): boolean; save(): { next: number }; readonly size: number }
 export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number }
