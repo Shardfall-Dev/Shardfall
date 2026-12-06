@@ -32,7 +32,8 @@ const lawResponsible = e => !e ? null : lawSide(e) ? P : (e.kind === 'npc' ? e :
 const lawHuman = e => !!e && (e === P || npcCombatant(e));
 function notoOf(e) {
   if (!e) return null; if (e.kind === 'remote') return e.noto || 'innocent';   // online: another character's notoriety is the server's (src/online.js)
-  if (e === P && typeof ONW !== 'undefined' && ONW) return P.onlineNoto || 'innocent';   // and yours if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
+  if (e === P && typeof ONW !== 'undefined' && ONW) return P.onlineNoto || 'innocent';   // and yours
+  if (e.kind === 'npc' && e.role === 'outlaw') return 'murderer';
   if (!lawHuman(e)) return null; return LAW.notoriety(aidOf(e), GT);
 }
 const notoColor = e => NOTO_COLOR[notoOf(e) || 'innocent'];
@@ -114,7 +115,8 @@ function lawPlayerDied(src) {
 }
 function lawReport() {
   const r = P.report; if (!r) return false;
-  if (r.online) { if (typeof ONW !== 'undefined' && ONW) owSend('law', { op: 'report', id: r.id }); return true; }   // online the server counts it (src/online.js owLaw) P.report = null;
+  if (r.online) { if (typeof ONW !== 'undefined' && ONW) owSend('law', { op: 'report', id: r.id }); return true; }   // online the server counts it (src/online.js owLaw)
+  P.report = null;
   const res = LAW.count(r.killer, r.t, r.key);   // judged a murder when you died; counted once
   LAW.reported(); simEmit('MurderReported', { actor: aidOf(P), target: r.killer, x: P.x, y: P.y, detail: { reporter: aidOf(P), long: res.long || 0 } });
   log(`You report ${r.name} for murder.`, '#ffe08a'); return true;
