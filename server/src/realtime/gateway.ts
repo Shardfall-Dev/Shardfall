@@ -792,9 +792,13 @@ export class Gateway {
     let out: { ok: true; online: boolean; saved: boolean; tx: string } | { ok: false; status: number; code: string; why: string } = { ok: false, status: 500, code: 'failed', why: 'The change was not saved.' };
     let realm = '';
     await this.queue([id], async () => {
+      /* checked again at its turn: the character may have come into play, or a write queued before this one may have failed
+         (its retry would rewrite the items from memory over this change) */
+      if (this.world.actors.has(id) || this.presence.has(id) || this.unsaved.has(id) || [...this.conns].some(c => c.joining === id)) { out = busy; return; }
       const got = await this.chars.gmLoad(id);
       if (got) realm = got.realmId;
       if (!got) { out = { ok: false, status: 404, code: 'not_found', why: 'No such character.' }; return; }
+      if (got.bad) { out = { ok: false, status: 409, code: 'refused', why: `A stored item of that character no longer fits the rules (${got.bad}); it is set aside when the character next plays. Try again after that.` }; return; }
       const fence = this.fenceOf(got.realmId);
       if (fence === false) { out = { ok: false, status: 503, code: 'try_later', why: 'That realm is not served here.' }; return; }
       const r = applyCmd(SF, got.ch, id, cmd);

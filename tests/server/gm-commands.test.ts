@@ -51,12 +51,17 @@ test('grant to a character not in play: one transaction with its journal row and
   const again = await gm.c.post('/api/gm/grant', cmd); assert.equal(again.status, 200); assert.equal(again.json.replayed, true); assert.equal(again.json.tx, r.json.tx);
   assert.equal(await goldIn(p.ch.id), g0 + 500, 'applied once');
   const other = await gm.c.post('/api/gm/grant', Object.assign({}, cmd, { characterId: gm.ch.id })); assert.equal(other.status, 409); assert.equal(other.json.error.code, 'request_id_used');
+  const more = await gm.c.post('/api/gm/grant', Object.assign({}, cmd, { qty: 501 })); assert.equal(more.status, 409, 'the same id for another quantity'); assert.equal(more.json.error.code, 'request_id_used');
+  /* ids in upper case are the same ids: the journal's holder key stays the character's (the economy audit balances below) */
+  const up = await gm.c.post('/api/gm/grant', Object.assign({ characterId: p.ch.id.toUpperCase(), itemDef: 'gold', qty: 7 }, why(), { requestId: crypto.randomUUID().toUpperCase() }));
+  assert.equal(up.status, 200, up.text); assert.equal(await goldIn(p.ch.id), g0 + 507);
+  assert.deepEqual((await srv.db.query('select moves from game.econ_journal where tx_id = $1', [up.json.tx])).rows[0].moves, { [p.ch.id]: 7 });
   /* a piece into the bank, with the transaction it compensates */
   const k = await gm.c.post('/api/gm/grant', Object.assign({ characterId: p.ch.id, itemDef: 'katana', qty: 1, container: 'bank', compensates: r.json.tx }, why('replaces the katana lost on 5 Dec')));
   assert.equal(k.status, 200, k.text);
   assert.ok((await srv.db.query(`select 1 from game.items where character_id = $1 and item_def = 'katana' and container = 'bank'`, [p.ch.id])).rowCount);
   assert.equal((await srv.db.query('select detail->>$2 as c from game.econ_journal where tx_id = $1', [k.json.tx, 'compensates'])).rows[0].c, r.json.tx);
-  const log = (await gm.c.get(`/api/gm/commands?characterId=${p.ch.id}`)).json.commands; assert.equal(log.length, 2); assert.equal(log[0].op, 'gm.grant'); assert.equal(log[0].compensates, r.json.tx);
+  const log = (await gm.c.get(`/api/gm/commands?characterId=${p.ch.id}`)).json.commands; assert.equal(log.length, 3); assert.equal(log[0].op, 'gm.grant'); assert.equal(log[0].compensates, r.json.tx);
 });
 
 test('revoke from a character in play: the world changes, the player sees it, the write and its row commit together', async () => {

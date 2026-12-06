@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import crypto = require('node:crypto');
 import adapter = require('../../../shared/game-rules-adapter');
 import { parseGmRoles, roleOf, can, permissionsOf } from '../../../server/src/gm/roles';
-import { applyGrant, applyRevoke, journalOf, gmKey, GM_LIMITS, type GrantCmd, type RevokeCmd } from '../../../server/src/gm/commands';
+import { applyGrant, applyRevoke, journalOf, gmKey, fingerprint, normalise, GM_LIMITS, type GrantCmd, type RevokeCmd } from '../../../server/src/gm/commands';
 import { loadConfig } from '../../../server/src/config';
 import { hashGmPassword } from '../../../server/src/gm/password';
 
@@ -85,7 +85,10 @@ test('the journal row of a compensation: source or sink, the GM, the role, the r
   const j = journalOf(c, { items: [{ def: 'gold', qty: 40, to: A }], gold: 40, look: false }, { accountId: B, role: 'admin' });
   assert.equal(j.op, 'gm.grant'); assert.equal(j.category, 'gm_grant'); assert.equal(j.gold, 40); assert.deepEqual(j.moves, { [A]: 40 });
   assert.equal(j.req, gmKey(c.requestId)); assert.match(j.req, /^gm:[0-9a-f-]{36}$/);
-  assert.deepEqual(j.detail, { gm: B, role: 'admin', reason: 'refund for the lost katana', compensates: tx });
+  assert.deepEqual(j.detail, { gm: B, role: 'admin', reason: 'refund for the lost katana', cmd: fingerprint(c), compensates: tx });
+  assert.notEqual(fingerprint(c), fingerprint(Object.assign({}, c, { qty: 41 })), 'another quantity is another command');
+  assert.equal(fingerprint(c), fingerprint(Object.assign({}, c, { reason: 'other words' })), 'the reason is not part of it');
+  assert.equal(normalise(Object.assign({}, c, { characterId: A.toUpperCase() })).characterId, A);
   const k = journalOf({ op: 'revoke', characterId: A, requestId: crypto.randomUUID(), reason: 'a duplicate sword', itemId: crypto.randomUUID() }, { items: [], gold: 0, look: false }, { accountId: B, role: 'admin' });
   assert.equal(k.category, null, 'an item without gold moves no money');
 });

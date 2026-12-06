@@ -19,7 +19,7 @@ import type { Gateway } from '../realtime/gateway';
 import { verifyGmPassword } from './password';
 import { auditSupply } from '../world/ledger';
 import { roleOf, can, permissionsOf, type GmPermission } from './roles';
-import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, type GmCmd } from './commands';
+import { GRANT_SCHEMA, REVOKE_SCHEMA, cleanReason, gmKey, normalise, fingerprint, type GmCmd } from './commands';
 
 export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sessions: Sessions, guards: ReturnType<typeof makeGuards>, gateway: Gateway, realms: () => string[] = () => []) {
   const enabled = () => !!cfg.gm.hash;
@@ -116,28 +116,33 @@ export function registerGmRoutes(app: FastifyInstance, cfg: Config, db: Db, sess
   /* compensations: typed (a closed schema per op), the role's 'compensate', a GM sign-in within GM_ADMIN_FRESH_MINUTES, a
      request id applied once (in flight here, done in this process, or already in the journal), audited when asked and done */
   const inflight = new Set<string>();
-  const done = new Map<string, { tx: string; op: string; characterId: string }>();   // this process's (the journal answers after a restart)
+  const done = new Map<string, { tx: string; fp: string; saved: boolean }>();   // this process's (the journal answers after a restart)
   const fresh = async (req: any) => {
     const at = req.sess!.gm_at ? new Date(req.sess!.gm_at).getTime() : 0;
-    if (Date.now() - at > cfg.gm.adminFreshMs) throw fail(403, 'gm_reauth', 'Sign in as Game Master again to change what a character holds.');
+    if (Date.now() - at > cfg.gm.adminFreshMs) { await audit(db, req.sess!.account_id, 'gm.command.refused', { code: 'gm_reauth', url: String(req.url).slice(0, 120) }); throw fail(403, 'gm_reauth', 'Sign in as Game Master again to change what a character holds.'); }
   };
-  const compensate = async (req: any, cmd: GmCmd) => {
-    const acct = req.sess!.account_id as string, r = role(req)!, key = cmd.requestId.toLowerCase(), charId = cmd.characterId.toLowerCase();
-    const same = (x: { op: string; characterId: string }) => x.op === 'gm.' + cmd.op && x.characterId === charId;
+  const compensate = async (req: any, raw: GmCmd) => {
+    const cmd = normalise(raw), acct = req.sess!.account_id as string, r = role(req)!, key = cmd.requestId, charId = cmd.characterId, fp = fingerprint(cmd);
+    const refuse = async (status: number, code: string, why: string, extra: Record<string, unknown> = {}) => {
+      await audit(db, acct, 'gm.command.refused', Object.assign({ role: r, op: cmd.op, characterId: charId, requestId: key, code, why }, extra));
+      return fail(status, code, why);
+    };
+    const replay = async (tx: string, saved: boolean) => { await audit(db, acct, 'gm.command.replayed', { role: r, op: cmd.op, characterId: charId, requestId: key, tx, saved }); return { done: true, replayed: true, tx, saved }; };
     const mem = done.get(key);
-    if (mem) { if (!same(mem)) throw fail(409, 'request_id_used', 'That request id was used for another command.'); return { done: true, replayed: true, tx: mem.tx }; }
-    if (inflight.has(key)) throw fail(409, 'in_progress', 'That command is still being applied.');
+    if (mem) { if (mem.fp !== fp) throw await refuse(409, 'request_id_used', 'That request id was used for another command.'); return replay(mem.tx, mem.saved || !!(await db.query('select 1 from game.econ_journal where tx_id = $1', [mem.tx])).rowCount); }
+    if (inflight.has(key)) throw await refuse(409, 'in_progress', 'That command is still being applied.');
     inflight.add(key);
     try {
-      const prev = (await db.query('select tx_id, op, actor from game.econ_journal where actor = $2 and request_id = $1 limit 1', [gmKey(key), charId])).rows[0];
-      if (prev) { if (!same({ op: prev.op, characterId: String(prev.actor) })) throw fail(409, 'request_id_used', 'That request id was used for another command.'); return { done: true, replayed: true, tx: prev.tx_id }; }
-      if (cmd.compensates && !(await db.query('select 1 from game.econ_journal where tx_id = $1', [cmd.compensates])).rowCount) throw fail(404, 'no_such_transaction', 'The transaction it compensates is not in the journal.');
+      /* the journal answers after a restart: the same id for anything else (any character, any item) is refused */
+      const prev = (await db.query(`select tx_id, detail->>'cmd' as fp from game.econ_journal where request_id = $1 and op like 'gm.%' limit 1`, [gmKey(key)])).rows[0];
+      if (prev) { if (prev.fp !== fp) throw await refuse(409, 'request_id_used', 'That request id was used for another command.'); return replay(prev.tx_id, true); }
+      if (cmd.compensates && !(await db.query('select 1 from game.econ_journal where tx_id = $1', [cmd.compensates])).rowCount) throw await refuse(404, 'no_such_transaction', 'The transaction it compensates is not in the journal.');
       const shown = Object.assign({}, cmd, { reason: cleanReason(cmd.reason) });
-      if (shown.reason.length < 8) throw fail(400, 'bad_request', 'Give the reason in a sentence.');
+      if (shown.reason.length < 8) throw await refuse(400, 'bad_request', 'Give the reason in a sentence.');
       await audit(db, acct, 'gm.command.requested', { role: r, command: shown });
       const out = await gateway.gmCompensate(cmd, { accountId: acct, role: r }, (c, tx) => audit(c, acct, 'gm.command', { role: r, op: cmd.op, characterId: charId, requestId: key, tx, saved: true }));
-      if (!out.ok) { await audit(db, acct, 'gm.command.refused', { role: r, op: cmd.op, characterId: charId, requestId: key, code: out.code, why: out.why }); throw fail(out.status, out.code, out.why); }
-      done.set(key, { tx: out.tx, op: 'gm.' + cmd.op, characterId: charId }); while (done.size > 10_000) done.delete(done.keys().next().value!);
+      if (!out.ok) throw await refuse(out.status, out.code, out.why);
+      done.set(key, { tx: out.tx, fp, saved: out.saved }); while (done.size > 10_000) done.delete(done.keys().next().value!);
       if (out.online) await audit(db, acct, 'gm.command', { role: r, op: cmd.op, characterId: charId, requestId: key, tx: out.tx, saved: out.saved, online: true });
       req.log.warn({ gm: acct, op: cmd.op, character: charId, tx: out.tx, saved: out.saved }, 'game master compensation');
       return { done: true, tx: out.tx, online: out.online, saved: out.saved };

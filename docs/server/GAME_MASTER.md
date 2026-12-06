@@ -82,18 +82,23 @@ same database transaction as the character's items.
   of a stack) leaves the world, from the backpack, the bank or what the character wears.
 - Both: the role `admin`, a GM sign-in within `GM_ADMIN_FRESH_MINUTES` (else 403 `gm_reauth`: sign in as GM again), a closed schema
   (any other key, a fraction, a negative or oversized number is 400), a reason of 8 to 500 characters, and a `requestId` (a UUID):
-  the same command sent again answers `replayed: true` with the first transaction and changes nothing; the same id for another
-  command is 409 `request_id_used`. `compensates` must be a transaction in the journal (404 `no_such_transaction`).
+  the same command sent again answers `replayed: true` with the first transaction and changes nothing (also after a restart:
+  the journal row keeps the id and a fingerprint of the command); the same id for any other command (another character, item or
+  quantity) is 409 `request_id_used`. Ids are compared in lower case. `compensates` must be a transaction in the journal (404 `no_such_transaction`).
 - The journal row: op `gm.grant` or `gm.revoke`, category `gm_grant` (a source) or `gm_revoke` (a sink) when gold moved, the items,
   and in `detail` the GM's account, role, the reason and `compensates`. Its retry key is `gm:<requestId>`.
 - A character in play is changed in the world (as one of its own commands, put back if anything throws), sees its new inventory at
   once, and the answer comes when its write has committed (`online: true, saved: true`). A character whose own command is still
   unconfirmed, or whose last write failed, answers 409 `busy`: try again.
 - A character not in play is read, changed and written in the save queue, behind every write already queued for it, in one
-  transaction with the journal row and the `gm.command` audit row; a hello for it waits for that write. A character that is joining
-  or in its reconnect grace answers 409 `busy`.
+  transaction with the journal row and the `gm.command` audit row; a hello for it waits for that write. It is checked again at its
+  turn in the queue: a character that came into play or is joining meanwhile, or whose last write failed, answers 409 `busy`
+  (that failed write's retry would otherwise write the items from memory over the change). A character with a stored item that
+  no longer fits the rules is refused (409) until its next load into play has set that item aside. A character in its reconnect
+  grace is still in the world and takes the in-play way.
 - Audit: `gm.command.requested` (the whole command) before anything runs, then `gm.command` (with the journal transaction) or
-  `gm.command.refused` (with the reason).
+  `gm.command.refused` (with the code and reason: also a stale sign-in, a reused or in-flight request id, an unknown transaction);
+  a repeat is `gm.command.replayed`.
 - `GET /api/gm/characters/:id/items` (any role): a character's items with their ids, the live ones when it is in play.
   `GET /api/gm/commands?characterId=&limit=` (any role): the compensations made, newest first.
 - Not yet: a second factor for admins, restoring a quarantined row as it was (grant a replacement instead), spawning or teleporting

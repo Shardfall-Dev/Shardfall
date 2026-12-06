@@ -229,10 +229,12 @@ export class Characters {
   }
   /* MP-09-02: a character that is not in play, read for a GM compensation (any account's; the GM routes check the role).
      null when it does not exist or is deleted. Read inside the gateway's save queue, so no write of it is in flight. */
-  async gmLoad(id: string): Promise<{ realmId: string; name: string; ch: any } | null> {
+  async gmLoad(id: string): Promise<{ realmId: string; name: string; ch: any; bad?: string } | null> {
     const r = await this.db.query(`select ${CHAR_COLUMNS} from game.characters where id = $1 and deleted_at is null`, [id]);
     if (!r.rowCount) return null;
     const items = (await this.db.query('select id, container, slot, position, item_def, qty, props from game.items where character_id = $1 order by container, position, slot', [id])).rows;
+    /* a stored row that no longer fits the rules is never rewritten here: its next load into play quarantines it (MP-02-05) */
+    for (const it of items) { const why = this.rules.checkStoredItem(it); if (why) return { realmId: r.rows[0].realm_id, name: r.rows[0].name, ch: null, bad: why }; }
     return { realmId: r.rows[0].realm_id, name: r.rows[0].name, ch: this.rules.characterFromRows(r.rows[0], items) };
   }
   /* MP-09-02: a character's items for a GM (any account's), with where each is */
