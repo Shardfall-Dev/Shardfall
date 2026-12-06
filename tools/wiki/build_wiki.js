@@ -72,6 +72,7 @@ const tpl = CR.TEMPLATES.filter(t => !t.advanced).map(t => [`<b>${esc(t.n)}</b>`
 add('getting-started', 'Getting started', `
 <h2>Playing</h2>
 <p>Open the game and choose <b>Play Offline</b>: your character is saved in this browser. <b>Play Online</b> is an alpha test lobby where connected players can see each other; the world itself is not shared yet (see <a href="coming-soon.html">coming soon</a>). On a phone, use Share → Add to Home Screen for an app icon. Keep the game open in one tab at a time.</p>
+<p>Leaving the world online works the old way: when you leave, sign out or lose your connection, your character stays where it stands for five minutes, and monsters can still attack it. Log out inside an inn (after two minutes out of combat) or by your own secure campfire with a bedroll, and you leave at once. Until it is gone, your other characters cannot enter that realm.</p>
 <h2>Making a character</h2>
 <p>The creator has four steps: identity and look, starting profession, stats and skills, and starting town. There are no classes. A profession is only a starting bundle of skills and stats; you can change it freely or build your own.</p>
 <ul>

@@ -28,6 +28,10 @@ export interface Config {
   /* connection admission (MP-01-03, R-09): open sockets per account and per client address (the address Fastify reports, which
      honours TRUST_PROXY), every socket on this process, and how long a socket may stay open without a hello */
   admission: { perAccount: number; perIp: number; total: number; helloMs: number };
+  /* D-05 (owner 2026-12-06, docs/server/LOGOUT.md): how long a character whose player left (or lost the connection) stays in the
+     world, attackable, unless it rested safely (an inn out of combat, its own secure camp). 0 turns the rule off (only the short
+     reconnect grace; sign-outs leave at once; another character of the account takes over): the server test suites use that */
+  logoutLingerMs: number;
   creatures: boolean;
   gm: { hash: GmHash | null; accounts: Set<string> | null; roles: Map<string, GmRole>; sessionMs: number; loginPerWindow: number; adminFreshMs: number };   // Game Master (v0.44): off unless GM_PASSWORD_HASH is set
 }
@@ -96,6 +100,7 @@ export function loadConfig(e: NodeJS.ProcessEnv = process.env): Config {
     viewRadius: num(e.WORLD_VIEW_RADIUS, 40, 2, 200, 'WORLD_VIEW_RADIUS'),
     admission: { perAccount: num(e.WS_MAX_PER_ACCOUNT, 3, 1, 100, 'WS_MAX_PER_ACCOUNT'), perIp: num(e.WS_MAX_PER_IP, 30, 1, 100000, 'WS_MAX_PER_IP'),
       total: num(e.WS_MAX_CONNECTIONS, 2000, 1, 1000000, 'WS_MAX_CONNECTIONS'), helloMs: num(e.WS_HELLO_SECONDS, 10, 1, 300, 'WS_HELLO_SECONDS') * 1000 },
+    logoutLingerMs: num(e.LOGOUT_LINGER_SECONDS, 300, 0, 3600, 'LOGOUT_LINGER_SECONDS') * 1000,
     creatures: bool(e.WORLD_CREATURES, true),   // Server Creatures v1: the world's wildlife and monsters (off only for diagnosis)
     rateLimit: { globalPerMin: num(e.RATE_LIMIT_PER_MINUTE, 300, 10, 100000, 'RATE_LIMIT_PER_MINUTE'), authPerMin: num(e.AUTH_RATE_LIMIT_PER_MINUTE, 10, 1, 10000, 'AUTH_RATE_LIMIT_PER_MINUTE') },
     gm: { hash: gmHash, accounts: gmIds.length ? new Set(gmIds) : null, roles: gmRoles,
