@@ -144,3 +144,88 @@ test('the townsfolk cost little: a realm with nobody near them, and a watcher in
   assert.ok(F.stats.walks > 5, 'people walked past the watcher (' + F.stats.walks + ')'); assert.equal(F.stats.gaveUp, 0, 'nobody gave up a walk');
   assert.ok(avg < 3, 'a watcher in Abeerdoom: ' + avg.toFixed(3) + ' ms a tick on average'); assert.ok(worst < 40, 'and ' + worst.toFixed(1) + ' ms at worst');
 });
+
+/* ---------- MP-04-02b: fear and shelter, talk lines ---------- */
+const keyOf = (type: string) => DATA.spawners.find(o => o.type === type)!.key;
+const popOf = (w: World) => w.populations.get('realm')!;
+/* a townsperson at this hour with wild ground in sight within 4-10 m (a creature may stand there), and that point */
+function exposed(w: World, notIn?: Set<string>) {
+  const p = popOf(w);
+  for (const f of folkOf(w).list) {
+    if (notIn && notIn.has(f.d.id)) continue;
+    for (let r = 4; r <= 10; r += 2) for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8, x = f.s.x + Math.cos(a) * r, y = f.s.y + Math.sin(a) * r;
+      if (p.stand(x, y) && p.los(f.s.x, f.s.y, x, y)) return { f, x, y };
+    }
+  }
+  throw new Error('nobody stands near wild ground');
+}
+
+test('the export: every town of the townsfolk has shelters on standable ground, and the game\'s lines; bad ones stop the boot', () => {
+  for (const town of new Set(FD.people.map(f => f.town))) {
+    assert.ok(FD.shelters[town] && FD.shelters[town].length, town + ' has shelters');
+    for (const [x, y] of FD.shelters[town]) assert.ok(COL.canStand(T.world, x, y), town + ' shelter ' + x + ',' + y);
+  }
+  assert.deepEqual(FD.lines.shelter, ['Get inside! Something is out there!']); assert.deepEqual(FD.lines.sleep, ['Zzz…']);
+  assert.ok(FD.lines.social.length >= 3 && FD.lines.eat.length >= 1);
+  assert.throws(() => checkTownsfolk({ format: 1, people: FD.people.slice(0, 1), shelters: { vespar: [[1, 'x']] } }), /bad shelters/);
+  assert.throws(() => checkTownsfolk({ format: 1, people: FD.people.slice(0, 1), lines: { social: [] } }), /bad lines/);
+});
+
+test('fear: a hostile creature in sight sends a townsperson to shelter; calm again, back to the hour\'s block', () => {
+  const { w, setHour } = world(11); w.openRealm('realm'); const F = folkOf(w);
+  const { f, x, y } = exposed(w); const blockAct = f.act;
+  const bear = popOf(w).spawnAt(keyOf('grizzly_bear'), x, y)!; assert.ok(bear);
+  steps(w, FOLK.thinkTicks + 1);
+  assert.equal(f.act, 'shelter', f.d.id + ' shelters from the bear'); assert.equal(f.safety, 1); const n = F.stats.frights; assert.ok(n >= 1);
+  assert.equal(f.goal, null, 'nobody sees: there at once');
+  const h = f.d.home;
+  assert.ok(Math.hypot(h[0] - f.s.x, h[1] - f.s.y) < FOLK.there || (FD.shelters[f.d.town] || []).some(([sx, sy]) => Math.hypot(sx - f.s.x, sy - f.s.y) < 1.5), 'at home or in a building of ' + f.d.town);
+  steps(w, FOLK.thinkTicks * 3); assert.equal(F.stats.frights, n, 'one shout per fright, not one a second');
+  bear.dead = true;
+  setHour(11.05); steps(w, FOLK.thinkTicks + 1); assert.equal(f.act, 'shelter', 'still shaken three minutes later');
+  setHour(11.2); steps(w, FOLK.thinkTicks + 1);
+  assert.equal(f.act, f.d.blocks[SIM.scheduleAt(f.d.blocks, 11.2)!.i][2], 'calm: back to the day'); assert.ok(f.safety < FOLK.calm);
+  assert.equal(blockAct, f.act);
+});
+
+test('seen: the fright is shouted overhead and the townsperson walks to shelter; a deer frightens nobody', () => {
+  const { w, out } = world(11); w.openRealm('realm'); const F = folkOf(w);
+  const { f, x, y } = exposed(w);
+  const deer = popOf(w).spawnAt(keyOf('deer'), x, y)!; assert.ok(deer);
+  const spot = COL.nearestStand(T.world, f.s.x + 2, f.s.y + 2, 6)!; const me = join(w, spot.x, spot.y);
+  steps(w, FOLK.thinkTicks * 2 + 1); assert.equal(F.stats.frights, 0, 'a deer is no danger'); assert.notEqual(f.act, 'shelter');
+  deer.dead = true;
+  const bear = popOf(w).spawnAt(keyOf('grizzly_bear'), x, y)!; assert.ok(bear);
+  steps(w, FOLK.thinkTicks + 1);
+  const said = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === f.nid && m[2].say);
+  assert.equal(said.length, 1, 'the shout reached the watcher'); assert.equal(said[0][2].say, FD.lines.shelter[0]);
+  assert.equal(f.act, 'shelter');
+  const told = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === f.nid).pop()!; assert.equal(told[2].act, 'shelter');
+  assert.ok(f.goal || f.doing === 'shelter', 'on the way, or already there');
+});
+
+test('talk lines: a word at supper with company near, Zzz asleep, only in earshot', () => {
+  // asleep at two in the morning, a watcher within 14 m
+  const { w, out } = world(2); w.openRealm('realm'); const F = folkOf(w);
+  steps(w, FOLK.thinkTicks * 30); assert.equal(F.stats.lines, 0, 'nobody to hear: nothing said');
+  const sleeper = F.list.find(f => f.act === 'sleep' && f.doing === 'sleep')!; assert.ok(sleeper);
+  const spot = COL.nearestStand(T.world, sleeper.s.x + 3, sleeper.s.y + 3, 8)!; const me = join(w, spot.x, spot.y);
+  steps(w, 20 * 16);
+  const z = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === sleeper.nid && m[2].say === 'Zzz…');
+  assert.ok(z.length >= 1, 'Zzz overhead'); assert.ok(z.length <= 4, 'every seven seconds or so (' + z.length + ' in 16 s)');
+  // supper or the evening's gathering: two at the same thing near each other
+  let found = false;
+  for (const hour of [12.5, 18.5, 19.5, 20.5, 21.5, 13.2]) {
+    const s = world(hour); s.w.openRealm('realm'); const L = folkOf(s.w).list;
+    const a = L.find(f => (f.act === 'social' || f.act === 'eat') && f.doing === f.act && L.some(o => o !== f && o.doing === f.act && Math.hypot(o.s.x - f.s.x, o.s.y - f.s.y) < FOLK.chatR));
+    if (!a) continue;
+    const p = COL.nearestStand(T.world, a.s.x + 2, a.s.y + 2, 6)!; const me2 = join(s.w, p.x, p.y);
+    steps(s.w, 20 * 70);
+    const lines = s.out.filter(m => m[0] === me2 && m[1] === 'folk' && m[2].say && m[2].say !== 'Zzz…');
+    assert.ok(lines.length >= 1, 'a word at ' + hour);
+    for (const m of lines) { const who = L.find(f => f.nid === m[2].nid)!; assert.ok(FD.lines[who.act].includes(m[2].say), m[2].say + ' is one of the game\'s ' + who.act + ' lines'); }
+    found = true; break;
+  }
+  assert.ok(found, 'two townsfolk at supper or the gathering near each other');
+});

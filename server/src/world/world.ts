@@ -3245,7 +3245,14 @@ export class World {
       now: () => this.now, hour: () => clock.hour(), world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       door: (r, i, open, f) => this.folkDoor(r, i, open, f),
-      told: f => { for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', { nid: f.nid, act: f.act, doing: f.doing }); } }, walk);
+      told: (f, say) => { const m = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },
+      /* MP-04-02b (game.js lifeDanger): the nearest live creature, not a pet, that would fight a citizen, within r and in sight */
+      danger: (r, x, y, rad) => {
+        const pop = this.populations.get(r); if (!pop) return null; let best: Creature | null = null, bd = rad;
+        this.near(r, x, y, rad, b => { if (b.kind !== 'creature') return; const c = b as Creature; if (c.dead || c.pet || !pop.enemyOf(c.d, 'citizens')) return; const d = Math.hypot(c.s.x - x, c.s.y - y); if (d < bd && pop.los(x, y, c.s.x, c.s.y)) { bd = d; best = c; } });
+        const c = best as Creature | null; return c ? { nid: c.nid, x: c.s.x, y: c.s.y } : null;
+      },
+      hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; } }, walk);
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* a townsperson opens a shut door in its way, or closes one it opened behind it (game.js navStep / navCloseDoors): the same

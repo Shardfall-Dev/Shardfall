@@ -45,11 +45,40 @@ The export checks that two loads of the build give the same file, that every spo
 - **Nothing is saved.** Where everyone stands follows from the clock, so a restart puts them back where the day has them, and
   time the server was down needs no catch-up. There is no `game.world_state` row.
 
+## Fear and shelter (MP-04-02b)
+
+As offline (`game.js lifeThink`, `lifeDanger`; `src/world.js` `SIM.NEEDS.safety`), once a second:
+
+- A townsperson looks for the nearest live creature, not a pet, that would fight a citizen (`ecology.js ecoEnemy`: the species'
+  temper and the factions, `Population.enemyOf(d, 'citizens')`) within 12 m and in sight (`Population.los`). One frightens them:
+  safety goes to 1. A fright from under 0.5 shouts the game's shelter line overhead ("Get inside! Something is out there!").
+- Safety falls by 6 a game hour. While it is over 0.3 they drop their block and make for shelter (`lifePlace 'shelter'`): home if
+  it is within 45 m, else the nearest building of their town, a step to one side of its centre so a crowd does not stack. Nobody
+  sees either end: they are there at once; seen: they walk, as any walk (doors, budget, retries).
+- Calm again (about three game minutes after the last sight of the creature), they take up the hour's block.
+- `townsfolk.json` `shelters`: per town, each building's centre or the nearest point round it one can stand on (none upstairs or
+  in a dungeon level), from the game's `lifeTownGeo(town).blds` (`src/online.js onFolkShelters`).
+- Practice drills frighten as offline (they are creatures of the game's rat and skeleton kinds); creatures stay off town ground,
+  so a fright in town needs a creature at its edge, a camp's trip or a creature that chased someone in.
+
+## Talk lines (MP-04-02b)
+
+The game's lines (`townlife.js LIFE_LINES`, exported as `townsfolk.json` `lines`):
+
+- at a meal or the evening's gathering (`eat`, `social`), with someone else at the same thing within 3.5 m, a townsperson faces them
+  and says one of that act's lines, every 25 to 61 s (by their id), when a living character is within 16 m;
+- asleep at home, "Zzz…" every 7 s when a living character is within 14 m;
+- the fright's shout (above).
+A line goes out as `folk { nid, act, doing, say }` to those who see them; the page shows it overhead (`say`). A tap on a
+townsperson within 2.5 m gets a word from the same lines by what they are doing, on that page only (`owFolkTalk`, as offline
+`lifeTalk`); it changes nothing on the server.
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
   the home, `act` the block, `doing` what they do now: the act, or `walk` on the way). Steps come in `state` moves like anyone's.
-- `folk { nid, act, doing }` to those who see them, when either changes.
+- `folk { nid, act, doing }` to those who see them, when either changes, and `folk { nid, act, doing, say }` with a line overhead
+  (MP-04-02b). `act` is `shelter` while they shelter.
 
 The page (`src/online.js` `owFolkEnter`, `owFolk`) makes a townsperson the offline renderer draws as it draws them offline: the
 wardrobe dresses them by actor id, town and home, for work or rest by `life.doing` and `life.goal.act`. They keep no counter and
@@ -57,8 +86,8 @@ take no orders: a tap passes them by.
 
 ## Not yet
 
-- Fear and shelter: creatures do not hunt townsfolk online, so nobody runs indoors.
-- Meals at the inn's chairs, talk lines overhead, carrying a haul to the buyer, the forge and drill routines (`ablDo`, `mypDo`):
+- Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
+- Meals at the inn's chairs, carrying a haul to the buyer, the forge and drill routines (`ablDo`, `mypDo`):
   they stand at the place their block names.
 - Beds upstairs and any other stair (they sleep at home on the ground floor).
 - Dying, being robbed or healed (needs law and the PvP contract).
@@ -69,4 +98,6 @@ take no orders: a tap passes them by.
 file stops the boot); nobody online (everyone where the clock says through a day, nobody walks); a restart (the same places at the
 same hour); a seen walk (announced as `folk`, walks on standable ground, told `walk` then the act, its steps in `state`); a walker
 nobody sees any more is there at once; a walk out through shut doors opens and closes them; the cost of an empty realm and of a
-watcher in Abeerdoom through a whole day.
+watcher in Abeerdoom through a whole day. MP-04-02b: the shelters and lines in the export; a bear in sight sends someone to
+shelter with one shout, calm again they go back to their day; a deer frightens nobody; a watcher hears the shout; Zzz and words at
+supper only in earshot.
