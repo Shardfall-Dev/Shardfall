@@ -34,6 +34,8 @@ import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
 import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter';
+import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
+import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { Purses } from './purses';   // D-03
@@ -107,6 +109,9 @@ export interface Actor {
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
   /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
   veil?: Veil | null;
+  /* the PvP law (law.ts, docs/design/PVP_LAW.md): its flag and counts as saved (taken in at add, kept here once it left the realm's
+     law at remove), its notoriety as last told, who harmed it in the aggression window, and its report on death */
+  law?: LawState; noto?: Noto; harm?: Map<string, number>; report?: Report | null;
 }
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
@@ -115,7 +120,7 @@ export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; sp
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
 export interface CastCmd { op: 'prep' | 'release' | 'cancel' | 'meditate'; spell?: string; scroll?: boolean; nid?: number; rune?: string; x?: number; y?: number; name?: string; form?: string }   // rune / x, y / name: the travel spells (travel.ts)
-export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult }
+export interface Shot { a: Actor; nid: number; at: number; x0: number; y0: number; reach: number; r: SwingResult | null; pvp?: boolean }   // pvp: an arrow at a character, resolved where it lands (characterSwing)
 export interface CombatOpts { SF: any; seed?: number }
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
@@ -195,6 +200,7 @@ export class World {
   readonly populations = new Map<string, Population>();
   readonly remains = new Map<number, Remains>();
   private shots: Shot[] = [];
+  private laws = new Map<string, LAWC.Law>();   // the PvP law, one per realm on the world's clock (law.ts)
   private impacts: Impact[] = [];   // MP-05-06: spells on their way
   /* MP-05-03: bandages, potion cooldowns, poison and being fed, by character id (server/src/world/use.ts) */
   private uses = new Map<string, UseState>();
@@ -420,7 +426,7 @@ export class World {
   }
 
   /* add(…) a character to the world (or return it if already there: a reconnect or a takeover) */
-  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown }): { actor: Actor; resumed: boolean } {
+  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown; law?: unknown }): { actor: Actor; resumed: boolean } {
     const had = this.actors.get(o.characterId);
     if (had) {
       // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
@@ -442,6 +448,7 @@ export class World {
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
     this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
+    this.lawOf(o.realmId).adopt(o.characterId, this.now, cleanLaw(o.law)); a.noto = this.notoOf(a);   // the PvP law: its flag and murder counts, aged only by time in the world
     return { actor: a, resumed: false };
   }
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
@@ -453,6 +460,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a) return null;
     this.tradeLeft(characterId, 'left');   // MP-06-02: an open trade ends, nothing moves
     this.petsOut(a);   // MP-05-07: its pets leave with it (their rows are written with the character)
+    { const L = this.lawOf(a.realmId); a.law = L.actorState(characterId, this.now); L.forget(characterId); }   // the PvP law: kept as seconds until it comes back
     this.actors.delete(characterId); this.byNid.delete(a.nid); this.tames.delete(characterId); this.vets.delete(characterId); this.careCd.delete(characterId);
     this.unplace(a);
     this.stats.actors = this.actors.size;
@@ -473,9 +481,10 @@ export class World {
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}) }; }   // gh: a Greenhand's green name
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}), ...(notoShort(a.noto || 'innocent') ? { noto: notoShort(a.noto || 'innocent') } : {}) }; }   // gh: a Greenhand's green name; noto: 'c' grey or 'm' red (absent: blue)
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
+    ...(a.noto && a.noto !== 'innocent' ? { noto: notoShort(a.noto), ...(a.noto === 'criminal' ? { cl: Math.ceil(this.lawOf(a.realmId).flagLeft(a.characterId, this.now)) } : {}) } : {}),   // your notoriety, and a criminal's seconds left
     mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
@@ -536,6 +545,7 @@ export class World {
       if (this.folk.size) for (const f of this.folk.values()) this.guard('townsfolk', () => f.step(MV.STEP));
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
+      if (this.SF && this.tick % 10 === 7) this.guard('law', () => this.lawStep());   // the PvP law: notoriety changes are told, records pruned
       if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
       this.rows.clear();
@@ -563,7 +573,7 @@ export class World {
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
-        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0}`;
+        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0},${self.noto ?? ''}${self.cl ?? ''}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
       });
     }
@@ -598,7 +608,9 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
     if (nid === null) { a.armed = 0; return null; }
     if (a.ghost) return 'You cannot fight now.';
-    if (!this.creatureOf(a, nid)) return 'No valid target.';
+    const pv = this.creatureOf(a, nid) ? null : this.characterOf(a, nid);   // PvP: another character (docs/design/PVP_LAW.md)
+    if (!pv && !this.creatureOf(a, nid)) return 'No valid target.';
+    if (pv) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(pv.gh)); if (no) return no; }   // the Greenhand standing (shared/greenhand.js)
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
     a.armed = nid; a.war = true; return null;   // arming takes the combat stance, as in the game (owToggleArm)
   }
@@ -620,6 +632,7 @@ export class World {
     a.wRef = wi;
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
+    { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
     const t = this.creatureOf(a, a.armed);
     if (!t) { a.armed = 0; return; }
     const { p, c } = t, dd = Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y);
@@ -813,17 +826,18 @@ export class World {
     for (const sh of this.shots) {
       if (sh.at > now) { keep.push(sh); continue; }
       const a = sh.a; if (!this.actors.has(a.characterId) || a.ghost) continue;
+      if (sh.pvp) { this.pvpArrow(a, sh); continue; }   // PvP: an arrow at a character
       const t = this.creatureOf(a, sh.nid); if (!t) continue;
       const { p, c } = t;
       if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'wide', a: a.nid, t: c.nid }); continue; }
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > sh.reach + .5 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'blocked', a: a.nid, t: c.nid }); continue; }
-      this.resolveSwing(a, p, c, sh.r, 'Bow');
+      this.resolveSwing(a, p, c, sh.r!, 'Bow');
     }
     this.shots = keep;
   }
   /* MP-05-02: a bow's proc is rolled as the arrow leaves (the swing's numbers); an arrow that never lands fired nothing, so the
      cooldown it armed is given back */
-  private unproc(a: Actor, r: SwingResult) { if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
+  private unproc(a: Actor, r: SwingResult | PvpResult | null) { if (!r) return; if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
   /* a creature's blow lands (or misses) on a character */
   private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number) {
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
@@ -861,25 +875,29 @@ export class World {
       }
     }
   }
-  private damagePlayer(a: Actor, dmg: number, by: string) {
+  private damagePlayer(a: Actor, dmg: number, by: string, from?: Actor | null) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
+    if (from && from !== a) { (a.harm || (a.harm = new Map())).set(from.characterId, this.now); from.lastCombat = this.now; }   // PvP: who harmed it (the report on death), and both are in combat (the logout rule)
     if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
-    if (a.hp <= 0) this.die(a, by);
+    if (a.hp <= 0) this.die(a, by, from);
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
-  private die(a: Actor, by: string) {
-    if (a.ghost) return; this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+  private die(a: Actor, by: string, from?: Actor | null) {
+    if (a.ghost) return;
+    this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
+    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId), gh = GH.active(a.gh); const kept = gh || !!(pop && pop.prot(a.s.x, a.s.y));   // a Greenhand keeps the belongings (shared/greenhand.js)
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by, kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE), ...(gh ? { gh: true } : {}) });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by, ...(from ? { bp: 1 } : {}), kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE), ...(gh ? { gh: true } : {}) });
     if (gh) this.greenhandGhost(a);   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
     if (!kept) {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
       const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
+      body.at = this.now; body.noto = a.noto || 'innocent';   // PvP: an innocent's body is criminal to loot for SF.LOOT_RIGHTS s (SF.lootStatus, as offline)
       this.inTransit(a.characterId, body.cont.items);   // MP-02-03: the character's until its death is written
       if (this.ledger) { const g = goldIn(body.cont.items); this.ledger.character(a.characterId, { realm: a.realmId, op: 'death', req: null, moves: { [a.characterId]: -g, [GROUND]: g },
         items: itemMoves(body.cont.items, a.characterId, body.id), detail: { body: body.id, by } }); }   // written with the death itself (rule 7)
@@ -1585,6 +1603,140 @@ export class World {
     const killer = this.actors.get(r.kc);
     return GH.lootRefusal({ looter: a.characterId, looterGh: GH.active(a.gh), killer: r.kc, killerGh: !!r.kg && !!killer && GH.active(killer.gh), ago: this.now - (r.at ?? -1e9) });
   }
+  /* ---------- the PvP law (docs/design/PVP_LAW.md, law.ts, shared/law.js) ----------
+     As in the old days: blue innocents, grey criminals (two minutes), red murderers (five long-term counts). Every swing at another
+     character is an aggression record; swinging at an innocent you have no right over makes you a criminal; one who attacks you may
+     be fought back lawfully. A character killed by those with no right over it may report each of them once (law { op: 'report',
+     id }) while it is a ghost: each report is a murder count. A murderer with five short-term counts loses part of its skills and
+     stats when it is restored. Taking from an innocent's body in its first SF.LOOT_RIGHTS seconds is a crime. Guards: part 2. */
+  lawOf(realmId: string): LAWC.Law { let L = this.laws.get(realmId); if (!L) this.laws.set(realmId, L = newRealmLaw()); return L; }
+  private notoOf(a: Actor): Noto { return this.lawOf(a.realmId).notoriety(a.characterId, this.now); }
+  /* the law row the gateway writes with the position: live while the character is in the world, else what it took out with it */
+  lawRow(a: Actor): LawState { return this.actors.get(a.characterId) === a ? this.lawOf(a.realmId).actorState(a.characterId, this.now) : (a.law || { flag: 0, counts: [] }); }
+  /* another living character this one may choose as a target: in the same realm, seen, not itself */
+  private characterOf(a: Actor, nid: number): Actor | null {
+    const v = this.byNid.get(nid); return v && v.kind === 'player' && v !== a && v.ch && !v.ghost && !v.hidden && v.realmId === a.realmId ? v : null;
+  }
+  /* a change of notoriety is told to everyone in view (combat { k: 'noto', t, n }) and to the character in words */
+  private lawCheck(a: Actor) {
+    const n = this.notoOf(a), was = a.noto || 'innocent'; if (n === was) return; a.noto = n; a.dirty = true;
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'noto', t: a.nid, n: LAWC.SHORT[n] });
+    const msg = n === 'murderer' ? LAWC.LINES.red : was === 'murderer' ? LAWC.LINES.faded : n === 'innocent' && was === 'criminal' ? LAWC.LINES.pardoned : null;
+    if (msg) this.sink(a, 'combat', { k: 'law', ph: n === 'murderer' ? 'red' : 'cleared', msg });
+  }
+  private lawStep() {
+    for (const a of this.actors.values()) this.lawCheck(a);
+    if (this.tick % 200 === 7) for (const L of this.laws.values()) L.prune(this.now);
+  }
+  /* a swing (or an arrow, or later a spell) at another character: the aggression record, a crime against an innocent, the victim told */
+  private lawAggress(a: Actor, v: Actor) {
+    const L = this.lawOf(a.realmId), before = this.notoOf(a);
+    const r = L.aggress(a.characterId, v.characterId, this.now); if (!r) return;
+    v.lastCombat = this.now;   // being attacked is combat (the logout rule)
+    if (r.fresh) this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: a.nid, msg: `${shownName(a.mg as Guise, a.info.name)} is attacking you!` });
+    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? LAWC.LINES.criminal(shownName(v.mg as Guise, v.info.name)) : LAWC.LINES.renewed }); this.lawCheck(a); }
+  }
+  /* one tick of a character fighting another: as fightStep for a creature (reach, sight, the bow's aim, ammunition, stamina) */
+  private pvpSwing(a: Actor, v: Actor, w: any) {
+    const SF = this.SF, now = this.now, pop = this.populations.get(a.realmId), dd = Math.hypot(v.s.x - a.s.x, v.s.y - a.s.y);
+    { const no = GH.harmRefusal(GH.active(a.gh), GH.active(v.gh)); if (no) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'attack', reason: no }); return; } }   // a standing can begin after arming
+    if (!a.sw.ready || dd > w.reach + .05 || (pop && !pop.los(a.s.x, a.s.y, v.s.x, v.s.y))) return;
+    if (w.ammo) {
+      if (now - a.movedAt < ((w.inn && w.inn.aim) || SF.ARCHERY.aim)) return;
+      if (!SF.count(a.ch.pack, w.ammo)) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'shot', reason: 'You have no ' + w.ammo + 's.' }); return; }
+    }
+    const interval = swingDelay(SF, a.ch, a.s.stam, a.ctx.stamMax);
+    SF.swingSpend(a.sw, now); a.lastCombat = now;
+    if (a.hidden) this.reveal(a, REVEAL.swing);
+    if (w.stam) { a.s.stam = Math.max(0, a.s.stam - w.stam); a.changed = true; }
+    if (w.ammo) { SF.removeQty(a.ch.pack, w.ammo, 1); this.inventoryChanged(a, false); }
+    const dx = v.s.x - a.s.x, dy = v.s.y - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true;
+    this.lawAggress(a, v);   // hit or miss, every swing at a person is an aggression record (game.js swingAt → lawAggress)
+    if (w.ammo) {
+      this.event(a.realmId, a.s.x, a.s.y, { k: 'shot', a: a.nid, t: v.nid, w: w.fam || 'Bow', flight: SF.ARCHERY.flight });
+      this.shots.push({ a, nid: v.nid, at: now + SF.ARCHERY.flight, x0: a.s.x, y0: a.s.y, reach: w.reach, r: null, pvp: true }); return;
+    }
+    this.pvpBlow(a, v, interval, false, dd);
+  }
+  private pvpArrow(a: Actor, sh: Shot) {
+    const v = this.characterOf(a, sh.nid); if (!v) return; const pop = this.populations.get(a.realmId);
+    if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.event(a.realmId, v.s.x, v.s.y, { k: 'wide', a: a.nid, t: v.nid }); return; }
+    const dd = Math.hypot(v.s.x - a.s.x, v.s.y - a.s.y);
+    if (dd > sh.reach + .5 || (pop && !pop.los(a.s.x, a.s.y, v.s.x, v.s.y))) { this.event(a.realmId, v.s.x, v.s.y, { k: 'blocked', a: a.nid, t: v.nid }); return; }
+    this.pvpBlow(a, v, swingDelay(this.SF, a.ch, a.s.stam, a.ctx.stamMax), true, dd);
+  }
+  /* the blow lands (combat.ts characterSwing): both learn, both wear, the struck one may be poisoned by a loaded blade, a mace tires it */
+  private pvpBlow(a: Actor, v: Actor, interval: number, ranged: boolean, dd: number) {
+    const SF = this.SF, now = this.now;
+    const r = characterSwing(SF, a.ch, v.ch, this.crng, now, 'p' + v.nid, { cd: this.procCd(a), interval, fx: v, fxNow: now, mana: v.mana },
+      { dist: dd, moving: v.speed > .5 || now - v.movedAt < 1, hpFrac: v.hp / Math.max(1, SF.maxHp(v.ch)), opening: () => SF.PROC.openingHit(a, v, now), ranged, fx: v, dAr: wardOf(v.mg, now),
+        ward: ranged ? undefined : (x: number) => reboundHit(SF, v.mg as Wards, x, now) });
+    if (!r.hit && r.w.inn && r.w.inn.missRecover && !ranged) a.sw.t -= interval * r.w.inn.missRecover;
+    this.learned(a, r.learnedBy); this.wornOut(a, r.wornBy, r.brokeBy);
+    this.learned(v, r.learned); this.wornOut(v, r.worn, r.broke);
+    const hpAfter = Math.max(0, Math.ceil(v.hp - r.dmg)), rb = r.rebound;
+    this.event(a.realmId, v.s.x, v.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: a.nid, t: v.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, w: ranged ? 'Bow' : r.w.fam || 'Unarmed', proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined, pvp: 1 });
+    if (rb) { if (rb.recoil > 0) this.damagePlayer(a, rb.recoil, shownName(v.mg as Guise, v.info.name), v); this.restat(v, true); }   // Rebounding Armor returns part of the blow
+    if (!(r.hit && r.dmg > 0)) return;
+    if (r.w.mace && !v.ghost) { const lo = SF.MACE_STAM[0], hi = SF.MACE_STAM[1]; v.s.stam = Math.max(0, v.s.stam - Math.round((lo + this.crng() * (hi - lo)) * ((r.w.inn && r.w.inn.drainMul) || 1))); v.changed = true; }   // a mace tires the struck (game.js applyBlow)
+    const it = r.it; if (it && it.venom && it === (a.ch.equip && a.ch.equip.weapon)) {   // a loaded blade poisons through the wound (SF.PROC.venomHit, as on a creature)
+      const bv = bladeVenom(SF, it, r.w, r.dmg); if (bv.tier) { a.invDirty = true; this.poisonOn(v, bv.tier);
+        if (bv.spent) { this.sink(a, 'combat', { k: 'coat', ph: 'spent', msg: 'The venom on your weapon is spent.' }); this.inventoryChanged(a, false); } else this.sink(a, 'combat', { k: 'coat', ph: 'charge', charges: it.venom.charges }); }
+    }
+    this.damagePlayer(v, r.dmg, shownName(a.mg as Guise, a.info.name), a);
+  }
+  /* death: the characters who harmed it in the aggression window and had no right to may be reported, each once */
+  private lawDied(a: Actor) {
+    const L = this.lawOf(a.realmId), ids = LAWC.reportable(L, a.characterId, harmers(a.harm, this.now), this.now); a.harm = undefined; a.report = null;
+    const list = ids.map(id => { const k = this.actors.get(id); return { id, name: k ? shownName(k.mg as Guise, k.info.name) : 'someone' }; });
+    if (!list.length) return;
+    a.report = { key: a.characterId + '@' + Math.round(this.now * 100), at: this.now, list };
+    this.sink(a, 'combat', { k: 'law', ph: 'report', list });
+  }
+  /* law { op: 'report', id }: a ghost reports one of its murderers (the classic report on death). A count reaches the killer only
+     while it is in the world (the five-minute logout rule keeps it there after a fight). Returns a refusal or null. */
+  report(characterId: string, id: string): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch) return 'Not available.';
+    const r = a.report; if (!r || this.now - r.at > LAWRULE.reportSeconds) { a.report = null; return 'There is no murder of yours left to report.'; }
+    const i = r.list.findIndex(o => o.id === id); if (i < 0) return 'You cannot report that one.';
+    const who = r.list[i], k = this.actors.get(id);
+    if (!k || k.realmId !== a.realmId) return `${who.name} has left the world; the report cannot reach them now.`;
+    r.list.splice(i, 1); if (!r.list.length) a.report = null;
+    const L = this.lawOf(a.realmId), res = L.count(id, this.now, r.key + ':' + id); L.reported();
+    this.sink(a, 'combat', { k: 'law', ph: 'reported', msg: LAWC.LINES.report(who.name), list: a.report ? a.report.list : [] });
+    if (res.counted) { k.dirty = true; this.sink(k, 'combat', { k: 'law', ph: 'counted', msg: LAWC.LINES.reported(shownName(a.mg as Guise, a.info.name), res.short || 0, res.long || 0) }); this.lawCheck(k); }
+    return null;
+  }
+  /* restored to life: the report is over, and a murderer with five or more short-term counts pays the classic penalty */
+  private lawRestored(a: Actor) {
+    a.report = null; if (!a.ch) return;
+    const frac = LAWC.statLoss(this.lawOf(a.realmId).counts(a.characterId, this.now).short); if (!frac) return;
+    const before: Record<string, number> = {}; for (const k in a.ch.skills || {}) before[k] = a.ch.skills[k].v;
+    const lost = LAWC.applyStatLoss(a.ch, frac), out: Learned[] = [];
+    for (const k in a.ch.skills || {}) if (a.ch.skills[k].v !== before[k]) out.push({ skill: k, value: a.ch.skills[k].v });
+    const any = out[0] ? out[0].skill : Object.keys(a.ch.skills || {})[0];
+    for (const s in lost.stats) if (any) out.push({ skill: any, value: a.ch.skills[any].v, stat: s });
+    this.sink(a, 'combat', { k: 'law', ph: 'loss', msg: LAWC.LINES.loss(frac) });
+    this.learned(a, out); a.dirty = true;
+  }
+  /* may this character look into or take from these remains? Full loot: anyone may take from another character's body; a Greenhand
+     may not while it would be a crime (shared/greenhand.js: no criminal acts), and the Greenhand loot rules for kills stand */
+  private bodyRefusal(a: Actor, r: Remains): string | null {
+    if (r.owner && r.owner !== a.characterId && GH.active(a.gh) && !this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful && (r.noto || 'innocent') === 'innocent')
+      return `As a Greenhand you may not loot ${r.ownerName || 'someone'}'s body yet.`;
+    return this.lootRefusal(a, r);
+  }
+  /* something was taken from a body: inside its loot-rights window an innocent's body is a crime, at most once every 10 s per looter */
+  private lawLooted(a: Actor, r: Remains) {
+    if (!r.owner || r.owner === a.characterId || (r.noto || 'innocent') !== 'innocent') return;
+    if (this.SF.lootStatus({ diedAt: r.at ?? -1e9, owner: r.owner }, a.characterId, this.now).lawful) return;
+    const L = this.lawOf(a.realmId), before = this.notoOf(a), last = (r as any).crimeBy && (r as any).crimeBy[a.characterId];
+    if (last !== undefined && this.now - last < 10) return; ((r as any).crimeBy || ((r as any).crimeBy = {}))[a.characterId] = this.now;
+    L.crime(a.characterId, this.now, 'looting');
+    this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? LAWC.LINES.looted(r.ownerName || 'someone') : LAWC.LINES.renewed });
+    const o = this.actors.get(r.owner); if (o) this.sink(o, 'combat', { k: 'law', ph: 'looted', msg: `${shownName(a.mg as Guise, a.info.name)} is looting your body!` });
+    this.lawCheck(a);
+  }
   /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
   resurrect(characterId: string, at: 'shrine' | 'bound'): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.terrain) return 'Not available.';
@@ -1600,6 +1752,7 @@ export class World {
       a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; this.place(a);
     }
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
+    this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name) });
     return null;
@@ -2104,7 +2257,7 @@ export class World {
     const r = nid !== undefined ? this.remains.get(nid) : undefined;
     if (!r || r.realmId !== a.realmId || !a.known.has(r)) return 'Those remains are gone.';
     if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.openReach) return 'Move closer to look inside.';
-    if (r.owner && r.owner !== a.characterId) return `That is ${r.ownerName || 'someone'}'s body; only they can look inside.`;
+    { const no = this.bodyRefusal(a, r); if (no) return no; }   // PvP: anyone may look into another character's body (full loot); a Greenhand only where it is lawful
     { const no = this.lootRefusal(a, r); if (no) return no; }   // the Greenhand loot rules
     r.watch.add(characterId);
     this.sink(a, 'remains', Object.assign({ nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true }, r.chest ? { chest: true } : {}));
@@ -2158,7 +2311,7 @@ export class World {
       const r = cmd.from !== undefined ? this.remains.get(cmd.from) : undefined;
       if (!r || r.realmId !== a.realmId) return { err: 'Those remains are gone.' };
       if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.reach) return { err: 'Move within 2 m.' };
-      if (r.owner && r.owner !== a.characterId) return { err: `That is ${r.ownerName || 'someone'}'s body; only they can take from it.` };
+      { const no = this.bodyRefusal(a, r); if (no) return { err: no }; }   // PvP: full loot (docs/design/PVP_LAW.md)
       { const no = this.lootRefusal(a, r); if (no) return { err: no }; }   // the Greenhand loot rules
       return { r };
     };
@@ -2222,7 +2375,7 @@ export class World {
           this.moved.push({ sid: copy ? copy.sid : it.sid, def: it.id, qty: n, from: r.id, to: a.characterId });
           if (copy) this.tookInTransit(a.characterId, r, copy, n);   // MP-02-06: still on the saved ground until this write commits
         }
-        if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, false, true); this.remainsChanged(r); }   // SF-QA-014: a part taken never shares an id with what stays on the ground
+        if (took) { stamp(this.SF, allItems(ch), new Set(r.cont.items.map((i: any) => i.sid))); this.inventoryChanged(a, true, false, true); this.remainsChanged(r); this.lawLooted(a, r); }   // PvP: looting an innocent's body in its first SF.LOOT_RIGHTS s is a crime   // SF-QA-014: a part taken never shares an id with what stays on the ground
         return took ? (why && cmd.op === 'takeall' ? 'Stopped: ' + why : null) : why || 'Not possible.';
       }
       case 'split': {
@@ -2395,6 +2548,7 @@ export class World {
   /* a ghost restored where it stands (a bandage, MP-05-03), as at a shrine: 25 % health, 20 % stamina and mana */
   private restore(a: Actor, by: string) {
     const SF = this.SF; a.ghost = false; a.ctx = Object.assign({}, a.ctx, { ghost: false });
+    this.lawRestored(a);   // PvP: a murderer's penalty, and the report is over
     a.hp = Math.ceil(SF.maxHp(a.ch) * .25); a.s.stam = Math.ceil(SF.maxStam(a.ch) * .2); a.mana = Math.ceil(SF.maxMana(a.ch) * .2); a.dirty = true; a.lastCombat = -99;
     this.event(a.realmId, a.s.x, a.s.y, { k: 'res', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by });
   }

@@ -143,3 +143,50 @@ export function riposteRoll(SF: any, ch: any, parryChance: number, cd: any, now:
   const rr = SF.rawDamage({ range: tw.dmg, tactics: D.tactics, anatomy: D.anatomy, str: D.str, bonus: D.it ? SF.METAL_DMG[SF.matOf(D.it)] || 0 : 0 }, rng);   // the blade's metal counts (game.js riposte)
   return rr.value * ((tw.inn && tw.inn.riposteMul) || rp.def.mag);
 }
+
+/* ---------- PvP (docs/design/PVP_LAW.md): one character's swing at another, as game.js swingAt → applyBlow resolve a player's
+   blow at a person (pvpOf: the procs' PvP numbers). The attacker's side is playerSwing's, the defender's is creatureBlow's: the
+   defender's weapon skill sets the hit chance, the shield or a parrying weapon may parry (and the defender learns Parrying), one
+   body region's armour absorbs with the damage type read from that piece (game.js armorClassOf), and the blow is halved for a
+   player recipient. The attacker learns its weapon skill, Tactics and Anatomy and wears its weapon; the struck piece and a
+   parrying shield wear. A landed blow rolls the attacker's weapon proc with the PvP numbers: a 'pre' proc changes this very hit;
+   what a fired 'post' proc does next on a character waits for the PvP proc follow-up (PVP_LAW.md, open). Both ch are mutated only by
+   learning and wear. Rebounding Armor soaks a melee blow first, as from a creature (mx.ward). */
+export function armorClassOf(SF: any, it: any): string {
+  if (!it) return 'none'; const d = SF.ITEMS[it.id] || {}, fam = d.fam && SF.EQ.FAMILIES && SF.EQ.FAMILIES[d.fam], k = (fam && (fam.cls || fam.id)) || d.fam || d.armor || it.id;
+  for (const key in SF.ARMOR_CLASS_OF || {}) if (String(k).toLowerCase().indexOf(key) >= 0 || String(it.id).indexOf(key) >= 0) return SF.ARMOR_CLASS_OF[key];
+  return 'cloth';
+}
+export interface PvpResult extends BlowResult { learnedBy: Learned[]; wornBy: boolean; brokeBy: any[]; procPrev?: number; w: any; it: any }
+export function characterSwing(SF: any, ach: any, dch: any, rng: () => number, now: number, target: string, pc?: ProcCtx, ix?: SwingCtx & { ranged?: boolean; fx?: any; ward?: (v: number) => BlowResult['rebound'] | null; dAr?: number }): PvpResult {
+  const A = playerFighter(SF, ach), D = playerFighter(SF, dch), learnedBy: Learned[] = [], learned: Learned[] = [], w = A.w, inn = w.inn || {}, ti = (D.w && D.w.inn) || {}, PB = SF.POINT_BLANK, o = ix || {};
+  const actx = { rng, now, target, locks: ach.statLocks };
+  const pb = o.dist !== undefined && (w.long && o.dist < PB.melee || w.ammo && o.dist < PB.ranged) ? PB.mul : 1, mv = inn.moveHit && o.moving ? inn.moveHit : 0;
+  const chance = Math.min(1, SF.hitChance(A.atk, D.def) * pb + mv), hit = rng() < chance;
+  let b = { str: ach.str, dex: ach.dex, int: ach.int }; note(SF, ach, b, w.skill, SF.SK.use(ach, w.skill, chance, hit, actx), learnedBy);
+  const none = { hit, chance, dmg: 0, parried: false, parryChance: 0, region: null, learned, worn: false, broke: [], proc: null, pv: 0, cw: null, learnedBy, wornBy: false, brokeBy: [], w, it: A.it };
+  if (!hit) return none;
+  let p: any = null, procPrev: number | undefined;
+  if (pc && w.proc) { const def = SF.PROC.DEFS[w.proc]; procPrev = def && pc.cd[def.id]; p = SF.PROC.roll({ w, event: 'hit', interval: pc.interval || 2.5, skill: SF.SK.value(ach, w.skill), now, cd: pc.cd, target: { boss: false, mana: (pc.mana || 0) > 0 } }, rng); }
+  const pre = SF.PROC.pre(p, w, true);
+  const raw = SF.rawDamage({ range: w.dmg, precision: pre.precision, reliable: inn.reliable, bonus: dmgBonus(SF, A.it), quality: A.it && A.it.quality, cond: A.it && A.it.cond, maxc: A.it && A.it.maxc, tactics: A.tactics, anatomy: A.anatomy, str: A.str }, rng);
+  let v = raw.value; const rb = !o.ranged && o.ward ? o.ward(v) : null;
+  if (rb) { v = rb.through; if (v <= 0) return Object.assign(none, { proc: null, procPrev, rebound: rb }); }
+  const rg = SF.EQ.regionArmor(dch, SF.EQ.pickRegion(rng)), cls = armorClassOf(SF, rg.item);
+  const cap = SF.TYPE_MUL_CAP, fx = o.fx, fnow = pc && pc.fxNow !== undefined ? pc.fxNow : now;
+  if (w.types) v *= Math.min(cap[1], Math.max(cap[0], SF.typeMul(w, cls) * SF.PROC.innateMul(w, { cls, hpFrac: o.hpFrac ?? 1, opening: !!(o.opening && o.opening()), beast: false })));
+  v *= pre.dmgMul; const pv = v;
+  const m = SF.mitigate(v, { parry: D.parry, braced: false, shieldAR: D.shieldAR, wParry: D.shieldAR > 0 ? 0 : ti.wParry || 0, parryBonus: (D.shieldAR > 0 ? ti.parryShield || 0 : 0) - (inn.shieldPress || 0),
+    shieldMul: fx ? SF.PROC.shieldMul(fx, fnow) : 1, armorAR: rg.ar + (o.dAr || 0), arMul: SF.PROC.arMul(w, { cls, procPen: pre.arPen, dent: fx ? SF.PROC.armorMul(fx, fnow) : 1 }), player: true, mace: !!w.mace }, rng);
+  if (m.parried && fx && fx.wfx && fx.wfx.shield) fx.wfx.shield.until = 0;
+  if (m.parryChance !== undefined) { const bd = { str: dch.str, dex: dch.dex, int: dch.int }; note(SF, dch, bd, 'parrying', SF.SK.use(dch, 'parrying', m.parryChance, m.parried, { rng, now, target, locks: dch.statLocks }), learned); }
+  let worn = false; const broke: any[] = [];
+  const W = (it: any, amt: number) => { const r = wear(SF, it, amt); if (r.worn) worn = true; if (r.broke) broke.push(it); };
+  if (D.shieldAR > 0 && m.parried) W(dch.equip.shield, .3);
+  const aw = inn.armorWear || 1;
+  if (rg.item) { if (w.mace) { if (m.armorWear > 0) W(rg.item, m.armorWear * aw); } else W(rg.item, .2 * aw); }
+  for (const k of ['tactics', 'anatomy']) { b = { str: ach.str, dex: ach.dex, int: ach.int }; note(SF, ach, b, k, SF.SK.check(ach, k, 0, 100, actx).learn, learnedBy); }
+  const wr = A.it && w.hp ? wear(SF, A.it, 25 / w.hp) : { worn: false, broke: false };
+  return { hit, chance, dmg: m.final, parried: !!m.parried, parryChance: m.parryChance || 0, region: rg.region || null, learned, worn, broke, proc: p ? p.id : null, procPrev, pv, cw: null,
+    rebound: rb || undefined, learnedBy, wornBy: wr.worn, brokeBy: wr.broke ? [A.it] : [], w, it: A.it };
+}

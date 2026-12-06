@@ -203,7 +203,16 @@
    is kept by the server with your character (at most P.IGNORE_MAX), comes back as character.ignores in the welcome
    ([{ id, name }]) and after every change as combat { k: 'ignore', list, msg }. The server stops sending you the overhead speech
    of anyone on it (say), whatever name or shape they wear. Nobody is told they were ignored. Refusals: combat { k: 'refused',
-   what: 'ignore', reason }. */
+   what: 'ignore', reason }.
+   Since build vNEXT (the PvP law, docs/design/PVP_LAW.md; no version change: older clients ignore the new kinds and fields):
+   target { nid } may name another character, who is fought as a creature is (a Greenhand neither harms nor is harmed: refused).
+   A character's public face carries noto: 'c' (grey, a criminal) or 'm' (red, a murderer), absent for an innocent (blue); you
+   carries noto and, for a criminal, cl (seconds left). combat { k: 'noto', t, n: 'i' | 'c' | 'm' } tells everyone in view a change;
+   combat { k: 'law', ph, msg, list?, t? } tells you: 'attacked' (someone attacks you), 'crime' (you are a criminal), 'red',
+   'cleared', 'report' (you died: list [{ id, name }] of those you may report), 'reported', 'counted' (you were reported), 'loss'
+   (a murderer's penalty on being restored), 'looted' (someone loots your body). A blow between characters carries pvp: 1.
+   law { op: 'report', id } (id: a character id from the list) reports one murderer while you are a ghost; refusals are
+   combat { k: 'refused', what: 'law', reason }. Anyone may open and take from another character's body (full loot). */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -221,7 +230,7 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
@@ -337,6 +346,8 @@
     },
     ignore: p => !onlyKeys(p, ['op', 'id']) || !P.IGNORE_OPS.includes(p.op) ? 'op must be one of ' + P.IGNORE_OPS.join(', ')
       : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // MP-08a
+    law: p => !onlyKeys(p, ['op', 'id']) || p.op !== 'report' ? "op must be 'report'"
+      : !(typeof p.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(p.id)) ? 'id must be a character id' : null,   // the PvP law
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
     fixture: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a fixture index' : null,   // MP-05-09d
     lever: p => !onlyKeys(p, ['i']) || !(Number.isSafeInteger(p.i) && p.i >= 0 && p.i < 10000) ? 'i must be a lever index' : null,

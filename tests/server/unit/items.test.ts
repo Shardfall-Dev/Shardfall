@@ -134,7 +134,7 @@ test('rollLoot follows the loot table, the purse and the gear wear state', () =>
   }
 });
 
-test('death away from protected ground leaves a body with the tradeable belongings; only its owner can take them back', () => {
+test('death away from protected ground leaves a body with the tradeable belongings; its owner takes them back (full loot: anyone else may too, docs/design/PVP_LAW.md)', () => {
   const { w, out } = world(12); const o = openPatch(12); const a = join(w, 'Fallen', o.x, o.y); const b = join(w, 'Grave', o.x + 1, o.y); pop(w).clear();
   const tradeable = allItems(a.ch).filter((i: any) => SF.ITEMS[i.id].trade).length; assert.ok(tradeable > 0);
   (w as any).damagePlayer(a, 9999, 'test');
@@ -142,7 +142,7 @@ test('death away from protected ground leaves a body with the tradeable belongin
   assert.equal(body.cont.items.length, tradeable); assert.ok(allItems(a.ch).some((i: any) => i.id === 'garment') || a.ch.equip.armor, 'the garment stays');
   assert.ok(Math.abs(body.expires - w.now - SF.CORPSE_LIFE) < 1);
   assert.ok(last(out, a, 'inv'), 'the owner is told'); assert.match(w.item('Fallen', { op: 'takeall', from: body.nid })!, /Ghosts/);
-  assert.match(w.item('Grave', { op: 'takeall', from: body.nid })!, /only they/, 'someone else cannot loot it online');
+  w.step(); assert.equal(w.openRemains('Grave', body.nid), null, 'someone else may look inside (the PvP law: full loot; tests/server/unit/pvp.test.ts takes)');
   for (let i = 0; i < 260; i++) w.step(); assert.equal(w.resurrect('Fallen', 'bound'), null);
   a.s.x = body.s.x + .5; a.s.y = body.s.y;   // walked back to the body
   assert.equal(w.item('Fallen', { op: 'takeall', from: body.nid }), null); assert.equal(body.cont.items.length, 0, 'everything taken back');
@@ -175,9 +175,9 @@ test('MP-03-03: remains contents go only to those who open them beside them; oth
   w.step(); out.length = 0; assert.equal(w.item('Dropper', { op: 'takeall', from: r.nid }), null);
   assert.deepEqual(last(out, c, 'remains'), { nid: r.nid, full: false }, 'the far one: empty now, nothing more');
   assert.equal(last(out, a, 'remains').items.length, 0, 'the taker sees what is left');
-  // someone else's body cannot be looked into; a ghost cannot look
+  // someone else's body may be looked into (full loot); a ghost cannot look
   (w as any).damagePlayer(b, 9999, 'test'); const body = [...w.remains.values()].find(x => x.owner === 'Looker')!; assert.ok(body);
-  a.s.x = body.s.x + 1; a.s.y = body.s.y; w.step(); assert.match(w.openRemains('Dropper', body.nid)!, /only they/);
+  a.s.x = body.s.x + 1; a.s.y = body.s.y; w.step(); assert.equal(w.openRemains('Dropper', body.nid), null, 'full loot: another may open a body (docs/design/PVP_LAW.md)');
   b.s.x = body.s.x; b.s.y = body.s.y; assert.match(w.item('Looker', { op: 'open', from: body.nid })!, /Ghosts/);
   assert.match(w.openRemains('Dropper', 999999)!, /gone/);
 });

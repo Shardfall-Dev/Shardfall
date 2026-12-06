@@ -123,10 +123,7 @@ test('death away from protected ground, crash, restart: the body keeps its items
   assert.deepEqual(body!.cont.items.map((i: any) => [i.sid, i.id, i.qty]).sort(), onBody, 'with the same items, ids and quantities');
   assert.ok(body!.expires - b.app.world.now >= 299, 'a body gets at least 5 minutes after a restart');
 
-  // someone else cannot take from it
-  const q = await player(b, spot); const wq = await join(b, q.c, q.ch.id);
-  const qs = await wq.wait(m => m.type === 'actor.enter' && m.p.kind === 'remains' && m.p.owner === p.ch.id, 5000);
-  assert.match(await cmd(wq, { op: 'takeall', from: qs.p.nid }) || '', /only they can take/); wq.close();
+  // (since the PvP law anyone else may take from it too, full loot: tests/server/unit/pvp.test.ts)
 
   // its owner can, once (resurrected by hand here: the ghost rules are not what this test is about)
   const w2 = await join(b, p.c, p.ch.id);
