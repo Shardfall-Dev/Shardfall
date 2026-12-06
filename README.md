@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: ignore another player's speech (MP-08a)
+
+The first social slice of Stage 08 (`docs/server/SOCIAL.md`):
+
+- Online, choose another player and press ⋯ in the target frame: **Ignore** stops their overhead speech reaching you; **Hear again** undoes it. Options lists everyone you ignore, each with **Hear again**.
+- The server does the filtering (`ignore { op, id }`, `Gateway.say`): an ignored character's lines are never sent to you, whatever name or shape they wear; everyone else still hears them, and they are never told.
+- The list (at most 100) is kept with the character (`game.characters.ignores`, additive migration) and comes back in the welcome. Tests `tests/server/unit/ignore.test.ts` and the "ignore" case in `tests/server/realtime.test.ts`.
+
 ## v0.218 — Online: Abeerdoom's dockers, gardener, grooms and scullion at work (MP-04-02g)
 
 Abeerdoom's working townsfolk keep at their work online (`docs/server/TOWNSFOLK.md` "Abeerdoom's tending and docking"):

@@ -73,6 +73,33 @@ test('overhead chat: sanitised, rate limited, delivered only to characters withi
   for (const x of [A, B, C, D]) x.w.close();
 });
 
+/* MP-08a: an ignore list kept with the character; the server stops sending the ignored speaker's lines to its owner only */
+test('ignore: the ignored speaker is not heard by the one ignoring, others still hear; the list is saved and comes back', async () => {
+  const a = await player('Deaf'), b = await player('Loud'), c = await player('Ear');
+  const A = await join(a), B = await join(b), C = await join(c);
+  const place = (id: string, x: number, y: number) => { srv.app.world.actors.get(id)!.s.x = x; srv.app.world.actors.get(id)!.s.y = y; };
+  place(a.ch.id, 100, 100); place(b.ch.id, 103, 100); place(c.ch.id, 100, 103);
+  assert.deepEqual(A.welcome.p.character.ignores, [], 'nobody ignored at first');
+  const i1 = A.w.send('ignore', { op: 'add', id: b.ch.id });
+  const got = await A.w.wait(m => m.type === 'combat' && m.p.k === 'ignore' && m.id === i1); assert.deepEqual(got.p.list, [{ id: b.ch.id, name: b.ch.name }]);
+  B.w.send('say', { t: 'Can you hear me' });
+  await C.w.wait(m => m.type === 'say' && m.p.t === 'Can you hear me'); await B.w.wait(m => m.type === 'say' && m.p.t === 'Can you hear me');
+  await sleep(200); assert.equal(A.w.msgs.some(m => m.type === 'say' && m.p.characterId === b.ch.id), false, 'the ignorer hears nothing');
+  assert.equal(B.w.msgs.some(m => m.type === 'combat' && m.p.k === 'ignore'), false, 'the ignored one is not told');
+  A.w.send('say', { t: 'Still talking' }); await B.w.wait(m => m.type === 'say' && m.p.t === 'Still talking');   // one way only
+  for (const p of [{ op: 'add', id: a.ch.id }, { op: 'add', id: crypto.randomUUID() }, { op: 'remove', id: c.ch.id }]) {
+    const r = A.w.send('ignore', p); assert.equal((await A.w.wait(m => m.type === 'combat' && m.p.k === 'refused' && m.id === r)).p.what, 'ignore', JSON.stringify(p));
+  }
+  await a.c.post('/api/auth/logout'); await A.w.waitClose(); await sleep(300);
+  assert.deepEqual((await srv.db.query('select ignores from game.characters where id = $1', [a.ch.id])).rows[0].ignores, [{ id: b.ch.id, name: b.ch.name }], 'saved on sign-out');
+  assert.equal((await a.c.post('/api/auth/login', { email: a.email, password: a.password })).status, 200);
+  const A2 = await join(a); assert.deepEqual(A2.welcome.p.character.ignores, [{ id: b.ch.id, name: b.ch.name }]);
+  place(a.ch.id, 100, 100);
+  const i2 = A2.w.send('ignore', { op: 'remove', id: b.ch.id }); assert.deepEqual((await A2.w.wait(m => m.type === 'combat' && m.p.k === 'ignore' && m.id === i2)).p.list, []);
+  B.w.send('say', { t: 'And now' }); await A2.w.wait(m => m.type === 'say' && m.p.t === 'And now');
+  for (const x of [A2, B, C]) x.w.close();
+});
+
 test('protocol mismatch, binary frames, oversize frames and floods are handled', async () => {
   const a = await player('Noisy');
   const { w } = await WsClient.open(srv, a.c); w!.send('', {}, JSON.stringify({ v: 99, type: 'ping', p: {} }));
