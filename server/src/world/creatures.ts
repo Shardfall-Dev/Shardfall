@@ -29,7 +29,7 @@ import zlib = require('node:zlib');
 import crypto = require('node:crypto');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
-import type { SimApi, SimClock, SimFactions, SimRng } from '../../../shared/game-rules-adapter';
+import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 import { PET, type PetState } from './pets';
 import { CONJURE, type SummonState } from './conjure';
@@ -51,9 +51,21 @@ export interface Species {
   skin?: Record<string, [number, number]>;   // MP-05-04b: what carving its remains gives (game.js MON skin), camping.ts
   f?: string; hours?: string; temper?: string; hear?: number; terr?: number; pur?: number; flight?: number; social?: string; grp?: number[];
   resp?: number; cour?: number; nv?: number; night?: boolean; flee?: number; boss?: boolean;
+  /* MP-04-04b (src/ecology.js ECO): aggression, what it hunts (species or factions), seconds a meal lasts, how far it calls its
+     kind, and the trips its camp sends (orc patrols, the dead's night walk, bandits by the road) */
+  agg?: number; prey?: string[]; sated?: number; call?: number; sortie?: { kind: string; every: number[]; size: number; wait?: number; night?: boolean };
 }
 export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number }
-export interface PopulationData { build: string; world: string; species: Record<string, Species>; spawners: SpawnerDef[]; sightBlock: Uint8Array; ground: Uint8Array; W: number; H: number }
+/* MP-04-04a: a camp (src/ecology.js ecoGenerate): members when full, seconds a cleared camp stays silent, seconds between returns after */
+export interface CampDef { id: string; name: string; x: number; y: number; cap: number; recover: number; trickle: number; kind?: string; trips?: Record<string, TripDef>; raids?: boolean }
+/* MP-04-04b: a kind of trip a camp makes (src/online.js onCampTrips): the road routes the game would pick ([x, y] waypoints, one per
+   direction down the road), the old short sortie down the trail when no road is near, and how long each waits at its far end */
+export interface TripDef { routes: [number, number][][]; short: [number, number] | null; wait: number; shortWait: number }
+/* a trip under way (src/patrols.js patPlan / patSortieStep): its leader walks the waypoints out, waits, walks them back and goes
+   home; the rest follow it. Not saved, as offline (a reload calls a patrol off). */
+export interface Trip { camp: string; kind: string; leader: Creature; was: Map<Creature, Creature | null>; pts: { x: number; y: number }[]; back: { x: number; y: number }[];
+  i: number; phase: 'out' | 'wait' | 'back' | 'home'; until: number; legAt: number; wait: number; ground: { x: number; y: number } | null; walk: number }
+export interface PopulationData { build: string; world: string; species: Record<string, Species>; spawners: SpawnerDef[]; camps: CampDef[]; sightBlock: Uint8Array; ground: Uint8Array; W: number; H: number }
 
 export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -63,14 +75,18 @@ export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationDa
   if (m.world !== terrain.hash) throw new Error(`population.json was exported for world ${m.world}, the terrain is ${terrain.hash} — run python3 tools/export-world.py`);
   if (ground.length !== terrain.world.W * terrain.world.H) throw new Error('ground mask size differs from the world');
   for (const s of m.spawners) if (!m.species[s.type]) throw new Error('spawner ' + s.key + ': unknown species ' + s.type);
+  const camps: CampDef[] = Array.isArray(m.camps) ? m.camps : [], campIds = new Set(camps.map(c => c.id));
+  for (const s of m.spawners) if (s.camp && !campIds.has(s.camp)) throw new Error('spawner ' + s.key + ': unknown camp ' + s.camp + ' — run python3 tools/export-world.py');
   const sightBlock = new Uint8Array(64); for (const t of m.sightBlock) sightBlock[t] = 1;
-  return { build: m.build, world: m.world, species: m.species, spawners: m.spawners, sightBlock, ground: new Uint8Array(ground), W: terrain.world.W, H: terrain.world.H };
+  return { build: m.build, world: m.world, species: m.species, spawners: m.spawners, camps, sightBlock, ground: new Uint8Array(ground), W: terrain.world.W, H: terrain.world.H };
 }
 
 /* what the creature system needs from the world loop */
 export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
 export interface CreatureHost {
   nextNid(): number;
+  /* MP-04-04a: a camp's last member died (ecology.js ecoCampCleared): those near hear it fall silent */
+  campCleared?(realmId: string, camp: CampDef & { clears: number }): void;
   /* stable actor ids (SIM.newIds, the realm's saved counter): a new one, or one read back from a save (false: already taken) */
   actorId(realmId: string, prefix: string): string;
   claimId(realmId: string, id: string): boolean;
@@ -93,6 +109,11 @@ export interface CreatureHost {
   conjuredPick?(c: Creature): number;
   conjuredVictim?(c: Creature, nid: number): { x: number; y: number } | null;
   conjuredStrikes?(c: Creature, nid: number, how: 'melee' | 'ranged'): void;
+  /* MP-04-04b: a wild creature's blow at another (resolved by the world: the species against the species, remains if it kills);
+     a creature that fell in a fight settled at a distance (its remains); the blow rules a settled fight uses */
+  creatureBites?(c: Creature, t: Creature): void;
+  creatureSlain?(c: Creature, by: Creature | null): void;
+  blowRules?(): { hit(atk: number, def: number): number; mit(v: number, D: Species, rng: () => number): number };
 }
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
@@ -127,11 +148,18 @@ export interface Creature {
      character on that step: its own name, softer blows (soft: the damage range), town ground under its feet, an empty body,
      and never saved. Only its owner's own weapon earns the step. */
   practice?: { owner: string; key: string; soft: [number, number]; name: string };
+  /* MP-04-04b (src/ecology.js, src/patrols.js): the camp trip it is on; where it fights from out on a trip (its pursuit is counted
+     from there, not from home); when it last ate (a predator hunts again once its meal is spent) and until when it feeds at a kill;
+     when a fight it was in was last settled at a distance. Not saved. */
+  trip?: Trip; anchor?: { x: number; y: number } | null; fedAt: number; wildThinks: number; inView: number; feed?: { x: number; y: number; until: number }; settledAt?: number;
 }
 /* the population's row in game.world_state (key 'population', version 1) */
-export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
+export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number; camps?: Record<string, CampSave> }
+/* MP-04-04a: a camp's record, its times as seconds from the save (left until recovery begins, left until the next return) */
+export interface CampSave { ever: boolean; cleared: boolean; rec?: number; next?: number; clears: number }
 export interface Restored { restored: number; dropped: number; why: Record<string, number>; owed: number }
-interface Spawner extends SpawnerDef { n: number; next: number }
+interface Spawner extends SpawnerDef { n: number; next: number; cp?: Camp }
+type Camp = SimCamp & { def: CampDef };
 
 const STEP = MV.STEP, MOVE_SCALE = MV.MOVE_SCALE;
 export const ACTIVE_RADIUS = 56;          // tiles: creatures this close to a player live; farther ones wait (src/tiers.js A/B tiers, simplified)
@@ -145,6 +173,12 @@ const OWED_MAX = 8;                       // respawn turns a spawner can be owed
 export const BOLT_SPEED = 14;             // tiles a second: a boss's bolt flies to where it was aimed (game.js monStrike, 'r2')
 export const BOLT_EVERY = 5;              // seconds between a boss's bolts (game.js monStrike: m.r2At = GT + 5)
 export const BOLT_DODGE = 1.1;            // a bolt hits only a target still within this of where it was aimed
+/* MP-04-04b: a pack with no trip of its own goes hunting (ecology.js ecoCampTick); a trip's pace is .55 of the species' speed */
+const HUNT_TRIP = { kind: 'hunt', every: [240, 420], size: 3 };
+/* SEEN_RADIUS: tiles from a character within which creatures' business with each other is stepped blow by blow (what can be seen,
+   P.VIEW_RADIUS 40, and a margin; src/tiers.js tier A); beyond it trips hop and fights are settled. Checked every SEEN_EVERY ticks. */
+const SEEN_RADIUS = 46, SEEN_EVERY = 10;
+const TRIP_PACE = .55, FAR_FROM_HOME = 25, PACK_REACH = 48;   // PACK_REACH: a pack's members answer their leader within this
 
 /* the world clock: hour of day from wall-clock seconds since EPOCH, by SIM.newClock (a 120-minute day, 09:00 at the epoch) */
 export const CLOCK_EPOCH_MS = Date.UTC(2026, 10, 28);
@@ -168,13 +202,47 @@ export class Population {
   private factions: SimFactions;
   private t = 0;           // simulation seconds since this population started
   private ticks = 0;
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0 };
+  /* MP-04-04a: the camps (SIM.newCamp on this population's clock): a cleared camp stays silent for its recovery time, then its
+     members come back one every trickle seconds until it is full (ecology.js spawnTick, ecoKilled, ecoLeft) */
+  readonly camps = new Map<string, Camp>();
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0,
+    /* MP-04-04b: trips sent by kind, trips home, trips whose leader fell, waypoints skipped; creature-against-creature fights begun
+       (hunts: a predator after prey), fights settled at a distance and who died or fled in them */
+    trips: 0, patrols: 0, haunts: 0, lurks: 0, scouts: 0, huntTrips: 0, tripsHome: 0, tripsFallen: 0, tripSkips: 0, hunts: 0, mvm: 0, fightsSettled: 0, fightDead: 0, fightFled: 0 };
+  /* MP-04-04b: each camp's trip under way and when it may send the next; trips and settled fights draw from their own stream
+     (src/patrols.js: SIM.stream 'patrols'), so they shift no other dice */
+  readonly trips = new Map<string, Trip>();
+  private sortieAt = new Map<string, number>();
+  private grounds = new Map<string, { x: number; y: number; n: number; key: string }[]>();
+  private prng: SimRng;
+  private mul = 1;   // MP-04-04b: steps taken at once by the creature being stepped (2 out of everyone's sight, every other tick)
   get now() { return this.t; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999) {
     this.rng = SIM.stream(seed, 'creatures:' + realmId);
     this.factions = SIM.newFactions(SIM.FACTION_RULES);
     this.spawners = data.spawners.map(s => Object.assign({}, s, { n: 0, next: 0 }));
+    for (const d of data.camps || []) this.camps.set(d.id, this.newCamp(d));
+    for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
+    this.prng = SIM.stream(seed, 'patrols:' + realmId);
+    for (const id of this.camps.keys()) this.sortieAt.set(id, 60 + this.prng() * 120);   // ecology.js ecoGenerate: the first trip a minute or three in
+  }
+  private newCamp(d: CampDef, saved?: Parameters<SimApi['newCamp']>[1]): Camp { return Object.assign(this.SIM.newCamp({ id: d.id, cap: d.cap, recover: d.recover, trickle: d.trickle }, saved), { def: d }); }
+  /* a camp's member came into the world: every return after a clearance is a replenishment (counted back in from a save: not) */
+  private campJoined(s: Spawner) {
+    const cp = s.cp; if (!cp) return; const ev = cp.spawned(this.t);
+    if (ev) { this.stats.campReturns++; if (ev === 'recovered') this.stats.campsRecovered++; }
+  }
+  /* a camp's member left: died (its last death clears the camp) or left without dying (sank at dawn, tamed, banished) */
+  private campLeft(s: Spawner, died: boolean) {
+    const cp = s.cp; if (!cp) return;
+    if (!died) { cp.removed(); return; }
+    if (cp.died(this.t) === 'cleared') { this.stats.campsCleared++; if (this.host.campCleared) this.host.campCleared(this.realmId, Object.assign({}, cp.def, { clears: cp.clears })); }
+  }
+  /* what a camp is doing now (tests, /api/ready): members, cap, cleared, seconds until members start coming back */
+  campInfo(id: string) {
+    const cp = this.camps.get(id); if (!cp) return null;
+    return { id, alive: cp.alive, cap: cp.cap, cleared: cp.cleared, clears: cp.clears, quietFor: cp.cleared && cp.clearedAt !== null ? Math.max(0, cp.clearedAt + cp.recover - this.t) : 0 };
   }
 
   /* footing: the shared collision plus protected ground (game.js canStand for kind 'mon') */
@@ -205,9 +273,9 @@ export class Population {
     if (c.slowUntil && c.slowUntil > this.t) spd *= .75;   // a Hamstring: three quarters of its pace
     let dx = tx - c.s.x, dy = ty - c.s.y; if (away) { dx = -dx; dy = -dy; }
     const l = Math.hypot(dx, dy); if (l < .05) return 0;
-    const s = Math.min(away ? Infinity : l, spd * MOVE_SCALE * STEP);
+    const s = Math.min(away ? Infinity : l, spd * MOVE_SCALE * STEP * this.mul);
     let mv = this.moveBy(c, dx / l * s, dy / l * s); if (mv < s * .3) mv += this.moveBy(c, -dy / l * s, dx / l * s);
-    c.speed = Math.max(c.speed, mv / STEP); c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect;
+    c.speed = Math.max(c.speed, mv / (STEP * this.mul)); c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect;
     return mv;
   }
   private face(c: Creature, tx: number, ty: number) { const dx = tx - c.s.x, dy = ty - c.s.y, l = Math.hypot(dx, dy); if (l > .05) c.s.sect = MV.facing(c.s.sect, dx / l, dy / l) ?? c.s.sect; }
@@ -240,7 +308,8 @@ export class Population {
     const c: Creature = { kind: 'creature', nid: this.host.nextNid(), id: id || this.host.actorId(this.realmId, 'mon:' + s.type), realmId: this.realmId, type: s.type, sp: s, d,
       s: { x, y, sect }, home: { x: hx, y: hy }, hp: d.hp, max: d.hp, speed: 0, changed: true, cell: -1, slot: -1,
       state: 'idle', act: 'idle', target: 0, threat: 0, fleeUntil: 0, fleeT0: 0, preyTired: 0, wx: hx, wy: hy, wt: 0, wStuck: 0, thinkAt: 0, leader, seenAt: -99, why: '',
-      st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0 };
+      st: 0, lastHurt: -99, ward: d.ward || 0, fleeDone: false, dead: false, mode: 'melee', aim: { x, y }, wardAt: 0, r2At: 0, liveTick: -1, lone: 0,
+      fedAt: this.t - this.prng() * (d.sated || 300), wildThinks: 0, inView: this.ticks, trip: undefined, anchor: null, feed: undefined, settledAt: undefined };   // ecology.js spawnTick: some come into the world hungry; a newcomer counts as in sight until the next look round
     this.creatures.add(c); this.byNid.set(c.nid, c); this.host.place(c); s.n++; return c;
   }
   /* one spawn at a spawner: a creature, or its pack behind a leader, up to the cap. Returns how many came. */
@@ -251,7 +320,7 @@ export class Population {
       const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
       const c = this.born(s, ok ? px : x, ok ? py : y, Math.floor(this.rng() * 8), x, y, leader);
       if (!leader && n > 1) leader = c;
-      this.stats.spawned++;
+      this.stats.spawned++; this.campJoined(s);
     }
     return n;
   }
@@ -262,6 +331,7 @@ export class Population {
     for (const s of this.spawners) {
       const cap = this.capOf(s, night);
       if (s.n >= cap || (!boot && this.t < s.next)) continue;
+      if (s.cp && !s.cp.canSpawn(this.t)) continue;   // MP-04-04a: a cleared camp stays silent, then trickles back
       s.next = this.t + this.respOf(s);
       this.spawnInto(s, boot, cap);
     }
@@ -286,10 +356,14 @@ export class Population {
   }
   clear() { for (const c of [...this.creatures]) this.remove(c); }
   /* MP-05-09d: a called creature pulled back (a bowl's bound daemon after its time): gone like a creature that sank */
-  banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }
+  banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }   // left without dying: no clearance
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
-  private remove(c: Creature) { this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.host.unplace(c); this.host.releaseId(this.realmId, c.id); for (const o of this.creatures) if (o.leader === c) o.leader = null; }
+  private remove(c: Creature, died = false) {
+    this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.campLeft(c.sp, died); this.host.unplace(c); this.host.releaseId(this.realmId, c.id);
+    const tr = c.trip; if (tr) { if (tr.leader === c) this.endTrip(tr, died ? 'fallen' : 'gone'); else { tr.was.delete(c); c.trip = undefined; } }   // a patrol leader killed on the road ends the patrol (ecology.js ecoDied)
+    for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.trip) { const w = o.trip.was; if (w.get(o) === c) w.set(o, null); } }
+  }
   /* at dawn the extra dead that rose for the night sink, out of everyone's sight (ecoSinkTick) */
   private sinkTick() {
     if (isNight(this.clock.period())) return;
@@ -308,9 +382,19 @@ export class Population {
     this.t += STEP; this.ticks++;
     if (this.ticks % SPAWN_EVERY === 0) { this.spawnTick(false); this.sinkTick(); }
     const period = this.clock.period(), dark = this.clock.dark();
+    if (this.ticks % SEEN_EVERY === 1) this.host.activeCreatures(this.realmId, SEEN_RADIUS, c => { c.inView = this.ticks; });   // MP-04-04b: who could be seen
     let active = 0;
     this.host.activeCreatures(this.realmId, ACTIVE_RADIUS, c => {
-      active++; c.liveTick = this.ticks; c.lone = 0; const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
+      active++; c.liveTick = this.ticks; c.lone = 0;
+      /* MP-04-04b (src/tiers.js tier B): one near a character but out of anyone's sight (beyond SEEN_RADIUS) does not roam: at rest
+         it waits as the creatures farther off do, and it notices a character long before that character could reach it; chasing,
+         running or walking home it steps every other tick, twice as far. A pet, a practice drill, a herded or held creature and an
+         attack being wound up always step every tick. */
+      const far = !this.seen(c) && !c.pet && !c.practice && !c.lured && !c.held && c.state !== 'tele' && c.state !== 'rec';
+      if (far && c.state === 'idle' && !c.feed) { c.speed = 0; c.changed = false; return; }
+      if (far && (this.ticks + c.nid) % 2) return;
+      this.mul = far ? 2 : 1;
+      const x0 = c.s.x, y0 = c.s.y, sp0 = c.speed, sect0 = c.s.sect; c.speed = 0;
       if (c.pet) this.petAct(c);   // MP-05-07: a pet does as its owner says
       else if (c.held && c.held > this.t && c.state !== 'tele' && c.state !== 'rec') c.act = 'held';   // game.js aiMon: a creature being tamed holds still
       else if (c.lured && this.lureAct(c)) { /* MP-05-07b: herded, it walks where it was sent */ }
@@ -318,12 +402,14 @@ export class Population {
         if (this.t >= c.thinkAt) { c.thinkAt = this.t + THINK_TICKS * STEP + (c.nid % 10) * .01; this.think(c, period, dark); this.stats.thinks++; }
         this.act(c, period);
       }
-      this.separate(c);
+      const still = c.s.x === x0 && c.s.y === y0; if (!still || (this.ticks + c.nid) % 4 === 0) this.separate(c, still ? 4 : 1);   // MP-04-04b: one standing still is pushed apart every fourth tick, four times as far (the same pace, a quarter of the looking)
       c.changed = c.s.x !== x0 || c.s.y !== y0 || c.s.sect !== sect0 || (c.speed === 0) !== (sp0 === 0);
       if (c.s.x !== x0 || c.s.y !== y0) { c.movedAt = this.t; this.host.place(c); }
     });
+    this.mul = 1;
     this.stats.active = active;
     if (this.bolts.length) this.boltsLand();
+    if (this.ticks % SPAWN_EVERY === 0) { this.campTick(period); this.encTick(); }   // MP-04-04b: trips and fights out of everyone's sight
   }
   /* bolts land (game.js monStrike 'r2'): on a target still alive and within BOLT_DODGE of the aim, else dodged */
   private boltsLand() {
@@ -336,10 +422,10 @@ export class Population {
   }
 
   /* creatures do not stand inside each other: a gentle push apart (ecology.js ecoSeparate) */
-  private separate(c: Creature) {
+  private separate(c: Creature, k = 1) {
     this.host.creaturesNear(this.realmId, c.s.x, c.s.y, .7, o => {
       if (o === c) return; const dx = c.s.x - o.s.x, dy = c.s.y - o.s.y, l = Math.hypot(dx, dy);
-      if (l > 1e-6 && l < .7) this.moveBy(c, dx / l * .02, dy / l * .02); else if (l <= 1e-6) this.moveBy(c, (c.nid % 2 ? .02 : -.02), 0);
+      const q = .02 * k * this.mul; if (l > 1e-6 && l < .7) this.moveBy(c, dx / l * q, dy / l * q); else if (l <= 1e-6) this.moveBy(c, (c.nid % 2 ? q : -q), 0);
     });
   }
   /* look, listen, choose (ecoThink, for players: flee, stalk, or carry on) */
@@ -358,44 +444,114 @@ export class Population {
       if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD) { chase = p; chaseD = dd; }
     });
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
-    if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); }
+    if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
+    if (this.seen(c) && (c.state !== 'idle' || (++c.wildThinks & 1))) this.thinkWild(c, sense, ctx, rng, reach, act);   // at rest, it looks over the creatures about every other look (~0.9 s)
+  }
+  /* MP-04-04b: could a character see it (within SEEN_RADIUS of one, by grid cell, refreshed every SEEN_EVERY ticks)? */
+  seen(c: Creature) { return this.ticks - c.inView <= SEEN_EVERY; }
+  /* ---------- MP-04-04b: creatures against creatures (src/ecology.js ecoThink, ecoEnemy, ecoPreys, ecoHungry) ---------- */
+  /* would c start a fight with o? faction hostility, or a territorial creature defending its ground (never its own spawner's kin) */
+  enemy(c: Creature, o: Creature) {
+    const d = c.d; if (d.temper === 'timid' || d.temper === 'passive' || o.sp === c.sp) return false;
+    const f = d.f || 'wildlife', fo = o.d.f || 'wildlife';
+    if (d.temper === 'territorial') return !this.factions.friendly(f, fo) && f !== fo;
+    return this.factions.hostile(f, fo);
+  }
+  /* could anything happen between c's kind and o's (it runs from o, fights it or hunts it)? Cached per pair of species; the spawner
+     rule (no fight with its own spawner's kin) is checked when it counts */
+  private tie = new Map<Species, Map<Species, boolean>>();
+  private ties(c: Creature, o: Creature) {
+    let row = this.tie.get(c.d); if (!row) this.tie.set(c.d, row = new Map());
+    let v = row.get(o.d);
+    if (v === undefined) {
+      const d = c.d, f = d.f || 'wildlife', fo = o.d.f || 'wildlife', timid = d.temper === 'timid' || d.temper === 'passive';
+      v = this.preys(o.d, c) || (d.temper === 'timid') || this.preys(d, o) || (!timid && (d.temper === 'territorial' ? !this.factions.friendly(f, fo) && f !== fo : this.factions.hostile(f, fo)));
+      row.set(o.d, v);
+    }
+    return v;
+  }
+  preys(d: Species, o: Creature) { return !!d.prey && (d.prey.includes(o.type) || d.prey.includes(o.d.f || 'wildlife')); }
+  hungry(c: Creature) { return this.t > c.fedAt + (c.d.sated || 300); }
+  private power(c: Creature) { const d = c.d, m = d.dmg || [1, 2]; return Math.max(1, c.hp) * (m[0] + m[1]) / 2 / Math.max(.8, (d.tele || .6) + (d.rec || 1.2)); }
+  /* a wild creature that is a fair quarry for another (not a pet, a summon or a practice drill, alive, in the world) */
+  wild(nid: number): Creature | null { const o = this.byNid.get(nid); return o && !o.dead && !o.pet && !o.practice ? o : null; }
+  /* whoever a creature is after or running from: a character (or a pet, as the host gives it), or a wild creature */
+  private quarry(nid: number): PlayerView | null { const p = this.host.playerByNid(nid); if (p) return p; const o = this.wild(nid); return o ? o as unknown as PlayerView : null; }
+  /* may a creature on a trip hunt? only a pack at its hunting ground or within 30 m of it (patrols.js patMayHunt) */
+  private mayHunt(c: Creature) {
+    const tr = c.trip; if (!tr) return true; const L = tr.leader; if (!tr.ground) return false;
+    return tr.phase === 'wait' || (tr.phase === 'out' && Math.hypot(L.s.x - tr.ground.x, L.s.y - tr.ground.y) < 30);
+  }
+  /* no character in sight to deal with: what of the creatures around? Run from a predator (or, timid, from anything strange that
+     comes too close), go for an enemy, or hunt prey when hungry; the best of those, if it beats carrying on (ecoThink's scores) */
+  private thinkWild(c: Creature, sense: { sight: number; hear: number; nightVision: number }, ctx: { dark: number; activity: string; alert: boolean }, rng: { sight: number; hear: number }, reach: number, act: string) {
+    const d = c.d; if (c.practice || c.lured || c.state === 'flee') return;
+    const on = c.state === 'stalk' ? this.wild(c.target) : null; if (c.state === 'stalk' && !on) return;   // after a character: that stays its business
+    const base = c.anchor || c.home, pursuit = d.pur || d.leash;
+    if (c.state === 'return' && Math.hypot(c.s.x - base.x, c.s.y - base.y) > pursuit * .9) return;   // walking home from a long chase: not turning back at once (v0.43.1)
+    const hungry = this.hungry(c), cour = d.cour ?? .7, mine = this.power(c); let kin = 1;
+    let best: { o: Creature; kind: 'flee' | 'attack' | 'hunt'; score: number } | null = null;
+    const offer = (o: Creature, kind: 'flee' | 'attack' | 'hunt', score: number) => { if (!best || score > best.score) best = { o, kind, score }; };
+    this.host.creaturesNear(this.realmId, c.s.x, c.s.y, reach, o => {
+      if (o === c || o.dead || o.pet || o.practice) return; if (o.type === c.type) { kin++; return; }
+      if (!this.ties(c, o)) return;   // nothing between these two kinds: no need to look
+      const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y);
+      const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, o.s.x, o.s.y), moving: o.speed > 1.2, noisy: this.t - o.lastHurt < 3 || (this.preys(d, o) && hungry), hidden: false });
+      if (!sensed) return;
+      const near = 1 - Math.min(1, dd / (rng.sight + 1)), hunted = this.preys(o.d, c), fo = o.d.f || 'wildlife', f = d.f || 'wildlife';
+      if (hunted || (d.temper === 'timid' && dd < (d.flight || 6) && (this.factions.hostile(f, fo) || fo !== f))) offer(o, 'flee', (1 - cour) * (.7 + .4 * (1 - dd / ((d.flight || 6) + rng.sight))));
+      if (this.enemy(c, o) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1))) {
+        const brave = !d.flee || this.power(o) / mine / kin * (1 - cour) < 1.2 || cour >= .95;   // one with a retreat rule does not pick a fight it cannot win
+        if (brave) offer(o, 'attack', .35 + (d.agg ?? .5) * (.5 + .5 * near)); else offer(o, 'flee', .5 + (1 - cour) * .5);
+      }
+      if (this.preys(d, o) && hungry && act !== 'sleep' && this.mayHunt(c) && Math.hypot(o.s.x - base.x, o.s.y - base.y) < pursuit * 1.2) offer(o, 'hunt', .3 + .45 * near * (act === 'active' ? 1 : .6));
+    });
+    const pick = best as { o: Creature; kind: 'flee' | 'attack' | 'hunt'; score: number } | null;
+    if (!pick || pick.score <= .2) return;   // carrying on scores .2
+    const o = pick.o;
+    if (pick.kind === 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.prng() * 3; c.state = 'flee'; c.threat = o.nid; c.target = 0; c.why = (this.preys(o.d, c) ? 'hunted by ' : 'startled by ') + o.d.n; this.callPack(c, null); return; }
+    if (on) return;   // already after a creature: it keeps to it (ecoThink commits to a choice for a while)
+    if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y };   // out on a trip, it fights from where it stands (v0.53)
+    c.state = 'stalk'; c.target = o.nid; c.why = pick.kind === 'hunt' ? 'hunting ' + o.d.n : (d.temper === 'territorial' ? 'defends its ground against ' : 'enemy: ') + o.d.n;
+    if (pick.kind === 'hunt') this.stats.hunts++; else this.stats.mvm++;
+    this.callPack(c, o as unknown as PlayerView);
   }
   /* a pack or herd acts together: followers take up their leader's quarry or flight (ecoIdle's leader rule) */
   private callPack(c: Creature, p: PlayerView | null) {
     const L = c.leader || c;
-    for (const o of this.creatures) {
-      if (o === c || (o.leader !== L && o !== L)) continue;
+    this.host.creaturesNear(this.realmId, L.s.x, L.s.y, PACK_REACH, o => {   // a pack keeps together: its members are near their leader
+      if (o === c || (o.leader !== L && o !== L)) return;
       if (p && o.state !== 'flee' && o.state !== 'tele' && o.state !== 'rec') { o.state = 'stalk'; o.target = p.nid; o.why = 'with its pack'; }
       else if (!p && c.state === 'flee' && o.state === 'idle') { o.state = 'flee'; o.threat = c.threat; o.fleeT0 = this.t; o.fleeUntil = this.t + 5 + this.rng() * 3; o.why = 'its herd bolted'; }
-    }
+    });
   }
 
   private act(c: Creature, period: string) {
-    const d = c.d, homeD = Math.hypot(c.s.x - c.home.x, c.s.y - c.home.y);
+    const d = c.d, base = c.anchor || c.home, homeD = Math.hypot(c.s.x - base.x, c.s.y - base.y);   // MP-04-04b: out on a trip, measured from where it took up the fight
     switch (c.state) {
       case 'stalk': {
-        const p = this.host.playerByNid(c.target);
+        const p = this.quarry(c.target), wild = this.wild(c.target);
         const pursuit = d.pur || d.leash;
         if (!p || p.ghost || p.hidden || homeD > pursuit || this.prot(p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = !p || p.hidden ? 'lost its quarry' : p.ghost ? 'its quarry died' : homeD > pursuit ? 'too far from home' : 'its quarry reached safe ground'; break; }
         const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y), reach = d.reach || 1.2;
-        if (!(dd < d.leash) || !this.los(c.s.x, c.s.y, p.s.x, p.s.y)) { c.state = 'return'; c.target = 0; c.why = 'lost sight'; break; }
+        if (!(dd < d.leash) || ((!wild || (this.ticks + c.nid) % THINK_TICKS === 0) && !this.los(c.s.x, c.s.y, p.s.x, p.s.y))) { c.state = 'return'; c.target = 0; c.why = 'lost sight'; break; }   // a creature after a creature looks as often as it thinks (MP-04-04b)
         if (d.ward && d.wardEvery && !(c.ward > 0) && this.t > c.wardAt) {   // aiMon: a boss's broken ward re-forms while it fights
           c.wardAt = this.t + d.wardEvery; c.ward = d.ward; this.host.event(this.realmId, c.s.x, c.s.y, { k: 'ward', a: c.nid, ward: c.ward });
         }
         if (d.ranged && d.keep && dd < d.keep - .5) { this.stepTo(c, p.s.x, p.s.y, d.speed, true); c.act = 'keeping its distance'; break; }
-        const r2 = d.ranged2;
+        const r2 = wild ? undefined : d.ranged2;   // a boss's bolt and slam are for characters; against a creature, its blow
         if (r2 && dd > reach + .5 && dd <= r2.range && this.t > c.r2At) {   // aiMon: out of reach but within range, a boss winds up its bolt
           c.state = 'tele'; c.st = this.t; c.mode = 'r2'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up a bolt';
           this.host.event(this.realmId, c.s.x, c.s.y, { k: 'tele', a: c.nid, t: p.nid, dur: r2.tele, mode: 'r2' }); break;
         }
         if (dd <= reach * .92) {   // aiMon: in reach and in sight, the wind-up starts (a boss with an area blow slams the ground)
-          c.state = 'tele'; c.st = this.t; c.mode = d.aoe ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
+          c.state = 'tele'; c.st = this.t; c.mode = d.aoe && !wild ? 'aoe' : 'melee'; c.aim = { x: p.s.x, y: p.s.y }; this.face(c, p.s.x, p.s.y); c.act = 'winding up';
           this.host.event(this.realmId, c.s.x, c.s.y, c.mode === 'aoe' ? { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6, mode: 'aoe', r: d.aoe } : { k: 'tele', a: c.nid, t: p.nid, dur: d.tele || .6 }); break;
         }
         this.stepTo(c, p.s.x, p.s.y, d.speed); c.act = 'chasing'; break;
       }
       case 'tele': {
-        const p = this.host.playerByNid(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
+        const p = this.quarry(c.target); if (p && c.mode !== 'aoe') this.face(c, p.s.x, p.s.y);
         if (c.mode === 'r2' && d.ranged2) {   // the bolt flies to where it was aimed; it lands later (bolts) and hits only a target still there
           if (this.t - c.st < d.ranged2.tele) break;
           c.state = 'rec'; c.st = this.t; c.act = 'striking'; c.mode = 'melee'; c.r2At = this.t + BOLT_EVERY; this.stats.bolts++;
@@ -414,17 +570,20 @@ export class Population {
         if (this.t - c.st >= (d.tele || .6)) {
           c.state = 'rec'; c.st = this.t; c.act = 'striking';
           // the blow lands only on a target still alive, in reach (with the game's small grace) and in sight: a sidestep beats it
-          if (p && !p.ghost && !p.hidden && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) <= (d.reach || 1.2) + .35 && this.los(c.s.x, c.s.y, p.s.x, p.s.y)) { this.stats.strikes++; this.host.creatureStrikes(c, p.nid); }
+          if (p && !p.ghost && !p.hidden && Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) <= (d.reach || 1.2) + .35 && this.los(c.s.x, c.s.y, p.s.x, p.s.y)) {
+            this.stats.strikes++; const o = this.wild(p.nid);
+            if (o) { if (this.host.creatureBites) this.host.creatureBites(c, o); } else this.host.creatureStrikes(c, p.nid);   // MP-04-04b: a creature's blow at another
+          }
           else this.host.event(this.realmId, c.s.x, c.s.y, { k: 'whiff', a: c.nid, t: c.target });
         }
         break;
       }
       case 'rec': {   // recovery: the species' recover time (a creature fights at its natural stamina, so the stamina term is 1)
-        if (this.t - c.st >= (d.rec || 1.2)) { const p = this.host.playerByNid(c.target); c.state = p && !p.ghost && !p.hidden ? 'stalk' : 'return'; if (c.state === 'return') c.target = 0; }
+        if (this.t - c.st >= (d.rec || 1.2)) { const p = this.quarry(c.target); c.state = p && !p.ghost && !p.hidden ? 'stalk' : 'return'; if (c.state === 'return') c.target = 0; }
         c.act = 'recovering'; break;
       }
       case 'flee': {
-        const p = this.host.playerByNid(c.threat); const safe = (d.flight || 6) + 6;
+        const p = this.quarry(c.threat); const safe = (d.flight || 6) + 6;
         const dd = p ? Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y) : Infinity;
         if (!p || (this.t > c.fleeUntil && dd > safe) || dd > safe * 1.8) { c.state = 'return'; c.threat = 0; c.why = 'safe again'; break; }
         const x0 = c.s.x, y0 = c.s.y;
@@ -437,10 +596,10 @@ export class Population {
         if (Math.hypot(c.s.x - x0, c.s.y - y0) < .01) this.stepTo(c, c.home.x, c.home.y, Math.min(d.speed, fs * 1.1));     // cornered: break for home
         c.act = 'fleeing'; break;
       }
-      case 'return': {
-        if (homeD < 1.2) { c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; } break; }
-        const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, c.home.x, c.home.y, d.speed);
-        if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) { c.wStuck += STEP; if (c.wStuck > 4) { c.home = { x: c.s.x, y: c.s.y }; c.wStuck = 0; } }   // cannot get home from here: this is home now
+      case 'return': {   // home, or (MP-04-04b) back to where it left its trip or its meal
+        if (homeD < 1.2) { c.state = 'idle'; c.act = 'idle'; c.why = ''; c.fleeDone = false; if (!c.trip) c.anchor = null; if (!c.anchor && this.t - c.lastHurt > 8) { c.hp = c.max; c.ward = c.d.ward || 0; } break; }
+        const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, base.x, base.y, d.speed);
+        if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) { c.wStuck += STEP * this.mul; if (c.wStuck > 4) { if (c.anchor) c.anchor = { x: c.s.x, y: c.s.y }; else c.home = { x: c.s.x, y: c.s.y }; c.wStuck = 0; } }   // cannot get there from here: this will do
         c.act = 'returning'; break;
       }
       default: this.idle(c, period);
@@ -449,6 +608,8 @@ export class Population {
   /* ecoIdle: follow the leader, sleep, or roam the territory by activity hours */
   private idle(c: Creature, period: string) {
     const d = c.d, act = this.activity(c, period); const L = c.leader;
+    if (c.feed) { if (this.t > c.feed.until) c.feed = undefined; else { if (Math.hypot(c.feed.x - c.s.x, c.feed.y - c.s.y) > .9) this.stepTo(c, c.feed.x, c.feed.y, d.speed * .4); c.act = 'feeding'; return; } }   // MP-04-04b: at its kill
+    if (c.trip && c.trip.leader === c) { if (this.seen(c)) this.tripStep(c, period); else c.act = c.trip.kind + ' (on its way)'; return; }   // out of sight the trip hops (tripAdvance)   // MP-04-04b: a trip's leader walks its route; the rest follow it
     if (L && this.creatures.has(L)) {
       const ox = ((c.nid % 3) - 1) * 1.6, oy = 1.4 + (c.nid % 2) * .8, gx = L.s.x + ox, gy = L.s.y + oy, dd = Math.hypot(gx - c.s.x, gy - c.s.y);
       if (dd > 1.2) this.stepTo(c, gx, gy, d.speed * (dd > 5 ? .75 : .4)); c.act = 'following'; return;
@@ -462,15 +623,235 @@ export class Population {
       if (!ok) { c.wx = c.s.x; c.wy = c.s.y; }
     }
     const dd = Math.hypot(c.wx - c.s.x, c.wy - c.s.y);
-    if (dd > .4) { const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, c.wx, c.wy, d.speed * (act === 'active' ? .35 : .22)); if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) c.wStuck += STEP; c.act = act === 'active' ? 'roaming' : 'resting'; }
+    if (dd > .4) { const x0 = c.s.x, y0 = c.s.y; this.stepTo(c, c.wx, c.wy, d.speed * (act === 'active' ? .35 : .22)); if (Math.hypot(c.s.x - x0, c.s.y - y0) < .002) c.wStuck += STEP * this.mul; c.act = act === 'active' ? 'roaming' : 'resting'; }
     else c.act = act === 'active' ? 'idle' : 'resting';
   }
+
+  /* ---------- MP-04-04b: camp trips (src/ecology.js ecoCampTick, src/patrols.js patPlan / patSortieStep / patHome) ----------
+     Once a second each camp may send members out: orc and lizardman patrols down the nearest road and back, the Barrows dead
+     walking the road at night (back at dawn), bandits lying in wait by the road, wolf packs to the prey spawners they hunt at
+     (SIM.huntGrounds), or the old short sortie down the trail when no road is near. A camp that raids (Brigand's Rest) sends none.
+     Near a character the leader walks its route step by step and the rest follow it; far from everyone the trip goes on as well,
+     waypoint to waypoint at the same pace, and whatever it meets on the way is fought out at once (settleFight). */
+  private campTick(period: string) {
+    const night = isNight(period), byCamp = new Map<string, Creature[]>();
+    for (const c of this.creatures) {
+      const cp = c.sp.cp; if (!cp || c.pet || c.practice || c.dead || c.trip || c.lured || c.state !== 'idle' || (c.held && c.held > this.t)) continue;
+      let l = byCamp.get(cp.id); if (!l) byCamp.set(cp.id, l = []); l.push(c);
+    }
+    for (const [id, cp] of this.camps) {
+      const tr = this.trips.get(id); if (tr) { if (!this.creatures.has(tr.leader)) this.endTrip(tr, 'fallen'); else continue; }
+      if (cp.def.raids || this.t < (this.sortieAt.get(id) ?? Infinity)) continue;   // a raiding camp sends raids, not scouts (ambush.js)
+      this.sortieAt.set(id, this.t + 200);
+      let mem = byCamp.get(id) || [];
+      if (!mem.length) { this.sortieAt.set(id, this.t + 30); continue; }
+      const lead = mem.find(o => o.d.sortie); if (lead && lead !== mem[0]) mem = mem.filter(o => o.type === lead.type);   // a mixed camp sends the kind that travels
+      const d0 = mem[0].d, so = d0.sortie || (d0.social === 'pack' ? HUNT_TRIP : null); if (!so) continue;
+      this.sortieAt.set(id, this.t + so.every[0] + this.prng() * (so.every[1] - so.every[0]));
+      if (so.kind === 'hunt' && this.activity(mem[0], period) !== 'active') continue;
+      this.planTrip(cp, so, mem[0], mem.slice(0, so.size), night);
+    }
+    for (const tr of this.trips.values()) if (!this.seen(tr.leader)) this.tripAdvance(tr, SPAWN_EVERY * STEP, night);
+  }
+  /* the route for one trip (patPlan): a road route (a coin toss for the direction), the short sortie, or a hunting ground */
+  private planTrip(cp: Camp, so: NonNullable<Species['sortie']>, L: Creature, grp: Creature[], night: boolean) {
+    const def = cp.def; let pts: { x: number; y: number }[] | null = null, kind = so.kind, wait = so.wait || 10, ground: { x: number; y: number } | null = null;
+    if (so.night && !night) return;   // the dead walk only at night
+    if (so.kind === 'hunt') {
+      const g = this.huntGround(cp, L);
+      if (g) { pts = [g]; ground = g; wait = so.wait || 45; }
+      else for (let k = 0; k < 8 && !pts; k++) {   // no hunting ground: a short hunt 30 to 60 m from the den (ecoCampTick)
+        const a = this.prng() * 6.283, r = 30 + this.prng() * 30, x = def.x + Math.cos(a) * r, y = def.y + Math.sin(a) * r;
+        if (this.stand(x, y) && !this.prot(x, y)) pts = [{ x, y }];
+      }
+      if (!pts) return;
+    } else {
+      const rk = so.kind === 'scout' ? (def.trips && def.trips.lurk ? 'lurk' : 'scout') : so.kind, td = def.trips && def.trips[rk]; if (!td) return;
+      if (td.routes.length) { const r = td.routes[td.routes.length > 1 && this.prng() < .5 ? 1 : 0]; pts = r.map(([x, y]) => ({ x, y })); kind = rk; wait = td.wait; }
+      else if (td.short && so.kind !== 'haunt') { pts = [{ x: td.short[0], y: td.short[1] }]; wait = td.shortWait; }
+      else return;   // no road for the dead: they stay by their graves
+    }
+    const tr: Trip = { camp: cp.id, kind, leader: L, was: new Map(), pts, back: [], i: 0, phase: 'out', until: 0, legAt: this.t, wait, ground, walk: 0 };
+    for (const o of grp) { tr.was.set(o, o.leader && this.creatures.has(o.leader) ? o.leader : null); o.trip = tr; o.anchor = null; if (o !== L) o.leader = L; }
+    L.leader = null; this.trips.set(cp.id, tr); this.stats.trips++;
+    const k = kind as string; if (k === 'patrol') this.stats.patrols++; else if (k === 'haunt') this.stats.haunts++; else if (k === 'lurk') this.stats.lurks++; else if (k === 'hunt') this.stats.huntTrips++; else this.stats.scouts++;
+  }
+  /* a den's hunting grounds (patGround): worked out once from the prey spawners 60 to 160 m away; one picked by the prey alive now */
+  private huntGround(cp: Camp, L: Creature): { x: number; y: number } | null {
+    const prey = L.d.prey || []; let g = this.grounds.get(cp.id);
+    if (!g) {
+      const sp = this.spawners.filter(s => !s.camp && prey.includes(s.type)).map(s => ({ x: s.x, y: s.y, n: s.n, type: s.type, key: s.key }));
+      const hg = this.SIM.huntGrounds({ x: cp.def.x, y: cp.def.y }, sp, prey, this.SIM.PATROL_CFG);
+      g = hg.map(o => ({ x: o.x, y: o.y, n: o.n, key: (sp.find(s => s.x === o.x && s.y === o.y) || { key: '' }).key })); this.grounds.set(cp.id, g);
+    }
+    if (!g.length) return null;
+    const live = g.map(o => Object.assign({}, o, { n: (this.spawners.find(s => s.key === o.key) || { n: 0 }).n })), pick = this.SIM.pickGround(live, this.prng());
+    if (!pick) return null;
+    for (let k = 0; k < 6; k++) { const x = pick.x + (this.prng() - .5) * 12, y = pick.y + (this.prng() - .5) * 12; if (this.stand(x, y) && !this.prot(x, y)) return { x, y }; }
+    return null;
+  }
+  private tripWaitAct(tr: Trip) { return tr.kind === 'hunt' ? 'on the hunting ground' : tr.kind === 'haunt' ? 'haunting the road' : tr.kind === 'lurk' ? 'lying in wait by the road' : tr.kind === 'scout' ? 'watching the road' : 'looking around'; }
+  private tripBack(tr: Trip) { const from = tr.phase === 'wait' ? tr.pts.length - 1 : tr.i; tr.back = tr.pts.slice(0, Math.max(0, from)).reverse(); tr.phase = 'back'; tr.i = 0; tr.legAt = this.t; tr.walk = 0; }
+  /* where the trip's leader is headed now: a waypoint, home, or nowhere (waiting); moves the phase on as legs run out */
+  private tripGoal(tr: Trip, night: boolean): { x: number; y: number } | null {
+    const L = tr.leader, cfg = this.SIM.PATROL_CFG;
+    if (tr.kind === 'haunt' && !night && (tr.phase === 'out' || tr.phase === 'wait')) this.tripBack(tr);   // dawn: the dead turn for their graves
+    if (tr.phase === 'wait') { if (this.t > tr.until) this.tripBack(tr); else return null; }
+    if (tr.phase === 'out' || tr.phase === 'back') {
+      const list = tr.phase === 'out' ? tr.pts : tr.back, g = list[tr.i];
+      if (!g) { if (tr.phase === 'out') { tr.phase = 'wait'; tr.until = this.t + tr.wait; return null; } tr.phase = 'home'; tr.legAt = this.t; tr.walk = 0; }
+      else if (this.t - tr.legAt > cfg.legTime) { tr.i++; tr.legAt = this.t; tr.walk = 0; this.stats.tripSkips++; return this.tripGoal(tr, night); }   // a waypoint it cannot reach never strands the patrol
+      else return g;
+    }
+    if (Math.hypot(L.s.x - L.home.x, L.s.y - L.home.y) < 3 || this.t - tr.legAt > cfg.legTime * 2) { this.endTrip(tr, 'home'); return null; }
+    return L.home;
+  }
+  /* near a character: the leader walks the route (patSortieStep) */
+  private tripStep(c: Creature, period: string) {
+    const tr = c.trip!, g = this.tripGoal(tr, isNight(period));
+    if (!c.trip) { c.act = 'idle'; return; }   // home: the trip is over
+    if (!g) { c.act = this.tripWaitAct(tr); return; }
+    if (Math.hypot(g.x - c.s.x, g.y - c.s.y) < 3) { if (tr.phase !== 'home') { tr.i++; tr.legAt = this.t; } return; }
+    this.stepTo(c, g.x, g.y, c.d.speed * TRIP_PACE); c.anchor = { x: c.s.x, y: c.s.y };
+    c.act = tr.kind + (tr.phase === 'out' ? ' (out)' : ' (home)');
+  }
+  /* far from everyone: the trip goes on at the same pace, waypoint to waypoint, its members beside their leader */
+  private tripAdvance(tr: Trip, dt: number, night: boolean) {
+    const L = tr.leader; if (L.dead || !this.creatures.has(L)) return;
+    if (L.state === 'return' && L.anchor) { this.put(L, L.anchor.x, L.anchor.y); L.state = 'idle'; }   // it walked back to its trip
+    if (L.feed && this.t > L.feed.until) L.feed = undefined;
+    for (const o of tr.was.keys()) if (o !== L && o.trip === tr && o.state === 'return' && !this.seen(o)) o.state = 'idle';   // the others walked back to it
+    if (L.state !== 'idle' || L.feed) return;   // in a fight, or at a kill: the trip waits (a fight far away is settled by encTick)
+    if (tr.kind === 'hunt' && tr.phase === 'wait' && this.hungry(L)) this.meet(tr, true);
+    const g = this.tripGoal(tr, night); if (!L.trip || !g) return;
+    tr.walk += dt * L.d.speed * TRIP_PACE * MOVE_SCALE;
+    const dd = Math.hypot(g.x - L.s.x, g.y - L.s.y); if (tr.walk < dd) return;
+    tr.walk -= dd; if (!this.put(L, g.x, g.y)) tr.walk = 0; L.anchor = { x: L.s.x, y: L.s.y };
+    for (const o of tr.was.keys()) if (o !== L && this.creatures.has(o) && o.state === 'idle' && !this.seen(o)) {
+      const x = L.s.x + ((o.nid % 3) - 1) * 1.6, y = L.s.y + 1.4 + (o.nid % 2) * .8; if (!this.put(o, x, y)) this.put(o, L.s.x, L.s.y);
+    }
+    if (tr.phase !== 'home') { tr.i++; tr.legAt = this.t; }
+    if (L.trip) this.meet(tr, false);
+  }
+  /* a creature set down somewhere out of everyone's sight (false: it cannot stand there) */
+  private put(c: Creature, x: number, y: number) { if (!this.stand(x, y)) return false; c.s.x = x; c.s.y = y; c.speed = 0; this.host.place(c); return true; }
+  /* a trip ends (ecoSortieEnd): home, its leader fell or left; the members are their own again (their packs as before). One left
+     far from home walks back (and, with nobody near, is simply home after a while: settle) */
+  private endTrip(tr: Trip, why: 'home' | 'fallen' | 'gone') {
+    if (this.trips.get(tr.camp) === tr) this.trips.delete(tr.camp);
+    if (why === 'home') this.stats.tripsHome++; else if (why === 'fallen') this.stats.tripsFallen++;
+    for (const [o, was] of tr.was) {
+      if (o.trip !== tr) continue; o.trip = undefined; o.leader = was && this.creatures.has(was) ? was : null;
+      o.anchor = o.state === 'idle' || o.state === 'return' ? null : { x: o.s.x, y: o.s.y };
+      if (o.state === 'idle' && Math.hypot(o.s.x - o.home.x, o.s.y - o.home.y) > FAR_FROM_HOME) { o.state = 'return'; o.why = 'back from a trip'; }
+    }
+  }
+  /* what the trip meets far from everyone (patrols.js: a patrol fights whatever hostile it meets; a pack at its ground hunts):
+     the nearest enemy of either side, or (hunting) the nearest prey, within the leader's sight; the fight is settled at once */
+  private meet(tr: Trip, hunting: boolean) {
+    const L = tr.leader, d = L.d, R = hunting ? 20 : Math.max(8, d.aggro); let foe: Creature | null = null, fd = Infinity;
+    this.host.creaturesNear(this.realmId, L.s.x, L.s.y, R, o => {
+      if (o.trip === tr || o.dead || o.pet || o.practice || this.seen(o) || o.trip || (o.state !== 'idle' && o.state !== 'return')) return;
+      if (!(hunting ? this.preys(d, o) : this.enemy(L, o) || this.enemy(o, L))) return;
+      const dd = Math.hypot(o.s.x - L.s.x, o.s.y - L.s.y); if (dd < fd) { fd = dd; foe = o; }
+    });
+    const f = foe as Creature | null; if (!f) return;
+    const cfgR = this.SIM.PATROL_CFG.encGroup, side = new Map<Creature, 'a' | 'b'>();
+    for (const o of tr.was.keys()) if (o.trip === tr && this.creatures.has(o) && !this.seen(o) && Math.hypot(o.s.x - L.s.x, o.s.y - L.s.y) < cfgR) { side.set(o, 'a'); o.target = f.nid; o.state = 'stalk'; o.anchor = { x: o.s.x, y: o.s.y }; }
+    side.set(f, 'b'); f.target = L.nid; f.state = f.d.temper === 'timid' ? 'flee' : 'stalk'; if (f.state === 'flee') { f.threat = L.nid; f.target = 0; }
+    if (f.d.temper !== 'timid') this.host.creaturesNear(this.realmId, f.s.x, f.s.y, Math.min(cfgR, f.d.call || 0), o => {   // its kin answer the call (ecoCall)
+      if (side.has(o) || o.dead || o.pet || o.practice || o.trip || this.seen(o) || o.state !== 'idle') return;
+      if (o.type === f.type || (o.sp.cp && o.sp.cp === f.sp.cp)) { side.set(o, 'b'); o.target = L.nid; o.state = 'stalk'; }
+    });
+    if (hunting) this.stats.hunts++; else this.stats.mvm++;
+    this.settleFight(side, L);
+  }
+
+  /* ---------- MP-04-04b: fights between creatures far from everyone, settled at once (src/patrols.js patEncTick / patSettle) ----------
+     A fight between creatures only, nobody near any of them, is fought out by SIM.resolveEncounter from the creatures' own
+     numbers (accuracy, defence, damage, pace, armour, retreat rule) instead of being stepped off screen. The dead die once (remains,
+     a loot roll, camp and spawner counts, a predator feeds); the rest keep the health they had left and walk back; in a draw the side
+     worse off breaks away. A fight with a character, a pet, a summon or a practice drill in it, near it or on its side is never
+     settled this way, nor a three-way brawl. */
+  private encTick() {
+    const cfg = this.SIM.PATROL_CFG, seen = new Set<Creature>(); let n = 0;
+    for (const c of this.creatures) {
+      if (n >= cfg.encMax) break;
+      if (seen.has(c) || c.dead || c.pet || c.practice || this.seen(c) || this.t - (c.settledAt ?? -99) < 15) continue;
+      if (!((c.state === 'stalk' || c.state === 'tele' || c.state === 'rec') && this.wild(c.target))) continue;
+      const g = this.gather(c); if (!g) { seen.add(c); continue; }
+      for (const o of g.keys()) seen.add(o);
+      this.settleFight(g, c); n++;
+    }
+  }
+  /* everyone in the fight (patGather): who strikes whom and who runs from whom, within cfg.encGroup of the first; null if it is
+     not ours to settle */
+  private gather(m: Creature): Map<Creature, 'a' | 'b'> | null {
+    const R2 = this.SIM.PATROL_CFG.encGroup, side = new Map<Creature, 'a' | 'b'>([[m, 'a']]), q = [m], opp = (s: 'a' | 'b') => s === 'a' ? 'b' : 'a';
+    const near: Creature[] = []; let pet = false;
+    this.host.creaturesNear(this.realmId, m.s.x, m.s.y, R2 + 15, o => { if (o.pet || o.practice) pet = true; else if (!o.dead) near.push(o); });
+    if (pet) return null;   // a pet or a summon is about: not ours
+    while (q.length) {
+      const x = q.shift()!, sx = side.get(x)!, link: number[] = [];
+      if (x.target) link.push(x.target); if (x.threat && x.state === 'flee') link.push(x.threat);
+      for (const o of near) if (o.target === x.nid || (o.threat === x.nid && o.state === 'flee')) link.push(o.nid);
+      for (const nid of link) {
+        const y = this.wild(nid); if (!y) return null;   // a character (or a pet) has a hand in it
+        if (Math.hypot(y.s.x - m.s.x, y.s.y - m.s.y) > R2) continue;
+        if (!side.has(y)) { side.set(y, opp(sx)); q.push(y); } else if (side.get(y) === sx && (x.target === y.nid || y.target === x.nid)) return null;   // a three-way brawl
+      }
+    }
+    for (const o of side.keys()) if (this.seen(o) || o.lured || (o.held && o.held > this.t)) return null;
+    return [...side.values()].includes('b') ? side : null;
+  }
+  /* fight it out (patSettle) */
+  private settleFight(side: Map<Creature, 'a' | 'b'>, seed: Creature) {
+    const rules = this.host.blowRules ? this.host.blowRules() : null; if (!rules) return;
+    const ids = new Map<string, Creature>(), rows = [...side].map(([o, sd]) => { ids.set(o.id, o); const d = o.d;
+      const tg = o.state === 'flee' ? null : this.byNid.get(o.target);
+      return { id: o.id, side: sd, hp: o.hp, max: o.max, atk: d.atk || 40, def: d.def || 30, dmg: d.dmg || [1, 2], every: (d.tele || .6) + (d.rec || 1.2), speed: d.speed || 3,
+        flee: d.flee || 0, timid: d.temper === 'timid' || o.state === 'flee', target: tg ? tg.id : null, d }; });
+    const res = this.SIM.resolveEncounter(rows, { rng: this.prng, hit: rules.hit, mit: (v: number, f: { id: string; side: 'a' | 'b'; hp: number }) => rules.mit(v, (f as unknown as { d: Species }).d, this.prng) }, this.SIM.PATROL_CFG);
+    this.stats.fightsSettled++;
+    for (const r of res.rows) if (r.out === 'dead') { const o = ids.get(r.id)!, k = r.killer ? ids.get(r.killer) : undefined; if (!o.dead) { this.kill(o, k && !k.dead ? k : null); this.stats.fightDead++; } }
+    if (!res.winner) {   // a draw (time ran out): the side worse off breaks away, so the two do not fall on each other again at once
+      const frac = (sd: string) => { const l = res.rows.filter(x => x.out === 'stood' && side.get(ids.get(x.id)!) === sd); return l.length ? l.reduce((a, x) => a + x.hp / ids.get(x.id)!.max, 0) / l.length : 9; };
+      const lose = frac('a') <= frac('b') ? 'a' : 'b'; for (const r of res.rows) if (r.out === 'stood' && side.get(ids.get(r.id)!) === lose) r.out = 'fled';
+    }
+    for (const r of res.rows) {
+      const o = ids.get(r.id)!; if (r.out === 'dead' || o.dead) continue;
+      if (r.hp < o.hp) o.lastHurt = this.t; o.hp = Math.max(1, Math.min(o.max, r.hp)); o.settledAt = this.t; o.target = 0; o.threat = 0; o.mode = 'melee';
+      if (r.out === 'fled') { this.stats.fightFled++; this.away(o, [...side.keys()]); }
+      o.state = o.feed && r.out !== 'fled' ? 'idle' : 'return'; o.why = r.out === 'fled' ? 'got away from a fight' : 'won a fight';
+    }
+    void seed;
+  }
+  /* one that got away is put down out of reach of the fight, out of everyone's sight (patAway) */
+  private away(o: Creature, list: Creature[]) {
+    const foes = list.filter(f => f !== o && !f.dead); let cx = o.s.x - 1, cy = o.s.y;
+    if (foes.length) { cx = foes.reduce((a, f) => a + f.s.x, 0) / foes.length; cy = foes.reduce((a, f) => a + f.s.y, 0) / foes.length; }
+    let ax = o.s.x - cx, ay = o.s.y - cy; const l = Math.hypot(ax, ay) || 1; ax /= l; ay /= l;
+    for (const r of [16, 12, 20, 8, 5]) for (const turn of [0, .5, -.5, 1, -1, 1.6, -1.6]) {
+      const c = Math.cos(turn), s = Math.sin(turn), x = o.s.x + (ax * c - ay * s) * r, y = o.s.y + (ax * s + ay * c) * r;
+      if (this.prot(x, y) || !this.stand(x, y)) continue; let seen = false; this.host.playersNear(this.realmId, x, y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
+      this.put(o, x, y); return true;
+    }
+    return false;
+  }
+  /* a creature killed by another (a blow, or a settled fight): it dies once and leaves remains; a predator that killed its prey feeds */
+  kill(c: Creature, by: Creature | null) {
+    if (c.dead) return; c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true);
+    if (this.host.creatureSlain) this.host.creatureSlain(c, by);
+    if (by) this.fed(by, c);
+  }
+  /* after a kill (ecology.js ecoDied): a predator that ate stays at the body a while and is not hungry again until its meal is spent */
+  fed(by: Creature, prey: Creature) { if (by.dead || !this.preys(by.d, prey)) return; by.fedAt = this.t; by.feed = { x: prey.s.x, y: prey.s.y, until: this.t + 12 + this.prng() * 8 }; }
 
   /* damage from a character's blow (game.js damageMon / killMon / provoke / ecoHurt). Returns true when it killed the creature. */
   hurt(c: Creature, dmg: number, from: PlayerView): boolean {
     if (c.dead) return false; c.lastHurt = this.t; c.seenAt = this.t;
     c.hp -= dmg;
-    if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c); return true; }   // dies once; the spawner refills at its pace
+    if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
     if (d.temper === 'timid' || (d.flee && c.hp / c.max < d.flee && !c.fleeDone)) {   // prey bolts; a creature with a retreat rule runs when badly hurt
       if (c.state === 'tele') return false;
@@ -478,7 +859,7 @@ export class Population {
       if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; }
       c.state = 'flee'; c.threat = from.nid; c.target = 0; c.why = d.temper === 'timid' ? 'hurt and frightened' : 'badly wounded (' + Math.round(c.hp / c.max * 100) + '%)'; return false;
     }
-    if (c.state !== 'tele' && c.state !== 'rec') { c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
+    if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
     else if (!c.target) c.target = from.nid;
     return false;
   }
@@ -489,7 +870,7 @@ export class Population {
      it stays in the world as a pet. Taken out of everyone's view and put back, so every client meets it again as a pet. */
   adopt(c: Creature, pet: PetState) {
     if (!this.creatures.has(c) || c.pet) return false;
-    c.sp.n--; c.sp = petSpawner(c.type); c.sp.n = 1;
+    c.sp.n--; this.campLeft(c.sp, false); c.sp = petSpawner(c.type); c.sp.n = 1;
     for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.target === c.nid && !o.pet) { o.state = 'return'; o.target = 0; } }
     c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
     this.host.unplace(c); this.host.place(c); return true;
@@ -584,12 +965,20 @@ export class Population {
   /* the population as the offline save's creature rows, each spawner's seconds to its next spawn, and the dice */
   pack(): PopulationSave {
     const packNo = new Map<Creature, number>(); let n = 0;
-    for (const c of this.creatures) if (!c.pet && !c.practice && c.leader && this.creatures.has(c.leader) && !packNo.has(c.leader)) packNo.set(c.leader, ++n);
+    const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
+    for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && l && !packNo.has(l)) packNo.set(l, ++n); }
     const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
-      pack: packNo.get(c.leader && this.creatures.has(c.leader) ? c.leader : c) || 0, lead: packNo.has(c) }));
+      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c) }));
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
-    return { v: 1, world: this.data.world, rows: this.SIM.packCreatures(list), timers, rng: this.rng.state() };
+    const camps: Record<string, CampSave> = {};
+    for (const [id, cp] of this.camps) {
+      const o: CampSave = { ever: cp.ever, cleared: cp.cleared, clears: cp.clears };
+      if (cp.cleared && cp.clearedAt !== null) o.rec = Math.ceil(cp.clearedAt + cp.recover - this.t);
+      if (cp.nextAt > this.t) o.next = Math.ceil(cp.nextAt - this.t);
+      camps[id] = o;
+    }
+    return { v: 1, world: this.data.world, rows: this.SIM.packCreatures(list), timers, rng: this.rng.state(), camps };
   }
   /* restore a saved population into this (empty) one. Rows are validated by SIM.unpackCreatures (unknown species or
      spawners, broken numbers, repeated ids, more than a spawner holds: dropped and counted, never duplicated); a creature
@@ -603,6 +992,18 @@ export class Population {
     const res = this.SIM.unpackCreatures(saved.rows, { validType: t => typeof t === 'string' && !!species[t],
       capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp });
     const out: Restored = { restored: 0, dropped: res.dropped, why: res.why, owed: 0 };
+    away = Number.isFinite(away) && away > 0 ? away : 0;
+    /* MP-04-04a: each camp's record, its times moved on by the time away (a row from before camps were saved: fresh records) */
+    const savedCamps = saved.camps && typeof saved.camps === 'object' ? saved.camps : {};
+    for (const [id, cp] of this.camps) {
+      const o = Object.prototype.hasOwnProperty.call(savedCamps, id) ? (savedCamps as Record<string, CampSave>)[id] : null;
+      if (!o || typeof o !== 'object') { this.camps.set(id, this.newCamp(cp.def)); continue; }
+      const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : 0, cleared = o.cleared === true;
+      const fresh = this.newCamp(cp.def, { ever: o.ever === true, cleared, clearedAt: cleared ? this.t + Math.min(cp.recover, num(o.rec)) - away - cp.recover : null,
+        nextAt: this.t + Math.min(Math.max(cp.recover, cp.trickle), num(o.next)) - away, clears: Number.isSafeInteger(o.clears) && o.clears >= 0 ? o.clears : 0 });
+      this.camps.set(id, fresh);
+    }
+    for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
     const drop = (k: string) => { out.dropped++; out.why[k] = (out.why[k] || 0) + 1; };
     const leaders = new Map<number, Creature>(), followers: [Creature, number][] = [];
     for (const r of res.list) {
@@ -611,21 +1012,33 @@ export class Population {
       if (!this.host.claimId(this.realmId, r.id)) { drop('id taken'); continue; }
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
-      c.hp = Math.min(c.max, r.hp); if (c.hp < c.max) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight
+      c.hp = Math.min(c.max, r.hp); if (c.hp < c.max || Math.hypot(x - r.hx, y - r.hy) > FAR_FROM_HOME) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight; one saved out on a trip walks home (ecoRestore)
+      if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)
       if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }
       out.restored++;
     }
     for (const [c, p] of followers) c.leader = leaders.get(p) || null;
     if (Number.isFinite(saved.rng)) this.rng.setState(saved.rng);
-    away = Number.isFinite(away) && away > 0 ? away : 0;
     const night = isNight(this.clock.period());
+    /* MP-04-04a: a camp gets back only the members it would have while away: none before its recovery time is out, then one per
+       trickle (ecology.js spawnTick with SIM.newCamp canSpawn), shared by its spawners; a camp that was never cleared, any */
+    const budget = new Map<Camp, number>();
+    for (const cp of new Set(this.camps.values())) {
+      if (!cp.cleared || cp.clearedAt === null) { budget.set(cp, Infinity); continue; }
+      const from = Math.max(cp.clearedAt + cp.recover, cp.nextAt);
+      budget.set(cp, from > this.t ? 0 : 1 + Math.floor((this.t - from) / cp.trickle));
+    }
     for (const s of this.spawners) {
       const left0 = Math.max(0, Number(saved.timers[s.key]) || 0), cap = this.capOf(s, night);
       s.next = this.t + Math.max(0, left0 - away);
       if (s.n >= cap || left0 > away) continue;
       const resp = s.delay || (species[s.type].resp || 90);
       let turns = Math.min(OWED_MAX, 1 + Math.floor((away - left0) / resp));
-      while (turns-- > 0 && s.n < cap) { const n = this.spawnInto(s, true, cap); if (!n) break; out.owed += n; }
+      while (turns-- > 0 && s.n < cap) {
+        if (s.cp && !(budget.get(s.cp)! > 0)) break;
+        const n = this.spawnInto(s, true, cap); if (!n) break; out.owed += n;
+        if (s.cp) budget.set(s.cp, budget.get(s.cp)! - n);
+      }
       s.next = this.t + this.respOf(s);
     }
     return out;
@@ -637,10 +1050,12 @@ export class Population {
     let n = 0;
     for (const c of this.creatures) {
       if (c.liveTick === this.ticks || c.pet) continue;   // stepped this tick: someone is near (a pet waits where it was left)
-      if (c.state === 'idle' && c.hp >= c.max) { c.lone = 0; continue; }
+      if (c.state === 'idle' && (c.hp >= c.max || c.trip)) { c.lone = 0; continue; }
       c.lone += dt; if (c.lone < after) continue;
-      let seen = false; this.host.playersNear(this.realmId, c.home.x, c.home.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
-      if (this.stand(c.home.x, c.home.y)) { c.s.x = c.home.x; c.s.y = c.home.y; this.host.place(c); }
+      const base = c.trip ? c.anchor || c.trip.leader.s : c.home;   // MP-04-04b: one out on a trip is back with it, not home
+      let seen = false; this.host.playersNear(this.realmId, base.x, base.y, ACTIVE_RADIUS, () => { seen = true; }); if (seen) continue;
+      if (this.stand(base.x, base.y)) { c.s.x = base.x; c.s.y = base.y; this.host.place(c); }
+      if (!c.trip) c.anchor = null; c.feed = undefined; c.settledAt = undefined;
       c.state = 'idle'; c.act = 'idle'; c.target = 0; c.threat = 0; c.why = ''; c.hp = c.max; c.ward = c.d.ward || 0; c.mode = 'melee'; c.fleeDone = false; c.wStuck = 0; c.speed = 0; c.changed = false; c.lone = 0; c.poison = undefined; c.mg = undefined; c.lured = undefined;
       n++; this.stats.settled++;
     }

@@ -183,6 +183,22 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.213 — Online: camp patrols, hunting trips and creatures fighting each other (MP-04-04b)
+
+Online, the wilds now move on their own, by the offline game's rules, kept by the server (`docs/server/LIVING_WORLD.md` "Step 6, part 2"):
+
+- **Camps send members out.** Kragmaw's orcs and Scalemire's lizardmen patrol the nearest road and come back, the Ashen Barrows dead walk the road at night and turn back at dawn, Cutpurse Hollow's bandits wait beside the road, and Greywolf's pack travels to the deer grounds to hunt. Brigand's Rest stays home. Trips go on even when nobody is near.
+- **Creatures fight and hunt each other.** Wolves and other predators hunt deer and hares when hungry and feed at the kill, prey bolts from them, orcs fight wolves, the undead attack the living. You see it blow by blow when you are near; a kill leaves remains you can loot.
+- **Fights far from everyone** are settled at once by the same rules: the loser dies (remains and all) or gets away.
+
+## v0.213 — Online: cleared camps stay cleared (MP-04-04a)
+
+Online, the camps of the wilds now keep the offline game's rules for clearance, kept by the server (`docs/server/LIVING_WORLD.md` "Step 6, part 1"):
+
+- Kill the last member of a camp (Kragmaw Camp, Greywolf Den, Brigand's Rest, Cutpurse Hollow, the Ashen Barrows, Silkwood, Trollgate, Scalemire, Harpy Roost, the Hollowdeep and Wyrmhold mouths) and it **falls silent**: nothing comes back for 25 minutes (15 at a dungeon mouth), then one member every 75 seconds until it is full again. Players near the camp see the message.
+- A member that leaves without dying (tamed, sunk at dawn, banished) does not clear the camp.
+- The clearance is saved with the world and keeps running while the server is down: after a restart a cleared camp gets back only the members it would have had by then.
+
 ## v0.212 — Online: townsfolk take fright and shelter, and talk (MP-04-02b)
 
 Online townsfolk now react to danger and speak as they do offline (`docs/server/TOWNSFOLK.md` "Fear and shelter", "Talk lines"):
