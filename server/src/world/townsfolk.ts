@@ -43,8 +43,12 @@
    Mynoc's miners leave their hauls at the mining camp (the town's camp pile), the ore carter loads up to 24 there, weighs them in at
    the weigh house (the town's ore) and takes up to 10 on to the forge yard once every 10 minutes; the cart is drawn behind him while
    a cart block lasts, heaped while it is loaded (folk { cart }). The piles are the realm's, not saved, as LIFE.stock offline.
+   MP-04-02g, Abeerdoom's tending and docking (src/abeerdoom-life.js ablDo): the dockers and haulers at the quays and the mine yard,
+   the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place
+   (exported, as a stroll's) every 22-38 s, and take a stroke every 5-8 s while anyone sees them (folk { swing: 1 }, the lunge offline);
+   arriving at a stop of a stroll or of work, one time in three they say the act's line in earshot, then nothing for 40 s.
    Not here yet: guards (law, MP-04-03), the travelling merchant (step 7), the routines of those who keep a counter (Brega's forge,
-   the veteran's calls, the fiddler's sets: they stand at their posts online), Abeerdoom's tending and docking (ablDo). */
+   the veteran's calls, the fiddler's sets: they stand at their posts online). */
 import fs = require('node:fs');
 import path = require('node:path');
 import COL = require('../../../shared/collision');
@@ -108,7 +112,13 @@ export const FOLK = {
   drillS: [4, 3],       // a recruit's next swing: 4 + (hash % 3) seconds
   musterS: 30, musterR: 8,   // the shift boss looks for his crew within 8 m every 30 s
   cartLoad: 24, cartForge: 10, forgeEvery: 600,   // the carter's load, what goes on to the forge yard and how often
+  /* MP-04-02g (src/abeerdoom-life.js ablDo stroll, dock, tend, serve) */
+  workDwell: [22, 9],   // seconds at a work stop: 22 + (hash % 9) × 2 (a stroll's is FOLK.dwell, 14-30 as offline)
+  workStroke: [5, 4],   // a stroke at the quay, the border or the kitchen every 5 + (hash % 4) seconds
+  spotSay: 40,          // arriving at a stop: one time in three a line, then none for this long
 };
+/* MP-04-02g: Abeerdoom's work at a place (ablDo): a stroke now and then, a few steps on to the next spot of the place */
+const ABL_WORK: Record<string, 'docked' | 'tended'> = { dock: 'docked', tend: 'tended', serve: 'tended' };
 /* MP-04-02f: the acts that say their line once on arrival (mypDo: deliver, receive, … wash; handover) */
 const ONCE: Record<string, 1> = { handover: 1, deliver: 1, receive: 1, parts: 1, notice: 1, lead: 1, feed: 1, survey: 1, tend: 1, inspect: 1, unload: 1, campfire: 1, wait: 1, cartwait: 1, wash: 1 };
 /* Mynoc's ore piles (LIFE.stock.mynoc offline): the camp the miners fill, the weigh house's, the forge yard's */
@@ -233,7 +243,7 @@ export class Townsfolk {
   private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
   private tick = 0;
   stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0, frights: 0, sheltering: 0, lines: 0, sat: 0, seated: 0, strokes: 0, hauls: 0, sold: 0, crates: 0, stairs: 0,
-    fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0 };
+    fetches: 0, swings: 0, musters: 0, loads: 0, weighed: 0, forged: 0, docked: 0, tended: 0 };
   readonly ore: OrePiles = { camp: 0, ore: 0, forge: 0 };   // MP-04-02f: Mynoc's ore piles in this realm (not saved)
   private seatOcc: Int32Array; private seatBad: Float64Array;   // MP-04-02c: who has each chair (nid, 0 free), and until when nobody tries it
   private lastHour = -1;
@@ -256,7 +266,12 @@ export class Townsfolk {
   private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
   private firstStop(f: Folk, b: number) { const n = f.d.blocks[b][3].length; return n > 1 ? hashOf(f.d.id + ':' + b + ':' + Math.floor(this.host.now() / 60)) % n : 0; }
   private stop(f: Folk): Spot { const s = f.d.blocks[f.bi][3]; return s[f.si % s.length]; }
-  private dwellOf(f: Folk) { return this.round(f) ? FOLK.legDwell[0] + hashOf(f.d.id) % FOLK.legDwell[1] : FOLK.dwell[0] + hashOf(f.d.id + f.si) % (FOLK.dwell[1] - FOLK.dwell[0] + 1); }
+  private dwellOf(f: Folk) {
+    if (this.round(f)) return FOLK.legDwell[0] + hashOf(f.d.id) % FOLK.legDwell[1];
+    if (this.ablWork(f)) return FOLK.workDwell[0] + (hashOf(f.d.id + f.si) % FOLK.workDwell[1]) * 2;   // MP-04-02g
+    return FOLK.dwell[0] + hashOf(f.d.id + f.si) % (FOLK.dwell[1] - FOLK.dwell[0] + 1);
+  }
+  private ablWork(f: Folk) { return f.d.town === 'abeerdoom' && !!ABL_WORK[f.act]; }
   private wandering(f: Folk) { return f.bi >= 0 && f.d.blocks[f.bi][3].length > 1 && !f.haul; }
   private round(f: Folk) { return f.act === 'haul' && f.bi >= 0 && f.d.blocks[f.bi][3].length > 1; }   // MP-04-02d: a porter's round, its stops in order
   /* stand at a point (a free spot near it if the realm's doors or fields are in the way) */
@@ -408,6 +423,12 @@ export class Townsfolk {
         if (this.host.seen(this.realmId, f.s.x, f.s.y)) { this.stats.swings++; this.host.told(f, undefined, true); }
         return true;
       }
+      case 'dock': case 'tend': case 'serve': {   // MP-04-02g (ablDo): Abeerdoom's dockers, gardener, grooms and scullion at work, a stroke now and then
+        if (f.d.town !== 'abeerdoom' || now < f.stepAt) return false;
+        f.stepAt = now + FOLK.workStroke[0] + h % FOLK.workStroke[1];
+        if (this.host.seen(this.realmId, f.s.x, f.s.y)) { this.stats[ABL_WORK[f.act]]++; this.host.told(f, undefined, true); }
+        return false;   // and on to the next spot of the place when the stop's time is up, as a stroll
+      }
       case 'muster': {   // the shift boss calls it when his crew stands with him
         if (f.d.prof !== 'shiftboss' || now < f.stepAt) return f.d.prof === 'shiftboss';
         f.stepAt = now + FOLK.musterS;
@@ -442,6 +463,7 @@ export class Townsfolk {
       f.carry = 0; this.stats.sold++; if (f.haul) f.backAt = now + FOLK.sellStay; return;
     }
     if (f.d.town === 'mynoc') this.mynoc(f, now);
+    else if (f.d.town === 'abeerdoom' && (f.act === 'stroll' || ABL_WORK[f.act]) && !f.haul) this.ablSay(f, now);
     if (!this.round(f)) return;
     const n = f.d.blocks[f.bi][3].length;
     if (f.si % n === 0) f.carry = 1;   // a crate off the ship
@@ -449,6 +471,11 @@ export class Townsfolk {
       f.carry = 0; this.stats.crates++;
       if (now >= f.chatAt && this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) { f.chatAt = now + FOLK.dropSay; this.say(f, this.line('haul', f, now)); }
     }
+  }
+  /* MP-04-02g (ablDo): at a new stop of a stroll or of work, one time in three a line in earshot, then quiet for FOLK.spotSay */
+  private ablSay(f: Folk, now: number) {
+    if (now < f.chatAt || (hashOf(f.d.id) + Math.floor(now)) % 3 !== 0 || !this.host.hears(this.realmId, f.s.x, f.s.y, FOLK.hearChat)) return;
+    f.chatAt = now + FOLK.spotSay; this.say(f, this.line(f.act, f, now));
   }
   private line(kind: string, f: Folk, now: number) { const l = this.data.lines[kind]; return l && l.length ? l[hashOf(f.d.id + ':' + Math.floor(now)) % l.length] : ''; }
   private say(f: Folk, t: string) { if (!t) return; this.stats.lines++; this.host.told(f, t); }

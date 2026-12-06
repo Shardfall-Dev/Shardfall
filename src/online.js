@@ -356,11 +356,12 @@ function onWorldSource() {
    standing a fixed post or a guard shift. The King's Rest's lodgers (src/storeys.js) are in since MP-04-02e. What: the actor id (the wardrobe dresses them by it, as offline), name, role, town,
    home, and for each block of the day [from, to, act, spots]: where the game's own lifePlace sends them for that block, worked
    out with the clock set to the middle of the block. A wandering block (wander, stroll) gets four spots, the stops the game
-   would pick in turn; an Abeerdoom porter's haul gets the legs of the round in order (ABL_LEGS: the ship, customs, the King's
+   would pick in turn (MP-04-02g: so does an Abeerdoom work block, dock, tend or serve); an Abeerdoom porter's haul gets the legs of the round in order (ABL_LEGS: the ship, customs, the King's
    Warehouse, the market drop; MP-04-02d). Everyone chooses in LIFE.npcs order with the earlier ones' choices for that hour already made, so a crowd
    spreads out as it does offline. A bed upstairs (src/storeys.js storeyBedFor) is exported where it is, in its pocket
    (MP-04-02e: the server walks them up the stair, onFolkStoreys). The clock, the goals and the stroll counters are put back afterwards; the game is left as it was. */
 const ON_FOLK_WANDER = { wander: 1, stroll: 1 };
+const ON_FOLK_ABL_WORK = { dock: 1, tend: 1, serve: 1 };   // MP-04-02g: Abeerdoom's work at a place moves on between spots of it (abeerdoom-life.js ablDo, L.sn)
 function onTownsfolkSource() {
   const keeper = e => !!(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role));
   const list = LIFE.npcs.filter(e => e.life && Array.isArray(e.life.sched) && e.actorId && !e.gone && !e.adv && !e.dev && !keeper(e) &&
@@ -381,7 +382,7 @@ function onTownsfolkSource() {
         const b = L.sched[i], h = mid(b); setHour(h);
         for (const o of LIFE.npcs) if (o.life) o.life.goal = null;   // the earlier townsfolk stand where they chose for this hour
         for (const o of out) { const k = SIM.scheduleAt(o.sched, h); const s = k && spotsOf.get(o.id)[k.i]; if (s) { const t = list.find(x => x.actorId === o.id); t.life.goal = { x: s[0][0], y: s[0][1], nx: s[0][2], ny: s[0][3] }; } }
-        const n = ON_FOLK_WANDER[b[2]] ? 4 : b[2] === 'haul' && L.town === 'abeerdoom' ? ABL_LEGS.length : 1, spots = [];
+        const n = ON_FOLK_WANDER[b[2]] || (L.town === 'abeerdoom' && ON_FOLK_ABL_WORK[b[2]]) ? 4 : b[2] === 'haul' && L.town === 'abeerdoom' ? ABL_LEGS.length : 1, spots = [];
         for (let k = 0; k < n; k++) {
           L.sn = k; L.wn = k; let p;
           if (b[3] === 'bed') p = storeyBedFor(e) || L.home;   // MP-04-02e: the bed upstairs where the house has one (src/abeerdoom-life.js ablPlace 'bed')
