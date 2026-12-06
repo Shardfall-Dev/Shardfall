@@ -38,4 +38,5 @@ export declare function reportable(L: Law, victim: string, harmers: string[], t:
 export declare const LINES: {
   criminal(n: string): string; looted(n: string): string; renewed: string; pardoned: string; red: string; faded: string;
   reported(n: string, s: number, l: number): string; report(n: string): string; confirm(n: string): string; loss(p: number): string;
+  noGuards: string; noCriminal: string; watchComes: string; noReach: string; vendor: string;
 };

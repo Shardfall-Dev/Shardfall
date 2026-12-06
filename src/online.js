@@ -498,7 +498,7 @@ function onResourceSource() {
   const LKs = typeof LK !== 'undefined' ? LK : { levers: [], falseWalls: {} }, levers = LKs.levers.map(l => [l.x, l.y, l.zone]), walls = [];
   for (const z of Object.keys(LKs.falseWalls).sort()) for (const [x, y] of LKs.falseWalls[z]) walls.push([z, x, y]);
   const pockets = LEVELS.map(L => [L.x0, L.y0, LV, L.zone]);   // MP-05-06b: every dungeon level, where no rune takes a mark (server/src/world/travel.ts)
-  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource() };
+  return { W, H, nodes, layer: btoa(b64), levels, forage, water: T.WA, fishing: { x: 92, y: 300, r: 120 }, stations, chests, devices: { CH: T.CH, CF: T.CF, FP: T.FP, TR: T.TR, levers, walls }, fixtures: onFixtureSource(), pockets, summons: onSummonSource(), wades: onWadeSource(), quests: onQuestSource(), inns: onInnSource(), watch: onWatchSource() };
 }
 /* MP-05-10: the optional quests online, as data for the server (server/src/world/quests.ts holds what each step counts, keyed by
    quest and step): Abeerdoom's skill tutorials (game.js GQD entries with a town: Greta Delve's First Iron, Hale's A Blade for the
@@ -535,6 +535,19 @@ function onInnSource() {
   for (const B of KBUILD) if (/_inn$/.test(B.role || '')) for (const b of [B].concat(B.wings || [])) out.push([b.x, b.y, b.x + b.w, b.y + b.h, name(B)]);
   for (const st of STOREYS) if (st.kind === 'inn') out.push([st.px0, st.py0, st.px1, st.py1, name(st.host)]);
   return out;
+}
+/* MP-04-03 (the PvP law, part 2): the town watch online. Every guard who fights offline (src/npcfight.js NPC_FIGHT.guard, a life with
+   prof 'guard', Hale the caravan guard aside: his ground travels with the cart) stands at the post where the game puts him: [x, y, town,
+   name]. Each guarded town's jurisdiction as the game's lawRegion / npcInJurisdiction reads it: a circle of NPC_JURISDICTION round the
+   town's centre, or Abeerdoom's walled box (ablJur: AB_PLAN.box and 6 m beyond its gates) without the cemetery's tiles ('abgrave'). */
+function onWatchSource() {
+  const r = v => Math.round(v * 100) / 100, posts = [], jur = {};
+  for (const e of LIFE.npcs) { const L = e.life; if (!L || L.prof !== 'guard' || L.escort || !e.npcFight || !e.npcFight.fights) continue;
+    const p = L.post || e; posts.push([r(p.x), r(p.y), L.town, String(e.name)]); }
+  for (const t of new Set(posts.map(p => p[2]))) { const G = lifeTownGeo(t);
+    if (G.jur === ablJur) jur[t] = { box: AB_PLAN.box.slice(), k: 6, holes: [AB_PLAN.grave.slice()] };   // a hole holds whole tiles (abIn on the tile)
+    else jur[t] = { c: [r(G.center.x), r(G.center.y)], r: NPC_JURISDICTION }; }
+  return { posts, jur, sight: NPC_GUARD_SIGHT, call: NPC_CALL_RANGE, wide: NPC_CALL_WIDE, witness: LAW_WITNESS };
 }
 function onWadeSource() { const r = v => Math.round(v * 100) / 100; return typeof WHS !== 'undefined' ? WHS.channels.map(c => [r(c.x0), r(c.y0), r(c.x1), r(c.y1)]) : []; }
 /* MP-05-09d: the dungeons' fixtures as the world makes them, in one list the server and this page index alike: Gilt Maw's hoard
@@ -767,7 +780,7 @@ function onlineStep(dt) {
   if (r.stair) owStair(r.stair);
   P.x = W.ps.x; P.y = W.ps.y; P.sect = W.ps.sect; P.stam = W.ps.stam; P.speed = r.speed;
   if (r.moved > 0) { P.movedAt = GT; try { stepSound(r.moved); } catch (e) { } }
-  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if (e.folk && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
+  const rt = performance.now() - OW_INTERP_MS; for (const e of W.remotes.values()) { owInterp(e, rt); if ((e.folk || e.guard) && e.lunge) { e.lunge += dt / .2; if (e.lunge >= 1) e.lunge = 0; }   /* MP-04-02f: a townsperson's swing (as npcfight.js) */ if (e.recUntil && GT > e.recUntil) { e.state = 'idle'; e.recUntil = 0; e.impactT = null; } }
   if (P.armed || P.sw) try { SF.swingTick(P.sw, GT, P.stam, wDef(), dexOf(P), maxStamOf(P)); } catch (e) { }   // the server's V1.1 timer (MP-05-02b)
   if (W.counter && P.talkTo && (PANEL === 'bank' || PANEL === 'shop' || PANEL === 'trainer' || PANEL === 'guild') && dist(P.talkTo, P) > OW_COUNTER_REACH + .5) { closePanel(); W.counter = null; P.talkTo = null; log('You walk away from the counter.'); }
   if (W.magic) gateTick();   // MP-05-06b: the realm's Rune Gates (src/magic.js GATES): expiry, and the 'Step through?' prompt in a mouth
@@ -828,6 +841,7 @@ function owMessage(m) {
       W.remotes.set(p.nid, e); ents.push(e); return;
     }
     if (p.kind === 'folk') { owFolkEnter(p, now); return; }   // MP-04-02: a townsperson going about their day
+    if (p.kind === 'guard') { owGuardEnter(p, now); return; }   // MP-04-03: a guard of the town watch
     if (p.kind === 'creature') {   // a server creature, drawn by the game's own creature art (bestiary sheet, legacy sheet or procedural)
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
       if (!MON[p.type]) return;
@@ -868,6 +882,17 @@ function owFolkEnter(p, now) {
 function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
+/* MP-04-03: the town watch online (server/src/world/watch.ts). A guard stands at his post, goes for a grey or red character in his
+   town and swings his glaive (combat hit/miss with his nid as the attacker); the wardrobe dresses him in his town's uniform as offline
+   (src/wardrobe.js, role 'guard'). Nobody can strike a guard online; a tap gets a word. */
+function owGuardEnter(p, now) {
+  const e = { kind: 'npc', online: true, guard: true, id: 5e6 + p.nid, nid: p.nid, role: 'guard', name: p.name, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  ONW.remotes.set(p.nid, e); ents.push(e);
+}
+function owGuardTalk(e) {
+  if (P.ghost) return; if (dist(e, P) > 2.5) { log('Walk up to the ' + String(e.name).split(',')[0] + ' to talk.'); return; }
+  say(e, P.onlineNoto === 'murderer' ? 'You will hang for what you have done!' : pick(ANN_SAY.guard));
+}
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {
@@ -910,7 +935,7 @@ function owVitals(y) {
    game's law (src/law.js notoOf, lawNameTag) reads it from here while you are online */
 function owNotoSelf(y) { P.onlineNoto = SF_LAW.LONG[y.noto] || 'innocent'; P.crimLeft = Number.isFinite(y.cl) ? { s: y.cl, at: GT } : null; }
 function owLaw(p, a) {
-  if (p.msg) log(p.msg, p.ph === 'cleared' || p.ph === 'reported' ? '#7ee08a' : p.ph === 'attacked' ? '#ffb070' : '#ff6a5a');
+  if (p.msg) log(p.msg, p.ph === 'cleared' || p.ph === 'reported' || (p.ph === 'cry' && p.msg === SF_LAW.LINES.watchComes) ? '#7ee08a' : p.ph === 'cry' ? '#ffb070' : p.ph === 'attacked' ? '#ffb070' : '#ff6a5a');
   if (p.ph === 'attacked' && a && a !== P && !P.sel) { P.sel = a; a.nameUntil = GT + 3; }   // who attacks you is in sight at once
   if (p.ph === 'report' || p.ph === 'reported') { const l = Array.isArray(p.list) ? p.list : []; P.report = l.length ? { name: l[0].name, id: l[0].id, online: true, more: l.length - 1 } : null;
     if (p.ph === 'report' && l.length) log('You were murdered. Use the button on the ghost panel to report ' + l.map(o => o.name).join(', ') + '.', '#ffe08a'); }
@@ -933,6 +958,7 @@ function owCombat(p) {
   if (p.k === 'gh') { owGreenhand(p, t, me); return; }   // the Greenhand standing (shared/greenhand.js)
   if (p.k === 'noto') { if (t && t !== P) t.noto = SF_LAW.LONG[p.n] || 'innocent'; return; }   // the PvP law: someone in view turned grey, red or blue
   if (p.k === 'law') { owLaw(p, a); return; }
+  if (p.k === 'guard') { if (t && typeof p.say === 'string' && p.say) try { say(t, p.say); } catch (e) { } return; }   // MP-04-03: a guard's challenge, a townsperson's cry for the guards
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
   if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
@@ -1976,7 +2002,7 @@ function owCraft(p) {
   if (PANEL === 'craft') renderPanel();
 }
 const owNearShrine = () => SHRINES.some(z => Math.hypot(z.x + .5 - P.x, z.y + .5 - P.y) <= 2.5);   // the server's reach (world.ts COMBAT.shrineReach)
-function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
+function owTap(sx, sy) { if (AIM && (AIM.kind === 'flask' || AIM.kind === 'blink' || AIM.kind === 'herd')) { const w = screenToWorld(sx, sy); if (Math.hypot(w.x - P.x, w.y - P.y) > AIM.range) { log('Out of range.', '#ffb070'); return true; } AIM.fn({ x: w.x, y: w.y }); return true; }   /* MP-05-03b: a flask takes the tap */ const w = screenToWorld(sx, sy), hits = hitEnts(w.wx, w.wy).filter(e => e.kind === 'mon' || e.kind === 'pet' || e.kind === 'remote' || (e.kind === 'corpse' && e.online) || (e.kind === 'npc' && (e.keeper || e.folk || e.guard))); if (P.held && ONW.magic) return owHeldTap(hits, w); /* MP-05-06: a held spell takes the tap */ if (!hits.length) { const dr = doorAtScreen(w.wx, w.wy); if (dr) { if (doorDist(dr) <= 2.2) return owUseDoor(dr); log('Walk up to the door.'); return true; } return ONW.gather ? owTapNode(w) : false; } P.sel = hits[0]; if (hits[0].kind === 'corpse') { if (ONW.items) owOpenRemains(hits[0]); return true; } if (hits[0].kind === 'npc') { P.sel.nameUntil = GT + 3; if (hits[0].guard) owGuardTalk(hits[0]); else if (hits[0].folk) owFolkTalk(hits[0]); else owOpenCounter(hits[0]); return true; } P.sel.nameUntil = GT + 3; return true; }
 function drawRemote(g, e, x, y) {
   const mv = e.speed > .3, k = mv ? 'Walk' : 'Idle', im = e.ghost ? animSheet(k, true) : tinted(animSheet(k), e.look, k);
   if (!im) { drawScout(g, e, x, y, e.look); return true; }

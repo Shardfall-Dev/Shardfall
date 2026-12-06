@@ -130,7 +130,11 @@ function lawRestoredLoss() {
 }
 /* ---------- townsfolk who will not deal with you (talk calls this first) ---------- */
 function lawRefuses(n) {
-  if (!n || !n.life || P.ghost || n.role === 'outlaw') return false; const id = aidOf(P), L = n.life;
+  if (!n || P.ghost || n.role === 'outlaw') return false;
+  if (!n.life) {   // a shopkeeper or a trainer at the counter will not deal with a murderer; the banker still keeps your things (the same rule online: server/src/world/world.ts counterOp)
+    if (notoOf(P) !== 'murderer' || n.role === 'banker' || n.role === 'guard' || n.role === 'healer' || !(SHOPS[n.role] || teachesHere(n))) return false;
+    LAWF.refusals++; say(n, SF_LAW.LINES.vendor); return true; }
+  const id = aidOf(P), L = n.life;
   let line = null;
   if (notoOf(P) === 'murderer') line = n.life.prof === 'guard' ? 'You will hang for what you have done!' : pick(['I will not deal with a murderer!', 'Stay away from me, killer!', 'Murderer! Guards!']);
   else if (L.mem.recent().some(r => (r.what === 'saw a crime by' || r.what === 'murdered by') && r.who === id && GT - r.t < LAW_GRUDGE)) line = pick(['I saw what you did. Keep away from me.', 'Not you. Go away.', 'I have nothing to say to a criminal.']);
@@ -143,12 +147,12 @@ function lawRefuses(n) {
 const LAW_CRY = { at: -99 };
 function lawCallOut() {
   if (!P || P.ghost || GT - LAW_CRY.at < 6) return false; LAW_CRY.at = GT;
-  if (lawRegion(P.x, P.y) === 'wild') { log('There are no guards here to hear you.', '#ffb070'); return false; }
+  if (lawRegion(P.x, P.y) === 'wild') { log(SF_LAW.LINES.noGuards, '#ffb070'); return false; }
   let foe = null, bd = 18; for (const c of ADV.list) { if (!lawGuardTarget(null, c)) continue; const d = dist(P, c); if (d < bd && los(P, c)) { bd = d; foe = c; } }
-  if (!foe) { log('There is no criminal in sight for the guards to take.', '#ffb070'); return false; }
+  if (!foe) { log(SF_LAW.LINES.noCriminal, '#ffb070'); return false; }
   const before = NPCF.calls; npcCallGuards(P, foe);
-  if (NPCF.calls > before) { LAWF.cries = (LAWF.cries || 0) + 1; log('The watch hears you and comes.', '#7ee08a'); return true; }
-  log('No guard can reach you from here.', '#ffb070'); return false;
+  if (NPCF.calls > before) { LAWF.cries = (LAWF.cries || 0) + 1; log(SF_LAW.LINES.watchComes, '#7ee08a'); return true; }
+  log(SF_LAW.LINES.noReach, '#ffb070'); return false;
 }
 /* ---------- each step: your notoriety changes are announced; records are pruned now and then ---------- */
 function lawNotoCheck(before) {

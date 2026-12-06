@@ -47,7 +47,7 @@
    the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place
    (exported, as a stroll's) every 22-38 s, and take a stroke every 5-8 s while anyone sees them (folk { swing: 1 }, the lunge offline);
    arriving at a stop of a stroll or of work, one time in three they say the act's line in earshot, then nothing for 40 s.
-   Not here yet: guards (law, MP-04-03), the travelling merchant (step 7), the routines of those who keep a counter (Brega's forge,
+   Not here: guards (their own system since MP-04-03, server/src/world/watch.ts), and not yet the travelling merchant (step 7), the routines of those who keep a counter (Brega's forge,
    the veteran's calls, the fiddler's sets: they stand at their posts online). */
 import fs = require('node:fs');
 import path = require('node:path');

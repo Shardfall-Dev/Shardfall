@@ -26,7 +26,7 @@ page (`SIM.newLaw` in `src/world.js` is it) and by the server (`server/src/world
 | Loot rights | taking from an innocent's body in its first 90 seconds (not your own) is a crime; after that it is open to all (the game's loot-rights window, `SF.LOOT_RIGHTS`) | `SF.lootStatus` |
 | Greenhand | harms no player and is harmed by none; may not loot where it would be a crime | `shared/greenhand.js` |
 | Lingering after logout | the 5-minute linger (`docs/server/LOGOUT.md`) leaves the character in the world: attackable by players under exactly these rules (an innocent who lingers is still an innocent) | the world treats it as any character |
-| Guards | in a town's jurisdiction guards fight criminals and murderers; "Guards!" said overhead calls them; a murderer is attacked on sight; townsfolk and shopkeepers will not deal with a murderer | offline `src/law.js`; online: part 2 |
+| Guards | in a town's jurisdiction guards fight criminals and murderers; "Guards!" said overhead calls them; a murderer is attacked on sight; townsfolk and shopkeepers will not deal with a murderer | offline `src/law.js`, `src/npcfight.js`; online `server/src/world/watch.ts` (part 2) |
 
 Sources for the classic numbers: the uosecondage guide "Murder System and Stat Loss" (8 h / 40 h, five counts, a 9–20 % loss on
 resurrection only while short-term counts are five or more), uoguide "Murder Count" and "Red" (reds refused by vendors and healers;
@@ -55,10 +55,25 @@ Built in three parts, one PR each:
    crimes, notoriety changes and the victim's report (`law { op: 'report', id }`); full loot of bodies with the loot-rights crime;
    the murderer's penalty; the flag and counts saved with the character (`game.characters.law`, as seconds, so they age only in
    play). Protocol: see `shared/protocol.js` ("the PvP law").
-2. **Part 2:** guards online (MP-04-03): the guarded towns' jurisdictions exported for the server, "Guards!" overhead, guards
-   striking criminals and murderers, murderers attacked on sight in town and refused at shop and bank counters.
+2. **Part 2 (MP-04-03):** the town watch online (`server/src/world/watch.ts`). Every guard who fights offline stands at his post
+   (`resources.json` `watch`, exported from the game's own `LIFE.npcs` with each guarded town's jurisdiction: a 60 m circle, or
+   Abeerdoom's walled box without the cemetery). A guard goes for a grey or red character he sees in his town (16 m, in sight,
+   twice a second), walks straight at it and swings his glaive through the one blow resolver with the offline guard's skills; he
+   gives up as offline (flag gone, 12 m past the jurisdiction, 24 m away, 6 s out of sight, the character dead or hidden) and walks
+   back. A crime a guard sees brings him; one a townsperson sees makes them cry for the guards (two answer, three in Abeerdoom
+   across the whole city by a clear walk); "Guards!" said overhead calls them for a grey or red within 18 m in sight, once every
+   6 s. A character a guard kills is slain by the guard: no murder. Shopkeepers and trainers refuse a murderer, offline and online
+   (`SF_LAW.LINES.vendor`); the banker still serves.
 3. **Part 3:** hostile spells, fields, poison spells, wild summons and pets against characters (each "until MP-07-00" note in
    `server/src/world/*.ts`), and the weapon procs' after-effects on characters (bleeds, crowd control, Riposte).
+
+Choices in part 2 (not asked of the owner; changeable):
+
+- **Guards cannot be fought online.** Nobody can target or harm a guard (the classic watch could not be beaten either); offline
+  guards can still be hurt as before.
+- **The bank serves a murderer.** The classic red kept a bank; only shops and trainers turn a red away.
+- **Not yet online:** guards fighting creatures in town, Abeerdoom's shift routes (online they stand their posts), the townsfolk's
+  grudge against a criminal they saw.
 
 What waits in part 1: a lethal blow's post-proc effects on a character (bleeding, crowd control), Riposte against a character,
 spells and pets against characters.
