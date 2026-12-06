@@ -8,9 +8,10 @@ import path = require('node:path');
 import { startServer, signUp, creation, WsClient, Client, sleep, type TestServer } from './helpers';
 import COL = require('../../shared/collision');
 import { loadTerrain } from '../../server/src/world/terrain';
-import { loadPopulation } from '../../server/src/world/creatures';
+import { loadPopulation, worldClock } from '../../server/src/world/creatures';
+import adapter = require('../../shared/game-rules-adapter');
 
-const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T);
+const ROOT = path.join(__dirname, '..', '..'); const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim();
 let srv: TestServer;
 before(async () => { srv = await startServer({}); });
 after(async () => { await srv?.close(); });
@@ -18,9 +19,12 @@ const RT = '/api/realms/anniabreen/characters';
 const uniq = (p: string) => p + crypto.randomBytes(3).toString('hex').replace(/\d/g, d => 'abcdefghij'[+d]);
 async function player(tag: string) { const u = await signUp(srv); const ch = (await u.c.post(RT, creation(uniq(tag)))).json.character; return Object.assign(u, { ch }); }
 async function join(p: { c: Client; ch: any }) { const { w } = await WsClient.open(srv, p.c); assert.ok(w); w!.send('hello', { characterId: p.ch.id }); const welcome = await w!.wait(m => m.type === 'welcome'); return { w: w!, welcome }; }
-/* a wilderness point beside a busy spawner (deer and hares graze by day, hounds roam at dusk: any of them will do) */
+/* a wilderness point beside a busy spawner of a kind that is up and about now (by the world clock: boars sleep by night, hounds
+   roam at dusk) and never lies hidden (MP-04-04c: a hidden smuggler is in nobody's view, so it cannot be the one seen moving) */
 function wilds() {
-  const s = [...DATA.spawners].filter(o => !o.camp && o.max >= 2).sort((a, b) => b.max - a.max)[0];
+  const period = worldClock(SIM).period();
+  const s = [...DATA.spawners].filter(o => !o.camp && o.max >= 2 && !DATA.species[o.type].hideChance && SIM.activityOf(DATA.species[o.type].hours || 'always', period) === 'active').sort((a, b) => b.max - a.max)[0];
+  assert.ok(s, 'a spawner of a kind awake in the ' + period);
   const q = COL.nearestStand(T.world, s.x + 6, s.y, 12); assert.ok(q); return q!;
 }
 

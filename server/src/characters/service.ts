@@ -210,12 +210,14 @@ export class Characters {
      were, and a character of another realm is never written under this realm's epoch.
      also (MP-02-02, LIVING_WORLD rule 7): more to write in the same transaction after the owner check, the realm's ground
      that an item came from or went to. If it throws, nothing is written. */
-  async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = []) {
+  async saveInventory(characterId: string, rows: ItemRow[], progress: Progress | undefined, fence: Fence | null, also?: (c: Tx) => Promise<void>, journal: Entry[] = [],
+    record?: (c: Tx) => Promise<void>) {   // MP-09-02: a GM command's audit row, committed with the change
     await tx(this.db, async c => {
       if (fence) await this.homeCheck(c, fence, [characterId]);
       if (also) { if (!fence) throw new Error('a ground write needs the realm epoch'); await also(c); }
       await this.writeProgress(c, characterId, progress);
       await insertEntries(c, journal);   // MP-02-04: the economy rows of what this write holds, committed with it or not at all
+      if (record) await record(c);
       await this.writeItems(c, characterId, rows);
     });
   }
@@ -252,6 +254,23 @@ export class Characters {
       on conflict (id) do update set character_id = excluded.character_id, container = excluded.container, slot = excluded.slot, position = excluded.position,
         item_def = excluded.item_def, qty = excluded.qty, props = excluded.props, state_version = game.items.state_version + 1, updated_at = now()`,
       [characterId, rows.map(r => r.id), rows.map(r => r.container), rows.map(r => r.slot), rows.map(r => Math.min(32767, r.position)), rows.map(r => r.item_def), rows.map(r => r.qty), rows.map(r => JSON.stringify(r.props))]);
+  }
+  /* MP-09-02: a character that is not in play, read for a GM compensation (any account's; the GM routes check the role).
+     null when it does not exist or is deleted. Read inside the gateway's save queue, so no write of it is in flight. */
+  async gmLoad(id: string): Promise<{ realmId: string; name: string; ch: any; bad?: string } | null> {
+    const r = await this.db.query(`select ${CHAR_COLUMNS} from game.characters where id = $1 and deleted_at is null`, [id]);
+    if (!r.rowCount) return null;
+    const items = (await this.db.query('select id, container, slot, position, item_def, qty, props from game.items where character_id = $1 order by container, position, slot', [id])).rows;
+    /* a stored row that no longer fits the rules is never rewritten here: its next load into play quarantines it (MP-02-05) */
+    for (const it of items) { const why = this.rules.checkStoredItem(it); if (why) return { realmId: r.rows[0].realm_id, name: r.rows[0].name, ch: null, bad: why }; }
+    return { realmId: r.rows[0].realm_id, name: r.rows[0].name, ch: this.rules.characterFromRows(r.rows[0], items) };
+  }
+  /* MP-09-02: a character's items for a GM (any account's), with where each is */
+  async gmItems(id: string) {
+    const r = await this.db.query('select id, name, realm_id from game.characters where id = $1 and deleted_at is null', [id]);
+    if (!r.rowCount) return null;
+    const items = (await this.db.query('select id, container, slot, position, item_def, qty, props from game.items where character_id = $1 order by container, position, slot', [id])).rows;
+    return { characterId: id, name: r.rows[0].name, realm: r.rows[0].realm_id, items: items.map((i: any) => ({ id: i.id, container: i.container, slot: i.slot, itemDef: i.item_def, name: this.rules.itemName(i.item_def), qty: i.qty, props: i.props })) };
   }
   /* a rules-shaped character from a snapshot (for stamina, carrying weight and armour speed) */
   rulesCharacter(snap: any) {
