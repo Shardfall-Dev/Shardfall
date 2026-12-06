@@ -37,6 +37,8 @@ function join(w: World, x: number, y: number) {
 /* where the schedule puts f at this hour (the block's spots) */
 const spotsAt = (f: Folk, hour: number) => { const b = SIM.scheduleAt(f.d.blocks, hour)!; return f.d.blocks[b.i][3]; };
 const atOneOf = (f: Folk, spots: number[][], r = FOLK.there) => spots.some(([x, y]) => Math.hypot(f.s.x - x, f.s.y - y) <= r);
+/* MP-04-02c: at the block's place, or on an inn chair within reach of it (a meal or the evening's gathering) */
+const placed = (f: Folk, spots: number[][]) => f.seated ? FD.seats[f.seat][0] === f.s.x && FD.seats[f.seat][1] === f.s.y && spots.some(([x, y]) => Math.abs(f.s.x - x) + Math.abs(f.s.y - y) <= FOLK.sitReach + .01) : atOneOf(f, spots);
 
 test('the export: every scheduled townsperson, each block of the day on standable ground; a bad file stops the boot', () => {
   assert.ok(FD.people.length >= 60, 'townsfolk ' + FD.people.length);
@@ -57,10 +59,10 @@ test('the export: every scheduled townsperson, each block of the day on standabl
 test('nobody online: everyone stands where the clock says, and moves on by the schedule as the hours pass', () => {
   const { w, setHour } = world(10); w.openRealm('realm');
   const T0 = folkOf(w); assert.equal(T0.list.length, FD.people.length); assert.equal(w.stats.townsfolk, FD.people.length);
-  for (const f of T0.list) assert.ok(atOneOf(f, spotsAt(f, 10)), f.d.id + ' at ten');
+  for (const f of T0.list) assert.ok(placed(f, spotsAt(f, 10)), f.d.id + ' at ten');
   for (const hour of [13.2, 18.5, 23.4, 3, 7.1]) {
     setHour(hour); steps(w, FOLK.thinkTicks + 1);
-    for (const f of T0.list) { assert.ok(atOneOf(f, spotsAt(f, hour)), f.d.id + ' at ' + hour); assert.equal(f.act, f.d.blocks[SIM.scheduleAt(f.d.blocks, hour)!.i][2]); assert.equal(f.goal, null); }
+    for (const f of T0.list) { assert.ok(placed(f, spotsAt(f, hour)), f.d.id + ' at ' + hour); assert.equal(f.act, f.d.blocks[SIM.scheduleAt(f.d.blocks, hour)!.i][2]); assert.equal(f.goal, null); }
   }
   assert.equal(T0.stats.walks, 0, 'with nobody to see them, nobody walks');
   const asleep = T0.list.filter(f => f.act === 'sleep').length; setHour(2); steps(w, FOLK.thinkTicks + 1);
@@ -69,9 +71,9 @@ test('nobody online: everyone stands where the clock says, and moves on by the s
 
 test('a restart puts everyone back where the clock says: nothing to save, nothing to catch up', () => {
   const a = world(15.5); a.w.openRealm('realm'); a.setHour(19.25); steps(a.w, FOLK.thinkTicks + 1);
-  const b = world(19.25); b.w.openRealm('realm');
+  const b = world(19.25); b.w.openRealm('realm'); steps(b.w, FOLK.thinkTicks + 1);   // the first look at the clock (MP-04-02c: the evening crowd takes its chairs)
   const byId = new Map(folkOf(b.w).list.map(f => [f.d.id, f]));
-  for (const f of folkOf(a.w).list) { const g = byId.get(f.d.id)!; assert.equal(g.act, f.act, f.d.id); assert.equal(g.bi, f.bi, f.d.id);
+  for (const f of folkOf(a.w).list) { const g = byId.get(f.d.id)!; assert.equal(g.act, f.act, f.d.id); assert.equal(g.bi, f.bi, f.d.id); assert.equal(g.seat, f.seat, f.d.id + ' takes the same chair');
     if (f.d.blocks[f.bi][3].length === 1) assert.ok(Math.hypot(g.s.x - f.s.x, g.s.y - f.s.y) < .01, f.d.id + ' stands in the same place'); }
 });
 
@@ -228,4 +230,52 @@ test('talk lines: a word at supper with company near, Zzz asleep, only in earsho
     found = true; break;
   }
   assert.ok(found, 'two townsfolk at supper or the gathering near each other');
+});
+
+/* MP-04-02c: the inns' chairs (townlife.js lifeSit) */
+test('the export: the inns\' chairs on standable ground, none upstairs; bad ones stop the boot', () => {
+  assert.ok(FD.seats.length >= 20, 'chairs ' + FD.seats.length);
+  for (const [x, y, tx, ty] of FD.seats) { assert.ok(COL.canStand(T.world, x, y), 'a chair at ' + x + ',' + y); assert.ok(Math.hypot(tx - x, ty - y) < 3, 'its table is beside it'); assert.ok(!(x >= 2100 && x <= 2600 && y >= 12 && y <= 120), 'not upstairs'); }
+  assert.throws(() => checkTownsfolk({ format: 1, people: [FD.people[0]], seats: [[1, 2, 3]] }), /bad seats/);
+});
+
+test('chairs, nobody online: about seven in ten of the evening crowd sit, each on a chair of their own facing the table, and get up for the next block', () => {
+  const { w, setHour } = world(17.5); w.openRealm('realm'); const F = folkOf(w);
+  setHour(19.4); steps(w, FOLK.thinkTicks * 2 + 1);
+  const crowd = F.list.filter(f => f.act === 'social' || f.act === 'eat'), seated = crowd.filter(f => f.seated);
+  assert.ok(seated.length >= 5, 'seated ' + seated.length + ' of ' + crowd.length); assert.ok(seated.length < crowd.length, 'not everyone sits');
+  assert.equal(new Set(seated.map(f => f.seat)).size, seated.length, 'one patron to a chair');
+  for (const f of seated) { const c = FD.seats[f.seat]; assert.equal(f.s.x, c[0]); assert.equal(f.s.y, c[1]); assert.equal(MV.facing(f.s.sect, c[2] - c[0], c[3] - c[1]) ?? f.s.sect, f.s.sect, f.d.id + ' faces the table'); assert.equal(f.doing, f.act); }
+  assert.equal(F.stats.seated, seated.length);
+  // the sitting is over (about an hour of game time): up, back to the block's place, and not again for a while
+  const one = seated[0]; one.seatUntil = w.now - 1; steps(w, FOLK.thinkTicks + 1);
+  assert.equal(one.seated, false); assert.ok(one.seatCool > w.now + 60, 'not again at once'); assert.ok(atOneOf(one, one.d.blocks[one.bi][3]), 'back at the block\'s place');
+  setHour(23.5); steps(w, FOLK.thinkTicks + 1);
+  for (const f of seated) if (f.act !== 'social' && f.act !== 'eat') { assert.equal(f.seated, false, f.d.id + ' got up'); assert.equal(f.seat, -1); }
+  assert.ok(seated.some(f => !f.seated), 'someone went on with the night');
+});
+
+test('chairs, seen: a patron walks to the chair (the one they take unseen), is told sitting, and a fright gets them up', () => {
+  // a social block somebody reaches the hall for, with a watcher beside the hall
+  for (const hour of [18.5, 19.5, 20.5, 12.5, 13.2]) {
+    const pre = world(hour); pre.w.openRealm('realm'); steps(pre.w, FOLK.thinkTicks + 1);   // who sits tonight (by person, day and block), unseen
+    const sitter = folkOf(pre.w).list.find(o => o.seated && Math.hypot(FD.seats[o.seat][0] - o.d.blocks[o.bi][3][0][0], FD.seats[o.seat][1] - o.d.blocks[o.bi][3][0][1]) > 2); if (!sitter) continue;
+    const s = world(hour); s.w.openRealm('realm'); const F = folkOf(s.w);
+    const f = F.list.find(o => o.d.id === sitter.d.id)!;
+    const p = COL.nearestStand(T.world, f.s.x + 2, f.s.y + 2, 6)!; const me = join(s.w, p.x, p.y);
+    let walked = false, t = 0;
+    for (; t < 20 * 120 && !(f.seated); t++) { s.w.step(); if (f.goal && f.seat >= 0) walked = true; }
+    if (!f.seated) continue;   // this one stood this evening (three in ten do)
+    assert.ok(walked, 'walked to the chair'); assert.equal(f.seat, sitter.seat, 'the same chair as unseen');
+    const told = s.out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === f.nid);
+    assert.equal(told[told.length - 1][2].sit, 1, 'told sitting'); assert.equal(told[told.length - 1][2].doing, f.act);
+    assert.equal((F.payload(f) as any).sit, 1, 'and a newcomer sees them seated');
+    // a fright (creatures keep off town ground, so the fright is set here as a bear in sight would) gets them up and off to shelter
+    const chair = f.seat; f.safety = 1; steps(s.w, FOLK.thinkTicks + 1);
+    assert.equal(f.act, 'shelter'); assert.equal(f.seated, false); assert.equal(f.seat, -1);
+    assert.ok(!F.list.some(o => o.seat === chair), 'the chair is free again');
+    assert.equal(s.out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === f.nid).pop()![2].sit, undefined, 'told standing');
+    return;
+  }
+  assert.fail('nobody sat down in sight of the watcher');
 });

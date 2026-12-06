@@ -22389,6 +22389,7 @@ function onWorldSource() {
     resources: onResourceSource,
     townsfolk: onTownsfolkSource,
     folkShelters: onFolkShelters,   // MP-04-02b: where a frightened townsperson runs, and what they say
+    folkSeats: onFolkSeats,         // MP-04-02c: the inns' chairs
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -22457,6 +22458,16 @@ function onFolkShelters() {
       if (p) list.push([r2(p[0]), r2(p[1])]);
     }
     out[id] = list;
+  }
+  return out;
+}
+/* MP-04-02c (meals at the chairs online): every inn chair the game furnishes (src/mynoc.js annInnFurnish, ANN.seatMap) as
+   [x, y, tx, ty]: where a patron sits and the point of the table he faces (townlife.js lifeSit). None upstairs or in a dungeon level. */
+function onFolkSeats() {
+  const r2 = v => Math.round(v * 100) / 100, out = [];
+  for (const c of (ANN.seatMap ? ANN.seatMap.values() : [])) {
+    if (!canStand({ kind: 'npc' }, c.x, c.y) || levelAt(Math.floor(c.x), Math.floor(c.y)) || (c.x >= STOREY_SEA.x0 && c.x <= STOREY_SEA.x1 && c.y >= STOREY_SEA.y0 && c.y <= STOREY_SEA.y1)) continue;
+    out.push([r2(c.x), r2(c.y), r2(c.tx), r2(c.ty)]);
   }
   return out;
 }
@@ -22829,10 +22840,10 @@ function owMessage(m) {
    a word (MP-04-02b, owFolkTalk). */
 function owFolkEnter(p, now) {
   const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
-    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, seated: !!p.sit, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz)
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)
 /* MP-04-02b: a tap on a townsperson within reach: a word for you, from the game's own lines (townlife.js lifeTalk) by what they are
    doing; asleep, Zzz; sheltering, the warning. It changes nothing and only your page shows it. */
 function owFolkTalk(e) {

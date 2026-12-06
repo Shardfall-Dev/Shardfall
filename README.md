@@ -183,6 +183,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: townsfolk sit at the inns' chairs (MP-04-02c)
+
+Online townsfolk now take the inns' chairs as they do offline (`docs/server/TOWNSFOLK.md` "The inns' chairs"):
+
+- At a meal or the evening's gathering, about seven in ten of those who reach the hall take a free chair near them, walk to it (or are simply there when nobody sees), and sit facing the table for about an hour of game time; then they get up, step back to the hall and may sit again later. A new block of the day or a fright gets them up at once. Each chair holds one.
+- The 151 chairs are exported from the build into `server/data/townsfolk.json` (`seats`); `folk` and the townsperson's `actor.enter` gain an optional `sit: 1`, and the page draws the offline sitting pose. Tests `tests/server/unit/townsfolk.test.ts`. Nothing changes offline; no save change.
+
 ## vNEXT — Online: townsfolk take fright and shelter, and talk (MP-04-02b)
 
 Online townsfolk now react to danger and speak as they do offline (`docs/server/TOWNSFOLK.md` "Fear and shelter", "Talk lines"):

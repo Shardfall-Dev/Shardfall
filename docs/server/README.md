@@ -146,7 +146,7 @@ server message (a gap triggers `resync`).
 | `welcome { protocol, release { build, protocol, rules, world, commit }, tick, tickMs, serverAuthoritative: false, character, presence[], resumed }` | the authoritative snapshot (with items) and who else is here |
 | `presence.join { character }`, `presence.leave { characterId }` | others arriving and leaving (name, look, town, title — no account ids) |
 | `snapshot`, `pong`, `error { code, message }`, `kicked { reason }` | every message, queued or immediate, reaches the wire in `seq` order (SF-QA-015) |
-| `actor.enter` kind `folk`, `folk { nid, act, doing }` | MP-04-02: a townsperson going about their day, and what they are doing now (`docs/server/TOWNSFOLK.md`) |
+| `actor.enter` kind `folk`, `folk { nid, act, doing, say?, sit? }` | MP-04-02: a townsperson going about their day, and what they are doing now; `say` a line overhead (MP-04-02b), `sit` on an inn chair (MP-04-02c) (`docs/server/TOWNSFOLK.md`) |
 
 Rules: the upgrade needs a full session cookie and an allowed `Origin` (no token in the URL); `hello` checks the character belongs
 to the account. One connection per character — a second one takes over and the first is closed (4004). One active character per
