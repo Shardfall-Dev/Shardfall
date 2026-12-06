@@ -120,7 +120,7 @@ Object.assign(LIFE_LINES, {
   cartweigh: ['Put her on the scale.', 'Weigh it fair, Sabine.'], cartforge: ['Ore for the forge!'], cartwait: ['Waiting on the next load.'], deliver: ['Delivery!', 'Signed for, mind.'],
   forge: ['Hot iron waits for no one.'], fetch: ['More stock, right away.'], unload: ['Bars off the cart.'], parts: ['Brought you the pins, Brega.'], receive: ['That\'ll be the butcher.'],
   notice: ['New notice up.'], inspect: ['Props look sound.'], feed: ['Easy, girl.'], lead: ['Come on, then.'], rehearse: ['From the top…'], perform: ['This one\'s for the night crew.'],
-  drill: ['Guard up!', 'Again!'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'] });
+  drill: ['Guard up!', 'Again!'], mustercall: ['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'], survey: ['Two rods and a span.'], tend: ['Clean linen, please.'], campfire: ['Pull up a log.', 'The road was long today.'], wait: ['Waiting on the weighing.'], wash: ['Ore dust gets into everything.', 'Hand me that pail.'] });
 Object.assign(LIFE_COL, { apprentice: '#6a4a2a', courier: '#5a6a4a', carter: '#4a4a52', crewA: '#4a4a52', crewB: '#4a4a52', foreman: '#5a5a4a', recruit: '#6a3a2a', surveyor: '#5a5a6a',
   orderly: '#d8d0c0', caravaner: '#7a5a1a' });
 LIFE_ITEM.crewA = LIFE_ITEM.crewB = 'ore';
@@ -247,6 +247,17 @@ function mypBuyer(e) {
 const mypHasCamp = () => !!(ANN.anchors && ANN.anchors.mining_camp) && ents.some(o => o.life && o.life.prof === 'carter' && !o.gone && !o.npcDead);
 function mypStockKey(e, item) { return item === 'ore' && e.life.town === 'mynoc' && mypHasCamp() ? 'camp' : null; }
 
+/* the apprentice's two ends of a fetch (mypDo 'fetch'): the hearth's side and the rack at the forge's door; the server walks the
+   same two (src/online.js onTownsfolkSource exports them, MP-04-02f). The hearth's side is the nearest open floor to the corner
+   beyond the forge (the anvil stands right there), so the leg is walkable */
+function mypFetchSpots() {
+  const b = mypBld('mynoc_smith'), s = STATIONS.find(s => s.town === 'mynoc' && s.k === 'forge'); let hearth = null;
+  if (s) { const x0 = s.x + 1.2, y0 = s.y + 1.2; let bd = 2.6;
+    for (let dy = -2.5; dy <= 2.5; dy += .5) for (let dx = -2.5; dx <= 2.5; dx += .5) { const d = Math.hypot(dx, dy), x = x0 + dx, y = y0 + dy;
+      if (d < bd && canStand({ kind: 'npc' }, x, y) && Math.hypot(x - s.x - .5, y - s.y - .5) > .9) { bd = d; hearth = { x, y }; } } }
+  return { hearth, rack: b ? lifeOutside(b) : null };
+}
+
 /* ---------- doing the routine's acts once there (called from lifeDo; true = handled) ---------- */
 function mypDo(e, g, dt) {
   const L = e.life, S = LIFE.stock.mynoc || (LIFE.stock.mynoc = {}), near = P && dist(e, P) < 16;
@@ -258,8 +269,8 @@ function mypDo(e, g, dt) {
       if (L.cyc === 1) { e.lunge = .001; sndAt('craft.smith', e, { gain: .45, key: 'mypforge' + e.id }); } else if (L.cyc === 0) sndAt('craft.smelt', e, { gain: .3, key: 'mypforge' + e.id });
       return true; }
     case 'fetch': {   // the apprentice carries stock between the rack (the forge's door) and the hearth
-      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 10 + (e.id % 4); L.leg = !L.leg; const b = mypBld('mynoc_smith'), s = STATIONS.find(s => s.town === 'mynoc' && s.k === 'forge');
-      const p = L.leg && s ? { x: s.x + 1.2, y: s.y + 1.2 } : b ? lifeOutside(b) : null; if (p && canStand(e, p.x, p.y)) { g.x = p.x; g.y = p.y; lifeGo(e, g); } return true; }
+      if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 10 + (e.id % 4); L.leg = !L.leg; const f = mypFetchSpots();
+      const p = L.leg ? f.hearth : f.rack; if (p && canStand(e, p.x, p.y)) { g.x = p.x; g.y = p.y; lifeGo(e, g); } return true; }
     case 'drill': {   // the veteran calls the drill; recruits swing at the targets
       if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 4 + (e.id % 3); e.lunge = .001; MYP.events.drills++;
       if (near && L.prof === 'veteran' && GT > (L.sayAt || 0)) { L.sayAt = GT + 18; say(e, pick(LIFE_LINES.drill)); } else if (near && L.prof === 'recruit' && (e.id + Math.floor(GT)) % 9 === 0) sndAt('swing.hammer', e, { gain: .3 }); return true; }
@@ -269,7 +280,7 @@ function mypDo(e, g, dt) {
       return true; }
     case 'muster': {
       if (GT < (L.stepAt || 0)) return true; L.stepAt = GT + 30;
-      if (L.prof === 'shiftboss') { const crew = LIFE.npcs.filter(o => !o.gone && o.life.doing === 'muster' && o !== e && dist(o, e) < 8); if (crew.length) { MYP.events.muster++; if (near) say(e, pick(['East face, the lot of you.', 'Mind the props in the north drift.', 'Full shift, no heroics.'])); } }
+      if (L.prof === 'shiftboss') { const crew = LIFE.npcs.filter(o => !o.gone && o.life.doing === 'muster' && o !== e && dist(o, e) < 8); if (crew.length) { MYP.events.muster++; if (near) say(e, pick(LIFE_LINES.mustercall)); } }
       return true; }
     case 'handover': { if (!L.handed || L.handed < GT - 600) { L.handed = GT; MYP.events.handovers++; simEmit('ShiftChanged', { actor: aidOf(e), crew: L.prof, x: e.x, y: e.y }); if (near) say(e, pick(LIFE_LINES.handover)); } return true; }
     case 'cartload': {   // the carter loads what the crews left at the camp
