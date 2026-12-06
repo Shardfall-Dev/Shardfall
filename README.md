@@ -189,9 +189,9 @@ Abeerdoom's working townsfolk keep at their work online (`docs/server/TOWNSFOLK.
 
 - The dockers and the netmender at the quays, the haulers in the mine yard, the gardener on Crown Green, the grooms at the mews and the scullion at the castle kitchen move between four spots of their place every 22 to 38 s and take a stroke every 5 to 8 s while someone watches (`folk { swing: 1 }`, the lunge as offline).
 - Arriving at a stop of a stroll or of work, one time in three a townsperson says the act's line in earshot, then nothing for 40 s.
-- `server/data/townsfolk.json` carries the four work spots (`src/online.js` export). Tests `tests/server/unit/townsfolk.test.ts`; the MP-04-02f tests now type-check (`npm run typecheck`).
+- `server/data/townsfolk.json` carries the four work spots (`src/online.js` export). Tests `tests/server/unit/townsfolk.test.ts`.
 
-## vNEXT — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
+## v0.216 — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
 
 Mynoc's townsfolk keep their routines online (`docs/server/TOWNSFOLK.md` "Mynoc's routines"):
 
@@ -199,7 +199,7 @@ Mynoc's townsfolk keep their routines online (`docs/server/TOWNSFOLK.md` "Mynoc'
 - The ore runs: Mynoc's miners leave their hauls at the mining camp, Garth the carter loads up to 24 there, weighs them in at the weigh house and takes up to 10 on to the forge yard every ten minutes. The page draws his ore cart behind him in his cart blocks, heaped while loaded (`folk { cart }`). The piles are the realm's and not saved, as offline.
 - Offline: the apprentice's hearth-side stop is now open floor beside the anvil, so his fetch round really walks (the old spot stood in the anvil and he never went). `server/data/townsfolk.json` carries the round (`people[].steps`). A walker sliding to and fro against a corner now counts as stuck and plans again. Tests `tests/server/unit/townsfolk.test.ts`.
 
-## vNEXT — Online: townsfolk sleep upstairs; the King's Rest's lodgers (MP-04-02e)
+## v0.217 — Online: townsfolk sleep upstairs; the King's Rest's lodgers (MP-04-02e)
 
 Online townsfolk now sleep where they sleep offline (`docs/server/TOWNSFOLK.md` "Beds upstairs"):
 
