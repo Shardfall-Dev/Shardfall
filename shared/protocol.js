@@ -80,6 +80,11 @@
    stroke resolves (the next one starts by itself while you stand still), gather { k: 'survey', x, y, gen, id, n, max } and
    gather { k: 'stop', reason? } when it ends; refusals are combat { k: 'refused', what: 'gather', reason }. Everyone in view is told
    when a node is emptied or comes back: combat { k: 'node', x, y, empty }. Never an item, an amount or a skill value from the client.
+   MP-05-04b / MP-05-05b (carving and campfires, docs/server/CAMPING.md): item { op: 'carve', from } carves a creature's remains
+   beside you; gather { op: 'camp' } makes camp, lights kindling or cuts it (game.js campUse). The worker hears gather { k: 'start',
+   op: 'carve' | 'kindling', x, y, dur, from? }, then gather { k: 'carved', from, mon, items, left } or { k: 'kindling', qty, left },
+   or gather { k: 'stop', reason? }; the camp's news is gather { k: 'camp', ph, ... }. Everyone in view: combat { k: 'carved', t }
+   and combat { k: 'campfire', x, y, on, by? }; the fire-pit tile reaches the whole realm as tiles.
    MP-05-05 (crafting online; the welcome's authoritative.crafting says the server does it): a client names a recipe of the game's
    registry with craft { op: 'make', rid, n, mat?, sec?, mark? } (n attempts, 1-20; mat and sec the materials the recipe lets you
    choose; mark: put your maker's mark on exceptional pieces), a piece to mend with craft { op: 'repair', item } (an item id in
@@ -171,7 +176,13 @@
    Since build vNEXT (MP-05-06b, active meditation and learning scrolls; no version change): cast { op: 'meditate' } tries to
    meditate (the character hears combat { k: 'meditate', ph: 'begin' | 'fail' | 'stop', msg? }; cast { op: 'cancel' } ends a
    trance); item { op: 'learn', item } writes a spell scroll from the pack into the first spellbook there (combat { k: 'learned',
-   id, msg }, then inv). Refusals: combat { k: 'refused', what: 'cast' | 'item', reason }. */
+   id, msg }, then inv). Refusals: combat { k: 'refused', what: 'cast' | 'item', reason }.
+   Since build vNEXT (MP-05-06b, Veil of Invisibility and Unveil; no version change): cast { op: 'release', nid } with the veil
+   hides that character (yourself or another in view) as hiding does: it hears combat { k: 'hide', ph: 'hidden', msg, veil: seconds }
+   and state.you carries iv (the veil's seconds left) beside hid. Moving, arming, a wound, casting, its time and anything that reveals
+   end it: ph 'revealed', or ph 'veil' (msg) when the character stays hidden by its own Hiding. Unveil releases at a point (x, y) or
+   centred on someone (nid); everyone in view sees spell { a, id, x, y, r, unveil: how many it found }, the veil spell { a, t, id,
+   veil }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;
@@ -197,9 +208,9 @@
   P.CAST_OPS = ['prep', 'release', 'cancel', 'meditate'];   // MP-05-06: prepare a spell, release the held one at a target (nid: yourself, a character or a creature; MP-05-06b: rune, or x and y, for the travel spells), let it go
   P.COUNTER_OPS = ['open', 'buy', 'sell', 'deposit', 'depositgold', 'depositworn', 'withdraw', 'train', 'quest'];
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
-  P.GATHER_OPS = ['start', 'survey', 'stop'];
+  P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn'];   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve'];   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture'];   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -230,11 +241,12 @@
          then { k: 'dug', item, x, y, lvl } or { k: 'stop', reason }, and everyone near sees combat { k: 'treasure', x, y, lvl, by, woke } */
       if (p.op === 'learn') return !has(p, 'item') ? 'learn needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'learn takes item only' : null;   // MP-05-06b: a spell scroll into the spellbook
       if (p.op === 'decode' || p.op === 'dig') return p.op === 'decode' && !has(p, 'item') ? 'decode needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;
+      if (p.op === 'carve' && ['item', 'into', 'slot', 'qty', 'on', 'x', 'y'].some(k => has(p, k))) return 'carve takes from only';
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
       if (has(p, 'x') !== has(p, 'y')) return 'x and y go together';
       for (const k of ['x', 'y']) if (has(p, k) && !(p.op === 'use' && !has(p, 'on') && typeof p[k] === 'number' && Number.isFinite(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a world point, for a thrown use';
-      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'] }[p.op];
+      const need = { equip: ['item'], unequip: ['slot'], drop: ['item'], take: ['item', 'from'], takeall: ['from'], split: ['item', 'qty'], merge: ['item', 'into'], mergeall: [], open: ['from'], use: ['item'], carve: ['from'] }[p.op];
       for (const k of need) if (!has(p, k)) return p.op + ' needs ' + k;
       return null;
     },
@@ -254,7 +266,7 @@
     },
     gather: p => {
       if (!onlyKeys(p, ['op', 'x', 'y']) || !P.GATHER_OPS.includes(p.op)) return 'op must be one of ' + P.GATHER_OPS.join(', ');
-      if (p.op === 'stop' || p.op === 'search') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
+      if (p.op === 'stop' || p.op === 'search' || p.op === 'camp') return has(p, 'x') || has(p, 'y') ? p.op + ' takes no tile' : null;
       for (const k of ['x', 'y']) if (!(Number.isSafeInteger(p[k]) && p[k] >= 0 && p[k] < 65536)) return k + ' must be a tile';
       return null;
     },

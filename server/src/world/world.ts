@@ -44,7 +44,7 @@ import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
 import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
-import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, type Gate } from './travel';
+import { TRAVEL, TRAVEL_EFFECTS, GATE_SPELL, markRefusal, travelRefusal, blinkRefusal, runeOf, markOf, validMark, mouthOf, landingSpot, inPocket, type Gate } from './travel';
 import { MAGIC, newCasting, spellOf, refusePrep, prepEnds, prepItems, spellHit, creatureSpell, creatureResist, creatureInt, evalCheck, manaRegen, cureRoll, poisonCast, manaCast, bindCast, applyStats, armorBoon, boonSecs, hexSecs, wardOf, monAcc, monRawMul, effectiveStats, statusOf, type Casting } from './magic';
 import { SUMMON, SUMMONERS, summonSpawner, bossStage, bossCall, inPool, type Call } from './summons';
 import { FIX, FX_EMPTY, fixtureRefusal, fixtureReward, fixtureWakes, fixtureOmen, fxSpawner, type FixtureState } from './fixtures';
@@ -55,7 +55,9 @@ import { CONJURE, CONJURE_EFFECTS, typeOf as conjType, speciesOf as conjSpecies,
 import { CONTAINERS, CONTAINER_EFFECTS, chestAt, chestSpell, unsealed, runeBurst } from './containers';   // MP-05-06b, the containers group
 import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch, solidKind, type Field } from './fields';   // MP-05-06b, the fields group
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
+import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
+import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
@@ -92,10 +94,12 @@ export interface Actor {
   pets?: PetRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
+  /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
+  veil?: Veil | null;
 }
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
-export interface GatherTask { op: 'gather' | 'survey'; spot: Spot; realm: string; t1: number; x0: number; y0: number }
+export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; spot: Spot; realm: string; t1: number; x0: number; y0: number; from?: number }   // carve / kindling (MP-05-04b, camping.ts): from, the remains being carved
 /* MP-05-06: a spell on its way (magic.js deliver): a missile, a delayed explosion, a Mindburst; it lands at 'at' on a target that
    is still alive and in the same place (a stair cancels it, as a level change does offline) */
 export interface Impact { a: Actor; sp: any; to: { kind: 'creature' | 'player'; nid: number }; at: number; M: number; E: number; base?: number; mode?: string; back?: boolean; lx: number; ly: number; area?: { x: number; y: number; r: number } }
@@ -267,7 +271,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -443,12 +447,12 @@ export class World {
   /* the public face of an actor for actor.enter */
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
-  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}) }; }   // MP-03-03: never the items
+  remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
-    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0 } : {}) }; }   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -471,13 +475,14 @@ export class World {
         a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
+        if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
         if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
         if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
       // 1a. characters fight; arrows in flight land; remains decay
       if (this.SF) { for (const a of this.actors.values()) this.guard('fight', () => this.fightStep(a)); for (const a of this.actors.values()) this.guard('magic', () => this.magicStep(a), () => { a.mg.prep = null; a.mg.held = null; }); if (this.impacts.length) this.guard('spells', () => this.impactsStep(), () => { this.impacts = this.impacts.filter(i => i.at > this.now); }); this.guard('shots', () => this.shotsStep(), () => { this.shots = this.shots.filter(sh => sh.at > this.now); }); if (this.bleeding.size) this.guard('procs', () => this.procStep(), () => this.bleeding.clear()); if (this.venomed.size) this.guard('venom', () => this.venomStep(), () => { for (const c of this.venomed) c.poison = undefined; this.venomed.clear(); }); if (this.flasks.length) this.guard('flasks', () => this.flaskStep(), () => { this.flasks = this.flasks.filter(f => f.at > this.now); }); if (this.fields.size) this.guard('fields', () => this.fieldStep(), () => { for (const r of this.fields.keys()) COL.setFields(this.worldOf(r), []); this.fields.clear(); }); if (this.tick % 20 === 0) this.guard('decay', () => this.decayStep()); }
       // 1a'. gathering strokes finish (MP-05-04); nodes whose refill time came are new again (every 5 s)
-      if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); }
+      if (this.res && this.SF) { for (const a of this.actors.values()) if (a.task) this.guard('gather', () => this.gatherStep(a), () => { a.task = null; }); if (this.tick % PULSE_TICKS === 0) this.guard('nodes', () => this.refillStep()); if (this.fires.size && this.tick % 4 === 0) this.guard('camps', () => this.campStep()); }
       // 1a''. crafting attempts and repairs finish (MP-05-05)
       if (this.craftOn) for (const a of this.actors.values()) if (a.craft) this.guard('craft', () => this.craftStep(a), () => { a.craft = null; });
       // 1a'''. chest locks picked, woken mimics' chests come back (MP-05-09b)
@@ -829,6 +834,7 @@ export class World {
   }
   private damagePlayer(a: Actor, dmg: number, by: string) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
+    if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
@@ -836,7 +842,7 @@ export class World {
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string) {
-    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
@@ -880,8 +886,9 @@ export class World {
     }
     if (cmd.op !== 'release') return 'Unknown cast command.';
     if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
+    const selfVeil = MG.SPELL[g.held.id].effect === 'concealment' && cmd.nid === a.nid, veiled = !!a.veil;
     const why = this.release(a, cmd);
-    if (why === null && !g.held && a.hidden) this.reveal(a, REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals
+    if (why === null && !g.held && a.hidden && !selfVeil) this.reveal(a, veiled ? VEIL_LINES.casting : REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals (MP-05-06b: but not the veil cast on yourself)
     return why;
   }
   /* cast { op: 'release' }: the held spell at its target; a refusal leaves it held */
@@ -893,6 +900,7 @@ export class World {
     if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
     if (FIELD_EFFECTS.has(sp.effect)) return this.fieldCast(a, sp, cmd);   // MP-05-06b: the walls and Dispel Field (a point on the ground, no nid)
     if (CONJURE_EFFECTS.has(sp.effect)) return this.conjureCast(a, sp, cmd);   // MP-05-06b: the summons (a point) and the banishings (a summon, or an anchor)
+    if (sp.effect === 'detection') return this.unveilCast(a, sp, cmd);   // MP-05-06b: Unveil (a point, or someone to centre it on)
     if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
@@ -905,6 +913,7 @@ export class World {
     if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
     if (GUISE_EFFECTS.has(sp.effect)) return this.guise(a, sp, cmd);   // MP-05-06b: Veiled Identity, Borrowed Form (yourself)
     if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
+    if (sp.effect === 'concealment' && !tp) return VEIL_LINES.creature;   // MP-05-06b: the veil is for characters online (veil.ts)
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -930,6 +939,7 @@ export class World {
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
     if (sp.effect === 'vision') { this.nightSight(a, sp, M, tp, tx, ty, nid!); return null; }   // MP-05-06b: Night Sight
+    if (sp.effect === 'concealment') { this.veilOn(a, sp, M, tp!); return null; }   // MP-05-06b: Veil of Invisibility
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
@@ -1304,6 +1314,7 @@ export class World {
     if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
     if ((g as Wards).reactive && wardsExpire(g as Wards, now)) this.restat(a, true);   // Rebounding Armor's 120 s are over (the status says so)
     if ((g as Sight).night !== undefined && sightExpires(g as Sight, now)) this.restat(a, true);   // MP-05-06b: Night Sight ran out
+    if (a.veil && (!a.hidden || veilBroken(a.veil, now, a.s.x, a.s.y, !!a.armed))) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: the veil's time is up, or it moved (a stair, a travel spell) or armed
     if (((g as Guise).disguise || (g as Guise).form) && guiseExpires(g as Guise, now).length) { this.lookOut(a); this.restat(a, true); }   // MP-05-06b: a borrowed name or shape ran out
     if (this.tick % MAGIC.regenEvery === 0) {
       const mx = SF.maxMana(a.ch), md = g as Meditation;
@@ -2074,6 +2085,7 @@ export class World {
       case 'poison': return this.beginCoat(a, cmd.item, cmd.into);   // MP-05-02c: a poison potion on the weapon in hand or on food
       case 'decode': return this.decodeMap(a, cmd.item);   // MP-05-09f: a treasure map read with Cartography
       case 'dig': return this.beginDig(a, cmd.item);       // MP-05-09f: digging at a decoded map's spot
+      case 'carve': return this.beginCarve(a, cmd.from);   // MP-05-04b: carving a creature's remains
       case 'learn': return this.learnScroll(a, cmd.item);  // MP-05-06b: a spell scroll into the spellbook
       case 'equip': {
         const it = own(cmd.item); if (!it) return 'That item is gone.';
@@ -2324,6 +2336,7 @@ export class World {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.gatherOn) return 'Gathering is not available.';
     if (cmd.op === 'stop') { if (a.task) this.endTask(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot gather.';
+    if (cmd.op === 'camp') return this.campUse(a);   // MP-05-05b: game.js campUse
     const s = this.spot(cmd.x, cmd.y); if (!s) return 'There is nothing to gather there.';
     if (cmd.op === 'survey' && s.skill !== 'mining' && s.skill !== 'lumberjacking') return 'There is nothing to survey there.';
     if (Math.hypot(s.x + .5 - a.s.x, s.y + .5 - a.s.y) > reachOf(s) + GATHER.slack) return `Move within ${reachOf(s)} m.`;
@@ -2347,6 +2360,7 @@ export class World {
     const t = a.task!; if (a.ghost || !a.ch || a.realmId !== t.realm) return this.endTask(a, null);
     if (Math.hypot(a.s.x - t.x0, a.s.y - t.y0) > GATHER.still) return this.endTask(a, null);   // still: walking half a tile away ends it (game.js task.still)
     if (this.now < t.t1) return;
+    if (t.op === 'carve' || t.op === 'kindling') { a.task = null; return t.op === 'carve' ? this.carveStep(a, t) : this.kindlingStep(a); }   // MP-05-04b / MP-05-05b
     a.task = null; const s = t.spot, nodes = this.nodesOf(a.realmId)!;
     if (t.op === 'survey') {
       const st = nodes.stock(s, this.now, this.rng), why = refuseSurvey(this.SF, a.ch, s, st);
@@ -2390,6 +2404,156 @@ export class World {
   private refillStep() {
     for (const [realm, n] of this.nodes) for (const [x, y] of n.refilled(this.now)) { this.stats.nodesRefilled++; this.event(realm, x + .5, y + .5, { k: 'node', x, y, empty: false }); }
   }
+  /* ---------- carving, kindling and campfires (MP-05-04b / MP-05-05b, server/src/world/camping.ts, docs/server/CAMPING.md) ----------
+     item { op: 'carve', from } carves a creature's remains beside you (any blade, no skill, once per remains): SF.GATHER_TIME.carve
+     standing still, then what the species gives goes into the pack as one command (saved at once, journaled 'carve'); what the
+     pack cannot hold is left in a pile at your feet (game.js give). gather { op: 'camp' } is game.js campUse: by your own secure
+     fire with a bedroll, make camp; by your own fire, how long until it is secure; with kindling, light a fire (one kindling, a
+     Camping check); else, with a blade by a tree, cut kindling (1.5 s). Those working hear gather { k: 'start', op: 'carve' |
+     'kindling', x, y, dur } then gather { k: 'carved', from, items, left } / { k: 'kindling', qty, left } or gather { k: 'stop',
+     reason? }; the camp's news is gather { k: 'camp', ph: 'lit' | 'fail' | 'wait' | 'secure' | 'made' | 'out', x?, y?, left? }.
+     A fire is the realm's: its fire-pit tile reaches everyone (tiles) and it is a cooking fire for anyone (stationsOf) until
+     it dies. Fires are not saved: a restart puts them out, as a reload does offline. */
+  readonly fires = new Map<string, CampFire[]>();
+  private firesOf(realmId: string) { let l = this.fires.get(realmId); if (!l) this.fires.set(realmId, l = []); return l; }
+  /* the realm's crafting stations: the world's own, then its burning campfires (game.js STATIONS.push(c.st)) */
+  stationsOf(realmId: string): [string, number, number][] {
+    const st = this.res ? this.res.stations : [], l = this.fires.get(realmId);
+    return l && l.length ? st.concat(l.map(c => ['fire', c.x, c.y] as [string, number, number])) : st;
+  }
+  private speciesOf(type: string | null) { return type && this.creatureOpts && Object.prototype.hasOwnProperty.call(this.creatureOpts.data.species, type) ? this.creatureOpts.data.species[type] : undefined; }
+  /* game.js skin: the remains in reach and sight, a creature's, not yet carved, a blade */
+  private carveRefusal(a: Actor, r: Remains | undefined, reach: number): string | null {
+    if (!r || r.realmId !== a.realmId || !a.known.has(r)) return 'The remains are gone.';
+    if (!r.mon || r.owner || r.pile || r.chest || !carvable(this.speciesOf(r.mon))) return 'There is nothing to carve there.';
+    if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > reach) return 'Move within 2 m.';
+    const p = this.populations.get(a.realmId); if (p && !p.los(a.s.x, a.s.y, r.s.x, r.s.y)) return 'No line of sight.';
+    if (r.carved) return 'Already carved.';
+    if (!carveBlade(this.SF, a.ch)) return NO_BLADE;
+    return null;
+  }
+  private beginCarve(a: Actor, from: number | undefined): string | null {
+    if (!this.gatherOn) return 'Carving is not available.';
+    const r = from !== undefined ? this.remains.get(from) : undefined, why = this.carveRefusal(a, r, CAMPING.carveReach); if (why) return why;
+    if (a.task && a.task.op === 'carve' && a.task.from === from) return null;   // already at it
+    this.startCamp(a, 'carve', Math.floor(r!.s.x), Math.floor(r!.s.y), this.SF.GATHER_TIME.carve, from);
+    return null;
+  }
+  /* one task at a time (game.js P.task): carving or cutting kindling replaces a stroke, a batch, poison work, a lock or a dig */
+  private startCamp(a: Actor, op: 'carve' | 'kindling', x: number, y: number, dur: number, from?: number) {
+    if (a.craft) this.endCraft(a, null); if (a.coat) this.endCoat(a, null); if (a.pick) this.endPick(a, null);
+    a.task = Object.assign({ op, spot: { skill: 'forage', tier: 0, x, y, tile: -1 } as Spot, realm: a.realmId, t1: this.now + dur, x0: a.s.x, y0: a.s.y }, from !== undefined ? { from } : {});
+    this.sink(a, 'gather', Object.assign({ k: 'start', op, x, y, wait: 0, dur }, from !== undefined ? { from } : {}));
+  }
+  /* what does not fit in the pack is left at the worker's feet (game.js give / dropPile), a recorded source on the ground */
+  private leaveAtFeet(a: Actor, left: any[], detail: object) {
+    if (!left.length) return;
+    const r = this.addRemains(a.realmId, { name: 'dropped items', items: left, x: a.s.x, y: a.s.y, sect: 0, life: ITEMS.pileLife, pile: true });
+    if (this.ledger) this.ledger.ground(a.realmId, { op: 'loot', category: 'loot', gold: 0, moves: {}, items: itemMoves(left, undefined, r.id), detail: Object.assign({ remains: r.id }, detail) });
+  }
+  /* game.js finishSkin: checked again (the remains, reach, the blade), then the parts as one command */
+  private carveStep(a: Actor, t: GatherTask) {
+    const r = t.from !== undefined ? this.remains.get(t.from) : undefined, no = this.carveRefusal(a, r, CAMPING.carveReach + CAMPING.carveSlack);
+    if (no) return this.endTask(a, no === 'Already carved.' ? no : no === NO_BLADE ? 'You no longer have a blade to carve with.' : no);
+    const SF = this.SF, parts = rollSkin(SF, this.speciesOf(r!.mon)!.skin, this.rng), got: [string, number][] = [], left: any[] = [];
+    const why = this.command(a.characterId, () => {
+      const moved: ItemMove[] = [];
+      for (const [id, q] of parts) { if (SF.addItem(a.ch.pack, SF.newItem(id, q), SF.EQ.capFor(a.ch)).ok) { moved.push({ def: id, qty: q, to: a.characterId }); got.push([id, q]); } else left.push(SF.newItem(id, q)); }
+      if (this.ledger && moved.length) this.ledger.character(a.characterId, { realm: a.realmId, op: 'carve', moves: {}, items: moved, detail: { remains: r!.id, mon: r!.mon } });
+      if (moved.length) this.inventoryChanged(a, true);
+      return null;
+    });
+    if (why) return this.endTask(a, why);
+    r!.carved = true; this.stats.carved++;
+    this.leaveAtFeet(a, left, { carve: r!.id });
+    this.sink(a, 'gather', { k: 'carved', from: r!.nid, mon: r!.mon, items: got, left: left.map(i => [i.id, i.qty]) });
+    this.event(a.realmId, r!.s.x, r!.s.y, { k: 'carved', t: r!.nid });   // everyone in view: the Carve button goes
+  }
+  /* TASKS.kindling: one kindling (the blade and the tree are checked again) */
+  private kindlingStep(a: Actor) {
+    if (!carveBlade(this.SF, a.ch)) return this.endTask(a, 'You no longer have a blade.');
+    if (!nearTree((x, y) => COL.tileAt(this.worldOf(a.realmId), x, y), this.res!.devices.TR ?? 1, a.s.x, a.s.y)) return this.endTask(a, 'There is no tree within reach.');
+    const SF = this.SF, left: any[] = [];
+    const why = this.command(a.characterId, () => {
+      if (SF.addItem(a.ch.pack, SF.newItem('kindling', 1), SF.EQ.capFor(a.ch)).ok) {
+        if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'kindling', moves: {}, items: [{ def: 'kindling', qty: 1, to: a.characterId } as ItemMove], detail: {} });
+        this.inventoryChanged(a, true);
+      } else left.push(SF.newItem('kindling', 1));
+      return null;
+    });
+    if (why) return this.endTask(a, why);
+    this.stats.kindling++; this.leaveAtFeet(a, left, { kindling: true });
+    this.sink(a, 'gather', { k: 'kindling', qty: 1, left: left.length > 0 });
+  }
+  /* game.js campUse */
+  private campUse(a: Actor): string | null {
+    const SF = this.SF, CAMP = SF.SK.CAMP, list = this.firesOf(a.realmId), fire = ownFire(list, CAMP.range, a.s.x, a.s.y, a.characterId);
+    if (fire && fire.secureAt <= this.now && SF.count(a.ch.pack, 'bedroll')) {   // game.js makeCamp: online the place is always kept; it is saved with the next position save
+      a.dirty = true; this.stats.campsMade++;
+      this.sink(a, 'gather', { k: 'camp', ph: 'made', x: fire.x, y: fire.y }); return null;
+    }
+    if (fire && fire.secureAt <= this.now) { this.sink(a, 'gather', { k: 'camp', ph: 'secure', x: fire.x, y: fire.y, bedroll: false }); return null; }
+    if (fire) { this.sink(a, 'gather', { k: 'camp', ph: 'wait', x: fire.x, y: fire.y, left: Math.ceil(fire.secureAt - this.now) }); return null; }
+    if (SF.count(a.ch.pack, 'kindling')) return this.lightKindling(a);
+    const tree = nearTree((x, y) => COL.tileAt(this.worldOf(a.realmId), x, y), this.res!.devices.TR ?? 1, a.s.x, a.s.y);
+    if (tree && carveBlade(SF, a.ch)) {
+      if (a.task && a.task.op === 'kindling') return null;
+      if (a.task) this.endTask(a, null);
+      this.startCamp(a, 'kindling', tree.x, tree.y, CAMPING.kindlingTime); return null;
+    }
+    return 'You need kindling: cut some from a tree with a blade, or buy it from a provisioner.';
+  }
+  /* game.js lightKindling: never inside a dungeon level; a free tile beside you; one kindling spent, then the Camping check */
+  private lightKindling(a: Actor): string | null {
+    const SF = this.SF, R = this.res!, w = this.worldOf(a.realmId), list = this.firesOf(a.realmId);
+    if (inPocket(R.pockets, Math.floor(a.s.x), Math.floor(a.s.y))) return 'You cannot light a fire here.';
+    if (list.length >= CAMPING.maxFires) return 'You cannot light a fire here.';   // a bound on the realm's live state, not a game rule
+    const FP = R.devices.FP ?? 18, chests = this.chestsOf(a.realmId), st = this.stationsOf(a.realmId);
+    const free = (x: number, y: number) => {
+      const t = COL.tileAt(w, x, y); if (w.blk[t] || t === R.water || t === FP || t === R.devices.CH || t === R.devices.CF) return false;
+      if (st.some(s => s[1] === x && s[2] === y) || chests.has(chestKey(x, y)) || COL.stairAt(w, x + .5, y + .5)) return false;
+      let busy = false; this.near(a.realmId, x + .5, y + .5, 1.5, b => { if ((b.kind === 'player' || b.kind === 'npc' || (b.kind === 'creature' && !(b as Creature).dead)) && Math.floor(b.s.x) === x && Math.floor(b.s.y) === y) busy = true; });
+      return !busy;
+    };
+    const spot = fireSpot(a.s.x, a.s.y, free); if (!spot) return 'There is no room for a fire here.';
+    if (a.hidden) this.reveal(a, REVEAL.skill);   // MP-05-08a: game.js lightKindling, useAbilityReveal('camp')
+    let ok = false;
+    const why = this.command(a.characterId, () => {
+      const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+      this.moved = []; const k = ch.pack.items.find((i: any) => i.id === 'kindling'); this.useUp(a, k);
+      if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'camp.light', moves: {}, items: this.moved, detail: {} });   // the kindling leaves the economy
+      this.moved = [];
+      const r = SF.SK.check(ch, 'camping', 0, 100, { rng: this.rng, now: this.now, target: 'camp', locks: ch.statLocks }); note(SF, ch, before, 'camping', r.learn, learned); ok = !!r.success;
+      if (learned.length) this.learned(a, learned);
+      this.inventoryChanged(a, true);
+      return null;
+    });
+    if (why) return why;
+    if (!ok) { this.sink(a, 'gather', { k: 'camp', ph: 'fail' }); return null; }
+    const CAMP = SF.SK.CAMP, c: CampFire = { x: spot.x, y: spot.y, by: a.characterId, until: this.now + CAMP.life, secureAt: this.now + CAMP.secureAfter, said: false };
+    list.push(c); this.stats.firesLit++;
+    this.setTiles(a.realmId, [[c.x, c.y, FP]]);
+    this.sink(a, 'gather', { k: 'camp', ph: 'lit', x: c.x, y: c.y, life: CAMP.life, secure: CAMP.secureAfter });
+    this.event(a.realmId, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, by: a.nid, on: true });
+    return null;
+  }
+  /* game.js campTick: the lighter must stay by the fire for it to become secure; a fire dies after its life */
+  private campStep() {
+    const CAMP = this.SF.SK.CAMP;
+    for (const [realm, list] of this.fires) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const c = list[i], a = this.actors.get(c.by), by = a && a.realmId === realm && !a.ghost && Math.hypot(c.x + .5 - a.s.x, c.y + .5 - a.s.y) <= CAMP.range ? a : null;
+        if (!by && c.secureAt > this.now) c.secureAt = this.now + CAMP.secureAfter;   // walking off starts the wait again
+        if (by && !c.said && c.secureAt <= this.now) { c.said = true; this.sink(by, 'gather', { k: 'camp', ph: 'secure', x: c.x, y: c.y, bedroll: !!this.SF.count(by.ch.pack, 'bedroll') }); }
+        if (this.now > c.until) {
+          list.splice(i, 1); this.setTiles(realm, [[c.x, c.y, null]]);
+          if (a && a.realmId === realm) this.sink(a, 'gather', { k: 'camp', ph: 'out', x: c.x, y: c.y });
+          this.event(realm, c.x + .5, c.y + .5, { k: 'campfire', x: c.x, y: c.y, on: false });
+        }
+      }
+      if (!list.length) this.fires.delete(realm);
+    }
+  }
   /* ---------- crafting (MP-05-05: smelting, every registry recipe, quality, the maker's mark, failures, repairs) ----------
      A client names a recipe, its materials, how many to make (1-20) and whether exceptional pieces carry its mark
      (craft { op: 'make', rid, n, mat?, sec?, mark? }), or an item to mend (craft { op: 'repair', item }), or ends the work
@@ -2404,7 +2568,7 @@ export class World {
     if (cmd.op === 'stop') { if (a.craft) this.endCraft(a, null); return null; }
     if (a.ghost) return 'Ghosts cannot craft.';
     if (this.now - a.lastCombat < CRAFT.combat) return 'Not while you are in combat.';
-    const SF = this.SF, st = this.res!.stations;
+    const SF = this.SF, st = this.stationsOf(a.realmId);
     if (cmd.op === 'repair') {
       const it = this.craftItemOf(a.ch, cmd.item), why = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (why) return why;
       this.beginCraft(a, { op: 'repair', rid: '', mat: null, sec: null, mark: false, item: cmd.item, left: 1, made: 0 }, SF.CRAFT_TIME, 0);
@@ -2429,7 +2593,7 @@ export class World {
     if (Math.hypot(a.s.x - b.x0, a.s.y - b.y0) > CRAFT.still) return this.endCraft(a, 'You moved, so the work stops.');
     if (a.lastCombat >= b.t0) return this.endCraft(a, 'You are under attack: the work stops.');
     if (this.now < b.t1) return;
-    const SF = this.SF, st = this.res!.stations;
+    const SF = this.SF, st = this.stationsOf(a.realmId);
     if (b.op === 'repair') {
       const it = this.craftItemOf(a.ch, b.item), no = refuseRepair(SF, a.ch, it, st, a.s.x, a.s.y); if (no) return this.endCraft(a, no);
       let o: Repaired | null = null, why: string | null;
@@ -2470,7 +2634,7 @@ export class World {
     /* MP-05-10 (game.js finishCraft questEvent): a piece made counts for a quest step; stamped above, so the piece's id is known, and
        the quest state goes into the write just asked for (it snapshots when its turn comes) */
     const it = o.success && o.items && o.items[0];
-    if (it && this.quests) { const st = stationFor(this.res!.stations, pl.r, a.s.x, a.s.y).st;
+    if (it && this.quests) { const st = stationFor(this.stationsOf(a.realmId), pl.r, a.s.x, a.s.y).st;
       this.questHappened(a, { type: pl.r.cat === 'Smelt' ? 'smelt' : 'make', out: pl.r.out, mat: this.SF.matOf(it) || null, qty: it.qty, anvil: !!st && st[0] === 'anvil' && isAnvil(this.quests, st[1], st[2]), sid: it.sid }, true); }
     return o;
   }
@@ -2682,8 +2846,55 @@ export class World {
     this.sink(a, 'combat', { k: 'hide', ph: 'quiet', steps, msg: `You begin to move quietly: ${steps} step${steps > 1 ? 's' : ''}.` });
     return null;
   }
+  /* ---------- MP-05-06b: Veil of Invisibility and Unveil (veil.ts) ----------
+     The veiled character is hidden as by Hiding (everything that reveals it ends the veil) and hears combat { k: 'hide', ph: 'hidden',
+     msg, veil: seconds }; state.you carries iv, the seconds left. A veil that ends without revealing (the character was hidden by the
+     skill before it) is told as combat { k: 'hide', ph: 'veil', msg }. Everyone in view sees spell { a, t, id, veil: seconds } (the
+     shimmer, just before the character leaves their view) and, for Unveil, spell { a, id, x, y, unveil: how many were found }. */
+  private veilOn(a: Actor, sp: any, M: number, t: Actor) {
+    const v = castVeil(this.SF, M, this.now, t.s.x, t.s.y, !!t.hidden, t.veil), d = Math.round(v.until - this.now);
+    this.event(a.realmId, t.s.x, t.s.y, { k: 'spell', a: a.nid, t: t.nid, id: sp.id, veil: d });
+    t.veil = v; t.hiding = null; t.armed = 0; t.dirty = true; this.stats.veils++;
+    if (!t.hidden) { t.hidden = true; t.quiet = { left: 0, acc: 0, used: false }; }
+    const p = this.populations.get(t.realmId);
+    if (p) for (const c of p.creatures.values()) if (c.target === t.nid && !c.pet) { c.state = 'return'; c.target = 0; c.why = 'lost its quarry'; }   // magic.js effectOn 'concealment', as game.js finishHide
+    this.sink(t, 'combat', { k: 'hide', ph: 'hidden', msg: t === a ? VEIL_LINES.cast : VEIL_LINES.given(a.info.name), veil: d });
+  }
+  /* the veil ends: the character is revealed if the spell hid it, else it stays hidden by its skill */
+  private endVeil(a: Actor, msg: string) {
+    const v = a.veil; if (!v) return; a.veil = null; a.dirty = true;
+    if (v.own && a.hidden) this.reveal(a, msg); else this.sink(a, 'combat', { k: 'hide', ph: 'veil', msg });
+  }
+  /* magic.js unveil: a sweep of the spell's radius around a point (or a character or creature it is centred on) */
+  private unveilCast(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, held = ' The spell is still held.';
+    let x: number, y: number;
+    if (Number.isSafeInteger(cmd.nid)) {
+      const nid = cmd.nid!, o = nid === a.nid ? a : this.byNid.get(nid);
+      if (o && o.kind === 'player' && o.realmId === a.realmId && (o === a || !(o as Actor).hidden)) { x = o.s.x; y = o.s.y; }
+      else { const c = this.creatureOf(a, nid) || this.petOf(a, nid); if (!c) return `${sp.n} needs a point on the ground or someone to centre it on.` + held; x = c.c.s.x; y = c.c.s.y; }
+    } else if (Number.isFinite(cmd.x) && Number.isFinite(cmd.y)) { x = cmd.x!; y = cmd.y!; }
+    else return `${sp.n} needs a point on the ground or someone to centre it on.` + held;
+    const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x - a.s.x, y - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x, y)) return 'No line of sight.' + held;
+    a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+    const M = SF.SK.value(a.ch, 'magery'), det = SF.SK.value(a.ch, 'detectinghidden'), r = sp.radius || 3, near: Actor[] = [];
+    this.near(a.realmId, x, y, r, b => { if (b.kind === 'player' && b !== a && (b as Actor).hidden && Math.hypot(b.s.x - x, b.s.y - y) <= r) near.push(b as Actor); });
+    let n = 0;
+    for (const b of near) {
+      let hit = false;
+      if (b.veil) { const own = b.veil.own; b.veil = null; hit = true; if (own) { this.reveal(b, VEIL_LINES.unveiled); n++; continue; } this.sink(b, 'combat', { k: 'hide', ph: 'veil', msg: VEIL_LINES.unveiled }); }   // magical invisibility ends automatically
+      if (b.ch && this.crng() < unveilChance(SF, M, det, b.ch)) { this.reveal(b, REVEAL.found); hit = true; }   // Hiding: the roll
+      if (hit) n++;
+    }
+    this.stats.unveiled += n;
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, id: sp.id, x: r3(x), y: r3(y), r, unveil: n });
+    return null;
+  }
   /* game.js reveal: the character is seen again (everyone in view is shown it at the next tick) */
   private reveal(a: Actor, msg: string) {
+    a.veil = null;   // MP-05-06b: whatever reveals a character ends its veil
     if (!a.hidden) return; a.hidden = false; a.quiet = null; a.dirty = true; this.stats.revealed++;
     this.sink(a, 'combat', { k: 'hide', ph: 'revealed', msg });
   }

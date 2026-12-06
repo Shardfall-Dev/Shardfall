@@ -11,7 +11,7 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
-import { creatureSpell, creatureResist, spellOf, refusePrep, newCasting, manaRegen, ONLINE_EFFECTS } from '../../../server/src/world/magic';
+import { creatureSpell, creatureResist, spellOf, refusePrep, newCasting, manaRegen, ONLINE_EFFECTS, OFFLINE_SPELLS } from '../../../server/src/world/magic';
 import { World, type Actor } from '../../../server/src/world/world';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
@@ -63,7 +63,8 @@ test('every spell online today is one of the supported effects; the rest are ref
   for (const sp of MG.SPELLS) if (['magery.05', 'magery.12', 'magery.18', 'magery.30', 'magery.42', 'magery.43', 'magery.51', 'magery.37', 'magery.04', 'magery.29'].includes(sp.id)) assert.ok(ONLINE_EFFECTS.has(sp.effect), sp.id);
   const { w } = world(); const o = openPatch(6); const ch = mage(['magery.44', 'magery.05']); const a = join(w, 'Ilse', o.x, o.y, ch); pop(w).clear();
   const m0 = a.mana, pearls = count(a, 'black_pearl');
-  assert.match(w.cast('Ilse', { op: 'prep', spell: 'magery.44' })!, /not online yet/);
+  OFFLINE_SPELLS.add('magery.44');   // every effect kind is online once MP-05-06b is done: hold one spell back to see the refusal
+  try { assert.match(w.cast('Ilse', { op: 'prep', spell: 'magery.44' })!, /not online yet/); } finally { OFFLINE_SPELLS.delete('magery.44'); }
   assert.equal(a.mana, m0); assert.equal(count(a, 'black_pearl'), pearls); assert.equal(a.mg.prep, null);
 });
 
