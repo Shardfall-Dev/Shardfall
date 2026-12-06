@@ -172,6 +172,10 @@
    { op: 'stop' } gives the attempt up. While hidden, state.you carries hid: true and qs (the quiet steps left); combat { k: 'hide',
    ph: 'revealed', msg } says what revealed you. A hidden character is never in anyone else's view (actor.leave, then nothing);
    revealed, it enters their view again. chest { k: 'found' } carries people: how many hidden characters a search revealed.
+   Since build vNEXT (MP-04-04c, hidden creatures; no version change): a creature lying hidden (brine smugglers, road bandits) is
+   in nobody's view either and cannot be chosen; it comes out with actor.enter, which carries say: 'Ambush!' (its blow already
+   winding up) when it springs on a character within 2.4 m. chest { k: 'found' } and the Unveil spell event carry mons: how many
+   hidden creatures the search or the spell brought out.
    Refusals: combat { k: 'refused', what: 'hide', reason }.
    Since build vNEXT (MP-05-06b, active meditation and learning scrolls; no version change): cast { op: 'meditate' } tries to
    meditate (the character hears combat { k: 'meditate', ph: 'begin' | 'fail' | 'stop', msg? }; cast { op: 'cancel' } ends a

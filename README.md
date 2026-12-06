@@ -198,6 +198,14 @@ Players can trade with each other online, the classic secure-trade way (`docs/se
 - Tap another player within 3 m and press **Trade**: both get one window with what each side offers, the gold, and whether each has accepted. Offer backpack items (all of a stack or one), take them back, set the gold; nothing leaves anyone's backpack until both accept the same offer, and any change takes both acceptances back.
 - The server completes it in one step with the game's own conserving transfer and the receiver's carrying capacity; if anything does not fit, nothing moves. Both characters and one economy journal row (op `trade`) are written in one database transaction, and both are told when it is saved; until then neither trader's writes can land without the other's.
 - A trade ends with nothing moved on Cancel, death, a lost connection, walking apart or five idle minutes. The `trade` message, reserved until now, is a client message (`shared/protocol.js`). Tests `tests/server/unit/trade.test.ts`, `tests/server/trade.test.ts`.
+## v0.219 — Online: hidden smugglers and bandits, and their ambushes (MP-04-04c)
+
+Creatures that lie hidden now do so online too (`docs/server/LIVING_WORLD.md` "Step 6, part 3"):
+
+- Brine smugglers (one in two) and road bandits (three in ten) may lie hidden when they come into the world and whenever they get home, by the game's own `hideChance` (now exported with the species in `server/data/population.json`). Cutpurse Hollow's bandits hide while they lie in wait by the road and come out walking back. The save keeps who is hidden.
+- Nobody is shown a hidden creature and nobody can choose it. One that has a character to go for creeps up unseen and, within 2.4 m, springs out with "Ambush!", its blow already winding up (the page shows the shout and the wind-up as it appears).
+- Any blow or spell brings it out; so does Detecting Hidden when the search beats it (the species' `hide`, else 0.8 of its difficulty) and Unveil on the spell's roll. Both now count hidden creatures in what they found.
+- Whether one hides draws from its own dice stream, so no other creature's rolls move. Tests `tests/server/unit/hidden-creatures.test.ts`.
 
 ## v0.216 — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
 
