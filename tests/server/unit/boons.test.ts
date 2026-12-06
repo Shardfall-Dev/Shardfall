@@ -119,9 +119,10 @@ test('the hexes on a creature: Sap Strength weakens its blows, Stumble its aim, 
   assert.ok(p2.pv < p1.pv, 'and for less: ' + p1.pv + ' → ' + p2.pv);
 });
 
-test('the hexes on people: another character is refused (the law comes first); on yourself it lowers your stats for its time', () => {
+test('the hexes on people: on another character an attack (the PvP law); on yourself it lowers your stats for its time', () => {
   const { w, out } = world(); const o = openPatch(6); const a = join(w, 'Ilse', o.x, o.y); const b = join(w, 'Brann', o.x + 2, o.y); pop(w).clear();
-  holdNow(w, a, 'magery.27'); assert.match(w.cast('Ilse', { op: 'release', nid: b.nid })!, /other people/); assert.ok(a.mg.held);
+  holdNow(w, a, 'magery.27'); assert.equal(w.cast('Ilse', { op: 'release', nid: b.nid }), null); assert.equal(w.lawOf('realm').notoriety('Ilse', w.now), 'criminal');
+  holdNow(w, a, 'magery.27');
   const n0 = { str: a.ch.str, dex: a.ch.dex, int: a.ch.int };
   assert.equal(w.cast('Ilse', { op: 'release', nid: a.nid }), null);
   for (const s of ['str', 'dex', 'int'] as const) assert.equal(a.ch[s], n0[s] - 10);

@@ -6,8 +6,8 @@
        that no ward of its own can bounce again. Arrows, bolts and creatures' spells pass it. A spent pool is gone.
      · Mirror Ward (spell_ward, yourself): one charge that turns the next reflectable hostile spell cast at you back on its caster;
        it lasts until used or death. Offline only the game's own spells reflect (creatures' bolts are not reflectable,
-       game.js magicStrike), and online no character may cast a hostile spell at another yet (MP-07-00): so online the charge is
-       held, shown and kept as offline, and reflectFor is here for the day the PvP contract lands.
+       game.js magicStrike); online a character's harmful single-target spell at a warded character is turned back by reflectFor
+       (World.release, the PvP law part 3a).
      · The two are exclusive, as offline: casting one ends the other.
    Not saved (as offline); death ends both. */
 import { ONLINE_EFFECTS } from './magic';
@@ -35,7 +35,7 @@ export function reboundHit(SF: any, g: Wards | undefined, v: number, now: number
 }
 
 /* magic.js reflectFor: a reflectable single-target spell released at a warded recipient comes back on its caster; the charge is
-   spent. true: reflected. (Used once characters may cast hostile spells at each other, MP-07-00.) */
+   spent. true: reflected. (World.release, the PvP law part 3a.) */
 export function reflectFor(sp: any, g: Wards | undefined): boolean {
   if (!sp.reflect || !g || !g.mirror) return false;
   g.mirror = false; return true;

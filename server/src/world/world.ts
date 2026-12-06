@@ -44,7 +44,7 @@ import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Cat
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
 import { CRAFT, planFor, stationFor, refuseCraft, attempt, refuseRepair, repairOne, type CraftCmd, type Attempt, type Repaired, type Plan } from './craft';
-import { WARD_EFFECTS, castWard, reboundHit, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
+import { WARD_EFFECTS, castWard, reboundHit, reflectFor, wardsExpire, clearWards, wardStatus, type Wards } from './wards';
 import { conjureRation, castNightSight, sightExpires, clearSight, sightStatus, restoreRefusal, type Sight } from './provisions';
 import { GUISE_EFFECTS, castDisguise, formOf, castForm, guiseExpires, clearGuise, shownName, guiseLook, guiseStatus, type Guise } from './guise';   // MP-05-06b, Veiled Identity and Borrowed Form
 import { areaBases } from './magic';   // MP-05-06b, the areas
@@ -964,7 +964,8 @@ export class World {
     if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on a pet (spells against them wait for the law).` : `${sp.n} needs a living target.`) + ' The spell is still held.';
     if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
-    if (tp && tp !== a && sp.tgt === 'living') return 'Spells against other people are not online yet (the law comes first). The spell is still held.';
+    const hostile = !!tp && tp !== a && sp.tgt === 'living';   // the PvP law, part 3: a harmful spell at another character (docs/design/PVP_LAW.md)
+    if (hostile) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(tp!.gh)); if (no) return no + ' The spell is still held.'; }
     if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
     if (GUISE_EFFECTS.has(sp.effect)) return this.guise(a, sp, cmd);   // MP-05-06b: Veiled Identity, Borrowed Form (yourself)
     if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
@@ -977,6 +978,10 @@ export class World {
     /* released: the hands recover; the effect goes out */
     g.held = null; g.readyAt = now + MG.RECOVERY;
     const M = SF.SK.value(a.ch, 'magery'), E = SF.SK.value(a.ch, 'evaluatingintelligence');
+    if (hostile) {   // magic.js effectOn: a Mirror Ward turns a reflectable spell back on its caster (no attack then); otherwise it is an attack on a person
+      if (reflectFor(sp, tp!.mg as Wards)) { this.event(a.realmId, tx, ty, { k: 'spell', a: a.nid, t: tp!.nid, id: sp.id, mirrored: true }); this.restat(tp!, true); tp = a; }
+      else { this.lawAggress(a, tp!); (tp!.harm || (tp!.harm = new Map())).set(a.characterId, now); a.lastCombat = now; }
+    }
     const to = tp ? { kind: 'player' as const, nid: tp.nid } : { kind: 'creature' as const, nid: tc!.c.nid };
     if (tp !== a) { const dx = tx - a.s.x, dy = ty - a.s.y, l = Math.hypot(dx, dy) || 1; a.s.sect = MV.facing(a.s.sect, dx / l, dy / l) ?? a.s.sect; a.changed = true; }
     this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id, t: nid });
@@ -1107,7 +1112,7 @@ export class World {
       const r = spellHit(SF, sp, base, { M: i.M, E: i.E, R: SF.SK.value(v.ch, 'resistingspells'), mode: i.mode }, this.crng, v.ch, now);
       this.learned(v, r.learned);
       this.event(v.realmId, v.s.x, v.s.y, { k: 'spell', a: a.nid, t: v.nid, id: sp.id, dmg: r.applied, resisted: r.resisted || undefined, hp: Math.max(0, Math.ceil(v.hp - r.applied)), back: i.back || undefined });
-      if (r.applied > 0) this.damagePlayer(v, r.applied, i.back ? 'own spell' : a.info.name);
+      if (r.applied > 0) this.damagePlayer(v, r.applied, i.back || v === a ? 'own spell' : shownName(a.mg as Guise, a.info.name), v === a ? null : a);   // PvP: who harmed it (a murder report)
       return;
     }
     const t = this.creatureOf(a, victim.nid); if (!t) return;

@@ -119,6 +119,7 @@
     reported: (n, s, l) => `${n} reports you for murder. Murder counts: ${s} short-term, ${l} long-term.`,
     report: n => `You report ${n} for murder.`,
     confirm: n => `Attacking ${n} is a crime: you will be a criminal and the guards will come. Press Attack again to do it.`,
+    confirmSpell: (n, sp) => `Casting ${sp} at ${n} is a crime: you will be a criminal and the guards will come. Cast again to do it.`,
     loss: p => `Your sins weigh on you: you lose ${Math.round(p * 100)}% of your skills and strength as you return to life.`,
     /* the town watch and the counters (src/law.js lawCallOut / lawRefuses; server/src/world/world.ts cry, counterOp) */
     noGuards: 'There are no guards here to hear you.',

@@ -186,6 +186,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — The law online, part 3a: spells against people
+
+Harmful single-target spells reach other characters online (`docs/design/PVP_LAW.md` part 3a; until now the server refused them).
+
+- Inflict Harm, the bolts, Delayed Explosion, Mindburst, Inflict Poison, the hexes, Drain Mana, Mana Siphon and Paralyzing Bind can be cast at another character. Each is an attack under the law: a crime against an innocent, the victim told and free to answer, and a murder by spell reportable from the ghost.
+- A Greenhand can neither cast them at people nor be their target. A Mirror Ward turns a reflectable spell back on its caster (then no attack was made, as offline).
+- The page asks twice before a harmful spell at an innocent, as Attack does.
+- Tests: `tests/server/unit/pvp-spells.test.ts`; the magic tests that expected a refusal now expect the attack. Next (part 3b): areas, fields, flasks, rune traps, summons and pets against characters, and the weapon procs' after-effects.
+
 ## v0.227 — The law online, part 2: the town watch
 
 The guards of Anniabreen's towns online (MP-04-03; `docs/design/PVP_LAW.md` part 2). Offline they have fought criminals since v0.34.
