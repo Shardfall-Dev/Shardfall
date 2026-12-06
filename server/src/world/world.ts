@@ -274,7 +274,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -446,7 +446,7 @@ export class World {
   enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? this.folk.get(b.realmId)!.payload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
-  creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell
+  creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
@@ -523,14 +523,14 @@ export class World {
         for (let gy = cy - span; gy <= cy + span; gy++) for (let gx = cx - span; gx <= cx + span; gx++) {
           const g = this.grid.get(gy * 4096 + gx); if (!g) continue;
           for (const o of g) {
-            if (o === v || o.realmId !== realm || (o.kind === 'player' && o.hidden)) continue;   // MP-05-08a: a hidden character is shown to nobody else
+            if (o === v || o.realmId !== realm || ((o.kind === 'player' || o.kind === 'creature') && o.hidden)) continue;   // MP-05-08a: a hidden character is shown to nobody else; MP-04-04c: nor a hidden creature
             const os = o.s, dx = os.x - vx, dy = os.y - vy, d2 = dx * dx + dy * dy;
             if (d2 > L2) continue;   // beyond the leave radius: neither stays nor enters
             if (known.has(o)) { kept++; if (o.changed) moves.push(this.moveRow(o)); }
             else if (d2 <= R2) fresh.push([d2, o]);
           }
         }
-        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || (o.kind === 'player' && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
+        if (kept < known.size) for (const o of known.bodies.values()) if (o.realmId !== realm || o.cell < 0 || ((o.kind === 'player' || o.kind === 'creature') && o.hidden) || (o.s.x - vx) ** 2 + (o.s.y - vy) ** 2 > L2) { known.delete(o); this.sink(v, 'actor.leave', { nid: o.nid }); }
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
@@ -563,7 +563,7 @@ export class World {
   /* MP-05-07c: a living pet in the caster's realm, anyone's (magic.js isLiving: a pet is a friend spell's target, and the anchor of an
      area); the friendly spells (heal, cure, boons, Ward of Protection) and the areas' anchors reach it, never a hostile one */
   private petOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && c.pet ? { p: p!, c } : null; }
-  private creatureOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && !c.pet ? { p: p!, c } : null; }   // MP-05-07: no blow, shot or spell of a character reaches a pet (PvP waits for MP-07-00)
+  private creatureOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && !c.pet && !c.hidden ? { p: p!, c } : null; }   // MP-04-04c: a hidden creature cannot be chosen (game.js legalAttack 'You cannot see it.')   // MP-05-07: no blow, shot or spell of a character reaches a pet (PvP waits for MP-07-00)
   /* target(): arm on a creature (nid) or stand down (null). Returns a refusal reason or null. */
   target(characterId: string, nid: number | null): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
@@ -730,7 +730,7 @@ export class World {
   private cleaveFoes(a: Actor, p: Population, t: Creature, reach: number, n: number) {
     const out: Creature[] = [];
     this.host.creaturesNear(a.realmId, t.s.x, t.s.y, 2, o => {
-      if (out.length >= n || o === t || o.dead || o.pet || o.target !== a.nid) return;
+      if (out.length >= n || o === t || o.dead || o.pet || o.hidden || o.target !== a.nid) return;
       if (Math.hypot(o.s.x - a.s.x, o.s.y - a.s.y) > reach + .5 || !p.los(a.s.x, a.s.y, o.s.x, o.s.y)) return;
       out.push(o);
     });
@@ -2888,8 +2888,12 @@ export class World {
       if (b.ch && this.crng() < unveilChance(SF, M, det, b.ch)) { this.reveal(b, REVEAL.found); hit = true; }   // Hiding: the roll
       if (hit) n++;
     }
+    /* MP-04-04c (magic.js unveil): each hidden creature in the radius comes out on MG.revealChance against its difficulty */
+    const mons: Creature[] = []; let m = 0;
+    if (pop) this.host.creaturesNear(a.realmId, x, y, r, c => { if (c.hidden && !c.dead && Math.hypot(c.s.x - x, c.s.y - y) <= r) mons.push(c); });
+    for (const c of mons) if (this.crng() < MG.revealChance(M, det, c.d.diff || 40, 0) && pop!.reveal(c)) { m++; this.stats.creaturesUnveiled++; }
     this.stats.unveiled += n;
-    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, id: sp.id, x: r3(x), y: r3(y), r, unveil: n });
+    this.event(a.realmId, x, y, Object.assign({ k: 'spell', a: a.nid, id: sp.id, x: r3(x), y: r3(y), r, unveil: n }, m ? { mons: m } : {}));
     return null;
   }
   /* game.js reveal: the character is seen again (everyone in view is shown it at the next tick) */
@@ -2930,7 +2934,7 @@ export class World {
   /* game.js TASKS.search: Detecting Hidden checked in 0-100 and learned; on a success every chest trap and mimic within
      SK.detectRadius that the searcher's skill beats is found, for this character only */
   private searchStep(a: Actor) {
-    const SF = this.SF, found: number[][] = [], seen: Actor[] = []; let ok = false, people = 0;
+    const SF = this.SF, found: number[][] = [], seen: Actor[] = [], mons: Creature[] = []; let ok = false, people = 0;
     const why = this.command(a.characterId, () => {
       const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
       const r = SF.SK.check(ch, 'detectinghidden', 0, 100, { rng: this.rng, now: this.now, target: 'search', locks: ch.statLocks }); note(SF, ch, before, 'detectinghidden', r.learn, learned);
@@ -2949,13 +2953,20 @@ export class World {
         if (!SF.SK.detectBeats(det, b.ch ? SF.SK.value(b.ch, 'hiding') : 0, this.rng)) return;
         seen.push(b); people++;
       });
+      /* MP-04-04c (game.js TASKS.search): hidden creatures within the radius whose hiding the search beats (the species' hide, else
+         0.8 of its difficulty) come out */
+      this.near(a.realmId, a.s.x, a.s.y, rad, b => {
+        if (b.kind !== 'creature' || !b.hidden || b.dead) return;
+        if (SF.SK.detectBeats(det, b.d.hide || (b.d.diff || 30) * .8, this.rng)) mons.push(b);
+      });
       return null;
     });
     if (why) return this.endPick(a, why);
     for (const b of seen) { this.reveal(b, REVEAL.found); this.stats.peopleFound++; }
+    const pop = this.populations.get(a.realmId); if (pop) for (const c of mons) if (pop.reveal(c)) this.stats.creaturesFound++;   // MP-04-04c
     a.pick = null;
     const det = SF.SK.value(a.ch, 'detectinghidden');
-    this.sink(a, 'chest', Object.assign({ k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found }, people ? { people } : {}));   // people: hidden characters revealed (MP-05-08a)
+    this.sink(a, 'chest', Object.assign({ k: 'found', ok, r: Math.round(SF.SK.detectRadius(det) * 10) / 10, list: found }, people ? { people } : {}, mons.length ? { mons: mons.length } : {}));   // mons: hidden creatures found (MP-04-04c)   // people: hidden characters revealed (MP-05-08a)
   }
   /* game.js TASKS.disarm: the same chest, still trapped, shut and in reach (SF-QA-027), or nothing happens; Remove Trap checked in
      SK.trapWindow(power) and learned; a success clears the trap, a failure springs it three times in ten */

@@ -11,8 +11,8 @@
      · Unveil (detection, a point on the ground or a character or creature as the anchor): a sweep of MG radius (3 m) around the
        point. An invisible character there loses its veil and is revealed. A character hidden by the Hiding skill is revealed on
        MG.revealChance(M, the caster's Detecting Hidden, its Hiding, its Stealth). The caster is never caught by its own sweep (the
-       release reveals it anyway). Server creatures never hide yet, and hidden floor traps are an offline feature, so online the sweep
-       finds characters only.
+       release reveals it anyway). Hidden creatures (MP-04-04c) come out on MG.revealChance(M, Detecting Hidden, the creature's
+       difficulty or 40, 0); hidden floor traps are an offline feature.
    Both are live state: not saved, as hiding is not. */
 import { ONLINE_EFFECTS } from './magic';
 

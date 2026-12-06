@@ -171,5 +171,26 @@ The camps' trips (`src/ecology.js` `ecoCampTick`, `src/patrols.js`) and creature
   touch only the cells a circle reaches, and every creature is born with all its fields (the trip ones too) so the creature
   code keeps one shape and is not re-compiled. The 120-player step costs less than before trips (about 5 ms against 6.5 ms
   locally; `tests/server/unit/creatures.test.ts`).
-- **Not yet online.** Bandits hide while they lie in wait (creatures have no hidden state online yet); raids on merchants,
-  ambushes, adventurers and expeditions (steps 2 and 4). Tests: `tests/server/unit/camp-trips.test.ts`.
+- **Not yet online.** Raids on merchants, adventurers and expeditions (steps 2 and 4). Tests: `tests/server/unit/camp-trips.test.ts`.
+
+## Step 6, part 3 — hidden creatures and their ambushes (MP-04-04c)
+
+The game's hidden creatures (`m.hidden`: src/ecology.js, src/patrols.js, game.js aiMon, TASKS.search, src/magic.js unveil) run on
+the server in `server/src/world/creatures.ts` (`conceal`, `reveal`, `ambush`) and `world.ts`.
+
+- **Who hides.** A species with `hideChance` (exported with the species: brine smugglers .5, road bandits .3) lies hidden by that
+  chance when it comes into the world and each time it gets home (not out on a trip). Cutpurse Hollow's bandits hide while their
+  lurk trip waits by the road (and a short sortie of a kind that hides while it waits); walking back or the trip ending brings them
+  all out. The roll draws from its own stream (`hiding:<realm>`), so no other dice move. Saved with the population (the game's own
+  row flag); a reload keeps who is hidden.
+- **Unseen.** A hidden creature is in no character's view (`actor.leave`, then nothing, as a hidden character) and cannot be chosen
+  for a blow, a shot or a spell ("No valid target."); a cleave passes it by. At home it keeps still. It still senses characters
+  and may go for one, unseen.
+- **Ambush.** An enemy of characters that is hidden springs on the nearest character (not a ghost, not hidden) within
+  `AMBUSH_RANGE` 2.4 m: it comes out, winds its blow up at once and shouts; those who meet it in the next 1.5 s get the shout with
+  it (`actor.enter` `say: 'Ambush!'`). Out on a trip, the whole party comes out and fights from where it lay.
+- **Found.** Any blow or spell on it (even one that does nothing) brings it out. Detecting Hidden finds one in its radius when
+  `SK.detectBeats(skill, species hide or 0.8 of its difficulty)`; Unveil brings each one in its radius out on
+  `MG.revealChance(Magery, Detecting Hidden, difficulty or 40, 0)`. `chest { k: 'found' }` and the Unveil event carry `mons`.
+  Other creatures sense a hidden one as the game does (`SIM.detect` with `hidden`).
+- Tests: `tests/server/unit/hidden-creatures.test.ts`.
