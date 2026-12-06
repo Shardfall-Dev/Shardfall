@@ -113,16 +113,19 @@ function advTick(e, dt) {
   }
   lifeSeparate(e);
 }
-/* v0.43.2: the stuck watchdog. Away from town, an adventurer that has neither moved 1.5 m nor exchanged a blow for a minute is
-   stuck, whatever its mode says. It happened in long runs: one picks a creature it can see but cannot walk to (wedged, or across
+/* v0.43.2: the stuck watchdog. Away from town, an adventurer that has neither moved 3.5 m nor exchanged a blow for a minute is
+   stuck, whatever its mode says (moved: more than ADV_STUCK_R from where the minute began). It happened in long runs: one picks a creature it can see but cannot walk to (wedged, or across
    water), gives up after 10 s, and at once picks the next one it cannot reach, so the 10 s rule in advFight never ends the fight
    and the path to its hunting ground is cancelled each time before it is found. The first minute it drops the fight, leaves every
    creature it can see alone for two minutes, gives up that hunting ground and heads home; a second minute still stuck and it is
    put back in its town, only where nobody sees it happen (the same rule as advTravel's failed journeys). */
+/* MP-04-02e soak: within ADV_STUCK_R, not 1.5 m: a walker shuttling between two points 1.6 m apart (a path that keeps turning back
+   at the same corner) moved "far enough" at every turn, so the watchdog never fired and it stood there for hours. */
+const ADV_STUCK_R = 3.5;
 function advStuck(e) {
   const A = e.adv, s = A.stuck;
-  if (A.mode === 'town' || A.prep || A.tend || GT - (e.lastCombat ?? -1e9) < 10 || !s || Math.hypot(e.x - s.x, e.y - s.y) > 1.5) {
-    A.stuck = { x: e.x, y: e.y, t: GT, n: s && A.mode !== 'town' && GT - s.t < 120 && Math.hypot(e.x - s.x, e.y - s.y) <= 1.5 ? s.n : 0 }; return false; }
+  if (A.mode === 'town' || A.prep || A.tend || GT - (e.lastCombat ?? -1e9) < 10 || !s || Math.hypot(e.x - s.x, e.y - s.y) > ADV_STUCK_R) {
+    A.stuck = { x: e.x, y: e.y, t: GT, n: s && A.mode !== 'town' && GT - s.t < 120 && Math.hypot(e.x - s.x, e.y - s.y) <= ADV_STUCK_R ? s.n : 0 }; return false; }
   if (GT - s.t < 60) return false;
   s.t = GT; s.n++; ADV.stats.unstuck++;
   const seen = q => P && Math.hypot(q.x - P.x, q.y - P.y) < TIER.radii.a + 10;
