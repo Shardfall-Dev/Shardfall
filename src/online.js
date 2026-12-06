@@ -686,7 +686,7 @@ function owEnter(L, w) {
   ecoSpecies();   // the wildlife species the server may send (deer, hare, bear) have their art data
   ents.unshift(P); P.sw = SF.newSwing(); P.movedAt = -99; P.drawn = false;
   P.hp = you.hp ?? P.hp; P.ghost = !!you.ghost; P.armed = false;
-  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
+  ONW = { L, nid: you.nid, combat: !!(w.authoritative && w.authoritative.combat), items: !!(w.authoritative && w.authoritative.items), economy: !!(w.authoritative && w.authoritative.economy), magic: !!(w.authoritative && w.authoritative.magic), gather: !!(w.authoritative && w.authoritative.gathering), craft: !!(w.authoritative && w.authoritative.crafting), chests: !!(w.authoritative && w.authoritative.chests), pets: !!(w.authoritative && w.authoritative.pets), stealth: !!(w.authoritative && w.authoritative.stealth), trading: !!(w.authoritative && w.authoritative.trade), trade: null, counter: null, uidOf: new Map(), charId: ch.id, world, ctx: Object.assign(SF_MOVEMENT.ctxFor(SF, P), { ghost: !!you.ghost }), ps: { x: you.x, y: you.y, stam: you.stam, sect: you.sect || 0, t: you.t || 0, lastDrain: you.ld ?? -99, sc: you.sc || 0 }, seq: 0, pending: [], batch: [], wasMoving: false,
     remotes: new Map(), hbTick: 0, hbSent: '', corrections: 0, lastErr: 0, acked: you.ack, notice: w.notice, viewRadius: w.world.viewRadius };
   ONW.hbSent = JSON.stringify(P.hotbar.slice(0, ONP.HOTBAR_SLOTS || 12).map(owSlotNorm));   // MP-05-03b: what the server holds now
   $('#cc').hidden = true; document.body.classList.add('online'); owBar(); STEPPER.reset(); try { SFXA.inWorld(); } catch (e) { }
@@ -838,6 +838,7 @@ function owMessage(m) {
   else if (m.type === 'chest') owChestMsg(p);
   else if (m.type === 'fixture') owFixtureMsg(p);
   else if (m.type === 'folk') owFolk(p);
+  else if (m.type === 'trade') owTrade(p);   // MP-06-02
   else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon' && !e.ownedBy) W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
 /* MP-04-02: the townsfolk online (server/src/world/townsfolk.ts). The server walks them through their day; the page draws them as
@@ -1699,6 +1700,59 @@ function owCounterAct(a, d) {
   if (a === 'buy') { const n = Math.floor(+d.n || 1); send(n > 1 ? { op: 'buy', itemDef: d.id, qty: n } : { op: 'buy', itemDef: d.id }); try { snd('loot.coin'); } catch (x) { } }
   if (OW_QUEST_ACTS[a] && d.q) send({ op: 'quest', quest: d.q, act: OW_QUEST_ACTS[a] });   // MP-05-10: the quest panel's Accept, claim and practice-iron buttons
 }
+/* ---------- MP-06-02: secure player trade (docs/server/TRADE.md) ----------
+   Tap another player and press Trade (within 3 m). Both see one window: what each side offers, the gold, and whether each has
+   accepted. The server keeps the offers; nothing leaves a backpack until both accept the same offer, and any change takes both
+   acceptances back. The page only names items by their server id and sends the revision it shows with Accept. */
+const OW_TRADE_ACTS = new Set(['tropen', 'tradd', 'trrem', 'trgold', 'tracc', 'trunacc', 'trcan']);
+function owTradeOpen() {
+  const t = P.sel; if (!t || t.kind !== 'remote') return log('Tap another player, then press Trade.', '#ffb070');
+  if (P.ghost) return log('Ghosts cannot trade.', '#ffb070'); if (t.ghost) return log('You cannot trade with a ghost.', '#ffb070');
+  if (dist(t, P) > 3) return log(`Walk up to ${t.name} to trade.`);
+  owSend('trade', { op: 'open', nid: t.nid });
+}
+function owTrade(p) {
+  const W = ONW;
+  if (p.k === 'open' || p.k === 'state') {
+    const fresh = !W.trade || W.trade.id !== p.id; W.trade = p;
+    if (fresh) { log(`Trading with ${p.with.name}. Nothing changes hands until you both accept.`, '#e8d8b0'); try { snd('ui.open'); } catch (x) { } }
+    if (PANEL !== 'trade') openPanel('trade'); else renderPanel(); return;
+  }
+  if (p.k === 'done') {
+    if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); }
+    const list = l => (l || []).map(i => (i.qty > 1 ? i.qty + ' ' : '') + (SF.ITEMS[i.itemDef] ? SF.ITEMS[i.itemDef].n.toLowerCase() : i.itemDef)).join(', ') || 'nothing';
+    log(`Trade done. You gave ${list(p.gave)} and received ${list(p.got)}.`, '#a0e0a0'); try { snd('loot.coin'); } catch (x) { } return;
+  }
+  if (p.k === 'closed') { if (W.trade && W.trade.id === p.id) { W.trade = null; if (PANEL === 'trade') closePanel(); } log(p.why || 'The trade is cancelled.', '#ffb070'); }
+}
+const owTradeItem = o => Object.assign(SF.newItem(o.itemDef, o.qty), o.props || {});
+function owTradePanel() {
+  const t = ONW && ONW.trade; if (!t) return null;
+  const side = (s, mine) => (s.items.length ? s.items.map(o => { const it = owTradeItem(o); return `<div class="row">${rowIcon(it)}<span class="nm">${esc(iname(it))}</span>${mine ? btn('trrem', 'Take back', { s: o.id }) : ''}</div>`; }).join('') : '<p class="note">Nothing yet.</p>')
+    + `<div class="row"><span class="nm">${s.gold} gold</span></div>` + `<p class="note">${s.ok ? '✔ Accepted' : 'Not accepted yet'}</p>`;
+  const offered = new Set(t.mine.items.map(o => o.id)), have = SF.count(P.pack, 'gold');
+  const pack = P.pack.items.filter(i => i.sid && i.id !== 'gold' && SF.ITEMS[i.id] && SF.ITEMS[i.id].trade && !offered.has(i.sid))
+    .map(i => `<div class="row">${rowIcon(i)}<span class="nm">${esc(iname(i))}</span>${SF.ITEMS[i.id].stack && i.qty > 1 ? btn('tradd', 'Offer 1', { s: i.sid, one: 1 }) : ''}${btn('tradd', i.qty > 1 ? 'Offer all' : 'Offer', { s: i.sid })}</div>`).join('') || '<p class="note">Nothing else in your backpack can be traded.</p>';
+  const h = `<p class="note">Nothing changes hands until you both accept the same offer. Any change takes both acceptances back.</p>`
+    + `<div class="sec">${esc(t.with.name)} offers</div>${side(t.theirs, false)}`
+    + `<div class="sec">You offer</div>${side(t.mine, true)}`
+    + `<div class="row"><span class="nm">Gold to offer (you carry ${have})</span><input id="trgold" type="number" min="0" max="${have}" step="1" value="${t.mine.gold}" style="width:6em">${btn('trgold', 'Set', {})}</div>`
+    + `<div class="acts">${t.mine.ok ? btn('trunacc', 'Undo accept', {}) : btn('tracc', 'Accept', {}, 'ac')}${btn('trcan', 'Cancel trade', {})}</div>`
+    + `<div class="sec">Your backpack</div>${pack}`;
+  return ['Trade with ' + t.with.name, h];
+}
+PANELS.trade = owTradePanel;
+function owTradeAct(a, d) {
+  if (a === 'tropen') return owTradeOpen();
+  const t = ONW.trade; if (!t) { if (PANEL === 'trade') closePanel(); return; }
+  const send = p => owSend('trade', Object.assign({ id: t.id }, p));
+  if (a === 'close' || a === 'trcan') { send({ op: 'cancel' }); return; }
+  if (a === 'tradd') { const it = P.pack.items.find(i => i.sid === d.s); if (!it) return; send(d.one ? { op: 'add', item: d.s, qty: 1 } : { op: 'add', item: d.s }); return; }
+  if (a === 'trrem') { send({ op: 'remove', item: d.s }); return; }
+  if (a === 'trgold') { const el = $('#trgold'), g = Math.floor(+(el && el.value) || 0); if (!(g >= 0)) return; send({ op: 'gold', gold: g }); return; }
+  if (a === 'tracc') { send({ op: 'accept', rev: t.rev }); return; }
+  if (a === 'trunacc') { send({ op: 'unaccept' }); return; }
+}
 /* ---------- MP-05-10: the optional quests online (docs/server/QUESTS.md) ----------
    The server keeps each character's quest state and is told nothing but Accept / claim / more at the giver; the game's own quest
    blocks, journal, tracker and guide arrow draw from Q().guild, which mirrors what the server sent. */
@@ -1906,6 +1960,7 @@ document.addEventListener('click', e => {
   if (fb && ONW.gather && (fb.dataset.a === 'skin' || (fb.dataset.a === 'abil' && fb.dataset.id === 'camp'))) { e.preventDefault(); e.stopImmediatePropagation(); try { if (fb.dataset.a === 'skin') owCarve(); else owCamp(); } catch (x) { console.error(x); } return; }   // MP-05-04b / MP-05-05b
   if (fb && ONW.items && fb.dataset.a === 'abil' && fb.dataset.id === 'poison') return;   // MP-05-02c: the Poisoning panel draws (the game's own handler opens it)
   if (fb && ONW.items && fb.dataset.a === 'poisonapply') { e.preventDefault(); e.stopImmediatePropagation(); try { owPoisonApply(fb.dataset); } catch (x) { console.error(x); } return; }
+  if (fb && ONW.trading && (OW_TRADE_ACTS.has(fb.dataset.a) || (fb.dataset.a === 'close' && PANEL === 'trade' && ONW.trade))) { e.preventDefault(); e.stopImmediatePropagation(); try { owTradeAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }   // MP-06-02: the trade window (its × cancels the trade)
   if (fb && ONW.economy && OW_COUNTER_ACTS.has(fb.dataset.a)) { e.preventDefault(); e.stopImmediatePropagation(); try { owCounterAct(fb.dataset.a, fb.dataset); } catch (x) { console.error(x); } return; }
   if (fb && ONW.items && OW_UI.has(fb.dataset.a)) return;   // drawing only: the game's own handler runs
   if (fb && ONW.magic && fb.dataset.a === 'mgate') { e.preventDefault(); e.stopImmediatePropagation(); try { owStepGate(); } catch (x) { console.error(x); } return; }   // MP-05-06b: Rune Gate's 'Step through'

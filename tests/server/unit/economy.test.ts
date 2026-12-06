@@ -52,7 +52,7 @@ test('protocol v6+: counter commands are validated; a price or an amount of gold
   for (const p of [{ op: 'steal', at: 3 }, { op: 'open' }, { op: 'open', at: 0 }, { op: 'open', at: 'banker' }, { op: 'buy', at: 3 }, { op: 'buy', at: 3, itemDef: 'Bandage!' }, { op: 'buy', at: 3, itemDef: 'bandage', price: 0 },
     { op: 'sell', at: 3, item: id, gold: 999 }, { op: 'sell', at: 3 }, { op: 'sell', at: 3, item: 'sword' }, { op: 'buy', at: 3, itemDef: 'bandage', qty: 0 }, { op: 'buy', at: 3, itemDef: 'bandage', qty: 2.5 }, { op: 'withdraw', at: 3 }, { op: 'depositworn', at: 3 }])
     assert.equal(ok(p).ok, false, JSON.stringify(p));
-  assert.equal(P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'trade', p: {} })).ok, false, 'player trading stays reserved');
+  assert.equal(P.parseClient(JSON.stringify({ v: P.PROTOCOL_VERSION, type: 'trade', p: {} })).ok, false, 'a trade message needs its op (MP-06-02: trade is a client message now)');
   assert.ok(P.SERVER.includes('counter'));
 });
 

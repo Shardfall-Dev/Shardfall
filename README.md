@@ -185,6 +185,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 
 
 
+## vNEXT — Online: secure trade between players (MP-06-02)
+
+Players can trade with each other online, the classic secure-trade way (`docs/server/TRADE.md`):
+
+- Tap another player within 3 m and press **Trade**: both get one window with what each side offers, the gold, and whether each has accepted. Offer backpack items (all of a stack or one), take them back, set the gold; nothing leaves anyone's backpack until both accept the same offer, and any change takes both acceptances back.
+- The server completes it in one step with the game's own conserving transfer and the receiver's carrying capacity; if anything does not fit, nothing moves. Both characters and one economy journal row (op `trade`) are written in one database transaction, and both are told when it is saved; until then neither trader's writes can land without the other's.
+- A trade ends with nothing moved on Cancel, death, a lost connection, walking apart or five idle minutes. The `trade` message, reserved until now, is a client message (`shared/protocol.js`). Tests `tests/server/unit/trade.test.ts`, `tests/server/trade.test.ts`.
+
 ## v0.216 — Online: Mynoc's fetch round, drill and ore runs (MP-04-02f)
 
 Mynoc's townsfolk keep their routines online (`docs/server/TOWNSFOLK.md` "Mynoc's routines"):

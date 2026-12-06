@@ -16,7 +16,7 @@ and never a saved change without its row.
 | `tx_id` | the transaction id (primary key; writing the same row again is a no-op, so a retried write is harmless) |
 | `seq` | the order rows were committed in |
 | `realm_id`, `at`, `written_at` | the realm; when it happened in the world; when it was committed |
-| `op` | what happened: `counter.buy`, `counter.sell`, `counter.train`, `counter.deposit`, `counter.depositgold`, `counter.depositworn`, `counter.withdraw`, `item.drop`, `item.take`, `item.takeall`, `death`, `loot`, `decay`, `starter`, `purge`, `opening`, `reconcile` |
+| `op` | what happened: `counter.buy`, `counter.sell`, `counter.train`, `counter.deposit`, `counter.depositgold`, `counter.depositworn`, `counter.withdraw`, `item.drop`, `item.take`, `item.takeall`, `trade` (MP-06-02: a move between two characters, gold 0, written with both), `death`, `loot`, `decay`, `starter`, `purge`, `opening`, `reconcile` |
 | `actor` | the character that did it (no foreign key: the journal outlives a purge) |
 | `request_id` | the command's retry key (a request id of 16-64 printable ASCII characters; any other id is not kept), or null |
 | `category` | the source or sink, when the money supply changed (below), else null |
