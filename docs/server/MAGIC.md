@@ -232,15 +232,16 @@ summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishC
   bolt stop where it reaches and they can see: the same hit roll, then the bolt as spell damage at the spell's circle, halved
   when resisted (`combat { k: 'bolt' }` then the usual `hit` / `miss` with `spell`). It lasts `4 × Magery` s.
 - A **wild** summon ignores orders and picks its own victim every 2 s: within 6 m, the highest Tactics (Spirit Blades; a creature's
-  attack) or Intelligence (Aether Vortex), then the nearest. Online it picks creatures and **its own caster only**, never another
-  character or anyone's pet, until the PvP contract (MP-07-00); against its caster it strikes like a creature (armour, parry,
-  Rebounding Armor). The vortex's wounding blows poison (tier 2) one time in four. It lasts 90 s.
-- What a summon strikes turns on it, as on a pet; what it kills leaves remains credited to its caster. No character's blow, shot or
-  spell reaches a summon (as pets). A summon at 0 is gone (`combat { k: 'pet', ph: 'died' }` to the owner).
+  attack) or Intelligence (Aether Vortex), then the nearest: any creature or pet, its own caster, and (the PvP law, part 3c) any
+  other character not hidden, as offline; against a character it strikes like a creature (armour, parry, Rebounding Armor), and
+  against anyone but its caster that is its caster's attack under the law (never at a Greenhand, never a Greenhand's summon). The vortex's wounding blows poison (tier 2) one time in four. It lasts 90 s.
+- What a summon strikes turns on it, as on a pet; what it kills leaves remains credited to its caster. A character's blow, shot or
+  harmful spell reaches someone else's summon as it does their pet (an attack on its caster: `docs/design/PVP_LAW.md` part 3c). A summon at 0 is gone (`combat { k: 'pet', ph: 'died' }` to the owner).
 - **Banish Summon** (`dispel`, names a summon by nid) and **Mass Banishment** (`area_dispel`, an anchor nid or a point; every summon
   within 3 m): `MG.banishChance(M, difficulty, mass)` each (+0.10 for the mass spell). Everyone in view sees `combat { k: 'spell',
   …, banished: [nid…], held: [nid…] }` and `combat { k: 'banished', t, why: 'banished' }` as each goes; a time-out is `why: 'faded'`.
-  Until MP-07-00 they reach only **your own** summons ("Only your own summons can be banished for now").
+  They reach anyone's summons; banishing someone else's is an attack on its caster under the law, whether it goes or holds (the PvP
+  law, part 3c; never a Greenhand's, nor by one).
 - Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
 - Tests `tests/server/unit/summons-spells.test.ts`.
 

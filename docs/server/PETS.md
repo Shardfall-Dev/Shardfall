@@ -32,7 +32,8 @@ Online, Animal Taming and pets are the server's. The rules are the offline game'
   proc, gain or wear). A creature it strikes turns on it. A kill leaves remains as any kill does, credited to the owner.
 - A pet that dies is gone (no remains), as offline. `pet { op: 'release', nid }` lets one go for good.
 - A pet heals half a point a second once it has not been hurt for 6 s.
-- No character's blow, arrow or spell reaches a pet (not your own, not someone else's): the PvP contract (MP-07-00) decides that.
+- Someone else's pet may be struck, shot and cursed, and a pet may be set on another character or another's pet: the PvP law,
+  part 3c (`docs/design/PVP_LAW.md`). Harm to a pet is an attack on its owner; a pet's harm is its owner's attack. Never your own.
 
 ## Saved with the character
 
@@ -87,8 +88,8 @@ On the offline rules (`src/magic.js`: a 'friend' spell takes yourself, a pet or 
   most), Cure Venom (its creature poison), the stat boons and Ward of Protection (on the pet's `c.mg`, its population's clock, not
   saved). A pet can be the anchor of an area spell (Circle of Cure takes it in, as it always did; Circle of Protection now wards the
   pets inside along with the characters, `warded` lists both). Code: `World.petOf`, `FRIEND_TGT` in `world.ts`.
-- **Hostile spells never reach a pet** ("cannot be cast on a pet", the spell stays held), and the hostile areas leave pets out, as
-  before, until the PvP contract (MP-07-00).
+- **Hostile spells never reach your own pet** ("cannot be cast on your own pet", the spell stays held), and your hostile areas
+  leave your own pets out. Someone else's pet takes them as an attack on its owner (the PvP law, part 3c).
 - **In fights between creatures** (`beastBlow`'s `mx`): the defender's Ward of Protection adds to its armour, a pet's or a wild
   creature's (offline `magicArmor` on any creature); a wild striker's dexterity and strength boons or hexes move its aim and
   blows (offline `monAcc` / `monRaw`, kind 'mon' only, so a pet's own stat boons do not change its blows, as offline).

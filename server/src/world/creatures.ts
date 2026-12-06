@@ -110,6 +110,12 @@ export interface CreatureHost {
   /* MP-05-07: a pet's owner (null: not in the world, or a ghost), and a pet's blow at a creature (resolved by the world) */
   petOwner?(c: Creature): PlayerView | null;
   petStrikes?(c: Creature, t: Creature): void;
+  /* the PvP law, part 3c (docs/design/PVP_LAW.md): where a character or someone else's pet that a pet or a controlled summon was set on
+     stands (null: no longer a lawful, living, seen foe), a pet's blow at it (resolved by the world: the owner answers for it), and any
+     harm that reaches a pet (Population.hurt hands it over: the law, the pet's own death; never remains, so always false) */
+  petFoe?(c: Creature, nid: number): { x: number; y: number } | null;
+  petStrikesFoe?(c: Creature, nid: number): void;
+  petHurt?(c: Creature, dmg: number, from: PlayerView): boolean;
   /* MP-05-06b, the summons (conjure.ts): a wild summon's next victim (a creature's or its caster's nid, 0: none), whether that victim
      still counts, and a summon's blow ('melee') or bolt ('ranged') at a creature or at its caster (resolved by the world) */
   conjuredPick?(c: Creature): number;
@@ -906,7 +912,9 @@ export class Population {
     return true;
   }
   hurt(c: Creature, dmg: number, from: PlayerView): boolean {
-    if (c.dead) return false; c.lastHurt = this.t; c.seenAt = this.t;
+    if (c.dead) return false;
+    if (c.pet && this.host.petHurt) return this.host.petHurt(c, dmg, from);   // the PvP law, part 3c: a pet is its owner's, never the wild's
+    c.lastHurt = this.t; c.seenAt = this.t;
     if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
     c.hp -= dmg;
@@ -977,18 +985,21 @@ export class Population {
     const pt = c.pet!, d = c.d, o = this.host.petOwner ? this.host.petOwner(c) : null;
     let t = pt.order === 'attack' ? this.byNid.get(pt.tgt) : undefined;
     if (t && (t.dead || t.pet)) t = undefined;
-    if (pt.order === 'attack' && !t) { pt.order = 'follow'; pt.tgt = 0; }
-    const goal = t ? t.s : pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
+    const foe = pt.order === 'attack' && !t && this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;   // the PvP law, part 3c: a character or another's pet
+    if (pt.order === 'attack' && !t && !foe) { pt.order = 'follow'; pt.tgt = 0; }
+    const ts = t ? t.s : foe;
+    const goal = ts ? ts : pt.order === 'stay' || !o ? null : { x: o.s.x + PET.follow.dx, y: o.s.y + PET.follow.dy };
     if (goal) {
       const dd = Math.hypot(goal.x - c.s.x, goal.y - c.s.y), held = !!(c.rootUntil && c.rootUntil > this.t);
-      if (!t && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
+      if (!ts && o && Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y) > PET.follow.catchUp && !held) {   // stairs, a recall: it is beside you again
         const at = this.petStand(goal.x, goal.y) ? goal : o.s; c.s.x = at.x; c.s.y = at.y; c.act = 'following';
-      } else if (dd > (t ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.stepTo(c, goal.x, goal.y, d.speed); c.act = t ? 'attacking' : 'following'; }
-      else { if (t) this.face(c, t.s.x, t.s.y); c.act = t ? 'attacking' : 'following'; }
+      } else if (dd > (ts ? (d.reach || 1.2) * .9 : PET.follow.near)) { this.stepTo(c, goal.x, goal.y, d.speed); c.act = ts ? 'attacking' : 'following'; }
+      else { if (ts) this.face(c, ts.x, ts.y); c.act = ts ? 'attacking' : 'following'; }
     } else c.act = pt.order === 'stay' ? 'staying' : 'waiting';
-    c.state = t ? 'stalk' : 'idle'; c.target = 0;
-    if (t && this.t >= pt.ready && Math.hypot(t.s.x - c.s.x, t.s.y - c.s.y) <= (d.reach || 1.2) + .2 && this.los(c.s.x, c.s.y, t.s.x, t.s.y)) {
-      pt.ready = this.t + (d.rec || 1.2) + .4; this.stats.strikes++; if (this.host.petStrikes) this.host.petStrikes(c, t);
+    c.state = ts ? 'stalk' : 'idle'; c.target = 0;
+    if (ts && this.t >= pt.ready && Math.hypot(ts.x - c.s.x, ts.y - c.s.y) <= (d.reach || 1.2) + .2 && this.los(c.s.x, c.s.y, ts.x, ts.y)) {
+      pt.ready = this.t + (d.rec || 1.2) + .4; this.stats.strikes++;
+      if (t) { if (this.host.petStrikes) this.host.petStrikes(c, t); } else if (this.host.petStrikesFoe) this.host.petStrikesFoe(c, pt.tgt);
     }
     if (c.hp < c.max && this.t - c.lastHurt > PET.calm && !c.poison) c.hp = Math.min(c.max, c.hp + PET.regen * STEP);
   }
@@ -1002,8 +1013,8 @@ export class Population {
       if (this.t >= sm.retarget || !sm.tgt || !look || !look(c, sm.tgt)) { sm.tgt = this.host.conjuredPick ? this.host.conjuredPick(c) : 0; sm.retarget = this.t + CONJURE.retarget; }
       if (sm.tgt && look) { tp = look(c, sm.tgt); if (tp) tn = sm.tgt; else sm.tgt = 0; }
     } else if (pt.order === 'attack') {
-      const t = this.byNid.get(pt.tgt);
-      if (t && !t.dead && !t.pet) { tn = t.nid; tp = t.s; } else { pt.order = 'follow'; pt.tgt = 0; }
+      const t = this.byNid.get(pt.tgt), foe = t && !t.dead && !t.pet ? null : this.host.petFoe ? this.host.petFoe(c, pt.tgt) : null;   // the PvP law, part 3c: or a character, or another's pet
+      if (t && !t.dead && !t.pet) { tn = t.nid; tp = t.s; } else if (foe) { tn = pt.tgt; tp = foe; } else { pt.order = 'follow'; pt.tgt = 0; }
     }
     const reach = c.d.reach || CONJURE.reach, rng = sm.ranged ? sm.ranged[3] : 0, dd = tp ? Math.hypot(tp.x - c.s.x, tp.y - c.s.y) : 0;
     const sees = !!tp && this.los(c.s.x, c.s.y, tp.x, tp.y);

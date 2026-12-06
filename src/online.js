@@ -1177,7 +1177,7 @@ function owRelease(t) {
 }
 function owReleaseSel() {   // a second tap on the spell: release at the selection (the mends on yourself when nothing is selected)
   const sp = P.held.sp; if (sp.tgt === 'ghost') { const gs = P.sel && P.sel.kind === 'remote' && P.sel.ghost ? P.sel : null; if (gs) return owRelease(gs); return log(`Select a ghost within 2 m for ${sp.n}.`, '#ffb070'); }   // MP-05-06b: Restore Life
-  const s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor')) || (P.sel.kind === 'pet' && P.sel.online && OW_PET_TGT.has(sp.tgt))) && !P.sel.ghost ? P.sel : null;   // MP-05-07c: your pet takes the friendly spells
+  const s = P.sel && P.sel !== P && (P.sel.kind === 'mon' || P.sel.kind === 'remote' || (P.sel.summon && (sp.tgt === 'summon' || sp.tgt === 'anchor')) || (P.sel.kind === 'pet' && P.sel.online && (OW_PET_TGT.has(sp.tgt) || (P.sel.foreign && sp.tgt === 'living')))) && !P.sel.ghost ? P.sel : null;   // MP-05-07c: your pet takes the friendly spells; part 3c: another's summon the harmful ones
   if (s && sp.tgt !== 'rune' && !OW_POINT_TGT.has(sp.tgt) && !OW_CHEST_TGT.has(sp.tgt)) return owRelease(s); if (sp.tgt === 'friend' || sp.tgt === 'self' || sp.tgt === 'anchor' || sp.tgt === 'rune' || OW_POINT_TGT.has(sp.tgt) || OW_CHEST_TGT.has(sp.tgt)) return owRelease(P);   // the mends, the cures and Circle of Cure: on yourself
   log(`Select a living creature for ${sp.n}.`, '#ffb070');
 }
@@ -1186,7 +1186,7 @@ function owHeldTap(hits, w) {
   if (!P.held) return false; if (P.held.sp.tgt === 'rune' || OW_POINT_TGT.has(P.held.sp.tgt) || OW_CHEST_TGT.has(P.held.sp.tgt)) { owRelease(P); return true; }   // MP-05-06b: the rune panel, or a point (owTap's AIM takes ground taps first)
   const tg = P.held.sp.tgt;
   if (tg === 'ghost') { const gh = hits.find(e => e.kind === 'remote' && e.ghost); if (gh) owRelease(gh); else log(`${P.held.sp.n} needs a ghost within 2 m. The spell is still held.`, '#ffb070'); return true; }   // MP-05-06b: Restore Life
-  const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && OW_PET_TGT.has(tg)));   // MP-05-06b: the banishings name a summon
+  const t = tg === 'summon' ? hits.find(e => e.summon && e.hp > 0) : hits.find(e => (e.kind === 'mon' && e.hp > 0) || (e.kind === 'remote' && !e.ghost) || (tg === 'anchor' && e.summon && e.hp > 0) || (e.kind === 'pet' && e.online && e.hp > 0 && (OW_PET_TGT.has(tg) || (e.foreign && tg === 'living'))));   // MP-05-06b: the banishings name a summon; part 3c: another's summon takes a harmful spell
   if (t) { owRelease(t); return true; }
   if (tg === 'summon') { log('Only a summoned creature can be banished. The spell is still held.', '#ffb070'); return true; }
   if (Math.hypot(w.x - P.x, w.y - P.y) < .7) { owRelease(P); return true; }
@@ -1578,7 +1578,9 @@ function owPetCmd(c) {
   const mine = ents.filter(e => e.kind === 'pet' && e.online && !e.gone && !e.foreign && !(c !== 'dismiss' && e.summon && e.summon.wild)); if (!mine.length) return;   // MP-05-06b: someone else's summon is drawn as a pet but is not yours; a wild one hears nobody
   const one = P.sel && P.sel.kind === 'pet' && !P.sel.foreign ? P.sel : null;
   if (c === 'dismiss') { const p = one || mine[0]; return owSend('pet', { op: 'release', nid: p.nid }); }
-  if (c === 'attack') { if (!P.sel || P.sel.kind !== 'mon' || P.sel.ownedBy) return log('Select a creature for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', { op: 'attack', at: P.sel.nid }); }
+  if (c === 'attack') {   // the PvP law, part 3c: a creature, another character or someone else's pet (the server judges the law)
+    const t = P.sel, ok = t && t !== P && ((t.kind === 'mon' && t.online) || (t.kind === 'remote' && !t.ghost) || owTheirPet(t));
+    if (!ok) return log('Select a creature or someone for your pets to attack.'); say(P, 'Attack!'); return owSend('pet', { op: 'attack', at: t.nid }); }
   say(P, c === 'follow' ? 'Heel.' : 'Stay.'); owSend('pet', one ? { op: c, nid: one.nid } : { op: c });
 }
 function owPetNews(p, t) {
@@ -1859,8 +1861,10 @@ function owToggleArm() {
   if (!ONW || !ONW.combat) return; if (P.ghost) return log('You cannot fight now.', '#ffb070');
   if (P.armed) { P.armed = false; owSend('target', { nid: null }); log('Attack disarmed.'); refreshHud(); return; }
   if (P.sel && P.sel.kind === 'remote' && ONW.remotes.get(P.sel.nid) === P.sel) return owArmPlayer(P.sel);   // the PvP law: another character, chosen on purpose
+  if (P.sel && owTheirPet(P.sel) && ONW.remotes.get(P.sel.nid) === P.sel) return owArmPet(P.sel);   // the PvP law, part 3c: someone else's pet, chosen on purpose
   let t = P.sel && P.sel.kind === 'mon' && P.sel.online && ONW.remotes.get(P.sel.nid) === P.sel ? P.sel : null;
-  if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
+  /* aim assist never picks someone's pet (part 3c) */
+  if (!t) { let bd = 15; for (const e of ONW.remotes.values()) { if (e.kind !== 'mon' || e.ownedBy || !(e.hp > 0)) continue; const d = dist(e, P); if (d < bd && los(P, e)) { bd = d; t = e; } } }
   if (!t) return log('No creature in sight to attack.', '#ffb070');
   P.sel = t; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();   // arming takes the combat stance (war mode), on the server too
 }
@@ -1870,6 +1874,17 @@ function owArmPlayer(t) {
   if (t.ghost) return log('No valid target.', '#ffb070');
   { const no = SF_GREENHAND.harmRefusal(ghActive(), !!t.gh); if (no) return log(no, '#ffb070'); }
   if ((t.noto || 'innocent') === 'innocent' && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirm(String(t.name).split(',')[0]), '#ffb070'); }
+  P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
+}
+/* the PvP law, part 3c: someone else's pet or summon (another's tamed pet is drawn as a creature with its owner's name, another's
+   summon as a pet marked foreign). Striking it is an attack on its owner, so an innocent owner's pet asks once, as a person does. */
+const owTheirPet = e => !!e && e.online && !!e.ownedBy && e.ownedBy !== ONW.charId && (e.kind === 'mon' || (e.kind === 'pet' && e.foreign));
+const owOwnerOf = t => { for (const e of ONW.remotes.values()) if (e.kind === 'remote' && e.characterId === t.ownedBy) return e; return null; };
+function owArmPet(t) {
+  if (!(t.hp > 0)) return log('No valid target.', '#ffb070');
+  const o = owOwnerOf(t), on = t.name.replace(/'s .*$/, ''), pn = t.name.replace(/^.*?'s /, '');
+  if (o) { const no = SF_GREENHAND.harmRefusal(ghActive(), !!o.gh); if (no) return log(no, '#ffb070'); }
+  if ((!o || (o.noto || 'innocent') === 'innocent') && !(P.armConfirm && P.armConfirm.t === t && GT < P.armConfirm.until)) { P.armConfirm = { t, until: GT + 4 }; return log(SF_LAW.LINES.confirmPet(on, pn), '#ffb070'); }
   P.armConfirm = null; t.nameUntil = GT + 3; P.war = true; P.drawn = true; P.armed = true; ONW.warAt = performance.now(); owSend('target', { nid: t.nid }); log('Attack armed on ' + t.name + '.'); refreshHud();
 }
 /* a tap online: select a creature or person under the finger (the offline tap does much more; online only selection exists) */

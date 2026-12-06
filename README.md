@@ -186,6 +186,15 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — The law online, part 3c: pets and summons against people
+
+Pets and summons now fight under the law online (`docs/design/PVP_LAW.md` part 3c).
+
+- A pet or a controlled summon can be set on another character or on someone else's pet; a wild summon picks any creature, pet or person near it, as offline. Its blows are its owner's attack: a crime against an innocent, the victim told ("Brann's bear is attacking you!"), the harm counted for a murder report.
+- Someone else's pet or summon can be struck, shot and cursed, and the areas, walls and flasks catch it (never your own pets). That is an attack on its owner, who may then fight back lawfully. Banishing someone else's summon is too. A pet killed is gone without remains and is never a murder. The page asks once before arming on an innocent's pet; aim assist never picks someone's pet.
+- A Greenhand's pets harm no one and are harmed by no one; a Greenhand sets a pet on no one and is no summon's victim.
+- Tests: `tests/server/unit/pvp-pets.test.ts`; the pet, pet-spell and summon tests that expected pets and other people to be left out now expect the law.
+
 ## vNEXT — The law online, part 3b: areas, fields, flasks, traps and weapon effects against people
 
 Everything that harms by touch or by blast now reaches other characters online, under the law (`docs/design/PVP_LAW.md` part 3b).

@@ -309,7 +309,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -349,6 +349,7 @@ export class World {
       creatureStrikes: (c, nid, dmg, magic) => { const pc = this.petLive.get(nid); if (pc) this.creatureHitsPet(c, pc, dmg); else this.creatureHits(c, nid, dmg, magic); },
       petOwner: c => { const a = c.pet && this.actors.get(c.pet.owner); return a && a.realmId === c.realmId && !a.ghost ? a : null; },
       petStrikes: (c, t) => this.petHits(c, t),
+      petFoe: (c, nid) => this.petFoe(c, nid), petStrikesFoe: (c, nid) => this.petStrikesFoe(c, nid), petHurt: (c, dmg, from) => this.petHurt(c, dmg, from),   // the PvP law, part 3c
       conjuredPick: c => this.conjuredPick(c),
       conjuredVictim: (c, nid) => this.conjuredVictim(c, nid),
       conjuredStrikes: (c, nid, how) => this.conjuredHits(c, nid, how),
@@ -611,15 +612,25 @@ export class World {
   /* MP-05-07c: a living pet in the caster's realm, anyone's (magic.js isLiving: a pet is a friend spell's target, and the anchor of an
      area); the friendly spells (heal, cure, boons, Ward of Protection) and the areas' anchors reach it, never a hostile one */
   private petOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && c.pet ? { p: p!, c } : null; }
-  private creatureOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && !c.pet && !c.hidden ? { p: p!, c } : null; }   // MP-04-04c: a hidden creature cannot be chosen (game.js legalAttack 'You cannot see it.')   // MP-05-07: no blow, shot or spell of a character reaches a pet (PvP waits for MP-07-00)
+  private creatureOf(a: Actor, nid: number) { const p = this.populations.get(a.realmId); const c = p && p.byNid.get(nid); return c && !c.dead && !c.pet && !c.hidden ? { p: p!, c } : null; }   // MP-04-04c: a hidden creature cannot be chosen (game.js legalAttack 'You cannot see it.')
+  /* the PvP law, part 3c: someone else's living pet or summon (never your own: harming it is an attack on its owner under the law) */
+  private foreignPet(a: Actor, nid: number) { const t = this.petOf(a, nid); return t && t.c.pet!.owner !== a.characterId ? t : null; }
+  /* what a character may strike, shoot or curse: a wild creature, or someone else's pet */
+  private foeOf(a: Actor, nid: number) { return this.creatureOf(a, nid) || this.foreignPet(a, nid); }
+  /* the Greenhand standing between whoever would harm a pet and the pet's owner (shared/greenhand.js): a refusal line, or null */
+  private petShield(by: Actor | null, c: Creature): string | null { const o = this.actors.get(c.pet!.owner); return GH.harmRefusal(by ? GH.active(by.gh) : false, o ? GH.active(o.gh) : false) || null; }
+  /* an area, a wall or a flask leaves this pet alone: its maker's own pets, and wherever the Greenhand standing forbids the harm */
+  private petSpared(by: Actor | null, c: Creature) { return !!c.pet && ((!!by && c.pet.owner === by.characterId) || !!this.petShield(by, c)); }
   /* target(): arm on a creature (nid) or stand down (null). Returns a refusal reason or null. */
   target(characterId: string, nid: number | null): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch) return 'Combat is not available.';
     if (nid === null) { a.armed = 0; return null; }
     if (a.ghost) return 'You cannot fight now.';
     const pv = this.creatureOf(a, nid) ? null : this.characterOf(a, nid);   // PvP: another character (docs/design/PVP_LAW.md)
-    if (!pv && !this.creatureOf(a, nid)) return 'No valid target.';
+    const pp = pv || this.creatureOf(a, nid) ? null : this.foreignPet(a, nid);   // the PvP law, part 3c: someone else's pet
+    if (!pv && !pp && !this.creatureOf(a, nid)) return this.petOf(a, nid) ? 'You would not attack your own pet.' : 'No valid target.';
     if (pv) { const no = GH.harmRefusal(GH.active(a.gh), GH.active(pv.gh)); if (no) return no; }   // the Greenhand standing (shared/greenhand.js)
+    if (pp) { const no = this.petShield(a, pp.c); if (no) return no; }
     const w = weaponOf(this.SF, a.ch).w; if (w.ammo && !this.SF.count(a.ch.pack, w.ammo)) return 'You have no ' + w.ammo + 's.';
     a.armed = nid; a.war = true; return null;   // arming takes the combat stance, as in the game (owToggleArm)
   }
@@ -642,8 +653,9 @@ export class World {
     if (!a.armed) return;
     if (!a.war) { a.armed = 0; return; }   // no swing from peace (CLAUDE.md, war mode)
     { const v = this.characterOf(a, a.armed); if (v) return this.pvpSwing(a, v, w); }   // PvP: a character's swing at another (docs/design/PVP_LAW.md)
-    const t = this.creatureOf(a, a.armed);
+    const t = this.foeOf(a, a.armed);
     if (!t) { a.armed = 0; return; }
+    if (t.c.pet) { const no = this.petShield(a, t.c); if (no) { a.armed = 0; this.sink(a, 'combat', { k: 'refused', what: 'attack', reason: no }); return; } }   // the PvP law, part 3c: a standing can begin after arming
     const { p, c } = t, dd = Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y);
     if (!a.sw.ready || dd > w.reach + .05 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) return;   // out of reach or sight: stays armed, the swing waits
     if (w.ammo) {   // game.js swingAt for a bow: stand still to aim, one projectile per release, hit or miss
@@ -836,7 +848,7 @@ export class World {
       if (sh.at > now) { keep.push(sh); continue; }
       const a = sh.a; if (!this.actors.has(a.characterId) || a.ghost) continue;
       if (sh.pvp) { this.pvpArrow(a, sh); continue; }   // PvP: an arrow at a character
-      const t = this.creatureOf(a, sh.nid); if (!t) continue;
+      const t = this.foeOf(a, sh.nid); if (!t) continue;   // the PvP law, part 3c: or someone else's pet
       const { p, c } = t;
       if (Math.hypot(a.s.x - sh.x0, a.s.y - sh.y0) > this.SF.ARCHERY.drift) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'wide', a: a.nid, t: c.nid }); continue; }
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > sh.reach + .5 || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.unproc(a, sh.r); this.event(a.realmId, c.s.x, c.s.y, { k: 'blocked', a: a.nid, t: c.nid }); continue; }
@@ -848,7 +860,7 @@ export class World {
      cooldown it armed is given back */
   private unproc(a: Actor, r: SwingResult | PvpResult | null) { if (!r) return; if (!r.proc) return; const cd = this.procCd(a); if (r.procPrev === undefined) delete cd[r.proc]; else cd[r.proc] = r.procPrev; r.proc = null; }
   /* a creature's blow lands (or misses) on a character */
-  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number) {
+  private creatureHits(c: Creature, nid: number, dmg?: number[], magic?: number, from?: Actor | null) {   // from: the owner who answers for a pet's or summon's blow (the PvP law, part 3c)
     const a = this.byNid.get(nid); if (!a || a.kind !== 'player' || !a.ch || a.ghost) return;
     /* MP-05-06 (game.js magicStrike): a creature's spell (a lich's or a boss's magic bolt, the ash wisp's fire) always lands; it is
        half the roll, halved again if the character's Resisting Spells resists it */
@@ -857,7 +869,7 @@ export class World {
       const m = creatureSpell(this.SF, c.d, dmg || c.d.dmg || [1, 1], circle, a.ch, this.crng, this.now);
       a.lastCombat = this.now; const hpAfter = Math.max(0, Math.ceil(a.hp - m.dmg));
       this.event(a.realmId, a.s.x, a.s.y, { k: 'hit', a: c.nid, t: a.nid, dmg: m.dmg, hp: hpAfter, spell: circle, resisted: m.resisted || undefined });
-      this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n); return;
+      this.learned(a, m.learned); this.damagePlayer(a, m.dmg, c.d.n, from); return;
     }
     const SF = this.SF, wn = !dmg && SF.MON_WPN && SF.MON_WPN[c.type], cw = wn ? SF.WEAPONS[wn] : undefined;   // MP-05-02: a creature's own blow (not a bolt) swings its weapon
     /* MP-05-06b: Rebounding Armor meets a creature's own melee blow (game.js applyBlow: not a bolt, not a ranged creature's shot) */
@@ -868,7 +880,7 @@ export class World {
     const hpAfter = Math.max(0, Math.ceil(a.hp - r.dmg)), rb = r.rebound;
     this.event(a.realmId, a.s.x, a.s.y, { k: !r.hit ? 'miss' : r.parried ? 'parry' : 'hit', a: c.nid, t: a.nid, dmg: r.dmg, hp: hpAfter, region: r.region || undefined, proc: r.proc || undefined, absorbed: rb ? rb.absorbed : undefined });
     if (rb) this.rebound(a, c, rb);
-    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n);
+    if (r.hit && r.dmg > 0) this.damagePlayer(a, r.dmg, c.d.n, from);
     /* MP-05-03b (game.js applyBlow): a venomous creature's own blow that wounds poisons by its chance (MON[type].poison =
        [tier, chance]); a bolt never does. The cure's second of immunity holds it off (poisonOn) */
     const vn = c.d.poison; if (!dmg && r.hit && r.dmg > 0 && vn && !a.ghost && this.crng() < vn[1]) this.poisonOn(a, vn[0]);
@@ -962,8 +974,9 @@ export class World {
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
     if (nid === a.nid) tp = a;
-    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch && !o.hidden) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : null); }
-    if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on a pet (spells against them wait for the law).` : `${sp.n} needs a living target.`) + ' The spell is still held.';
+    else { const o = this.byNid.get(nid!); if (o && o.realmId === a.realmId && o.ch && !o.hidden) tp = o; else tc = this.creatureOf(a, nid!) || (FRIEND_TGT.has(sp.tgt) ? this.petOf(a, nid!) : this.foreignPet(a, nid!)); }   // the PvP law, part 3c: someone else's pet takes a harmful spell
+    if (!tp && !tc) return (this.petOf(a, nid!) ? `${sp.n} cannot be cast on your own pet.` : `${sp.n} needs a living target.`) + ' The spell is still held.';
+    if (tc && tc.c.pet && !FRIEND_TGT.has(sp.tgt)) { const no = this.petShield(a, tc.c); if (no) return no + ' The spell is still held.'; }
     if (sp.effect === 'resurrection') return this.restoreLife(a, sp, tp);   // MP-05-06b: Restore Life names a ghost (provisions.ts)
     if (tp && tp.ghost) return `${sp.n} needs a living target. The spell is still held.`;
     const hostile = !!tp && tp !== a && sp.tgt === 'living';   // the PvP law, part 3: a harmful spell at another character (docs/design/PVP_LAW.md)
@@ -1083,7 +1096,7 @@ export class World {
     const a = i.a, sp = i.sp, ar = i.area!, p = this.populations.get(a.realmId);
     if (!this.actors.has(a.characterId) || a.ghost) return;
     const cs: Creature[] = [];
-    if (p) this.host.creaturesNear(a.realmId, ar.x, ar.y, ar.r, b => { const c = b as Creature; if (!c.dead && !c.pet && Math.hypot(c.s.x - ar.x, c.s.y - ar.y) <= ar.r + 1e-6 && p.los(ar.x, ar.y, c.s.x, c.s.y)) cs.push(c); });
+    if (p) this.host.creaturesNear(a.realmId, ar.x, ar.y, ar.r, b => { const c = b as Creature; if (!c.dead && !this.petSpared(a, c) && Math.hypot(c.s.x - ar.x, c.s.y - ar.y) <= ar.r + 1e-6 && p.los(ar.x, ar.y, c.s.x, c.s.y)) cs.push(c); });
     const ps = this.othersNear(a, a.realmId, ar.x, ar.y, ar.r, true);   // the PvP law, part 3b
     const { pool, base } = areaBases(this.SF, sp, i.M, [...cs.map(c => ({ nid: c.nid, dist: Math.hypot(c.s.x - ar.x, c.s.y - ar.y), hp: c.hp })), ...ps.map(o => ({ nid: o.nid, dist: Math.hypot(o.s.x - ar.x, o.s.y - ar.y), hp: o.hp }))], this.crng);
     this.event(a.realmId, ar.x, ar.y, { k: 'spell', a: a.nid, t: i.to.nid, id: sp.id, x: Math.round(ar.x * 100) / 100, y: Math.round(ar.y * 100) / 100, r: ar.r, area: cs.length + ps.length, pool: pool || undefined });
@@ -1116,7 +1129,7 @@ export class World {
       this.spellOnCharacter(a, sp, v, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode, i.back);
       return;
     }
-    const t = this.creatureOf(a, victim.nid); if (!t) return;
+    const t = this.foeOf(a, victim.nid); if (!t) return;   // the PvP law, part 3c: or someone else's pet
     const { p, c } = t; if (Math.hypot(c.s.x - i.lx, c.s.y - i.ly) > 20) return;
     this.spellOnCreature(a, sp, p, c, i.base ?? MG.rollBase(sp.id, i.M, this.crng), i.M, i.E, i.mode);
   }
@@ -1250,7 +1263,7 @@ export class World {
      caster is left out, as offline */
   private hexArea(a: Actor, sp: any, M: number, x: number, y: number, anchor: number) {
     const SF = this.SF, p = this.populations.get(a.realmId), r = sp.radius || 2, A = SF.MAGERY.A(M), hexed: number[] = [], cs: Creature[] = [];
-    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && !c.pet && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) cs.push(c); });
+    if (p) this.host.creaturesNear(a.realmId, x, y, r, b => { const c = b as Creature; if (!c.dead && !this.petSpared(a, c) && Math.hypot(c.s.x - x, c.s.y - y) <= r && p.los(x, y, c.s.x, c.s.y)) cs.push(c); });
     for (const c of cs) { applyStats(SF, this.creatureMg(c), sp.stats, -A, p!.now + hexSecs(SF, M, creatureResist(c.d))); hexed.push(c.nid); }
     const ps = this.othersNear(a, a.realmId, x, y, r, true);
     for (const o of ps) { this.lawTouch(a, o); applyStats(SF, o.mg, sp.stats, -A, this.now + hexSecs(SF, M, SF.SK.value(o.ch, 'resistingspells'))); hexed.push(o.nid); }
@@ -1533,7 +1546,7 @@ export class World {
         const owner = this.actors.get(f.owner); const src = owner && owner.realmId === realmId && owner.ch ? owner : null;
         let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const s of f.segs) { x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x + 1); y1 = Math.max(y1, s.y + 1); }
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.hypot(x1 - x0, y1 - y0) / 2 + .5;
-        const cs: Creature[] = []; if (p) this.host.creaturesNear(realmId, cx, cy, r, b => { const c = b as Creature; if (!c.dead && !(c as any).pet) cs.push(c); });
+        const cs: Creature[] = []; if (p) this.host.creaturesNear(realmId, cx, cy, r, b => { const c = b as Creature; if (!c.dead && !this.petSpared(src, c)) cs.push(c); });
         const seen = new Set<string>();
         for (const c of cs) {
           const key = 'c' + c.nid; seen.add(key);
@@ -1659,12 +1672,15 @@ export class World {
     if (this.tick % 200 === 7) for (const L of this.laws.values()) L.prune(this.now);
   }
   /* a swing (or an arrow, or later a spell) at another character: the aggression record, a crime against an innocent, the victim told */
-  private lawAggress(a: Actor, v: Actor) {
+  /* the PvP law, part 3c: by: a's pet or summon struck (a answers for it: lawSide); pet: it was v's pet that was struck (an attack on
+     v, as the aggressor rule reads "you, or your pet") */
+  private lawAggress(a: Actor, v: Actor, how?: { by?: Creature; pet?: Creature }) {
     const L = this.lawOf(a.realmId), before = this.notoOf(a);
     const r = L.aggress(a.characterId, v.characterId, this.now); if (!r) return;
     v.lastCombat = this.now;   // being attacked is combat (the logout rule)
-    if (r.fresh) this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: a.nid, msg: `${shownName(a.mg as Guise, a.info.name)} is attacking you!` });
-    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? LAWC.LINES.criminal(shownName(v.mg as Guise, v.info.name)) : LAWC.LINES.renewed }); this.lawCheck(a); this.witnessed(a); }
+    const an = shownName(a.mg as Guise, a.info.name), vn = shownName(v.mg as Guise, v.info.name), bn = how && how.by ? how.by.d.n : '', pn = how && how.pet ? how.pet.d.n : '';
+    if (r.fresh) this.sink(v, 'combat', { k: 'law', ph: 'attacked', t: a.nid, msg: pn ? `${an} is attacking your ${pn}!` : bn ? `${an}'s ${bn} is attacking you!` : `${an} is attacking you!` });
+    if (r.crime && r.fresh) { this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before !== 'innocent' ? LAWC.LINES.renewed : pn ? LAWC.LINES.criminalPet(vn, pn) : bn ? LAWC.LINES.criminalBy(bn, vn) : LAWC.LINES.criminal(vn) }); this.lawCheck(a); this.witnessed(a); }
   }
   /* the PvP law, part 3b: the other characters an area, a field, a flask or a trap of a's reaches around (x, y): living, seen, in the
      same realm, within r (and in sight of the centre when los is given), never a itself, and never where the Greenhand standing
@@ -1681,9 +1697,9 @@ export class World {
   }
   /* a's area, field, flask or trap touches another character: an attack under the law, as a blow or a single-target spell is (the
      aggression record, a crime against an innocent, the victim told, the harm counted for a murder report). by null: no one to blame */
-  private lawTouch(by: Actor | null, v: Actor) {
+  private lawTouch(by: Actor | null, v: Actor, pet?: Creature) {   // pet: by's pet or summon did it (the PvP law, part 3c)
     if (!by || by === v || this.actors.get(by.characterId) !== by || by.realmId !== v.realmId) return;
-    this.lawAggress(by, v); (v.harm || (v.harm = new Map())).set(by.characterId, this.now); by.lastCombat = this.now;
+    this.lawAggress(by, v, pet ? { by: pet } : undefined); (v.harm || (v.harm = new Map())).set(by.characterId, this.now); by.lastCombat = this.now;
   }
   /* one tick of a character fighting another: as fightStep for a creature (reach, sight, the bow's aim, ammunition, stamina) */
   private pvpSwing(a: Actor, v: Actor, w: any) {
@@ -2034,18 +2050,22 @@ export class World {
   private petCommand(a: Actor, op: PetOrder, nid: number | undefined, at: number | undefined): string | null {
     const mine = this.livePets(a).filter(c => !(c.summon && c.summon.wild)); if (!mine.length) return 'You have no pets here.';   // MP-05-06b: a wild summon hears nobody
     const list = nid === undefined ? mine : mine.filter(c => c.nid === nid); if (!list.length) return 'That is not your pet.';
-    let tgt: Creature | null = null;
+    let tgt = 0;
     if (op === 'attack') {
-      const t = at === undefined ? null : this.creatureOf(a, at); if (!t) return 'Select a creature for your pets to attack.';
-      if (Math.hypot(t.c.s.x - a.s.x, t.c.s.y - a.s.y) > PET.attackRange) return 'That creature is too far away.';
-      tgt = t.c;
+      /* a creature, or (the PvP law, part 3c) another character or someone else's pet: the pets' attack is yours under the law */
+      const t = at === undefined ? null : this.creatureOf(a, at), v = t || at === undefined ? null : this.characterOf(a, at), fp = t || v || at === undefined ? null : this.foreignPet(a, at);
+      if (!t && !v && !fp) return 'Select a creature or someone for your pets to attack.';
+      const no = v ? GH.harmRefusal(GH.active(a.gh), GH.active(v.gh)) : fp ? this.petShield(a, fp.c) : null; if (no) return no;
+      const at2 = t ? t.c.s : v ? v.s : fp!.c.s;
+      if (Math.hypot(at2.x - a.s.x, at2.y - a.s.y) > PET.attackRange) return t || fp ? 'That creature is too far away.' : 'They are too far away.';
+      tgt = at!;
     }
     const SF = this.SF, p = this.populations.get(a.realmId)!, taming = SF.SK.value(a.ch, 'animaltaming'), lore = SF.SK.value(a.ch, 'animallore');
     for (const c of list) {   // petCommand: a pet that cannot see you does not hear you; a harder one obeys by the control chance
       if (Math.hypot(c.s.x - a.s.x, c.s.y - a.s.y) > PET.cmdRange || !p.los(a.s.x, a.s.y, c.s.x, c.s.y)) { this.sink(a, 'combat', { k: 'pet', ph: 'unseen', t: c.nid }); continue; }
       if (!c.summon && this.crng() > SF.SK.controlChance(taming, lore, tameMin(SF, c.type) ?? 0, c.pet!.loyal)) { this.sink(a, 'combat', { k: 'pet', ph: 'balked', t: c.nid }); continue; }   // a summon obeys at once
-      c.pet!.order = op; c.pet!.tgt = tgt ? tgt.nid : 0;
-      this.sink(a, 'combat', { k: 'pet', ph: 'order', t: c.nid, order: op, at: tgt ? tgt.nid : undefined });
+      c.pet!.order = op; c.pet!.tgt = tgt;
+      this.sink(a, 'combat', { k: 'pet', ph: 'order', t: c.nid, order: op, at: tgt || undefined });
     }
     a.dirty = true; return null;
   }
@@ -2195,13 +2215,59 @@ export class World {
     const r = beastBlow(this.SF, dmg ? Object.assign({}, c.d, { dmg }) : c.d, pc.d, this.crng, { acc: monAcc(this.SF, c.mg, p.now), mul: monRawMul(this.SF, c.mg, p.now), ar: wardOf(pc.mg, p.now) }), hpAfter = Math.max(0, Math.ceil(pc.hp - r.dmg));
     this.event(pc.realmId, pc.s.x, pc.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: pc.nid, dmg: r.dmg, hp: hpAfter, max: pc.max });
     if (!r.hit || r.dmg <= 0) return;
-    pc.hp -= r.dmg; pc.lastHurt = p.now;
-    if (pc.hp <= 0) {
-      const o = this.actors.get(pc.pet!.owner); this.stats.petsDied++;
-      this.event(pc.realmId, pc.s.x, pc.s.y, { k: 'death', t: pc.nid, by: c.nid, name: pc.d.n });
-      if (o) this.sink(o, 'combat', { k: 'pet', ph: 'died', t: pc.nid, type: pc.type });
-      this.dropPet(o, pc);
+    if (hpAfter <= 0) this.event(pc.realmId, pc.s.x, pc.s.y, { k: 'death', t: pc.nid, by: c.nid, name: pc.d.n });
+    this.petHurt(pc, r.dmg, c as unknown as PlayerView);
+  }
+  /* ---------- the PvP law, part 3c: pets and summons against characters, characters against pets (docs/design/PVP_LAW.md) ----------
+     Every harm that reaches a pet comes here (Population.hurt hands it over; a wild creature's blow too): whoever answers for it (a
+     character, or the owner of the pet or summon that struck) attacks the pet's owner under the law, as offline (src/law.js lawSide)
+     and as the aggressor rule reads ("whoever attacks you, or your pet"): a crime against an innocent's pet, a right for its owner to
+     fight back. Killing a pet is never a murder. A pet at 0 is gone without remains (game.js killMon on a pet). The callers emit the
+     blow and the death; this returns false so their remains and kill credit, which are for wild creatures, never follow. */
+  private petHurt(pc: Creature, dmg: number, from: PlayerView | null): boolean {
+    const p = this.populations.get(pc.realmId); if (pc.dead || !p) return false;
+    const by = this.blameOf(from), o = this.actors.get(pc.pet!.owner);
+    if (by && o && by !== o && o.realmId === by.realmId) {
+      if (this.petShield(by, pc)) return false;   // a Greenhand's pet is never harmed by another, nor another's by a Greenhand
+      const fp = from && (from as unknown as Creature).kind === 'creature' ? from as unknown as Creature : undefined;
+      this.lawAggress(by, o, { pet: pc, by: fp && fp.pet ? fp : undefined }); by.lastCombat = this.now;
     }
+    pc.lastHurt = p.now;
+    if (dmg > 0) pc.hp -= dmg;
+    if (pc.hp <= 0) { pc.hp = 0; this.stats.petsDied++; if (o) this.sink(o, 'combat', { k: 'pet', ph: 'died', t: pc.nid, type: pc.type }); this.dropPet(o, pc); }
+    return false;
+  }
+  /* who answers for a harm: a character itself, or the owner (in the same realm) of the pet or summon that did it; else no one */
+  private blameOf(from: PlayerView | null | undefined): Actor | null {
+    if (!from || !from.nid) return null;
+    const b = from as unknown as Actor; if (b.kind === 'player') return this.actors.get(b.characterId) === b ? b : null;
+    const c = from as unknown as Creature; if (c.kind !== 'creature' || !c.pet) return null;
+    const o = this.actors.get(c.pet.owner); return o && o.realmId === c.realmId ? o : null;
+  }
+  /* where a character, or someone else's pet, that a pet or controlled summon was set on stands; null once it is no lawful, living,
+     seen foe for it (a Greenhand neither sets a pet on anyone nor is set upon) */
+  private petFoe(c: Creature, nid: number): { x: number; y: number } | null {
+    const o = this.actors.get(c.pet!.owner), by = o && o.realmId === c.realmId ? o : null, v = this.byNid.get(nid);
+    if (v && v.kind === 'player') return v.ch && !v.ghost && !v.hidden && v.realmId === c.realmId && v.characterId !== c.pet!.owner && !GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh)) ? v.s : null;
+    const t = this.petLive.get(nid);
+    return t && t !== c && !t.dead && t.realmId === c.realmId && t.pet!.owner !== c.pet!.owner && !this.petShield(by, t) ? t.s : null;
+  }
+  /* a pet's blow at the character or the other pet it was set on */
+  private petStrikesFoe(c: Creature, nid: number) {
+    if (c.dead) return; const v = this.byNid.get(nid);
+    if (v && v.kind === 'player') { this.petAtCharacter(c, v); return; }
+    const t = this.petLive.get(nid); if (t && !t.dead && t.realmId === c.realmId) this.petHits(c, t);
+  }
+  /* a pet's or a summon's blow or bolt at a character who is not its owner: the owner's attack under the law (the aggression record,
+     a crime against an innocent, the harm counted for a murder report), then the creature's own blow as any creature's. A Greenhand
+     is never struck by another's pet or summon, and a Greenhand's strikes no one. An owner who left blames no one. */
+  private petAtCharacter(c: Creature, v: Actor, dmg?: number[], magic?: number) {
+    if (!v.ch || v.ghost || v.realmId !== c.realmId) return;
+    const o = this.actors.get(c.pet!.owner), by = o && o.realmId === c.realmId && o !== v ? o : null;
+    if (GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh))) return;
+    if (by) this.lawTouch(by, v, c);
+    this.stats.petPvp++;
+    this.creatureHits(c, v.nid, dmg, magic, by);
   }
   /* MP-04-04b: a wild creature's blow at another (game.js strikeOne between creatures): the species against the species, as a pet's
      blow; the struck one turns on it (or bolts); one that falls leaves remains and its killer, if it hunts that kind, feeds */
@@ -2262,9 +2328,10 @@ export class World {
     if (sp.effect === 'dispel') {   // Banish Summon: one summon
       const c = Number.isSafeInteger(cmd.nid) ? this.petLive.get(cmd.nid!) : undefined;
       if (!c || !c.summon || c.dead || c.realmId !== a.realmId) return 'Only a summoned creature can be banished.' + held;
-      if (!mine(c)) return 'Only your own summons can be banished for now (the law comes first).' + held;
+      if (!mine(c)) { const no = this.petShield(a, c); if (no) return no + held; }   // the PvP law, part 3c: another's summon is its caster's to defend
       const far = reach(c.s.x, c.s.y); if (far) return far;
       spend(c.s.x, c.s.y, c.nid);
+      if (!mine(c)) this.banishAggress(a, c);
       const ok = this.crng() < banishChance(SF, M, c.summon, false);
       this.event(a.realmId, c.s.x, c.s.y, { k: 'spell', a: a.nid, t: c.nid, id: sp.id, banished: ok ? [c.nid] : [], held: ok ? [] : [c.nid] });
       if (ok) this.banishConjured(c, 'banished');
@@ -2282,11 +2349,17 @@ export class World {
     if (anchor !== a.nid) { const far = reach(x!, y!); if (far) return far; }
     spend(x!, y!, anchor || undefined);
     const r = sp.radius || 3, gone: Creature[] = [], kept: number[] = [];
-    for (const c of this.conjured) if (mine(c) && Math.hypot(c.s.x - x!, c.s.y - y!) <= r + 1e-6) { if (this.crng() < banishChance(SF, M, c.summon!, true)) gone.push(c); else kept.push(c.nid); }
+    for (const c of this.conjured) if (!c.dead && c.realmId === a.realmId && (mine(c) || !this.petShield(a, c)) && Math.hypot(c.s.x - x!, c.s.y - y!) <= r + 1e-6) {   // the PvP law, part 3c: anyone's summons
+      if (!mine(c)) this.banishAggress(a, c);
+      if (this.crng() < banishChance(SF, M, c.summon!, true)) gone.push(c); else kept.push(c.nid);
+    }
     this.event(a.realmId, x!, y!, { k: 'spell', a: a.nid, t: anchor || undefined, id: sp.id, x: rnd2(x!), y: rnd2(y!), r, banished: gone.map(c => c.nid), held: kept });
     for (const c of gone) this.banishConjured(c, 'banished');
     return null;
   }
+  /* the PvP law, part 3c: banishing someone else's summon is an attack on its caster, as any harm to their pet (petHurt), whether it
+     goes or holds */
+  private banishAggress(a: Actor, c: Creature) { const o = this.actors.get(c.pet!.owner); if (o && o !== a && o.realmId === a.realmId) { this.lawAggress(a, o, { pet: c }); a.lastCombat = this.now; } }
   private banishConjured(c: Creature, why: 'banished' | 'faded') {
     if (c.dead) return; this.event(c.realmId, c.s.x, c.s.y, { k: 'banished', t: c.nid, why, name: c.d.n });
     if (why === 'faded') this.stats.conjuredFaded++; else this.stats.banished++;
@@ -2295,23 +2368,34 @@ export class World {
   /* once a second: a summon whose time is up fades (summonTick: p.until) */
   private conjuredStep() { for (const c of [...this.conjured]) { if (c.dead) this.conjured.delete(c); else if (this.now >= c.summon!.until) this.banishConjured(c, 'faded'); } }
   private get conjuredLive() { return this.conjured.size > 0; }
-  /* summonTarget: within 6 m, by Tactics (the blades) or Intelligence (the vortex), then the nearest. Online the wild ones pick the
-     creatures and their own caster only, never another character or anyone's pet (MP-07-00) */
+  /* summonTarget: within 6 m, by Tactics (the blades) or Intelligence (the vortex), then the nearest: any creature or pet, its own
+     caster, and (the PvP law, part 3c) any other character, as offline (magic.js summonTarget: everyone living). Its harm to another
+     character or another's pet is its caster's attack under the law; a Greenhand is never picked by another's summon, and a
+     Greenhand's summon picks no other character. Nobody hidden (a veil hides too) is picked. */
   private conjuredPick(c: Creature): number {
     const SF = this.SF, sm = c.summon!, out: Victim[] = [], R = CONJURE.hunt, mind = sm.prio === 'intellect';
     this.host.creaturesNear(c.realmId, c.s.x, c.s.y, R, b => {
-      const o = b as Creature; if (o === c || o.dead || o.pet) return;
+      const o = b as Creature; if (o === c || o.dead || o.hidden) return;
+      if (o.pet && this.petShield(this.blameOf(c as unknown as PlayerView), o)) return;
       const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? creatureInt(o.d) : (o.d.atk || 40), dist: dd });
     });
-    const o = this.actors.get(c.pet!.owner);
-    if (o && o.ch && !o.ghost && !o.hidden && o.realmId === c.realmId) { const dd = Math.hypot(o.s.x - c.s.x, o.s.y - c.s.y); if (dd <= R) out.push({ nid: o.nid, score: mind ? o.ch.int : SF.SK.value(o.ch, 'tactics'), dist: dd }); }
+    this.host.playersNear(c.realmId, c.s.x, c.s.y, R, b => {
+      const v = b as Actor; if (!this.conjuredMay(c, v)) return;
+      const dd = Math.hypot(v.s.x - c.s.x, v.s.y - c.s.y); if (dd <= R) out.push({ nid: v.nid, score: mind ? v.ch.int : SF.SK.value(v.ch, 'tactics'), dist: dd });
+    });
     return pickVictim(out);
+  }
+  /* may this summon go for this character: living, seen, here; its own caster always, another unless the Greenhand standing forbids */
+  private conjuredMay(c: Creature, v: Actor): boolean {
+    if (v.kind !== 'player' || !v.ch || v.ghost || v.hidden || v.realmId !== c.realmId) return false;   // MP-05-08a: a wild summon loses the hidden
+    if (v.characterId === c.pet!.owner) return true;
+    const by = this.blameOf(c as unknown as PlayerView); return !GH.harmRefusal(by ? GH.active(by.gh) : false, GH.active(v.gh));
   }
   private conjuredVictim(c: Creature, nid: number): { x: number; y: number } | null {
     const p = this.populations.get(c.realmId), t = p && p.byNid.get(nid);
-    if (t) return t.dead || t.pet || t === c ? null : t.s;
+    if (t) return t.dead || t.hidden || t === c || (t.pet && this.petShield(this.blameOf(c as unknown as PlayerView), t)) ? null : t.s;
     const o = this.byNid.get(nid);
-    return o && o.kind === 'player' && o.characterId === c.pet!.owner && o.realmId === c.realmId && !o.ghost && !o.hidden ? o.s : null;   // MP-05-08a: a wild summon loses a hidden caster
+    return o && this.conjuredMay(c, o) ? o.s : null;
   }
   /* summonMelee / summonRanged: at a creature as a pet's blow lands (credited to the caster); at its own caster as a creature's */
   private conjuredHits(c: Creature, nid: number, how: 'melee' | 'ranged') {
@@ -2319,14 +2403,16 @@ export class World {
     const t = p.byNid.get(nid);
     if (how === 'ranged') this.event(c.realmId, c.s.x, c.s.y, { k: 'bolt', a: c.nid, x: rnd2((t || this.byNid.get(nid) || c).s.x), y: rnd2((t || this.byNid.get(nid) || c).s.y), flight: .3 });
     if (t) {
-      if (t.dead || t.pet) return;
+      if (t.dead || t === c || (t.pet && this.petShield(this.blameOf(c as unknown as PlayerView), t))) return;   // the PvP law, part 3c: a pet too (petHurt: its owner attacked)
       if (how === 'ranged') { const b = boltOf(SF, sm, t.d.def || 30, creatureResist(t.d), this.crng); this.petHits(c, t, { hit: b.hit, dmg: b.dmg, spell: sm.circle, resisted: b.resisted }); return; }
       const v = this.petHits(c, t), vn = c.d.poison;
       if (v > 0 && vn && !t.dead && this.crng() < vn[1]) { const np = SF.poisonOnto(t.poison, vn[0], p.now); if (np) { const o = this.actors.get(c.pet!.owner); t.poison = { tier: np.tier, ticks: np.ticks, next: np.next, src: o ? o.nid : c.nid }; this.venomed.add(t); } }
       return;
     }
-    const o = this.byNid.get(nid); if (!o || o.kind !== 'player' || o.characterId !== c.pet!.owner) return;   // a wild summon at its own caster
-    if (how === 'ranged' && sm.ranged) this.creatureHits(c, nid, [sm.ranged[0], sm.ranged[1]], sm.circle); else this.creatureHits(c, nid);
+    const o = this.byNid.get(nid); if (!o || !this.conjuredMay(c, o)) return;
+    const dmg = how === 'ranged' && sm.ranged ? [sm.ranged[0], sm.ranged[1]] : undefined, circle = dmg ? sm.circle : undefined;
+    if (o.characterId === c.pet!.owner) this.creatureHits(c, nid, dmg, circle);   // a wild summon at its own caster: no one else to blame
+    else this.petAtCharacter(c, o, dmg, circle);   // the PvP law, part 3c: at anyone else, its caster's attack
   }
   /* ---------- items in transit (MP-02-03) ---------- */
   setTransitTracking(on: boolean) { this.trackTransit = on; if (!on) { this.settling.clear(); this.taken.clear(); } }
@@ -2652,7 +2738,7 @@ export class World {
     for (const f of due) {
       const a = this.actors.get(f.by), by = a && a.realmId === f.realm ? a : null, p = this.populations.get(f.realm);
       this.event(f.realm, f.x, f.y, { k: 'boom', a: f.nid, x: rnd2(f.x), y: rnd2(f.y), r: f.r });
-      if (p) { const cs: Creature[] = []; this.host.creaturesNear(f.realm, f.x, f.y, f.r, b => { const c = b as Creature; if (!c.dead && !c.pet && Math.hypot(c.s.x - f.x, c.s.y - f.y) <= f.r) cs.push(c); }); for (const c of cs) this.woundCreature(by, p, c, f.dmg, 'flask'); }
+      if (p) { const cs: Creature[] = []; this.host.creaturesNear(f.realm, f.x, f.y, f.r, b => { const c = b as Creature; if (!c.dead && !this.petSpared(by, c) && Math.hypot(c.s.x - f.x, c.s.y - f.y) <= f.r) cs.push(c); }); for (const c of cs) this.woundCreature(by, p, c, f.dmg, 'flask'); }
       /* the PvP law, part 3b: another character caught in the burst takes the whole blast, as a creature does (game.js throwFlask;
          the thrower half), and it is the thrower's attack under the law (never a Greenhand; one who left the world blames no one) */
       for (const o of this.othersNear(by || null, f.realm, f.x, f.y, f.r, false, true)) {
