@@ -191,12 +191,29 @@ Online townsfolk now work and haul as they do offline (`docs/server/TOWNSFOLK.md
 - Abeerdoom's porters walk their round in order (the ship, customs, the King's Warehouse, the market drop) with a crate, and say a haul line at the drop when someone is near.
 - `server/data/townsfolk.json` gives the porters' haul block its four legs. No new message: `folk { act: 'trade' }` on the way to the buyer. Nothing is saved; nothing changes offline. Tests `tests/server/unit/townsfolk.test.ts`.
 
-## v0.213 — Online: townsfolk sit at the inns' chairs (MP-04-02c)
+## v0.214 — Online: townsfolk sit at the inns' chairs (MP-04-02c)
 
 Online townsfolk now take the inns' chairs as they do offline (`docs/server/TOWNSFOLK.md` "The inns' chairs"):
 
 - At a meal or the evening's gathering, about seven in ten of those who reach the hall take a free chair near them, walk to it (or are simply there when nobody sees), and sit facing the table for about an hour of game time; then they get up, step back to the hall and may sit again later. A new block of the day or a fright gets them up at once. Each chair holds one.
 - The 151 chairs are exported from the build into `server/data/townsfolk.json` (`seats`); `folk` and the townsperson's `actor.enter` gain an optional `sit: 1`, and the page draws the offline sitting pose. Tests `tests/server/unit/townsfolk.test.ts`. Nothing changes offline; no save change.
+- A phone whose connection dies now notices sooner: every step or command the page sends also checks the line, so a socket that hears nothing for 6 s after one is dropped and the page reconnects (before, it waited for the next 5 s ping, 6 to 12 s in all). `tests/e2e/network_flow.py` also waits for each side to see the other again after a reconnect, not only A to see B.
+
+## v0.213 — Online: camp patrols, hunting trips and creatures fighting each other (MP-04-04b)
+
+Online, the wilds now move on their own, by the offline game's rules, kept by the server (`docs/server/LIVING_WORLD.md` "Step 6, part 2"):
+
+- **Camps send members out.** Kragmaw's orcs and Scalemire's lizardmen patrol the nearest road and come back, the Ashen Barrows dead walk the road at night and turn back at dawn, Cutpurse Hollow's bandits wait beside the road, and Greywolf's pack travels to the deer grounds to hunt. Brigand's Rest stays home. Trips go on even when nobody is near.
+- **Creatures fight and hunt each other.** Wolves and other predators hunt deer and hares when hungry and feed at the kill, prey bolts from them, orcs fight wolves, the undead attack the living. You see it blow by blow when you are near; a kill leaves remains you can loot.
+- **Fights far from everyone** are settled at once by the same rules: the loser dies (remains and all) or gets away.
+
+## v0.213 — Online: cleared camps stay cleared (MP-04-04a)
+
+Online, the camps of the wilds now keep the offline game's rules for clearance, kept by the server (`docs/server/LIVING_WORLD.md` "Step 6, part 1"):
+
+- Kill the last member of a camp (Kragmaw Camp, Greywolf Den, Brigand's Rest, Cutpurse Hollow, the Ashen Barrows, Silkwood, Trollgate, Scalemire, Harpy Roost, the Hollowdeep and Wyrmhold mouths) and it **falls silent**: nothing comes back for 25 minutes (15 at a dungeon mouth), then one member every 75 seconds until it is full again. Players near the camp see the message.
+- A member that leaves without dying (tamed, sunk at dawn, banished) does not clear the camp.
+- The clearance is saved with the world and keeps running while the server is down: after a restart a cleared camp gets back only the members it would have had by then.
 
 ## v0.212 — Online: townsfolk take fright and shelter, and talk (MP-04-02b)
 

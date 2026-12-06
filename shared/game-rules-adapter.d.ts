@@ -33,10 +33,25 @@ export interface SimApi {
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];
   unpackCreatures(rows: unknown, o: { validType(t: unknown): boolean; capOf(spawnerKey: unknown): number; maxHp(t: string): number }): { list: SimCreatureRow[]; dropped: number; why: Record<string, number> };
+  /* MP-04-04a: a camp's clearance record (src/world.js SIM.newCamp), times in the caller's seconds */
+  newCamp(def: { id: string; cap: number; recover?: number; trickle?: number }, saved?: SimCampSave): SimCamp;
+  /* MP-04-04b: camp trips and distant fights (src/world.js, Living World phase 7 step 2) */
+  PATROL_CFG: { spacing: number; minAlong: number; legTime: number; joinMax: number; ground: number[]; grounds: number; encEvery: number; encMax: number; encGroup: number; encTick: number; encTime: number; escape: number };
+  huntGrounds(den: { x: number; y: number }, spawns: { x: number; y: number; n: number; type: string }[], prey: string[] | null, cfg?: unknown): { x: number; y: number; n: number; d: number }[];
+  pickGround<G extends { n: number }>(grounds: G[], r: number): G | null;
+  resolveEncounter<R extends { id: string; side: 'a' | 'b'; hp: number }>(fighters: R[], o: { rng: () => number; hit?(atk: number, def: number): number; mit?(v: number, f: R): number }, cfg?: unknown):
+    { secs: number; winner: 'a' | 'b' | null; rows: { id: string; hp: number; out: 'dead' | 'fled' | 'stood'; killer: string | null; blows: number; used: number }[] };
   /* MP-04-02 (townsfolk): daily schedules and the tile path search (src/world.js) */
   scheduleAt(blocks: unknown[][], hour: number): { act: string; place: string; from: number; to: number; i: number } | null;
   newSearch(o: SimSearchOpts): SimSearch;
   smoothPath(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean): number[][];
+}
+export interface SimCampSave { ever?: boolean; cleared?: boolean; clearedAt?: number | null; nextAt?: number; clears?: number }
+export interface SimCamp {
+  readonly id: string; readonly cap: number; readonly recover: number; readonly trickle: number;
+  alive: number; ever: boolean; cleared: boolean; clearedAt: number | null; nextAt: number; clears: number;
+  recovering(t: number): boolean; canSpawn(t: number): boolean;
+  spawned(t: number): 'recovering' | 'recovered' | null; died(t: number): 'cleared' | null; removed(): void; save(): SimCampSave;
 }
 export interface SimSearchOpts { sx: number; sy: number; gx: number; gy: number; passable(x: number, y: number): boolean; canStep?(x: number, y: number, nx: number, ny: number): boolean; cost?(x: number, y: number): number; minCost?: number; maxNodes?: number; goalR?: number; bounds?: number[] }
 export interface SimSearch { status: 'running' | 'found' | 'failed'; path: number[][] | null; expanded: number; reason: string | null; step(budget: number): 'running' | 'found' | 'failed' }

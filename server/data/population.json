@@ -69,6 +69,12 @@
    "cour": 0.85,
    "nv": 0.5,
    "flee": 0.15,
+   "agg": 0.7,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 420,
    "cls": "animal"
   },
   "archdaemon": {
@@ -176,6 +182,8 @@
    "cour": 1,
    "nv": 1,
    "flee": 0,
+   "agg": 1,
+   "call": 10,
    "boss": true
   },
   "bandit": {
@@ -240,7 +248,18 @@
    "resp": 120,
    "cour": 0.5,
    "nv": 0.3,
-   "flee": 0.3
+   "flee": 0.3,
+   "agg": 0.6,
+   "call": 14,
+   "sortie": {
+    "kind": "scout",
+    "every": [
+     140,
+     240
+    ],
+    "size": 2,
+    "wait": 45
+   }
   },
   "bear": {
    "n": "brown bear",
@@ -294,6 +313,12 @@
    "cour": 0.85,
    "nv": 0.5,
    "flee": 0.15,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "hare"
+   ],
+   "sated": 420,
    "cls": "animal"
   },
   "bellkeeper": {
@@ -375,6 +400,7 @@
    "resp": 600,
    "cour": 1,
    "nv": 1,
+   "agg": 1,
    "boss": true
   },
   "black_bear": {
@@ -430,6 +456,12 @@
    "cour": 0.85,
    "nv": 0.5,
    "flee": 0.15,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "hare"
+   ],
+   "sated": 420,
    "cls": "animal"
   },
   "boar": {
@@ -488,6 +520,7 @@
    "resp": 60,
    "cour": 0.75,
    "nv": 0.3,
+   "agg": 0.6,
    "cls": "animal"
   },
   "bound_daemon": {
@@ -538,7 +571,9 @@
    "resp": 0,
    "cour": 1,
    "nv": 1,
-   "flee": 0
+   "flee": 0,
+   "agg": 1,
+   "call": 10
   },
   "captain": {
    "n": "drowned captain",
@@ -611,7 +646,8 @@
    ],
    "resp": 180,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.8
   },
   "cougar": {
    "n": "cougar",
@@ -670,6 +706,14 @@
    "cour": 0.65,
    "nv": 0.9,
    "flee": 0.2,
+   "agg": 0.75,
+   "prey": [
+    "deer",
+    "hare",
+    "boar"
+   ],
+   "sated": 360,
+   "call": 0,
    "cls": "animal"
   },
   "cow": {
@@ -720,6 +764,8 @@
    "resp": 180,
    "cour": 0.08,
    "nv": 0.4,
+   "agg": 0,
+   "call": 14,
    "cls": "animal"
   },
   "cyclops": {
@@ -769,7 +815,9 @@
    ],
    "resp": 600,
    "cour": 0.95,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "call": 12
   },
   "daemon": {
    "n": "daemon",
@@ -828,7 +876,9 @@
    "resp": 600,
    "cour": 1,
    "nv": 1,
-   "flee": 0
+   "flee": 0,
+   "agg": 1,
+   "call": 10
   },
   "deer": {
    "n": "red deer",
@@ -877,6 +927,8 @@
    "resp": 90,
    "cour": 0.08,
    "nv": 0.4,
+   "agg": 0,
+   "call": 14,
    "cls": "animal"
   },
   "dire_wolf": {
@@ -935,6 +987,14 @@
    "cour": 0.65,
    "nv": 0.9,
    "flee": 0.2,
+   "agg": 0.75,
+   "prey": [
+    "deer",
+    "hare",
+    "boar"
+   ],
+   "sated": 360,
+   "call": 18,
    "cls": "animal"
   },
   "dread_spider": {
@@ -994,6 +1054,13 @@
    "resp": 420,
    "cour": 0.7,
    "nv": 1,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "hare"
+   ],
+   "sated": 360,
+   "call": 12,
    "cls": "animal"
   },
   "earth_elemental": {
@@ -1036,7 +1103,8 @@
    ],
    "resp": 360,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.6
   },
   "elder_lich": {
    "n": "elder lich",
@@ -1110,7 +1178,8 @@
    ],
    "resp": 600,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 1
   },
   "ettin": {
    "n": "ettin",
@@ -1158,7 +1227,9 @@
    ],
    "resp": 360,
    "cour": 0.95,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "call": 12
   },
   "false_king": {
    "n": "the False King",
@@ -1256,6 +1327,13 @@
    "resp": 900,
    "cour": 0.9,
    "nv": 0.6,
+   "agg": 1,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12,
    "boss": true
   },
   "gargoyle": {
@@ -1304,7 +1382,9 @@
    ],
    "resp": 300,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.7,
+   "call": 10
   },
   "ghoul": {
    "n": "ghoul",
@@ -1352,7 +1432,19 @@
    "resp": 150,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "giant_serpent": {
    "n": "giant serpent",
@@ -1413,7 +1505,14 @@
    ],
    "resp": 300,
    "cour": 0.9,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 600,
+   "call": 0
   },
   "giant_spider": {
    "n": "giant spider",
@@ -1462,6 +1561,13 @@
    "resp": 150,
    "cour": 0.7,
    "nv": 1,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "hare"
+   ],
+   "sated": 360,
+   "call": 12,
    "cls": "animal"
   },
   "gilded_wyrm": {
@@ -1567,6 +1673,13 @@
    "resp": 900,
    "cour": 0.9,
    "nv": 0.6,
+   "agg": 1,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 600,
+   "call": 0,
    "boss": true
   },
   "grave_knight": {
@@ -1629,7 +1742,19 @@
    "resp": 240,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 1,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "great_hart": {
    "n": "great hart",
@@ -1679,6 +1804,8 @@
    "resp": 90,
    "cour": 0.08,
    "nv": 0.4,
+   "agg": 0,
+   "call": 14,
    "cls": "animal"
   },
   "grey_wolf": {
@@ -1738,6 +1865,13 @@
    "cour": 0.65,
    "nv": 0.9,
    "flee": 0.2,
+   "agg": 0.75,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 360,
+   "call": 18,
    "cls": "animal"
   },
   "grizzly_bear": {
@@ -1793,6 +1927,12 @@
    "cour": 0.85,
    "nv": 0.5,
    "flee": 0.15,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "hare"
+   ],
+   "sated": 420,
    "cls": "animal"
   },
   "hare": {
@@ -1838,6 +1978,7 @@
    "resp": 50,
    "cour": 0.02,
    "nv": 0.3,
+   "agg": 0,
    "cls": "animal"
   },
   "harpy": {
@@ -1882,7 +2023,14 @@
    ],
    "resp": 150,
    "cour": 0.6,
-   "nv": 0.4
+   "nv": 0.4,
+   "agg": 0.65,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 400,
+   "call": 16
   },
   "headless_one": {
    "n": "headless one",
@@ -1930,7 +2078,19 @@
    "resp": 120,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "hollow_mother": {
    "n": "the Hollow Mother",
@@ -2014,6 +2174,7 @@
    "resp": 900,
    "cour": 1,
    "nv": 1,
+   "agg": 1,
    "boss": true
   },
   "horse": {
@@ -2064,6 +2225,8 @@
    "resp": 180,
    "cour": 0.08,
    "nv": 0.4,
+   "agg": 0,
+   "call": 14,
    "cls": "animal"
   },
   "hound": {
@@ -2122,6 +2285,14 @@
    "cour": 0.6,
    "nv": 0.85,
    "flee": 0.2,
+   "agg": 0.7,
+   "prey": [
+    "hare",
+    "rat",
+    "deer"
+   ],
+   "sated": 300,
+   "call": 14,
    "cls": "animal"
   },
   "lich": {
@@ -2178,7 +2349,8 @@
    ],
    "resp": 600,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 1
   },
   "lizardman": {
    "n": "lizardman",
@@ -2222,7 +2394,21 @@
    ],
    "resp": 150,
    "cour": 0.7,
-   "nv": 0.7
+   "nv": 0.7,
+   "agg": 0.65,
+   "prey": [
+    "hare"
+   ],
+   "sated": 600,
+   "call": 14,
+   "sortie": {
+    "kind": "patrol",
+    "every": [
+     180,
+     300
+    ],
+    "size": 2
+   }
   },
   "mimic": {
    "n": "mimic",
@@ -2279,7 +2465,9 @@
    "resp": 0,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 1,
+   "call": 10
   },
   "mummy": {
    "n": "mummy",
@@ -2332,7 +2520,14 @@
    ],
    "resp": 420,
    "cour": 0.9,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12
   },
   "ogre": {
    "n": "ogre",
@@ -2385,7 +2580,14 @@
    ],
    "resp": 330,
    "cour": 0.9,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12
   },
   "orc": {
    "n": "orc",
@@ -2427,7 +2629,23 @@
    ],
    "resp": 150,
    "cour": 0.75,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar",
+    "hare"
+   ],
+   "sated": 600,
+   "call": 16,
+   "sortie": {
+    "kind": "patrol",
+    "every": [
+     160,
+     280
+    ],
+    "size": 2
+   }
   },
   "orc_captain": {
    "n": "orc captain",
@@ -2476,7 +2694,23 @@
    ],
    "resp": 150,
    "cour": 0.75,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar",
+    "hare"
+   ],
+   "sated": 600,
+   "call": 20,
+   "sortie": {
+    "kind": "patrol",
+    "every": [
+     160,
+     280
+    ],
+    "size": 2
+   }
   },
   "orcish_lord": {
    "n": "orcish lord",
@@ -2519,7 +2753,23 @@
    ],
    "resp": 150,
    "cour": 0.75,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar",
+    "hare"
+   ],
+   "sated": 600,
+   "call": 20,
+   "sortie": {
+    "kind": "patrol",
+    "every": [
+     160,
+     280
+    ],
+    "size": 2
+   }
   },
   "orcish_mage": {
    "n": "orcish mage",
@@ -2583,7 +2833,23 @@
    ],
    "resp": 150,
    "cour": 0.75,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar",
+    "hare"
+   ],
+   "sated": 600,
+   "call": 16,
+   "sortie": {
+    "kind": "patrol",
+    "every": [
+     160,
+     280
+    ],
+    "size": 2
+   }
   },
   "pale_wraith": {
    "n": "pale wraith",
@@ -2646,7 +2912,19 @@
    "resp": 300,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 1,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "rat": {
    "n": "dock rat",
@@ -2691,6 +2969,8 @@
    "resp": 40,
    "cour": 0.3,
    "nv": 0.8,
+   "agg": 0.55,
+   "call": 6,
    "cls": "animal"
   },
   "ratman": {
@@ -2740,7 +3020,13 @@
    ],
    "resp": 150,
    "cour": 0.75,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "hare"
+   ],
+   "sated": 600,
+   "call": 14
   },
   "risen_knight": {
    "n": "risen knight",
@@ -2775,7 +3061,19 @@
    "resp": 0,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 1,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "sentinel": {
    "n": "bell sentinel",
@@ -2832,7 +3130,8 @@
    ],
    "resp": 120,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.7
   },
   "sheep": {
    "n": "sheep",
@@ -2882,6 +3181,8 @@
    "resp": 150,
    "cour": 0.08,
    "nv": 0.4,
+   "agg": 0,
+   "call": 14,
    "cls": "animal"
   },
   "skeletal_knight": {
@@ -2930,7 +3231,19 @@
    "resp": 240,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "skeletal_mage": {
    "n": "skeletal mage",
@@ -2995,7 +3308,19 @@
    "resp": 240,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "skeleton": {
    "n": "drowned skeleton",
@@ -3042,7 +3367,19 @@
    "resp": 90,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "slime": {
    "n": "bog slime",
@@ -3088,7 +3425,8 @@
    ],
    "resp": 90,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.4
   },
   "smuggler": {
    "n": "brine smuggler",
@@ -3151,7 +3489,9 @@
    ],
    "resp": 120,
    "cour": 0.6,
-   "nv": 0.3
+   "nv": 0.3,
+   "agg": 0.6,
+   "call": 12
   },
   "snapper": {
    "n": "mud snapper",
@@ -3200,6 +3540,7 @@
    "resp": 70,
    "cour": 0.8,
    "nv": 0.5,
+   "agg": 0.5,
    "cls": "animal"
   },
   "sorrow_lich": {
@@ -3300,6 +3641,7 @@
    "resp": 900,
    "cour": 1,
    "nv": 1,
+   "agg": 1,
    "boss": true
   },
   "spider": {
@@ -3358,6 +3700,12 @@
    "resp": 70,
    "cour": 0.6,
    "nv": 1,
+   "agg": 0.65,
+   "prey": [
+    "hare",
+    "rat"
+   ],
+   "sated": 300,
    "cls": "animal"
   },
   "stone_gargoyle": {
@@ -3407,7 +3755,9 @@
    ],
    "resp": 420,
    "cour": 1,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.7,
+   "call": 10
   },
   "stone_harpy": {
    "n": "stone harpy",
@@ -3452,7 +3802,14 @@
    ],
    "resp": 300,
    "cour": 0.6,
-   "nv": 0.4
+   "nv": 0.4,
+   "agg": 0.65,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 400,
+   "call": 16
   },
   "timber_wolf": {
    "n": "timber wolf",
@@ -3511,6 +3868,13 @@
    "cour": 0.65,
    "nv": 0.9,
    "flee": 0.2,
+   "agg": 0.75,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 360,
+   "call": 18,
    "cls": "animal"
   },
   "tithe_acolyte": {
@@ -3565,7 +3929,9 @@
    "resp": 300,
    "cour": 1,
    "nv": 1,
-   "flee": 0
+   "flee": 0,
+   "agg": 1,
+   "call": 14
   },
   "tithe_flayer": {
    "n": "Tithe flayer",
@@ -3619,7 +3985,9 @@
    "resp": 300,
    "cour": 1,
    "nv": 1,
-   "flee": 0
+   "flee": 0,
+   "agg": 1,
+   "call": 14
   },
   "tithe_high_priest": {
    "n": "High Priest of the Tithe",
@@ -3706,7 +4074,9 @@
    "resp": 900,
    "cour": 1,
    "nv": 1,
-   "flee": 0
+   "flee": 0,
+   "agg": 1,
+   "call": 14
   },
   "tithe_priest": {
    "n": "Tithe-priest",
@@ -3785,7 +4155,9 @@
    "resp": 420,
    "cour": 1,
    "nv": 1,
-   "flee": 0
+   "flee": 0,
+   "agg": 1,
+   "call": 14
   },
   "troll": {
    "n": "troll",
@@ -3837,7 +4209,14 @@
    ],
    "resp": 300,
    "cour": 0.9,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 0.7,
+   "prey": [
+    "deer",
+    "boar"
+   ],
+   "sated": 600,
+   "call": 12
   },
   "wisp": {
    "n": "ash wisp",
@@ -3887,7 +4266,8 @@
    ],
    "resp": 80,
    "cour": 0.9,
-   "nv": 1
+   "nv": 1,
+   "agg": 0.6
   },
   "wraith": {
    "n": "wraith",
@@ -3944,7 +4324,19 @@
    "resp": 300,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   },
   "wyrm_brood": {
    "n": "wyrm brood",
@@ -3982,7 +4374,14 @@
    ],
    "resp": 0,
    "cour": 0.9,
-   "nv": 0.6
+   "nv": 0.6,
+   "agg": 1,
+   "prey": [
+    "hare",
+    "deer"
+   ],
+   "sated": 600,
+   "call": 0
   },
   "zombie": {
    "n": "zombie",
@@ -4030,7 +4429,19 @@
    "resp": 120,
    "cour": 1,
    "nv": 1,
-   "night": true
+   "night": true,
+   "agg": 0.8,
+   "call": 10,
+   "sortie": {
+    "kind": "haunt",
+    "every": [
+     150,
+     260
+    ],
+    "size": 2,
+    "night": true,
+    "wait": 40
+   }
   }
  },
  "spawners": [
@@ -19376,6 +19787,262 @@
    "y": 963,
    "r": 1,
    "max": 0
+  }
+ ],
+ "camps": [
+  {
+   "id": "barrows",
+   "name": "Ashen Barrows",
+   "x": 1350,
+   "y": 1415,
+   "cap": 19,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "graves",
+   "trips": {
+    "haunt": {
+     "routes": [
+      [
+       [
+        1350.5,
+        1405.5
+       ],
+       [
+        1340.5,
+        1384.5
+       ],
+       [
+        1331.5,
+        1363.5
+       ],
+       [
+        1322.5,
+        1342.5
+       ],
+       [
+        1316.5,
+        1328.5
+       ]
+      ]
+     ],
+     "short": null,
+     "wait": 40,
+     "shortWait": 40
+    }
+   }
+  },
+  {
+   "id": "brigands",
+   "name": "Brigand's Rest",
+   "x": 1662,
+   "y": 575,
+   "cap": 4,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "bandit",
+   "trips": {
+    "lurk": {
+     "routes": [
+      [
+       [
+        1529.5,
+        488.5
+       ],
+       [
+        1514.5,
+        470.5
+       ]
+      ]
+     ],
+     "short": [
+      1623.5,
+      542.5
+     ],
+     "wait": 60,
+     "shortWait": 45
+    }
+   },
+   "raids": true
+  },
+  {
+   "id": "cutpurse",
+   "name": "Cutpurse Hollow",
+   "x": 1070,
+   "y": 799,
+   "cap": 5,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "bandit",
+   "trips": {
+    "lurk": {
+     "routes": [
+      [
+       [
+        1069.5,
+        891.5
+       ],
+       [
+        1046.5,
+        888.5
+       ]
+      ]
+     ],
+     "short": [
+      1070.5,
+      848.5
+     ],
+     "wait": 60,
+     "shortWait": 45
+    }
+   }
+  },
+  {
+   "id": "greywolf",
+   "name": "Greywolf Den",
+   "x": 1194,
+   "y": 365,
+   "cap": 5,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "den"
+  },
+  {
+   "id": "harpyroost",
+   "name": "Harpy Roost",
+   "x": 2487,
+   "y": 743,
+   "cap": 5,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "nest"
+  },
+  {
+   "id": "hollowdeep",
+   "name": "Hollowdeep",
+   "x": 1699,
+   "y": 260,
+   "cap": 3,
+   "recover": 900,
+   "trickle": 75,
+   "kind": "guard",
+   "trips": {
+    "haunt": {
+     "routes": [],
+     "short": null,
+     "wait": 40,
+     "shortWait": 40
+    }
+   }
+  },
+  {
+   "id": "kragmaw",
+   "name": "Kragmaw Camp",
+   "x": 1820,
+   "y": 1362,
+   "cap": 10,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "orc",
+   "trips": {
+    "patrol": {
+     "routes": [
+      [
+       [
+        1820.5,
+        1352.5
+       ],
+       [
+        1808.5,
+        1332.5
+       ],
+       [
+        1797.5,
+        1313.5
+       ],
+       [
+        1782.5,
+        1296.5
+       ],
+       [
+        1761.5,
+        1287.5
+       ],
+       [
+        1739.5,
+        1277.5
+       ]
+      ]
+     ],
+     "short": [
+      1826.5,
+      1317.5
+     ],
+     "wait": 12,
+     "shortWait": 10
+    }
+   }
+  },
+  {
+   "id": "scalemire",
+   "name": "Scalemire",
+   "x": 905,
+   "y": 1318,
+   "cap": 9,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "lizard",
+   "trips": {
+    "patrol": {
+     "routes": [
+      [
+       [
+        915.5,
+        1316.5
+       ],
+       [
+        926.5,
+        1312.5
+       ]
+      ]
+     ],
+     "short": [
+      949.5,
+      1319.5
+     ],
+     "wait": 12,
+     "shortWait": 10
+    }
+   }
+  },
+  {
+   "id": "silkwood",
+   "name": "Silkwood",
+   "x": 1873,
+   "y": 380,
+   "cap": 4,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "web"
+  },
+  {
+   "id": "trollgate",
+   "name": "Trollgate",
+   "x": 1080,
+   "y": 293,
+   "cap": 4,
+   "recover": 1500,
+   "trickle": 75,
+   "kind": "lair"
+  },
+  {
+   "id": "wyrmhold",
+   "name": "Wyrmhold",
+   "x": 1985,
+   "y": 1206,
+   "cap": 4,
+   "recover": 900,
+   "trickle": 75,
+   "kind": "guard"
   }
  ],
  "note": "Generated by tools/export-world.py from the game build. Do not edit by hand."

@@ -567,7 +567,7 @@ function onTreasureSpawners() {
    bit 2 no spawning (ecology.js ecoSpot: blocking tiles, water, bridges, stairs, shallows, camp zones). */
 function onPopulationSource() {
   ecoSpecies(); ecoSpawnKeys();
-  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int', 'skin'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee'];
+  const SPEC_MON = ['n', 'size', 'hp', 'speed', 'aggro', 'leash', 'reach', 'atk', 'def', 'dmg', 'tele', 'rec', 'armor', 'ar', 'str', 'dex', 'diff', 'ward', 'wardEvery', 'ranged', 'ranged2', 'poison', 'keep', 'aoe', 'loot', 'purse', 'rare', 'magic', 'resist', 'int', 'skin'], SPEC_ECO = ['f', 'hours', 'temper', 'hear', 'terr', 'pur', 'flight', 'social', 'grp', 'resp', 'cour', 'nv', 'night', 'flee', 'agg', 'prey', 'sated', 'call', 'sortie'];   // agg … sortie: MP-04-04b
   const spawners = [], types = new Set();
   for (const s of SPAWNS) {
     if (s.quest || !MON[s.type] || (s.starterMoved && !s.max && !s.nightMax)) continue;   // a post the starter grounds emptied (src/wilds.js) spawns nothing
@@ -598,7 +598,34 @@ function onPopulationSource() {
   }
   let b64 = ''; for (let i = 0; i < mask.length; i += 0x8000) b64 += String.fromCharCode.apply(null, mask.subarray(i, i + 0x8000));
   const sightBlock = []; for (let t = 0; t < LOSB.length; t++) if (LOSB[t]) sightBlock.push(t);   // tiles that block a creature's line of sight (game.js los)
-  return { species, spawners, sightBlock, ground: { W, H, mask: btoa(b64) } };   // mask: one byte per tile, row by row
+  /* MP-04-04a: the camps (src/ecology.js ecoGenerate, SIM.newCamp): each one's strength (cap: members when full), how long a
+     cleared camp stays silent (recover, s) and the pace members return after that (trickle, s), its name and centre */
+  const camps = []; for (const c of ECOS.camps.values()) if (spawners.some(o => o.camp === c.id)) camps.push({ id: c.id, name: c.name, x: +c.x.toFixed(3), y: +c.y.toFixed(3), cap: c.cap, recover: c.recover, trickle: c.trickle, kind: c.kind, ...onCampTrips(c) });
+  camps.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return { species, spawners, camps, sightBlock, ground: { W, H, mask: btoa(b64) } };   // mask: one byte per tile, row by row
+}
+/* MP-04-04b: where a camp's members travel (src/ecology.js ecoCampTick, src/patrols.js patPlan). For each kind of road trip its
+   species make (orc and lizardman patrols, the Barrows dead's night walk, bandits lying in wait by the road: SIM.ROADTRIP), the
+   routes src/patrols.js patRoute would pick, in both directions down the road (the game tosses a coin; the server does too), as
+   [[x, y], …]; and the old short sortie down the trail (ecoCampTick) the game falls back on when no road is near. A camp that
+   raids instead (src/ambush.js: Brigand's Rest) is marked: it sends no trips. Hunting trips are worked out by the server from the
+   prey spawners (SIM.huntGrounds), as the game does. */
+function onCampTrips(c) {
+  const s = c.site, trips = {}, r3 = v => Math.round(v * 1000) / 1000;
+  for (const t of [...new Set(SPAWNS.filter(p => p.camp === c).map(p => p.type))].sort()) {
+    const so = ecoP(t).sortie; if (!so || so.kind === 'hunt') continue; const rt = SIM.ROADTRIP[t];
+    const kind = so.kind === 'scout' ? (rt && rt.kind === 'lurk' ? 'lurk' : 'scout') : so.kind; if (trips[kind]) continue;
+    const routes = [];
+    if (kind !== 'scout') for (const dir of [1, -1]) { const r = patRoute(c, kind, rt && rt.along, dir); if (!r) continue; const pts = r.pts.map(p => [r3(p.x), r3(p.y)]); if (!routes.some(o => JSON.stringify(o) === JSON.stringify(pts))) routes.push(pts); }
+    let short = null;
+    if (kind !== 'haunt' && s && s.join) {   // ecoCampTick: down the trail toward the road, the nearest valid point if the first is not
+      let jx = s.join[0] + .5, jy = s.join[1] + .5, dj = Math.hypot(jx - s.x, jy - s.y); if (dj < 1) { jx = s.x + 1; jy = s.y; dj = 1; }
+      for (let want = so.kind === 'scout' ? Math.min(dj, 50) : 45; want >= 15 && !short; want -= 5) {
+        const k = want / dj, sp = navSnap(Math.floor(s.x + (jx - s.x) * k), Math.floor(s.y + (jy - s.y) * k), 5), gx = sp[0] + .5, gy = sp[1] + .5;
+        if (!protAt(gx, gy) && canStand({ kind: 'mon' }, gx, gy)) short = [gx, gy]; } }
+    trips[kind] = { routes, short, wait: kind === 'lurk' ? (rt.wait || 60) : so.wait || 12, shortWait: so.wait || 10 };   // patPlan's wait on the road, ecoCampTick's on the short sortie
+  }
+  return Object.assign({}, Object.keys(trips).length ? { trips } : {}, s && s.raids ? { raids: true } : {});
 }
 /* ---------- the online world (Server Movement v1) ----------
    "Play" connects, and on the server's welcome the game's own world and renderer start with the server's character. Walking
@@ -683,7 +710,10 @@ function owResync(w) {   // a resync on the same connection (SF-QA-022): the ser
   W.ps = ps; P.x = ps.x; P.y = ps.y; P.sect = ps.sect; P.stam = ps.stam;
   owVitals(y); owBar(); refreshHud();
 }
-function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); return true; } return false; }
+/* every message sent is also a probe (MP-03-04): the server answers anything within a second (its state keepalive), so a socket
+   that hears nothing ON_DEAD_MS after a step or a command is dead, found without waiting for the next 5 s ping (which put the
+   time to notice anywhere between 6 and 12 s) */
+function owSend(type, p) { const L = ONW && ONW.L; if (L && L.ws && L.ws.readyState === 1) { L.ws.send(JSON.stringify({ v: ONP.PROTOCOL_VERSION, type, p })); if (!L.probeAt || L.heardAt >= L.probeAt) L.probeAt = performance.now(); return true; } return false; }
 /* one 50 ms step of the online world (called by the game's fixed-step loop instead of the offline update) */
 function onlineStep(dt) {
   GT += dt;
@@ -845,6 +875,7 @@ function owCombat(p) {
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
   if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
   if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */

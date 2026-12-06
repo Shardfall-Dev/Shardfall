@@ -80,7 +80,7 @@ world time pass, check that the system moved by its rules, restart, check that t
 | 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Done (MP-02-02): system `ground`, `server/src/world/ground.ts` |
 | 4 | Townsfolk | The build's named NPCs with homes and schedules: abstract by the hour, walking when live. Needs the navigation graph, homes and schedules exported by `tools/export-world.py` | 1 | Done (MP-04-02): `server/src/world/townsfolk.ts`, [TOWNSFOLK.md](TOWNSFOLK.md); no saved row (the clock says where everyone is) |
 | 5 | Guards and law | Guards patrol and answer fights; notoriety and criminal flags online | 4 | Planned |
-| 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Planned |
+| 6 | Camps and the wild | Camp strength and clearance, road patrols, creature-versus-creature hunting, distant fights settled | 1 | Camp strength and clearance done (MP-04-04a); the rest planned |
 | 7 | Adventurers and events | NPC adventurers, healers, the travelling merchant and ambushes, dungeon expeditions with their timers and deliveries to the market | 2, 4, 6 | Planned |
 | 8 | Always-on hosting | One always-on machine and database for the realm, a metrics endpoint, a staging realm. **Hosting is the owner's decision** (`DEPLOYMENT.md`); until then the world lives only while a server process runs | owner | Waiting for the owner |
 
@@ -110,3 +110,66 @@ Steps 2, 3, 4 and 6 do not depend on each other and can run in separate threads,
 
 Townsfolk, the market, bodies, camps and everything else in the table above. Creatures far from everyone still do not roam
 (the offline game holds them too): they keep their place, their spawners and their graveyards keep their hours.
+
+## Step 6, part 1 — camps (MP-04-04a)
+
+The game's camps (`src/ecology.js` `ecoGenerate`: Kragmaw Camp, Greywolf Den, Brigand's Rest, Cutpurse Hollow, the Ashen
+Barrows, Silkwood, Trollgate, Scalemire, Harpy Roost and the Hollowdeep and Wyrmhold mouths) keep their clearance online,
+by the offline rules (`SIM.newCamp`, shared through `shared/game-rules-adapter.js`).
+
+- **Data.** `tools/export-world.py` writes each camp into `server/data/population.json` `camps`: id, name, centre, `cap`
+  (members when full), `recover` (seconds a cleared camp stays silent: 1500, dungeon mouths 900) and `trickle` (seconds between
+  returns after that: 75). Every spawner with a `camp` must name one; the export and `loadPopulation` refuse otherwise.
+- **Rules** (`server/src/world/creatures.ts`). A camp's spawners do not spawn while `canSpawn` says no. A member's death goes
+  to `died`: the last one clears the camp (`campsCleared` in the world's stats; everyone viewing the camp's centre gets
+  `combat { k: 'camp', ph: 'cleared', camp, name, clears }` and the game's line "… falls silent"). A member that leaves
+  without dying (tamed, sunk at dawn, banished) goes to `removed` and never clears it. Each return after a clearance is a
+  replenishment; the camp is whole again once it is full.
+- **Through a restart.** The population row gains `camps`: per camp `ever`, `cleared`, `clears`, and the seconds left until
+  recovery begins (`rec`) and until the next return (`next`), both moved on by the time the server was down (clamped to the
+  camp's own times). Catch-up gives a cleared camp only the members it would have had while away (none before its recovery
+  is out, then one per trickle); a camp never cleared refills as before. A row saved before camps were kept restores with
+  fresh records counted from the members it holds. No migration, no protocol version change.
+- **Not yet online.** Ambushes, adventurers and expeditions wait on steps 2 and 4. Trips and creature fights came with part 2.
+
+## Step 6, part 2 — camp trips and creatures against creatures (MP-04-04b)
+
+The camps' trips (`src/ecology.js` `ecoCampTick`, `src/patrols.js`) and creatures fighting and hunting each other
+(`ecoThink`) run on the server by the offline rules, in `server/src/world/creatures.ts`.
+
+- **Data.** `tools/export-world.py` adds to each camp in `population.json` its `trips`: for each kind of road trip its species
+  make, the routes `src/patrols.js` `patRoute` gives in both directions down the nearest road (`[x, y]` waypoints, 22 m
+  apart, every one standable), the old short sortie down the trail (`short`) and the waits; `raids: true` marks Brigand's
+  Rest, which raids instead and sends no trips (as offline). Species gain `agg`, `prey`, `sated`, `call` and `sortie`.
+- **Trips.** Once a second a camp whose time has come sends idle members of the kind that travels: Kragmaw's orcs and
+  Scalemire's lizardmen patrol their road (120 / 100 m) and back, the Ashen Barrows dead walk theirs only at night and turn
+  back at dawn, Cutpurse Hollow's bandits wait 60 s beside theirs, Greywolf's pack goes to one of its hunting grounds (the
+  prey spawners 60 to 160 m away, `SIM.huntGrounds`, picked by the prey alive now) and may hunt only there. Near a character
+  the leader walks the route step by step at 0.55 of its pace, the rest following; far from everyone the trip goes on at the
+  same pace from waypoint to waypoint, and whatever hostile it meets (or the prey at its ground) is fought out at once. A
+  leg it cannot finish in 90 s is skipped; a leader that dies ends the trip. Trips draw dice from their own stream
+  (`patrols:<realm>`), so no other system's rolls move. Not saved, as offline: a member saved more than 25 m from home walks
+  back after a restart; packs are saved as the creatures' own packs.
+- **Creatures against creatures.** A creature near a character that has no character to deal with looks over the creatures
+  around it every other look (about 0.9 s at rest): it runs from a predator (timid ones also from anything strange too
+  close), goes for an enemy (faction hostility, or a territorial creature on its ground; never its own spawner's kin; one
+  with a retreat rule only if it can win) or hunts prey when hungry (its meal lasts `sated` seconds), by `ecoThink`'s
+  scores. Blows are stepped as against a character (telegraph, strike, recovery); the world resolves them species against
+  species (`pets.ts` `beastBlow`) and tells those in view (`combat { k: 'tele' | 'hit' | 'miss' | 'death' }` with a creature as
+  `t`). A creature that dies leaves remains with a loot roll (`killer` its killer's name); a predator that killed its prey
+  feeds there for 12 to 20 s. A character in sight always comes first. Out on a trip, a creature fights from where it
+  stands and walks back there after.
+- **Distant fights.** Once a second, a fight between creatures only with nobody near any of them is settled at once by
+  `SIM.resolveEncounter` from their numbers (accuracy, defence, damage, pace, armour, retreat rule), at most three a second:
+  the dead die once (remains, camp and spawner counts, a predator feeds), the rest keep the health left and walk back; in a
+  draw the side worse off breaks away 5 to 20 m, out of everyone's sight. A fight with a character, a pet, a summon or a
+  practice creature in it or near it is never settled, nor a three-way brawl.
+- **Cost.** Every ten ticks the population notes which creatures stand within 46 tiles of a character (in sight; a newcomer
+  counts as in sight until the next look). One in the live radius but out of sight does not roam at rest; chasing, fleeing or
+  walking home it steps every other tick, twice as far; it looks over other creatures only in sight; its trip hops and its fights
+  settle as if nobody were near. A creature standing still is pushed apart every fourth tick (four times as far), grid lookups
+  touch only the cells a circle reaches, and every creature is born with all its fields (the trip ones too) so the creature
+  code keeps one shape and is not re-compiled. The 120-player step costs less than before trips (about 5 ms against 6.5 ms
+  locally; `tests/server/unit/creatures.test.ts`).
+- **Not yet online.** Bandits hide while they lie in wait (creatures have no hidden state online yet); raids on merchants,
+  ambushes, adventurers and expeditions (steps 2 and 4). Tests: `tests/server/unit/camp-trips.test.ts`.
