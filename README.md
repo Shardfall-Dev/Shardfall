@@ -183,6 +183,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.210 — Online: Veil of Invisibility and Unveil (MP-05-06b)
+
+Online, two more spells now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Veil of Invisibility and Unveil"):
+
+- **Veil of Invisibility** hides you, or another player you cast it on, for 1.2 seconds per point of Magery. You vanish from other players' screens and creatures lose you. Moving, raising a weapon, taking a wound, casting or running out of time ends it. Cast over your own Hiding, it ends without giving you away.
+- **Unveil**: tap the ground (or tap the spell again to centre it on yourself). Every veiled player within 3 m is revealed at once, and players hidden by skill are found on a roll of your Magery and Detecting Hidden against their Hiding and Stealth.
+
 ## v0.209 — Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)
 
 Online, two things the offline game has and the server did not now work too, on the offline game's rules (`docs/server/CAMPING.md`):

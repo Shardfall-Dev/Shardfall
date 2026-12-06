@@ -57,6 +57,7 @@ import { FIELDS, FIELD_EFFECTS, fieldPlan, solidList, segAt, fieldPayload, touch
 import { questBook, accept as questAccept, claim as questClaim, more as questMore, questEvent, questsAt, givesAt, drillOn, isAnvil, pickLoan, tongsLoan, cleanQuests, questsOf, type QuestBook, type QEvent, type QResult, type Moved } from './quests';   // MP-05-10
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
+import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
@@ -93,6 +94,8 @@ export interface Actor {
   pets?: PetRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
+  /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
+  veil?: Veil | null;
 }
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
@@ -267,7 +270,7 @@ export class World {
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -434,7 +437,7 @@ export class World {
   playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
     hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
-    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0 } : {}) }; }   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
+    mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
     this.tick++; this.stats.ticks++; this.stats.lastTickAt = Date.now();
@@ -457,6 +460,7 @@ export class World {
         a.speed = stair ? 0 : moved / (P.TICK_MS / 1000);
         a.changed = a.s.x !== x0 || a.s.y !== y0 || a.s.sect !== s0 || (a.speed === 0) !== (moved === 0);
         if (moved || stair) { a.dirty = true; a.movedAt = this.now; this.place(a); }
+        if (a.veil && (moved > 0 || stair)) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: magic.js magicTick, moving ends the veil (a skill-hidden character stays hidden and walks on its quiet steps)
         if (moved > 0 && (a.mg as Meditation).med) this.endMeditate(a, MED_LINES.moved);   // MP-05-06b: game.js onPlayerMoved
         if (a.hidden && moved > 0) { const why = sprint ? REVEAL.sprint : walkQuiet(this.SF, a.quiet || (a.quiet = { left: 0, acc: 0, used: false }), moved); if (why) this.reveal(a, why); }   // MP-05-08a: game.js onPlayerMoved
       }, () => { a.inputs = []; });   // a character whose step failed drops its queued intents rather than failing on them every tick
@@ -815,6 +819,7 @@ export class World {
   }
   private damagePlayer(a: Actor, dmg: number, by: string) {
     if (a.ghost || dmg <= 0) return; a.hp -= dmg; a.lastCombat = this.now; a.dirty = true;
+    if (a.veil) this.endVeil(a, VEIL_LINES.blow);   // MP-05-06b: magic.js spellHit / magicTick, a wound breaks the veil
     const md = a.mg as Meditation; md.hitAt = this.now; if (md.med) this.endMeditate(a, MED_LINES.broken);   // MP-05-06b: game.js damagePlayer (P.lastHit, the trance broken)
     if (a.mg.prep) this.interrupt(a, 'Your preparation is interrupted!');   // game.js damagePlayer: a blow breaks a preparation (a held spell stays)
     if (a.coat) this.endCoat(a, 'Applying poison interrupted.');   // MP-05-02c: any blow or poison tick ends the work (game.js damagePlayer, P.task)
@@ -822,7 +827,7 @@ export class World {
   }
   /* death (game.js playerDies): a ghost, once. Online the belongings stay with the character until items are server-owned. */
   private die(a: Actor, by: string) {
-    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    if (a.ghost) return; a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
@@ -866,8 +871,9 @@ export class World {
     }
     if (cmd.op !== 'release') return 'Unknown cast command.';
     if (!g.held) return g.prep ? 'The spell is not ready yet.' : 'No spell is held.';
+    const selfVeil = MG.SPELL[g.held.id].effect === 'concealment' && cmd.nid === a.nid, veiled = !!a.veil;
     const why = this.release(a, cmd);
-    if (why === null && !g.held && a.hidden) this.reveal(a, REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals
+    if (why === null && !g.held && a.hidden && !selfVeil) this.reveal(a, veiled ? VEIL_LINES.casting : REVEAL.spell);   // MP-05-08a: magic.js releaseHeld, a released spell reveals (MP-05-06b: but not the veil cast on yourself)
     return why;
   }
   /* cast { op: 'release' }: the held spell at its target; a refusal leaves it held */
@@ -879,6 +885,7 @@ export class World {
     if (CONTAINER_EFFECTS.has(sp.effect)) return this.chestCast(a, sp, cmd);   // MP-05-06b: the chest spells (a point at a chest, no nid)
     if (FIELD_EFFECTS.has(sp.effect)) return this.fieldCast(a, sp, cmd);   // MP-05-06b: the walls and Dispel Field (a point on the ground, no nid)
     if (CONJURE_EFFECTS.has(sp.effect)) return this.conjureCast(a, sp, cmd);   // MP-05-06b: the summons (a point) and the banishings (a summon, or an anchor)
+    if (sp.effect === 'detection') return this.unveilCast(a, sp, cmd);   // MP-05-06b: Unveil (a point, or someone to centre it on)
     if (!Number.isSafeInteger(nid)) return `${sp.n} needs a target.`;
     /* the target: yourself, another character in view, or a creature (magic.js releaseHeld: isLiving) */
     let tp: Actor | null = null, tc: { p: Population; c: Creature } | null = null;
@@ -891,6 +898,7 @@ export class World {
     if (sp.tgt === 'self' && tp !== a) return `${sp.n} ${WARD_EFFECTS.has(sp.effect) ? 'is cast on' : 'is centred on'} yourself. The spell is still held.`;   // Earthshaker; MP-05-06b: the wards
     if (GUISE_EFFECTS.has(sp.effect)) return this.guise(a, sp, cmd);   // MP-05-06b: Veiled Identity, Borrowed Form (yourself)
     if (sp.effect === 'provision') return this.conjureRations(a, sp);   // MP-05-06b: Conjure Rations (a full pack keeps it held)
+    if (sp.effect === 'concealment' && !tp) return VEIL_LINES.creature;   // MP-05-06b: the veil is for characters online (veil.ts)
     const tx = tp ? tp.s.x : tc!.c.s.x, ty = tp ? tp.s.y : tc!.c.s.y;
     if (tp !== a) {
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(tx - a.s.x, ty - a.s.y) > rng + .5) return `Out of range (${rng} m). The spell is still held.`;   // +0.5: what the client shows trails the server a little
@@ -916,6 +924,7 @@ export class World {
     if (sp.effect === 'area_armor_boon') { this.protectArea(a, sp, M, tx, ty, nid!); return null; }
     if (WARD_EFFECTS.has(sp.effect)) { this.ward(a, sp, M); return null; }   // MP-05-06b: Rebounding Armor, Mirror Ward
     if (sp.effect === 'vision') { this.nightSight(a, sp, M, tp, tx, ty, nid!); return null; }   // MP-05-06b: Night Sight
+    if (sp.effect === 'concealment') { this.veilOn(a, sp, M, tp!); return null; }   // MP-05-06b: Veil of Invisibility
     if (tc) a.lastCombat = now;
     if (sp.effect === 'stat_penalty') { this.hex(a, sp, M, tp, tc); return null; }
     if (sp.effect === 'stat_penalty_area') { this.hexArea(a, sp, M, tx, ty, nid!); return null; }
@@ -1290,6 +1299,7 @@ export class World {
     if (g.mods || g.armor || a.ch.base) this.restat(a);   // MP-05-06b: a boon or hex runs out
     if ((g as Wards).reactive && wardsExpire(g as Wards, now)) this.restat(a, true);   // Rebounding Armor's 120 s are over (the status says so)
     if ((g as Sight).night !== undefined && sightExpires(g as Sight, now)) this.restat(a, true);   // MP-05-06b: Night Sight ran out
+    if (a.veil && (!a.hidden || veilBroken(a.veil, now, a.s.x, a.s.y, !!a.armed))) this.endVeil(a, VEIL_LINES.ends);   // MP-05-06b: the veil's time is up, or it moved (a stair, a travel spell) or armed
     if (((g as Guise).disguise || (g as Guise).form) && guiseExpires(g as Guise, now).length) { this.lookOut(a); this.restat(a, true); }   // MP-05-06b: a borrowed name or shape ran out
     if (this.tick % MAGIC.regenEvery === 0) {
       const mx = SF.maxMana(a.ch), md = g as Meditation;
@@ -2809,8 +2819,55 @@ export class World {
     this.sink(a, 'combat', { k: 'hide', ph: 'quiet', steps, msg: `You begin to move quietly: ${steps} step${steps > 1 ? 's' : ''}.` });
     return null;
   }
+  /* ---------- MP-05-06b: Veil of Invisibility and Unveil (veil.ts) ----------
+     The veiled character is hidden as by Hiding (everything that reveals it ends the veil) and hears combat { k: 'hide', ph: 'hidden',
+     msg, veil: seconds }; state.you carries iv, the seconds left. A veil that ends without revealing (the character was hidden by the
+     skill before it) is told as combat { k: 'hide', ph: 'veil', msg }. Everyone in view sees spell { a, t, id, veil: seconds } (the
+     shimmer, just before the character leaves their view) and, for Unveil, spell { a, id, x, y, unveil: how many were found }. */
+  private veilOn(a: Actor, sp: any, M: number, t: Actor) {
+    const v = castVeil(this.SF, M, this.now, t.s.x, t.s.y, !!t.hidden, t.veil), d = Math.round(v.until - this.now);
+    this.event(a.realmId, t.s.x, t.s.y, { k: 'spell', a: a.nid, t: t.nid, id: sp.id, veil: d });
+    t.veil = v; t.hiding = null; t.armed = 0; t.dirty = true; this.stats.veils++;
+    if (!t.hidden) { t.hidden = true; t.quiet = { left: 0, acc: 0, used: false }; }
+    const p = this.populations.get(t.realmId);
+    if (p) for (const c of p.creatures.values()) if (c.target === t.nid && !c.pet) { c.state = 'return'; c.target = 0; c.why = 'lost its quarry'; }   // magic.js effectOn 'concealment', as game.js finishHide
+    this.sink(t, 'combat', { k: 'hide', ph: 'hidden', msg: t === a ? VEIL_LINES.cast : VEIL_LINES.given(a.info.name), veil: d });
+  }
+  /* the veil ends: the character is revealed if the spell hid it, else it stays hidden by its skill */
+  private endVeil(a: Actor, msg: string) {
+    const v = a.veil; if (!v) return; a.veil = null; a.dirty = true;
+    if (v.own && a.hidden) this.reveal(a, msg); else this.sink(a, 'combat', { k: 'hide', ph: 'veil', msg });
+  }
+  /* magic.js unveil: a sweep of the spell's radius around a point (or a character or creature it is centred on) */
+  private unveilCast(a: Actor, sp: any, cmd: CastCmd): string | null {
+    const SF = this.SF, MG = SF.MAGERY, held = ' The spell is still held.';
+    let x: number, y: number;
+    if (Number.isSafeInteger(cmd.nid)) {
+      const nid = cmd.nid!, o = nid === a.nid ? a : this.byNid.get(nid);
+      if (o && o.kind === 'player' && o.realmId === a.realmId && (o === a || !(o as Actor).hidden)) { x = o.s.x; y = o.s.y; }
+      else { const c = this.creatureOf(a, nid) || this.petOf(a, nid); if (!c) return `${sp.n} needs a point on the ground or someone to centre it on.` + held; x = c.c.s.x; y = c.c.s.y; }
+    } else if (Number.isFinite(cmd.x) && Number.isFinite(cmd.y)) { x = cmd.x!; y = cmd.y!; }
+    else return `${sp.n} needs a point on the ground or someone to centre it on.` + held;
+    const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x - a.s.x, y - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x, y)) return 'No line of sight.' + held;
+    a.mg.held = null; a.mg.readyAt = this.now + MG.RECOVERY;
+    this.sink(a, 'combat', { k: 'spell', ph: 'released', id: sp.id });
+    const M = SF.SK.value(a.ch, 'magery'), det = SF.SK.value(a.ch, 'detectinghidden'), r = sp.radius || 3, near: Actor[] = [];
+    this.near(a.realmId, x, y, r, b => { if (b.kind === 'player' && b !== a && (b as Actor).hidden && Math.hypot(b.s.x - x, b.s.y - y) <= r) near.push(b as Actor); });
+    let n = 0;
+    for (const b of near) {
+      let hit = false;
+      if (b.veil) { const own = b.veil.own; b.veil = null; hit = true; if (own) { this.reveal(b, VEIL_LINES.unveiled); n++; continue; } this.sink(b, 'combat', { k: 'hide', ph: 'veil', msg: VEIL_LINES.unveiled }); }   // magical invisibility ends automatically
+      if (b.ch && this.crng() < unveilChance(SF, M, det, b.ch)) { this.reveal(b, REVEAL.found); hit = true; }   // Hiding: the roll
+      if (hit) n++;
+    }
+    this.stats.unveiled += n;
+    this.event(a.realmId, x, y, { k: 'spell', a: a.nid, id: sp.id, x: r3(x), y: r3(y), r, unveil: n });
+    return null;
+  }
   /* game.js reveal: the character is seen again (everyone in view is shown it at the next tick) */
   private reveal(a: Actor, msg: string) {
+    a.veil = null;   // MP-05-06b: whatever reveals a character ends its veil
     if (!a.hidden) return; a.hidden = false; a.quiet = null; a.dirty = true; this.stats.revealed++;
     this.sink(a, 'combat', { k: 'hide', ph: 'revealed', msg });
   }

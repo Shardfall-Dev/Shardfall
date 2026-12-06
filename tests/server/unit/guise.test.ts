@@ -56,12 +56,10 @@ const cast = (w: World, a: Actor, id: string, extra: any = {}) => {
   assert.ok(a.mg.held, 'held'); return w.cast(a.characterId, Object.assign({ op: 'release' as const, nid: a.nid }, extra));
 };
 
-test('Veiled Identity and Borrowed Form are online; Veil of Invisibility and Unveil are not yet', () => {
+test('Veiled Identity and Borrowed Form are online', () => {
   for (const e of ['disguise', 'transformation']) assert.ok(ONLINE_EFFECTS.has(e), e);
   const ch = mage(), c = newCasting();
   for (const id of BOOK) assert.equal(refusePrep(SF, ch, MG.SPELL[id], false, 100, c, 0, false), null, id);
-  assert.match(refusePrep(SF, ch, MG.SPELL['magery.44'], false, 100, c, 0, false)!, /not online yet/);
-  assert.match(refusePrep(SF, ch, MG.SPELL['magery.48'], false, 100, c, 0, false)!, /not online yet/);
 });
 
 test('the pure rules: the game\'s four names and three shapes, the times, expiry, death, the status', () => {

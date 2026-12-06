@@ -243,8 +243,7 @@ summonRanged, banish and `src/magery.js` `MG.wild`, `MG.summonLife`, `MG.banishC
 - Never saved: a summon fades with time and leaves the world with its caster (`petsOut`); it is never in the character's pet rows.
 - Tests `tests/server/unit/summons-spells.test.ts`.
 
-Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): concealment (Veil of Invisibility) and
-Unveil (Hiding is online since MP-05-08a); hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
+Not online yet, one group per PR (MP-05-06b onward in `docs/server/MP_BACKLOG.md`): hostile spells against other characters (waits for the PvP contract, MP-07-00); casting with a weapon
 drawn adds no stow delay online yet.
 
 ## Provisions, Night Sight, Restore Life (MP-05-06b)
@@ -285,7 +284,31 @@ drawn adds no stow delay online yet.
   `combat { k: 'spell', a, t, id, bound: s, immune? }`. As offline, a blow does not break the bind.
 - Against other characters all three wait for the PvP contract (MP-07-00): "Spells against other people are not online yet".
 - Tests `tests/server/unit/mana-bind.test.ts`.
-- Still offline: Veil of Invisibility and Unveil.
+- Every spell group is online now (Veil of Invisibility and Unveil were the last).
+
+## Veil of Invisibility and Unveil (MP-05-06b)
+
+`server/src/world/veil.ts` (pure) and `World.veilOn` / `endVeil` / `unveilCast`; offline: `src/magic.js` `effectOn` 'concealment',
+`unveil` and `magicTick`. Built on Hiding online (MP-05-08a, `docs/server/STEALTH.md`).
+
+- **Veil of Invisibility** (`concealment`, yourself or another character in view): `MG.invisibility(M)` seconds (floor(1.2 M)). The
+  character becomes hidden exactly as by Hiding: nobody else is shown it (`actor.leave`), creatures drop it as their quarry, spells
+  and bandages cannot name it. Everything that reveals a hidden character ends the veil (a swing, a released spell, the revealing
+  skills, Detecting Hidden, death), and so do its time running out, any move (a step, a stair, a travel spell: more than 5 cm from
+  where it was cast), arming a weapon, and any wound. Casting the veil on yourself does not reveal you. A veil cast on someone
+  already hidden by the Hiding skill ends without revealing them (SF-QA-007); a newer cast renews the time. On a creature (a pet, a
+  summon) it is refused and stays held ("is cast on yourself or another person"). The veiled hears `combat { k: 'hide', ph: 'hidden',
+  msg, veil: s }`, `state.you.iv` carries the seconds left (the page's "invisible" chip); a veil that ends without a reveal is told
+  as `combat { k: 'hide', ph: 'veil', msg }`. Everyone in view sees `combat { k: 'spell', a, t, id, veil: s }` (the shimmer).
+- **Unveil** (`detection`): released at a point on the ground (`x`, `y`) or centred on someone (`nid`), within the spell's range and
+  in sight. Every hidden character within 3 m of the point other than the caster: a veil is stripped at once (and the character is
+  revealed unless it was hidden by its skill); a character hidden by Hiding is revealed on `MG.revealChance(M, the caster's
+  Detecting Hidden, its Hiding, its Stealth)`. The caster's own release reveals it as any spell does. Everyone in view sees
+  `combat { k: 'spell', a, id, x, y, r, unveil: n }`. Server creatures never hide yet and hidden floor traps are offline-only, so
+  online the sweep finds characters.
+- Neither is saved (hiding is live state). Revealing another character is what Detecting Hidden already does online, so it does not
+  wait for the PvP contract. Counters on `/api/ready`: `veils`, `unveiled`.
+- Tests `tests/server/unit/veil.test.ts`.
 
 ## Veiled Identity and Borrowed Form (MP-05-06b)
 

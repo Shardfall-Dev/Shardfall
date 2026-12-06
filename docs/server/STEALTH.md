@@ -30,6 +30,7 @@ The server hides characters, spends their quiet steps and reveals them, by the o
 ## Not here
 
 - Speech: a hidden character's overhead speech is still heard nearby (the game has no rule against it).
-- Invisibility, Unveil and the disguise spells (MP-05-06b), Snooping and Stealing (MP-05-08) wait on the law and PvP contract (MP-07-00).
+- Veil of Invisibility and Unveil are online since MP-05-06b (`docs/server/MAGIC.md`): the veil is a hiding that the spell keeps, and
+  Unveil reveals as Detecting Hidden does. Snooping and Stealing (MP-05-08) wait on the law and PvP contract (MP-07-00).
 - Hidden creatures (ambushers) are an offline Living World feature; the server's creatures never hide yet.
 - Counters on `/api/ready` world stats: `hideTries`, `hidden`, `revealed`, `peopleFound`.
