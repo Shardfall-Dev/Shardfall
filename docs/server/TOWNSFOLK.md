@@ -89,6 +89,25 @@ As offline (`townlife.js lifeSit`):
   frees the chair at once. Seated, they still talk to company near, without turning from the table.
 - Who sits where is not saved: the first look at the clock after a restart seats the same people on the same chairs.
 
+## Hauls (MP-04-02d)
+
+As offline (`townlife.js lifeGather`, `lifeSell`; `abeerdoom-life.js ablDo 'haul'`):
+
+- At work in a gather block, a miner (Mynoc's two crews too) or a woodcutter takes a stroke every 6 s from the nearest stocked rock
+  face or tree within 2.5 m of where they stand. These are the realm's own nodes, the ones players work (`server/src/world/gather.ts`
+  `Nodes`): a stroke takes one from the stock, a face they empty is told to everyone in view (`combat { k: 'node', empty: true }`)
+  and gives nothing until it refills, and a fresh node rolls its specialty on its own random stream (the players' dice do not move).
+  A fisher lands a fish every other cast (no node).
+- With 8 in hand they take the haul to their buyer: the place of their own `trade` block (the game's `lifeBuyer`, exported; Mynoc's
+  miners leave theirs at the mining camp). `act` is `trade` on the way and there. The sale empties their hands; 20 s later they go
+  back to the block's place (SIM.decide's commitment offline). A scheduled trade block sells what they carry on arrival. Unseen,
+  both legs are jumps, as any walk.
+- Abeerdoom's porters walk their round leg by leg, in order: the ship, customs, the King's Warehouse, the market drop
+  (`ABL_LEGS`, exported as the haul block's four stops), 4 to 7 s at each (by id). A crate comes off the ship and goes down at the
+  market drop, with one of the game's haul lines overhead when a character is within 16 m (at most every 30 s).
+- What anyone carries is not saved: a restart starts everyone empty-handed. The towns' stores the sales and crates fill offline
+  (`LIFE.stock`) wait on the living market online (MP-04-01).
+
 ## What the page is told
 
 - `actor.enter` kind `folk`: `{ nid, x, y, sect, speed, id, name, role, prof, town, hx, hy, act, doing }` (`id` the actor id, `hx, hy`
@@ -103,8 +122,8 @@ take no orders: a tap passes them by.
 ## Not yet
 
 - Being hunted: creatures do not attack townsfolk online (they only take fright and shelter, MP-04-02b).
-- Carrying a haul to the buyer, the forge and drill routines (`ablDo`, `mypDo`):
-  they stand at the place their block names.
+- The forge, drill, cart and delivery routines (`mypDo`), Abeerdoom's tending and docking (`ablDo`): they stand at the place
+  their block names.
 - Beds upstairs and any other stair (they sleep at home on the ground floor).
 - Dying, being robbed or healed (needs law and the PvP contract).
 
@@ -118,3 +137,6 @@ watcher in Abeerdoom through a whole day. MP-04-02b: the shelters and lines in t
 shelter with one shout, calm again they go back to their day; a deer frightens nobody; a watcher hears the shout; Zzz and words at
 supper only in earshot. MP-04-02c: the chairs in the export; the evening crowd seated unseen, one to a chair, facing the table,
 up again after the sitting and for the next block; a seen patron walks to the same chair, is told `sit`, and a fright gets them up.
+MP-04-02d: every miner and woodcutter works beside a node of their kind and has a buyer, the porters' four legs; unseen, strokes fill
+their hands from the realm's nodes, the run, the sale and back to work, nothing from an emptied face; seen, the walk to the buyer told
+as `trade`; a porter's legs in order and a crate down at the market drop.

@@ -11,6 +11,7 @@ import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
 import { loadTownsfolk, checkTownsfolk, FOLK, type Folk } from '../../../server/src/world/townsfolk';
 import { World, type Actor } from '../../../server/src/world/world';
+import { loadResources, spotAt } from '../../../server/src/world/gather';
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const T = loadTerrain(ROOT); const DATA = loadPopulation(ROOT, T); const SIM = adapter.loadSim(); const FD = loadTownsfolk(ROOT, T.hash);
@@ -278,4 +279,70 @@ test('chairs, seen: a patron walks to the chair (the one they take unseen), is t
     return;
   }
   assert.fail('nobody sat down in sight of the watcher');
+});
+
+/* MP-04-02d: hauls (townlife.js lifeGather / lifeSell, abeerdoom-life.js ablDo 'haul') */
+const RES = loadResources(ROOT, T.hash);
+function workWorld(hour: number) {
+  const c = { t: clockAt(hour) };
+  const w = new World(T, { creatures: { data: DATA, sim: SIM, clock: worldClock(SIM, () => c.t), seed: 5 }, combat: { SF, seed: 9 }, townsfolk: FD, resources: RES });
+  const out: [Actor, string, any][] = []; w.setSink((a, t, p) => out.push([a, t, p]));
+  return { w, out, c };
+}
+const gatherSkill = (f: { prof: string }) => f.prof === 'woodcutter' ? 'lumberjacking' : 'mining';
+const nodesNear = (x: number, y: number, skill: string) => { const out: [number, number][] = [];
+  for (let ty = Math.floor(y - FOLK.nodeReach); ty <= y + FOLK.nodeReach; ty++) for (let tx = Math.floor(x - FOLK.nodeReach); tx <= x + FOLK.nodeReach; tx++) {
+    if (Math.hypot(tx + .5 - x, ty + .5 - y) > FOLK.nodeReach) continue; const s = spotAt(RES, (a, b) => COL.tileAt(T.world, a, b), tx, ty, false); if (s && s.skill === skill) out.push([tx, ty]); }
+  return out; };
+
+test('the export: every miner and woodcutter works beside a rock face or tree, sells at a buyer, and the porters walk a round of four legs', () => {
+  const workers = FD.people.filter(f => f.prof !== 'fisher' && f.blocks.some(b => b[2] === 'gather'));
+  assert.ok(workers.length >= 6, 'workers ' + workers.length);
+  for (const f of workers) {
+    assert.ok(f.blocks.some(b => b[2] === 'trade'), f.id + ' has a buyer');
+    for (const b of f.blocks) if (b[2] === 'gather') assert.ok(nodesNear(b[3][0][0], b[3][0][1], gatherSkill(f)).length > 0, f.id + ' works beside a ' + gatherSkill(f) + ' node at ' + b[3][0]);
+  }
+  const porters = FD.people.filter(f => f.prof === 'porter'); assert.equal(porters.length, 4);
+  for (const f of porters) for (const b of f.blocks) if (b[2] === 'haul') { assert.equal(b[3].length, 4, f.id + ' walks four legs');
+    assert.ok(Math.hypot(b[3][3][0] - b[3][0][0], b[3][3][1] - b[3][0][1]) > 30, 'from the ship to the market drop'); }
+});
+
+test('hauls, nobody online: strokes from the realm\'s own nodes, eight in hand, off to the buyer, sold, back to work; an empty face gives nothing', () => {
+  const { w } = workWorld(9); w.openRealm('realm'); const F = folkOf(w);
+  const miner = F.list.find(f => f.d.id === 'npc:durn-miner')!, wood = F.list.find(f => f.d.id === 'npc:fennick-woodcutter')!, fish = F.list.find(f => f.d.id === 'npc:nell-fisherwoman')!;
+  for (const f of [miner, wood, fish]) { assert.equal(f.act, 'gather', f.d.id); assert.equal(f.carry, 0); }
+  const work = miner.d.blocks[miner.bi][3][0], buyer = miner.d.blocks.find(b => b[2] === 'trade')![3][0];
+  // 8 strokes at 6 s: about 48 s of work, then the run (unseen: there at once), the sale, 20 s at the buyer and back
+  let ranOff = false, sold = 0;
+  for (let t = 0; t < 20 * 75; t++) { w.step(); if (miner.haul && miner.act === 'trade') { ranOff = true; if (miner.carry === 0) sold++; } }
+  assert.ok(ranOff, 'off to the buyer with full hands'); assert.ok(F.stats.hauls >= 2, 'the woodcutter too (' + F.stats.hauls + ')'); assert.ok(F.stats.sold >= 2, 'sold');
+  assert.ok(F.stats.strokes >= 16, 'strokes ' + F.stats.strokes);
+  for (let t = 0; t < 20 * 30; t++) w.step();
+  assert.equal(miner.act, 'gather', 'back to work'); assert.equal(miner.haul, false); assert.ok(Math.hypot(miner.s.x - work[0], miner.s.y - work[1]) < FOLK.there, 'at the face again');
+  assert.ok(miner.carry < FOLK.carry); assert.ok(sold > 0); assert.ok(Math.hypot(buyer[0] - work[0], buyer[1] - work[1]) > 10, 'the buyer is away from the work');
+  // the realm's own nodes lost the strokes: the same stock a player mines
+  const nodes = w.nodesOf('realm')!; const worked = [...nodes.map.values()].filter(n => n.n < n.max);
+  assert.ok(worked.length >= 2, 'faces and trees worked ' + worked.length);
+  assert.ok(fish.carry >= 2 || F.stats.sold >= 3, 'the fisher lands a fish every other cast');
+  // every face beside the miner run dry: no stroke yields until the refill
+  const at = nodesNear(miner.s.x, miner.s.y, 'mining'); assert.ok(at.length);
+  for (const [x, y] of at) { const st = nodes.stock({ skill: 'mining', tier: 0, x, y, tile: 0 }, w.now, () => .5); st.n = 0; st.t = w.now + 3600; }
+  const c0 = miner.carry, s0 = F.stats.strokes; for (let t = 0; t < 20 * 20; t++) w.step();
+  assert.equal(miner.carry, c0, 'nothing from an empty face'); assert.ok(F.stats.strokes > s0, 'the others go on');
+});
+
+test('hauls, seen: the miner walks the haul to the buyer in sight; a porter walks the round in order and drops a crate at the market', () => {
+  const { w, out } = workWorld(9); w.openRealm('realm'); const F = folkOf(w);
+  const miner = F.list.find(f => f.d.id === 'npc:durn-miner')!; const p = COL.nearestStand(T.world, miner.s.x + 2, miner.s.y + 1, 6)!; const me = join(w, p.x, p.y);
+  miner.carry = FOLK.carry - 1; miner.strokeAt = 0;
+  let walked = false; for (let t = 0; t < 20 * 10 && !walked; t++) { w.step(); if (miner.haul && miner.goal) walked = true; }
+  assert.ok(walked, 'walks to the buyer, in sight'); assert.equal(miner.doing, 'walk');
+  const told = out.filter(m => m[0] === me && m[1] === 'folk' && m[2].nid === miner.nid).pop()!; assert.equal(told[2].act, 'trade');
+  // a porter's round, unseen: the legs in order, a crate from the ship to the market drop
+  const porter = F.list.find(f => f.d.id === 'npc:odrun-porter')!; assert.equal(porter.act, 'haul');
+  const legs = porter.d.blocks[porter.bi][3], seen: number[] = [];
+  for (let t = 0; t < 20 * 60; t++) { w.step(); if (!porter.goal && seen[seen.length - 1] !== porter.si) seen.push(porter.si); }
+  assert.ok(seen.length >= 6, 'legs walked ' + seen.join(','));
+  for (let i = 1; i < seen.length; i++) assert.equal(seen[i], (seen[i - 1] + 1) % legs.length, 'in order');
+  assert.ok(F.stats.crates >= 1, 'a crate down at the market drop');
 });

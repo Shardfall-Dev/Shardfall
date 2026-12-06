@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.215 — Online: townsfolk carry their hauls to the buyer (MP-04-02d)
+
+Online townsfolk now work and haul as they do offline (`docs/server/TOWNSFOLK.md` "Hauls"):
+
+- Miners and woodcutters at work take a stroke every 6 s from the realm's own rock face or tree beside them, the same nodes players work: a face they empty is told to everyone near and gives nothing until it refills. Fishers land a fish every other cast. With 8 in hand they carry the haul to their buyer, sell it and go back to work; a scheduled trade block sells what they carry.
+- Abeerdoom's porters walk their round in order (the ship, customs, the King's Warehouse, the market drop) with a crate, and say a haul line at the drop when someone is near.
+- `server/data/townsfolk.json` gives the porters' haul block its four legs. No new message: `folk { act: 'trade' }` on the way to the buyer. Nothing is saved; nothing changes offline. Tests `tests/server/unit/townsfolk.test.ts`.
+
 ## v0.214 — Online: townsfolk sit at the inns' chairs (MP-04-02c)
 
 Online townsfolk now take the inns' chairs as they do offline (`docs/server/TOWNSFOLK.md` "The inns' chairs"):
