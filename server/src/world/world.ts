@@ -29,6 +29,7 @@
 import P = require('../../../shared/protocol');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
+import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import type { Terrain } from './terrain';
 import { Metrics } from '../metrics';
 import { Population, type Creature, type CreatureHost, type PlayerView, type PopulationData, type Clock } from './creatures';
@@ -69,6 +70,9 @@ export interface Input { s: number; x: number; y: number; w: number; r?: boolean
 export interface ActorInfo { characterId: string; name: string; body: string; appearance: any; title: string | null; town: string; equip: Record<string, any> }
 export interface Actor {
   kind: 'player'; nid: number; characterId: string; accountId: string; realmId: string; info: ActorInfo;
+  /* the account's Greenhand standing (shared/greenhand.js), read at the hello and written with the position; ghArmed: when the
+     renouncing line was first said (it must be said again within GH.CONFIRM_S) */
+  gh?: GH.Greenhand; ghArmed?: number | null; ghNoted?: number;
   s: MV.MoveState; ctx: MV.MoveCtx; speed: number; changed: boolean;
   inputs: Input[]; lastSeq: number; credit: number; acked: number;
   viewing: boolean; known: Known; cell: number; slot: number; dirty: boolean; lastSentSelf: string;
@@ -146,6 +150,7 @@ export interface GroundSink { realmId: string; id: string; kind: 'corpse' | 'bod
 /* SF-QA-021 (crowds): at most this many bodies are announced (actor.enter) to one viewer in one tick, nearest first; the rest
    follow over the next ticks. A first view of a crowd of 600 takes 15 ticks (0.75 s) instead of 600 messages in one flush. */
 export const ENTER_PER_TICK = 40;
+export const GH_TICKS = 20;   // the Greenhand clock: a second of play, counted while the character is in the world and connected
 export const PULSE_TICKS = 100;   // the world pulse: every 5 s (docs/server/LIVING_WORLD.md, rule 4)
 /* what a realm keeps besides its systems: the stable actor id counter (SIM.newIds) */
 export interface RealmCore { ids: SimIds }
@@ -314,6 +319,7 @@ export class World {
       place: c => this.place(c),
       unplace: c => this.unplace(c),
       playersNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'player') fn(b); }),
+      greenhand: p => this.isGreenhand(p), greenhandNote: (c, p) => this.greenhandNote(c, p),   // the Greenhand standing (shared/greenhand.js)
       playerByNid: nid => { const a = this.byNid.get(nid); if (a && a.kind === 'player') return a; const pc = this.petLive.get(nid); return pc && !pc.dead ? pc as unknown as PlayerView : null; },   // MP-05-07: a creature a pet struck goes for the pet
       creaturesNear: (realm, x, y, r, fn) => each(realm, x, y, r, b => { if (b.kind === 'creature') fn(b); }),
       activeCreatures: (realm, r, fn) => {   // every creature in a grid cell within r of one of the realm's characters, once
@@ -410,7 +416,7 @@ export class World {
   }
 
   /* add(…) a character to the world (or return it if already there: a reconnect or a takeover) */
-  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown }): { actor: Actor; resumed: boolean } {
+  add(o: { characterId: string; accountId: string; realmId: string; info: ActorInfo; position: any; stam: number; ctx: MV.MoveCtx; ch?: any; hp?: number; mana?: number; ghost?: boolean; bound?: string | null; pets?: unknown; greenhand?: unknown }): { actor: Actor; resumed: boolean } {
     const had = this.actors.get(o.characterId);
     if (had) {
       // a reconnect or a takeover is a new connection, and every connection numbers its movement intents from 0 (SF-QA-016):
@@ -424,7 +430,7 @@ export class World {
     const a: Actor = { kind: 'player', nid: this.nextNid++, characterId: o.characterId, accountId: o.accountId, realmId: o.realmId, info: o.info,
       s: { x: p.x, y: p.y, sect: p.sect, stam: Math.min(o.stam, o.ctx.stamMax), lastDrain: -99, t: 0 }, ctx: o.ctx, speed: 0, changed: true,
       inputs: [], lastSeq: -1, credit: 0, acked: -1, viewing: true, known: new Known(), cell: -1, slot: -1, dirty: false, lastSentSelf: '',
-      ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
+      gh: GH.clean(o.greenhand), ghArmed: null, ch: this.SF && o.ch ? o.ch : null, hp: 0, mana: o.mana ?? 0, ghost: !!o.ghost, ghostAt: this.now, bound: o.bound ?? null, sw: { t: -1e9, ready: true }, armed: 0, war: false, lastCombat: -99, movedAt: -99, invDirty: false, mg: newCasting() };
     if (a.ch) stamp(this.SF, allItems(a.ch));
     if (a.ch) { const mx = this.SF.maxHp(a.ch); a.hp = Math.min(mx, Math.max(a.ghost ? 0 : 1, o.hp ?? mx)); if (a.ghost) { a.hp = 0; a.ctx = Object.assign({}, a.ctx, { ghost: true }); } a.mana = Math.max(0, Math.min(this.SF.maxMana(a.ch), Number.isFinite(a.mana) ? a.mana : 0)); }
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
@@ -463,9 +469,9 @@ export class World {
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}), ...(c.shout ? { say: this.populations.get(c.realmId)?.shoutOf(c) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell; MP-04-04c: an ambusher's shout as it comes out
-  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost }; }
+  playerPayload(a: Actor) { return { kind: 'player', nid: a.nid, characterId: a.characterId, name: shownName(a.mg as Guise, a.info.name), form: (a.mg as Guise).form ? (a.mg as Guise).form!.type : undefined, body: a.info.body, appearance: a.info.appearance, title: a.info.title, town: a.info.town, equip: a.info.equip, x: r3(a.s.x), y: r3(a.s.y), sect: a.s.sect ?? 0, speed: r3(a.speed), ghost: a.ghost, ...(GH.active(a.gh) ? { gh: true } : {}) }; }   // gh: a Greenhand's green name
   selfPayload(a: Actor) { return { nid: a.nid, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, stam: a.s.stam, stamMax: a.ctx.stamMax, ack: a.acked, t: a.s.t, ld: a.s.lastDrain, sc: a.s.sc ?? 0,
-    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war,
+    hp: Math.ceil(a.hp), hpMax: a.ch ? this.SF.maxHp(a.ch) : 0, ghost: a.ghost, armed: a.armed, war: a.war, ...(GH.active(a.gh) ? { gh: Math.ceil(GH.left(a.gh) / 60) } : {}),   // gh: the Greenhand's minutes left
     mana: Math.floor(a.mana), manaMax: a.ch ? this.SF.maxMana(a.ch) : 0, ...(a.hidden ? { hid: true, qs: a.quiet ? Math.max(0, a.quiet.left) : 0, ...(a.veil ? { iv: veilLeft(a.veil, this.now) } : {}) } : {}) }; }   // MP-05-06b: iv, the veil's seconds left   // MP-05-08a: hid, and qs the quiet steps left   // MP-05-06: mana is the server's
 
   step() {
@@ -525,6 +531,7 @@ export class World {
       // 1b'. townsfolk walk their day (MP-04-02)
       if (this.folk.size) for (const f of this.folk.values()) this.guard('townsfolk', () => f.step(MV.STEP));
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
+      if (this.tick % GH_TICKS === 0) for (const a of this.actors.values()) if (a.viewing && GH.active(a.gh)) this.guard('greenhand', () => this.greenhandTick(a));   // a second of play for each Greenhand in the world
       if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
       this.rows.clear();
@@ -552,7 +559,7 @@ export class World {
         // SF-QA-021: newcomers are announced nearest first, ENTER_PER_TICK at a time; the others wait for the next tick
         if (fresh.length > ENTER_PER_TICK) { fresh.sort((p, q) => p[0] - q[0]); fresh.length = ENTER_PER_TICK; this.stats.entersDeferred++; }
         for (const [, o] of fresh) { known.add(o); this.sink(v, 'actor.enter', this.enterPayload(o)); }
-        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1}`;
+        const self = this.selfPayload(v); const sig = `${self.x},${self.y},${self.sect},${Math.round(self.stam * 10)},${self.ack},${self.hp},${self.ghost},${self.armed},${self.war},${self.mana},${self.manaMax},${self.hid ? self.qs : -1},${self.gh ?? 0}`;
         if (moves.length || sig !== v.lastSentSelf || this.tick % SELF_KEEPALIVE_TICKS === 0) { v.lastSentSelf = sig; this.sink(v, 'state', { tick: this.tick, you: self, moves }); }
       });
     }
@@ -642,7 +649,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
        spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
     if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
@@ -765,7 +772,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined); }
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -863,8 +870,9 @@ export class World {
     if (a.ghost) return; this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
-    const pop = this.populations.get(a.realmId); const kept = !!(pop && pop.prot(a.s.x, a.s.y));
-    this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by, kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE) });   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
+    const pop = this.populations.get(a.realmId), gh = GH.active(a.gh); const kept = gh || !!(pop && pop.prot(a.s.x, a.s.y));   // a Greenhand keeps the belongings (shared/greenhand.js)
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'death', t: a.nid, name: shownName(a.mg as Guise, a.info.name), by, kept, left: kept ? 0 : Math.round(this.SF.CORPSE_LIFE), ...(gh ? { gh: true } : {}) });
+    if (gh) this.greenhandGhost(a);   // kept: belongings stayed (protected ground); else they lie on the body for `left` s
     if (!kept) {
       const corpse = this.SF.deathTransaction(a.ch, this.now, { x: a.s.x, y: a.s.y });
       const body = this.addRemains(a.realmId, { name: a.info.name + "'s body", items: corpse.items, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, life: this.SF.CORPSE_LIFE, owner: a.characterId, ownerName: a.info.name });
@@ -1087,7 +1095,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a); }
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -1530,6 +1538,49 @@ export class World {
       const g = this.grid.get(gy * 4096 + gx); if (g) for (const o of g) if (o.realmId === realmId && (o.s.x - x) ** 2 + (o.s.y - y) ** 2 <= r2) fn(o);
     }
   }
+  /* ---------- the Greenhand standing (shared/greenhand.js, docs/design/GREENHAND.md) ----------
+     The account's: read at the hello (Characters.greenhandOf), counted here a second at a time while the character is in the
+     world and connected, written with the position (Characters.savePositions, never lowered). */
+  private greenhandTick(a: Actor) {
+    const g = a.gh!; const m0 = Math.floor(g.s / 60);
+    if (GH.tick(g, GH_TICKS * MV.STEP)) { a.dirty = true; this.greenhandOver(a, 'ended', GH.LINES.ended); return; }
+    if (Math.floor(g.s / 60) !== m0) a.dirty = true;   // the minute count is saved with the next position write
+  }
+  /* the standing is over: the character is told, and everyone in view sees the name lose its green */
+  private greenhandOver(a: Actor, ph: 'ended' | 'renounced', msg: string) {
+    a.ghArmed = null; a.dirty = true; a.lastSentSelf = '';
+    this.sink(a, 'combat', { k: 'gh', ph, t: a.nid, msg });
+    this.event(a.realmId, a.s.x, a.s.y, { k: 'gh', ph, t: a.nid, off: true });
+  }
+  /* the renouncing line (the gateway hears it before the chat limiter): said twice within GH.CONFIRM_S. The answer for the speaker */
+  renounceGreenhand(characterId: string): string {
+    const a = this.actors.get(characterId); if (!a || !a.gh) return GH.LINES.notOne;
+    const r = GH.renounce(a.gh, this.now, a.ghArmed);
+    if (!r) { this.sink(a, 'combat', { k: 'gh', ph: 'none', t: a.nid, msg: GH.LINES.notOne }); return GH.LINES.notOne; }
+    if (r === 'armed') { a.ghArmed = this.now; this.sink(a, 'combat', { k: 'gh', ph: 'armed', t: a.nid, msg: GH.LINES.armed }); return GH.LINES.armed; }
+    this.greenhandOver(a, 'renounced', GH.LINES.renounced); return GH.LINES.renounced;
+  }
+  /* a Greenhand's ghost is carried to the nearest shrine (game.js nearestRes), where it may be restored */
+  private greenhandGhost(a: Actor) {
+    const t = this.terrain; if (!t || !t.shrines.length) return;
+    let best = t.shrines[0], bd = Infinity; for (const sh of t.shrines) { const d = Math.hypot(sh.x + .5 - a.s.x, sh.y + .5 - a.s.y); if (d < bd) { bd = d; best = sh; } }
+    const q = COL.nearestStand(t.world, best.x + .5, best.y + 1.7, 12) || { x: best.x + .5, y: best.y + 1.7 };
+    a.s.x = q.x; a.s.y = q.y; a.inputs = []; a.changed = true; this.place(a);
+    this.sink(a, 'combat', { k: 'gh', ph: 'death', t: a.nid });
+  }
+  /* creatures.ts: is this character a Greenhand (creatures that would attack on sight hold back)? */
+  private isGreenhand(p: PlayerView) { const a = this.byNid.get(p.nid); return !!a && a.kind === 'player' && GH.active(a.gh); }
+  /* creatures.ts: a creature held back from a Greenhand: the character is told, at most every 8 s (the classic journal line) */
+  private greenhandNote(c: Creature, p: PlayerView) {
+    const a = this.byNid.get(p.nid); if (!a || this.now - (a.ghNoted ?? -1e9) <= 8) return;
+    a.ghNoted = this.now; this.sink(a, 'combat', { k: 'gh', ph: 'held', t: a.nid, msg: GH.LINES.held(c.d.n) });
+  }
+  /* may this character look into or take from remains? A Greenhand's kill is theirs; a Greenhand waits two minutes for another's */
+  private lootRefusal(a: Actor, r: Remains): string | null {
+    if (!r.mon || !r.kc) return null;
+    const killer = this.actors.get(r.kc);
+    return GH.lootRefusal({ looter: a.characterId, looterGh: GH.active(a.gh), killer: r.kc, killerGh: !!r.kg && !!killer && GH.active(killer.gh), ago: this.now - (r.at ?? -1e9) });
+  }
   /* resurrect(): at a shrine within reach ('shrine'), or back at the bound shrine after the wait ('bound') — game.js interact / ghostret → resurrect */
   resurrect(characterId: string, at: 'shrine' | 'bound'): string | null {
     const a = this.actors.get(characterId); if (!a || !a.ch || !this.terrain) return 'Not available.';
@@ -1836,7 +1887,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o); }
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -1971,10 +2022,11 @@ export class World {
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false) {
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor) {
     const items = drill ? [] : rollLoot(this.SF, d, this.crng);   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
+    if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
     if (this.ledger && items.length) { const g = goldIn(items); this.ledger.ground(realmId, { op: 'loot', category: 'loot', gold: g, moves: { [GROUND]: g }, items: itemMoves(items, undefined, r.id), detail: { remains: r.id, mon: type, killer } }); }   // a source, written with the ground row that first holds it
   }
   private removeRemains(r: Remains) {
@@ -2049,6 +2101,7 @@ export class World {
     if (!r || r.realmId !== a.realmId || !a.known.has(r)) return 'Those remains are gone.';
     if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.openReach) return 'Move closer to look inside.';
     if (r.owner && r.owner !== a.characterId) return `That is ${r.ownerName || 'someone'}'s body; only they can look inside.`;
+    { const no = this.lootRefusal(a, r); if (no) return no; }   // the Greenhand loot rules
     r.watch.add(characterId);
     this.sink(a, 'remains', Object.assign({ nid: r.nid, full: r.cont.items.length > 0, items: r.cont.items.map(publicItem), open: true }, r.chest ? { chest: true } : {}));
     return null;
@@ -2102,6 +2155,7 @@ export class World {
       if (!r || r.realmId !== a.realmId) return { err: 'Those remains are gone.' };
       if (Math.hypot(r.s.x - a.s.x, r.s.y - a.s.y) > ITEMS.reach) return { err: 'Move within 2 m.' };
       if (r.owner && r.owner !== a.characterId) return { err: `That is ${r.ownerName || 'someone'}'s body; only they can take from it.` };
+      { const no = this.lootRefusal(a, r); if (no) return { err: no }; }   // the Greenhand loot rules
       return { r };
     };
     switch (cmd.op) {

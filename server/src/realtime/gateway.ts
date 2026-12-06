@@ -47,6 +47,7 @@ import type { WebSocket } from 'ws';
 import type { Config } from '../config';
 import P = require('../../../shared/protocol');
 import CHAT = require('../../../shared/chat');
+import GH = require('../../../shared/greenhand');   // the Greenhand standing (docs/design/GREENHAND.md)
 import { originAllowed, requestOrigin } from '../auth/guard';
 import type { Sessions } from '../auth/sessions';
 import type { Characters } from '../characters/service';
@@ -470,7 +471,7 @@ export class Gateway {
        skill without the gold); MP-02-03: taken when the write's turn comes, like the items, so an older capture never lands
        after a newer one */
     const itemsBehind = (a: Actor) => (this.itemJobs.get(a.characterId) || 0) > 0 || (this.gone(a) ? !!this.unsaved.get(a.characterId)?.items && this.unsaved.get(a.characterId)!.a === a : a.invDirty);
-    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, pets: this.world.petRows(a),
+    return this.queue(list.map(a => a.characterId), () => this.fenced ? Promise.reject(new Error('this process stopped saving')) : this.chars.savePositions(JSON.parse(JSON.stringify(list.map(a => ({ id: a.characterId, x: a.s.x, y: a.s.y, sect: a.s.sect ?? 0, town: a.info.town, stam: a.s.stam, hotbar: a.hotbar, ignores: a.ignores, pets: this.world.petRows(a), greenhand: a.gh,
       combat: a.ch && !itemsBehind(a) ? this.progressOf(a) : undefined })))), fence),
       e => { if (this.refusedWrite(e, realmId)) return; for (const a of list) { if (this.gone(a)) this.mark(a, 'pos', true); else a.dirty = true; } this.log.error({ err: e.message }, 'saving positions failed'); },
       () => { for (const a of list) this.mark(a, 'pos', false); });
@@ -693,6 +694,7 @@ export class Gateway {
     if (c.characterId || c.joining) return this.error(c, 'already_joined', 'This connection already plays a character.', reqId);
     c.joining = characterId;
     let ch: Awaited<ReturnType<Characters['snapshot']>> = null, fresh = false;
+    let greenhand: unknown;   // the account's Greenhand standing (shared/greenhand.js), read with the character
     try {
       /* SF-QA-018: a character out of the world is read only after its own writes are in; if it leaves the world while it is
          being read (grace over, another character of the account), the read is repeated after that save */
@@ -701,6 +703,7 @@ export class Gateway {
         if (!this.world.actors.has(characterId) && !(await this.settled(characterId))) break;
         ch = await this.chars.snapshot(c.accountId, characterId, { quarantine: !this.fenced && !this.world.actors.has(characterId) });   // MP-02-05: a load into play sets bad stored items aside (never by a replaced process)
         if (ch && this.ledger && !this.world.actors.has(characterId)) await this.recallRequests(characterId);
+        if (ch && !this.world.actors.has(characterId)) greenhand = await this.chars.greenhandOf(c.accountId);   // the account's Greenhand standing, after the account's other writes (a character still in the world keeps its live one)
         fresh = (this.removals.get(characterId) || 0) === gen;
       }
     } finally { c.joining = null; }
@@ -728,7 +731,7 @@ export class Gateway {
     c.characterId = characterId; c.realmId = ch.realmId;
     const rc = this.chars.rulesCharacter(ch); const ctx = MV.ctxFor(this.chars.SF, rc);
     rc.quests = cleanQuests(this.world.quests, ch.quests);   // MP-05-10: the saved quest state, the build's quests only
-    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam,
+    const { actor, resumed: inWorld } = this.world.add({ characterId, accountId: c.accountId, realmId: ch.realmId, ctx, stam: ch.vitals.stam, greenhand,
       ch: rc, hp: ch.vitals.hp, mana: ch.vitals.mana, ghost: !!ch.ghost, bound: ch.boundShrine, pets: ch.pets,
       position: ch.position, info: { characterId, name: ch.name, body: ch.body, appearance: ch.appearance, title: ch.title, town: ch.startingTown, equip: wornOf(ch) } });
     const t = this.world.terrain!;
@@ -751,6 +754,7 @@ export class Gateway {
   private say(c: Conn, raw: string, reqId?: string) {
     const e = c.characterId ? this.presence.get(c.characterId) : null; if (!e) return;
     const t = CHAT.clean(raw); if (!t) return this.error(c, 'bad_payload', 'Nothing to say.', reqId);
+    if (GH.isRenounce(t) && this.world.actors.has(e.characterId)) { this.world.renounceGreenhand(e.characterId); return; }   // the Greenhand renouncing line: said twice, so heard before the repeat guard; the world answers the speaker alone
     const r = e.chat.take(Date.now(), t);
     if (!r.ok) { this.counters.refused++; return this.error(c, r.reason === 'repeat' ? 'repeated' : 'rate_limited', r.reason === 'repeat' ? 'You just said that.' : 'You are speaking too fast.', reqId); }
     const sa = this.world.actors.get(e.characterId), line = { characterId: e.characterId, name: sa ? shownName(sa.mg as Guise, e.info.name) : e.info.name, t, ms: Math.round(CHAT.seconds(t) * 1000) };

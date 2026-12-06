@@ -99,9 +99,9 @@ function ecoEnemy(m, c) {
 function ecoSeesPlayer(m) {
   if (P.ghost || P.hidden || (typeof gmUnseen === 'function' && gmUnseen()) || m.pacified > GT || (protAt(P.x, P.y) && !m.quest)) return false;
   if (!ecoEnemy(m, P)) return false; const dd = dist(m, P); const r = SIM.senseRange(ecoSenseOf(m), ecoSenseCtx(m));
-  return dd < r.sight && los(m, P);
+  return dd < r.sight && los(m, P) && !ghHeld(m, true);   // a Greenhand is left be (src/greenhand.js)
 }
-const ecoTargetable = (m, c) => c && c !== m && !c.gone && !c.dead && !c.ghost && c.kind !== 'corpse' && (c.kind !== 'npc' || npcUp(c)) && !(c === P && (P.ghost || P.hidden)) && !(protAt(c.x, c.y) && !m.quest) && (c.kind !== 'mon' || c.hp > 0);
+const ecoTargetable = (m, c) => c && c !== m && !c.gone && !c.dead && !c.ghost && c.kind !== 'corpse' && (c.kind !== 'npc' || npcUp(c)) && !(c === P && (P.ghost || P.hidden || ghHeld(m))) && !(protAt(c.x, c.y) && !m.quest) && (c.kind !== 'mon' || c.hp > 0);
 
 /* ---------- think: look, listen, score, commit (§12, §13) ---------- */
 function ecoThink(m) {

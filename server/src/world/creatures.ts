@@ -98,6 +98,9 @@ export interface CreatureHost {
   unplace(c: Creature): void;
   playersNear(realmId: string, x: number, y: number, r: number, fn: (p: PlayerView) => void): void;
   playerByNid(nid: number): PlayerView | null;
+  /* the Greenhand standing (shared/greenhand.js): is this character one, and tell it a creature held back */
+  greenhand?(p: PlayerView): boolean;
+  greenhandNote?(c: Creature, p: PlayerView): void;
   creaturesNear(realmId: string, x: number, y: number, r: number, fn: (c: Creature) => void): void;
   activeCreatures(realmId: string, r: number, fn: (c: Creature) => void): void;
   /* combat: a creature's blow lands on a character (resolved by the world with the shared rules); events go to those in view.
@@ -121,6 +124,9 @@ export interface CreatureHost {
 
 export type CreatureState = 'idle' | 'stalk' | 'tele' | 'rec' | 'flee' | 'return';
 export interface Creature {
+  /* the Greenhand standing: when each character (by nid) or its pet last struck this one (the population clock): within a minute it
+     may go for a Greenhand, in self-defence */
+  ghStruck?: Map<number, number>;
   kind: 'creature'; nid: number; id: string; realmId: string; type: string; sp: Spawner; d: Species;
   s: { x: number; y: number; sect: number }; home: { x: number; y: number };
   hp: number; max: number; speed: number; changed: boolean; cell: number; slot: number;
@@ -457,7 +463,7 @@ export class Population {
       const sensed = this.SIM.detect(sense, ctx, dd, { los: dd <= rng.sight && this.los(c.s.x, c.s.y, p.s.x, p.s.y), moving: p.speed > 1.2, noisy: false, hidden: false });
       if (!sensed) return; c.seenAt = this.t;
       if (d.temper === 'timid' && dd < (d.flight || 6) && dd < fleeD) { fleeFrom = p; fleeD = dd; }
-      if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD) { chase = p; chaseD = dd; }
+      if (enemy && !this.prot(p.s.x, p.s.y) && !(d.temper === 'territorial' && dd > d.aggro * (act === 'sleep' ? .5 : 1)) && dd < chaseD && !this.held(c, p)) { chase = p; chaseD = dd; }
     });
     if (fleeFrom) { const p = fleeFrom as PlayerView; if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; } c.state = 'flee'; c.threat = p.nid; c.target = 0; c.why = 'startled by a player'; this.callPack(c, null); return; }
     if (chase && (c.state === 'idle' || c.state === 'return' || c.state === 'stalk')) { const p = chase as PlayerView; if (c.state !== 'stalk' && c.trip) c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = p.nid; c.why = d.temper === 'territorial' ? 'defends its ground' : 'enemy in sight'; this.callPack(c, p); return; }
@@ -727,7 +733,7 @@ export class Population {
   private ambush(c: Creature): boolean {
     const d = c.d; if (c.state === 'tele' || c.state === 'rec' || c.practice || c.summon || !this.enemyOfPlayers(d)) return false;
     let best: PlayerView | null = null, bd = AMBUSH_RANGE;
-    this.host.playersNear(this.realmId, c.s.x, c.s.y, AMBUSH_RANGE, p => { if (p.ghost || p.hidden) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y); if (dd < bd) { bd = dd; best = p; } });
+    this.host.playersNear(this.realmId, c.s.x, c.s.y, AMBUSH_RANGE, p => { if (p.ghost || p.hidden || this.held(c, p)) return; const dd = Math.hypot(p.s.x - c.s.x, p.s.y - c.s.y); if (dd < bd) { bd = dd; best = p; } });
     const p = best as PlayerView | null; if (!p) return false;
     this.reveal(c); c.shout = { text: 'Ambush!', until: this.t + SHOUT_FOR }; this.stats.ambushes++;
     if (c.trip) { if (c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; this.tripHide(c.trip, false); }   // out on a trip, it fights from where it lay
@@ -891,8 +897,17 @@ export class Population {
   fed(by: Creature, prey: Creature) { if (by.dead || !this.preys(by.d, prey)) return; by.fedAt = this.t; by.feed = { x: prey.s.x, y: prey.s.y, until: this.t + 12 + this.prng() * 8 }; }
 
   /* damage from a character's blow (game.js damageMon / killMon / provoke / ecoHurt). Returns true when it killed the creature. */
+  /* the Greenhand standing (game.js ecoSeesPlayer, src/greenhand.js ghHeld): a creature that would go for this character on sight
+     leaves a Greenhand be, unless the character (or its pet) struck it within the last minute; a practice creature never holds back */
+  private held(c: Creature, p: PlayerView): boolean {
+    if (c.practice || !this.host.greenhand || !this.host.greenhand(p)) return false;
+    if (this.t - (c.ghStruck?.get(p.nid) ?? -1e9) < 60) return false;
+    if (this.host.greenhandNote) this.host.greenhandNote(c, p);
+    return true;
+  }
   hurt(c: Creature, dmg: number, from: PlayerView): boolean {
     if (c.dead) return false; c.lastHurt = this.t; c.seenAt = this.t;
+    if (from && from.nid) { const st = c.ghStruck || (c.ghStruck = new Map()); st.set(from.nid, this.t); const o = (from as unknown as Creature).pet && this.host.petOwner ? this.host.petOwner(from as unknown as Creature) : null; if (o) st.set(o.nid, this.t); }   // the Greenhand's self-defence (held)
     this.reveal(c);   // MP-04-04c (game.js damageMon, provoke): any blow or spell, even one that does nothing, brings it out
     c.hp -= dmg;
     if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace

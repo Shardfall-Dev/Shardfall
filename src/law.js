@@ -154,7 +154,7 @@ function lawTick() {
 }
 function lawSave() { return LAW.save(GT); }
 function lawLoad(s) { LAW = SIM.newLaw(s && s.v ? s : null); LAW_P = { noto: notoOf(P) || 'innocent', at: GT, pruneAt: 0 }; }
-function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return ''; }
+function lawNameTag() { const n = notoOf(P); if (n === 'criminal') return ' · criminal ' + Math.ceil(LAW.flagLeft(aidOf(P), GT)) + ' s'; if (n === 'murderer') return ' · murderer'; return typeof ghActive === 'function' && ghActive() ? ' · Greenhand' : ''; }
 function lawDev() {
   const id = aidOf(P), c = LAW.counts(id, GT), s = LAW.stats;
   return `law: you are ${notoOf(P)}${LAW.flagged(id, GT) ? ' (' + Math.ceil(LAW.flagLeft(id, GT)) + ' s)' : ''} · murder counts ${c.short} short / ${c.long} long (red at ${LAW.cfg.red}) · records ${LAW.records().length} · aggressions ${s.aggressions}, unlawful ${s.unlawful}, crimes ${s.crimes}, murders ${s.murders}, reports ${s.reports} · witnessed ${LAWF.witnessed}, refusals ${LAWF.refusals}, pardons ${LAWF.pardons}`;

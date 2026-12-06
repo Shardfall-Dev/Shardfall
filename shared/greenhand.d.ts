@@ -1,0 +1,21 @@
+export interface Greenhand { s: number; end: null | 'time' | 'renounced' | 'veteran' }
+export declare const VERSION: string;
+export declare const PLAY_S: number;
+export declare const LOOT_WAIT: number;
+export declare const CONFIRM_S: number;
+export declare const COLOR: string;
+export declare const TAG: string;
+export declare const RENOUNCE_LINE: string;
+export declare function fresh(): Greenhand;
+export declare function veteran(): Greenhand;
+export declare function clean(g: unknown): Greenhand;
+export declare function active(g: Greenhand | null | undefined): boolean;
+export declare function left(g: Greenhand | null | undefined): number;
+export declare function tick(g: Greenhand, dt: number): boolean;
+export declare function leftText(g: Greenhand | null | undefined): string;
+export declare function isRenounce(text: unknown): boolean;
+export declare function renounce(g: Greenhand, now: number, pending: number | null | undefined): 'armed' | 'renounced' | null;
+export declare function harmRefusal(attackerGh: boolean, victimGh: boolean): string | null;
+export declare function lootRefusal(o: { looter: string; looterGh: boolean; killer: string | null; killerGh: boolean; ago: number }): string | null;
+export declare function stealRefusal(gh: boolean): string | null;
+export declare const LINES: { welcome: string; held(n: string): string; death: string; armed: string; renounced: string; ended: string; notOne: string };
