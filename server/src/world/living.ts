@@ -24,6 +24,7 @@ import { isFenced } from './store';
 import { groundSystem } from './ground';
 import { treasureSystem } from './treasure';
 import { resourcesSystem } from './gather';
+import { pursesSystem } from './purses';
 import type { Ledger, Entry } from './ledger';
 import type { PopulationSave } from './creatures';
 
@@ -67,7 +68,7 @@ export function populationSystem(world: World, realmId: string, note: (what: str
 }
 export const defaultSystems = (world: World, realmId: string, note?: (what: string, extra: Record<string, unknown>) => void, now?: () => number): WorldSystem[] =>
   /* MP-05-09f: the dug treasure chests before the ground (their open loot finds them) */
-  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : []);
+  [coreSystem(world, realmId), populationSystem(world, realmId, note)].concat(world.chestsOn ? [treasureSystem(world, realmId, note)] : [], [groundSystem(world, realmId, now, note)], world.gatherOn ? [resourcesSystem(() => world.nodesOf(realmId), () => world.now, note)] : [], world.pursesOf(realmId) ? [pursesSystem(() => world.pursesOf(realmId), note)] : []);   // D-03: the shops' purses
 
 export class Living {
   readonly realms = new Map<string, RealmLife>();

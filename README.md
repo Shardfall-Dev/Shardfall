@@ -183,6 +183,13 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: shop gold limits (D-03, MP-06-01)
+
+- Owner decision D-03 settled by the numbers (`docs/server/SHOP_PURSES.md`, model `tools/economy/shop_purses.py`): online, every shop pays out of its own purse, one per shop per realm. A purse holds 1,000 gold and refills 150 gold an hour; what players pay for goods tops it up to 3,000. A shop pays only what it holds: part of a sale when short ("That is all I can pay for today."), nothing when empty. The realm's 52 shops can make at most 7,800 gold an hour whatever the population, instead of without limit.
+- Online sale prices follow the owner's gear premium and wear (`SF.GEAR_SELL`), as offline.
+- The online shop panel shows the server's prices and offers and, on the Sell tab, what the keeper can pay.
+- Server: `server/src/world/purses.ts` (living system `purses`), `economy.ts`, `world.ts`; tests in `tests/server/unit/economy.test.ts`.
+
 ## v0.222 — Online: secure trade between players (MP-06-02)
 
 Players can trade with each other online, the classic secure-trade way (`docs/server/TRADE.md`):
