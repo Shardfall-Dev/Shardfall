@@ -58,6 +58,7 @@ import { questBook, accept as questAccept, claim as questClaim, more as questMor
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
+import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
 import { USE, newUse, idle, useKind, potionRefusal, FA_WORD, slipNote, cap1 as capFirst, regenPerSec, flaskDamage, type UseState, type Flask } from './use';
 const rnd2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -106,7 +107,7 @@ export interface CombatOpts { SF: any; seed?: number }
 export const COMBAT = { inCombat: 6, regenPerSec: .1, shrineReach: 2.5, ghostReturn: 12 };   // game.js inCombat, the unfed regeneration, nearestRes reach, ghostret wait
 export type Sink = (a: Actor, type: string, payload: object) => void;
 /* anything with a place in the interest grid: a character or a creature */
-export type Body = Actor | Creature | Remains | Keeper;
+export type Body = Actor | Creature | Remains | Keeper | Folk;   // Folk: MP-04-02, the townsfolk
 export interface CounterCmd { op: string; at: number; itemDef?: string; item?: string; slot?: string; qty?: number; skill?: string; upTo?: number; quest?: string; act?: string }   // quest / act: MP-05-10
 /* one completed counter transaction (the gateway logs it) */
 export interface Trade { characterId: string; op: string; keeper: string; itemDef?: string; qty?: number; gold?: number }
@@ -187,6 +188,9 @@ export class World {
   /* the counters (Server Economy v1): keepers by nid, and which realms have theirs */
   readonly keepers = new Map<number, Keeper>();
   private keeperRealms = new Set<string>();
+  /* MP-04-02: each realm's townsfolk with a daily routine (server/src/world/townsfolk.ts), and who they are (server/data/townsfolk.json) */
+  readonly folk = new Map<string, Townsfolk>();
+  private folkData: TownsfolkData | null = null;
   private eco: EconomyData | null = null;
   /* MP-04-05 / MP-05-04: where the resource nodes are (server/data/resources.*), and each realm's nodes (game.js RES) */
   private res: ResourceData | null = null;
@@ -266,13 +270,14 @@ export class World {
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
-  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, entersDeferred: 0,
+  stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, entersDeferred: 0,
     groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0 };
 
-  constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null } = {}) {
+  constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
     if (opts.economy && opts.combat) this.eco = opts.economy;
     if (opts.resources && opts.combat) this.res = opts.resources;
+    if (opts.townsfolk && opts.creatures) this.folkData = opts.townsfolk;
     this.quests = this.res && opts.economy ? questBook(this.res.quests) : null;   // MP-05-10: the optional quests (their givers are counter keepers)
     /* MP-05-09g: Wyrmhold's blood channels slow a wader (shared/movement.js); set on the ground before any realm view is made, so
        every realm shares them, and sent in the welcome (wades) so the client's prediction slows on the same steps */
@@ -346,7 +351,7 @@ export class World {
   }
   /* Server Living World: a realm is made when the server boots, not by its first character. fill false leaves the population
      empty for a restore from game.world_state (server/src/world/living.ts). */
-  openRealm(realmId: string, fill = true) { const p = this.population(realmId, fill); this.placeKeepers(realmId); return p; }
+  openRealm(realmId: string, fill = true) { const p = this.population(realmId, fill); this.placeKeepers(realmId); this.placeFolk(realmId); return p; }
   /* the realm's actor id counter (rule 8): made on first use, or put back from the realm's saved 'core' row before any id is issued */
   coreOf(realmId: string): RealmCore {
     let c = this.cores.get(realmId);
@@ -400,6 +405,7 @@ export class World {
     this.actors.set(o.characterId, a); this.byNid.set(a.nid, a); this.place(a); this.stats.actors = this.actors.size;
     this.population(o.realmId);   // the realm's creatures, filled out of this first character's sight
     this.placeKeepers(o.realmId);   // the realm's bankers and shopkeepers at their posts
+    this.placeFolk(o.realmId);   // MP-04-02: and its townsfolk, where the clock says
     if (a.ch && this.creatureOpts && o.pets !== undefined) this.petsIn(a, o.pets);   // MP-05-07: the character's pets come back beside it
     return { actor: a, resumed: false };
   }
@@ -427,7 +433,7 @@ export class World {
   }
   setCtx(characterId: string, ctx: MV.MoveCtx) { const a = this.actors.get(characterId); if (a) { a.ctx = ctx; a.s.stam = Math.min(a.s.stam, ctx.stamMax); } }
   /* the public face of an actor for actor.enter */
-  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : this.playerPayload(b); }
+  enterPayload(b: Body) { return b.kind === 'creature' ? this.creaturePayload(b) : b.kind === 'remains' ? this.remainsPayload(b) : b.kind === 'npc' ? this.keeperPayload(b) : b.kind === 'folk' ? this.folk.get(b.realmId)!.payload(b) : this.playerPayload(b); }
   keeperPayload(k: Keeper) { return { kind: 'npc', nid: k.nid, x: r3(k.s.x), y: r3(k.s.y), sect: 0, role: k.post.role, name: k.post.name, counter: k.post.kind, town: k.post.town }; }
   remainsPayload(r: Remains) { return { kind: 'remains', nid: r.nid, x: r3(r.s.x), y: r3(r.s.y), sect: r.s.sect, name: r.name, mon: r.mon, pile: r.pile, owner: r.owner, ownerName: r.ownerName, left: Math.max(0, Math.round(r.expires - this.now)), full: r.cont.items.length > 0, ...(r.chest ? { chest: true } : {}), ...(r.carved ? { carved: true } : {}) }; }   // MP-03-03: never the items
   creaturePayload(c: Creature) { const pt = c.pet, sm = c.summon; return { kind: 'creature', nid: c.nid, type: c.type, name: c.practice ? c.practice.name : c.d.n, x: r3(c.s.x), y: r3(c.s.y), sect: c.s.sect, speed: r3(c.speed), hp: c.hp, max: c.max, ...(pt ? { owner: pt.owner, ownerName: pt.ownerName, order: pt.order, loyal: pt.loyal } : {}), ...(sm ? { summon: sm.sid, wild: sm.wild || undefined, ttl: Math.max(0, Math.round(sm.until - this.now)) } : {}) }; }   // MP-05-07: a pet says whose; MP-05-06b: a summon which spell
@@ -487,6 +493,8 @@ export class World {
       if (this.petLive.size && this.tick % 20 === 15) this.guard('loyalty', () => this.loyaltyStep());
       // 1b. creatures
       if (this.populations.size) { const c0 = performance.now(); let act = 0; for (const p of this.populations.values()) { this.guard('creatures', () => p.step()); act += p.stats.active; } this.stats.creaturesActive = act; this.stats.creatures = this.creatureCount(); this.stats.creatureMs += performance.now() - c0; }
+      // 1b'. townsfolk walk their day (MP-04-02)
+      if (this.folk.size) for (const f of this.folk.values()) this.guard('townsfolk', () => f.step(MV.STEP));
       // 1c. the world pulse: the abstract life of everything nobody is near (each system guarded by Living)
       if (this.living && this.tick % PULSE_TICKS === 0) { const l = this.living; this.guard('pulse', () => l.pulse(PULSE_TICKS * MV.STEP)); }
       // 2. interest management and state
@@ -943,7 +951,7 @@ export class World {
       const x = cmd.x, y = cmd.y; if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs a point on the ground.` + held;
       const rng = sp.range || SF.SPELL_RANGE; if (Math.hypot(x! - a.s.x, y! - a.s.y) > rng + .5) return `Out of range (${rng} m).` + held;
       const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, x!, y!)) return 'No line of sight.' + held;
-      let occupied = false; this.near(a.realmId, x!, y!, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) occupied = true; });
+      let occupied = false; this.near(a.realmId, x!, y!, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || b.kind === 'folk' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) occupied = true; });
       const why = blinkRefusal(w, x!, y!, occupied); if (why) return why + held;
       to = { x: x!, y: y! };
     } else {
@@ -1357,7 +1365,7 @@ export class World {
     const w = this.worldOf(a.realmId), SF = this.SF;
     const why = SF ? travelRefusal(SF, a.ch, { ghost: a.ghost, rooted: !!(a.rootUntil && a.rootUntil > this.now) }, w, m.to) : null; if (why) return why;
     const pop = this.populations.get(a.realmId), pockets = this.res?.pockets || [];
-    const to = landingSpot(w, pockets, m.to, (x, y) => !pop || pop.los(m.to.x, m.to.y, x, y), (x, y) => { let n = false; this.near(a.realmId, x, y, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) n = true; }); return n; });
+    const to = landingSpot(w, pockets, m.to, (x, y) => !pop || pop.los(m.to.x, m.to.y, x, y), (x, y) => { let n = false; this.near(a.realmId, x, y, TRAVEL.OCCUPIED, b => { if (b !== a && (b.kind === 'npc' || b.kind === 'folk' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead))) n = true; }); return n; });
     const from = [Math.round(a.s.x * 100) / 100, Math.round(a.s.y * 100) / 100], dest = [Math.round(to.x * 100) / 100, Math.round(to.y * 100) / 100];
     const ev = { k: 'spell', a: a.nid, t: a.nid, id: GATE_SPELL, from, to: dest, gate: gt.id };
     this.event(a.realmId, a.s.x, a.s.y, Object.assign({ end: 0 }, ev));
@@ -1401,7 +1409,7 @@ export class World {
       return 'Dispel Field needs a field segment or a gate mouth.' + held;
     }
     const occupied = (tx: number, ty: number) => { let n = false; this.near(a.realmId, tx + .5, ty + .5, 1, b => {
-      const live = b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead);
+      const live = b.kind === 'npc' || b.kind === 'folk' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead);
       if (live && ((Math.floor(b.s.x) === tx && Math.floor(b.s.y) === ty) || Math.hypot(b.s.x - tx - .5, b.s.y - ty - .5) < FIELDS.OCCUPIED)) n = true; }); return n; };
     const plan = fieldPlan(SF, this.worldOf(a.realmId), sp, a.s, { x: x!, y: y! }, occupied, this.terrain.shrines || []);
     if ('why' in plan) return plan.why + held;
@@ -1804,7 +1812,7 @@ export class World {
       if (!Number.isFinite(x) || !Number.isFinite(y)) return `${sp.n} needs ${sp.tgt === 'adjacent' ? 'free ground next to you' : 'a point on the ground'}.` + held;
       const far = reach(x!, y!); if (far) return far;
       let taken = false; this.near(a.realmId, x!, y!, 1, b => {
-        const live = b.kind === 'npc' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead);
+        const live = b.kind === 'npc' || b.kind === 'folk' || (b.kind === 'player' && !(b as Actor).ghost) || (b.kind === 'creature' && !(b as Creature).dead);
         if (live && Math.hypot(b.s.x - x!, b.s.y - y!) < CONJURE.free) taken = true; });
       const free = !taken && p.petStand(x!, y!) && !COL.stairAt(this.worldOf(a.realmId), x!, y!);
       const why = summonRefusal(SF, sp, slotsUsed(this.livePets(a)), free); if (why) return why + held;
@@ -2475,7 +2483,7 @@ export class World {
     const free = (x: number, y: number) => {
       const t = COL.tileAt(w, x, y); if (w.blk[t] || t === R.water || t === FP || t === R.devices.CH || t === R.devices.CF) return false;
       if (st.some(s => s[1] === x && s[2] === y) || chests.has(chestKey(x, y)) || COL.stairAt(w, x + .5, y + .5)) return false;
-      let busy = false; this.near(a.realmId, x + .5, y + .5, 1.5, b => { if ((b.kind === 'player' || b.kind === 'npc' || (b.kind === 'creature' && !(b as Creature).dead)) && Math.floor(b.s.x) === x && Math.floor(b.s.y) === y) busy = true; });
+      let busy = false; this.near(a.realmId, x + .5, y + .5, 1.5, b => { if ((b.kind === 'player' || b.kind === 'npc' || b.kind === 'folk' || (b.kind === 'creature' && !(b as Creature).dead)) && Math.floor(b.s.x) === x && Math.floor(b.s.y) === y) busy = true; });
       return !busy;
     };
     const spot = fireSpot(a.s.x, a.s.y, free); if (!spot) return 'There is no room for a fire here.';
@@ -3171,6 +3179,33 @@ export class World {
     if (!this.terrain || !this.realmWorlds.has(realmId)) return [];
     const w = this.worldOf(realmId), out: number[][] = []; for (const [k, t] of w.over) out.push([k % w.W, Math.floor(k / w.W), t]); return out;
   }
+  /* MP-04-02 — the realm's townsfolk (server/src/world/townsfolk.ts), made with the realm and standing where the clock says. They
+     are seen from the view radius and its leave margin: beyond that nobody sees them jump to where their day takes them. */
+  placeFolk(realmId: string) {
+    if (!this.folkData || !this.terrain || !this.creatureOpts || this.folk.has(realmId)) return;
+    const clock = this.creatureOpts.clock, R2 = (this.viewRadius + FOLK.seenPad) ** 2, walk = (this.SF ? this.SF.WALK : 4.1) * FOLK.pace;
+    const t = new Townsfolk(realmId, this.terrain.world, this.folkData, this.creatureOpts.sim, {
+      now: () => this.now, hour: () => clock.hour(), world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f),
+      seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
+      door: (r, i, open, f) => this.folkDoor(r, i, open, f),
+      told: f => { for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', { nid: f.nid, act: f.act, doing: f.doing }); } }, walk);
+    this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
+  }
+  /* a townsperson opens a shut door in its way, or closes one it opened behind it (game.js navStep / navCloseDoors): the same
+     debounce as a character's door and never shut on anyone standing in it; everyone in the realm hears it, as for a character */
+  private folkDoor(realmId: string, i: number, open: boolean, f: Folk): boolean {
+    const w = this.worldOf(realmId), d = w.doors[i]; if (!d) return false;
+    if (COL.doorOpen(w, i) === open) return true;
+    const key = realmId + '#' + i; if (this.now < (this.doorCd.get(key) ?? -1)) return false;
+    if (!open) {
+      const [mx, my] = COL.doorMid(d); let blocked = false;
+      this.near(realmId, mx, my, 2, b => { if (b !== f && b.kind !== 'remains' && !(b.kind === 'creature' && b.dead) && COL.inDoor(d, b.s.x, b.s.y, .3)) blocked = true; });
+      if (blocked) return false;
+    }
+    COL.setDoor(w, i, open); this.doorCd.set(key, this.now + DOOR_CD); this.stats.doors++;
+    for (const v of this.actors.values()) if (v.viewing && v.realmId === realmId) this.sink(v, 'door', { i, open, by: f.nid });
+    return true;
+  }
   placeKeepers(realmId: string) {
     if (!this.eco || this.keeperRealms.has(realmId)) return; this.keeperRealms.add(realmId);
     for (const post of this.eco.posts) {
@@ -3293,7 +3328,7 @@ export class World {
         for (let i = 0, j = mine; i < 14 && j < P0.n; i++) {   // game.js tutSpawn's places around the spot
           const ang = (i * 2.4) % (Math.PI * 2), r = i ? 1 + (i % 3) : 0, x = P0.x + Math.cos(ang) * r, y = P0.y + Math.sin(ang) * r;
           if (Math.hypot(a.s.x - x, a.s.y - y) < 1.2) continue;
-          let crowd = false; this.near(a.realmId, x, y, .8, b => { if (b.kind === 'creature' || b.kind === 'npc' || b.kind === 'player') crowd = true; }); if (crowd) continue;
+          let crowd = false; this.near(a.realmId, x, y, .8, b => { if (b.kind === 'creature' || b.kind === 'npc' || b.kind === 'folk' || b.kind === 'player') crowd = true; }); if (crowd) continue;
           const c = p.practiceAt(P0.key, x, y, { owner: a.characterId, hp: P0.hp, soft: P0.soft, name: P0.name });
           if (c) { this.practiceLive.set(c.nid, { c, p }); this.stats.drillsRisen++; j++; }
         }

@@ -149,7 +149,7 @@ Recommended now: A (MP-02-01) + B (MP-01-01). Add C when #271 is in. D whenever 
 | ID | Task | Depends | Model | Status |
 | --- | --- | --- | --- | --- |
 | MP-04-01 | Living market online (step 2): stock, purses, restock, `SIM.mkt*` | D-03, MP-02-04 | Opus medium | BLOCKED |
-| MP-04-02 | Townsfolk with homes and schedules (step 4): export the nav graph, abstract by the hour, live near players | MP-02-01 | Opus medium | BLOCKED |
+| MP-04-02 | Townsfolk with homes and schedules (step 4): export the nav graph, abstract by the hour, live near players | MP-02-01 | Opus medium | **DONE (vNEXT)**: [TOWNSFOLK.md](TOWNSFOLK.md): the 76 scheduled townsfolk exported with each block's places (`server/data/townsfolk.json`, the game's own `lifePlace`); where they stand follows the clock (nothing saved, a restart needs no catch-up); seen by someone, they walk on a tile path (`SIM.newSearch`, budgeted per tick) and open and close doors; `actor.enter` kind `folk`, `folk { nid, act, doing }`; drawn by the offline wardrobe. Tests `tests/server/unit/townsfolk.test.ts`. Open (MP-04-02b): fear and shelter, meals at chairs, talk lines, hauls to the buyer, beds upstairs, the King's Rest lodgers |
 | MP-04-03 | Guards and law (needs PvP contract for players) | MP-04-02, MP-07-00 | Opus medium | BLOCKED |
 | MP-04-04 | Camps, patrols, ambushes, adventurers, expeditions (step 6) | MP-02-01 | Opus medium | BLOCKED |
 | MP-04-05 | Resource nodes (ore veins incl. `SF.DUNGEON_ORE`, trees, fish) with depletion | MP-02-02 | Opus medium | **DONE (vNEXT)** with MP-05-04: [GATHERING.md](GATHERING.md); nodes exported from the build, realm-shared stock, refill, living system `resources` |

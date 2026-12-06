@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: townsfolk going about their day (MP-04-02)
+
+Online realms now have their townsfolk (Living World step 4, `docs/server/TOWNSFOLK.md`). The 76 people of Abeerdoom, Mynoc, Vespar, Skara Bryn and Moonglen who keep a daily routine offline keep it online: miners go to the face at dawn, porters haul at the docks, citizens stroll and meet at the inns, everyone goes home at night.
+
+- Where each block of their day takes them is exported from the build with the game's own rules (`server/data/townsfolk.json`, `tools/export-world.py`). Bankers, shopkeepers and teachers stay at their counters; guards, the travelling merchant and the King's Rest lodgers are not online yet.
+- With nobody near, they are simply where the clock says (nothing to save; a restart puts them back). When a player can see them they walk there on a path, opening and closing doors as offline. They are drawn with the offline wardrobe, dressed for work or for rest by what they are doing.
+- New server message `folk { nid, act, doing }` and `actor.enter` kind `folk`. Tests `tests/server/unit/townsfolk.test.ts`. Nothing changes offline; no save change.
+
 ## v0.209 — Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)
 
 Online, two things the offline game has and the server did not now work too, on the offline game's rules (`docs/server/CAMPING.md`):

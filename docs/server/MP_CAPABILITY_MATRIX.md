@@ -117,7 +117,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | Creature population survives restart, settles off-screen | VERIFIED | `living.test.ts` |
 | Ground: remains, piles, corpses through a restart | OFFLINE_ONLY on main; WIP `aes3qx` | Probe: lost |
 | Market (stock, prices, purses) | OFFLINE_ONLY | needs `SIM.mkt*` (merged offline) |
-| Townsfolk homes and schedules, Abeerdoom life, inns, upper floors | OFFLINE_ONLY | needs nav graph export |
+| Townsfolk homes and schedules, Abeerdoom life, inns, upper floors | PARTIAL (MP-04-02) | the scheduled townsfolk keep their day online and walk it near players ([TOWNSFOLK.md](TOWNSFOLK.md)); not yet: fear, chairs, talk, upper floors |
 | Guards, law, criminals | OFFLINE_ONLY | |
 | Camps, patrols, ambushes, adventurers, expeditions, trader | OFFLINE_ONLY | wild spawners exist; camp AI does not |
 | Resource nodes (ore veins incl. `SF.DUNGEON_ORE`, trees, fish) | OFFLINE_ONLY | |
