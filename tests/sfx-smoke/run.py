@@ -48,6 +48,7 @@ def create(page, name, keyboard=False):
         if page.locator('[data-c=replace]').count(): page.check('[data-c=replace]')
         page.click('[data-c=go]')
     page.wait_for_function('window.__SF && __SF.P'); J(page, HOOK); J(page, OLDSTATS)
+    J(page, "__SF.P.greenhand = SF_GREENHAND.veteran()")   # full-loot rules: a veteran, not a Greenhand (tests/greenhand-smoke)
 
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--mute-audio'])
@@ -59,6 +60,7 @@ with sync_playwright() as pw:
     st0 = J(page, "SFXA.ctx ? SFXA.ctx.state : 'none'")
     J(page, "__CC.quick({ name: 'Mobi' })")             # no gesture yet: the first touch is the HUD tap below
     page.wait_for_function('window.__SF && __SF.P'); J(page, HOOK); J(page, OLDSTATS)
+    J(page, "__SF.P.greenhand = SF_GREENHAND.veteran()")   # full-loot rules: a veteran, not a Greenhand (tests/greenhand-smoke)
     if J(page, "!document.querySelector('#rot').hidden"): J(page, "document.querySelector('#rot').hidden = true")
     page.tap('#b-run'); page.wait_for_timeout(1200)
     st = J(page, "SFXA.ctx && SFXA.ctx.state")

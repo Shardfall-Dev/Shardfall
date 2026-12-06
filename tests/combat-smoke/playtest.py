@@ -36,7 +36,7 @@ with sync_playwright() as p:
   # the real creator by touch: New character → name → Next ×3 → Begin (Swordsman, the default template)
   tap_sel('[data-c=new]'); pg.fill('#ccn', 'Pip')
   for _ in range(3): tap_sel('[data-c=next]')
-  tap_sel('[data-c=go]'); pg.wait_for_timeout(1200); pg.evaluate(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'legacy-profile.js')).read())
+  tap_sel('[data-c=go]'); pg.wait_for_timeout(1200); ev("__SF.P.greenhand = SF_GREENHAND.veteran()"); pg.evaluate(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'legacy-profile.js')).read())
   # walk to the rat warren north-west of the Quay (a teleport stands in for the walk), let it populate
   ev("""() => { const S = __SF, P = S.P; for (let r = 0; r < 30; r++) for (let k = 0; k < 24; k++) { const x = 84 + Math.cos(k / 24 * 6.28) * r, y = 258 + Math.sin(k / 24 * 6.28) * r; if (!S.BLK[S.tAt(Math.floor(x), Math.floor(y))] && S.tAt(Math.floor(x), Math.floor(y)) !== S.T.WA && !S.protAt(Math.floor(x), Math.floor(y))) { P.x = Math.floor(x) + .5; P.y = Math.floor(y) + .5; return; } } }""")
   pg.wait_for_timeout(1500)
