@@ -9,7 +9,9 @@ import P = require('../../../shared/protocol');
 import adapter = require('../../../shared/game-rules-adapter');
 import { loadTerrain } from '../../../server/src/world/terrain';
 import { loadPopulation, worldClock, CLOCK_EPOCH_MS } from '../../../server/src/world/creatures';
-import { loadEconomy, sellPrice, stockOf, ECONOMY } from '../../../server/src/world/economy';
+import { loadEconomy, sellPrice, stockOf, ECONOMY, SHORT_PURSE, PART_PURSE } from '../../../server/src/world/economy';
+import { PURSES, pursesSystem } from '../../../server/src/world/purses';
+import { defaultSystems } from '../../../server/src/world/living';
 import { allItems, rowsOf } from '../../../server/src/world/items';
 import { World, type Actor } from '../../../server/src/world/world';
 
@@ -172,4 +174,52 @@ test('gold is conserved through the bank and only buying and selling change it, 
   const band = s.a.ch.pack.items.find((i: any) => i.id === 'bandage'); w.counter('Ledger', { op: 'sell', at: s.k.nid, item: band.sid, qty: 1 });
   const got = Math.max(1, Math.floor(SF.PRICES.bandage * .4));
   assert.equal(gold(s.a.ch.pack) + gold(s.a.ch.bank), g0 - spent + got);
+});
+
+/* ---------- owner decision D-03 (MP-06-01): shop purses, docs/server/SHOP_PURSES.md ---------- */
+test('D-03: a shop pays out of its purse: part of a sale when short, nothing when empty; the counter shows what it can pay', () => {
+  const { w, out } = world(); const { a, k } = beside(w, 'Dumper', 'Harl, smith'); const purses = w.pursesOf('realm')!;
+  assert.equal(w.counter('Dumper', { op: 'open', at: k.nid }), null); assert.equal(last(out, a, 'counter').purse, PURSES.purse, 'a fresh purse is full');
+  const bars = SF.newItem('ironbar', 500); SF.addItem(a.ch.pack, bars, { kg: 1e9 }); w.inventoryChanged(a, false);
+  const each = sellPrice(SF, ECO, bars)!, g0 = gold(a.ch.pack), can = Math.floor(PURSES.purse / each);
+  assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 500 }), null);
+  assert.equal(gold(a.ch.pack), g0 + can * each, 'paid for as many as the purse covers'); assert.equal(bars.qty, 500 - can, 'the rest stays in the pack');
+  const v = last(out, a, 'counter'); assert.equal(v.say, PART_PURSE); assert.equal(v.purse, PURSES.purse - can * each);
+  assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), each > v.purse ? SHORT_PURSE : null);
+  purses.of(k.post.key).g = 0;
+  assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), SHORT_PURSE, 'an empty purse buys nothing');
+  const gus = keeper(w, 'Gus, provisioner'); assert.equal(purses.gold(gus.post.key), PURSES.purse, 'each shop has its own purse');
+  const there = w.add({ characterId: 'Realm2', accountId: 'acc-r2', realmId: 'realm-2', info: { characterId: 'Realm2', name: 'R', body: 'male', appearance: {}, title: null, town: 'quay', equip: {} }, position: { x: a.s.x, y: a.s.y }, stam: 50, ctx: MV.ctxFor(SF, trader()), ch: trader(), bound: null } as any);
+  void there; assert.equal(w.pursesOf('realm-2')!.gold(k.post.key), PURSES.purse, 'and each realm its own');
+});
+
+test('D-03: purchases fill the purse up to its cap; a drained purse refills by the hour toward its baseline, never past it', () => {
+  const { w } = world(); const { a, k } = beside(w, 'Shopper', 'Gus, provisioner'); const purses = w.pursesOf('realm')!, key = k.post.key;
+  SF.addItem(a.ch.pack, SF.newItem('gold', 10000));
+  purses.of(key).g = PURSES.cap - 5; assert.equal(w.counter('Shopper', { op: 'buy', at: k.nid, itemDef: 'bandage', qty: 10 }), null);
+  assert.equal(purses.gold(key), PURSES.cap, 'what is above the cap leaves the economy');
+  purses.of(key).g = 100; const t0 = w.tick, perHour = Math.round(3600 / MV.STEP);
+  w.tick = t0 + perHour; assert.equal(purses.gold(key), 100 + PURSES.refillPerHour, 'one hour refills refillPerHour');
+  w.tick = t0 + perHour * 100; assert.equal(purses.gold(key), PURSES.purse, 'never past the baseline by refilling');
+  purses.of(key).g = PURSES.cap; w.tick += perHour; assert.equal(purses.gold(key), PURSES.cap, 'a purse above its baseline keeps what it was paid');
+});
+
+test('D-03: purses are a living system: saved, restored with the downtime refilled, bad rows and gone shops dropped', () => {
+  const { w } = world(); w.placeKeepers('realm'); const purses = w.pursesOf('realm')!, sys = pursesSystem(() => w.pursesOf('realm'));
+  const keys = ECO.posts.filter(p => p.kind === 'shop').map(p => p.key); assert.ok(keys.length >= 50, 'every shop: ' + keys.length);
+  purses.of(keys[0]).g = 10; purses.of(keys[1]).g = 2000.4;
+  const snap = JSON.parse(JSON.stringify(sys.snapshot())); assert.equal(Object.keys(snap.g).length, keys.length); assert.equal(snap.g[keys[0]], 10);
+  sys.restore({ version: 1, data: Object.assign({}, snap, { g: Object.assign({}, snap.g, { 'gone:shop': 5, [keys[2]]: -4 }) }) }, 3600 * 2);
+  assert.equal(purses.gold(keys[0]), 10 + 2 * PURSES.refillPerHour, 'the two hours away refilled it'); assert.equal(purses.gold(keys[1]), 2000);
+  assert.equal(purses.gold(keys[2]), PURSES.purse, 'a bad value is a full purse'); assert.ok(!purses.map.has('gone:shop'));
+  assert.throws(() => sys.restore({ version: 2, data: snap }, 0), /unknown version/); assert.throws(() => sys.restore({ version: 1, data: {} }, 0), /no purses/);
+  sys.restore(null, 0); assert.equal(purses.gold(keys[0]), PURSES.purse, 'a fresh world starts with full purses');
+  assert.ok(defaultSystems(w, 'realm').some(s => s.key === 'purses'), 'registered with the realm');
+});
+
+test('MP-06-01: the server pays the game’s own buy-back for gear (SF.GEAR_SELL premium, reduced by wear)', () => {
+  const plain = SF.EQ.make('plate_chest', { origin: 'npc' }), worn = SF.EQ.make('plate_chest', { origin: 'npc' }); worn.cond = 1;
+  assert.equal(sellPrice(SF, ECO, plain), SF.sellPrice(plain, .4)); assert.ok(sellPrice(SF, ECO, worn)! < sellPrice(SF, ECO, plain)!, 'a worn piece pays less');
+  const best = SF.EQ.make('plate_chest', { origin: 'npc', mat: 'valorite', quality: 'exceptional' });
+  assert.ok(sellPrice(SF, ECO, best)! <= Math.floor(SF.PRICES.plate_chest * .4 * SF.GEAR_SELL.cap), 'never above ×2');
 });
