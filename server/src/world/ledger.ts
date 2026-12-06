@@ -13,6 +13,7 @@
    and the sum of moves per holder is what that holder has (auditSupply checks both against the database).
    Sources: opening (the gold that existed before the journal), starter, loot, shop_sell (online shops pay without limit for
    now: owner decision D-03), quest (an optional quest's purse, once per character, MP-05-10), reconcile (+). Sinks: shop_buy, training, decay, purge, quarantine (MP-02-05), reconcile (−).
+   MP-09-02: a Game Master's compensation is gm_grant (a source) or gm_revoke (a sink), its row naming the GM and the reason.
    Command identity: a value command's retry key (a request id of 16-64 characters) is kept on its row; after a restart the
    gateway reads a character's recent keys back (recentRequests) so a retry is answered, never applied twice.
    Pure apart from the database helpers at the bottom; no timers. */
@@ -23,7 +24,7 @@ import { assertOwner, type Fence } from './store';
 
 export const GROUND = 'ground';
 export const LEDGER = { requestMin: 16, requestMax: 64, maxItems: 200, recentMs: 10 * 60_000 };
-export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine';   // quest: an optional quest's purse (MP-05-10)
+export type Category = 'opening' | 'starter' | 'loot' | 'shop_sell' | 'quest' | 'reconcile' | 'shop_buy' | 'training' | 'decay' | 'purge' | 'quarantine' | 'gm_grant' | 'gm_revoke';   // gm_*: a Game Master's compensation (MP-09-02, gm/commands.ts); quest: an optional quest's purse (MP-05-10)
 export interface ItemMove { sid?: string; def: string; qty: number; from?: string; to?: string }
 export interface Entry {
   tx: string; realm: string; at: number; op: string; actor: string | null; req: string | null;

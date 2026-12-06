@@ -134,7 +134,7 @@ group comes online: boons and hexes, wards, poison and cures, areas, fields, sum
 | Housing, vendors | OFFLINE_ONLY n/a | future |
 | GM: online list, notice, kick | VERIFIED | `gm.test.ts` |
 | GM: individual accounts | PARTIAL | `GM_ACCOUNT_IDS` is optional; without it any account knowing the shared password elevates |
-| GM in-world powers, RBAC, audit of item creation | OFFLINE_ONLY n/a | |
+| GM in-world powers, RBAC, audit of item creation | OFFLINE_ONLY n/a | MP-09-02 (vNEXT): roles observer/moderator/admin (`GM_ROLES`), typed audited compensations (grant, revoke) with journal rows; spawn/teleport still offline only |
 | Economy ledger, faucet/sink accounting | missing | counter trades are only logged (`gateway.ts:52`) |
 | Backups, PITR, staging/production split, deploy | missing | no host (owner decision) |
 

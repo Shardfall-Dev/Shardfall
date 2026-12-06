@@ -183,6 +183,14 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## v0.221 — Online: Game Master roles and audited compensations (MP-09-02)
+
+Game Masters online get roles and a safe way to correct what a character holds (`docs/server/GAME_MASTER.md` "Roles", "Compensations"):
+
+- Roles `observer` (reads), `moderator` (also notices and kicks) and `admin` (also compensations), set by the host in `GM_ROLES`; a GM account without an entry is a moderator, and every refused route is audited.
+- `POST /api/gm/grant` and `/api/gm/revoke`: typed commands with a reason and a request id (applied once), a fresh GM sign-in, and one economy-journal row (`gm_grant` source / `gm_revoke` sink, naming the GM, the reason and the transaction it corrects) written in the same transaction as the items, whether the character is in play or not. The economy audit still balances.
+- `GET /api/gm/characters/:id/items` and `GET /api/gm/commands`. Tests `tests/server/gm-commands.test.ts`, `tests/server/unit/gm-roles.test.ts`.
+
 ## v0.220 — Online: ignore another player's speech (MP-08a)
 
 The first social slice of Stage 08 (`docs/server/SOCIAL.md`):
