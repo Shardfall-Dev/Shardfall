@@ -1,0 +1,287 @@
+/* MP-04-02 — townsfolk online (Server Living World step 4, docs/server/TOWNSFOLK.md).
+   The offline game's townsfolk with a daily routine (src/townlife.js, src/mynoc-people.js, src/abeerdoom-life.js) live in every
+   realm: miners go to the face, porters haul at the docks, citizens stroll and meet at the inns at noon, everyone goes home at
+   night. Who they are and where each block of their day takes them is exported from the build (server/data/townsfolk.json,
+   tools/export-world.py, src/online.js onTownsfolkSource): the game's own lifePlace, worked out for every block. The schedule
+   is read with the game's own SIM.scheduleAt on the world clock.
+   Two speeds (docs/server/LIVING_WORLD.md, rule 4):
+     · abstract: where a townsperson stands follows from the clock. When a block begins and nobody can see either where they
+       stand or where they are going, they are simply there. With nobody online that is everyone, at the cost of one schedule
+       look-up per person a second; nothing is saved, because a restart puts everyone where the clock says (no catch-up to do);
+     · live: when someone can see either end, they walk, on a tile path (SIM.newSearch, the game's own search, smoothed by
+       SIM.smoothPath) at the game's townsfolk pace (SF.WALK × .55), opening a shut door in their way and closing it behind
+       them as offline (game.js navStep), never stepping where the realm's collision (doors, walls of magic) says no. A walker
+       nobody can see any more finishes the walk at once. Searches share a node budget per tick (as game.js navTick).
+   Wandering blocks (wander, stroll) move on between the exported stops every 14-30 s. Townsfolk are bodies in the interest grid
+   (actor.enter kind 'folk'); a change of what they are doing is sent as folk { nid, act, doing } to those who see them, so the
+   page dresses them for work or rest as offline (the wardrobe, src/wardrobe.js outfitState).
+   Not here yet: fear and shelter (creatures never hunt townsfolk online), meals and chairs, talk lines, carrying a haul to the
+   buyer, beds upstairs (the home below stands in), guards (law, MP-04-03), the travelling merchant (step 7). */
+import fs = require('node:fs');
+import path = require('node:path');
+import COL = require('../../../shared/collision');
+import MV = require('../../../shared/movement');
+import type { SimApi, SimSearch } from '../../../shared/game-rules-adapter';
+
+export type Spot = [number, number];
+/* [from, to, act, spots]: one block of the day (src/townlife.js LIFE_SCHED), with where the game sends this person for it */
+export type FolkBlock = [number, number, string, Spot[]];
+export interface FolkData { id: string; name: string; role: string; prof: string; town: string; home: Spot; blocks: FolkBlock[] }
+export interface TownsfolkData { world: string; build: string; people: FolkData[] }
+
+export const FOLK = {
+  pace: .55,            // game.js lifeGo: townsfolk walk at SF.WALK × .55
+  thinkTicks: 20,       // a schedule look-up a second (game.js lifeTick thinks every ~0.9 s)
+  seenPad: 4,           // a character sees this far past the view radius (the leave margin): out of it, nobody sees a jump
+  arrive: .35,          // a waypoint is reached this close (game.js navStep)
+  there: 1.2,           // and the goal (game.js lifeDo)
+  dwell: [14, 30],      // seconds at a wandering stop before the next (game.js lifeDo wander, src/abeerdoom-life.js stroll)
+  budget: 1500,         // search nodes per tick per realm (game.js NAV.budget is 3000 for everything; the server's tick serves everyone)
+  budgetMs: 1.5,        // and at most this long: a search over new ground (nothing cached yet) costs far more per node
+  slice: 48,            // nodes per slice between two looks at the time
+  maxNodes: 120000,     // one search (game.js lifeGo); Abeerdoom's long walks round its river take more and a wider box
+  bigNodes: 400000, pad: 40, bigPad: 130, bigWalk: 90,
+  stuckS: 1.5,          // no ground gained for this long: sidestep; twice: plan again; four times: give up (game.js navStep)
+  closeEnough: 4.5,     // stuck this close to the stop: there (game.js lifeTick's watchdog)
+  retryS: 10,           // a walk that gave up is tried again this much later (or finished out of sight)
+  doorReach: 1.4,       // a shut door this close in the way is opened (game.js navStep)
+  doorClose: 2.2,       // and closed once this far past it (game.js navCloseDoors)
+  cacheMax: 512,
+};
+
+export function loadTownsfolk(repoRoot: string, worldHash?: string): TownsfolkData {
+  const m = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'data', 'townsfolk.json'), 'utf8'));
+  if (worldHash && m.world !== worldHash) throw new Error(`townsfolk.json was exported for world ${m.world}, the terrain is ${worldHash} — run python3 tools/export-world.py`);
+  return checkTownsfolk(m);
+}
+/* the file is ours, but a hand edit or a bad export must stop the boot, not walk someone into the sea */
+export function checkTownsfolk(m: any): TownsfolkData {
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const spot = (p: unknown) => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1]);
+  if (!m || m.format !== 1 || !Array.isArray(m.people)) throw new Error('townsfolk.json: not format 1');
+  const ids = new Set<string>();
+  for (const f of m.people) {
+    if (!f || typeof f.id !== 'string' || ids.has(f.id) || typeof f.name !== 'string' || typeof f.role !== 'string' || typeof f.town !== 'string' || !spot(f.home)) throw new Error('townsfolk.json: bad person ' + (f && f.id));
+    ids.add(f.id);
+    if (!Array.isArray(f.blocks) || !f.blocks.length) throw new Error('townsfolk.json: ' + f.id + ' has no day');
+    for (const b of f.blocks) if (!Array.isArray(b) || !num(b[0]) || !num(b[1]) || typeof b[2] !== 'string' || !Array.isArray(b[3]) || !b[3].length || !b[3].every(spot)) throw new Error('townsfolk.json: ' + f.id + ' has a bad block');
+  }
+  return { world: m.world, build: m.build, people: m.people };
+}
+
+export interface Folk {
+  kind: 'folk'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number;
+  d: FolkData;
+  bi: number; si: number;               // the block of the day and the stop within it
+  act: string; doing: string;           // what the block is; what they are doing now ('walk' on the way, as game.js L.doing)
+  goal: { x: number; y: number } | null;
+  path: number[][] | null; wi: number; search: SimSearch | null; big: boolean; retried: boolean;
+  dwellUntil: number; retryAt: number;
+  prog: { t: number; d: number }; stuck: number; replans: number;
+  opened: number[];                     // the doors this walker opened and has to close behind it
+  sent: string;                         // act|doing as last told
+}
+export interface FolkHost {
+  now(): number; hour(): number;
+  world(realmId: string): COL.World;    // the realm's walkable view (its doors, its fields)
+  seen(realmId: string, x: number, y: number): boolean;   // can any character in the realm see this point
+  nextNid(): number; place(f: Folk): void;
+  door(realmId: string, i: number, open: boolean, f: Folk): boolean;   // open or close a door for a walker (false: refused)
+  told(f: Folk): void;                  // what the person is doing changed: tell those who see them
+}
+
+/* the tile search's view of the ground: standable tile centres and free steps, cached per tile (game.js navStatic / navCanStep),
+   on the ground as exported (every door open). One per ground, shared by every realm. */
+class Ground {
+  private pass: Uint8Array; private edge: Uint8Array; private edgeOk: Uint8Array;
+  constructor(readonly w: COL.World) { const n = w.W * w.H; this.pass = new Uint8Array(n); this.edge = new Uint8Array(n); this.edgeOk = new Uint8Array(n); }
+  passable = (x: number, y: number) => {
+    const w = this.w; if (x < 0 || y < 0 || x >= w.W || y >= w.H) return false;
+    const k = y * w.W + x, v = this.pass[k]; if (v) return v === 1;
+    const ok = COL.canStand(w, x + .5, y + .5); this.pass[k] = ok ? 1 : 2; return ok;
+  };
+  free(ax: number, ay: number, bx: number, by: number) {   // the body can go straight from a to b (sampled, as game.js segFree)
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * 6));
+    for (let i = 1; i <= n; i++) if (!COL.canStand(this.w, ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false;
+    return true;
+  }
+  canStep = (x: number, y: number, nx: number, ny: number) => {
+    const t = (ny - y + 1) * 3 + nx - x + 1, k = y * this.w.W + x, bit = 1 << (t > 4 ? t - 1 : t);   // eight directions, eight bits
+    if (!(this.edge[k] & bit)) { this.edge[k] |= bit; if (this.free(x + .5, y + .5, nx + .5, ny + .5)) this.edgeOk[k] |= bit; }
+    return !!(this.edgeOk[k] & bit);
+  };
+  clear = (ax: number, ay: number, bx: number, by: number) => this.free(ax + .5, ay + .5, bx + .5, by + .5);
+  /* the nearest tile whose centre one can stand on and walk to straight from (x, y), within r (game.js navSnap): a path starts and
+     ends on open ground, not in the corner between a bed and a wall */
+  snap(x: number, y: number, r = 3): [number, number] {
+    const fx = Math.floor(x), fy = Math.floor(y); if (this.passable(fx, fy)) return [fx, fy];
+    for (let k = 1; k <= r; k++) for (let dy = -k; dy <= k; dy++) for (let dx = -k; dx <= k; dx++)
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === k && this.passable(fx + dx, fy + dy) && this.free(x, y, fx + dx + .5, fy + dy + .5)) return [fx + dx, fy + dy];
+    return [fx, fy];
+  }
+}
+const grounds = new WeakMap<COL.World, Ground>();
+const groundOf = (w: COL.World) => { let g = grounds.get(w); if (!g) grounds.set(w, g = new Ground(w)); return g; };
+const hashOf = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+const r2 = (v: number) => Math.round(v * 100) / 100;
+/* string-pull a tile path into few waypoints, as SIM.smoothPath, but looking at most SMOOTH_AHEAD tiles ahead from each corner: the
+   game's version tries every later point from each corner, which on a 300-tile walk round Abeerdoom's river is tens of thousands
+   of swept checks in one tick; a corner every 24 tiles at most changes nothing a player can see */
+const SMOOTH_AHEAD = 24;
+function smooth(path: number[][], clear: (ax: number, ay: number, bx: number, by: number) => boolean) {
+  if (path.length < 3) return path.slice(); const out = [path[0]]; let i = 0;
+  while (i < path.length - 1) { let j = Math.min(path.length - 1, i + SMOOTH_AHEAD); while (j > i + 1 && !clear(path[i][0], path[i][1], path[j][0], path[j][1])) j--; out.push(path[j]); i = j; }
+  return out;
+}
+
+export class Townsfolk {
+  readonly list: Folk[] = [];
+  readonly byNid = new Map<number, Folk>();
+  private ground: Ground;
+  private cache = new Map<string, number[][]>();
+  private left = 0; private until = 0;   // this tick's search budget: nodes, and the time it ends
+  private tick = 0;
+  stats = { walks: 0, jumps: 0, searches: 0, cached: 0, failed: 0, gaveUp: 0, doors: 0, walking: 0 };
+
+  constructor(readonly realmId: string, base: COL.World, data: TownsfolkData, private SIM: SimApi, private host: FolkHost, private walk: number) {
+    this.ground = groundOf(base);
+    const hour = host.hour();
+    for (const d of data.people) {
+      const f: Folk = { kind: 'folk', nid: host.nextNid(), realmId, s: { x: d.home[0], y: d.home[1], sect: 2 }, speed: 0, changed: false, cell: -1, slot: -1, d,
+        bi: -1, si: 0, act: 'home', doing: 'home', goal: null, path: null, wi: 0, search: null, big: false, retried: false, dwellUntil: 0, retryAt: 0,
+        prog: { t: 0, d: Infinity }, stuck: 0, replans: 0, opened: [], sent: '' };
+      const b = this.blockAt(f, hour);
+      if (b >= 0) { f.bi = b; f.si = this.firstStop(f, b); const p = this.stop(f); this.put(f, p[0], p[1]); f.act = f.doing = d.blocks[b][2]; f.sent = f.act + '|' + f.doing; f.dwellUntil = host.now() + this.dwellOf(f); }
+      else this.put(f, d.home[0], d.home[1]);
+      this.list.push(f); this.byNid.set(f.nid, f); host.place(f);
+    }
+  }
+  private blockAt(f: Folk, hour: number) { const b = this.SIM.scheduleAt(f.d.blocks, hour); return b ? b.i : -1; }
+  private firstStop(f: Folk, b: number) { const n = f.d.blocks[b][3].length; return n > 1 ? hashOf(f.d.id + ':' + b + ':' + Math.floor(this.host.now() / 60)) % n : 0; }
+  private stop(f: Folk): Spot { const s = f.d.blocks[f.bi][3]; return s[f.si % s.length]; }
+  private dwellOf(f: Folk) { return FOLK.dwell[0] + hashOf(f.d.id + f.si) % (FOLK.dwell[1] - FOLK.dwell[0] + 1); }
+  private wandering(f: Folk) { return f.bi >= 0 && f.d.blocks[f.bi][3].length > 1; }
+  /* stand at a point (a free spot near it if the realm's doors or fields are in the way) */
+  private put(f: Folk, x: number, y: number) {
+    const w = this.host.world(this.realmId);
+    if (!COL.canStand(w, x, y)) { const n = COL.nearestStand(w, x, y, 3); if (n) { x = n.x; y = n.y; } }
+    f.s.x = x; f.s.y = y; f.changed = true;
+  }
+  private setDoing(f: Folk, doing: string) { f.doing = doing; this.tell(f); }
+  private tell(f: Folk) { const k = f.act + '|' + f.doing; if (k !== f.sent) { f.sent = k; this.host.told(f); } }   // once per change of either
+
+  /* one tick: searches run within the budget, walkers walk; once a second everyone checks the clock */
+  step(dt: number) {
+    this.tick++; this.left = FOLK.budget; this.until = performance.now() + FOLK.budgetMs; let walking = 0;
+    for (const f of this.list) {
+      f.changed = false; const sp = f.speed;
+      if (f.goal) { walking++; this.walkStep(f, dt); }
+      else if (f.opened.length) this.closeDoors(f, 0);
+      if (!f.goal) f.speed = 0;
+      if (f.speed !== sp) f.changed = true;
+    }
+    this.stats.walking = walking;
+    if (this.tick % FOLK.thinkTicks === 0) this.think();
+  }
+  /* the schedule: a new block, the next wandering stop, a walk that gave up and is due again */
+  think() {
+    const hour = this.host.hour(), now = this.host.now();
+    for (const f of this.list) {
+      const b = this.blockAt(f, hour); if (b < 0) continue;
+      if (b !== f.bi) {
+        f.bi = b; f.si = this.firstStop(f, b); f.act = f.d.blocks[b][2];
+        this.go(f); this.tell(f); continue;
+      }
+      if (f.goal) { if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, f.goal.x, f.goal.y)) this.jump(f, f.goal.x, f.goal.y); continue; }   // nobody watches any more: there
+      if (this.wandering(f) && now >= f.dwellUntil) { f.si = (f.si + 1) % f.d.blocks[b][3].length; this.go(f); continue; }
+      if (now >= f.retryAt && f.retryAt > 0) { f.retryAt = 0; this.go(f); }
+    }
+  }
+  /* set off for the block's stop: there at once if nobody can see either end, else on foot */
+  private go(f: Folk) {
+    const [x, y] = this.stop(f);
+    this.dropWalk(f);
+    if (Math.hypot(x - f.s.x, y - f.s.y) < FOLK.there) { this.arrived(f); return; }
+    if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, x, y)) { this.jump(f, x, y); return; }
+    f.goal = { x, y }; f.big = false; f.retried = false; f.stuck = 0; f.replans = 0; f.prog = { t: this.host.now(), d: Infinity };
+    this.plan(f); this.setDoing(f, 'walk'); this.stats.walks++;
+  }
+  private jump(f: Folk, x: number, y: number) { this.dropWalk(f); this.put(f, x, y); this.host.place(f); this.stats.jumps++; this.arrived(f); }
+  private arrived(f: Folk) { this.dropWalk(f); f.dwellUntil = this.host.now() + this.dwellOf(f); f.retryAt = 0; this.setDoing(f, f.act); }
+  private dropWalk(f: Folk) { f.goal = null; f.path = null; f.search = null; f.wi = 0; }
+  private giveUp(f: Folk) { this.stats.gaveUp++; this.dropWalk(f); f.retryAt = this.host.now() + FOLK.retryS; this.setDoing(f, f.act); }
+  /* a path from here to the goal: from the cache, a straight line, or a search that runs over the next ticks */
+  private plan(f: Folk) {
+    const G = this.ground, g = f.goal!, [sx, sy] = G.snap(f.s.x, f.s.y), [gx, gy] = G.snap(g.x, g.y);
+    f.path = null; f.search = null; f.wi = 1;
+    if (G.free(f.s.x, f.s.y, g.x, g.y)) { f.path = [[f.s.x, f.s.y], [g.x, g.y]]; return; }
+    const key = sx + ',' + sy + '>' + gx + ',' + gy; const hit = this.cache.get(key);
+    if (hit) { this.stats.cached++; f.path = this.exact(hit, g, f); return; }
+    const far = Math.hypot(gx - sx, gy - sy) > FOLK.bigWalk, big = f.big || far, pad = big ? FOLK.bigPad : FOLK.pad, W = G.w.W, H = G.w.H;
+    f.search = this.SIM.newSearch({ sx, sy, gx, gy, passable: G.passable, canStep: G.canStep, minCost: 1, maxNodes: big ? FOLK.bigNodes : FOLK.maxNodes, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+    this.stats.searches++;
+  }
+  /* tile path → waypoints at tile centres, the last one the exact stop */
+  private exact(tiles: number[][], g: { x: number; y: number }, f: Folk) { const p = tiles.map(([x, y]) => [x + .5, y + .5]); p.unshift([f.s.x, f.s.y]); p.push([g.x, g.y]); return p; }
+  private walkStep(f: Folk, dt: number) {
+    const g = f.goal!;
+    if (f.search) {
+      let st: string = f.search.status;
+      while (st === 'running' && this.left > 0 && performance.now() < this.until) { const before = f.search.expanded; st = f.search.step(Math.min(FOLK.slice, this.left)); this.left -= Math.max(1, f.search.expanded - before); }
+      if (st === 'running') return;
+      if (st === 'found') {
+        const tiles = smooth(f.search.path!, this.ground.clear); f.search = null;
+        if (this.cache.size >= FOLK.cacheMax) this.cache.clear();
+        const [sx, sy] = this.ground.snap(f.s.x, f.s.y), [gx, gy] = this.ground.snap(g.x, g.y);
+        this.cache.set(sx + ',' + sy + '>' + gx + ',' + gy, tiles);
+        f.path = this.exact(tiles, g, f); f.wi = 1; f.prog = { t: this.host.now(), d: Infinity }; return;
+      }
+      this.stats.failed++; f.search = null;
+      if (!f.retried) { f.retried = true; f.big = true; this.plan(f); return; }   // once more, with the big box
+      if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, g.x, g.y)) this.jump(f, g.x, g.y); else this.giveUp(f);
+      return;
+    }
+    const path = f.path; if (!path) return;
+    if (f.wi >= path.length || Math.hypot(g.x - f.s.x, g.y - f.s.y) < (f.wi >= path.length - 1 ? FOLK.arrive : 0)) { this.arrived(f); return; }
+    const [tx, ty] = path[f.wi], dx = tx - f.s.x, dy = ty - f.s.y, l = Math.hypot(dx, dy);
+    if (l < FOLK.arrive) { if (f.wi >= path.length - 1) { this.arrived(f); return; } f.wi++; return; }
+    const w = this.host.world(this.realmId), sp = Math.min(l, this.walk * MV.MOVE_SCALE * dt);
+    const x0 = f.s.x, y0 = f.s.y;
+    let moved = COL.moveBy(w, f.s, dx / l * sp, dy / l * sp);
+    if (moved < sp * .3) {
+      const d = this.shutDoorNear(w, f); if (d >= 0) { if (this.host.door(this.realmId, d, true, f)) { f.opened.push(d); this.stats.doors++; } return; }
+      const side = f.stuck % 2 ? 1 : -1; moved += COL.moveBy(w, f.s, -side * dy / l * sp, side * dx / l * sp);   // slide round whatever stands there
+    }
+    f.speed = moved / dt; if (f.s.x !== x0 || f.s.y !== y0) { f.changed = true; f.s.sect = MV.facing(f.s.sect, dx, dy) ?? f.s.sect; this.host.place(f); }
+    if (f.opened.length) this.closeDoors(f, FOLK.doorClose);
+    const now = this.host.now(), dw = Math.hypot(tx - f.s.x, ty - f.s.y);
+    if (now - f.prog.t >= FOLK.stuckS) {
+      if (!(dw < f.prog.d - .3)) {
+        f.stuck++;
+        if (f.stuck === 2) { if (++f.replans > 3) return this.stuckOut(f); this.plan(f); }
+        else if (f.stuck >= 4) return this.stuckOut(f);
+      } else f.stuck = 0;
+      f.prog = { t: now, d: dw };
+    }
+  }
+  private stuckOut(f: Folk) { const g = f.goal!; if (Math.hypot(g.x - f.s.x, g.y - f.s.y) < FOLK.closeEnough) { this.arrived(f); return; }   // game.js lifeTick's watchdog: close enough counts as there
+    if (!this.host.seen(this.realmId, f.s.x, f.s.y) && !this.host.seen(this.realmId, g.x, g.y)) this.jump(f, g.x, g.y); else this.giveUp(f); }
+  private shutDoorNear(w: COL.World, f: Folk) {
+    let best = -1, bd = FOLK.doorReach;
+    for (let i = 0; i < w.doors.length; i++) { if (COL.doorOpen(w, i)) continue; const [mx, my] = COL.doorMid(w.doors[i]); const d = Math.hypot(mx - f.s.x, my - f.s.y); if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  /* close the doors this walker opened once it is minD past them (the host refuses while anyone stands in the doorway) */
+  private closeDoors(f: Folk, minD: number) {
+    const w = this.host.world(this.realmId);
+    for (let k = f.opened.length - 1; k >= 0; k--) {
+      const i = f.opened[k], [mx, my] = COL.doorMid(w.doors[i]); if (Math.hypot(mx - f.s.x, my - f.s.y) <= minD) continue;
+      if (!COL.doorOpen(w, i) || this.host.door(this.realmId, i, false, f)) f.opened.splice(k, 1);
+    }
+  }
+  payload(f: Folk) {
+    const d = f.d;
+    return { kind: 'folk', nid: f.nid, x: r2(f.s.x), y: r2(f.s.y), sect: f.s.sect, speed: r2(f.speed), id: d.id, name: d.name, role: d.role, prof: d.prof, town: d.town, hx: d.home[0], hy: d.home[1], act: f.act, doing: f.doing };
+  }
+}

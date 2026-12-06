@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="screen-orientation" content="landscape">
-<title>Shardfall v0.210</title>
+<title>Shardfall v0.211</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Alegreya+Sans:wght@400;500;700&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
@@ -21624,7 +21624,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
   P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve'];   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
-  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture'];   // notice: a Game Master message to everyone online (v0.44)
+  P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'trade', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -22042,7 +22042,7 @@ if (typeof window !== 'undefined' && window.__GM) Object.assign(window.__GM, { i
   };
   return M;
 });
-const SF_RELEASE = {"build":"0.210","protocol":8,"rules":"8cae8b57705ff8e42e43975000b01edfa780423b75366b49774de1dd2e515554"};
+const SF_RELEASE = {"build":"0.211","protocol":8,"rules":"8e14f86e91dedabc8c456923470986f255653ddb82092f4a81f7385a296df15f"};
 /* ---------- online play (Server Foundation v1): accounts, the online roster and the alpha presence lobby ----------
    The title screen offers Play Offline (the single-player game, saved in this browser, exactly as before) and Play Online.
    Online talks to the Shardfall server on the same origin (server/; docs/server/). It never reads or writes the offline save
@@ -22387,7 +22387,59 @@ function onWorldSource() {
     population: onPopulationSource,
     economy: onEconomySource,
     resources: onResourceSource,
+    townsfolk: onTownsfolkSource,
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
+}
+/* MP-04-02 (Living World step 4, townsfolk): every townsperson with a daily routine for the server, exported by
+   tools/export-world.py into server/data/townsfolk.json. Who: the scheduled townsfolk of src/townlife.js, src/mynoc-people.js and
+   src/abeerdoom-life.js (LIFE.npcs with a schedule), except those who keep a counter online (the same rule as onEconomySource:
+   they stay at their posts), the guards (they wait for law, MP-04-03), the travelling merchant and his guard (step 7) and anyone
+   standing a fixed post or a guard shift; and the King's Rest's lodgers (src/storeys.js), whose days differ from one load to the
+   next and who sleep upstairs. What: the actor id (the wardrobe dresses them by it, as offline), name, role, town,
+   home, and for each block of the day [from, to, act, spots]: where the game's own lifePlace sends them for that block, worked
+   out with the clock set to the middle of the block. A wandering block (wander, stroll) gets four spots, the stops the game
+   would pick in turn. Everyone chooses in LIFE.npcs order with the earlier ones' choices for that hour already made, so a crowd
+   spreads out as it does offline. A bed upstairs (src/storeys.js) is the home below it: online townsfolk do not take stairs
+   yet. The clock, the goals and the stroll counters are put back afterwards; the game is left as it was. */
+const ON_FOLK_WANDER = { wander: 1, stroll: 1 };
+function onTownsfolkSource() {
+  const keeper = e => !!(MERCHANT_ROLES[e.role] || SHOPS[e.role] || onTeacher(e.role) || onGiver(e.role));
+  const list = LIFE.npcs.filter(e => e.life && Array.isArray(e.life.sched) && e.actorId && !e.gone && !e.adv && !e.dev && !keeper(e) &&
+    e.role !== 'guard' && e.life.prof !== 'guard' && e.life.prof !== 'trader' && e.life.prof !== 'lodger' && !e.life.escort && !e.life.fixed && e.life.shift === undefined);
+  const saved = LIFE.npcs.map(o => [o, o.life && o.life.goal, o.life && o.life.sn, o.life && o.life.wn]), gt0 = GT;
+  /* the clock at hour h of day 3, whatever the game's clock said at load: Abeerdoom's inns take turns by the day (src/abeerdoom-life.js 'hall') */
+  const sph = WS.clock.secondsPerHour(), off = (WS.clock.dayAt(0) - 1) * 24 + WS.clock.hourAt(0), setHour = h => { GT = (48 + h - off) * sph; };
+  const mid = b => b[0] < b[1] ? (b[0] + b[1]) / 2 : ((b[0] + b[1] + 24) / 2) % 24;
+  const r2 = v => Math.round(v * 100) / 100, out = [], spotsOf = new Map();
+  const upstairs = p => p.x >= STOREY_SEA.x0 && p.x <= STOREY_SEA.x1 && p.y >= STOREY_SEA.y0 && p.y <= STOREY_SEA.y1;
+  try {
+    for (const e of list) {
+      const L = e.life, blocks = [], mine = [];
+      for (let i = 0; i < L.sched.length; i++) {
+        const b = L.sched[i], h = mid(b); setHour(h);
+        for (const o of LIFE.npcs) if (o.life) o.life.goal = null;   // the earlier townsfolk stand where they chose for this hour
+        for (const o of out) { const k = SIM.scheduleAt(o.sched, h); const s = k && spotsOf.get(o.id)[k.i]; if (s) { const t = list.find(x => x.actorId === o.id); t.life.goal = { x: s[0][0], y: s[0][1], nx: s[0][2], ny: s[0][3] }; } }
+        const n = ON_FOLK_WANDER[b[2]] ? 4 : 1, spots = [];
+        for (let k = 0; k < n; k++) {
+          L.sn = k; L.wn = k; let p;
+          if (b[3] === 'bed') p = L.home;
+          else if (b[3] === 'market' && n > 1) { const G = lifeTownGeo(L.town); p = lifeSpot(e, G.market, G.market.r, k); }
+          else p = lifePlace(e, b[3]);
+          if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y) || upstairs(p) || levelAt(Math.floor(p.x), Math.floor(p.y))) p = L.home;
+          if (!canStand({ kind: 'npc' }, p.x, p.y)) continue;
+          spots.push([r2(p.x), r2(p.y)].concat(p.nx !== undefined ? [p.nx, p.ny] : []));
+        }
+        if (!spots.length) spots.push([r2(L.home.x), r2(L.home.y)]);
+        mine.push(spots); blocks.push([r2(b[0]), r2(b[1]), b[2], spots.map(s => [s[0], s[1]])]);
+      }
+      spotsOf.set(e.actorId, mine);
+      out.push({ id: e.actorId, name: e.name, role: e.role, prof: L.prof, town: L.town, home: [r2(L.home.x), r2(L.home.y)], sched: L.sched.map(b => [r2(b[0]), r2(b[1]), b[2], b[3]]), blocks });
+    }
+  } finally {
+    GT = gt0;
+    for (const [o, g, sn, wn] of saved) if (o.life) { o.life.goal = g; o.life.sn = sn; o.life.wn = wn; }
+  }
+  return out.map(o => ({ id: o.id, name: o.name, role: o.role, prof: o.prof, town: o.town, home: o.home, blocks: o.blocks }));
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -22727,6 +22779,7 @@ function owMessage(m) {
       const e = { kind: 'npc', online: true, keeper: true, id: 3e6 + p.nid, nid: p.nid, role: p.role, name: p.name, counter: p.counter, town: p.town || null, x: p.x, y: p.y, sect: p.sect || 0, speed: 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, 0]] };
       W.remotes.set(p.nid, e); ents.push(e); return;
     }
+    if (p.kind === 'folk') { owFolkEnter(p, now); return; }   // MP-04-02: a townsperson going about their day
     if (p.kind === 'creature') {   // a server creature, drawn by the game's own creature art (bestiary sheet, legacy sheet or procedural)
       if (p.summon && p.owner) { owSummonEnter(p, now); return; }   // MP-05-06b: a summon (yours, or someone else's)
       if (!MON[p.type]) return;
@@ -22748,8 +22801,18 @@ function owMessage(m) {
   else if (m.type === 'tiles') owTiles(W.world, p.set);
   else if (m.type === 'chest') owChestMsg(p);
   else if (m.type === 'fixture') owFixtureMsg(p);
+  else if (m.type === 'folk') owFolk(p);
   else if (m.type === 'actor.leave') { const e = W.remotes.get(p.nid); if (e) { W.remotes.delete(p.nid); if (e.kind === 'mon' && !e.ownedBy) W.creatures--; if (P.lootOpen === e) { closePanel(); P.lootOpen = null; } if (P.talkTo === e) { closePanel(); P.talkTo = null; W.counter = null; } if (P.sel === e) P.sel = null; if (e.chestKey !== undefined) owChestShut(e); rmEnt(e); owBar(); } }
 }
+/* MP-04-02: the townsfolk online (server/src/world/townsfolk.ts). The server walks them through their day; the page draws them as
+   the offline game does: the wardrobe dresses them by their actor id, town and home (src/wardrobe.js), for work or rest by what
+   they are doing (outfitState reads life.doing and life.goal.act). They keep no counter and take no orders: a tap passes them by. */
+function owFolkEnter(p, now) {
+  const e = { kind: 'npc', online: true, folk: true, id: 4e6 + p.nid, nid: p.nid, actorId: p.id, role: p.role, name: p.name, town: p.town || null, home: { x: p.hx, y: p.hy },
+    life: { prof: p.prof, town: p.town, doing: p.doing, goal: { act: p.act } }, x: p.x, y: p.y, sect: p.sect || 0, speed: p.speed || 0, hp: 1, max: 1, buf: [[now, p.x, p.y, p.sect || 0, p.speed || 0]] };
+  ONW.remotes.set(p.nid, e); ents.push(e);
+}
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; }
 /* MP-05-09e: the dungeons' summoners online (server/src/world/summons.ts), shown with the offline lines (gmTick, srTick, whTick) */
 const OW_SUMMON = { gilded_wyrm: ['The Gilded Wyrm hisses, and the gold around it begins to crawl: its brood!', '#b8e04a'],
   sorrow_lich: ['The Lich of Sorrowstone lifts its hands, and the sarcophagi grind open: grave knights rise!', '#a8d8ff'],
