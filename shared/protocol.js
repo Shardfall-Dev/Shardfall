@@ -176,7 +176,13 @@
    Since build vNEXT (MP-05-06b, active meditation and learning scrolls; no version change): cast { op: 'meditate' } tries to
    meditate (the character hears combat { k: 'meditate', ph: 'begin' | 'fail' | 'stop', msg? }; cast { op: 'cancel' } ends a
    trance); item { op: 'learn', item } writes a spell scroll from the pack into the first spellbook there (combat { k: 'learned',
-   id, msg }, then inv). Refusals: combat { k: 'refused', what: 'cast' | 'item', reason }. */
+   id, msg }, then inv). Refusals: combat { k: 'refused', what: 'cast' | 'item', reason }.
+   Since build vNEXT (MP-05-06b, Veil of Invisibility and Unveil; no version change): cast { op: 'release', nid } with the veil
+   hides that character (yourself or another in view) as hiding does: it hears combat { k: 'hide', ph: 'hidden', msg, veil: seconds }
+   and state.you carries iv (the veil's seconds left) beside hid. Moving, arming, a wound, casting, its time and anything that reveals
+   end it: ph 'revealed', or ph 'veil' (msg) when the character stays hidden by its own Hiding. Unveil releases at a point (x, y) or
+   centred on someone (nid); everyone in view sees spell { a, id, x, y, r, unveil: how many it found }, the veil spell { a, t, id,
+   veil }. */
 (function (root, factory) {
   const P = factory();
   if (typeof module !== 'undefined' && module.exports) module.exports = P; else root.SF_PROTOCOL = P;

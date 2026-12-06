@@ -191,6 +191,13 @@ Online realms now have their townsfolk (Living World step 4, `docs/server/TOWNSF
 - With nobody near, they are simply where the clock says (nothing to save; a restart puts them back). When a player can see them they walk there on a path, opening and closing doors as offline. They are drawn with the offline wardrobe, dressed for work or for rest by what they are doing.
 - New server message `folk { nid, act, doing }` and `actor.enter` kind `folk`. Tests `tests/server/unit/townsfolk.test.ts`. Nothing changes offline; no save change.
 
+## v0.210 — Online: Veil of Invisibility and Unveil (MP-05-06b)
+
+Online, two more spells now work on the offline game's rules, kept by the server (`docs/server/MAGIC.md` "Veil of Invisibility and Unveil"):
+
+- **Veil of Invisibility** hides you, or another player you cast it on, for 1.2 seconds per point of Magery. You vanish from other players' screens and creatures lose you. Moving, raising a weapon, taking a wound, casting or running out of time ends it. Cast over your own Hiding, it ends without giving you away.
+- **Unveil**: tap the ground (or tap the spell again to centre it on yourself). Every veiled player within 3 m is revealed at once, and players hidden by skill are found on a roll of your Magery and Detecting Hidden against their Hiding and Stealth.
+
 ## v0.209 — Online: carving remains, kindling and campfires (MP-05-04b / MP-05-05b)
 
 Online, two things the offline game has and the server did not now work too, on the offline game's rules (`docs/server/CAMPING.md`):

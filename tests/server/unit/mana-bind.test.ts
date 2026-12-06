@@ -53,7 +53,6 @@ test('the mana spells and Paralyzing Bind are online; their effects prepare', ()
   for (const e of ['mana_attack', 'mana_transfer', 'control']) assert.ok(ONLINE_EFFECTS.has(e), e);
   const ch = mage(), c = newCasting();
   for (const id of BOOK) assert.equal(refusePrep(SF, ch, S(id), false, 100, c, 0, false), null, id);
-  assert.match(refusePrep(SF, ch, S('magery.44'), false, 100, c, 0, false)!, /not online yet/, 'Veil of Invisibility is not');
 });
 
 test('manaCast: a resist negates; Drain Mana takes up to M/2, Mana Siphon up to M within the caster’s room; no mana is none', () => {
