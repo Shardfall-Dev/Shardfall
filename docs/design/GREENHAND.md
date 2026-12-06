@@ -20,7 +20,7 @@ Source for the classic rules: the official uo.com new-player page (fetched 2026-
 | A Greenhand may not steal. | "You can't steal from other players or NPCs." |
 | A Greenhand may loot a creature someone else killed only two minutes after it fell. | "You can't loot monsters you didn't kill until two minutes after they die." |
 | Nobody else may loot a Greenhand's kill. | "Other players can't loot monsters you killed." |
-| A Greenhand leaves the world at once on logout, with no linger. | "You can log out instantly from anywhere." This belongs to the logout-timer work (a separate thread); the server exposes `GH.active(actor.gh)` for it. |
+| A Greenhand leaves the world at once on logout, from anywhere, with no five-minute linger (online: `safeRest` answers `'greenhand'`, `docs/server/LOGOUT.md`). | "You can log out instantly from anywhere." |
 | It ends after 5 hours of play, counted only while playing. | The original ended after 40 hours logged in and 450 skill points. The owner set 5 hours of play. The skill condition is left out, so the standing never outlasts the owner's 5 hours. |
 | It can be given up early: say "I renounce my Greenhand standing" twice within 30 seconds. | Saying "I renounce my young player status" and confirming. Here the line is said a second time instead of a confirm window, which also works on a phone. |
 | Online it belongs to the account, so a new character on an old account is not a Greenhand. Offline it belongs to the character, because each save is one character. | "It's tracked per account, not per character." |
@@ -47,4 +47,3 @@ The state is `{ s, end }`. `s` is the seconds played as a Greenhand. `end` is `n
 ## Open
 
 - PvP and looting of other players' bodies online wait for MP-07-00 and MP-07-01. When they land, they call `GH.harmRefusal` and `GH.lootRefusal`.
-- Instant logout for a Greenhand is the logout-timer work's to wire.

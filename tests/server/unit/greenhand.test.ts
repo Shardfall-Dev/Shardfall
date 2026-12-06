@@ -142,3 +142,11 @@ test('time: a second of play at a time while connected; the five hours end it an
   assert.equal(a.gh!.end, 'time'); assert.equal(a.dirty, true);
   assert.ok(ghNotes(out, a).some(p => p.ph === 'ended' && p.msg === GH.LINES.ended));
 });
+
+test('logout: a Greenhand leaves at once from anywhere (D-05 safeRest), a veteran in the wild lingers', () => {
+  const { w, o } = scene(); const v = join(w, 'Vet', o.x + .5, o.y + 3.5, GH.veteran()); w.step();
+  assert.equal(w.restOf('Fern'), 'greenhand');
+  assert.equal(w.restOf('Vet'), null);
+  w.renounceGreenhand('Fern'); w.renounceGreenhand('Fern');
+  assert.equal(w.restOf('Fern'), null, 'renounced: the five minutes apply');
+});

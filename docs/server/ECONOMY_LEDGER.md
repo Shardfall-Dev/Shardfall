@@ -34,7 +34,7 @@ The database refuses any `UPDATE`, `DELETE` or `TRUNCATE` on the table (trigger 
 | `opening` | source | once per realm, at the first boot after the migration: the gold that already existed, per holder |
 | `starter` | source | a new character's starting purse, in the creation transaction |
 | `loot` | source | a creature's remains with gold, written with the ground row that first holds them |
-| `shop_sell` | source | a shop buys an item. Online shops pay without limit for now (owner decision D-03 is open), so this is the main faucet to watch |
+| `shop_sell` | source | a shop buys an item, paid from its purse (D-03, [SHOP_PURSES.md](SHOP_PURSES.md)): the realm's shops can make at most shops × 150 gold an hour; gold a buyer paid into a purse is handed back, not made |
 | `quest` | source | an optional quest's purse, once per character (MP-05-10, [QUESTS.md](QUESTS.md)) |
 | `shop_buy` | sink | a purchase |
 | `training` | sink | a lesson |

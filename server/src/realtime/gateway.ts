@@ -5,6 +5,11 @@
    - one live connection per character: a second connection for the same character takes over and the first is closed (4004);
    - one active character per account per realm: joining with another character of the same account takes over too;
    - a dropped connection keeps the character present for RECONNECT_GRACE_MS, so reconnecting is seamless (no leave + join);
+   - leaving the world as in the old days (D-05, owner 2026-12-06, docs/server/LOGOUT.md, server/src/world/logout.ts): a character
+     whose player leaves, signs out or loses the connection stays in the world, attackable, for cfg.logoutLingerMs (five minutes)
+     unless it rests safely at that moment (inside an inn out of combat, or by its own secure camp with a bedroll): then it leaves
+     at once (a lost connection keeps the reconnect grace). While one character of an account lingers, or plays without resting
+     safely, another character of the account cannot come into that realm (in_world); a reconnect of the same one resumes it;
    - sign-out, password change, account or character deletion close the affected connections at once (4010);
    - heartbeat every HEARTBEAT_MS; per-connection rate limit, payload limit (MAX_MESSAGE_BYTES) and bounded send queue;
    - outgoing events are batched and flushed on the world tick (50 ms);
@@ -62,14 +67,15 @@ import type { Ledger, Entry as JournalEntry } from '../world/ledger';
 import MV = require('../../../shared/movement');
 import { cleanIgnores, changeIgnores, ignores } from '../world/ignore';   // MP-08a
 import { refuseClient, UPDATE_MESSAGE, type Release } from '../release';
+import { lingerLine } from '../world/logout';   // D-05
 
 interface Conn {
   id: number; socket: WebSocket; sessionId: string; sessionToken: string; accountId: string; characterId: string | null; realmId: string | null; joining: string | null;
-  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; log: any;
+  seq: number; alive: boolean; tokens: number; lastRefill: number; violations: number; outbox: string[]; outboxBytes: number; closed: boolean; noGrace: boolean; leaving?: boolean; log: any;
   openedAt: number; bytesIn: number; bytesOut: number; msgsOut: number;   // traffic of this connection, for the health metrics
   ip: string; helloTimer: NodeJS.Timeout | null;                            // admission (MP-01-03)
 }
-interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null;
+interface Entry { characterId: string; accountId: string; realmId: string; conn: Conn | null; info: ReturnType<typeof P.presenceOf>; graceTimer: NodeJS.Timeout | null; leaveAt?: number; lingering?: boolean;
   pos: { x: number; y: number } | null; chat: ReturnType<typeof CHAT.limiter> }
 
 /* what a character visibly wears (item ids and their look-relevant fields), for others to draw it */
@@ -112,7 +118,7 @@ export class Gateway {
   private living: Living | null = null;
   private ledger: Ledger | null = null;
   private fenced = false;
-  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
+  counters = { opened: 0, closed: 0, rejectedUpgrades: 0, takeovers: 0, reconnects: 0, lingered: 0, refused: 0, fencedWrites: 0, releaseRefused: 0,
     refusedFull: 0, refusedAccount: 0, refusedIp: 0, helloTimeouts: 0,
     valueCmds: 0, valueUndone: 0, undoFailed: 0, valueSaved: 0, valueUnsaved: 0, valueLate: 0, valueReplayed: 0, valueRefusedSaving: 0, itemWriteFailures: 0, ackMsTotal: 0, ackMsMax: 0 };
 
@@ -714,13 +720,19 @@ export class Gateway {
     if (this.fenceOf(ch.realmId) === false) { this.error(c, 'try_later', 'This realm is not served here right now. Try again in a moment.', reqId); return this.close(c, P.CLOSE.TRY_LATER, 'realm not served', true); }
     // one character per account per realm: another character of this account in the same realm is taken over
     for (const e of [...this.presence.values()]) if (e.accountId === c.accountId && e.realmId === ch.realmId && e.characterId !== characterId) {
+      /* D-05: a character that does not rest safely cannot be swapped out of the world: it lingers (or plays) until its time is up */
+      const stays = this.lingerOn && (e.conn ? !this.world.restOf(e.characterId) : !!e.lingering);
+      if (stays) {
+        const left = e.conn ? this.cfg.logoutLingerMs / 1000 : ((e.leaveAt || 0) - Date.now()) / 1000;
+        return this.error(c, 'in_world', e.conn ? `${e.info.name} is in the world. Leave with ${e.info.name} first: inside an inn, or by your own secure camp with a bedroll, it leaves at once; anywhere else it stays for ${Math.round(this.cfg.logoutLingerMs / 60000)} minutes.` : lingerLine(e.info.name, left), reqId);
+      }
       if (e.conn) { e.conn.noGrace = true; this.kick(e.conn, 'another_character'); }
       this.removeEntry(e);
     }
     let e = this.presence.get(characterId); let resumed = false;
     const info = P.presenceOf({ id: ch.id, name: ch.name, body: ch.body, appearance: ch.appearance, startingTown: ch.startingTown, title: ch.title });
     if (e) {
-      if (e.graceTimer) { clearTimeout(e.graceTimer); e.graceTimer = null; resumed = true; this.counters.reconnects++; }
+      if (e.graceTimer) { clearTimeout(e.graceTimer); e.graceTimer = null; e.lingering = false; e.leaveAt = undefined; resumed = true; this.counters.reconnects++; }
       if (e.conn && e.conn !== c) { this.counters.takeovers++; const old = e.conn; e.conn = null; this.kick(old, 'taken_over'); resumed = true; }
       e.conn = c; e.info = info;
     } else {
@@ -787,9 +799,17 @@ export class Gateway {
     if (!e || e.conn !== c) return;                        // taken over, or never joined
     e.conn = null;
     if (c.noGrace) return this.removeEntry(e);
+    /* D-05: resting safely, a sign-out leaves at once and a dropped connection keeps only the reconnect grace; anywhere else the
+       character lingers in the world for the linger time, attackable, whether the player left, signed out or lost the line */
+    const linger = this.lingerOn && !this.world.restOf(e.characterId);
+    if (c.leaving && !linger) return this.removeEntry(e);
     this.world.detach(e.characterId);
-    e.graceTimer = setTimeout(() => { e.graceTimer = null; if (!e.conn) this.removeEntry(e); }, P.RECONNECT_GRACE_MS);
+    const ms = linger ? this.cfg.logoutLingerMs : P.RECONNECT_GRACE_MS;
+    e.lingering = linger; e.leaveAt = Date.now() + ms; if (linger) this.counters.lingered++;
+    e.graceTimer = setTimeout(() => { e.graceTimer = null; if (!e.conn) this.removeEntry(e); }, ms);
   }
+  /* D-05 on: a linger longer than the reconnect grace (LOGOUT_LINGER_SECONDS 0 turns the rule off, for the test suites) */
+  private get lingerOn() { return this.cfg.logoutLingerMs > P.RECONNECT_GRACE_MS; }
 
   private removeEntry(e: Entry) {
     if (e.graceTimer) clearTimeout(e.graceTimer);
@@ -839,7 +859,9 @@ export class Gateway {
 
   private beat() { for (const c of this.conns) { if (!c.alive) { c.log.info('heartbeat missed'); c.socket.terminate(); continue; } c.alive = false; try { c.socket.ping(); } catch { /* closing */ } } }
   private async checkSessions() { for (const c of [...this.conns]) { const s = await this.sessions.lookup(c.sessionToken); if (!s) this.endConn(c, 'session_ended'); } }
-  private endConn(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); this.close(c, P.CLOSE.SESSION_ENDED, reason, true); }
+  /* a sign-out (session_ended) is a logout (D-05): the character leaves by the logout rule; a closed account or a deleted character
+     leaves at once */
+  private endConn(c: Conn, reason: string) { this.send(c, 'kicked', { reason }, undefined, true); const out = reason === 'session_ended' && this.lingerOn; if (out) c.leaving = true; this.close(c, P.CLOSE.SESSION_ENDED, reason, !out); }
 
   /* hooks for the HTTP side */
   closeSessions(ids: string[]) { const set = new Set(ids); for (const c of [...this.conns]) if (set.has(c.sessionId)) this.endConn(c, 'session_ended'); }

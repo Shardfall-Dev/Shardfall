@@ -8,7 +8,8 @@
      · buy: only what this kind of shop sells (SHOPS), a whole quantity (SF.validQty), one at a time for anything that does not
        stack; the price is SF.PRICES × quantity, paid from the gold in the backpack; the goods must fit the carrying capacity;
      · sell: anything tradeable in the backpack except gold and starter gear, at 40 % of its price (a worn work tool by its uses
-       left), at least 1 gold each; any shop buys;
+       left; gear with the owner's capped premium for material and quality, reduced by wear: SF.GEAR_SELL, MP-06-01), at least
+       1 gold each; any shop buys, but only as many as its purse pays for (owner decision D-03: server/src/world/purses.ts);
      · bank: one account at every bank (game.js "one account at every bank"): deposit a backpack item, all gold or a worn piece;
        withdraw within the carrying capacity. The bank is kept and saved by the server (Server Items v1).
    Since Server Trainers v1 the townsfolk who teach keep their posts too ('trainer' posts: Master Vey, the healers, the mage, the
@@ -21,6 +22,7 @@
    Pure: no I/O, no timers. */
 import fs = require('node:fs');
 import path = require('node:path');
+import { PURSES, type Purse } from './purses';
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
 export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest'; name: string; x: number; y: number; town: string | null }
@@ -28,6 +30,8 @@ export interface EconomyData { world: string; posts: Post[]; shops: Record<strin
 export interface Keeper { kind: 'npc'; nid: number; realmId: string; s: { x: number; y: number; sect: number }; speed: number; changed: boolean; cell: number; slot: number; post: Post }
 
 export const ECONOMY = { sellRate: .4, maxBuy: 100 };
+/* the keeper's words when the purse is short (the offline game's, src/market.js mktSell and game.js ACT.sell) */
+export const SHORT_PURSE = 'I cannot afford that. Come back when I have sold some.', PART_PURSE = 'That is all I can pay for today.';
 
 export function loadEconomy(repoRoot: string, worldHash?: string): EconomyData {
   const m = JSON.parse(fs.readFileSync(path.join(repoRoot, 'server', 'data', 'economy.json'), 'utf8'));
@@ -47,8 +51,10 @@ export function stockOf(SF: any, eco: EconomyData, post: Post) {
 /* what a shop pays for one unit of an item, or null if it buys none (game.js ACT.sell) */
 export function sellPrice(SF: any, eco: EconomyData, it: any): number | null {
   const d = SF.ITEMS[it.id]; if (!d || !d.trade || it.id === 'gold' || it.starter) return null;
-  const tool = SF.WORK_TOOLS[it.id] && !d.stack ? SF.toolUses(it) / SF.TOOL_USES : 1;
-  return Math.max(1, Math.floor((eco.prices[it.id] || 1) * ECONOMY.sellRate * tool));
+  /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
+     modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
+     list is the build's (tested), so the rule reads SF.PRICES. */
+  void eco; return SF.sellPrice(it, ECONOMY.sellRate);
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
 export function offersFor(SF: any, eco: EconomyData, ch: any): Record<string, number> {
@@ -75,7 +81,7 @@ export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): R
 }
 
 /* buy n of an item from this shop (game.js ACT.buy, with the counter checks of atCounter / COUNTER_ACT) */
-export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number): Result {
+export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper sells nothing.' };
   if (!(eco.shops[post.role] || []).includes(id) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };
   if (!SF.validQty(n) || n > ECONOMY.maxBuy) return { ok: false, reason: 'That is not for sale here.' };
@@ -84,19 +90,24 @@ export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, 
   const it = gear ? SF.EQ.make(id, { origin: 'npc' }) : SF.newItem(id, n, SF.ITEMS[id].stack ? null : { cond: 100 });
   const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
   if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
+  if (purse) purse.g = Math.min(PURSES.cap, purse.g + price);   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy)
   return { ok: true, gold: -price };
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
-export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qty?: number): Result {
+/* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */
+export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qty?: number, purse?: Purse): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper buys nothing.' };
   if (!it || !ch.pack.items.includes(it)) return { ok: false, reason: 'That item is not in your backpack.' };
   if (it.starter) return { ok: false, reason: 'Merchants do not buy back starter gear.' };
   const each = sellPrice(SF, eco, it); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
-  const n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
-  const g = each * n;
+  let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
+  let note: string | undefined;
+  if (purse) { const afford = Math.floor(Math.max(0, purse.g) / each); if (afford < 1) return { ok: false, reason: SHORT_PURSE };
+    if (afford < n) { n = afford; note = PART_PURSE; } }
+  const g = each * n; if (purse) purse.g = Math.max(0, purse.g - g);
   it.qty -= n; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
   SF.addItem(ch.pack, SF.newItem('gold', g));
-  return { ok: true, gold: g };
+  return note ? { ok: true, gold: g, note } : { ok: true, gold: g };
 }
 /* the bank (game.js ACT.dep / depgold / depeq / wd) */
 export function deposit(SF: any, ch: any, it: any): Result {

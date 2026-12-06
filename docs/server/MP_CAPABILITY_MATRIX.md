@@ -63,7 +63,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Healing (bandages, potions, food) | `World.useItem` (`use.ts`) | VERIFIED (logic) | MP-05-03, `unit/use.test.ts`; creature venom, the cinder flask and the hotbar: MP-05-03b (`unit/use-b.test.ts`); weapon venom MP-05-02c; pets with MP-05-07 |
 | Death → ghost, body with tradeable gear outside protected ground | `die` (`world.ts:374-385`) | PARTIAL | Works; body is memory only: **lost at restart** |
 | Resurrect at a shrine / return to bound shrine | `resurrect` | VERIFIED | `combat.test.ts` |
-| Disconnect during a fight | grace 10 s, actor stays and can be hit | PARTIAL | Then removed: a logout policy decision is needed before PvP |
+| Disconnect during a fight | the old-school logout rule (D-05, [LOGOUT.md](LOGOUT.md)): five minutes in the world, attackable, unless in an inn out of combat or at one's own secure camp | DONE (vNEXT) | Who may attack or loot the body is D-06 / MP-07-00 |
 
 ## 4. Items, bank, shops, trainers
 

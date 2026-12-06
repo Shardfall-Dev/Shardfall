@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.222.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.224.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
@@ -193,8 +193,24 @@ Anniabreen is full loot, except for a new player's first 5 hours of play: the **
 - A new character (offline) or a new account (online) is a Greenhand, shown by a green name and the tag "(Greenhand)". Saves and accounts from before the rule are veterans.
 - Creatures that would attack on sight hold back unless the Greenhand strikes first, and the journal says when one does. Death keeps every belonging and carries the ghost to the nearest healer or shrine.
 - No player may harm a Greenhand, and a Greenhand may harm no player (offline: no innocent townsperson either). A Greenhand may not steal. Nobody else may loot a Greenhand's kill, and a Greenhand may loot another's kill only two minutes after it fell.
+- Online a Greenhand leaves the world at once when its player leaves, from anywhere, with no five-minute linger (`docs/server/LOGOUT.md`).
 - It ends after 5 hours of play, or when the player says "I renounce my Greenhand standing" twice within 30 seconds. The Skills page shows the time left.
 - Rules `shared/greenhand.js`; game `src/greenhand.js`; server: the account columns `greenhand_s` / `greenhand_end` (migration `20261206190000_account_greenhand.sql`), `World` "the Greenhand standing" and `creatures.ts` `held`. Tests `node tests/greenhand.test.js`, `python3 tests/greenhand-smoke/run.py Shardfall_vX.html`, `tests/server/unit/greenhand.test.ts`.
+## v0.224 — Online: leaving the world as in the old days (D-05)
+
+The owner's logout rule, as on the old shards (`docs/server/LOGOUT.md`, with the sources):
+
+- A character whose player leaves, signs out, closes the page or loses the connection stays in the world for five minutes, where creatures can still attack it, then leaves. Coming back within that time resumes the same body.
+- Inside an inn (out of combat for two minutes) or by your own secure camp with a bedroll, it leaves at once (a dropped connection keeps the short reconnect grace).
+- While one character lingers or plays outside a safe place, another character of the same account cannot enter the realm (`error { code: 'in_world' }`, with the seconds left).
+- The inns are exported from the build into `server/data/resources.json` `inns` (`src/online.js onInnSource`). `LOGOUT_LINGER_SECONDS` (default 300; 0 turns the rule off, as the other test suites do). Tests `tests/server/unit/logout.test.ts`, `tests/server/logout.test.ts`.
+
+## v0.223 — Online: shop gold limits (D-03, MP-06-01)
+
+- Owner decision D-03 settled by the numbers (`docs/server/SHOP_PURSES.md`, model `tools/economy/shop_purses.py`): online, every shop pays out of its own purse, one per shop per realm. A purse holds 1,000 gold and refills 150 gold an hour; what players pay for goods tops it up to 3,000. A shop pays only what it holds: part of a sale when short ("That is all I can pay for today."), nothing when empty. The realm's 52 shops can make at most 7,800 gold an hour whatever the population, instead of without limit.
+- Online sale prices follow the owner's gear premium and wear (`SF.GEAR_SELL`), as offline.
+- The online shop panel shows the server's prices and offers and, on the Sell tab, what the keeper can pay.
+- Server: `server/src/world/purses.ts` (living system `purses`), `economy.ts`, `world.ts`; tests in `tests/server/unit/economy.test.ts`.
 
 ## v0.222 — Online: secure trade between players (MP-06-02)
 

@@ -46,8 +46,18 @@ The owner's decisions and each system's contract, moved here word for word from 
 - Put generated art under `assets/art/`, following `docs/art/`.
 
 
+## Leaving the world: the old-school logout rule (owner, 2026-12-06)
+Asmax: "Disconnected character same like in oldschool UO make research". Settles D-05 (`docs/server/LOGOUT.md`, with the sources).
+- A character whose player leaves, signs out, closes the page or loses the connection stays in the world for five minutes, where it can be attacked, then leaves. A disconnect is a logout.
+- It leaves at once instead when, at that moment, it is inside an inn (any inn's rooms, upstairs included) and has not fought for two minutes, or stands by its own secure campfire with a bedroll in its pack (a secure camp works even after a fight). Player houses join the safe places when housing exists.
+- Coming back within the five minutes resumes the same body. While one character lingers, another character of the same account cannot enter that realm.
+- Who may attack or loot a lingering body is part of the PvP and full-loot rules (D-06), still the owner's to decide.
+
 ## Merchant buy-back of gear (owner, 2026-12-03)
 Asmax: "Have to be more expensive of course. As materials hard to get. But not superb." Merchants pay more for better material and quality gear, modestly: base price × (1 + 0.2 per step of the material-and-quality value above plain), capped at ×2, then reduced by wear (down to half at zero durability). Non-gear is unchanged. Tune it in `SF.GEAR_SELL` (`src/equipment.js`); do not make it steeper without the owner.
+
+## Shop gold limits online, D-03 (owner, 2026-12-06)
+Asmax, asked to decide merchant liquidity online: "Yeah mathematically calculate u are better than me". Decided by the numbers in `docs/server/SHOP_PURSES.md`: every shop counter keeps one purse per realm, shared by everyone there; a purse holds 1,000 gold, refills 150 gold an hour of real time up to 1,000, and purchases put their price into it up to 3,000 (the rest leaves the economy). A shop pays only what its purse holds: part of a sale when short, nothing when empty. The realm's shops can then make at most shops × 150 gold an hour whatever the population. Tune in `PURSES` (`server/src/world/purses.ts`) only while `python3 tools/economy/shop_purses.py` exits 0; a larger refill needs the owner. The offline market (`SIM.MKT_CFG`, the open-market fallback) is unchanged. Online sale prices follow `SF.GEAR_SELL` (MP-06-01).
 
 ## Sunken Bell by Abeerdoom; the old starter island kept for a future pirate haven (owner, 2026-12-03)
 Asmax: "Can we move Sunken Bell closer to Aberdoom? As starter island is abandonend now, we can use it as buccaners den for Murderers" and then "Yeah but pvp island will be long after. just keep in mind".
