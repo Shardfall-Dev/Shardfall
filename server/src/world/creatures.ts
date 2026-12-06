@@ -29,7 +29,7 @@ import zlib = require('node:zlib');
 import crypto = require('node:crypto');
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
-import type { SimApi, SimClock, SimFactions, SimRng } from '../../../shared/game-rules-adapter';
+import type { SimApi, SimClock, SimFactions, SimRng, SimCamp } from '../../../shared/game-rules-adapter';
 import type { Terrain } from './terrain';
 import { PET, type PetState } from './pets';
 import { CONJURE, type SummonState } from './conjure';
@@ -53,7 +53,9 @@ export interface Species {
   resp?: number; cour?: number; nv?: number; night?: boolean; flee?: number; boss?: boolean;
 }
 export interface SpawnerDef { key: string; type: string; x: number; y: number; r: number; max: number; nightMax?: number; pack?: number; region?: string; camp?: string; boss?: boolean; delay?: number }
-export interface PopulationData { build: string; world: string; species: Record<string, Species>; spawners: SpawnerDef[]; sightBlock: Uint8Array; ground: Uint8Array; W: number; H: number }
+/* MP-04-04a: a camp (src/ecology.js ecoGenerate): members when full, seconds a cleared camp stays silent, seconds between returns after */
+export interface CampDef { id: string; name: string; x: number; y: number; cap: number; recover: number; trickle: number; kind?: string }
+export interface PopulationData { build: string; world: string; species: Record<string, Species>; spawners: SpawnerDef[]; camps: CampDef[]; sightBlock: Uint8Array; ground: Uint8Array; W: number; H: number }
 
 export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationData {
   const dir = path.join(repoRoot, 'server', 'data');
@@ -63,14 +65,18 @@ export function loadPopulation(repoRoot: string, terrain: Terrain): PopulationDa
   if (m.world !== terrain.hash) throw new Error(`population.json was exported for world ${m.world}, the terrain is ${terrain.hash} — run python3 tools/export-world.py`);
   if (ground.length !== terrain.world.W * terrain.world.H) throw new Error('ground mask size differs from the world');
   for (const s of m.spawners) if (!m.species[s.type]) throw new Error('spawner ' + s.key + ': unknown species ' + s.type);
+  const camps: CampDef[] = Array.isArray(m.camps) ? m.camps : [], campIds = new Set(camps.map(c => c.id));
+  for (const s of m.spawners) if (s.camp && !campIds.has(s.camp)) throw new Error('spawner ' + s.key + ': unknown camp ' + s.camp + ' — run python3 tools/export-world.py');
   const sightBlock = new Uint8Array(64); for (const t of m.sightBlock) sightBlock[t] = 1;
-  return { build: m.build, world: m.world, species: m.species, spawners: m.spawners, sightBlock, ground: new Uint8Array(ground), W: terrain.world.W, H: terrain.world.H };
+  return { build: m.build, world: m.world, species: m.species, spawners: m.spawners, camps, sightBlock, ground: new Uint8Array(ground), W: terrain.world.W, H: terrain.world.H };
 }
 
 /* what the creature system needs from the world loop */
 export interface PlayerView { nid: number; s: { x: number; y: number }; speed: number; ghost: boolean; hidden?: boolean }   // hidden (MP-05-08a): unseen, as a ghost is unhunted
 export interface CreatureHost {
   nextNid(): number;
+  /* MP-04-04a: a camp's last member died (ecology.js ecoCampCleared): those near hear it fall silent */
+  campCleared?(realmId: string, camp: CampDef & { clears: number }): void;
   /* stable actor ids (SIM.newIds, the realm's saved counter): a new one, or one read back from a save (false: already taken) */
   actorId(realmId: string, prefix: string): string;
   claimId(realmId: string, id: string): boolean;
@@ -129,9 +135,12 @@ export interface Creature {
   practice?: { owner: string; key: string; soft: [number, number]; name: string };
 }
 /* the population's row in game.world_state (key 'population', version 1) */
-export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number }
+export interface PopulationSave { v: 1; world: string; rows: unknown[][]; timers: Record<string, number>; rng: number; camps?: Record<string, CampSave> }
+/* MP-04-04a: a camp's record, its times as seconds from the save (left until recovery begins, left until the next return) */
+export interface CampSave { ever: boolean; cleared: boolean; rec?: number; next?: number; clears: number }
 export interface Restored { restored: number; dropped: number; why: Record<string, number>; owed: number }
-interface Spawner extends SpawnerDef { n: number; next: number }
+interface Spawner extends SpawnerDef { n: number; next: number; cp?: Camp }
+type Camp = SimCamp & { def: CampDef };
 
 const STEP = MV.STEP, MOVE_SCALE = MV.MOVE_SCALE;
 export const ACTIVE_RADIUS = 56;          // tiles: creatures this close to a player live; farther ones wait (src/tiers.js A/B tiers, simplified)
@@ -168,13 +177,35 @@ export class Population {
   private factions: SimFactions;
   private t = 0;           // simulation seconds since this population started
   private ticks = 0;
-  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0 };
+  /* MP-04-04a: the camps (SIM.newCamp on this population's clock): a cleared camp stays silent for its recovery time, then its
+     members come back one every trickle seconds until it is full (ecology.js spawnTick, ecoKilled, ecoLeft) */
+  readonly camps = new Map<string, Camp>();
+  stats = { spawned: 0, sunk: 0, active: 0, thinks: 0, stalking: 0, fleeing: 0, strikes: 0, killed: 0, settled: 0, blasts: 0, bolts: 0, campsCleared: 0, campsRecovered: 0, campReturns: 0 };
   get now() { return this.t; }
 
   constructor(readonly realmId: string, private terrain: Terrain, private data: PopulationData, private SIM: SimApi, private clock: Clock, private host: CreatureHost, seed = 1999) {
     this.rng = SIM.stream(seed, 'creatures:' + realmId);
     this.factions = SIM.newFactions(SIM.FACTION_RULES);
     this.spawners = data.spawners.map(s => Object.assign({}, s, { n: 0, next: 0 }));
+    for (const d of data.camps || []) this.camps.set(d.id, this.newCamp(d));
+    for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
+  }
+  private newCamp(d: CampDef, saved?: Parameters<SimApi['newCamp']>[1]): Camp { return Object.assign(this.SIM.newCamp({ id: d.id, cap: d.cap, recover: d.recover, trickle: d.trickle }, saved), { def: d }); }
+  /* a camp's member came into the world: every return after a clearance is a replenishment (counted back in from a save: not) */
+  private campJoined(s: Spawner) {
+    const cp = s.cp; if (!cp) return; const ev = cp.spawned(this.t);
+    if (ev) { this.stats.campReturns++; if (ev === 'recovered') this.stats.campsRecovered++; }
+  }
+  /* a camp's member left: died (its last death clears the camp) or left without dying (sank at dawn, tamed, banished) */
+  private campLeft(s: Spawner, died: boolean) {
+    const cp = s.cp; if (!cp) return;
+    if (!died) { cp.removed(); return; }
+    if (cp.died(this.t) === 'cleared') { this.stats.campsCleared++; if (this.host.campCleared) this.host.campCleared(this.realmId, Object.assign({}, cp.def, { clears: cp.clears })); }
+  }
+  /* what a camp is doing now (tests, /api/ready): members, cap, cleared, seconds until members start coming back */
+  campInfo(id: string) {
+    const cp = this.camps.get(id); if (!cp) return null;
+    return { id, alive: cp.alive, cap: cp.cap, cleared: cp.cleared, clears: cp.clears, quietFor: cp.cleared && cp.clearedAt !== null ? Math.max(0, cp.clearedAt + cp.recover - this.t) : 0 };
   }
 
   /* footing: the shared collision plus protected ground (game.js canStand for kind 'mon') */
@@ -249,7 +280,7 @@ export class Population {
       const px = x + i * .8, py = y + i * .5, ok = this.stand(px, py);
       const c = this.born(s, ok ? px : x, ok ? py : y, Math.floor(this.rng() * 8), x, y, leader);
       if (!leader && n > 1) leader = c;
-      this.stats.spawned++;
+      this.stats.spawned++; this.campJoined(s);
     }
     return n;
   }
@@ -260,6 +291,7 @@ export class Population {
     for (const s of this.spawners) {
       const cap = this.capOf(s, night);
       if (s.n >= cap || (!boot && this.t < s.next)) continue;
+      if (s.cp && !s.cp.canSpawn(this.t)) continue;   // MP-04-04a: a cleared camp stays silent, then trickles back
       s.next = this.t + this.respOf(s);
       this.spawnInto(s, boot, cap);
     }
@@ -284,10 +316,10 @@ export class Population {
   }
   clear() { for (const c of [...this.creatures]) this.remove(c); }
   /* MP-05-09d: a called creature pulled back (a bowl's bound daemon after its time): gone like a creature that sank */
-  banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }
+  banish(c: Creature) { if (!this.creatures.has(c)) return false; this.remove(c); return true; }   // left without dying: no clearance
   /* boot: fill every spawner (the game's boot fill), a few passes so packs and crowded spawners settle */
   fill() { for (let k = 0; k < 4; k++) this.spawnTick(true); }
-  private remove(c: Creature) { this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.host.unplace(c); this.host.releaseId(this.realmId, c.id); for (const o of this.creatures) if (o.leader === c) o.leader = null; }
+  private remove(c: Creature, died = false) { this.creatures.delete(c); this.byNid.delete(c.nid); c.sp.n--; this.campLeft(c.sp, died); this.host.unplace(c); this.host.releaseId(this.realmId, c.id); for (const o of this.creatures) if (o.leader === c) o.leader = null; }
   /* at dawn the extra dead that rose for the night sink, out of everyone's sight (ecoSinkTick) */
   private sinkTick() {
     if (isNight(this.clock.period())) return;
@@ -468,7 +500,7 @@ export class Population {
   hurt(c: Creature, dmg: number, from: PlayerView): boolean {
     if (c.dead) return false; c.lastHurt = this.t; c.seenAt = this.t;
     c.hp -= dmg;
-    if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c); return true; }   // dies once; the spawner refills at its pace
+    if (c.hp <= 0) { c.hp = 0; c.dead = true; this.stats.killed++; this.remove(c, true); return true; }   // dies once; the spawner refills at its pace
     const d = c.d;
     if (d.temper === 'timid' || (d.flee && c.hp / c.max < d.flee && !c.fleeDone)) {   // prey bolts; a creature with a retreat rule runs when badly hurt
       if (c.state === 'tele') return false;
@@ -487,7 +519,7 @@ export class Population {
      it stays in the world as a pet. Taken out of everyone's view and put back, so every client meets it again as a pet. */
   adopt(c: Creature, pet: PetState) {
     if (!this.creatures.has(c) || c.pet) return false;
-    c.sp.n--; c.sp = petSpawner(c.type); c.sp.n = 1;
+    c.sp.n--; this.campLeft(c.sp, false); c.sp = petSpawner(c.type); c.sp.n = 1;
     for (const o of this.creatures) { if (o.leader === c) o.leader = null; if (o.target === c.nid && !o.pet) { o.state = 'return'; o.target = 0; } }
     c.leader = null; c.pet = pet; c.held = 0; c.state = 'idle'; c.act = 'following'; c.target = 0; c.threat = 0; c.why = ''; c.home = { x: c.s.x, y: c.s.y }; c.fleeDone = false;
     this.host.unplace(c); this.host.place(c); return true;
@@ -587,7 +619,14 @@ export class Population {
       pack: packNo.get(c.leader && this.creatures.has(c.leader) ? c.leader : c) || 0, lead: packNo.has(c) }));
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
-    return { v: 1, world: this.data.world, rows: this.SIM.packCreatures(list), timers, rng: this.rng.state() };
+    const camps: Record<string, CampSave> = {};
+    for (const [id, cp] of this.camps) {
+      const o: CampSave = { ever: cp.ever, cleared: cp.cleared, clears: cp.clears };
+      if (cp.cleared && cp.clearedAt !== null) o.rec = Math.ceil(cp.clearedAt + cp.recover - this.t);
+      if (cp.nextAt > this.t) o.next = Math.ceil(cp.nextAt - this.t);
+      camps[id] = o;
+    }
+    return { v: 1, world: this.data.world, rows: this.SIM.packCreatures(list), timers, rng: this.rng.state(), camps };
   }
   /* restore a saved population into this (empty) one. Rows are validated by SIM.unpackCreatures (unknown species or
      spawners, broken numbers, repeated ids, more than a spawner holds: dropped and counted, never duplicated); a creature
@@ -601,6 +640,18 @@ export class Population {
     const res = this.SIM.unpackCreatures(saved.rows, { validType: t => typeof t === 'string' && !!species[t],
       capOf: k => { const s = typeof k === 'string' ? byKey.get(k) : undefined; return s ? Math.max(s.max, s.nightMax || 0) : 0; }, maxHp: t => species[t].hp });
     const out: Restored = { restored: 0, dropped: res.dropped, why: res.why, owed: 0 };
+    away = Number.isFinite(away) && away > 0 ? away : 0;
+    /* MP-04-04a: each camp's record, its times moved on by the time away (a row from before camps were saved: fresh records) */
+    const savedCamps = saved.camps && typeof saved.camps === 'object' ? saved.camps : {};
+    for (const [id, cp] of this.camps) {
+      const o = Object.prototype.hasOwnProperty.call(savedCamps, id) ? (savedCamps as Record<string, CampSave>)[id] : null;
+      if (!o || typeof o !== 'object') { this.camps.set(id, this.newCamp(cp.def)); continue; }
+      const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : 0, cleared = o.cleared === true;
+      const fresh = this.newCamp(cp.def, { ever: o.ever === true, cleared, clearedAt: cleared ? this.t + Math.min(cp.recover, num(o.rec)) - away - cp.recover : null,
+        nextAt: this.t + Math.min(Math.max(cp.recover, cp.trickle), num(o.next)) - away, clears: Number.isSafeInteger(o.clears) && o.clears >= 0 ? o.clears : 0 });
+      this.camps.set(id, fresh);
+    }
+    for (const s of this.spawners) if (s.camp) s.cp = this.camps.get(s.camp);
     const drop = (k: string) => { out.dropped++; out.why[k] = (out.why[k] || 0) + 1; };
     const leaders = new Map<number, Creature>(), followers: [Creature, number][] = [];
     for (const r of res.list) {
@@ -610,20 +661,32 @@ export class Population {
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
       c.hp = Math.min(c.max, r.hp); if (c.hp < c.max) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight
+      if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)
       if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }
       out.restored++;
     }
     for (const [c, p] of followers) c.leader = leaders.get(p) || null;
     if (Number.isFinite(saved.rng)) this.rng.setState(saved.rng);
-    away = Number.isFinite(away) && away > 0 ? away : 0;
     const night = isNight(this.clock.period());
+    /* MP-04-04a: a camp gets back only the members it would have while away: none before its recovery time is out, then one per
+       trickle (ecology.js spawnTick with SIM.newCamp canSpawn), shared by its spawners; a camp that was never cleared, any */
+    const budget = new Map<Camp, number>();
+    for (const cp of new Set(this.camps.values())) {
+      if (!cp.cleared || cp.clearedAt === null) { budget.set(cp, Infinity); continue; }
+      const from = Math.max(cp.clearedAt + cp.recover, cp.nextAt);
+      budget.set(cp, from > this.t ? 0 : 1 + Math.floor((this.t - from) / cp.trickle));
+    }
     for (const s of this.spawners) {
       const left0 = Math.max(0, Number(saved.timers[s.key]) || 0), cap = this.capOf(s, night);
       s.next = this.t + Math.max(0, left0 - away);
       if (s.n >= cap || left0 > away) continue;
       const resp = s.delay || (species[s.type].resp || 90);
       let turns = Math.min(OWED_MAX, 1 + Math.floor((away - left0) / resp));
-      while (turns-- > 0 && s.n < cap) { const n = this.spawnInto(s, true, cap); if (!n) break; out.owed += n; }
+      while (turns-- > 0 && s.n < cap) {
+        if (s.cp && !(budget.get(s.cp)! > 0)) break;
+        const n = this.spawnInto(s, true, cap); if (!n) break; out.owed += n;
+        if (s.cp) budget.set(s.cp, budget.get(s.cp)! - n);
+      }
       s.next = this.t + this.respOf(s);
     }
     return out;

@@ -514,7 +514,11 @@ function onPopulationSource() {
   }
   let b64 = ''; for (let i = 0; i < mask.length; i += 0x8000) b64 += String.fromCharCode.apply(null, mask.subarray(i, i + 0x8000));
   const sightBlock = []; for (let t = 0; t < LOSB.length; t++) if (LOSB[t]) sightBlock.push(t);   // tiles that block a creature's line of sight (game.js los)
-  return { species, spawners, sightBlock, ground: { W, H, mask: btoa(b64) } };   // mask: one byte per tile, row by row
+  /* MP-04-04a: the camps (src/ecology.js ecoGenerate, SIM.newCamp): each one's strength (cap: members when full), how long a
+     cleared camp stays silent (recover, s) and the pace members return after that (trickle, s), its name and centre */
+  const camps = []; for (const c of ECOS.camps.values()) if (spawners.some(o => o.camp === c.id)) camps.push({ id: c.id, name: c.name, x: +c.x.toFixed(3), y: +c.y.toFixed(3), cap: c.cap, recover: c.recover, trickle: c.trickle, kind: c.kind });
+  camps.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return { species, spawners, camps, sightBlock, ground: { W, H, mask: btoa(b64) } };   // mask: one byte per tile, row by row
 }
 /* ---------- the online world (Server Movement v1) ----------
    "Play" connects, and on the server's welcome the game's own world and renderer start with the server's character. Walking
@@ -739,6 +743,7 @@ function owCombat(p) {
   if (p.k === 'quest') { owQuest(p); return; }   // MP-05-10: the optional quests
   if (p.k === 'field' || p.k === 'unfield' || p.k === 'gateshut' || p.k === 'fieldhit') { owFieldEvent(p, a, t, me); return; }   // MP-05-06b: the walls and Dispel Field
   if (p.k === 'node') { owNode(p.x, p.y, p.empty ? { n: 0 } : null); return; }
+  if (p.k === 'camp') { if (p.ph === 'cleared') log((p.name || 'The camp') + ' falls silent. Nothing will stir here for a good while.', '#ffe08a'); return; }   // MP-04-04a (ecology.js ecoCampCleared)
   if (p.k === 'carved') { const e = ONW.remotes.get(p.t); if (e) e.skinned = true; if (P.sel === e || P.lootOpen === e) refreshHud(); return; }   // MP-05-04b: someone carved those remains
   if (p.k === 'campfire') { if (p.on) try { sndAt('world.hearth', { x: p.x + .5, y: p.y + .5 }, { gain: .6 }); } catch (e) { } return; }   // MP-05-05b: the fire-pit tile itself comes as tiles
   /* MP-05-09b: a chest's trap fires (game.js springChestTrap), a mimic wakes (src/liarskeep.js lkSpring), a lever is thrown */
