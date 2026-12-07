@@ -64,6 +64,7 @@ import { questBook, accept as questAccept, claim as questClaim, more as questMor
 import { safeRest, type Rest } from './logout';   // D-05: leaving the world as in the old days
 import { CAMPING, carveBlade, NO_BLADE, rollSkin, carvable, nearTree, fireSpot, ownFire, type CampFire } from './camping';   // MP-05-04b / MP-05-05b
 import { HIDE, REVEAL, stealthRefusal, walkQuiet, type Quiet, type Hiding } from './stealth';   // MP-05-08a
+import { HUMANOID, THEFT, THEFT_LINES, rollPack, stealPick, packView, thiefRefusal } from './theft';   // MP-05-08b
 import { castVeil, veilBroken, veilLeft, unveilChance, VEIL_LINES, type Veil } from './veil';   // MP-05-06b: Veil of Invisibility, Unveil
 import { MED_LINES, refuseMeditate, medWindow, armourBlocks, medActive, learnRefusal, type Meditation } from './meditation';   // MP-05-06b
 import { Townsfolk, FOLK, type Folk, type TownsfolkData } from './townsfolk';   // MP-04-02
@@ -111,12 +112,16 @@ export interface Actor {
   pets?: PetRow[];
   /* MP-05-08a: hidden (creatures and other characters do not see it), the quiet steps Stealth gave, a hiding attempt under way */
   hidden?: boolean; quiet?: Quiet | null; hiding?: Hiding | null;
+  /* MP-05-08b: a steal under way (theft.ts; still: moving ends it), and whose pack it last looked into */
+  stealing?: StealTask | null; snooped?: number;
   /* MP-05-06b: Veil of Invisibility (veil.ts): hidden by the spell until it ends, moves, arms, is hurt or is revealed */
   veil?: Veil | null;
   /* the PvP law (law.ts, docs/design/PVP_LAW.md): its flag and counts as saved (taken in at add, kept here once it left the realm's
      law at remove), its notoriety as last told, who harmed it in the aggression window, and its report on death */
   law?: LawState; noto?: Noto; harm?: Map<string, number>; report?: Report | null;
 }
+export interface StealTask { nid: number; sid?: string; realm: string; t1: number; x0: number; y0: number; hid: boolean }   // hid: hidden when it began (hiding meanwhile ends it)   // MP-05-08b
+export type Bag = { items: any[]; ver: number };   // MP-05-08b: a creature's rolled pack
 export interface PickTask { key: string; realm: string; t1: number; x0: number; y0: number; job?: 'search' | 'disarm' | 'dig' }   // MP-05-09c: job search (Detecting Hidden) or disarm (Remove Trap); MP-05-09f: dig (key: the map's item id); none: a lock
 export interface CraftBatch { op: 'make' | 'repair'; rid: string; mat: string | null; sec: string | null; mark: boolean; item?: string; left: number; made: number; realm: string; t0: number; t1: number; x0: number; y0: number }
 export interface GatherTask { op: 'gather' | 'survey' | 'carve' | 'kindling'; spot: Spot; realm: string; t1: number; x0: number; y0: number; from?: number }   // carve / kindling (MP-05-04b, camping.ts): from, the remains being carved
@@ -237,7 +242,7 @@ export class World {
   onInventory: (a: Actor, ground?: boolean) => void = () => {};
   /* MP-06-02: a trade completed between a and b: both characters' items must be written in ONE transaction (the gateway links
      them until that write commits). Without a gateway each is saved on its own. */
-  onPair: (a: Actor, b: Actor, t: PlayerTrade) => void = (a, b) => { this.onInventory(a); this.onInventory(b); };
+  onPair: (a: Actor, b: Actor, what: 'trade' | 'steal') => void = (a, b) => { this.onInventory(a); this.onInventory(b); };   // MP-05-08b: a theft between characters is written as a trade is
   /* MP-06-02: why the two characters cannot complete a trade right now (the gateway: a write still being saved), or null */
   pairBlock: (a: Actor, b: Actor) => string | null = () => null;
   /* MP-06-02: open trades, by id and by each trader's character id */
@@ -309,12 +314,13 @@ export class World {
   /* MP-05-07b: a Veterinary treatment under way, and when Animal Lore and Herding may be used again (by character id) */
   private vets = new Map<string, { nid: number; realm: string; t1: number; cure: boolean }>();
   private careCd = new Map<string, { lore: number; herd: number }>();
+  private thiefCds = new Map<string, { snoop: number; steal: number }>();   // MP-05-08b: Snooping and Stealing cooldowns by character (a reconnect keeps them)
   private hideCds = new Map<string, { hide: number; stealth: number }>();   // MP-05-08a: Hiding and Stealth cooldowns by character (a reconnect keeps them)
   private devCds = new Map<string, { search: number; untrap: number }>();   // MP-05-09c: Detecting Hidden and Remove Trap cooldowns by character (a reconnect keeps them)   // realm + door → world time before which it cannot be used again (game.js d.cd)
   private sink: Sink = () => {};
   readonly viewRadius: number;
   stats = { errors: 0, lastTickAt: 0, ticks: 0, overruns: 0, lastStepMs: 0, maxStepMs: 0, totalStepMs: 0, inputsApplied: 0, inputsDropped: 0, stairs: 0, doors: 0, doorsRefused: 0, travels: 0, gatesOpened: 0, gateSteps: 0, fieldsRaised: 0, fieldsDispelled: 0, inputsLate: 0, actors: 0, creatures: 0, creaturesActive: 0, creatureMs: 0, townsfolk: 0, guards: 0, entersDeferred: 0,
-    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0 };
+    groundUnsaved: 0, groundDecayed: 0, groundDecayedItems: 0, groundDecayedGold: 0, commandsUndone: 0, undoFailed: 0, strokes: 0, nodesRefilled: 0, crafts: 0, repairs: 0, picks: 0, searches: 0, creaturesFound: 0, creaturesUnveiled: 0, veils: 0, unveiled: 0, hideTries: 0, meditations: 0, hidden: 0, revealed: 0, peopleFound: 0, trapsFound: 0, trapsDisarmed: 0, chestsOpened: 0, mapsDropped: 0, mapsDecoded: 0, treasuresDug: 0, trapsSprung: 0, mimicsWoken: 0, levers: 0, fixturesUsed: 0, fixturesBack: 0, fixturesWoke: 0, summoned: 0, floods: 0, floodBurns: 0, tamed: 0, petsDied: 0, petPvp: 0, petsFed: 0, petsWild: 0, vetTreated: 0, lores: 0, herded: 0, conjured: 0, banished: 0, conjuredFaded: 0, drillsRisen: 0, drillsGone: 0, carved: 0, kindling: 0, firesLit: 0, campsMade: 0, campsCleared: 0, creatureBites: 0, creatureKills: 0, tradesOpened: 0, tradesDone: 0, snoops: 0, snoopsFailed: 0, steals: 0, stolen: 0, stolenFromPeople: 0, thievesCaught: 0 };
 
   constructor(public terrain: Terrain | null, opts: { viewRadius?: number; creatures?: CreatureOpts | null; combat?: CombatOpts | null; economy?: EconomyData | null; resources?: ResourceData | null; townsfolk?: TownsfolkData | null } = {}) {
     this.viewRadius = opts.viewRadius || P.VIEW_RADIUS; this.creatureOpts = opts.creatures || null;
@@ -364,7 +370,7 @@ export class World {
       /* MP-04-04b: creatures against creatures (ecology.js): a blow stepped near someone, a death in a fight settled far away, and the
          rules such a fight uses (the species' accuracy against defence, armour from its T2A numbers: pets.ts beastBlow) */
       creatureBites: (c, t) => this.creatureBites(c, t),
-      creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', !!c.practice); },
+      creatureSlain: (c, by) => { this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: by ? by.nid : 0, name: c.d.n }); this.creatureRemains(c.realmId, c.type, c.d, c.s.x, c.s.y, c.s.sect, by ? by.d.n : 'the wild', !!c.practice, undefined, c.bag); },
       blowRules: () => { const SF = this.SF; return SF ? { hit: (a: number, d: number) => SF.hitChance(a, d), mit: (v: number, D: any, rng: () => number) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(D).ar, player: false, mace: false }, rng).final } : null as any; },
       /* MP-04-01c: the merchant and his guard as quarry, a creature's blow at them, the raiders of Brigand's Rest */
       folkView: (realm, nid) => { const f = this.folkFighter(realm, nid); return f ? { nid, s: f.fr.f.s, speed: f.fr.f.speed, ghost: false } : null; },
@@ -471,7 +477,7 @@ export class World {
   /* reannounce(): forget what this character's client was shown, so the next tick sends every actor in view again (resync) */
   reannounce(characterId: string) { const a = this.actors.get(characterId); if (a) { a.known = new Known(); a.lastSentSelf = ''; } }
   /* detach(): the connection dropped — the character stays where it is (reconnect grace), stops moving and receives nothing */
-  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
+  detach(characterId: string) { this.tradeLeft(characterId, 'lost the connection'); const a = this.actors.get(characterId); if (a) { a.viewing = false; a.inputs = []; a.known = new Known(); a.task = null; a.craft = null; a.pick = null; a.coat = null; a.hiding = null; a.stealing = null; this.tames.delete(characterId); this.vets.delete(characterId); } }
   /* remove(): the character leaves the world; everyone who could see it is told at the next tick */
   remove(characterId: string): Actor | null {
     const a = this.actors.get(characterId); if (!a) return null;
@@ -550,6 +556,8 @@ export class World {
       if (this.SF) for (const a of this.actors.values()) if (a.coat) this.guard('coat', () => this.coatStep(a), () => { a.coat = null; });
       // 1a'''. hiding attempts finish (MP-05-08a)
       if (this.SF) for (const a of this.actors.values()) if (a.hiding) this.guard('hide', () => this.hideStep(a), () => { a.hiding = null; });
+      // 1a'''. steals land (MP-05-08b)
+      if (this.SF) for (const a of this.actors.values()) if (a.stealing) this.guard('steal', () => this.stealStep(a), () => { a.stealing = null; });
       // 1a'''. open trades end when the traders part, and after a long while without a change (MP-06-02)
       if (this.trades.size && this.tick % 10 === 3) this.guard('trades', () => this.tradeStep());
       // 1a'''. taming attempts finish (MP-05-07)
@@ -701,7 +709,7 @@ export class World {
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const drill = c.practice;
     const killed = p.hurt(c, r.hit ? r.dmg : 0, a);
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!drill, a, c.bag); }
     /* MP-05-10 (game.js killMon): your own weapon's killing blow on your own practice creature counts for its drill; a pet's, a
        spell's or a bleed's kill, or one on someone else's drill, teaches nothing here */
     if (killed && drill && drill.owner === a.characterId && r.w && r.w.skill) this.questHappened(a, { type: 'kill', mon: type, practice: drill.key, wskill: r.w.skill, ranged: !!r.w.ammo });
@@ -824,7 +832,7 @@ export class World {
     if (hpAfter <= 0) this.event(c.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a ? a.nid : undefined, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a || { nid: 0, s: c.s, speed: 0, ghost: true });
-    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined); }
+    if (killed) { if (a && a.armed === c.nid) a.armed = 0; this.creatureRemains(c.realmId, type, d, x, y, sect, a ? a.info.name : 'bleeding', !!c.practice, a || undefined, c.bag); }
   }
   /* bleed ticks (SF.PROC.bleedDue): whole points every SF.PROC.BLEED_TICK s, from the character who opened the wound */
   private procStep() {
@@ -923,7 +931,7 @@ export class World {
   private die(a: Actor, by: string, from?: Actor | null, slain = false) {
     if (a.ghost) return;
     this.lawDied(a);   // PvP: the victim may report the characters who murdered it (docs/design/PVP_LAW.md)
-    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
+    this.tradeLeft(a.characterId, 'died'); a.hp = 0; a.ghost = true; a.ghostAt = this.now; a.hidden = false; a.quiet = null; a.hiding = null; a.stealing = null; a.veil = null; a.armed = 0; a.war = false; a.dirty = true; a.mg.prep = null; a.mg.held = null;
     a.ctx = Object.assign({}, a.ctx, { ghost: true });
     // game.js playerDies: away from protected ground the tradeable belongings stay on the body (SF.deathTransaction)
     const pop = this.populations.get(a.realmId), gh = GH.active(a.gh); const kept = gh || !!(pop && pop.prot(a.s.x, a.s.y));   // a Greenhand keeps the belongings (shared/greenhand.js)
@@ -1164,7 +1172,7 @@ export class World {
     if (hpAfter <= 0) this.event(a.realmId, c.s.x, c.s.y, { k: 'death', t: c.nid, by: a.nid, name: c.d.n });
     const x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
     const killed = p.hurt(c, v, a);   // even 0 provokes it, as a blow does
-    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a); }
+    if (killed) { if (a.armed === c.nid) a.armed = 0; this.creatureRemains(a.realmId, type, d, x, y, sect, a.info.name, !!c.practice, a, c.bag); }
   }
   /* ---------- MP-05-06b: poison and cures ----------
      a cure on a character clears the poison the use state holds (MP-05-03) and gives the second of immunity offline's cure gives;
@@ -2293,7 +2301,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: c.nid, t: t.nid, dmg: r.hit ? v : 0, ward: ward || undefined, hp: hpAfter, max: t.max });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: c.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type; this.stats.creatureBites++;
-    if (p.hurt(t, r.hit ? v : 0, c as unknown as PlayerView)) { this.stats.creatureKills++; this.creatureRemains(t.realmId, type, d, x, y, sect, c.d.n); p.fed(c, t); }
+    if (p.hurt(t, r.hit ? v : 0, c as unknown as PlayerView)) { this.stats.creatureKills++; this.creatureRemains(t.realmId, type, d, x, y, sect, c.d.n, false, undefined, t.bag); p.fed(c, t); }
   }
   /* a pet's blow at the creature it was set on: as a character's would land (ward, provocation, death, remains), credited to its owner.
      roll: a blow or bolt already rolled (a summon's, MP-05-06b); spell: it was a bolt of that circle. Returns what landed. */
@@ -2305,7 +2313,7 @@ export class World {
     this.event(t.realmId, t.s.x, t.s.y, { k: r.hit ? 'hit' : 'miss', a: pc.nid, t: t.nid, dmg: v, ward: ward || undefined, hp: hpAfter, max: t.max, spell: r.spell || undefined, resisted: r.resisted || undefined });
     if (r.hit && hpAfter <= 0) this.event(t.realmId, t.s.x, t.s.y, { k: 'death', t: t.nid, by: pc.nid, name: t.d.n });
     const x = t.s.x, y = t.s.y, sect = t.s.sect, d = t.d, type = t.type;
-    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o); }
+    if (p.hurt(t, r.hit ? v : 0, pc as unknown as PlayerView)) { const o = this.actors.get(pc.pet!.owner); if (o && o.armed === t.nid) o.armed = 0; this.creatureRemains(t.realmId, type, d, x, y, sect, pc.pet!.ownerName, !!t.practice, o, t.bag); }
     return r.hit ? v : 0;
   }
   /* ---------- MP-05-06b: the summons (conjure.ts; magic.js summonAt, summonTarget, summonTick, summonMelee, summonRanged, banish) ----------
@@ -2460,8 +2468,8 @@ export class World {
     if (o.chest) { const c = this.chestsOf(realmId).get(o.chest); if (c && !c.gone && !c.open) { r.chest = o.chest; c.open = r.nid; } }   // MP-05-09b: an open chest's loot
     this.remains.set(r.nid, r); this.place(r); return r;
   }
-  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor) {
-    const items = drill ? [] : rollLoot(this.SF, d, this.crng);   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
+  private creatureRemains(realmId: string, type: string, d: any, x: number, y: number, sect: number, killer: string, drill = false, by?: Actor, bag?: Bag) {
+    const items = drill ? [] : rollLoot(this.SF, d, this.crng, bag ? bag.items : undefined);   // MP-05-08b: a pack that was snooped or robbed is what the body holds (game.js killMon m.pack2): nothing stolen comes back   // MP-05-10: a practice creature leaves an empty body (game.js killMon: kills that give no credit must not farm loot)
     const lvl = !drill && this.res && this.terrain ? creatureMap(d, this.crng) : 0; if (lvl) { items.push(this.mapMaker(realmId, this.crng)(lvl)); this.stats.mapsDropped++; }   // MP-05-09f: game.js killMon's treasure maps
     const r = this.addRemains(realmId, { name: d.n + ' remains', items, x, y, sect, life: d.boss ? ITEMS.bossCorpseLife : ITEMS.corpseLife, mon: type, killer });
     if (by) { r.kc = by.characterId; r.kg = GH.active(by.gh); r.at = this.now; }   // the Greenhand loot rules (lootRefusal): whose kill, and when
@@ -3390,6 +3398,182 @@ export class World {
     this.sink(a, 'combat', { k: 'hide', ph: 'quiet', steps, msg: `You begin to move quietly: ${steps} step${steps > 1 ? 's' : ''}.` });
     return null;
   }
+  /* ---------- MP-05-08b: Snooping and Stealing (server/src/world/theft.ts, docs/server/THEFT.md) ----------
+     thief { op: 'snoop' | 'steal' | 'stop', nid?, item? }. The thief hears combat { k: 'theft', ph: 'pack' (nid, name, items: what a
+     snoop saw, sent again after each steal from it) | 'peek' (a failed snoop) | 'begin' (dur) | 'stop' (msg) | 'done' (ok, caught?,
+     msg, itemDef?, qty?) }; the one robbed or snooped on, when it notices, combat { k: 'theft', ph: 'noticed', t, msg }; a creature
+     that catches a thief shouts { k: 'shout', t, say }. */
+  get theftOn() { return !!this.SF; }
+  thief(characterId: string, cmd: { op: string; nid?: number; item?: string }): string | null {
+    const a = this.actors.get(characterId); if (!a || !a.ch || !this.SF) return 'Snooping and Stealing are not available.';
+    if (cmd.op === 'stop') { if (a.stealing) this.endSteal(a, null); return null; }
+    if (a.ghost) return 'Ghosts cannot do that.';
+    if (!Number.isSafeInteger(cmd.nid)) return 'Choose whose pack.';
+    if (cmd.op === 'snoop') return this.snoop(a, cmd.nid!);
+    if (cmd.op === 'steal') return this.stealStart(a, cmd.nid!, cmd.item);
+    return 'Unknown thief command.';
+  }
+  private thiefCd(a: Actor) { let c = this.thiefCds.get(a.characterId); if (!c) this.thiefCds.set(a.characterId, c = { snoop: 0, steal: 0 }); return c; }
+  /* whose pack: a living humanoid creature nobody owns, or another living character in view (game.js packOwner) */
+  private markOf(a: Actor, nid: number): { c: Creature; p: Population; v?: undefined; s: { x: number; y: number }; name: string } | { v: Actor; c?: undefined; s: { x: number; y: number }; name: string } | null {
+    const t = this.creatureOf(a, nid); if (t) return HUMANOID[t.c.type] && !t.c.practice ? { c: t.c, p: t.p, s: t.c.s, name: t.c.d.n } : null;
+    const v = this.characterOf(a, nid); return v ? { v, s: v.s, name: shownName(v.mg as Guise, v.info.name) } : null;
+  }
+  /* game.js inReach: within reach and in sight */
+  private theftReach(a: Actor, at: { x: number; y: number }, slack = 0): string | null {
+    const r = this.SF.SK.STEAL.range; if (Math.hypot(at.x - a.s.x, at.y - a.s.y) > r + slack) return `Move within ${Math.round(r * 10) / 10} m.`;
+    const pop = this.populations.get(a.realmId); if (pop && !pop.los(a.s.x, a.s.y, at.x, at.y)) return 'No line of sight.';
+    return null;
+  }
+  /* a creature's pack, rolled the first time it is needed (game.js npcPack); broken items are dropped */
+  private bagOf(c: Creature): Bag {
+    if (!c.bag) { const items = rollPack(this.SF, c.d as any, this.crng); stamp(this.SF, items); c.bag = { items, ver: 0 }; }
+    else if (c.bag.items.some((it: any) => !this.SF.itemShapeOk(it))) c.bag.items = c.bag.items.filter((it: any) => this.SF.itemShapeOk(it));
+    return c.bag;
+  }
+  private packSeen(a: Actor, nid: number, m: NonNullable<ReturnType<World['markOf']>>) {
+    const items = m.c ? this.bagOf(m.c).items : m.v!.ch.pack.items;
+    a.snooped = nid; this.sink(a, 'combat', { k: 'theft', ph: 'pack', nid, name: m.name, items: packView(this.SF, items, publicItem) });
+  }
+  /* game.js snoopUse: a second apart; reveals; Snooping across 0-100; a failure is noticed */
+  private snoop(a: Actor, nid: number): string | null {
+    const SF = this.SF, cd = this.thiefCd(a); if (this.now < cd.snoop) return `Snooping is not ready (${Math.ceil(cd.snoop - this.now)} s).`;
+    const m = this.markOf(a, nid); if (!m) return 'You cannot look into that.';
+    { const no = this.theftReach(a, m.s); if (no) return no; }
+    cd.snoop = this.now + THEFT.snoopCd;
+    if (a.hidden) this.reveal(a, THEFT_LINES.reveal);   // snooping unhides (UOSA)
+    if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
+    let ok = false;
+    try {
+      const why = this.command(a.characterId, () => {
+        const ch = a.ch, before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [];
+        const r = SF.SK.check(ch, 'snooping', 0, 100, { rng: this.rng, now: this.now, target: 'snoop', locks: ch.statLocks }); note(SF, ch, before, 'snooping', r.learn, learned);
+        if (learned.length) this.learned(a, learned);
+        ok = !!r.success; return null;
+      });
+      if (why) return why;
+    } catch (e) { if (!(e instanceof UndoFailed)) throw e; this.onUndoFailed(a.characterId, e); return null; }
+    this.stats.snoops++;
+    if (!ok) {
+      this.stats.snoopsFailed++; this.sink(a, 'combat', { k: 'theft', ph: 'peek', msg: THEFT_LINES.peek });
+      if (m.c) { if (!m.c.target) m.p.provoked(m.c, a.nid, 'caught a snoop'); }   // game.js snoopUse: one after nobody turns on you
+      else this.sink(m.v!, 'combat', { k: 'theft', ph: 'noticed', t: a.nid, msg: THEFT_LINES.noticedSnoop(shownName(a.mg as Guise, a.info.name)) });
+      return null;
+    }
+    this.packSeen(a, nid, m);
+    return null;
+  }
+  /* game.js stealStart: a Greenhand never steals and is never stolen from; 10 s between attempts; 1 s standing still */
+  private stealStart(a: Actor, nid: number, sid?: string): string | null {
+    const SF = this.SF; { const no = thiefRefusal(GH, !!a.ghost, GH.active(a.gh)); if (no) return no; }
+    const m = this.markOf(a, nid); if (!m) return 'You cannot steal from that.';
+    { const no = this.theftReach(a, m.s); if (no) return no; }
+    if (m.c && m.c.target === a.nid) return THEFT_LINES.watching;
+    if (m.v && GH.active(m.v.gh)) return THEFT_LINES.greenhandVictim;
+    if (a.stealing) return null;   // already at it
+    const cd = this.thiefCd(a); if (this.now < cd.steal) return `Stealing is not ready (${Math.ceil(cd.steal - this.now)} s).`;
+    cd.steal = this.now + SF.SK.STEAL.delay;
+    if (a.task) this.endTask(a, null); if (a.craft) this.endCraft(a, null); if (a.pick) this.endPick(a, null); if (a.coat) this.endCoat(a, null); if (a.hiding) this.endHide(a, null);   // one task at a time (game.js P.task)
+    if ((a.mg as Meditation).med) this.endMeditate(a, MED_LINES.focus);
+    a.stealing = { nid, sid, realm: a.realmId, t1: this.now + THEFT.wind, x0: a.s.x, y0: a.s.y, hid: !!a.hidden };
+    this.sink(a, 'combat', { k: 'theft', ph: 'begin', dur: THEFT.wind });
+    return null;
+  }
+  private endSteal(a: Actor, why: string | null) { a.stealing = null; this.sink(a, 'combat', why ? { k: 'theft', ph: 'stop', msg: why } : { k: 'theft', ph: 'stop' }); }
+  /* game.js TASKS.steal: the item, the check and the notice. From a character, both characters' items move all or nothing in memory
+     and are then written as one transaction (onPair), as a trade is; from a creature, the thief's items are written at once. */
+  private stealStep(a: Actor) {
+    const s = a.stealing!; if (a.ghost || !a.ch || a.realmId !== s.realm) { a.stealing = null; return; }
+    if (Math.hypot(a.s.x - s.x0, a.s.y - s.y0) > THEFT.still) return this.endSteal(a, THEFT_LINES.moved);
+    if (a.task || a.craft || a.pick || a.coat || a.hiding || this.tames.has(a.characterId) || (!s.hid && a.hidden)) return this.endSteal(a, THEFT_LINES.other);   // one task at a time (game.js P.task): another one, or hiding, gives the steal up (security review)
+    if (this.now < s.t1) return;
+    a.stealing = null;
+    const SF = this.SF, m = this.markOf(a, s.nid);
+    if (!m || this.theftReach(a, m.s, THEFT.slack)) return this.endSteal(a, THEFT_LINES.slips);
+    const v = m.v || null;
+    if (v) {
+      if (GH.active(v.gh)) return this.endSteal(a, THEFT_LINES.greenhandVictim);
+      const block = this.hasTransit(a.characterId) || this.hasTransit(v.characterId) ? 'Something is still being saved. Try again in a moment.' : this.pairBlock(a, v);
+      if (block) { this.thiefCd(a).steal = 0; return this.endSteal(a, block.replace('Accept again', 'Try again')); }   // nothing was tried: the next attempt may come at once (security review: a victim's write in flight must not cost the thief its 10 s)
+    }
+    const bag = m.c ? this.bagOf(m.c) : null, from = v ? v.ch.pack : bag!;
+    let snapA: any, snapV: any = null, bag0: any[] | null = null, marks: ReturnType<Ledger['mark']>[] = [];
+    try {
+      snapA = structuredClone(a.ch); if (v) snapV = structuredClone(v.ch); if (bag) bag0 = structuredClone(bag.items);
+      marks = this.ledger ? [this.ledger.mark(a.characterId, a.realmId)].concat(v ? [this.ledger.mark(v.characterId, v.realmId)] : []) : [];
+    } catch (e) { this.fault('steal', e); return this.endSteal(a, 'The steal could not be completed.'); }
+    const putBack = () => {
+      for (const [x, s0] of ([[a, snapA]] as [Actor, any][]).concat(v ? [[v, snapV]] : [])) { for (const k of Object.keys(x.ch)) if (!(k in s0)) delete x.ch[k]; Object.assign(x.ch, s0); }
+      if (bag && bag0) { bag.items = bag0; bag.ver++; }
+      for (const mk of marks) this.ledger!.rollback(mk);
+    };
+    let took: { def: string; qty: number; name: string } | null = null, ok = false, caught = false, why: string | null = null;
+    try {
+      const ch = a.ch, skill = SF.SK.value(ch, 'stealing'), pick = stealPick(SF, from.items, s.sid, skill, this.crng);
+      if ('why' in pick) return this.endSteal(a, pick.why);   // nothing rolled, nothing changed (game.js TASKS.steal)
+      const before = { str: ch.str, dex: ch.dex, int: ch.int }, learned: Learned[] = [], [lo, hi] = SF.SK.stealWindow(pick.stones);
+      const r = SF.SK.check(ch, 'stealing', lo, hi, { rng: this.rng, now: this.now, target: 'steal', locks: ch.statLocks }); note(SF, ch, before, 'stealing', r.learn, learned);
+      ok = !!r.success; caught = this.crng() < SF.SK.caughtChance(skill);
+      if (ok) {
+        const it = pick.it, def = it.id, whole = pick.qty === it.qty, sid = whole && typeof it.sid === 'string' ? it.sid : undefined, name = SF.itemName(Object.assign({}, it, { qty: pick.qty }));
+        const gA0 = goldOf(SF, ch), gV0 = v ? goldOf(SF, v.ch) : 0;
+        const t = SF.transfer(from, ch.pack, it.uid, pick.qty, { cap: SF.EQ.capFor(ch) });
+        if (!t.ok) why = String(t.reason || 'You cannot carry that.');
+        else {
+          /* a part split off arrives without an id: it gets one no item of either side holds */
+          const used = new Set<string>(allItems(ch).concat(v ? allItems(v.ch) : bag!.items).map((i: any) => i.sid).filter((x: any) => typeof x === 'string'));
+          stamp(SF, allItems(ch).filter((i: any) => typeof i.sid !== 'string'), used);
+          const dA = goldOf(SF, ch) - gA0, move: ItemMove = Object.assign(sid ? { sid } : {}, { def, qty: pick.qty, to: a.characterId }) as ItemMove;
+          if (v) {
+            const dV = goldOf(SF, v.ch) - gV0; if (dA + dV !== 0) throw new Error(`a theft did not conserve gold (${dA} + ${dV})`);
+            move.from = v.characterId;
+            if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'steal', req: null, moves: { [a.characterId]: dA, [v.characterId]: dV }, items: [move], detail: { from: v.characterId } });
+          } else {
+            bag!.ver++;
+            if (this.ledger) this.ledger.character(a.characterId, { realm: a.realmId, op: 'steal', category: 'loot', gold: dA, moves: { [a.characterId]: dA }, items: [move], detail: { mon: m.c!.type, creature: m.c!.id } });   // a source: the pack was never in the economy
+          }
+          took = { def, qty: pick.qty, name };
+        }
+      }
+      if (learned.length) this.learned(a, learned);
+    } catch (e) {
+      this.fault('steal', e);
+      try { putBack(); } catch (e2) { this.fault('steal undo', e2); this.stats.undoFailed++; this.onUndoFailed(a.characterId, new UndoFailed(a.characterId, e2)); return; }
+      return this.endSteal(a, 'The steal could not be completed.');
+    }
+    this.stats.steals++;
+    /* the write is handed over FIRST (as tradeCommit does); the notices after it never stop the law from seeing a caught thief */
+    if (took) {
+      this.stats.stolen++;
+      if (v) { this.stats.stolenFromPeople++; a.invDirty = false; v.invDirty = false; this.onPair(a, v, 'steal'); }
+      else { a.invDirty = false; this.onInventory(a); }
+    }
+    try {
+      if (took) { this.refreshInventory(a, false); if (v) this.refreshInventory(v, false); }
+      this.sink(a, 'combat', Object.assign({ k: 'theft', ph: 'done', ok: !!took, msg: took ? THEFT_LINES.stole(took.qty, took.name) : why || THEFT_LINES.fail }, took ? { itemDef: took.def, qty: took.qty } : {}, caught ? { caught: true } : {}));
+    } catch (e) { this.fault('steal notice', e); }
+    if (caught) this.caughtStealing(a, m);
+    try { if (a.snooped === s.nid && !a.ghost) { const m2 = this.markOf(a, s.nid); if (m2) this.packSeen(a, s.nid, m2); } } catch (e) { this.fault('steal notice', e); }   // the snoop window shows what is left
+  }
+  /* MP-05-08b (security review): a creature pack restored from the population row gets new item ids. The row is saved every minute,
+     apart from the thieves' writes: after a crash it can still hold an item a thief took, and its old session uids mean nothing to
+     this process. Bag items were never in the economy, so nothing refers to them. */
+  freshBags(realmId: string) {
+    const p = this.populations.get(realmId); if (!p || !this.SF) return;
+    for (const c of p.creatures) if (c.bag) { c.bag.items = c.bag.items.filter((it: any) => it && this.SF.ITEMS[it.id]).map((it: any) => { const o = Object.assign({}, it); delete o.uid; delete o.sid; return o; }); stamp(this.SF, c.bag.items); c.bag.items = c.bag.items.filter((it: any) => this.SF.itemShapeOk(it)); }
+  }
+  /* game.js TASKS.steal 'caught': revealed; a creature turns on the thief and shouts; a character notices, and it is a crime */
+  private caughtStealing(a: Actor, m: NonNullable<ReturnType<World['markOf']>>) {
+    this.stats.thievesCaught++;
+    this.reveal(a, THEFT_LINES.caught);
+    if (m.c) { m.p.provoked(m.c, a.nid, 'caught a thief'); this.event(a.realmId, m.c.s.x, m.c.s.y, { k: 'shout', t: m.c.nid, say: 'Thief!' }); return; }
+    const v = m.v!, an = shownName(a.mg as Guise, a.info.name);
+    this.sink(v, 'combat', { k: 'theft', ph: 'noticed', t: a.nid, msg: THEFT_LINES.noticedSteal(an) });
+    const L = this.lawOf(a.realmId), before = this.notoOf(a);   // the PvP law: stealing caught in the act is a crime (docs/design/PVP_LAW.md)
+    L.crime(a.characterId, this.now, 'theft');
+    this.sink(a, 'combat', { k: 'law', ph: 'crime', msg: before === 'innocent' ? THEFT_LINES.crime(m.name) : LAWC.LINES.renewed });
+    this.lawCheck(a); this.witnessed(a);
+  }
   /* ---------- MP-05-06b: Veil of Invisibility and Unveil (veil.ts) ----------
      The veiled character is hidden as by Hiding (everything that reveals it ends the veil) and hears combat { k: 'hide', ph: 'hidden',
      msg, veil: seconds }; state.you carries iv, the seconds left. A veil that ends without revealing (the character was hidden by the
@@ -3876,7 +4060,7 @@ export class World {
       const hpAfter = Math.max(0, c.hp - r.dmg), x = c.s.x, y = c.s.y, sect = c.s.sect, d = c.d, type = c.type;
       this.event(f.realmId, x, y, { k: r.hit ? 'hit' : 'miss', a: f.nid, t: c.nid, dmg: r.dmg, hp: hpAfter, max: c.max, w: 'Polearm' });
       if (r.hit && hpAfter <= 0) this.event(f.realmId, x, y, { k: 'death', t: c.nid, by: f.nid, name: d.n });
-      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0]); }
+      if (p.hurt(c, r.hit ? r.dmg : 0, { nid: f.nid, s: f.s, speed: f.speed, ghost: false })) { fr.foe = 0; this.creatureRemains(f.realmId, type, d, x, y, sect, f.d.name.split(',')[0], false, undefined, c.bag); }
       return;
     }
     const v = this.byNid.get(nid); if (!v || v.kind !== 'player' || !v.ch || v.ghost) { fr.foe = 0; return; }
@@ -4348,7 +4532,7 @@ export class World {
        then the trade window closes and both see what changed hands and their new backpacks */
     this.trades.delete(t.id); this.tradeBy.delete(A.characterId); this.tradeBy.delete(B.characterId); this.stats.tradesDone++;
     A.invDirty = false; B.invDirty = false;
-    this.onPair(A, B, t);
+    this.onPair(A, B, 'trade');
     try {
       const list = (m: ItemMove[], to: string) => m.filter(x => x.to === to).map(x => ({ itemDef: x.def, qty: x.qty }));
       this.sink(A, 'trade', { k: 'done', id: t.id, got: list(moved, A.characterId), gave: list(moved, B.characterId) });

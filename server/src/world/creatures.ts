@@ -178,6 +178,9 @@ export interface Creature {
      who comes within AMBUSH_RANGE, and a blow, Detecting Hidden or Unveil brings it out. Saved with the population (the game's flag).
      shout: a word it calls as it comes out ('Ambush!'), shown with it to those who meet it until then (population clock). */
   hidden: boolean; shout?: { text: string; until: number };
+  /* MP-05-08b (game.js npcPack, m.pack2): its pack once someone snooped or robbed it (rolled from its loot table and purse); its body
+     then holds what is left. Saved with it (the creature row's bag). */
+  bag?: { items: any[]; ver: number };
   /* MP-04-01c (src/ambush.js m.raid): the raid on the merchant it is part of (server/src/world/raids.ts). Not saved here: the raid's
      own row (living system 'raids') keeps the party and what it carries. */
   raid: unknown;
@@ -744,6 +747,12 @@ export class Population {
     for (const o of tr.was.keys()) if (o.trip === tr && this.creatures.has(o) && o.hidden !== on) { if (on) this.conceal(o); else this.reveal(o); }
   }
   /* ---------- MP-04-04c: hidden creatures (game.js m.hidden, aiMon's ambush) ---------- */
+  /* MP-05-08b (game.js snoopUse / TASKS.steal): a character caught at its pack. It comes out of hiding and goes for the character, who
+     may be a Greenhand (a theft wakes it, as a blow does: held() lets it) */
+  provoked(c: Creature, nid: number, why: string) {
+    if (c.dead || c.pet) return; (c.ghStruck || (c.ghStruck = new Map())).set(nid, this.t); this.reveal(c);
+    c.state = 'stalk'; c.target = nid; c.why = why; c.seenAt = this.t;
+  }
   conceal(c: Creature) { if (c.hidden || c.dead || c.pet) return; c.hidden = true; c.shout = undefined; this.stats.hid++; }
   /* out of hiding: everyone in view is shown it at the next tick. Returns whether it was hidden. */
   reveal(c: Creature) { if (!c.hidden) return false; c.hidden = false; this.stats.unhid++; return true; }
@@ -1058,7 +1067,7 @@ export class Population {
     const lead = (c: Creature) => { const l = c.trip ? c.trip.was.get(c) || null : c.leader; return l && this.creatures.has(l) ? l : null; };   // MP-04-04b: out on a trip, its own pack
     for (const c of this.creatures) { const l = lead(c); if (!c.pet && !c.practice && l && !packNo.has(l)) packNo.set(l, ++n); }
     const list = [...this.creatures].filter(c => !c.pet && !c.practice).map(c => ({ id: c.id, type: c.type, sp: c.sp.key, x: c.s.x, y: c.s.y, hp: c.hp, hx: c.home.x, hy: c.home.y,
-      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden }));   // MP-04-04c: the save keeps who lies hidden (the game's flag)
+      pack: packNo.get(lead(c) || c) || 0, lead: packNo.has(c), hidden: c.hidden, bag: c.bag ? c.bag.items : undefined }));   // MP-04-04c: the save keeps who lies hidden (the game's flag); MP-05-08b: and a rolled pack (SF-QA-024's bag)
     const timers: Record<string, number> = {};
     for (const s of this.spawners) { const left = Math.ceil(s.next - this.t); if (left > 0) timers[s.key] = left; }
     const camps: Record<string, CampSave> = {};
@@ -1103,6 +1112,7 @@ export class Population {
       let h = 0; for (let i = 0; i < r.id.length; i++) h = (h * 31 + r.id.charCodeAt(i)) >>> 0;
       const c = this.born(s, x, y, h % 8, r.hx, r.hy, null, r.id);
       c.hidden = !!r.hidden;   // MP-04-04c
+      if (Array.isArray(r.bag)) c.bag = { items: r.bag.filter((it: any) => it && typeof it.id === 'string' && typeof it.sid === 'string'), ver: 0 };   // MP-05-08b: what is left in a rolled pack, never refilled
       c.hp = Math.min(c.max, r.hp); if (c.hp < c.max || Math.hypot(x - r.hx, y - r.hy) > FAR_FROM_HOME) c.state = 'return';   // a hurt creature walks home and heals there, as after any fight; one saved out on a trip walks home (ecoRestore)
       if (s.cp) { s.cp.alive++; s.cp.ever = true; }   // counted back in, not a replenishment (ecology.js ecoRestore)
       if (r.pack) { if (r.lead) leaders.set(r.pack, c); else followers.push([c, r.pack]); }

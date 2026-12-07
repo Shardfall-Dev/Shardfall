@@ -71,5 +71,5 @@ export interface SimSearchOpts { sx: number; sy: number; gx: number; gy: number;
 export interface SimSearch { status: 'running' | 'found' | 'failed'; path: number[][] | null; expanded: number; reason: string | null; step(budget: number): 'running' | 'found' | 'failed' }
 export interface SimRng { (): number; state(): number; setState(s: number): void }
 export interface SimIds { named(prefix: string, name: string): string; seq(prefix: string): string; claim(id: string): boolean; release(id: string): void; has(id: string): boolean; save(): { next: number }; readonly size: number }
-export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number }
+export interface SimCreatureRow { id: string; type: string; sp: string; x: number; y: number; hp: number; hx: number; hy: number; pack?: number; lead?: boolean; hidden?: boolean; purse?: number; fedAgo?: number; bag?: any[] }   // bag: a rolled pack (SF-QA-024; online MP-05-08b)
 export declare function loadSim(srcDir?: string): SimApi;
