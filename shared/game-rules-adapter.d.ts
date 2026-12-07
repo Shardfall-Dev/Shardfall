@@ -46,6 +46,7 @@ export interface SimApi {
   ADV_CFG: { res: string; ghostWait: number; fleeAt: number; bandageAt: number; potionAt: number; healSpellAt: number; returnValue: number; stock: { bandage: number; draught: number; arrow: number; reagent: number };
     short: { bandage: number; arrow: number; reagent: number }; repairBelow: number; hunt: { min: number; max: number }; sight: number; leash: number; searchFor: number; grounds: number; dayStart: number; nightAt: number };
   ADV_STYLES: Record<string, { style: string; str: number; dex: number; int: number; skills: Record<string, number>; weapon: string | null; shield: string | null; wear: string[]; kit: Record<string, number>; cloth: string; spells?: string[]; crim?: string }>;
+  ADV_ROSTER: [string, string, string, number, string][];
   advChoose(s: unknown, cfg?: unknown): { act: 'flee' | 'fight' | 'town' | 'return' | 'hunt'; why: string[] };
   advTarget<C extends { id: unknown; dist: number; hpF: number; ratio: number; onMe: boolean; onFriend: boolean; hostile: boolean }>(cands: C[], courage: number, sight: number): C | null;
   advSpell(s: unknown, spells: string[], info: (id: string) => any): { id: string; self: boolean } | null;

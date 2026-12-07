@@ -177,6 +177,14 @@
    winding up) when it springs on a character within 2.4 m. chest { k: 'found' } and the Unveil spell event carry mons: how many
    hidden creatures the search or the spell brought out.
    Refusals: combat { k: 'refused', what: 'hide', reason }.
+   Since build vNEXT (MP-05-08d, the knowledge skills and Begging; no version change; the welcome's authoritative.lore says the
+   server does them): lore { op: 'anatomy' | 'evalint', nid } studies yourself, another character, a creature or a pet (evalint: a
+   townsperson too) within 8 m; lore { op: 'forensic', nid? } examines remains within 3 m (else a chest within 2 m whose lock was
+   forced); lore { op: 'spirit' } is Spirit Speak; lore { op: 'beg', nid } begs from a townsperson within 2.5 m. item { op:
+   'armslore' | 'taste' | 'appraise', item } uses Arms Lore, Taste Identification or Item Identification on an item (appraise: a
+   short wait standing still, combat { k: 'lore', op: 'appraise', ph: 'begin', dur }). The character hears combat { k: 'lore', op,
+   ok, msg, t?, item?, dur?, gold?, ask?, reply? } (ask / reply: the beggar's and the townsperson's lines). Refusals: combat
+   { k: 'refused', what: 'lore' | 'item', reason }.
    Since build vNEXT (MP-05-06b, active meditation and learning scrolls; no version change): cast { op: 'meditate' } tries to
    meditate (the character hears combat { k: 'meditate', ph: 'begin' | 'fail' | 'stop', msg? }; cast { op: 'cancel' } ends a
    trance); item { op: 'learn', item } writes a spell scroll from the pack into the first spellbook there (combat { k: 'learned',
@@ -243,10 +251,11 @@
   P.CLOSE = { NORMAL: 1000, GOING_AWAY: 1001, POLICY: 1008, TOO_BIG: 1009, TRY_LATER: 1013,
     UNAUTHORIZED: 4001, FORBIDDEN: 4003, TAKEN_OVER: 4004, PROTOCOL: 4005, RATE_LIMIT: 4008, TOO_MANY: 4009, SESSION_ENDED: 4010 };   // TOO_MANY: too many sockets for the account or the address (MP-01-03)
 
-  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard'];
+  P.CLIENT = ['hello', 'ping', 'resync', 'move', 'target', 'war', 'resurrect', 'item', 'counter', 'say', 'door', 'gather', 'cast', 'craft', 'chest', 'lever', 'hotbar', 'fixture', 'gate', 'pet', 'hide', 'ignore', 'trade', 'law', 'thief', 'bard', 'lore'];
   P.TRADE_OPS = ['open', 'add', 'remove', 'gold', 'accept', 'unaccept', 'cancel'];   // MP-06-02: secure two-party trade (docs/server/TRADE.md)
   P.BARD_OPS = ['play', 'peace', 'entice', 'provoke'];   // MP-05-08c: Musicianship, Peacemaking (an area), Enticement { nid }, Provocation { nid, nid2 }
   P.PET_OPS = ['tame', 'stop', 'follow', 'stay', 'attack', 'release', 'feed', 'vet', 'lore', 'herd'];   // MP-05-07: taming and pet commands; MP-05-07b: feed, vet, lore, herd
+  P.LORE_OPS = ['anatomy', 'evalint', 'forensic', 'spirit', 'beg'];   // MP-05-08d: the knowledge skills on a body (nid), Spirit Speak, Begging from a townsperson (nid)
   P.HIDE_OPS = ['hide', 'stealth', 'stop'];   // MP-05-08a: Hiding (0.7 s standing still), Stealth (quiet steps while hidden), stop a hiding attempt
   P.THIEF_OPS = ['snoop', 'steal', 'stop'];   // MP-05-08b: look into someone's pack, steal from it (an item seen, or one at random), stop a steal under way
   P.CHEST_OPS = ['open', 'stop', 'search', 'untrap'];   // MP-05-09b: a chest beside you (open it, reopen it, or pick its lock), or stop picking; MP-05-09c: search (Detecting Hidden, no tile), untrap (Remove Trap on a chest's tile)
@@ -258,7 +267,7 @@
   P.QUEST_ACTS = ['accept', 'claim', 'more'];   // MP-05-10: counter { op: 'quest', at, quest, act } at the quest's giver
   P.GATHER_OPS = ['start', 'survey', 'stop', 'camp'];   // camp (MP-05-05b): game.js campUse (make camp, light kindling or cut it), no tile
   P.CRAFT_OPS = ['make', 'repair', 'stop'];
-  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve'];   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
+  P.ITEM_OPS = ['equip', 'unequip', 'drop', 'take', 'takeall', 'split', 'merge', 'mergeall', 'open', 'use', 'poison', 'decode', 'dig', 'learn', 'carve', 'armslore', 'taste', 'appraise'];   // armslore / taste / appraise (MP-05-08d): Arms Lore, Taste Identification, Item Identification on an item (docs/server/LORE.md)   // carve (MP-05-04b): item { op: 'carve', from } carves a creature's remains (docs/server/CAMPING.md)   // decode / dig (MP-05-09f): a treasure map read with Cartography, and digging at its spot (item optional: the first decoded map in reach)   // poison (MP-05-02c): item { op: 'poison', item, into? } applies a poison potion to the weapon in hand (no into) or to food (into)
   P.SERVER = ['welcome', 'snapshot', 'presence.join', 'presence.leave', 'pong', 'error', 'kicked', 'state', 'actor.enter', 'actor.leave', 'combat', 'gain', 'inv', 'remains', 'counter', 'notice', 'say', 'door', 'gather', 'craft', 'chest', 'tiles', 'fixture', 'folk', 'trade'];   // folk: MP-04-02, what a townsperson is doing now   // notice: a Game Master message to everyone online (v0.44)
   P.RESERVED = ['teleport', 'position', 'attack', 'use', 'equip', 'unequip', 'pickup', 'drop', 'gold', 'skill', 'stat', 'inventory', 'damage', 'loot'];
 
@@ -289,6 +298,7 @@
          then { k: 'dug', item, x, y, lvl } or { k: 'stop', reason }, and everyone near sees combat { k: 'treasure', x, y, lvl, by, woke } */
       if (p.op === 'learn') return !has(p, 'item') ? 'learn needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? 'learn takes item only' : null;   // MP-05-06b: a spell scroll into the spellbook
       if (p.op === 'decode' || p.op === 'dig') return p.op === 'decode' && !has(p, 'item') ? 'decode needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;
+      if (p.op === 'armslore' || p.op === 'taste' || p.op === 'appraise') return !has(p, 'item') ? p.op + ' needs item' : ['into', 'slot', 'qty', 'from', 'on', 'x', 'y'].some(k => has(p, k)) ? p.op + ' takes item only' : null;   // MP-05-08d: combat { k: 'lore', op, ok, msg }
       if (p.op === 'carve' && ['item', 'into', 'slot', 'qty', 'on', 'x', 'y'].some(k => has(p, k))) return 'carve takes from only';
       if (has(p, 'from') && !(Number.isSafeInteger(p.from) && p.from > 0)) return 'from must be the remains id';
       if (has(p, 'on') && !(p.op === 'use' && Number.isSafeInteger(p.on) && p.on > 0)) return 'on must be the id of a character, for use';
@@ -371,6 +381,8 @@
       return null;
     },
     hide: p => !onlyKeys(p, ['op']) || !P.HIDE_OPS.includes(p.op) ? 'op must be one of ' + P.HIDE_OPS.join(', ') : null,   // MP-05-08a
+    lore: p => !onlyKeys(p, ['op', 'nid']) || !P.LORE_OPS.includes(p.op) ? 'op must be one of ' + P.LORE_OPS.join(', ')
+      : has(p, 'nid') && !(Number.isSafeInteger(p.nid) && p.nid > 0) ? 'nid must be a positive whole number' : null,   // MP-05-08d
     thief: p => {   // MP-05-08b
       if (!onlyKeys(p, ['op', 'nid', 'item']) || !P.THIEF_OPS.includes(p.op)) return 'op must be one of ' + P.THIEF_OPS.join(', ');
       if (p.op !== 'stop' && !(Number.isSafeInteger(p.nid) && p.nid > 0)) return 'nid must be whose pack';
