@@ -14,7 +14,7 @@ phase 7, `src/market.js`), with the same pure rules (`src/world.js` `SIM.mkt*`) 
 | Restock | On the world clock (`SIM.mktTouch`): a quarter of the target a game hour (5 real minutes), at most 48 game hours at once; stock above the target is sold off slowly | the same, on game time |
 | Materials | Metal, wood and fish goods are made from their town's stores, a trickle (a fifth) without them; a town that keeps no store of the material is supplied from afar | the same (`mktInputOf`) |
 | Stores | Filled by the realm's townsfolk: Vespar's fisher, the woodcutters of Skara and Mynoc, and Mynoc's ore runs (miners to the camp, the carter to the weigh house and on to the forge yard, which is what Mynoc's smith works from). Abeerdoom and the Quay are supplied from afar | `LIFE.stock` |
-| Deliveries | `Market.deliver` takes cargo into a town's shelves up to twice the target (`SIM.mktDeliver`), ready for the travelling merchant (Living World step 7) | the merchant's cargo |
+| Deliveries | `Market.deliver` takes cargo into a town's shelves up to twice the target (`SIM.mktDeliver`), the travelling merchant's cargo on arrival ([MERCHANT.md](MERCHANT.md), MP-04-01b) | the merchant's cargo |
 
 The counter shows each stock row as `{ itemDef, price, stack, have, left? }`: the next unit's price, how many are on the shelf, and
 the label the offline shop shows ("3 left", "last stock", "sold out"). `offers` are the keeper's prices on its curve.
@@ -31,8 +31,8 @@ at restore; a shop with no row starts full.
 
 ## Not yet
 
-- The travelling merchant and raids on his cargo (Living World step 7, MP-04-04 "raids on merchants"): the market takes deliveries,
-  but no merchant walks the roads online yet.
+- Raids on the travelling merchant's cargo (MP-04-04 "raids on merchants"). The merchant himself walks the roads online since
+  MP-04-01b and unloads into `Market.deliver` ([MERCHANT.md](MERCHANT.md)).
 - The NPC adventurers buying from and selling into the shelves (step 7).
 - Mynoc's weighmaster's own buying rates (`mypSellRate`): online every shop pays the flat buy-back on the curve.
 

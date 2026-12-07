@@ -80,7 +80,7 @@ Column key: **Auth** = account/session/ownership checked; **Range** = reach or l
 | Trainer lessons (choose value, cap 33.0, paid in full) | — | 4.5 tiles | queued tx incl. skills (SF-QA-023) | before commit | VERIFIED (logic) | `unit/trainers.test.ts` |
 | Stored item shape on load (non-stackable qty 1, known id, slot) | — | — | — | — | PARTIAL | Checked at creation only (`service.ts:76`); `characterFromRows` loads rows unchecked |
 | Player-to-player trade (MP-06-02) | own backpack items by UUID, both traders' acceptance of one revision | 3 m (4 m keeps it open) | one transaction for both characters (`Characters.saveTrade`), journal op `trade` | after commit, to both | VERIFIED (vNEXT) | `unit/trade.test.ts`, `trade.test.ts` (pair write, injected failure, supply audit); [TRADE.md](TRADE.md) |
-| Merchant stock, purses, restock (living market) | — | 4.5 tiles | world row `market` (60 s) | — | VERIFIED (logic) | MP-04-01, [MARKET.md](MARKET.md), `unit/market.test.ts`; the travelling merchant's cargo waits on step 7 |
+| Merchant stock, purses, restock (living market) | — | 4.5 tiles | world row `market` (60 s) | — | VERIFIED (logic) | MP-04-01, [MARKET.md](MARKET.md), `unit/market.test.ts`; the travelling merchant's cargo since MP-04-01b ([MERCHANT.md](MERCHANT.md), `unit/merchant.test.ts`) |
 
 ## 5. Skills (49) — online state
 

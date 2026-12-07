@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.230.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.231.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
@@ -196,6 +196,17 @@ Thieves work online now, by the game's own rules and the classic shard's rules f
 - A creature's pack is rolled once; its body then holds what is left in it, and the pack is saved with the creature. A theft from a player moves the item between the two characters in one database transaction, as a trade does, journaled as op `steal`.
 - Server: `server/src/world/theft.ts`, new client message `thief { op: 'snoop' | 'steal' | 'stop' }`, welcome `authoritative.theft`. Tests `tests/server/unit/theft.test.ts`.
 
+## v0.231 — Online: the travelling merchant (MP-04-01b)
+
+Tobin the travelling merchant and Hale, his caravan guard, now walk the cart road between Mynoc and Vespar online, in every realm, with or without anyone watching (Living World step 7, `docs/server/MERCHANT.md`).
+
+- An hour of game time at each market (asleep at night, a meal at noon), then, by day, out along the road with a cart of up to six of his goods worth about 160 gold ("On to Vespar!"). He walks at the offline pace and hurries past a hostile creature in sight; Hale keeps a step behind him and stands beside his stall.
+- Arriving ("Fresh goods from the road!"), his cargo goes onto the shelves of the town's shops that sell those goods (the living market), and a quarter of its worth into his purse.
+- The cart road is the game's own, exported once by `tools/export-world.py` (`server/data/townsfolk.json` `trader`: 641 m one way, 648 m back, checked walkable with every door shut), so the server needs no long search.
+- Saved as the living system `merchant` (where he is on the road, his hour, purse and cargo); a restart catches up the time away and he arrives if it was long enough. Tapping him on the road or Hale gets the offline lines.
+- Not yet: raids on his cargo by Brigand's Rest, striking him or Hale, and trading at his stall.
+- Server: `server/src/world/merchant.ts`; tests `tests/server/unit/merchant.test.ts`.
+
 ## v0.230 — Online: the living market (MP-04-01)
 
 Online shops now keep real shelves, as the offline market does (Living World step 2, `docs/server/MARKET.md`).
@@ -204,7 +215,7 @@ Online shops now keep real shelves, as the offline market does (Living World ste
 - Selling a good the keeper sells puts it on the shelf and is paid on the same curve (a glut pays less, a shortage a little more). The keeper's gold is still the D-03 purse.
 - Shelves restock on the world clock, a quarter of their target a game hour. Metal, wood and fish goods are made from their town's stores, which the townsfolk fill: Vespar's fisher, the woodcutters of Skara and Mynoc, and Mynoc's ore runs to the forge yard. Without stores a shelf comes back only at a trickle. Abeerdoom and the Quay are supplied from afar.
 - The counter shows how many are left ("3 left", "last stock", "sold out").
-- Server: `server/src/world/market.ts` (the game's `SIM.mkt*` rules), living system `market` (shelves and the towns' stores, saved every minute; Mynoc's ore piles are now saved with it). The merchant's cargo and raids on it wait on the travelling merchant (Living World step 7).
+- Server: `server/src/world/market.ts` (the game's `SIM.mkt*` rules), living system `market` (shelves and the towns' stores, saved every minute; Mynoc's ore piles are now saved with it). The travelling merchant's cargo arrives since MP-04-01b; raids on it are still to come.
 - Tests: `tests/server/unit/market.test.ts`.
 
 ## v0.229 — The law online, parts 3b and 3c: areas, effects, pets and summons against people

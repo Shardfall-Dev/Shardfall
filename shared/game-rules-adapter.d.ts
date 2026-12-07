@@ -33,6 +33,8 @@ export interface SimApi {
   MKT_CFG: { restock: number; decay: number; lo: number; hi: number; slope: number; sellLo: number; sellHi: number; sellSlope: number; min: number; minStack: number; trickle: number; purse: number; purseCap: number; purseRefill: number; perInput: number };
   mktTarget(price: number, stack: boolean): number;
   mktEssential(id: string, isReagent: boolean): boolean;
+  /* MP-04-01b: what the travelling merchant loads for a leg (src/world.js SIM.traderCargo), used by server/src/world/merchant.ts */
+  traderCargo(stock: string[], prices: Record<string, number>, rnd: () => number, value?: number): { id: string; qty: number }[];
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];
