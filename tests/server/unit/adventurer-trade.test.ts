@@ -143,7 +143,6 @@ test('its body holds everything it carried: the loot, its supplies and its purse
   const n = (id: string) => body.cont.items.filter((it: any) => it.id === id).reduce((s: number, it: any) => s + it.qty, 0);
   assert.equal(n('hide'), 6); assert.equal(n('bandage'), 5); assert.equal(n('garlic'), 2 + 3, 'loose reagents and its sets'); assert.ok(n('gold') > 0, 'its purse');
   assert.deepEqual(a.pack, []); assert.equal(a.bank, 321, 'the bank stays');
-  /* back ten minutes later with nothing but its bank: it buys its supplies in town */
-  a.fr.dead = w.now - 800; v.s.x = 10; v.s.y = 10; (w as any).place(v); for (let k = 0; k < 20 * 8 && a.sup.bandage === 0; k++) w.step();
-  assert.equal(a.fr.dead, null); assert.ok(a.sup.bandage > 0 && a.bank < 321, 'restocked from its bank');
+  /* MP-04-04e part 2: its ghost goes to a healer and then back for its body (tests/server/unit/adventurer-life.test.ts) */
+  assert.equal(a.mode, 'ghost'); assert.equal(a.body, body.id);
 });

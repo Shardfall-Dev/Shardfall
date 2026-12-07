@@ -37,7 +37,7 @@ import type { SimApi, SimIds, SimRng } from '../../../shared/game-rules-adapter'
 import { characterSwing, type PvpResult } from './combat';   // PvP (docs/design/PVP_LAW.md)
 import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type Noto, type Report, type LawState } from './law';   // the PvP law (shared/law.js)
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
-import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
+import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, wear, type Remains } from './items';
 import { Purses, PURSES } from './purses';   // D-03
 import { Market } from './market';   // MP-04-01
 import { buy, sell, sellPrice, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
@@ -4323,8 +4323,14 @@ export class World {
     const D = (this.creatureOpts!.sim.ADV_STYLES as any)[x.style!];
     return { str: D.str, dex: D.dex, int: D.int, hp: 1, weapon: D.weapon || null, shield: D.shield || null, skills: D.skills, wear: D.wear };
   }
-  /* the NPC as a fighter (npcArm), made fresh for each blow so nothing carries over (as guardFighter) */
+  /* the NPC as a fighter (npcArm), made fresh for each blow so nothing carries over (as guardFighter). MP-04-04e: an adventurer keeps
+     its own (fr.ch, made once): the blow resolver's learning and wear land on it, so it learns its skills and stats and wears its kit
+     as the offline adventurer (game.js swingAt / applyBlow advLearn, advCheck, wear) */
   private npcCh(prof: 'trader' | 'guard' | Fighter) {
+    if (typeof prof !== 'string' && prof.prof === 'adventurer') { if (!prof.ch) { prof.ch = this.npcChMake(prof); delete prof.ch.statLocks; } return prof.ch; }   // no stat locks: every stat may rise, as offline (advLearn)
+    return this.npcChMake(prof);
+  }
+  private npcChMake(prof: 'trader' | 'guard' | Fighter) {
     const SF = this.SF, F = this.npcProfile(prof), skills = SF.newSkills(), equip: any = {}; for (const k in F.skills) if (skills[k]) skills[k].v = F.skills[k] * 10;
     for (const sl of SF.EQ.SLOT_IDS) equip[sl] = null; if (F.weapon) equip.weapon = SF.EQ.make(F.weapon, { origin: 'npc' });
     for (const id of F.shield ? [F.shield, ...F.wear] : F.wear) { const d = SF.ITEMS[id]; if (d && d.slot && equip[d.slot] === null) equip[d.slot] = SF.EQ.make(id, { origin: 'npc' }); }
@@ -4408,9 +4414,10 @@ export class World {
     const v = this.byNid.get(nid); return v && v.kind === 'player' && v.ch && !v.ghost && !v.hidden && v.realmId === realmId && this.notoOf(v) !== 'innocent' ? v.s : null;
   }
   /* npcDies: the body, with what he wore and carried; a murder count for a character who killed him with no right to */
-  private folkDied(realmId: string, fr: Fighter, by: Blow | null, cargo: { id: string; qty: number; cond?: number }[], gold: number) {
+  private folkDied(realmId: string, fr: Fighter, by: Blow | null, cargo: { id: string; qty: number; cond?: number }[], gold: number): string {
     const SF = this.SF, f = fr.f, F = this.npcProfile(fr), items: any[] = [];
-    for (const id of [F.weapon, F.shield, ...F.wear]) if (id && SF.ITEMS[id]) items.push(SF.EQ.make(id, { origin: 'npc' }));
+    if (fr.prof === 'adventurer' && fr.ch) { const eq = fr.ch.equip; for (const sl of Object.keys(eq)) if (eq[sl]) { items.push(eq[sl]); eq[sl] = null; } }   // MP-04-04e: what it really wore, worn as it is; off its back
+    else for (const id of [F.weapon, F.shield, ...F.wear]) if (id && SF.ITEMS[id]) items.push(SF.EQ.make(id, { origin: 'npc' }));
     for (const c of cargo) if (SF.ITEMS[c.id] && c.qty > 0) {   // MP-04-04e: an adventurer's loot keeps its wear
       if (SF.EQ.isGear(c.id)) { for (let k = 0; k < c.qty; k++) { const it = SF.EQ.make(c.id, { origin: 'loot' }); if (Number.isFinite(c.cond) && it.omax) it.cond = Math.max(1, Math.min(it.omax, Math.round(c.cond!))); items.push(it); } }
       else items.push(SF.newItem(c.id, c.qty));
@@ -4428,6 +4435,7 @@ export class World {
     }
     for (const p of this.populations.values()) if (p.realmId === realmId) for (const c of p.creatures) if (c.target === f.nid) { c.target = 0; if (c.state === 'stalk') c.state = 'return'; }
     for (const v of this.actors.values()) if (v.armed === f.nid) v.armed = 0;
+    return r.id;
   }
   /* the merchant abandons his cart (ambMerchantHit): the cargo, real items, on the road as a pile */
   private dropCargo(realmId: string, x: number, y: number, cargo: { id: string; qty: number }[]): string | null {
@@ -4515,8 +4523,13 @@ export class World {
       sell: (a, it) => this.advSell(realmId, a, it),
       prices: (a, ids) => this.advPrices(realmId, a, ids),
       purchase: (a, id, qty, gold) => this.advPurchase(realmId, a, id, qty, gold),
+      /* MP-04-04e part 2: wear and repairs, the ghost's walk to a healer and back to its body */
+      repaid: (a, gold) => this.advRepaid(realmId, a, gold),
+      healers: () => this.advHealers(),
+      bodyAt: id => { const r = this.remainsById(realmId, id); return r ? { x: r.s.x, y: r.s.y } : null; },
+      reclaim: (a, id) => this.advReclaim(realmId, a, id),
+      make: id => this.SF.EQ.make(id, { origin: 'npc' }),
       merchantOut: () => { const m = this.merchantOf(realmId); return !!m && m.st.phase === 'travel' && (!m.fights || m.tobinUp); },
-      npcd: () => this.creatureOpts!.sim.NPCD_CFG,
       rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 29, 'adventurers:' + realmId),
       SF: this.SF };
   }
@@ -4535,8 +4548,26 @@ export class World {
     if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id } }); }
     this.remainsChanged(r); return got;
   }
-  /* the shop counters of its town (economy.json posts), with the living market and D-03's purses */
-  private advShops(realmId: string, a: Adv) { const m = this.marketOf(realmId), P = this.pursesOf(realmId); return m && P ? { m, P, posts: this.shopPosts().filter(p => p.town === a.d.town) } : null; }
+  /* the shop counters of its town (economy.json posts), with the living market and D-03's purses; the town it lives in now (it may
+     have moved on, MP-04-04e part 2) */
+  private advShops(realmId: string, a: Adv) { const m = this.marketOf(realmId), P = this.pursesOf(realmId); return m && P ? { m, P, posts: this.shopPosts().filter(p => p.town === a.town) } : null; }
+  /* advRepair: the price of a repair goes to its town's smith (else its armourer, else its tinker) up to the purse's cap (D-03: the
+     rest leaves, as a purchase's); a town with none of them is paid outside. Returns what went into a purse. */
+  private advRepaid(realmId: string, a: Adv, gold: number): number {
+    const S = this.advShops(realmId, a); if (!S || !(gold > 0)) return 0;
+    const p = ['smith', 'armourer', 'tinker'].map(r => S.posts.find(q => q.role === r)).find(q => !!q); if (!p) return 0;
+    const purse = S.P.of(p.key), g0 = purse.g; purse.g = Math.min(PURSES.cap, purse.g + gold); return Math.max(0, purse.g - g0);
+  }
+  /* the healers who raise the dead (economy.json posts, role 'healer': the offline advHealer finds the nearest townsperson healer) */
+  private advHealers(): { x: number; y: number }[] { return this.eco ? this.eco.posts.filter(p => p.role === 'healer').map(p => ({ x: p.x, y: p.y })) : []; }
+  /* advReclaim: everything left on its own body, off the ground (its gold a 'scavenge' sink again, as when it looted it); null: gone */
+  private advReclaim(realmId: string, a: Adv, id: string): any[] | null {
+    const r = this.remainsById(realmId, id); if (!r) return null;
+    const got = r.cont.items.filter((it: any) => !this.settling.has(it.sid)); if (!got.length) return got;
+    r.cont.items = r.cont.items.filter((it: any) => !got.includes(it));
+    if (this.ledger) { const g = goldIn(got); this.ledger.ground(realmId, { op: 'scavenge', category: 'scavenge', gold: -g, moves: { [GROUND]: -g }, items: itemMoves(got, r.id), detail: { remains: r.id, adventurer: a.d.id, own: true } }); }
+    this.remainsChanged(r); return got;
+  }
   /* advSell (mktAdvSell): to a keeper of its town who deals in it (onto the shelf), else to any counter of the town as a character
      may; at the market's buy-back price, paid from the keeper's purse, only what it covers (D-03) */
   private advSell(realmId: string, a: Adv, it: any): { n: number; gold: number } | null {
@@ -4612,7 +4643,7 @@ export class World {
     const pop = this.populations.get(realmId), c = pop && pop.byNid.get(nid), A = this.advsOf(realmId), SF = this.SF; if (!pop || !c || c.dead || c.pet || pop.live(c) || !A) return null;
     const fr = a.fr, row = this.fightRow(fr); if (!row) return null;
     if (a.D.style === 'mage' && a.sup.reagent > 0) {   // a mage fights with its spells: its best attack's roll, at its cast time
-      const MG = SF.MAGERY, M = (a.D.skills && a.D.skills.magery) || 0, id = ['magery.42', 'magery.30', 'magery.18', 'magery.05'].find(s => (a.D.spells || []).includes(s) && MG.bookChance(MG.SPELL[s], M) >= .5);
+      const MG = SF.MAGERY, M = fr.ch && fr.ch.skills.magery ? fr.ch.skills.magery.v / 10 : (a.D.skills && a.D.skills.magery) || 0, id = ['magery.42', 'magery.30', 'magery.18', 'magery.05'].find(s => (a.D.spells || []).includes(s) && MG.bookChance(MG.SPELL[s], M) >= .5);
       if (id) { const sp = MG.SPELL[id]; row.atk = M; row.dmg = [MG.rollBase(id, M, () => 0), MG.rollBase(id, M, () => .999)]; row.every = sp.prep + MG.RECOVERY + .4; }
     }
     const d = c.d, rules = { hit: (x: number, y: number) => SF.hitChance(x, y), mit: (v: number, f: any) => SF.mitigate(v, { parry: 0, braced: false, shieldAR: 0, armorAR: monT2A(f.d).ar, player: false, mace: false }, this.crng).final };
@@ -4621,11 +4652,24 @@ export class World {
       { id: 'c', side: 'b', hp: c.hp, max: c.max, atk: d.atk || 40, def: d.def || 30, dmg: d.dmg || [1, 2], every: (d.tele || .6) + (d.rec || 1.2), speed: d.speed || 3, flee: d.flee || 0, timid: d.temper === 'timid', target: 'adv', d }];
     const res = this.creatureOpts!.sim.resolveEncounter(rows, { rng: this.crng, hit: rules.hit, mit: rules.mit }, this.creatureOpts!.sim.PATROL_CFG);
     const ra = res.rows.find(r => r.id === 'adv')!, rc = res.rows.find(r => r.id === 'c')!;
+    this.advSettleBlows(a, ra.blows || 0, rc.blows || 0, row.atk, d.def || 30);
     if (rc.out === 'dead') { const x = c.s.x, y = c.s.y, sect = c.s.sect, type = c.type; if (pop.hurt(c, c.hp, { nid: a.f.nid, s: a.f.s, speed: 0, ghost: false })) this.advKilled(realmId, a.f.nid, this.creatureRemains(realmId, type, d, x, y, sect, a.d.name.split(',')[0], false, undefined, c.bag)); }
     else { if (rc.hp < c.hp) c.lastHurt = pop.now; c.hp = Math.max(1, Math.min(c.max, rc.hp)); if (c.target === a.f.nid) { c.target = 0; c.state = 'idle'; } }
     const lost = Math.max(0, fr.hp - ra.hp);
     if (ra.out === 'dead' || lost > 0) { if (A.hurt(fr, ra.out === 'dead' ? fr.hp : lost, { nid: c.nid, name: d.n, creature: true, raider: false, raiders: 0, id: c.id })) return 'lost'; }
     return rc.out === 'dead' ? 'won' : ra.out === 'fled' ? 'fled' : 'stood';
+  }
+  /* MP-04-04e part 2: what the blows of a settled fight teach and wear, as the stepped ones would (game.js swingAt advLearn / advCheck
+     and applyBlow wear): each blow it landed learns its weapon skill (a mage: Magery) at the fight's hit chance, Tactics and Anatomy,
+     and wears its weapon 25 / its durability; each blow it took wears a piece of its armour 0.2 */
+  private advSettleBlows(a: Adv, landed: number, taken: number, atk: number, def: number) {
+    const SF = this.SF, ch = this.npcCh(a.fr), ctx = { rng: this.crng, now: this.now }, { w, it } = weaponOf(SF, ch), mage = a.D.style === 'mage', hc = SF.hitChance(atk, def);
+    for (let k = 0; k < Math.min(landed, 40); k++) {
+      SF.SK.use(ch, mage ? 'magery' : w.skill, hc, true, ctx);
+      if (!mage) { SF.SK.check(ch, 'tactics', 0, 100, ctx); SF.SK.check(ch, 'anatomy', 0, 100, ctx); if (it && w.hp) wear(SF, it, 25 / w.hp); }
+    }
+    const armour = SF.EQ.SLOT_IDS.filter((sl: string) => sl !== 'weapon' && ch.equip[sl] && SF.WEARABLE(ch.equip[sl].id));
+    for (let k = 0; k < Math.min(taken, 40) && armour.length; k++) wear(SF, ch.equip[armour[Math.floor(this.crng() * armour.length)]], .2);
   }
   /* the realm's raids (made once its creatures and the merchant are there and the merchant has a raiding camp) */
   raidsOf(realmId: string): Raids | null {
