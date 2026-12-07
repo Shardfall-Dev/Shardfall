@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: raids on the travelling merchant (MP-04-01c)
+
+The bandits of Brigand's Rest now raid Tobin's cart online, in every realm, whether or not anyone is watching (Living World step 7, `docs/server/MERCHANT.md` "Raids").
+
+- When Tobin sets out with a full cart, the camp may send two or three bandits down to an ambush point beside his road (exported in `server/data/townsfolk.json` `trader.raid`). They hide, and when he comes close they burst from cover: he freezes, then runs, they go for him and Hale goes for them. Badly hurt, Tobin may abandon the cart; the goods lie on the road, and once the bandits are gone he walks back for what is left.
+- The bandits take the goods, dearest first, and carry them home; kill one and its haul falls as "stolen goods". Near a character every blow is fought out; with nobody near the fight is settled at once by the offline rules, so the result is the same.
+- Tobin and Hale can now be struck, as offline: a crime against an innocent, and killing one is a murder. His body holds the cargo and his purse; ten minutes later he is back at Mynoc's market with an empty cart.
+- Saved as the living system `raids` (what each bandit carries); a raid in progress is called off by a restart, as offline.
+- Server: `server/src/world/raids.ts`, fighters in `server/src/world/merchant.ts`; tests `tests/server/unit/raids.test.ts`.
+
 ## vNEXT — Online: the travelling merchant (MP-04-01b)
 
 Tobin the travelling merchant and Hale, his caravan guard, now walk the cart road between Mynoc and Vespar online, in every realm, with or without anyone watching (Living World step 7, `docs/server/MERCHANT.md`).
@@ -194,7 +204,7 @@ Tobin the travelling merchant and Hale, his caravan guard, now walk the cart roa
 - Arriving ("Fresh goods from the road!"), his cargo goes onto the shelves of the town's shops that sell those goods (the living market), and a quarter of its worth into his purse.
 - The cart road is the game's own, exported once by `tools/export-world.py` (`server/data/townsfolk.json` `trader`: 641 m one way, 648 m back, checked walkable with every door shut), so the server needs no long search.
 - Saved as the living system `merchant` (where he is on the road, his hour, purse and cargo); a restart catches up the time away and he arrives if it was long enough. Tapping him on the road or Hale gets the offline lines.
-- Not yet: raids on his cargo by Brigand's Rest, striking him or Hale, and trading at his stall.
+- Not yet: trading at his stall (raids came with MP-04-01c).
 - Server: `server/src/world/merchant.ts`; tests `tests/server/unit/merchant.test.ts`.
 
 ## vNEXT — Online: the living market (MP-04-01)
