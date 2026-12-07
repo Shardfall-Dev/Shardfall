@@ -29,6 +29,10 @@ export interface SimApi {
   detect(p: { sight: number; hear: number; nightVision: number }, c: { dark: number; activity: string; alert: boolean }, d: number, o: { los: boolean; moving: boolean; noisy: boolean; hidden: boolean }): 'seen' | 'heard' | null;
   newFactions(rules: unknown, opt?: unknown): SimFactions; FACTION_RULES: unknown;
   stream(seed: number, name: string): SimRng;
+  /* MP-04-01: the living market's pure rules (src/world.js, Living World phase 7), used by server/src/world/market.ts */
+  MKT_CFG: { restock: number; decay: number; lo: number; hi: number; slope: number; sellLo: number; sellHi: number; sellSlope: number; min: number; minStack: number; trickle: number; purse: number; purseCap: number; purseRefill: number; perInput: number };
+  mktTarget(price: number, stack: boolean): number;
+  mktEssential(id: string, isReagent: boolean): boolean;
   /* Server Living World: stable actor ids and the offline save's creature rows (src/world.js) */
   newIds(saved?: { next: number }): SimIds;
   packCreatures(list: SimCreatureRow[]): unknown[][];

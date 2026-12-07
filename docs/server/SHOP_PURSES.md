@@ -102,6 +102,9 @@ purchase as `shop_buy` ([ECONOMY_LEDGER.md](ECONOMY_LEDGER.md)).
 - The page shows the server's numbers in the shop panel online: the stock's prices, what the keeper pays for each backpack item,
   and the keeper's purse on the Sell tab (`src/online.js owShopNums`).
 
+Since the living market (MP-04-01, [MARKET.md](MARKET.md)) a keeper pays for a good it sells itself on the market's curve, at
+most ×1.1 of the buy-back above: the dearest piece's best price is then 457, still under half a fresh purse (C1 holds).
+
 ## Tuning
 
 Change the three numbers in `PURSES` and rerun `python3 tools/economy/shop_purses.py`; it must still exit 0. Measure with

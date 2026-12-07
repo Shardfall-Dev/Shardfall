@@ -34,7 +34,7 @@
    counter { op: 'open' | 'buy' | 'sell' | 'deposit' | 'depositgold' | 'depositworn' | 'withdraw', at, itemDef?, item?, slot?, qty? }
    (at: the keeper's nid; itemDef: what to buy, from that shop's stock; item: a server id from your backpack, or your bank to
    withdraw). Never a price or an amount of gold. The server answers counter { nid, kind, name, role, stock?, offers?, bank?,
-   gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank) and inv; refusals come back as
+   gold } (a shop's stock with prices and what it pays for each backpack item by id, or your bank; MP-04-01: each stock row also { have, left? }, the shelf and its label) and inv; refusals come back as
    combat { k: 'refused', what: 'counter', reason } with the request id.
    v7 (Server Trainers v1): teachers keep their posts too (actor.enter kind 'npc' with counter 'trainer'), and any keeper whose
    role teaches gives lessons: counter { op: 'train', at, skill } (skill: one of that role's skills). The server decides how far

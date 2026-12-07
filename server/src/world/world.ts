@@ -39,7 +39,8 @@ import { newRealmLaw, cleanLaw, notoShort, harmers, LAW as LAWRULE, LAWC, type N
 import { playerSwing, creatureBlow, weaponOf, swingDelay, dexOf, secondaryOnCreature, secondaryOnCharacter, riposteRoll, monT2A, note, BOSS_WARD_SHARE, type Learned, type SwingResult, type BlowResult } from './combat';
 import { ITEMS, stamp, allItems, findSid, inventoryOf, publicItem, rollLoot, wornOf, type Remains } from './items';
 import { Purses } from './purses';   // D-03
-import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Keeper, type Result } from './economy';
+import { Market } from './market';   // MP-04-01
+import { buy, sell, deposit, depositGold, depositWorn, withdraw, stockOf, offersFor, lessonsFor, train, type EconomyData, type Post, type Keeper, type Result } from './economy';
 import { GROUND, goldOf, goldIn, itemMoves, type Ledger, type ItemMove, type Category } from './ledger';
 import { COAT, refuseCoat, coat, bladeVenom, type CoatTask } from './venom';
 import { GATHER, Nodes, spotAt, reachOf, refuseStart, refuseSurvey, resolve, survey, type ResourceData, type Spot, type Outcome } from './gather';
@@ -219,6 +220,8 @@ export class World {
   private eco: EconomyData | null = null;
   /* owner decision D-03 (MP-06-01): each realm's shop purses (server/src/world/purses.ts, docs/server/SHOP_PURSES.md) */
   readonly purses = new Map<string, Purses>();
+  /* MP-04-01: each realm's living market, the shops' shelves and the towns' stores (server/src/world/market.ts, docs/server/MARKET.md) */
+  readonly markets = new Map<string, Market>();
   /* MP-04-05 / MP-05-04: where the resource nodes are (server/data/resources.*), and each realm's nodes (game.js RES) */
   private res: ResourceData | null = null;
   readonly quests: QuestBook | null = null;   // MP-05-10
@@ -2839,6 +2842,12 @@ export class World {
     if (!this.eco) return null; const eco = this.eco;
     let p = this.purses.get(realmId); if (!p) this.purses.set(realmId, p = new Purses(() => eco.posts.filter(x => x.kind === 'shop').map(x => x.key), () => this.now)); return p;
   }
+  /* MP-04-01: a realm's living market (null without the economy, the rules or the clock) */
+  marketOf(realmId: string): Market | null {
+    if (!this.eco || !this.SF || !this.creatureOpts) return null; const clock = this.creatureOpts.clock;
+    let m = this.markets.get(realmId); if (!m) this.markets.set(realmId, m = new Market(this.SF, this.creatureOpts.sim, this.eco, () => this.now, () => clock.dayMinutes * 60 / 24)); return m;
+  }
+  shopPosts(): Post[] { return this.eco ? this.eco.posts.filter(p => p.kind === 'shop') : []; }
   nodesOf(realmId: string): Nodes | null {
     if (!this.res || !this.SF) return null;
     let n = this.nodes.get(realmId); if (!n) this.nodes.set(realmId, n = new Nodes(this.res, this.SF)); return n;
@@ -3807,7 +3816,9 @@ export class World {
         const c = best as Creature | null; return c ? { nid: c.nid, x: c.s.x, y: c.s.y } : null;
       },
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
-      stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad) }, walk);
+      stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad),
+      piles: () => { const m = this.marketOf(realmId); return m ? m.stores.mynoc as any : null; },   // MP-04-01: Mynoc's piles are the market's stores
+      sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); } }, walk);
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
@@ -3859,7 +3870,8 @@ export class World {
     const lessons = lessonsFor(SF, k.post, a.ch), teach = lessons.length ? { lessons } : {};   // Server Trainers v1
     const work = this.quests && questsAt(this.quests, k.post).length ? { quests: questsOf(a.ch) } : {};   // MP-05-10: a giver's counter carries the character's quests
     if (k.post.kind === 'trainer' || k.post.kind === 'quest') return Object.assign(base, teach, { gold: SF.count(a.ch.pack, 'gold') }, work);   // MP-05-10b: a 'quest' post gives work only
-    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post), offers: offersFor(SF, this.eco!, a.ch), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, teach, work);   // D-03: what the keeper can pay
+    const mk = this.marketOf(k.realmId);   // MP-04-01: today's shelf and prices, and what this keeper pays for each good it sells
+    return Object.assign(base, { stock: stockOf(SF, this.eco!, k.post, mk), offers: offersFor(SF, this.eco!, a.ch, mk ? id => mk.sellMul(k.post, id) : undefined), gold: SF.count(a.ch.pack, 'gold'), purse: this.pursesOf(k.realmId)!.gold(k.post.key) }, teach, work);   // D-03: what the keeper can pay
   }
   /* counter(): one counter command — open, buy, sell, deposit, depositgold, depositworn, withdraw, train — at the keeper 'at'.
      The live situation is checked every time (game.js atCounter): alive, the keeper exists in this realm, within reach, and
@@ -3900,8 +3912,8 @@ export class World {
     let r: Result, look = false; const pack = (sid?: string) => sid ? findSid(ch.pack.items, sid) : null;
     switch (cmd.op) {
       case 'open': this.sink(a, 'counter', this.counterView(a, k)); return null;
-      case 'buy': r = buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined); break;
-      case 'sell': { const it = pack(cmd.item); r = it ? sell(SF, this.eco, ch, post, it, cmd.qty, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined) : { ok: false, reason: 'That item is not in your backpack.' }; break; }   // D-03: paid from the shop's purse
+      case 'buy': r = buy(SF, this.eco, ch, post, cmd.itemDef || '', cmd.qty ?? 1, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null); break;   // MP-04-01: off the shelf
+      case 'sell': { const it = pack(cmd.item); r = it ? sell(SF, this.eco, ch, post, it, cmd.qty, post.kind === 'shop' ? this.pursesOf(k.realmId)!.of(post.key) : undefined, post.kind === 'shop' ? this.marketOf(k.realmId) : null) : { ok: false, reason: 'That item is not in your backpack.' }; break; }   // D-03: paid from the shop's purse; MP-04-01: onto the shelf
       case 'deposit': { const it = pack(cmd.item); r = it ? deposit(SF, ch, it) : { ok: false, reason: 'That item is not in your backpack.' }; break; }
       case 'depositgold': r = depositGold(SF, ch); break;
       case 'depositworn': r = depositWorn(SF, ch, cmd.slot || ''); look = r.ok; break;

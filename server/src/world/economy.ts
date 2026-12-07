@@ -23,6 +23,7 @@
 import fs = require('node:fs');
 import path = require('node:path');
 import { PURSES, type Purse } from './purses';
+import type { Market } from './market';   // MP-04-01: the living market (shelves, prices that follow them, restock)
 
 /* kind 'quest' (MP-05-10b): a guild officer who only gives work (the Quay's Dena and Mara, server/src/world/quests.ts) */
 export interface Post { key: string; role: string; kind: 'bank' | 'shop' | 'trainer' | 'quest'; name: string; x: number; y: number; town: string | null }
@@ -43,22 +44,26 @@ export function loadEconomy(repoRoot: string, worldHash?: string): EconomyData {
 const cap1 = (r: any) => { const m = String(r && r.reason || 'not possible'); return m.charAt(0).toUpperCase() + m.slice(1) + (/[.!?]$/.test(m) ? '' : '.'); };
 const isGearLike = (SF: any, id: string) => SF.EQ.isGear(id) || (SF.WEARABLE(id) && !SF.ITEMS[id].stack);
 
-/* what a keeper offers: a shop's stock with prices (and whether it stacks), or nothing for a bank */
-export function stockOf(SF: any, eco: EconomyData, post: Post) {
+/* what a keeper offers: a shop's stock with prices (and whether it stacks), or nothing for a bank. With the living market (MP-04-01)
+   today's price of the next unit, how many are on the shelf, and the label beside it ('3 left', 'sold out') */
+export function stockOf(SF: any, eco: EconomyData, post: Post, market?: Market | null) {
   if (post.kind !== 'shop') return [];
+  if (market) return market.view(post);
   return (eco.shops[post.role] || []).filter(id => SF.ITEMS[id] && eco.prices[id] !== undefined).map(id => ({ itemDef: id, price: eco.prices[id], stack: !!SF.ITEMS[id].stack }));
 }
 /* what a shop pays for one unit of an item, or null if it buys none (game.js ACT.sell) */
-export function sellPrice(SF: any, eco: EconomyData, it: any): number | null {
+/* mul (MP-04-01): the market's curve for a good this keeper sells (src/market.js mktSellPrice: a glut pays less, a shortage more) */
+export function sellPrice(SF: any, eco: EconomyData, it: any, mul = 1): number | null {
   const d = SF.ITEMS[it.id]; if (!d || !d.trade || it.id === 'gold' || it.starter) return null;
   /* MP-06-01: SF.sellPrice is the game's own buy-back: 40 % of the price (a work tool by its uses left), and for gear the owner's
      modest premium for material and quality (SF.GEAR_SELL, at most ×2) reduced by wear (src/equipment.js). The server's price
      list is the build's (tested), so the rule reads SF.PRICES. */
-  void eco; return SF.sellPrice(it, ECONOMY.sellRate);
+  void eco; const base = SF.sellPrice(it, ECONOMY.sellRate);
+  return mul === 1 ? base : Math.max(1, Math.floor(base * mul));
 }
 /* the sale prices of everything in the backpack a shop would buy, by server id */
-export function offersFor(SF: any, eco: EconomyData, ch: any): Record<string, number> {
-  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = sellPrice(SF, eco, it); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
+export function offersFor(SF: any, eco: EconomyData, ch: any, mul?: (id: string) => number): Record<string, number> {
+  const o: Record<string, number> = {}; for (const it of ch.pack.items) { const p = sellPrice(SF, eco, it, mul && it.id !== 'gold' ? mul(it.id) : 1); if (p !== null && typeof it.sid === 'string') o[it.sid] = p; } return o;
 }
 
 export type Result = { ok: true; note?: string; gold?: number; skill?: string; from?: number; to?: number; full?: boolean } | { ok: false; reason: string };
@@ -81,30 +86,36 @@ export function train(SF: any, ch: any, post: Post, k: string, upTo?: number): R
 }
 
 /* buy n of an item from this shop (game.js ACT.buy, with the counter checks of atCounter / COUNTER_ACT) */
-export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse): Result {
+/* MP-04-01: with the living market, off the shelf at its prices (each unit its own, SIM.mktBuy), refused past the shelf */
+export function buy(SF: any, eco: EconomyData, ch: any, post: Post, id: string, n: number, purse?: Purse, market?: Market | null): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper sells nothing.' };
   if (!(eco.shops[post.role] || []).includes(id) || !SF.ITEMS[id] || eco.prices[id] === undefined) return { ok: false, reason: 'That is not for sale here.' };
   if (!SF.validQty(n) || n > ECONOMY.maxBuy) return { ok: false, reason: 'That is not for sale here.' };
   const gear = isGearLike(SF, id); if ((gear || !SF.ITEMS[id].stack) && n !== 1) return { ok: false, reason: 'Buy that one at a time.' };
-  const price = eco.prices[id] * n; if (SF.count(ch.pack, 'gold') < price) return { ok: false, reason: 'Not enough gold.' };
+  const gold = SF.count(ch.pack, 'gold'), m = market ? market.buy(post, id, n, gold) : null;
+  if (m && !m.ok) return { ok: false, reason: m.reason };
+  const price = m ? m.cost : eco.prices[id] * n, undo = () => { if (m && m.ok) m.undo(); };
+  if (gold < price) { undo(); return { ok: false, reason: 'Not enough gold.' }; }
   const it = gear ? SF.EQ.make(id, { origin: 'npc' }) : SF.newItem(id, n, SF.ITEMS[id].stack ? null : { cond: 100 });
-  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) return { ok: false, reason: cap1(r) };
-  if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
+  const r = SF.addItem(ch.pack, it, SF.EQ.capFor(ch)); if (!r.ok) { undo(); return { ok: false, reason: cap1(r) }; }   // the shelf keeps what the pack refused
+  if (!SF.removeQty(ch.pack, 'gold', price)) { SF.removeQty(ch.pack, id, n); undo(); return { ok: false, reason: 'Not enough gold.' }; }   // cannot happen after the count; never leaves goods unpaid
   if (purse) purse.g = Math.min(PURSES.cap, purse.g + price);   // D-03: the price goes into the keeper's purse, up to its cap (the rest leaves the economy)
   return { ok: true, gold: -price };
 }
 /* sell qty of one backpack item to any shop (game.js ACT.sell) */
 /* D-03 (docs/server/SHOP_PURSES.md): with a purse, the keeper pays out of it: as many as it covers, none when it covers not one */
-export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qty?: number, purse?: Purse): Result {
+/* MP-04-01: with the living market, at the market's curve for a good this keeper sells, which then goes on its shelf */
+export function sell(SF: any, eco: EconomyData, ch: any, post: Post, it: any, qty?: number, purse?: Purse, market?: Market | null): Result {
   if (post.kind !== 'shop') return { ok: false, reason: 'This keeper buys nothing.' };
   if (!it || !ch.pack.items.includes(it)) return { ok: false, reason: 'That item is not in your backpack.' };
   if (it.starter) return { ok: false, reason: 'Merchants do not buy back starter gear.' };
-  const each = sellPrice(SF, eco, it); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
+  const each = sellPrice(SF, eco, it, market && it.id !== 'gold' ? market.sellMul(post, it.id) : 1); if (each === null) return { ok: false, reason: 'Merchants will not buy that.' };
   let n = qty === undefined ? 1 : qty; if (!SF.validQty(n) || n > it.qty) return { ok: false, reason: 'You do not have that many.' };
   let note: string | undefined;
   if (purse) { const afford = Math.floor(Math.max(0, purse.g) / each); if (afford < 1) return { ok: false, reason: SHORT_PURSE };
     if (afford < n) { n = afford; note = PART_PURSE; } }
   const g = each * n; if (purse) purse.g = Math.max(0, purse.g - g);
+  if (market) market.sold(post, it.id, n);
   it.qty -= n; if (it.qty <= 0) ch.pack.items.splice(ch.pack.items.indexOf(it), 1); ch.pack.ver++;
   SF.addItem(ch.pack, SF.newItem('gold', g));
   return note ? { ok: true, gold: g, note } : { ok: true, gold: g };

@@ -82,7 +82,7 @@ test('a shop: open shows the stock at the build’s prices and what it pays; buy
   const { w, out, saved, trades } = world(); const { a, k } = beside(w, 'Buyer', 'Gus, provisioner');
   assert.equal(w.counter('Buyer', { op: 'open', at: k.nid }), null);
   const v = last(out, a, 'counter'); assert.equal(v.kind, 'shop'); assert.equal(v.gold, 100);
-  assert.equal(JSON.stringify(v.stock), JSON.stringify(stockOf(SF, ECO, k.post))); assert.ok(v.stock.some((s: any) => s.itemDef === 'bandage' && s.price === SF.PRICES.bandage));
+  assert.equal(JSON.stringify(v.stock), JSON.stringify(stockOf(SF, ECO, k.post, w.marketOf('realm'))));   // MP-04-01: the living market's shelf assert.ok(v.stock.some((s: any) => s.itemDef === 'bandage' && s.price === SF.PRICES.bandage));
   assert.ok(Object.keys(v.offers).every(sid => a.ch.pack.items.some((i: any) => i.sid === sid && !i.starter)), 'offers only for what it would buy');
   const b0 = SF.count(a.ch.pack, 'bandage');
   assert.equal(w.counter('Buyer', { op: 'buy', at: k.nid, itemDef: 'bandage', qty: 10 }), null);
@@ -103,13 +103,14 @@ test('buying is refused for what the shop does not sell, without the gold, beyon
   SF.removeQty(a.ch.pack, 'gold', gold(a.ch.pack));
   assert.match(w.counter('Poor', { op: 'buy', at: k.nid, itemDef: 'bandage' })!, /Not enough gold/);
   const h = beside(w, 'Laden', 'Harl, smith', trader({ str: 10, dex: 25, int: 45 })); SF.addItem(h.a.ch.pack, SF.newItem('gold', 3000));
+  w.marketOf('realm')!.shelf(h.k.post).s.plate_chest = 40;   // MP-04-01: a smith with plate enough to reach the weight limit
   let why: string | null = null; for (let i = 0; i < 40 && !why; i++) why = w.counter('Laden', { op: 'buy', at: h.k.nid, itemDef: 'plate_chest' });
   assert.match(why!, /too heavy/i, 'plate until the weight limit stops it'); assert.ok(SF.containerKg(h.a.ch.pack) <= SF.EQ.capFor(h.a.ch).kg + 1e-9);
   assert.ok(!saved.includes('Poor'), 'a refused purchase changes and saves nothing');
 });
 
 test('selling: anything tradeable at 40 % (a worn tool by its uses), never gold or starter gear; any shop buys', () => {
-  const { w, out } = world(); const { a, k } = beside(w, 'Seller', 'Harl, smith');
+  const { w, out } = world(); const { a, k } = beside(w, 'Seller', 'Gus, provisioner');   // MP-04-01: a keeper who does not sell bars pays the flat rate for them
   const ore = SF.newItem('ironbar', 5); SF.addItem(a.ch.pack, ore); w.inventoryChanged(a, false);
   const g0 = gold(a.ch.pack), each = Math.max(1, Math.floor(SF.PRICES.ironbar * .4));
   assert.equal(sellPrice(SF, ECO, ore), each);
@@ -185,7 +186,7 @@ test('D-03: a shop pays out of its purse: part of a sale when short, nothing whe
   assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 500 }), null);
   assert.equal(gold(a.ch.pack), g0 + can * each, 'paid for as many as the purse covers'); assert.equal(bars.qty, 500 - can, 'the rest stays in the pack');
   const v = last(out, a, 'counter'); assert.equal(v.say, PART_PURSE); assert.equal(v.purse, PURSES.purse - can * each);
-  assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), each > v.purse ? SHORT_PURSE : null);
+  assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), v.offers[bars.sid] > v.purse ? SHORT_PURSE : null);   // MP-04-01: a glut of bars pays less
   purses.of(k.post.key).g = 0;
   assert.equal(w.counter('Dumper', { op: 'sell', at: k.nid, item: bars.sid, qty: 1 }), SHORT_PURSE, 'an empty purse buys nothing');
   const gus = keeper(w, 'Gus, provisioner'); assert.equal(purses.gold(gus.post.key), PURSES.purse, 'each shop has its own purse');

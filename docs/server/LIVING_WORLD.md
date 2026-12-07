@@ -12,7 +12,7 @@ table at the end and `docs/server/STATUS.md`.
 | World clock | Simulation seconds, paused while the game is closed | Wall clock since a fixed epoch: already runs with nobody online |
 | Creatures | Living World phases 3, 6, 7: spawners, packs, camps, patrols, hunting, saved one by one | One population per realm, **made when the first character enters**, never saved: a restart repopulates the world |
 | Townsfolk, guards, adventurers, the trader | Phases 4, 5, 7: homes, schedules, needs, fights, law, death | Only bankers, shopkeepers and teachers, standing at their posts |
-| Market | Phase 7 (PR #118): stock, prices, purses | Unlimited stock at list price |
+| Market | Phase 7 (PR #118): stock, prices, purses | Unlimited stock at list price (since MP-04-01 the living market: [MARKET.md](MARKET.md)) |
 | Expeditions, ambushes, healers | Phase 7 | None |
 | World state through a restart | The save file | Characters and their items only |
 
@@ -76,7 +76,7 @@ world time pass, check that the system moved by its rules, restart, check that t
 | # | Step | What goes online | Depends on | State |
 | --- | --- | --- | --- | --- |
 | 1 | **Foundation** | Realms boot with the server; the pulse; `game.world_state`; epochs; the `core` row (ids, dice); the creature **population** survives restarts and catches up on downtime; creatures left mid-chase far from everyone settle at home | none | **Tested** (this PR) |
-| 2 | Living market | Shop stock, prices that follow stock, keepers' purses, restock on the world clock (`SIM.mkt*`) | PR #118 merged | Planned |
+| 2 | Living market | Shop stock, prices that follow stock, keepers' purses, restock on the world clock (`SIM.mkt*`) | PR #118 merged | Done (MP-04-01): system `market`, `server/src/world/market.ts`, [MARKET.md](MARKET.md); purses: D-03, [SHOP_PURSES.md](SHOP_PURSES.md) |
 | 3 | Bodies and the ground | Creature remains and dropped piles through a restart; a character's body written at once (rule 7) | 1 | Done (MP-02-02): system `ground`, `server/src/world/ground.ts` |
 | 4 | Townsfolk | The build's named NPCs with homes and schedules: abstract by the hour, walking when live. Needs the navigation graph, homes and schedules exported by `tools/export-world.py` | 1 | Done (MP-04-02): `server/src/world/townsfolk.ts`, [TOWNSFOLK.md](TOWNSFOLK.md); no saved row (the clock says where everyone is) |
 | 5 | Guards and law | Guards patrol and answer fights; notoriety and criminal flags online | 4 | Planned |

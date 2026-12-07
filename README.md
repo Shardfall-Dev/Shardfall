@@ -186,6 +186,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the living market (MP-04-01)
+
+Online shops now keep real shelves, as the offline market does (Living World step 2, `docs/server/MARKET.md`).
+
+- Each shop counter of a realm has so many of each good, shared by everyone in the realm. Buying takes from the shelf, each unit at its own price: scarce goods cost more (up to ×1.5), plentiful ones less (down to ×0.85). A shop can sell out ("Sold out. Come back later."); bandages, arrows, bolts, reagents, food, vials and the basic tools never run out (the last few at the top price).
+- Selling a good the keeper sells puts it on the shelf and is paid on the same curve (a glut pays less, a shortage a little more). The keeper's gold is still the D-03 purse.
+- Shelves restock on the world clock, a quarter of their target a game hour. Metal, wood and fish goods are made from their town's stores, which the townsfolk fill: Vespar's fisher, the woodcutters of Skara and Mynoc, and Mynoc's ore runs to the forge yard. Without stores a shelf comes back only at a trickle. Abeerdoom and the Quay are supplied from afar.
+- The counter shows how many are left ("3 left", "last stock", "sold out").
+- Server: `server/src/world/market.ts` (the game's `SIM.mkt*` rules), living system `market` (shelves and the towns' stores, saved every minute; Mynoc's ore piles are now saved with it). The merchant's cargo and raids on it wait on the travelling merchant (Living World step 7).
+- Tests: `tests/server/unit/market.test.ts`.
+
 ## v0.229 — The law online, parts 3b and 3c: areas, effects, pets and summons against people
 
 Everything that harms by touch or by blast, and every pet and summon, now reaches other characters online under the law (`docs/design/PVP_LAW.md` parts 3b and 3c).
