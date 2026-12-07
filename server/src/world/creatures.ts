@@ -945,7 +945,7 @@ export class Population {
     if (this.host.greenhandNote) this.host.greenhandNote(c, p);
     return true;
   }
-  hurt(c: Creature, dmg: number, from: PlayerView): boolean {
+  hurt(c: Creature, dmg: number, from: PlayerView, turn = true): boolean {   // turn false: a blow it cannot answer (a town guard's, MP-04-03b): it keeps on whom it was after
     if (c.dead) return false;
     if (c.pet && this.host.petHurt) return this.host.petHurt(c, dmg, from);   // the PvP law, part 3c: a pet is its owner's, never the wild's
     c.lastHurt = this.t; c.seenAt = this.t;
@@ -961,6 +961,7 @@ export class Population {
       if (c.state !== 'flee') { c.fleeT0 = this.t; c.fleeUntil = this.t + 5 + this.rng() * 3; }
       c.state = 'flee'; c.threat = from.nid; c.target = 0; c.why = d.temper === 'timid' ? 'hurt and frightened' : 'badly wounded (' + Math.round(c.hp / c.max * 100) + '%)'; return false;
     }
+    if (!turn) return false;
     if (this.setOn(c)) return false;   // MP-05-08c (game.js damageMon): a provoked creature keeps to its foe until the song wears off
     if (c.state !== 'tele' && c.state !== 'rec') { if (c.trip && c.state !== 'stalk') c.anchor = { x: c.s.x, y: c.s.y }; c.state = 'stalk'; c.target = from.nid; c.why = 'attacked'; this.callPack(c, from); }
     else if (!c.target) c.target = from.nid;
