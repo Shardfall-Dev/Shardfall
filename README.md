@@ -186,6 +186,17 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the travelling merchant (MP-04-01b)
+
+Tobin the travelling merchant and Hale, his caravan guard, now walk the cart road between Mynoc and Vespar online, in every realm, with or without anyone watching (Living World step 7, `docs/server/MERCHANT.md`).
+
+- An hour of game time at each market (asleep at night, a meal at noon), then, by day, out along the road with a cart of up to six of his goods worth about 160 gold ("On to Vespar!"). He walks at the offline pace and hurries past a hostile creature in sight; Hale keeps a step behind him and stands beside his stall.
+- Arriving ("Fresh goods from the road!"), his cargo goes onto the shelves of the town's shops that sell those goods (the living market), and a quarter of its worth into his purse.
+- The cart road is the game's own, exported once by `tools/export-world.py` (`server/data/townsfolk.json` `trader`: 641 m one way, 648 m back, checked walkable with every door shut), so the server needs no long search.
+- Saved as the living system `merchant` (where he is on the road, his hour, purse and cargo); a restart catches up the time away and he arrives if it was long enough. Tapping him on the road or Hale gets the offline lines.
+- Not yet: raids on his cargo by Brigand's Rest, striking him or Hale, and trading at his stall.
+- Server: `server/src/world/merchant.ts`; tests `tests/server/unit/merchant.test.ts`.
+
 ## vNEXT — Online: the living market (MP-04-01)
 
 Online shops now keep real shelves, as the offline market does (Living World step 2, `docs/server/MARKET.md`).
@@ -194,7 +205,7 @@ Online shops now keep real shelves, as the offline market does (Living World ste
 - Selling a good the keeper sells puts it on the shelf and is paid on the same curve (a glut pays less, a shortage a little more). The keeper's gold is still the D-03 purse.
 - Shelves restock on the world clock, a quarter of their target a game hour. Metal, wood and fish goods are made from their town's stores, which the townsfolk fill: Vespar's fisher, the woodcutters of Skara and Mynoc, and Mynoc's ore runs to the forge yard. Without stores a shelf comes back only at a trickle. Abeerdoom and the Quay are supplied from afar.
 - The counter shows how many are left ("3 left", "last stock", "sold out").
-- Server: `server/src/world/market.ts` (the game's `SIM.mkt*` rules), living system `market` (shelves and the towns' stores, saved every minute; Mynoc's ore piles are now saved with it). The merchant's cargo and raids on it wait on the travelling merchant (Living World step 7).
+- Server: `server/src/world/market.ts` (the game's `SIM.mkt*` rules), living system `market` (shelves and the towns' stores, saved every minute; Mynoc's ore piles are now saved with it). The travelling merchant's cargo arrives since MP-04-01b; raids on it are still to come.
 - Tests: `tests/server/unit/market.test.ts`.
 
 ## v0.229 — The law online, parts 3b and 3c: areas, effects, pets and summons against people

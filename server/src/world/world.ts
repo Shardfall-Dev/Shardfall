@@ -3808,7 +3808,7 @@ export class World {
       now: () => this.now, hour: () => clock.hour(), hourSeconds: () => clock.dayMinutes * 60 / 24, day: () => clock.day ? clock.day() : Math.floor(this.now / (clock.dayMinutes * 60)), world: r => this.worldOf(r), nextNid: () => this.nextNid++, place: f => this.place(f),
       seen: (r, x, y) => { for (const a of this.actors.values()) if (a.realmId === r && (a.s.x - x) ** 2 + (a.s.y - y) ** 2 <= R2) return true; return false; },
       door: (r, i, open, f) => this.folkDoor(r, i, open, f),
-      told: (f, say, swing) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; if (f.seated) m.sit = 1; if (swing) m.swing = 1; if (f.d.prof === 'carter') m.cart = f.carry;   /* MP-04-02f */ for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },   // MP-04-02c: sit, on an inn chair
+      told: (f, say, swing) => { const m: Record<string, unknown> = say ? { nid: f.nid, act: f.act, doing: f.doing, say } : { nid: f.nid, act: f.act, doing: f.doing }; if (f.seated) m.sit = 1; if (swing) m.swing = 1; if (f.d.prof === 'carter') m.cart = f.carry;   /* MP-04-02f */ if (f.d.prof === 'trader') { const mm = this.folk.get(f.realmId)?.merchant; if (mm && mm.st.dest) m.dest = mm.st.dest; }   /* MP-04-01b */ for (const v of this.actors.values()) if (v.viewing && v.realmId === f.realmId && v.known.has(f)) this.sink(v, 'folk', m); },   // MP-04-02c: sit, on an inn chair
       /* MP-04-02b (game.js lifeDanger): the nearest live creature, not a pet, that would fight a citizen, within r and in sight */
       danger: (r, x, y, rad) => {
         const pop = this.populations.get(r); if (!pop) return null; let best: Creature | null = null, bd = rad;
@@ -3818,7 +3818,10 @@ export class World {
       hears: (r, x, y, rad) => { let n = false; this.near(r, x, y, rad, b => { if (b.kind === 'player' && !(b as Actor).ghost) n = true; }); return n; },
       stroke: (r, x, y, skill, rad) => this.folkStroke(r, x, y, skill, rad),
       piles: () => { const m = this.marketOf(realmId); return m ? m.stores.mynoc as any : null; },   // MP-04-01: Mynoc's piles are the market's stores
-      sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); } }, walk);
+      sold: (town, item, q) => { const m = this.marketOf(realmId); if (m) m.store(town, item, q); },
+      /* MP-04-01b: the travelling merchant (server/src/world/merchant.ts) unloads onto the town's shelves, at the build's prices */
+      ...(this.eco && this.SF ? { deliver: (town: string, cargo: { id: string; qty: number }[]) => { const m = this.marketOf(realmId); return m ? m.deliver(this.shopPosts(), town, cargo) : 0; },
+        prices: () => this.eco!.prices, validItem: (id: string) => !!this.SF.ITEMS[id], rng: this.creatureOpts.sim.stream((this.creatureOpts.seed ?? 2026) + 23, 'merchant:' + realmId) } : {}) }, walk);
     this.folk.set(realmId, t); this.stats.townsfolk = [...this.folk.values()].reduce((n, x) => n + x.list.length, 0);
   }
   /* MP-04-02d (townlife.js lifeGather): a townsperson's stroke at work takes one from the nearest stocked rock face or tree of the
