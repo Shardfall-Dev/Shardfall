@@ -15,16 +15,34 @@
    · creatures too (MP-04-03b, npcThreat): a creature fighting a character, a pet or a townsperson (stalking it, winding up or
      recovering from a blow), or one hostile to townsfolk within 5 m of the guard, inside his town and in his sight, is his foe
      before any grey or red; he only looks for one where a character could see him (nothing is fought for nobody).
+   · Abeerdoom's shifts (MP-04-03c, src/abeerdoom-life.js ablGuardThink): the eight patrol guards, a day and a night one at each of
+     four sites (castle gate, Crown Bridge, East Gate, Exchange Square). On shift (from 06:00 or 18:00 with his own seeded offset; the
+     relief sets out 0.12 h early) a guard walks his site's round point by point (exported legs, the game's own search) and stands
+     at each point 6 s by day, 11 s by night, plus his own pause; off shift he rests in the barracks or the Watch House. The relief
+     walks from there to the post and stands 8 s before his first round; the old shift finishes his round to the post, waits there
+     for the relief (handing over within 5 m: "Post is mine. Go and rest." / "All quiet at the …", heard by a character within
+     16 m) or 150 s at most, and walks back to rest. They walk at the townsfolk's pace (SF.WALK × .55, lifeGo), opening a shut
+     door in their way and closing it behind them; where nobody sees either end of a walk they are simply there (as the
+     townsfolk, docs/server/TOWNSFOLK.md), so the hour alone says where they stand. A fight comes first, as for every guard;
+     after it he walks straight back to the nearest point of the walk he was on and carries on.
    Differences from offline, on purpose: online guards are not targets (nobody can strike or kill one; the classic watch could not be
    fought either), so a creature he strikes does not turn on him (offline one often did) and keeps on whom it was after; and
-   Abeerdoom's guards stand their posts rather than walking their shift routes.
-   Live state only, nothing saved: a restart puts every guard at his post. */
+   a shift guard on his way to the post walks to it and then starts his round there (offline he walked on to the route point his id
+   picked, then round).
+   Live state only, nothing saved: a restart puts every guard where the hour says (a fixed one at his post, a shift guard at a
+   point of his round or at rest). */
 import COL = require('../../../shared/collision');
 import MV = require('../../../shared/movement');
 
 export type Post = [number, number, string, string];   // [x, y, town, name]
 export interface Jur { c?: [number, number]; r?: number; box?: [number, number, number, number]; k?: number; holes?: [number, number, number, number][] }
-export interface WatchData { posts: Post[]; jur: Record<string, Jur>; sight: number; call: number; wide: number; witness: number }
+/* MP-04-03c: Abeerdoom's patrol sites and shift guards (src/online.js onShiftSource). A site's legs[j] walks route[j] → route[j + 1]
+   (cyclic); route[0] is the post where the shift changes. A shift: i, the guard's row in posts; k 0 day, 1 night; off, his seeded
+   offset in hours; wp, the route point a resume puts him at; pause, seconds he adds at each point; rest, his spot off shift; out
+   and back, the walks rest → post and post → rest. */
+export interface WatchSite { id: string; n: string; route: [number, number][]; legs: [number, number][][] }
+export interface WatchShift { i: number; site: number; k: number; off: number; wp: number; pause: number; rest: [number, number]; out: [number, number][]; back: [number, number][] }
+export interface WatchData { posts: Post[]; jur: Record<string, Jur>; sight: number; call: number; wide: number; witness: number; day?: [number, number]; sites?: WatchSite[]; shifts?: WatchShift[] }
 
 export const WATCH = {
   scan: .5,          // seconds between two looks for a grey or red in sight (guardFightTick)
@@ -37,6 +55,31 @@ export const WATCH = {
   wideTown: 'abeerdoom',
   cryGap: 6,         // seconds between two "Guards!" from one character (game.js lawCallOut)
 };
+/* MP-04-03c: Abeerdoom's shifts (src/abeerdoom-life.js ablOnShift, ablGuardThink; townlife.js lifeGo, lifeNight) */
+export const SHIFT = {
+  early: .12,        // game hours the relief sets out before his shift
+  hours: 12,
+  pace: .55,         // walking at SF.WALK × .55, as all town life (lifeGo)
+  waitDay: 6, waitNight: 11,   // seconds at a point of the round, plus his own pause
+  settle: 8,         // seconds the relief stands at the post before his first round
+  handover: 5,       // the relief this close to the old shift, at the post: the handover
+  atPost: 2.6,       // the old shift counts as at the post this close
+  giveUp: 150,       // seconds the old shift waits for the relief at most
+  hear: 16,          // a character this close hears the handover
+  arrive: .35,       // a waypoint is reached this close
+  doorReach: 1.4, doorClose: 2.2,   // a shut door this close in the way is opened, and closed this far past it (townsfolk.ts)
+  stuckS: 1.5,       // no ground gained for this long: sidestep; six times: on to the next point
+};
+const nightAt = (h: number) => h >= 19 || h < 6;   // townlife.js lifeNight
+const ablTo = (a: number, b: number) => ((b - a) % 24 + 24) % 24;
+/* a shift guard's walk and where he is in his day: 'off' at rest, 'out' to the post, 'on' his round, 'hold' finishing the round to
+   the post and waiting for the relief there, 'back' to rest */
+export interface ShiftState {
+  d: WatchShift; site: WatchSite; st: 'off' | 'out' | 'on' | 'hold' | 'back';
+  wp: number;                        // on the round: the point he stands at or walks from
+  path: [number, number][] | null; pi: number;   // the walk he is on and the point he walks to
+  waitUntil: number; offAt: number; opened: number[]; prog: { t: number; d: number }; stuck: number; strayed: boolean;
+}
 /* a creature hostile to townsfolk this close to a guard is a threat even when it fights nobody (npcThreat: dist < 5) */
 export const GUARD_CLOSE = 5;
 /* the guard's fighting profile (src/npcfight.js NPC_FIGHT.guard) */
@@ -62,6 +105,7 @@ export interface Guard {
   post: { x: number; y: number }; town: string; name: string;
   foe: string | null; foeSeen: number; scanAt: number; sw: any;
   beast: number;   // MP-04-03b: the creature (nid) he is fighting, 0: none; never both a foe and a beast
+  sh?: ShiftState;   // MP-04-03c: an Abeerdoom shift guard
 }
 /* a creature a guard may fight: where it stands */
 export interface Beast { nid: number; x: number; y: number }
@@ -84,6 +128,11 @@ export interface WatchHost {
   threats(g: Guard, r: number): Beast[];
   beast(realmId: string, nid: number): Beast | null;
   strikeBeast(g: Guard, nid: number, d: number): void;
+  /* MP-04-03c: the world clock's hour (null: no clock, the shift guards stand their posts), a character within r of the point, and a
+     door opened or closed by a guard (false: refused) */
+  hour?(): number | null;
+  hears?(realmId: string, x: number, y: number, r: number): boolean;
+  door?(realmId: string, i: number, open: boolean, g: Guard): boolean;
 }
 
 const LINES = {
@@ -94,13 +143,24 @@ const LINES = {
 
 export class Watch {
   readonly list: Guard[] = [];
-  stats = { engaged: 0, calls: 0, answered: 0, lost: 0, beasts: 0 };
+  stats = { engaged: 0, calls: 0, answered: 0, lost: 0, beasts: 0, handovers: 0, relieved: 0, rounds: 0, jumps: 0, doors: 0 };
   constructor(readonly realmId: string, readonly d: WatchData, readonly host: WatchHost, readonly walk: number) {
-    for (const [x, y, town, name] of d.posts) {
+    const shiftOf = new Map<number, WatchShift>(), h = host.hour ? host.hour() : null;
+    if (h !== null && d.sites && d.shifts) for (const sh of d.shifts) if (d.sites[sh.site] && d.posts[sh.i]) shiftOf.set(sh.i, sh);
+    d.posts.forEach(([x, y, town, name], i) => {
       const g: Guard = { kind: 'guard', nid: host.nextNid(), realmId, s: { x, y, sect: 0 }, speed: 0, changed: false, cell: -1, slot: -1, post: { x, y }, town, name, foe: null, foeSeen: 0, scanAt: 0, sw: null, beast: 0 };
+      const sh = shiftOf.get(i); if (sh) this.resume(g, sh, h!);
       this.list.push(g); host.place(g);
-    }
+    });
   }
+  /* ablResume: on shift, at the route point his id picks; off, at rest. Nothing saved: the hour alone says where he is */
+  private resume(g: Guard, d: WatchShift, h: number) {
+    const site = this.d.sites![d.site], on = this.onShift(d, h), n = site.route.length, wp = d.wp % n;
+    g.sh = { d, site, st: on ? 'on' : 'off', wp, path: null, pi: 0, waitUntil: 0, offAt: 0, opened: [], prog: { t: 0, d: Infinity }, stuck: 0, strayed: false };
+    const [x, y] = on ? site.route[wp] : d.rest; g.s.x = x; g.s.y = y; g.post = { x: site.route[0][0], y: site.route[0][1] };
+  }
+  /* ablOnShift: is this guard's shift due to be at the post at hour h? */
+  onShift(d: WatchShift, h: number) { const day = this.d.day || [6, 18]; return ablTo(day[d.k] + d.off - SHIFT.early, h) < SHIFT.hours; }
   /* the guard goes for o (npcEngage): the first time, his line overhead */
   engage(g: Guard, o: Offender): boolean {
     if (!inJur(this.d.jur[g.town], o.x, o.y)) return false;
@@ -148,6 +208,7 @@ export class Watch {
     }
     g.speed = 0;
     if (g.foe || g.beast) {
+      if (g.sh) g.sh.strayed = true;   // off his walk: back to it after the fight
       const o = g.foe ? H.offender(this.realmId, g.foe) : null, b = g.beast ? H.beast(this.realmId, g.beast) : null, at = o || b;
       const d = at ? Math.hypot(at.x - g.s.x, at.y - g.s.y) : Infinity;
       const lost = !at || !inJur(J, at.x, at.y, WATCH.letGo) || d > this.d.sight * WATCH.farMul;
@@ -157,7 +218,8 @@ export class Watch {
       else if (d > H.reach() * WATCH.reachMul || !sees) this.walkTo(g, at!.x, at!.y, dt);
       else { this.face(g, at!.x - g.s.x, at!.y - g.s.y); if (o) H.strike(g, o, d); else H.strikeBeast(g, b!.nid, d); }
     }
-    if (!g.foe && !g.beast) {   // back to the post
+    if (!g.foe && !g.beast && g.sh) this.shiftStep(g, g.sh, dt);
+    else if (!g.foe && !g.beast) {   // back to the post
       const d = Math.hypot(g.post.x - g.s.x, g.post.y - g.s.y);
       if (d > WATCH.home) {
         if (!H.seen(this.realmId, g.s.x, g.s.y) && !H.seen(this.realmId, g.post.x, g.post.y)) { g.s.x = g.post.x; g.s.y = g.post.y; }
@@ -166,6 +228,87 @@ export class Watch {
     }
     g.changed = g.s.x !== x0 || g.s.y !== y0 || g.s.sect !== s0 || (g.speed === 0) !== (sp0 === 0);
     if (g.s.x !== x0 || g.s.y !== y0) H.place(g);
+  }
+  /* ---------- MP-04-03c: a shift guard's day (src/abeerdoom-life.js ablGuardThink) ---------- */
+  private shiftStep(g: Guard, S: ShiftState, dt: number) {
+    const H = this.host, now = H.now(), h = H.hour ? H.hour() : null; if (h === null) return;
+    const on = this.onShift(S.d, h), route = S.site.route, n = route.length;
+    if (S.strayed) { S.strayed = false; if (S.path) this.rejoin(g, S); else if (S.st === 'off' || S.st === 'back') this.begin(g, S, 'back', [[g.s.x, g.s.y], S.d.rest]); else this.begin(g, S, S.st, [[g.s.x, g.s.y], route[S.st === 'out' ? 0 : S.wp]]); }
+    if (S.path && !this.follow(g, S, dt)) return;   // still walking
+    switch (S.st) {
+      case 'off': if (on) this.begin(g, S, 'out', S.d.out); return;
+      case 'back': S.st = 'off'; return;
+      case 'out': S.st = 'on'; S.wp = 0; S.waitUntil = now + SHIFT.settle; return;   // at the post: a few seconds before the first round
+      case 'on': {
+        if (!on) { S.st = 'hold'; S.offAt = now; S.waitUntil = 0; return; }
+        if (!S.waitUntil) { S.waitUntil = now + (nightAt(h) ? SHIFT.waitNight : SHIFT.waitDay) + S.d.pause; return; }   // just arrived at a point
+        if (now < S.waitUntil) return;
+        const j = S.wp; S.wp = (j + 1) % n; if (!S.wp) this.stats.rounds++;
+        this.begin(g, S, 'on', S.site.legs[j]); return;
+      }
+      case 'hold': {
+        if (S.wp !== 0) { const j = S.wp; S.wp = (j + 1) % n; this.begin(g, S, 'hold', S.site.legs[j]); return; }   // on along the round to the post
+        const P = route[0], atPost = Math.hypot(P[0] - g.s.x, P[1] - g.s.y) < SHIFT.atPost;
+        const rel = this.list.find(o => o !== g && o.sh && o.sh.site === S.site && o.sh.st === 'on' && !o.sh.path && this.onShift(o.sh.d, h) && Math.hypot(o.s.x - g.s.x, o.s.y - g.s.y) < SHIFT.handover);
+        if (rel && atPost) {
+          this.stats.handovers++;
+          if (H.hears && H.hears(this.realmId, g.s.x, g.s.y, SHIFT.hear)) { H.told(rel, 'Post is mine. Go and rest.'); H.told(g, 'All quiet at the ' + S.site.n + '.'); }
+          this.begin(g, S, 'back', S.d.back); return;
+        }
+        if (now - S.offAt > SHIFT.giveUp) { this.stats.relieved++; this.begin(g, S, 'back', S.d.back); return; }
+        if (!atPost) this.begin(g, S, 'hold', [[g.s.x, g.s.y], P]);
+        return;
+      }
+    }
+  }
+  /* set out on a walk (its first point is where it starts); where nobody sees him or its end, he is simply there */
+  private begin(g: Guard, S: ShiftState, st: ShiftState['st'], path: [number, number][]) {
+    S.st = st; S.waitUntil = 0; const end = path[path.length - 1];
+    if (!this.host.seen(this.realmId, g.s.x, g.s.y) && !this.host.seen(this.realmId, end[0], end[1])) { this.jump(g, S, end); return; }
+    S.path = path; S.pi = 1; S.stuck = 0; S.prog = { t: this.host.now(), d: Infinity };
+  }
+  private jump(g: Guard, S: ShiftState, p: [number, number]) {
+    S.path = null; this.stats.jumps++; g.s.x = p[0]; g.s.y = p[1]; this.closeDoors(g, S, 0);
+  }
+  /* after a fight: straight back to the nearest point of the walk he was on, then on along it */
+  private rejoin(g: Guard, S: ShiftState) {
+    const p = S.path!; let best = p.length - 1, bd = Infinity;
+    for (let i = 1; i < p.length; i++) { const d = Math.hypot(p[i][0] - g.s.x, p[i][1] - g.s.y); if (d < bd) { bd = d; best = i; } }
+    S.path = ([[g.s.x, g.s.y]] as [number, number][]).concat(p.slice(best)); S.pi = 1; S.stuck = 0; S.prog = { t: this.host.now(), d: Infinity };
+  }
+  /* one tick along the walk: true once he is at its end */
+  private follow(g: Guard, S: ShiftState, dt: number): boolean {
+    const H = this.host, path = S.path!, end = path[path.length - 1];
+    if (!H.seen(this.realmId, g.s.x, g.s.y) && !H.seen(this.realmId, end[0], end[1])) { this.jump(g, S, end); return true; }   // nobody sees: there
+    let [tx, ty] = path[S.pi], l = Math.hypot(tx - g.s.x, ty - g.s.y);
+    while (l < SHIFT.arrive) { if (S.pi >= path.length - 1) { S.path = null; this.closeDoors(g, S, SHIFT.doorClose); return true; } S.pi++; [tx, ty] = path[S.pi]; l = Math.hypot(tx - g.s.x, ty - g.s.y); }
+    const w = H.world(this.realmId), sp = Math.min(l, this.walk * SHIFT.pace * dt), dx = tx - g.s.x, dy = ty - g.s.y, x0 = g.s.x, y0 = g.s.y;
+    let mv = COL.moveBy(w, g.s, dx / l * sp, dy / l * sp);
+    if (mv < sp * .3) {
+      const di = this.shutDoorNear(w, g); if (di >= 0 && H.door && H.door(this.realmId, di, true, g)) { S.opened.push(di); this.stats.doors++; return false; }
+      const side = S.stuck % 2 ? 1 : -1; mv += COL.moveBy(w, g.s, -side * dy / l * sp, side * dx / l * sp);
+    }
+    g.speed = Math.hypot(g.s.x - x0, g.s.y - y0) / Math.max(dt, 1e-6); this.face(g, dx, dy);
+    if (S.opened.length) this.closeDoors(g, S, SHIFT.doorClose);
+    const now = H.now(), dw = Math.hypot(tx - g.s.x, ty - g.s.y);
+    if (now - S.prog.t >= SHIFT.stuckS) {
+      if (!(dw < S.prog.d - .3)) { S.stuck++; S.prog.t = now; if (S.stuck >= 6) { S.stuck = 0; S.prog.d = Infinity; if (S.pi < path.length - 1) S.pi++; else { S.path = null; return true; } } }   // wedged: on to the next point, or call the walk done
+      else { S.stuck = 0; S.prog = { t: now, d: dw }; }
+    }
+    return false;
+  }
+  private shutDoorNear(w: COL.World, g: Guard) {
+    let best = -1, bd = SHIFT.doorReach;
+    for (let i = 0; i < w.doors.length; i++) { if (COL.doorOpen(w, i)) continue; const [mx, my] = COL.doorMid(w.doors[i]); const d = Math.hypot(mx - g.s.x, my - g.s.y); if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  /* close the doors he opened once he is minD past them (the host refuses while anyone stands in the doorway) */
+  private closeDoors(g: Guard, S: ShiftState, minD: number) {
+    if (!S.opened.length) return; const w = this.host.world(this.realmId);
+    for (let k = S.opened.length - 1; k >= 0; k--) {
+      const i = S.opened[k], [mx, my] = COL.doorMid(w.doors[i]); if (Math.hypot(mx - g.s.x, my - g.s.y) <= minD) continue;
+      if (!COL.doorOpen(w, i) || !this.host.door || this.host.door(this.realmId, i, false, g)) S.opened.splice(k, 1);
+    }
   }
   /* game.js allyStep: straight at the point at a walk, sliding sideways round what stands in the way */
   private walkTo(g: Guard, tx: number, ty: number, dt: number) {

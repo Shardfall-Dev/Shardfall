@@ -179,7 +179,7 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/server/unit/chat.test.ts` — the chat rules and the `say` protocol message; `tests/server/realtime.test.ts` covers delivery by range and limits.
 - `tests/server/unit/living.test.ts`, `tests/server/living.test.ts` — Server Living World step 1: a realm alive with nobody online, the population through a restart (ids, places, spawner timers, time away, dice), settling, rejected rows, an unreadable database, epoch fencing; the second file runs it on PostgreSQL without a single client.
 - `tests/greenhand.test.js` — the Greenhand standing's pure rules (`shared/greenhand.js`): 5 hours, renouncing twice, damaged records are veterans, the harm and loot rules: `node tests/greenhand.test.js`
-- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.239.html`
+- `tests/greenhand-smoke/run.py` — the Greenhand standing in Chrome: green name, a hostile creature holds back until struck, death keeps the belongings and carries the ghost, another's kill waits two minutes, no attacking the innocent, renouncing, the time running out, reload, old saves are veterans: `python3 tests/greenhand-smoke/run.py Shardfall_v0.240.html`
 - `tests/nameplate-smoke/run.py` — overhead names in Chrome: every drawn actor named with nothing selected, measured heights (rat, person, troll, boss), notoriety, hostility and ownership colours and tags, zoom, six overlapping rats, deterministic layout, selection, hidden / invisible / not drawn, ghost, Menu → Names, phone portrait and landscape, save and reload: `python3 tests/nameplate-smoke/run.py Shardfall_v0.113.html [chrome] [screenshot-dir]`
 - `tests/controls-smoke/run.py` — v0.82 movement and targeting in Chrome: the one world speed constant (walk 4.1, run 5.3 tiles a second, shared with the online step), sprint drain 5 a second, holding the right mouse button walks toward the pointer (Shift runs, the pointer steers, release stops, no browser menu over the world, no drift on your own feet), keyboard walking, left click still selects, and the red outline on the creature you attack (a selected one keeps its ring only; name height still measured): `python3 tests/controls-smoke/run.py Shardfall_v0.113.html`
 - `tests/gm-smoke/clips.py` — gear graphics beyond idle (Stage 6b) in Chrome: every weapon, armour set, clip, direction and body through the real renderer; art gaps graded against `tests/gm-smoke/clips_baseline.json`: `python3 tests/gm-smoke/clips.py Shardfall_v0.131.html [chrome] [--shots DIR] [--update-baseline]`
@@ -194,6 +194,17 @@ Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now live off their hunting onl
 - In town they sell the loot to their town's keepers, paid from the shop purses (only what a purse holds), and the goods go onto the shelves; they buy bandages, arrows, draughts and reagents off the shelves at today's prices, and the price goes into the keepers' purses. They bank what they do not need.
 - One that falls leaves everything it carried on its body, and comes back with only its bank to buy supplies again.
 - The economy journal records the gold they take off the ground as a new sink, `scavenge` (it was decaying in the remains before); it is back as loot when one dies.
+
+## v0.240 — Online: Abeerdoom's guards walk their shifts (MP-04-03c)
+
+Abeerdoom's eight patrol guards now keep their shifts online, as they do offline (`src/abeerdoom-life.js`, `server/src/world/watch.ts`).
+
+- A day and a night guard at each of four sites (castle gate, Crown Bridge, East Gate, Exchange Square). On shift a guard walks his site's round point by point, standing a few seconds at each (longer by night); off shift he rests in the barracks or the Watch House.
+- At the change of shift the relief walks from the barracks to the post, the old shift finishes his round to the post and waits there, they hand over ("Post is mine. Go and rest." / "All quiet at the castle gate."), and he walks back to rest. If the relief does not come within 150 s he goes anyway.
+- They walk at the townsfolk's pace and open and close the doors in their way. Where nobody sees them they are simply where the hour puts them, so nothing is saved and a restart needs no catch-up.
+- A fight comes first, as for every guard; afterwards he walks back to the walk he was on.
+- The rounds and walks are exported from the build (`tools/export-world.py`, `server/data/resources.json` `watch.sites` and `watch.shifts`), searched on the ground the server walks; the export fails if any point of them cannot be stood on.
+- No protocol or save change. Tests: `tests/server/unit/watch-shifts.test.ts`.
 
 ## v0.239 — Online: the wandering adventurers (MP-04-04d)
 
