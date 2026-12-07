@@ -186,6 +186,16 @@ Progress saves to the browser's local storage. If a save cannot be read, the sta
 - `tests/los-smoke/run.py` — line of sight in Chrome through real mouse, touch and key events at desktop and phone sizes: a held spell (at a creature and at the ground), a bow shot, the Attack button's aim assist and the Q target cycle are refused behind a wall and work in the open, with the wall both placed by the test and a real building wall found in the world: `python3 tests/los-smoke/run.py Shardfall_v0.120.html`
 - `tests/painted-smoke/run.py` — painted candidates in Chrome: flag off untouched, strict and bodies modes, fallbacks, equip/unequip, NPCs on the same path, save/reload, atlas preview, phone: `python3 tests/painted-smoke/run.py Shardfall_v0.113.html [chrome] [--shots DIR]`
 
+## vNEXT — Online: the adventurers learn, mend their kit, walk back as ghosts and move between towns (MP-04-04e, part 2)
+
+Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now grow and travel online (`docs/server/ADVENTURERS.md` "Wear, learning, death and moving on").
+
+- They learn their skills and stats from their own blows, bandages and spells, as offline, and keep what they learned.
+- Their weapons and armour wear in fights; in town they have them mended, and the price goes to the town's smith (up to the shop purse's cap).
+- One that falls leaves a ghost that walks to the nearest healer, rises at a quarter of its health and goes back for its body and kit. A body that is gone means buying the kit again from its bank.
+- Every few trips, or when its town has no game, one of Mynoc's or Vespar's adventurers walks the road to the other town and lives and hunts there (Moonglen is an island and keeps its own two).
+- `tools/export-world.py` now writes the roads between the adventurers' towns into `server/data/townsfolk.json` (`advTowns`).
+
 ## v0.241 — Online: the adventurers loot, trade and bank (MP-04-04e, part 1)
 
 Aldric, Brenna, Corvin, Dara, Elsbeth and Fenwick now live off their hunting online (`docs/server/ADVENTURERS.md` "Loot, market and bank").

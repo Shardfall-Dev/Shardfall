@@ -348,6 +348,7 @@ function onWorldSource() {
     folkStoreys: onFolkStoreys,     // MP-04-02e: the upper floors' stairs, for the townsfolk who sleep upstairs
     trader: onTraderSource,         // MP-04-01b: the travelling merchant, his markets and the cart road
     adventurers: onAdventurersSource,   // MP-04-04d: the wandering adventurers, their homes and hunting grounds
+    advTowns: onAdvTownsSource,         // MP-04-04e part 2: the roads between their towns, newcomers' homes
     folkLines: () => JSON.parse(JSON.stringify(LIFE_LINES)),
     townSpawns: () => Object.fromEntries(CR.TOWNS.map(t => [t.id, CR.townReady(t.id, { shrines: SHRINES, npcs: ANN.npcs, stand: (x, y) => canStand({ kind: 'player' }, x, y) })])) };
 }
@@ -578,6 +579,42 @@ function onAdventurersSource() {
     out.push({ id: e.actorId, name: e.name, style: A.key, town: A.town, courage: A.courage, body: A.body, cloth: A.D.cloth, home, grounds });
   }
   return out;
+}
+/* MP-04-04e part 2: moving on to another town (src/adventurers.js advThink 'On to …', §8 travelling between cities) for the server,
+   exported into townsfolk.json advTowns. Each adventurers' town's hub is its first adventurer's home; up to three homes for newcomers
+   stand beside it (a free straight step from it); each adventurer's way from its home to its town's hub and the road between every two
+   hubs ('a>b' with a before b) are searched once with the game's own search (navTo's passable ground, doors open) and string-pulled over
+   standable ground, as the cart road. A road the search cannot find is left out (nobody moves that way): Moonglen is an island, reached
+   by boat, so only Mynoc and Vespar have one between them. */
+function onAdvTownsSource() {
+  if (typeof ADV === 'undefined' || !ADV.list.length) return null;
+  const r2 = v => Math.round(v * 100) / 100, o = { doors: true }, pass = navPass(o), clear = navClear(pass, o);
+  const free = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) * 6)); for (let k = 0; k <= n; k++) if (!canStand({ kind: 'npc' }, p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n)) return false;
+    return clear(Math.floor(p[0]), Math.floor(p[1]), Math.floor(q[0]), Math.floor(q[1])); };
+  const way = (A, B, pad, nodes) => {
+    if (Math.hypot(A[0] - B[0], A[1] - B[1]) < .01) return [A, B.slice()];
+    if (free(A, B)) return [A, B];
+    const [sx, sy] = navSnap(Math.floor(A[0]), Math.floor(A[1])), [gx, gy] = navSnap(Math.floor(B[0]), Math.floor(B[1]));
+    const S = SIM.newSearch({ sx, sy, gx, gy, passable: pass, canStep: navCanStep(o), cost: navCost, minCost: .7, maxNodes: nodes, goalR: 1.5,
+      bounds: [Math.max(0, Math.min(sx, gx) - pad), Math.max(0, Math.min(sy, gy) - pad), Math.min(W - 1, Math.max(sx, gx) + pad), Math.min(H - 1, Math.max(sy, gy) + pad)] });
+    let st; do st = S.step(1e6); while (st === 'running');
+    if (st !== 'found') return null;
+    const pts = [A].concat(S.path.slice(1, -1).map(([x, y]) => [x + .5, y + .5]), [B]), path = [pts[0]]; let i0 = 0;
+    while (i0 < pts.length - 1) { let j = pts.length - 1; while (j > i0 + 1 && !free(pts[i0], pts[j])) j--; path.push(pts[j]); i0 = j; }
+    return path.map(([x, y]) => [r2(x), r2(y)]);
+  };
+  const advs = ADV.list.filter(e => e.adv && !e.adv.crim), hubs = {}, guests = {}, toHub = {}, roads = {};
+  for (const e of advs) if (!hubs[e.adv.town]) hubs[e.adv.town] = [r2(e.home.x), r2(e.home.y)];
+  const towns = Object.keys(hubs).sort();
+  for (const t of towns) {
+    const h = hubs[t], out = [];
+    for (let k = 0; k < 24 && out.length < 3; k++) { const ang = k * 2.39996, d = 1.4 + (k % 4) * .4, p = [r2(h[0] + Math.cos(ang) * d), r2(h[1] + Math.sin(ang) * d)];
+      if (free(h, p) && out.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 1) && advs.every(x => Math.hypot(x.home.x - p[0], x.home.y - p[1]) > 1)) out.push(p); }
+    guests[t] = out;
+  }
+  for (const e of advs) { const w = way([r2(e.home.x), r2(e.home.y)], hubs[e.adv.town], 30, 200000); if (w) toHub[e.actorId] = w; }
+  for (let i = 0; i < towns.length; i++) for (let j = i + 1; j < towns.length; j++) { const w = way(hubs[towns[i]], hubs[towns[j]], 60, 1500000); if (w) roads[towns[i] + '>' + towns[j]] = w; }
+  return { hubs, guests, toHub, roads };
 }
 /* the counters for the server (Server Economy v1), exported by tools/export-world.py: every banker and shopkeeper the offline
    game places (game.js populate, anniabreen.js, frontier.js) at the post they keep (where they work: a townsperson with a daily
@@ -1063,12 +1100,14 @@ function owFolkEnter(p, now) {
   /* MP-04-04d: a wandering adventurer wears its archetype's kit (advMake: SIM.ADV_STYLES' weapon, shield and armour) with its own look */
   if (p.role === 'adventurer' && p.style && SIM.ADV_STYLES[p.style]) { const D = SIM.ADV_STYLES[p.style]; e.advOn = p.style; e.equip = emptyEquip(); if (D.weapon) e.equip.weapon = advItem(D.weapon); if (D.shield) e.equip.shield = advItem(D.shield);
     for (const id of D.wear) { const s = SF.ITEMS[id] && SF.ITEMS[id].slot; if (s && !e.equip[s]) e.equip[s] = advItem(id); }
-    e._gLook = GEAR.npcLook(p.id || p.name, { body: p.look && p.look.body, cloth: p.look && p.look.cloth }); }
+    e._gLook = GEAR.npcLook(p.id || p.name, { body: p.look && p.look.body, cloth: p.look && p.look.cloth }); e._kit = e.equip; owAdvGhost(e, p.act === 'ghost'); }
   if (p.prof === 'trader') { e.stall = true; e.counter = 'shop'; }   // MP-04-01d: at a market he keeps a shop counter (the server says when it is open)
   if (p.prof === 'carter') { e.life.cart = p.cart || 0; Object.defineProperty(e, 'towing', { get() { const g = this.life && this.life.goal; return g && /^cart/.test(g.act) ? 'orecart' : null; } }); }   // MP-04-02f: the ore cart behind him (src/mynoc.js mynocTow), as offline
   ONW.remotes.set(p.nid, e); ents.push(e);
 }
-function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit;
+/* MP-04-04e part 2: a fallen adventurer's ghost walks to a healer (act 'ghost'): drawn as a ghost, its kit on its body */
+function owAdvGhost(e, g) { if (!e.advOn || !!e.ghost === g) return; e.ghost = g; e.equip = g ? emptyEquip() : e._kit; e._wdSig = null; }
+function owFolk(p) { const e = ONW.remotes.get(p.nid); if (!e || !e.folk) return; e.life.doing = p.doing; e.life.goal = { act: p.act }; e.seated = !!p.sit; owAdvGhost(e, p.act === 'ghost');
   if (e.stall && p.act === 'travel' && P.talkTo === e && ONW.counter) { closePanel(); ONW.counter = null; P.talkTo = null; }   // MP-04-01d: he packs up his stall
   if (p.cart !== undefined) e.life.cart = p.cart; if (p.dest) e.dest = p.dest; if (p.swing) { e.lunge = .001; if ((e.nid + Math.floor(GT)) % 9 === 0 && dist(e, P) < 16) sndAt('swing.hammer', e, { gain: .3 }); }   /* MP-04-02f: the ore cart's load, a recruit's swing at the drill */
   if (typeof p.say === 'string' && p.say) try { say(e, p.say); } catch (er) { } }   // MP-04-02b: a line overhead (a fright, a word at supper, Zzz); MP-04-02c: sit, at an inn's chair (src/npc3d.js draws the pose)

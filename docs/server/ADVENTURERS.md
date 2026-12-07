@@ -49,9 +49,8 @@ Living World step 6, part 4. The offline game's simulated players (`src/adventur
 
 - They are innocent people: a character's blow at one is a crime (the attacker turns grey, guards who see it come), a kill a
   murder count. They fight back in self-defence while the law gives them the right (the attacker's aggression record).
-- At 0 health one dies: a body with what it wore (weapon, shield, armour), what it carried and its purse, loot rights as an innocent's
-  body; it is back at its home ten minutes later (`SIM.NPCD_CFG`, where nobody watches it happen if that can be helped), whole and
-  kitted out again. Offline the ghost walks to a healer and goes back for its body (MP-04-04e).
+- At 0 health one dies: a body with what it wore (weapon, shield, armour, worn as they were), what it carried and its purse, loot
+  rights as an innocent's body. Its ghost walks to a healer and goes back for its body (MP-04-04e part 2, below).
 
 ## Saved
 
@@ -94,9 +93,51 @@ The game's own town life for them (`src/adventurers.js` `advLoot`, `advTown`, `a
 
 The 25-minute nobody-online test sees about 65 lootings, 370 gold of loot sold to the purses and 300 gold of supplies bought.
 
+## Wear, learning, death and moving on (MP-04-04e, part 2)
+
+The offline adventurer's own body, ghost and travels (`src/adventurers.js` `advLearn`, `advCheck`, `advWorst`, `advRepair`,
+`advRekit`, `advDies`, `advGhostTick`, `advResurrect`, `advReclaim`, `advThink` "On to …"):
+
+- **Its own body.** Each adventurer keeps one character (`Fighter.ch`, made once by world.ts `npcCh` from `SIM.ADV_STYLES`: stats,
+  skills, the worn kit), so every blow resolver call learns and wears on it as for you. Its stats carry no locks, so every stat may
+  rise, as offline. Health follows Strength (checked about once a second).
+- **Learning.** A swing learns its weapon skill, a landed one Tactics and Anatomy; a creature's blow Parrying (all in the blow
+  resolver); a bandage Healing and Anatomy (`advTendTick`); a cast Magery in its circle's window, an attack spell Evaluating
+  Intelligence (`advPrepTick`). A fight settled with nobody near teaches and wears what its blows would (world.ts `advSettleBlows`:
+  each blow it landed one weapon-skill use at the fight's hit chance, Tactics, Anatomy and weapon wear; each blow it took 0.2 off a piece
+  of its armour). The skill engine is the shared one (cap 700, gains by the classic check). `stats.gains` counts tenths. In the 25-minute
+  nobody-online test: about 100 tenths learned, 9 repairs, 3 deaths, 3 risings, 2 bodies reclaimed and 4 moves.
+- **Wear and repairs.** Blows wear its weapon (25 / its durability a hit), the struck piece of armour and a parrying shield, as yours;
+  a broken weapon fights as fists. The worst piece under 55 % sends it home (`SIM.advChoose` "gear needs repair"); in town every piece
+  under 95 % is mended whole at (missing share) × price × 0.4 each, as far as purse and bank allow, and the price goes to its town's
+  smith (else armourer, else tinker) up to the purse's cap (D-03: the rest leaves). Moonglen has none: there it is paid outside. One it
+  cannot pay for is not tried again for 120 s (`skip.repair`).
+- **The ghost's walk.** Its ghost stays in the world (`act: 'ghost'`, drawn as a ghost without its kit; it cannot be struck) and walks to
+  the nearest healer (economy.json's healer posts) at `SF.WALK × .7`; within 2.4 m it is raised at a quarter of its health and a fifth of
+  its mana. After `ADV_CFG.ghostWait` (240 s) one that nobody sees is simply beside the healer, as offline. Then it goes back for its
+  body (resting in town first when raised near home under 90 % health): within 2 m it takes everything off it (kit back on, the rest
+  into its pack, supplies and purse: journal `scavenge` with `own: true`, as its loot was). It gives up after 150 s out of reach; the
+  body stays for anyone.
+- **A lost body.** Looted bare, decayed or given up: home, and in town it buys the missing pieces of its archetype's kit again, one an
+  errand, most important first, off its town's shelves where a keeper deals in it (the price into the purse) or from outside at the list
+  price, from purse and bank (`advRekit`).
+- **Moving on.** Setting out from town, every third trip home one time in two, or after two outings in a row without a kill, one moves on
+  to another adventurers' town it has a road to: from its home to the town's hub, along the road, to its home there (its own; a
+  newcomer's beside the hub, hunting the hub adventurer's grounds and trading at that town's counters). `tools/export-world.py` writes
+  `townsfolk.json` `advTowns` (`src/online.js onAdvTownsSource`): each town's hub (its first adventurer's home), up to three
+  newcomers' homes, each adventurer's way to its hub and the roads between hubs, searched once and checked walkable with every door
+  shut. **Moonglen is an island** (boats to Vespar): the search finds no road, so Dara and Elsbeth stay and nobody moves there; only
+  Mynoc and Vespar trade adventurers (639 m). On the road it fights only what is on it; a flight runs on along the road.
+- **Saved** with the living system `adventurers` (same version; rows from part 1 load as they were made): its town and home, a journey
+  (rebuilt from where it was going), its body while it lies there, skills (tenths), stats, its kit with wear, outings without a kill. A
+  ghost comes back a ghost and walks on. A newcomer's home that is not one of the town's, an unknown piece or a piece in the wrong slot
+  is dropped.
+
+The client (`src/online.js owAdvGhost`) draws a ghost adventurer translucent and bare; when it rises it is shown with its kit again
+(the exact pieces it has are not sent).
+
 ## Not yet (MP-04-04e, later parts)
 
-Repairs and wear, skill gains, moving on to another town, the ghost's walk back to its body (and buying lost kit back from the
-bank), the outlaws of the Ashfen camp (Vesk and Mott), dungeon expeditions, and the healer tending hurt townsfolk.
+The outlaws of the Ashfen camp (Vesk and Mott), dungeon expeditions, the healer tending hurt townsfolk, boats to Moonglen.
 
-Tests: `tests/server/unit/adventurers.test.ts`, `tests/server/unit/adventurer-trade.test.ts`.
+Tests: `tests/server/unit/adventurers.test.ts`, `tests/server/unit/adventurer-trade.test.ts`, `tests/server/unit/adventurer-life.test.ts`.

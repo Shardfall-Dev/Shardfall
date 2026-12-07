@@ -69,7 +69,8 @@ export const NPC_FIGHT: Record<'trader' | 'guard', FightProfile> = {
   trader: { str: 50, dex: 50, int: 40, hp: 1, weapon: 'dagger', skills: { fencing: 35, tactics: 30, wrestling: 30 }, wear: ['shirt', 'trousers', 'boots'] },
   guard: { str: 85, dex: 70, int: 40, hp: 1.6, weapon: 'glaive', skills: { swordsmanship: 90, tactics: 90, anatomy: 70, parrying: 60, wrestling: 60 }, wear: ['chain_coif', 'chain_tunic', 'chain_leggings', 'boots'] } };
 /* one of the two as a combatant: health, death (the world clock second he died, null alive), his foe (Hale) and swing timer */
-export interface Fighter { f: Folk; prof: 'trader' | 'guard' | 'adventurer'; style?: string; hp: number; max: number; dead: number | null; lastHit: number; foe: number; helpAt: number; sw: { t: number; ready: boolean } }
+export interface Fighter { f: Folk; prof: 'trader' | 'guard' | 'adventurer'; style?: string; hp: number; max: number; dead: number | null; lastHit: number; foe: number; helpAt: number; sw: { t: number; ready: boolean };
+  ch?: any }   // MP-04-04e: an adventurer's own body (skills, stats, worn kit), kept between blows so it learns and wears
 /* who struck: a creature (raider: one of the raid on him; raiders: how many of the raid are on him) or a character */
 export interface Blow { nid: number; name: string; creature: boolean; raider: boolean; raiders: number; id?: string }
 export const FIGHT = {

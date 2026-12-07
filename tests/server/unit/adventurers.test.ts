@@ -80,7 +80,7 @@ test('nobody online: they go out, hunt, settle their fights, come home and rest;
   assert.ok(A.stats.settled > 0 && A.stats.kills > 0, JSON.stringify(A.stats));
   assert.ok(remainsOf(w).some(r => names.has(r.killer)), 'remains credited to an adventurer');
   assert.ok(A.stats.casts > 0, 'the mage and the healer cast'); assert.equal(A.stats.swings, 0, 'nothing stepped with nobody near');
-  for (const a of A.list) if (a.fr.dead === null && a.mode !== 'town') { const G = a.d.grounds[a.g]; assert.ok(G, a.d.id + ' has a ground while out'); }
+  for (const a of A.list) if (a.fr.dead === null && !['town', 'travel', 'reclaim'].includes(a.mode)) { const G = a.G[a.g]; assert.ok(G, a.d.id + ' has a ground while out (' + a.mode + ')'); }   // MP-04-04e part 2: moving on, or back for its body, it has none
 });
 
 test('someone near: the hunt is stepped blow by blow at its ground, nothing settled', () => {
@@ -116,7 +116,7 @@ test('Tobin cries for help: an adventurer within AMB_CFG.help comes to him and t
   assert.equal(a.fr.foe, wolf.nid, 'it goes for what is on him'); assert.equal(a.mode, 'fight');
 });
 
-test('a character strikes an adventurer: a crime, it fights back; the kill is a murder with a body holding its kit; back home ten minutes later', () => {
+test('a character strikes an adventurer: a crime, it fights back; the kill is a murder with a body holding its kit; its ghost walks to a healer', () => {
   const { w, A, out } = world(10);
   const a = named(A, 'Corvin'); const v = join(w, a.f.s.x + .8, a.f.s.y + .3); v.hp = 1e6;
   assert.equal(w.target('Wren', a.f.nid), null, 'it may be chosen');
@@ -128,8 +128,7 @@ test('a character strikes an adventurer: a crime, it fights back; the kill is a 
   const body = remainsOf(w).find(r => r.owner === a.d.id)!; assert.ok(body, 'its body');
   for (const id of ['kryss', 'studded_tunic', 'gold']) assert.ok(body.cont.items.some((it: any) => it.id === id), 'on the body: ' + id);
   assert.equal(A.stats.deaths, 1);
-  a.fr.dead = w.now - 800; v.s.x = 10; v.s.y = 10; (w as any).place(v); steps(w, FOLK.thinkTicks + 1);
-  assert.equal(a.fr.dead, null); assert.equal(a.fr.hp, a.fr.max); assert.equal(a.mode, 'town'); assert.deepEqual([a.f.s.x, a.f.s.y], a.d.home);
+  assert.equal(a.mode, 'ghost'); assert.equal(a.f.act, 'ghost'); assert.equal(a.body, body.id); assert.equal(A.combatant(a.f.nid), null, 'a ghost cannot be struck');   // MP-04-04e part 2 (adventurer-life.test.ts)
 });
 
 test('a creature\'s blow lands on an adventurer through creatureBlow, and it turns on the creature; a creature can chase it', () => {
